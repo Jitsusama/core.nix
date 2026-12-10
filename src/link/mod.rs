@@ -43497,10 +43497,15 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_leaving_machine_hands_over_only_once_a_file_waiting_on_its_pace_has_gone() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        // A byte a minute: the README goes at once, and asked for again it
-        // waits most of an hour for the first's bytes.
+        // Twelve bytes a minute: the README goes at once, and asked for
+        // again it waits some five minutes for the first's bytes, so a
+        // handful of keeps go by in that wait. At a byte a minute it
+        // waited most of an hour and sixty keeps went by, the later of
+        // them seconds apart on a loaded room, which ran this test into
+        // its guard twice on 10 December 2026 with skiff still moving
+        // (WT3NC4 8c7820c3, db6535d5).
         let rates = share_pace::Rates {
-            here: 1,
+            here: 12,
             away: None,
         };
         let pace = share_pace::Pace::new(rates, Box::new(There));
