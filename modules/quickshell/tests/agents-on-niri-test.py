@@ -2485,16 +2485,21 @@ EBB_TIDE = {"id": "01b5-ebb", "address": "EBBTID", "title": "Ebb Tide", "lostAt"
 EBB_FOLDER = Path.home() / "trees/ebb-tide"
 
 
-def ebb_listed(shell: Shell) -> str:
-    """Wait for Ebb Tide to be listed to reopen, and give the id its row is run by."""
+def row_listed(shell: Shell, words: str) -> str:
+    """Wait for a row saying `words` to be listed to a walk, and give the id it's run by."""
     deadline = time.monotonic() + 30
     while True:
         listed = json.loads(shell.as_account(shell.ipc("list")))
-        ebb = [one["id"] for one in listed if one["words"] == "Ebb Tide"]
-        if ebb:
-            return str(ebb[0])
-        assert time.monotonic() < deadline, f"Ebb Tide was never listed to reopen: {listed}"
+        rows = [one["id"] for one in listed if one["words"] == words]
+        if rows:
+            return str(rows[0])
+        assert time.monotonic() < deadline, f"{words} was never listed to a walk: {listed}"
         time.sleep(0.2)
+
+
+def ebb_listed(shell: Shell) -> str:
+    """Wait for Ebb Tide to be listed to reopen, and give the id its row is run by."""
+    return row_listed(shell, "Ebb Tide")
 
 
 def ebb_reopened_gone(shell: Shell) -> None:
@@ -2508,10 +2513,12 @@ def ebb_reopened_gone(shell: Shell) -> None:
 def told_shut(shell: Shell) -> None:
     """Reopen a session to reopen from outside, the launcher shut, its folder gone since listed.
 
-    Agents says the folder is gone the next time the launcher opens, a word told while shut.
+    Agents says the folder is gone the next time the launcher opens, a word told while shut:
+    one more than waited before, so a word an earlier case left isn't taken for it.
     """
+    before = shell.showing()["toldWaiting"]
     ebb_reopened_gone(shell)
-    shell.launcher_until(lambda shown: not shown["open"] and shown["toldWaiting"] >= 1)
+    shell.launcher_until(lambda shown: not shown["open"] and shown["toldWaiting"] == before + 1)
 
 
 # What the foot says of a look a link names before For You has heard its looks (on:waiting).
@@ -2615,8 +2622,10 @@ def test_a_tell_shut_on_waits_again_where_no_key_let_it_go(shell: Shell) -> None
     restore = json.loads(kept)
     restore["sessions"].append({**EBB_TIDE, "cwd": str(EBB_FOLDER)})
     gone = "~/trees/ebb-tide is gone"
-    # What an earlier case left waiting is said with it and waits again beside it.
-    wait = shell.showing()["toldWaiting"] + 1
+    # Counted alone: a word an earlier case left waiting would wait again beside it, and
+    # lapse on its own quarter hour, so the count would stand on a word this case never told.
+    before = shell.showing()["toldWaiting"]
+    assert before == 0, f"{before} words an earlier case told wait still as this one begins"
     try:
         EBB_FOLDER.mkdir(parents=True, exist_ok=True)
         RESTORE.write_text(json.dumps(restore))
@@ -2627,7 +2636,7 @@ def test_a_tell_shut_on_waits_again_where_no_key_let_it_go(shell: Shell) -> None
         for _ in range(2):
             shell.launcher_until(lambda shown: shown["open"] and gone in foot(shown))
             shell.as_account(shell.ipc("toggle"))
-            shell.launcher_until(lambda shown: not shown["open"] and shown["toldWaiting"] == wait)
+            shell.launcher_until(lambda shown: not shown["open"] and shown["toldWaiting"] == 1)
             shell.as_account(shell.ipc("toggle"))
             shell.launcher_ready()
         shell.launcher_until(lambda shown: gone in foot(shown))
@@ -2642,6 +2651,86 @@ def test_a_tell_shut_on_waits_again_where_no_key_let_it_go(shell: Shell) -> None
         with contextlib.suppress(FileNotFoundError):
             EBB_FOLDER.rmdir()
         shell.close_launcher()
+
+
+# How far down the card a click lands on home's first row, Now's here, as a part of the card's
+# height, and the place that row steps into.
+FIRST_ROW = 8
+CLICKED = "Now"
+
+
+def test_a_row_clicked_lets_go_of_what_the_foot_says_as_a_key_does(shell: Shell) -> None:
+    """A tell an opening said, a row clicked after it, is let go and waits for no opening.
+
+    A click on a row is his answer to what the foot says as a key is, and no key moves for
+    it, so a tell he read and then clicked past stood until the shutting and waited again for
+    the next opening as one unread (a council, 2026-12-10).
+    """
+    kept = RESTORE.read_text()
+    restore = json.loads(kept)
+    restore["sessions"].append({**EBB_TIDE, "cwd": str(EBB_FOLDER)})
+    gone = "~/trees/ebb-tide is gone"
+    try:
+        EBB_FOLDER.mkdir(parents=True, exist_ok=True)
+        RESTORE.write_text(json.dumps(restore))
+        told_shut(shell)
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda shown: shown["open"] and gone in foot(shown))
+        home = shell.showing()
+        assert home["rows"][:1] == [CLICKED], f"home's first row isn't {CLICKED}: {home['rows']}"
+        card = home["card"]
+        down = (card["foot"] - card["top"]) // FIRST_ROW
+        shell.click((card["left"] + card["right"]) // 2, int(card["top"] + down))
+        shell.launcher_until(lambda shown: shown["path"][-1:] == [CLICKED])
+        said = foot(shell.showing())
+        assert gone not in said, f"the foot says the tell still, a row clicked since: {said}"
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_until(lambda shown: not shown["open"])
+        waiting = shell.showing()["toldWaiting"]
+        assert waiting == 0, f"a tell a click let go waits again, {waiting} of them"
+    finally:
+        RESTORE.write_text(kept)
+        with contextlib.suppress(FileNotFoundError):
+            EBB_FOLDER.rmdir()
+        shell.close_launcher()
+
+
+def test_an_answer_refused_a_walk_from_outside_waits_for_no_opening(shell: Shell) -> None:
+    """What a session asks, answered by a walk from outside, is refused and leaves no notice.
+
+    Only his own Return answers a session, so a walk's answer is refused and the walk told
+    why. For You said the why in the foot besides, and on a shut launcher it waited for his
+    next opening as a tell, one a walk could say again each quarter hour so it never lapsed,
+    where a notice would let any program put one on his screen (a council, 2026-12-10).
+    """
+    since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    choices = [{"value": "port", "label": "Hard To Port"}]
+    ask = {"question": "Which tack?", "choices": choices, "allowOther": False}
+    wants = {"kind": "question", "since": since, "said": "Which tack?", "ask": ask}
+    lay("TACKER", "Tacking Quest", {"state": "listening", "busy": False, "wants": wants})
+    inbox = STEER / "TACKER"
+    try:
+        choice = row_listed(shell, "Hard To Port")
+        before = shell.showing()["toldWaiting"]
+        did = json.loads(shell.as_account(shell.ipc("run", shlex.quote(choice))))
+        assert not did.get("done"), f"a walk's answer to what a session asks was done: {did}"
+        assert "only from your own Return" in str(did.get("said")), (
+            f"a walk's answer to what a session asks was refused without its why: {did}"
+        )
+        after = shell.showing()
+        assert not after["open"], f"a walk's answer refused opened the launcher: {after['held']}"
+        assert after["toldWaiting"] == before, (
+            f"a walk's answer refused left its why for his next opening: "
+            f"{after['toldWaiting']} wait where {before} did"
+        )
+        assert not after["saying"], f"the shut foot keeps the why a walk was told: {after}"
+        sent = sorted(inbox.glob("*.json"))
+        assert not sent, f"a walk's answer reached the session's inbox: {sent}"
+    finally:
+        (PRESENCE / "tacker.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-tacker")
 
 
 def test_a_key_pressed_while_a_look_link_waits_keeps_the_cursor_where_it_put_it(
@@ -2903,8 +2992,9 @@ def test_where_a_links_words_came_from_never_waits_for_the_next_opening(shell: S
             assert did["done"], did
             shell.launcher_until(lambda shown: shown["open"] and shown["asking"] and whence(shown))
             if left:
+                # Left by a place's chord with no key, the foot lets it go with the line.
                 shell.as_account(shell.ipc("collection", "on"))
-                shell.launcher_until(lambda shown: not shown["asking"] and whence(shown))
+                shell.launcher_until(lambda shown: not shown["asking"] and not whence(shown))
             shell.as_account(shell.ipc("toggle"))
             shell.launcher_until(lambda shown: not shown["open"])
             waiting = shell.showing()["toldWaiting"]

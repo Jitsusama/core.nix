@@ -237,6 +237,24 @@ pub(super) fn both(one: &str, joiner: &str, other: &str) -> String {
     format!("{one}{joiner}{other}")
 }
 
+/// `one` with `after` on a line of its own behind it, for [`one_line`]
+/// to tell with `gap` where a line broke. Where the two with the gap
+/// between them pass [`SAID_MOST`], `one` is made plain and cut on its
+/// own to what `after` leaves of it, so `one_line` cuts nothing more:
+/// cut as one part, a long `one` lost its end, how a run ended, to
+/// `after`, and `after` its opening words, which say who said it. An
+/// `after` that leaves no room for a cut part's start, [`CUT`] and
+/// its end leaves the two as they are, for `one_line` to cut whole.
+pub(super) fn followed(one: &str, gap: &str, after: &str) -> String {
+    let plain_one = plain(one, gap);
+    let beside = gap.chars().count() + plain(after, gap).chars().count();
+    let room = SAID_MOST.saturating_sub(beside);
+    if plain_one.chars().count() <= room || room < SAID_LAST + CUT.len() {
+        return format!("{one}\n{after}");
+    }
+    format!("{}\n{after}", cut(plain_one, room - CUT.len()))
+}
+
 /// The most names [`named`] tells before it only counts the rest.
 pub(super) const NAMED_MOST: usize = 40;
 
@@ -269,7 +287,9 @@ pub fn named(names: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{NAMED_MOST, SAID_MOST, both, couldnt, named, unsequenced};
+    use super::{
+        CUT, NAMED_MOST, SAID_MOST, both, couldnt, followed, named, one_line, unsequenced,
+    };
 
     #[test]
     fn a_cause_is_the_first_line_that_says_something_made_plain() {
@@ -393,6 +413,49 @@ mod tests {
                  nothing of the next out, whatever ends one there"
             );
         }
+    }
+
+    #[test]
+    fn what_follows_a_cause_is_kept_whole_and_the_cause_keeps_how_it_ended() {
+        let after = "its node, asked first, said it keeps no folder (exit status: 78)";
+        let short = "refused here\nfatal: no";
+        assert_eq!(
+            followed(short, "; ", after),
+            format!("{short}\n{after}"),
+            "the two as they are where they fit"
+        );
+        let ended = "(exit status: 255)";
+        let long = format!("a{}\n{ended}", "\u{e9}".repeat(SAID_MOST));
+        let told = one_line(&followed(&long, "; ", after), "; ");
+        let kept = SAID_MOST - "; ".len() - after.len() - CUT.len() - 100;
+        assert_eq!(
+            (told.as_str(), told.chars().count()),
+            (
+                format!(
+                    "a{} ... {}; {ended}; {after}",
+                    "\u{e9}".repeat(kept - 1),
+                    "\u{e9}".repeat(100 - "; ".len() - ended.len())
+                )
+                .as_str(),
+                SAID_MOST
+            ),
+            "a long cause is cut on its own, to what the other leaves: its start and how \
+             it ended stay, and what follows is told whole, its opening with it"
+        );
+        let wide = "x".repeat(SAID_MOST - "; ".len() - 100 - CUT.len() + 1);
+        assert_eq!(
+            followed(&long, "; ", &wide),
+            format!("{long}\n{wide}"),
+            "one that leaves a cut cause no room leaves the two as they are"
+        );
+        let fits = "x".repeat(SAID_MOST - "; ".len() - 100 - CUT.len());
+        assert!(
+            followed(&long, "; ", &fits).ends_with(&format!(
+                " ... {}; {ended}\n{fits}",
+                "\u{e9}".repeat(100 - "; ".len() - ended.len())
+            )),
+            "and one that leaves just that much is told after the cause cut"
+        );
     }
 
     #[test]
