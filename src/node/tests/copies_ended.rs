@@ -51,3 +51,59 @@ fn a_make_under_that_name_whose_time_was_up_as_the_node_started_is_said_let_go_o
         "which the book says"
     );
 }
+
+// The control of the line a start says once the book does: a book
+// that can't be written is said so, and nothing says the make was
+// let go in it.
+#[test]
+fn a_make_under_that_name_whose_time_was_up_is_not_said_let_go_in_a_book_none_can_write() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = book_of_wren_past_its_time(dir.path());
+    let kept = dir.path().join("made.jsonl");
+    fs::set_permissions(&kept, fs::Permissions::from_mode(0o400)).expect("made read-only");
+    if fs::OpenOptions::new().append(true).open(&kept).is_ok() {
+        println!("skipped: this user writes a file whatever its mode");
+        return;
+    }
+
+    started_over(&book);
+
+    let said = crate::lines::said();
+    assert!(
+        said.iter()
+            .any(|line| line.starts_with("wren was let go, but the book doesn't say so")),
+        "that the book couldn't be written is said: {said:?}"
+    );
+    assert!(
+        !said
+            .iter()
+            .any(|line| line.contains("was let go in the book alone")),
+        "and not that the make was let go in it: {said:?}"
+    );
+    assert_eq!(
+        book.standing().expect("the book reads").made.len(),
+        1,
+        "so it stands in the book still"
+    );
+}
+
+// A make that was a room and whose time was up as the node found it
+// is taken out of the rooms and let go in the book by the one start.
+#[test]
+fn a_make_under_that_name_that_was_a_room_and_past_its_time_is_neither_as_the_node_starts() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = book_of_wren_past_its_time(dir.path());
+    book.name_room("wren").expect("it is named a room");
+
+    started_over(&book);
+
+    assert!(
+        book.agent_rooms().is_empty(),
+        "it is a room no longer: {:?}",
+        book.agent_rooms()
+    );
+    assert!(
+        book.standing().expect("the book reads").made.is_empty(),
+        "and the book says it was let go"
+    );
+}
