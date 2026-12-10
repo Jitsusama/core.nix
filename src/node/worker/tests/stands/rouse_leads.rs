@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::super::{message, presence};
 use super::rouse::{hold_of, lands, line, looked, woken_for};
-use super::rouse_home::{ITS, grouped_room, led_room, wakes_none};
+use super::rouse_home::{ITS, goes_by_elsewhere, grouped_room, led_room, wakes_none};
 use crate::node::Shared;
 use crate::store::Store as _;
 use crate::store::memory::Memory;
@@ -224,6 +224,186 @@ async fn news_of_a_session_that_parked_is_its_leaders_though_an_ended_one_beside
             woken_for(&wake),
             Some(told),
             "news of the session that parked, read beside the ended {ended_as}"
+        );
+    }
+}
+
+/// A presence of session `id` that says it parked on this machine
+/// in a boot before this one, or none where the machine names no
+/// boot, so that no park reads as an earlier one's.
+fn parked_a_boot_ago(id: &str, address: &str) -> Option<Value> {
+    crate::store::folders::boot_id()?;
+    let mut said = presence(id, address);
+    said["state"] = json!("parked");
+    said["owner"] = json!({"pid": 1, "bootId": "an-earlier-boot"});
+    Some(said)
+}
+
+// Our council on the change that let an ended session lend no name
+// (000119, 10 December 2026): a park was taken at its word, and a
+// park this machine wrote in an earlier boot is no park to the
+// store or to a seat's own wake: the holds of that boot went with
+// it, and its file stands only until its session presents again.
+// The store lets a later leader take up an address it listed, so
+// its other names lent that leader a name it never took. Such a
+// park lends no name, as a session that ended lends none.
+#[tokio::test]
+async fn a_name_a_session_parked_here_a_boot_ago_listed_is_no_name_of_a_later_leader() {
+    let Some(mut before) = parked_a_boot_ago("0e99", "OLD002") else {
+        return;
+    };
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = led_room(room.path(), Some("LEAD01")).await;
+    let (_, wake, _) = hold_of(&shared);
+    before["addresses"] = json!(["OLD002", "LEAD01"]);
+    shared.store.start_here("0e99", before, false);
+    goes_by_elsewhere(&shared, "0a11", &["LEAD01"]);
+    let mut under_old = line(1, ITS, "question");
+    under_old["from"] = json!("OLD002");
+    wakes_none(&shared, &[under_old]).await;
+    let mut asked = line(2, ITS, "question");
+    asked["from"] = json!("LEAD01");
+    let asked = lands(&shared, &asked).await;
+    assert_eq!(woken_for(&wake), Some(asked), "its leader's question");
+}
+
+// And its word of who led it is an ended session's: news a session
+// that stands puts to its leader wakes that leader, whatever one
+// parked here a boot ago that listed the same address said of
+// another, read after it or, by its other id, before it.
+#[tokio::test]
+async fn news_of_a_session_is_its_leaders_though_one_parked_here_a_boot_ago_named_another() {
+    for parked_as in ["0e99", "0011"] {
+        let Some(mut before) = parked_a_boot_ago(parked_as, "7WRKR1") else {
+            return;
+        };
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _holdings) = grouped_room(room.path()).await;
+        let (_, wake, _) = hold_of(&shared);
+        before["orchestratedBy"] = json!("OTHER1");
+        shared.store.start_here(parked_as, before, false);
+        let mut led = presence("0a11", "7WRKR1");
+        led["orchestratedBy"] = json!("3WRKR5");
+        shared.store.start_elsewhere("0a11", "tern", led);
+        shared.read_sessions();
+        let told = lands(&shared, &news(0)).await;
+        assert_eq!(
+            woken_for(&wake),
+            Some(told),
+            "news of the session that stands, read beside {parked_as}, parked a boot ago"
+        );
+    }
+}
+
+// The same council: a session whose machine is out of reach may
+// have ended unseen, and a session in reach may have taken up an
+// address it listed, as one may of a session that ended. So where
+// a session in reach goes by the name a seat says leads it, a
+// session out of reach that lists that name too lends none of its
+// own: a seat sending under its other name asks as no leader.
+#[tokio::test]
+async fn a_name_a_session_out_of_reach_listed_is_no_name_of_a_leader_in_reach() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = led_room(room.path(), Some("LEAD01")).await;
+    let (_, wake, _) = hold_of(&shared);
+    let mut far = presence("0e99", "OLD002");
+    far["addresses"] = json!(["OLD002", "LEAD01"]);
+    out_of_reach(&shared, "0e99", far);
+    goes_by_elsewhere(&shared, "0a11", &["LEAD01"]);
+    let mut under_old = line(1, ITS, "question");
+    under_old["from"] = json!("OLD002");
+    wakes_none(&shared, &[under_old]).await;
+    let mut asked = line(2, ITS, "question");
+    asked["from"] = json!("LEAD01");
+    let asked = lands(&shared, &asked).await;
+    assert_eq!(woken_for(&wake), Some(asked), "its leader's question");
+}
+
+// And of two sessions that list one address, what the one in reach
+// says of who leads it is read over the word of the one out of
+// reach: its news wakes the leader it names, whatever the other
+// said of another, read after it or, by its other id, before it.
+#[tokio::test]
+async fn news_of_a_session_in_reach_is_its_leaders_though_one_out_of_reach_named_another() {
+    for far_as in ["0e99", "0011"] {
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _holdings) = grouped_room(room.path()).await;
+        let (_, wake, _) = hold_of(&shared);
+        let mut far = presence(far_as, "7WRKR1");
+        far["orchestratedBy"] = json!("OTHER1");
+        out_of_reach(&shared, far_as, far);
+        let mut led = presence("0a11", "7WRKR1");
+        led["orchestratedBy"] = json!("3WRKR5");
+        shared.store.start_elsewhere("0a11", "tern", led);
+        shared.read_sessions();
+        let told = lands(&shared, &news(0)).await;
+        assert_eq!(
+            woken_for(&wake),
+            Some(told),
+            "news of the session in reach, read beside {far_as}, out of reach"
+        );
+    }
+}
+
+// The other way about: a session in reach that says none leads it
+// is led by none, whatever one out of reach that lists its address
+// says. Its news wakes no seat as a leader's, until it says itself
+// that the seat leads it.
+#[tokio::test]
+async fn news_of_a_session_in_reach_that_says_none_leads_it_is_no_leaders_by_a_word_out_of_reach() {
+    for far_as in ["0e99", "0011"] {
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _holdings) = grouped_room(room.path()).await;
+        let (_, wake, _) = hold_of(&shared);
+        let mut far = presence(far_as, "7WRKR1");
+        far["orchestratedBy"] = json!("3WRKR5");
+        out_of_reach(&shared, far_as, far);
+        shared
+            .store
+            .start_elsewhere("0a11", "tern", presence("0a11", "7WRKR1"));
+        shared.read_sessions();
+        wakes_none(&shared, &[news(0)]).await;
+        let mut led = presence("0a11", "7WRKR1");
+        led["orchestratedBy"] = json!("3WRKR5");
+        shared.store.start_elsewhere("0a11", "tern", led);
+        shared.read_sessions();
+        let told = lands(&shared, &news(1)).await;
+        assert_eq!(
+            woken_for(&wake),
+            Some(told),
+            "its news once it says itself that the seat leads it, beside {far_as} out of reach"
+        );
+    }
+}
+
+// Our council on the change that ranked a leader's word (000121, 10
+// December 2026): the rank took any word a session says of who
+// leads it as naming a leader, an empty one and one too long or
+// too broken to name a session among them, though a seat that says
+// such a word is led by none. A session that says one says nothing
+// of who leads another beside it: read after a session that names
+// its leader at an address both list, it hides that word no more
+// than one that says none.
+#[tokio::test]
+async fn news_of_a_session_is_its_leaders_though_one_beside_it_says_a_word_that_names_none() {
+    let long = "o".repeat(65);
+    for word in ["", "7WRKR1 and more", long.as_str()] {
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _holdings) = grouped_room(room.path()).await;
+        let (_, wake, _) = hold_of(&shared);
+        let mut led = presence("0a11", "7WRKR1");
+        led["orchestratedBy"] = json!("3WRKR5");
+        shared.store.start_elsewhere("0a11", "tern", led);
+        let mut beside = presence("0b22", "7WRKR1");
+        beside["orchestratedBy"] = json!(word);
+        shared.store.start_elsewhere("0b22", "tern", beside);
+        shared.read_sessions();
+        let told = lands(&shared, &news(0)).await;
+        assert_eq!(
+            woken_for(&wake),
+            Some(told),
+            "news of the session that names the seat, beside one that says {} bytes",
+            word.len()
         );
     }
 }
