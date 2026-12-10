@@ -14174,7 +14174,20 @@ beginning in home. That address and that length are what the node
 sends, never a guarantee: any agent starting pi can set the variable
 itself, so a harness checks every field again and treats it as a seed.
 Where a harness reads it, the seed wins over the first words. It's a
-seed, as the words are, never a command. Its folder is
+seed, as the words are, never a command. A start made again of the
+same hold runs the command its program named, or one named for it, in
+the whole first command's place, and the hold gives it no seed of its
+own: the seed is one word of the first command, and nothing of that
+command is carried to a later one, its first words least of all. A
+later start so has `QUEST_WORKFLOW_SPROUT` only where its own command
+says it, or where the holder's own environment holds it, which reaches
+every start as the rest of that environment does. Keeping what a
+session was first handed, for a start made again as that session, is
+its harness's, in what the harness itself keeps of the session, and no
+part of this protocol: a hold that handed the seed on would give a
+program begun fresh the sprout's ask to do a second time, and a
+session come to the hold from elsewhere an ask that was never its.
+Its folder is
 `folder`, the checkout a link's repository has under home, or where the
 asker is when that's inside a repository, never home itself, and the
 session begins in it as the node names it, within home. Starting here,
@@ -23795,7 +23808,10 @@ conversation would otherwise write that one over a newer one named for
 it while it ran. `mycelium holds <id> again -- <command>` writes that file
 whole and wakes the program if it is parked. A command its node named
 in `<id>.resume`, as a fork's is, is started only where neither of
-those was named, and is taken away once read all the same. A program
+those was named, and is taken away once read all the same. Whichever
+it starts, the hold gives the command no sprout's seed of its own,
+though its first command said one (see The Socket, where a sprout's
+seed is said). A program
 may also write
 `<id>.steers` as it parks, whole, told its path in `MYCELIUM_STEERS`:
 `{"inboxes": [<folder>, ...], "wakes": {"acts": [<act>, ...], "talk":
