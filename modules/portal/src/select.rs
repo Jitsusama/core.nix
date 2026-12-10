@@ -102,16 +102,19 @@ fn between<T>(screen: &Term<T>) -> Option<(Point, Point)> {
 /// `iw` and `aw` take a word in his editor's visual mode
 /// (objects.rs): the selection is then by letters whatever it was,
 /// its two ends where Vim's would be, and the window's own cursor on
-/// the one the keys then move. Nothing where the screen holds no
-/// selection.
-pub fn object<T>(screen: &mut Term<T>, object: Object, times: u32) {
-    let Some(ends) = between(screen) else {
-        return;
+/// the one the keys then move. Whether it took one: nothing changes
+/// where the screen holds no selection, or nothing of the object
+/// where Vim would look for it, as brackets with none round the
+/// cursor or after it.
+pub fn object<T>(screen: &mut Term<T>, object: Object, times: u32) -> bool {
+    let taken = between(screen).and_then(|ends| objects::taken(screen, ends, object, times));
+    let Some((begins, goes)) = taken else {
+        return false;
     };
-    let (begins, goes) = objects::word(screen, ends, (object.around, object.word), times);
     screen.selection = Some(Selection::new(SelectionType::Simple, begins, Side::Left));
     screen.vi_mode_cursor.point = goes;
     follow(screen);
+    true
 }
 
 /// Whether the screen holds a selection: the cell takes one away by

@@ -10,7 +10,9 @@
 //! it and seek what it held, as his editor's two do there. And `iw`
 //! and `aw` take the word under the cursor, `iW` and `aW` the one
 //! between blanks, a count before them that many, as Vim's objects
-//! do while it selects (objects.rs).
+//! do while it selects (objects.rs); `i(` and `a(` and their kin
+//! take the brackets round it, and `i"` and `a"` and theirs the
+//! quotes.
 
 use std::time::Instant;
 
@@ -30,13 +32,43 @@ pub enum Span {
     Lines,
 }
 
-/// One of Vim's objects, taken into a selection: the word under the
-/// cursor as `iw` takes it, or as `aw` does `around` it, with the
-/// blanks beside it; `W`'s word after a capital.
+/// One of Vim's objects, taken into a selection: what's under the
+/// cursor as `i` takes it, or as `a` does `around` it, a word with
+/// the blanks beside it and a block with its brackets.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Object {
     pub around: bool,
-    pub word: Word,
+    pub of: Of,
+}
+
+/// What an object is of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Of {
+    /// A word, `W`'s after a capital.
+    Word(Word),
+    /// What stands between a bracket that opens and the one that
+    /// closes it.
+    Block(char, char),
+    /// What one line holds between two of a quote.
+    Quote(char),
+}
+
+impl Of {
+    /// What the key after an `i` or an `a` names, as Vim names it:
+    /// a block by either of its brackets, `b` a round one and `B` a
+    /// curly. None for a key that names no object here.
+    pub(crate) fn named(key: char) -> Option<Self> {
+        Some(match key {
+            'w' => Self::Word(Word::Small),
+            'W' => Self::Word(Word::Big),
+            '(' | ')' | 'b' => Self::Block('(', ')'),
+            '[' | ']' => Self::Block('[', ']'),
+            '{' | '}' | 'B' => Self::Block('{', '}'),
+            '<' | '>' => Self::Block('<', '>'),
+            '"' | '\'' | '`' => Self::Quote(key),
+            _ => return None,
+        })
+    }
 }
 
 /// The keys an object begins with, which wait for the one that names
@@ -73,6 +105,15 @@ impl Modes {
     pub fn unselected(&mut self) {
         if self.selects.take().is_some() {
             self.note = Some(parts(&["the screen changed under what was selected"]));
+        }
+    }
+
+    /// Hears that the screen took an object into the selection, which
+    /// is by letters from then on whatever it was, as Vim's is. One
+    /// the screen held nothing of leaves it the kind it was.
+    pub fn took_an_object(&mut self) {
+        if self.selects.is_some() {
+            self.selects = Some(Span::Letters);
         }
     }
 
@@ -144,12 +185,13 @@ impl Modes {
 
     /// The key after an object's `i` or `a`, which only a selection
     /// takes: `w` or `W` takes Vim's word under the cursor, that many
-    /// with a count, and a selection by lines becomes one by letters,
-    /// as Vim's does. Any other key is spent with the first and said
-    /// not to be here, Escape aside, and so is the word once the
-    /// screen changed under what was selected. None where no object
-    /// waits, or the key is the chord to the next cell that needs
-    /// him, which goes there from a pair half pressed too.
+    /// with a count, a bracket the block round it and a quote what
+    /// its line holds between two. Any other key is spent with the
+    /// first and said not to be here, Escape aside, and so is an
+    /// object's once the screen changed under what was selected.
+    /// None where no object waits, or the key is the chord to the
+    /// next cell that needs him, which goes there from a pair half
+    /// pressed too.
     pub(super) fn object(
         &mut self,
         first: Option<char>,
@@ -158,19 +200,17 @@ impl Modes {
     ) -> Option<Vec<Does>> {
         let way = first.filter(|way| OBJECT.contains(way) && !keys::asks_next(key))?;
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
-        let word = match key.code {
-            KeyCode::Char('w') => Some(Word::Small),
-            KeyCode::Char('W') => Some(Word::Big),
+        let of = match key.code {
+            KeyCode::Char(names) => Of::named(names),
             _ => None,
         };
-        let Some(word) = word.filter(|_| plain && self.selects.is_some()) else {
+        let Some(of) = of.filter(|_| plain && self.selects.is_some()) else {
             let control = key.modifiers == KeyModifiers::CONTROL;
             self.spends(way, key.code, &named(key.code, control, plain));
             return Some(vec![]);
         };
-        self.selects = Some(Span::Letters);
         let around = way == 'a';
-        let object = Object { around, word };
+        let object = Object { around, of };
         Some(vec![Does::Object(object, count.unwrap_or(1))])
     }
 
@@ -311,7 +351,45 @@ mod tests {
 
     /// What taking a word into the selection asks of the window.
     fn took(around: bool, word: Word, times: u32) -> Does {
-        Does::Object(Object { around, word }, times)
+        let of = Of::Word(word);
+        Does::Object(Object { around, of }, times)
+    }
+
+    #[test]
+    fn a_bracket_or_a_quote_after_i_or_a_names_its_object_by_either_end() {
+        let round = Of::Block('(', ')');
+        let curly = Of::Block('{', '}');
+        let named = [
+            ("()b", round),
+            ("[]", Of::Block('[', ']')),
+            ("{}B", curly),
+            ("<>", Of::Block('<', '>')),
+            ("\"", Of::Quote('"')),
+            ("'", Of::Quote('\'')),
+            ("`", Of::Quote('`')),
+        ];
+        for (way, around) in [('i', false), ('a', true)] {
+            for (keys, of) in named {
+                for names in keys.chars() {
+                    let mut modes = normal();
+                    pressed(&mut modes, &[letter('V'), letter('2')]);
+                    assert_eq!(
+                        pressed(&mut modes, &[letter(way), letter(names)]),
+                        [Does::Object(Object { around, of }, 2)],
+                        "{way}{names}"
+                    );
+                    assert_eq!(modes.note, None, "{way}{names} is said still");
+                    // It's by lines until the screen says it took one.
+                    assert_eq!(modes.selects(), Some(Span::Lines), "{way}{names}");
+                    modes.took_an_object();
+                    assert_eq!(modes.selects(), Some(Span::Letters), "{way}{names}");
+                }
+            }
+        }
+        // With nothing selected none is taken, and nothing begins.
+        let mut modes = normal();
+        modes.took_an_object();
+        assert_eq!(modes.selects(), None, "an object began a selection");
     }
 
     #[test]
@@ -346,6 +424,9 @@ mod tests {
             pressed(&mut modes, &[letter('w')]),
             [took(true, Word::Small, 3)]
         );
+        // It's by letters once the screen says it took the words.
+        assert_eq!(modes.selects(), Some(Span::Lines), "it changed unasked");
+        modes.took_an_object();
         assert_eq!(modes.selects(), Some(Span::Letters), "it's by lines still");
         // The count went with the object.
         assert_eq!(
