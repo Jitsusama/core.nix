@@ -413,7 +413,9 @@ in
   # (modules/quickshell/tests/sessions-hosted-reopen.qml), with the node and
   # niri stood in. Its last stages walk plain pis too, and begin them
   # through the node, since only this case has a realm, a node and a niri
-  # that opens windows.
+  # that opens windows: what follows each answer of the node's, one that
+  # never comes and one for another session among them, and a hold a
+  # viewer's command names.
   a-hosted-viewer-reopens-where-it-was =
     let
       inherit (reopenStandIns)

@@ -195,9 +195,11 @@ function resuming(pi, id, fresh, model) {
     return `${pi} ${which} ${id}${model === "" ? "" : ` --model ${model}`}`;
 }
 
-// The same as the words the node is given, each its own, since the node
-// runs them as they stand: `pi` here is the path its account names, bare,
-// or pi by its name.
+// The same as the words the node is given, each its own: the node hands
+// them, each as it stands, to the login shell of the machine's account
+// (`$SHELL -lic '... exec "$@"'`), so pi has a login's environment and no
+// word is read as a shell's. `pi` here is the path its account names,
+// bare, or pi by its name.
 function resumingWords(named, id, fresh, model) {
     const path = String(named ?? "");
     return [path === "" ? "pi" : path, fresh ? "--session-id" : "--session", id]
@@ -235,34 +237,70 @@ function heldUnjoined(session) {
 
 // The words a hold's command names a session by, as pi takes them.
 const SESSION_WORDS = ["--session", "--session-id"];
-const SPACES = /\s+/u;
-// A quote a shell's script puts about a word, at either end.
-const QUOTES = /^["']+|["']+$/gu;
+// The shells whose `-c` takes a script, by their program's file name;
+// the flags that hold a `-c`; and, in a script, what parts two words, a
+// quote, and a positional parameter. As the node has them.
+const SHELLS = ["sh", "bash", "zsh", "dash", "ksh", "mksh"];
+const SCRIPT_FLAGS = /^-[A-Za-z]*c[A-Za-z]*$/u;
+const BETWEEN_WORDS = /[\s;&|()<>]+/u;
+const QUOTES = /["']/gu;
+const PARAMETER = /\$\{?(?<at>\d+)\}?/gu;
 
 // The hold among `listed` (what holdsAsked prints) whose command resumes
 // the session `id`: its own `id`, "" where none does, and `windowed`,
-// whether a terminal is joined to it now. A command's words are read one
-// by one and, where one is a shell's script, by the words in it, as the
-// node reads them (mycelium's src/hold/turn.rs): the word after
+// whether a terminal is joined to it now. A command's words are read
+// whole, and only a shell's script by the words in it, as the node reads
+// them (mycelium's src/hold/turn.rs), so a person's words that hold
+// `--session` name none and a path with a space stays one: the word after
 // `--session` or `--session-id`, or after either's `=`, names the
 // session, by its id or by its log's path, whose file pi names for it
 // (`STAMP_ID.jsonl`). Of the 28 holds on Joel's desktop that named a
 // session on 10 December 2026, 22 named it by that path, and a read of
 // the id alone would have passed each unseen. A line that's no record is
-// passed over, and so is a hold `seated` says another session sits in
-// (seatedIn): pi moves on to another session inside its one process, and
-// its hold's command then names one that runs nowhere, as 13 of his 29
-// did that day, which a Reopen must still begin. A hold seating nobody
-// yet, as in the moment before its pi says a presence, still counts.
-function holdResuming(listed, id, seated) {
+// passed over, and so is a hold where `here` says the session doesn't sit
+// (sits).
+function holdResuming(listed, id, here) {
     for (const line of String(listed ?? "").split("\n")) {
         const held = recordOf(line);
         const named = typeof held?.id === "string" && held.id !== "" && resumes(held.command, id);
-        if (named && [undefined, id].includes(seated?.[held.id])) {
+        if (named && sits(held, id, here)) {
             return { id: held.id, windowed: Number(held.joined) > 0 };
         }
     }
     return { id: "", windowed: false };
+}
+
+// Whether the hold `held`, whose command names the session `id`, is where
+// it runs, as `here` says of this machine: `seated`, which session sits
+// in each hold (seatedIn), and `hosted`, the sessions a host here runs
+// (hostedIn). A hold another session sits in is not: pi moves on to
+// another session inside its one process, and its hold's command then
+// names one that runs nowhere, as 13 of Joel's 29 did on 10 December
+// 2026, which a Reopen must still begin. One seating nobody yet, as in
+// the moment before its pi says a presence, is. A viewer's hold, which
+// joins a host's conversation and runs no pi, is only while a host here
+// runs that session or the session itself sits in it: its host gone, the
+// session runs nowhere, and a Reopen begins it (KP0L6A, 2026-12-10
+// [142a9bf5]).
+function sits(held, id, here) {
+    const seated = here?.seated?.[held.id];
+    if (views(held.command)) {
+        return seated === id || (here?.hosted ?? []).includes(id);
+    }
+    return seated === undefined || seated === id;
+}
+
+// Whether `command`, a hold's words, is a viewer's: the node's own join
+// of a session by its host.
+function views(command) {
+    return Array.isArray(command) && command.includes("attach") && command.includes("--host");
+}
+
+// The sessions a host on this machine runs, by id, as `sessions`, the
+// node's own, say them.
+function hostedIn(sessions) {
+    return sessions.filter(one => one?.here === true && one.presence?.hosted)
+        .map(one => String(one.presence.session ?? ""));
 }
 
 // Which session sits in each hold here, by the hold's id, as `sessions`,
@@ -280,12 +318,32 @@ function seatedIn(sessions) {
 
 // Whether `command`, a hold's words, resumes the session `id`.
 function resumes(command, id) {
-    const words = (Array.isArray(command) ? command : [])
-        .reduce((all, word) => all.concat(String(word).split(SPACES)), [])
-        .map(word => word.replace(QUOTES, ""));
+    const given = (Array.isArray(command) ? command : []).map(String);
+    const words = given.reduce((all, word, at) => all.concat(isScript(given, at)
+        ? scriptWords(word, given.slice(at + 1)) : [word]), []);
     return words.some((word, at) => SESSION_WORDS.some(flag => (word === flag
         && names(words[at + 1] ?? "", id))
         || (word.startsWith(`${flag}=`) && names(word.slice(flag.length + 1), id))));
+}
+
+// Whether the word `at` in `command` is a script a shell runs: the one
+// after its `-c`, alone or among other flags as `-lic` is, where the
+// program those flags follow is a shell. Another program's `-c` takes no
+// script, so its next word stays whole.
+function isScript(command, at) {
+    if (at < 1 || !SCRIPT_FLAGS.test(command[at - 1])) {
+        return false;
+    }
+    const runs = command.slice(0, at - 1).reverse().find(word => !word.startsWith("-")) ?? "";
+    return SHELLS.includes(runs.slice(runs.lastIndexOf("/") + 1));
+}
+
+// The words of `script`, its quotes off, each positional parameter as
+// `given` holds it, `$0` first. Coarser than the node's reading: a space
+// within quotes parts a word here, which can only name one session more.
+function scriptWords(script, given) {
+    return script.split(BETWEEN_WORDS).map(word => word.replace(QUOTES, "")
+        .replace(PARAMETER, (_whole, at) => given[Number(at)] ?? ""));
 }
 
 // Whether `word`, what a command resumes, is the session `id`: the id
@@ -308,23 +366,28 @@ function recordOf(line) {
 
 // How the node refuses a start of a session that stands already: held
 // here, live here, coming back, or being started by an ask before this
-// one. Its own words (mycelium's src/node/mod.rs), matched as it ends
-// or joins them.
+// one (`racing`, whose hold may not be listed yet). Its own words
+// (mycelium's src/node/mod.rs), matched as it ends or joins them.
 const STANDS = /, so it isn't reopened$| is being reopened on /u;
+const RACING = / is being reopened on /u;
 
-// What the node said of a start asked through it (throughNode's one
-// line): `began`, the hold it runs in; `stands`, the node's words where
-// the session stands already, which is no failure; or `failed`, why,
-// in the node's words or that it didn't answer.
-function begunSaid(text) {
+// What the node said of a start of the session `id` asked through it
+// (throughNode's one line): `began`, the hold it runs in, "" where its
+// yes names none, since a yes of any shape is a pi begun and a second
+// would share its log; `stands`, the node's words where the session
+// stands already, which is no failure, and only where they open with
+// this session's id, so words about another, or a folder's name quoted
+// in a refusal, stand for nothing; or `failed`, why, in the node's words
+// or that it didn't answer.
+function begunSaid(text, id) {
     const answer = recordOf(String(text ?? "").trim());
-    const begun = answer?.Ok?.Started;
-    if (typeof begun?.held === "string" && begun.held !== "") {
-        return { began: begun.held };
+    if (answer?.Ok !== undefined && answer.Ok !== null) {
+        const held = answer.Ok?.Started?.held;
+        return { began: typeof held === "string" ? held : "" };
     }
     const why = typeof answer?.Err === "string" ? answer.Err : "";
-    if (STANDS.test(why)) {
-        return { stands: why };
+    if (why.startsWith(`${id} `) && STANDS.test(why)) {
+        return { stands: why, racing: RACING.test(why) };
     }
     return { failed: why === "" ? "its node didn't answer" : why };
 }
