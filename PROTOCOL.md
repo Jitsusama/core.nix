@@ -26853,6 +26853,26 @@ Before 19 November 2026 a holder ended on 69. It still ends on any
 code but 75 and such a 69, such as 3, an attach whose host let the
 conversation go back to plain pi, even with `<id>.gone` written.
 
+An `attach --host` whose join ends in a fault, as where its terminal
+can't be taken, the host refuses the session or breaks its frames,
+says the fault in its window and ends 1, as before. Its window may
+close on that, as a launcher's does, and until 10 December 2026 the
+fault was said nowhere else. It is now said once more, before the
+window is told: an entry in the journal of the machine the attach
+runs on, which is the one its window is on and not always the
+session's, erring (`PRIORITY=3`), its line `attach to SESSION through
+the pi host HOST of REALM broke: WHY`, and each of the four a field of
+its own: `MYCELIUM_REALM`, `MYCELIUM_HOST`, `MYCELIUM_SESSION` and
+`MYCELIUM_BROKE`, the fault's words. Each is kept to 512 characters,
+its opening and `(and N more characters)` where it was longer, with
+each control and format character escaped as a line of the log is, a
+line break among them, so none ends its field or steers the terminal
+of whoever reads it. A way the host lets a window go, as above, is no
+fault and is not said so, one that can't be reached among them. Where
+the journal won't take the entry, or the machine has none, as a Mac,
+nothing more is said and the attach ends as it would have: the window
+has the line. No node's log says it, and nothing is tried again.
+
 A program may also write `<id>.parked`, empty, just before it quits to
 park, told its path in `MYCELIUM_PARKED`. Its run is then kept parked
 however it ends, a signal's end included, as though it exited 75: a pi

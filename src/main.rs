@@ -25,7 +25,7 @@ use mycelium::client::Client;
 use mycelium::flow::Flows;
 use mycelium::group::{Group, Pattern};
 use mycelium::hold::environment::ServiceManager;
-use mycelium::hold::journal::SystemJournal;
+use mycelium::hold::journal::{Broke, SystemJournal};
 use mycelium::hold::start::{Scope, Starter, login_shell};
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
 use mycelium::link::dial::{Connection, Dial as _, Held, KEYS_MOST, Program, Ssh, Way};
@@ -10660,7 +10660,9 @@ fn ended_line(id: &str, kept: io::Result<Option<hold::outcome::Outcome>>) -> Str
 }
 
 /// Says in `journal` that the attach of `session` through `host` of
-/// `realm` broke, where `left` is a fault.
+/// `realm` broke, where `left` is a fault. However a host lets a window
+/// go is no fault, one that can't be reached among them: the window
+/// says it in words of its own and its holder may wait it out.
 fn break_journalled(
     journal: &SystemJournal,
     realm: &str,
@@ -10668,8 +10670,14 @@ fn break_journalled(
     session: &str,
     left: &io::Result<hosted_attach::Left>,
 ) {
-    let _ = (journal, realm, host, session, left);
-    todo!("said by the change this stands in for")
+    if let Err(why) = left {
+        journal.broke(&Broke {
+            realm: realm.to_owned(),
+            host: host.to_owned(),
+            session: session.to_owned(),
+            why: why.to_string(),
+        });
+    }
 }
 
 /// Joins `session` through the pi host `host` of `realm` on this machine
@@ -10708,6 +10716,9 @@ fn attach_hosted(realm: &str, host: &str, session: &str) -> io::Result<ExitCode>
     // Typing is read on a thread of its own, waiting on a key nobody will
     // press now.
     runtime.shutdown_background();
+    // The window says a fault as this returns and may close on it, as a
+    // launcher's does, so the journal of this machine is told it first.
+    break_journalled(&SystemJournal::here(), realm, host, session, &left);
     let left = left?;
     // A socket nobody listens on, as a host that crashed leaves, says no
     // host ran; any that answered, however late, did.

@@ -244,17 +244,59 @@ pub struct Broke {
 }
 
 impl Broke {
-    /// What it says, in a line.
+    /// What it says, in a line, each word kept to it ([`kept`]).
     #[must_use]
     pub fn line(&self) -> String {
-        todo!("said by the change this stands in for")
+        format!(
+            "attach to {} through the pi host {} of {} broke: {}",
+            kept(&self.session),
+            kept(&self.host),
+            kept(&self.realm),
+            kept(&self.why)
+        )
     }
 
-    /// Its entry in the journal's own form.
+    /// Its entry in the journal's own form, erring, since the window
+    /// shows nothing of the session it was opened for; each of its
+    /// words a field of its own, so a search finds every attach that
+    /// broke on one host, or for one session.
     #[must_use]
     pub fn entry(&self) -> String {
-        todo!("written by the change this stands in for")
+        [
+            ("MESSAGE", self.line()),
+            ("PRIORITY", "3".to_owned()),
+            ("SYSLOG_IDENTIFIER", "mycelium".to_owned()),
+            ("MYCELIUM_REALM", kept(&self.realm)),
+            ("MYCELIUM_HOST", kept(&self.host)),
+            ("MYCELIUM_SESSION", kept(&self.session)),
+            ("MYCELIUM_BROKE", kept(&self.why)),
+        ]
+        .iter()
+        .flat_map(|(field, value)| [*field, "=", value.as_str(), "\n"])
+        .collect()
     }
+}
+
+/// `text` as an entry of a broken attach keeps it: whole where it is at
+/// most [`WORDS_AT_MOST`] characters, and else its opening with how
+/// many more there were; then each control and format character
+/// escaped, as a line of the log is ([`crate::lines::tell`]), a line
+/// break among them. Escaped rather than made a space, as a held
+/// program's name is ([`one_line`]), since these words are read to
+/// learn what went wrong, and a control left in a value is one its
+/// reader's terminal may obey. Cut first, so the count is of the
+/// characters the words had and no escape is cut in two.
+fn kept(text: &str) -> String {
+    let all = text.chars().count();
+    if all <= WORDS_AT_MOST {
+        return crate::declared::controls_escaped(text);
+    }
+    let opening: String = text.chars().take(WORDS_AT_MOST).collect();
+    format!(
+        "{} (and {} more characters)",
+        crate::declared::controls_escaped(&opening),
+        all - WORDS_AT_MOST
+    )
 }
 
 /// `text` with no line breaks, which the journal's simple form can't
@@ -320,10 +362,14 @@ impl SystemJournal {
         }
     }
 
-    /// Says an attach to a session in a pi host broke.
+    /// Says an attach to a session in a pi host broke. No holder says
+    /// it, so it is no part of [`Journal`], which each holder's
+    /// stand-in would have to learn. Where the journal won't take it,
+    /// as on a machine with none, nothing more is said: the attach's
+    /// own window has the fault's line already, as no end of a held
+    /// program has, so standard error would be told it a second time.
     pub fn broke(&self, broke: &Broke) {
-        let _ = (&self.socket, broke);
-        todo!("sent by the change this stands in for")
+        let _ = self.send(&broke.entry());
     }
 
     fn send(&self, entry: &str) -> io::Result<()> {
