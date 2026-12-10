@@ -1934,6 +1934,33 @@ mod tests {
         );
     }
 
+    // The word let go for a first-word maker was let go with the
+    // words any other is: that it «keeps only the very way already
+    // held as its own word or its maker's», where the way on disk
+    // IS held as heard from the machine `made-by` names. Nothing
+    // said the mark is why, nor what mends it, to whoever reads a
+    // room's log to learn why two machines lapsed for their
+    // maker's silence (000052: F2, F14, F18).
+    #[test]
+    fn an_unheld_ends_word_let_go_for_a_first_word_maker_says_its_mark_is_why() {
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let maker = Maker::OnItsWord("heron".to_owned());
+        let long_ago = now - SignedDuration::from_hours(4);
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        holds(dir.path(), "osprey", "heron", long_ago);
+        let mut passing = with_osprey_unheld(dir.path());
+        passing.hear(vec![says("osprey", now)], now, &maker);
+        let told = passing.refused.iter();
+        let told: Vec<_> = told.filter(|line| line.contains("osprey's own")).collect();
+        assert!(
+            told.iter().any(|line| {
+                line.contains("heard from heron, which is kept as having made this one only on")
+                    && line.contains("`said-made-by`")
+            }),
+            "the log is told the mark is why, and what mends it: {told:?}"
+        );
+    }
+
     // A way held as heard from any other end is that end's word:
     // the word of an end nothing held leaves it as it was heard,
     // where one held to its name ahead takes it as its own.
