@@ -262,23 +262,50 @@ ShellRoot {
             Sessions.key(live) === "LIVE01 question-1" && Sessions.ringing === live,
             `${Sessions.key(live)} ${Sessions.ringing?.address}`);
         // Its bell rang as it was first heard, the node marking Joel nowhere. Once the node
-        // says his desktop marks him away, the same ask heard as new sounds nothing, and
-        // sounds again once the mark says he's here; the node is asked for a machine only
-        // as its mark moves. What's said of each is read from the journal
+        // says his desktop marks him away, the same ask heard as new sounds nothing, its
+        // session still the one rung for, and sounds again once the mark says he's here;
+        // the node is asked for a machine only as its mark moves. The first mark comes as
+        // the watch's whole answer and each after as the change a node tells, only what
+        // differs, so one marking him away again holds only if the record kept what the
+        // change left out. What's said of each is read from the journal
         // (sessions-heard.sh).
         const bells = () => Niri.spawns.filter(one => one === "ring --volume=0.5 bell.oga").length;
-        const marked = word => {
-            PiSource.markKind.said(JSON.stringify({ id: "all", records: [{ key: "machine:here",
-                name: Sessions.machine, here: true,
-                here_mark: { mark: word, written: Date.now() } }] }));
+        const heardAnew = () => {
             Sessions.told = {};
             Sessions.stoppedChanged();
-            return [Sessions.markedAway, bells()];
+            return bells();
         };
-        const bellsHeard = [bells(), marked("away"), marked("here"), root.markWhen];
+        const marked = (word, told) => {
+            const mark = { mark: word, written: Date.now() };
+            PiSource.markKind.said(JSON.stringify(told === "changed"
+                ? { id: "all", changed: [{ key: "machine:here", here_mark: mark }] }
+                : { id: "all", records: [{ key: "machine:here", name: Sessions.machine,
+                    here: true, here_mark: mark }] }));
+            const rings = heardAnew();
+            return [Sessions.markedAway, rings, Sessions.ringing === live];
+        };
+        const bellsHeard = [bells(), marked("away", "whole"), marked("here", "changed"),
+            marked("away", "changed"), marked("here", "changed"), root.markWhen];
         expect("the want bell sounds but while the node says his desktop marks him away",
-            JSON.stringify(bellsHeard) === '[1,[true,1],[false,2],["here_mark"]]',
+            JSON.stringify(bellsHeard) === "[1,[true,1,true],[false,2,true],[true,2,true],"
+                + '[false,3,true],["here_mark"]]',
             JSON.stringify(bellsHeard));
+        // Marked here, a call a session holds until he's back rings as any want does, by
+        // its flag or by the harness's words for a hold: he named two silences, away and
+        // do not disturb, "otherwise, let the bell ring" (2026-12-10). Each want is put
+        // on the session's presence as it stands here, where the ring reads it, and
+        // taken off after.
+        const wanting = wants => {
+            live.presence.wants = wants;
+            return heardAnew();
+        };
+        const asked = new Date().toISOString();
+        const callsHeard = [
+            wanting({ kind: "approval", since: asked, said: "Allow bash?", held: true }),
+            wanting({ kind: "approval", since: asked, said: "Holds a call for you: bash" })];
+        live.presence.wants = undefined;
+        expect("a call held until he's back rings the want bell while he's marked here",
+            JSON.stringify(callsHeard) === "[4,5]", JSON.stringify(callsHeard));
         // One he puts off stays put off while its session stands on that
         // ask, though the daemon, whose hour for it is over or never began,
         // says nothing of it (this stand-in never does): among those put off,
