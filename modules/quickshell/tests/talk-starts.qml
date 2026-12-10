@@ -247,7 +247,7 @@ QtObject {
             [saidIn("start a cell in the same zone //system/reef"),
                 saidIn("start a cell in wrold //system/reef"),
                 saidIn("start a cell in world's //system/reef"),
-                saidIn("start a cell in the monorepo //system/reef"),
+                saidIn("start a cell in the harbour //system/reef"),
                 saidIn("start a cell in Joel's zone //areas/shoal"),
                 saidIn("start a cell for mending //system/reef"),
                 saidIn("start a cell in wrold //system/reef/main.rs"),
