@@ -435,7 +435,38 @@ if ((after_landing)); then
       "commit main moved to." >&2
     end_as 1
   fi
-  lacking "${checks[@]}" "${after[@]}"
+  # A landing is judged by the checks its own gate names, where that
+  # gate can say them: every commit on main's line landed through the
+  # gate that stood then, on the checks that gate named, and a check
+  # main has named since is in no flake before it, so nothing can be
+  # built there to pass it. Until the change after 10 December 2026
+  # the lists here judged every landing, and from the merge that made
+  # a twelfth check wait no main before it could be taken by main's
+  # own gate. A landing whose tree holds no gate, or a gate from before
+  # one answered --asks, or one that answers with anything but checks
+  # named whole, is judged by the lists here, whole. A tip is never
+  # judged so: what merges is held to main's lists, further on.
+  held_to=("${checks[@]}" "${after[@]}")
+  every="every Linux check"
+  if its_gate=$(git show "${sha}:scripts/merge-gate.sh" 2> /dev/null) &&
+    its_waits=$(bash -s -- --asks <<< "${its_gate}" 2> /dev/null) &&
+    its_left=$(bash -s -- --asks --after <<< "${its_gate}" 2> /dev/null) &&
+    [[ -n ${its_waits} && -n ${its_left} ]]; then
+    named_there=()
+    named_whole=1
+    while IFS= read -r check; do
+      if [[ ${check} =~ ^checks\.${system}\.([a-z0-9-]+)$ ]]; then
+        named_there+=("${BASH_REMATCH[1]}")
+      else
+        named_whole=0
+      fi
+    done <<< "${its_waits}"$'\n'"${its_left}"
+    if ((named_whole)) && [[ ${named_there[*]} != "${held_to[*]}" ]]; then
+      held_to=("${named_there[@]}")
+      every="each of the ${#named_there[@]} Linux checks its own gate names"
+    fi
+  fi
+  lacking "${held_to[@]}"
   if ((${#missing[@]} > 0)); then
     echo "merge-gate: nothing kept in ${kept_in} says these passed at ${sha:0:12}:" \
       "${missing[*]}. Build them at that commit, as nix-offload there" \
@@ -443,7 +474,7 @@ if ((after_landing)); then
     end_as 1
   fi
   said="merge-gate: ${sha:0:12} is on main's line, and it, with all it held,"
-  said+=" passed every Linux check, those left for main among them, by what"
+  said+=" passed ${every}, those left for main among them, by what"
   said+=" ${kept_in} keeps, so a lock or a"
   if ((mac)); then
     echo "${said} node may take it, and a Mac built it."

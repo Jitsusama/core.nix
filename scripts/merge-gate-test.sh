@@ -797,4 +797,95 @@ expect refuses "${held}" "doesn't hold main as it is now, ${beyond:0:12}" \
   "a checkout set to fetch another branch alone still judges by main as the remote has it"
 git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
 
+# A landing is judged by the checks its own gate names. A main from
+# before a check joined the lists holds a gate that doesn't name it and
+# a flake that doesn't hold it, so nothing can be built there to pass
+# it: from the merge that made a twelfth check wait, on 10 December
+# 2026, until the change after, main's gate gave no main before that
+# one a yes.
+git init -q --bare -b main "${work}/lists.git"
+git clone -q "${work}/lists.git" "${work}/lists" 2> /dev/null
+cd "${work}/lists"
+mkdir nix scripts src
+cp "${counts}" nix/counts.sh
+echo '#[allow(dead_code)]' > src/old.rs
+printf '%s\n' "# Waiting." "src/old.rs 1" > nix/suppressions-waiting.txt
+joined=mycelium-type-checks-for-a-mac
+sed "/^  ${joined}\$/d" "${gate}" > scripts/merge-gate.sh
+if cmp -s "${gate}" scripts/merge-gate.sh; then
+  echo "FAIL the gate names no ${joined} to take out, so the cases below judge nothing" >&2
+  exit 1
+fi
+git add nix scripts src
+before=$(commit "a gate from before the check joined")
+# One that names a check the gate here doesn't, as a main would whose
+# check was since taken out of the lists.
+sed 's/^  toml-is-clean$/&\n  told-apart/' "${gate}" > scripts/merge-gate.sh
+git add scripts
+wider=$(commit "a gate naming one more")
+# Gates that can't say their lists: one whose answer holds a line that
+# is no check named whole, one that names a check and ends 1, and one
+# that names nothing left for main.
+printf '%s\n' 'echo checks.x86_64-linux.mycelium' 'echo any check at all' \
+  > scripts/merge-gate.sh
+git add scripts
+loose=$(commit "a gate answering with more than checks")
+printf '%s\n' 'echo checks.x86_64-linux.mycelium' 'exit 1' > scripts/merge-gate.sh
+git add scripts
+failing=$(commit "a gate that names a check and fails")
+cat > scripts/merge-gate.sh << 'HALVED'
+[[ $* == --asks ]] && echo checks.x86_64-linux.mycelium
+exit 0
+HALVED
+git add scripts
+halved=$(commit "a gate naming nothing left for main")
+cp "${gate}" scripts/merge-gate.sh
+git add scripts
+since=$(commit "the gate as it is")
+git push -q origin HEAD:main
+own=$((${#waited_for[@]} + ${#left_for_main[@]} - 1))
+pass_as_main "${before}" "${joined}"
+gate_flag=--after expect merges "${before}" \
+  "passed each of the ${own} Linux checks its own gate names, those left for main among them, by what ${kept_said} keeps" \
+  "a main from before a check joined the lists may be taken on the checks its own gate names, said so"
+pass_as_main "${before}" "${joined} mycelium-passes-clippy"
+gate_flag=--after expect refuses "${before}" \
+  "passed at ${before:0:12}: checks.x86_64-linux.mycelium-passes-clippy. Build" \
+  "such a main lacking a check its own gate names isn't to be taken, naming that check and no other"
+pass_as_main "${before}" "${joined} mycelium-as-shipped"
+gate_flag=--after expect refuses "${before}" \
+  "passed at ${before:0:12}: checks.x86_64-linux.mycelium-as-shipped. Build" \
+  "nor lacking one its own gate leaves for main"
+pass_as_main "${since}" "${joined}"
+gate_flag=--after expect refuses "${since}" \
+  "passed at ${since:0:12}: checks.x86_64-linux.${joined}. Build" \
+  "a main whose own gate names the check isn't to be taken without it"
+pass_as_main "${since}"
+gate_flag=--after expect merges "${since}" \
+  "passed every Linux check, those left for main among them" \
+  "and with it that main may be taken, said as where the lists are the gate's own"
+pass_as_main "${wider}"
+gate_flag=--after expect refuses "${wider}" \
+  "passed at ${wider:0:12}: checks.x86_64-linux.told-apart. Build" \
+  "a main whose own gate names a check the gate here doesn't is held to it"
+for unsaid in "${loose}" "${failing}" "${halved}"; do
+  pass_as_main "${unsaid}" "${joined}"
+  gate_flag=--after expect refuses "${unsaid}" \
+    "passed at ${unsaid:0:12}: checks.x86_64-linux.${joined}. Build" \
+    "a main whose gate can't say its lists is judged by the lists here, whole"
+  pass_as_main "${unsaid}"
+  gate_flag=--after expect merges "${unsaid}" \
+    "passed every Linux check, those left for main among them" \
+    "and may be taken once every check here passed at it"
+done
+# A tip is never judged so: a head bringing a gate that names fewer is
+# held to main's lists, whole.
+sed "/^  ${joined}\$/d" "${gate}" > scripts/merge-gate.sh
+git add scripts
+fewer=$(commit "a head whose gate names fewer")
+pass "${fewer}" "${joined}"
+expect refuses "${fewer}" "checks.x86_64-linux.${joined}. Build" \
+  "a head bringing a gate that names fewer is still held to main's lists"
+cd "${work}/tree"
+
 finish
