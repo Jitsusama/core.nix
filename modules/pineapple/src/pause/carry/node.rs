@@ -94,8 +94,10 @@
 //! than one past the last put for its stop, which is noted before it
 //! is put (`note.rs`), so a clock stepped back misorders nothing while
 //! the note is kept. Joel's stop on everything, which isn't carried
-//! from here, notes the same in its pause's record
-//! (src/pause/beyond.rs). Where the note is lost, as with a state folder
+//! from here, notes its stamp so in its pause's record before any
+//! machine is asked (src/pause/beyond.rs), and each try of its
+//! resume's once the try has answered (src/pause/undoing.rs).
+//! Where the note is lost, as with a state folder
 //! put back, the clock alone orders them: a keep is then refused until
 //! the clock passes what the node holds, and is asked again each
 //! minute as any refused. A refusal is that record's
@@ -414,8 +416,10 @@ fn ended(why: &str) -> Option<i32> {
 /// asked the run alone, beside its lot's acts; one whose run does the
 /// act it said itself wasn't for it joins them, and one whose run
 /// fails, for any cause but that it couldn't start here, is one of
-/// them no longer, in any realm. No copy says it was sent sooner than
-/// `sent`, which is left as when the last lot's say they were.
+/// them no longer, in any realm. The first lot's copies say they
+/// were sent at `sent`, which whoever asks noted before, and each
+/// lot's after it as the clock reads then and no sooner; `sent` is
+/// left as when the last lot's say they were.
 pub(super) fn give(
     here: Here<'_>,
     runs: &mut dyn Runs,
@@ -440,11 +444,14 @@ pub(super) fn give(
     let mut script = None;
     let unstarted = unstarted(mycelium);
     let mut answers = Vec::new();
-    for lot in at.chunks(AT_ONCE) {
-        // Read as each lot is put, so a lot that follows one that hung
-        // isn't stamped as sent before the hang, and never sooner than
-        // the lot before it or the floor the note keeps.
-        *sent = reach::now_from(runs, here.at).max(*sent);
+    for (before, lot) in at.chunks(AT_ONCE).enumerate() {
+        // The first lot is put as sent when the note says, read once
+        // and noted before this. Each after it is read as it is put,
+        // so one that follows a lot that hung isn't stamped as sent
+        // before the hang, and never sooner than the lot before it.
+        if before > 0 {
+            *sent = reach::now_from(runs, here.at).max(*sent);
+        }
         let sent = *sent;
         let mut run = |one: &Reached| {
             let script = script.get_or_insert_with(|| match act {

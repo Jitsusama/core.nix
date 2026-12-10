@@ -1,10 +1,12 @@
 //! When each copy says it was sent: later than the last put for its
 //! stop, whatever the clock reads, and noted before the copy is put.
 
+use std::cell::Cell;
 use std::fs;
+use std::path::Path;
 
-use pineapple::pause;
 use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, unreached};
+use pineapple::pause::{self, Runs};
 use serde_json::{Value, json};
 
 use super::super::carry::{gave, heard, keep};
@@ -104,6 +106,92 @@ fn each_machine_a_stop_is_put_to_is_noted_as_owed_it_before_the_put() {
     );
 }
 
+/// The fake machine under a clock that reads a millisecond later each
+/// time it is read, as a real one does between a note and a put.
+struct Ticking(Machine, Cell<u64>);
+
+impl Runs for Ticking {
+    fn run(&mut self, program: &Path, args: &[String]) -> Result<String, String> {
+        self.0.run(program, args)
+    }
+
+    fn run_all(&mut self, runs: &[(&Path, &[String])]) -> Vec<Result<String, String>> {
+        self.0.run_all(runs)
+    }
+
+    fn now_ms(&self) -> Option<u64> {
+        self.1.set(self.1.get() + 1);
+        Some(self.1.get())
+    }
+}
+
+#[test]
+fn a_copy_says_it_was_sent_when_the_note_kept_before_its_put_says() {
+    let state = scratch("node-sent-ticking");
+    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    let named = naming(&["room"]);
+    let note = state.join(format!("carried/{NAME}.json"));
+    let fake = Machine {
+        peek: Some(note.clone()),
+        ..machine()
+    };
+    let mut here = Ticking(fake, Cell::new(9_000));
+
+    Carrier::default().carry(&named, &state, "here", 9_000, &mut here);
+
+    let peeked: Value =
+        serde_json::from_str(here.0.peeked.as_deref().unwrap_or_default()).unwrap_or_default();
+    let put = kept_on(&here.0, "room").map(|kept| kept["sent"].clone());
+    assert_eq!(
+        (
+            put.as_ref(),
+            put.as_ref().and_then(Value::as_u64) > Some(9_000)
+        ),
+        (Some(&peeked["sent"]), true),
+        "the room's copy says it was sent as the clock read, and when the note kept \
+         before it was put says, though the clock read later by the put: a restart \
+         as the give runs reads no stamp sooner than a copy that may land"
+    );
+    assert_eq!(
+        json(&note)["sent"],
+        peeked["sent"],
+        "and the note kept once each has answered says the same"
+    );
+}
+
+#[test]
+fn a_note_kept_before_copies_said_when_they_were_sent_still_names_who_holds_the_stop() {
+    let state = scratch("node-sent-older-note");
+    let record = heard("slack:C1:1.000000");
+    keep(&state, NAME, &resumed(&record));
+    let note = state.join(format!("carried/{NAME}.json"));
+    fs::create_dir_all(state.join("carried")).expect("a folder for the note");
+    let older = json!({"machines": [
+        {"machine": "room", "realm": null, "asked": false, "holds": record},
+    ]});
+    fs::write(&note, older.to_string()).expect("a note as it was kept before");
+    let mut here = machine();
+
+    let gives = look(
+        &mut Carrier::default(),
+        &naming(&[]),
+        &state,
+        9_000,
+        &mut here,
+    );
+
+    assert_eq!(
+        (gives, stands_as_sent(&here), &json(&note)["sent"]),
+        (
+            vec![gave(NAME, "room", Gift::Resume)],
+            Some((false, 9_000)),
+            &json!(9_000)
+        ),
+        "the room the note names is given the resume, sent as the clock reads where \
+         no copy before it is noted, and the note says so from then on"
+    );
+}
+
 #[test]
 fn a_stop_heard_again_while_a_machine_is_owed_its_end_is_sent_later_than_its_last_copy() {
     let state = scratch("node-sent-ended");
@@ -115,25 +203,31 @@ fn a_stop_heard_again_while_a_machine_is_owed_its_end_is_sent_later_than_its_las
     let ahead = 5 * AGAIN_MS;
     look(&mut carrier, &named, &state, ahead, &mut here);
     fs::remove_file(state.join(format!("stops/{NAME}.json"))).expect("forgotten here");
-    // The clock here stepped back, and the Mac takes no run, so its end
-    // is owed and the stop's note is kept.
-    here.unreached = Some("machine=mac");
+    // The clock here stepped back, and no link carries the end to the
+    // room, so it is owed there and the stop's note is kept.
+    here.unreached = Some(LINK_DOWN);
     look(&mut carrier, &named, &state, 5_000, &mut here);
     let noted = json(&state.join(format!("carried/{NAME}.json")));
     assert_eq!(
-        (kept_on(&here, "room"), &noted["machines"][0]["machine"]),
-        (None, &json!("mac")),
-        "the room's node dropped its copy, and the Mac is still noted as holding its own"
+        (stands_as_sent(&here), &noted["machines"][0]["machine"]),
+        (Some((true, ahead)), &json!("room")),
+        "the room's node holds the copy it was given still, and is noted as owed its end"
     );
-    keep(&state, NAME, &record);
+    let mut widened = record.clone();
+    widened["reaches"] = json!(["everything"]);
+    keep(&state, NAME, &widened);
+    here.unreached = None;
 
-    look(&mut carrier, &named, &state, 6_000, &mut here);
+    look(&mut carrier, &named, &state, 5_000 + AGAIN_MS, &mut here);
 
     assert_eq!(
-        stands_as_sent(&here),
-        Some((true, ahead + 1)),
-        "heard again, the stop is put to the room as sent after the copy it was last \
-         given, not as the clock reads"
+        (
+            stands_as_sent(&here),
+            kept_on(&here, "room").map(|kept| kept["reaches"].clone())
+        ),
+        (Some((true, ahead + 1)), Some(json!(["everything"]))),
+        "heard again and wider, the stop is put to the room as sent after the copy it \
+         holds, not as the clock reads, so its node keeps it as it now stands"
     );
 }
 
