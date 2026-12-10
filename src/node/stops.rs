@@ -177,8 +177,12 @@ impl<S: Store> Shared<S> {
         }
         match self.asks.stops(machine, act).await {
             Ok(Ok(Response::Stops(Answered { ended, .. }))) => ended,
-            Ok(Ok(other)) => Ended::Refused {
-                why: format!("its machine answered {other:?}, not how its record stands"),
+            // It says nothing of the record, which may be kept by now.
+            Ok(Ok(_)) => Ended::Unknown {
+                why: format!(
+                    "{machine} answered something other than how a stop's record ended, so \
+                     its record may be kept or dropped or as it was"
+                ),
             },
             // Each says whose build is from before the ask, first.
             Ok(Err(why)) if why.starts_with(UNREAD_BY_AN_OLDER_NODE) => Ended::TooOld {
@@ -213,13 +217,35 @@ fn acted(folder: &Path, act: &Act, maker: &str, here: &str) -> (Ended, Option<St
     let _writing = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
     let mut made_room = None;
     let done = match act {
-        Act::Keep(record) => {
-            keep(folder, record, maker, here, &mut made_room).map(|()| Ended::Kept)
-        }
-        Act::Drop(id) => drop_kept(folder, id).map(|()| Ended::Dropped),
+        Act::Keep(record) => keep(folder, record, maker, here, &mut made_room),
+        Act::Drop(id) => drop_kept(folder, id),
     };
     let ended = done.unwrap_or_else(|why| Ended::Refused { why });
     (ended, made_room)
+}
+
+/// What a keep whose record is in place says where its folder
+/// couldn't be synced after; why follows, after `: `.
+pub(super) const KEPT_UNSYNCED: &str = "its record was put in place and its folder couldn't be                                         synced, so it may not stand after a power cut";
+
+/// What a drop whose record is taken away says where its folder
+/// couldn't be synced after; why follows, after `: `.
+pub(super) const DROPPED_UNSYNCED: &str = "its record was taken away and its folder couldn't                                            be synced, so it may stand again after a power cut";
+
+/// How an act that changed its folder ended: `done` where the folder
+/// was `synced` after it. Where it couldn't be, what was asked is
+/// done, and read by every session there, and may not stand after a
+/// power cut: that is no refusal, which says the record of that id
+/// is as it was, so it ends as an ask whose end isn't known
+/// ([`Ended::Unknown`]), `unsynced` saying which. What asks then
+/// asks again, and the same act done again is synced or says so.
+pub(super) fn settled(synced: rustix::io::Result<()>, done: Ended, unsynced: &str) -> Ended {
+    match synced {
+        Ok(()) => done,
+        Err(error) => Ended::Unknown {
+            why: format!("{unsynced}: {error}"),
+        },
+    }
 }
 
 /// The folder at `path`, opened so each name asked of it after is
@@ -316,6 +342,13 @@ fn overtaken(folder: &OwnedFd, name: &str, record: &Record) -> Result<(), String
 /// none is taken away for another, and the new one is kept beside
 /// them, since a stop the person said holds whatever the count.
 ///
+/// Every record there is read for it, under the lock a record is
+/// written under: one read as resumed may stand again by a keep
+/// before it is taken away, and taking it away then would lift a
+/// stop the person said. So a keep of a new id past that count
+/// holds every other ask of this folder while it reads, and only
+/// those: it runs off the node's loop.
+///
 /// # Errors
 ///
 /// Where none says it was resumed and the folder holds the most a
@@ -397,7 +430,7 @@ fn keep(
     maker: &str,
     here: &str,
     made_room: &mut Option<String>,
-) -> Result<(), String> {
+) -> Result<Ended, String> {
     let folder = opened(path)?;
     let name = format!("{}.json", record.id);
     if rustix::fs::statat(&folder, name.as_str(), AtFlags::SYMLINK_NOFOLLOW).is_ok() {
@@ -433,12 +466,8 @@ fn keep(
         let _ = rustix::fs::unlinkat(&folder, staged.as_str(), AtFlags::empty());
         return Err(format!("its record couldn't be written: {error}"));
     }
-    rustix::fs::fsync(&folder).map_err(|error| {
-        format!(
-            "its record was put in place and its folder couldn't be synced, so it may not \
-             stand after a power cut: {error}"
-        )
-    })
+    let synced = rustix::fs::fsync(&folder);
+    Ok(settled(synced, Ended::Kept, KEPT_UNSYNCED))
 }
 
 /// Drops the record `id` names from the folder at `path`, and syncs
@@ -456,7 +485,7 @@ fn keep(
 ///
 /// Why it isn't dropped: the folder can't be opened or written, or
 /// what stands under that name is no file, as a folder is.
-fn drop_kept(path: &Path, id: &str) -> Result<(), String> {
+fn drop_kept(path: &Path, id: &str) -> Result<Ended, String> {
     let folder = opened(path)?;
     let name = format!("{id}.json");
     match rustix::fs::unlinkat(&folder, name.as_str(), AtFlags::empty()) {
@@ -467,10 +496,6 @@ fn drop_kept(path: &Path, id: &str) -> Result<(), String> {
             ));
         }
     }
-    rustix::fs::fsync(&folder).map_err(|error| {
-        format!(
-            "its record was taken away and its folder couldn't be synced, so it may stand \
-             again after a power cut: {error}"
-        )
-    })
+    let synced = rustix::fs::fsync(&folder);
+    Ok(settled(synced, Ended::Dropped, DROPPED_UNSYNCED))
 }
