@@ -24511,7 +24511,15 @@ node's next count, told as it was, where it did not, since a cell
 that read on meanwhile, by another of its senses, goes on from the
 highest count it was shown and would never read a record that stood
 again under it. One that waits is woken to look, as by a node's
-start. A record is read once a read of its cell's own session has
+start. A cell whose senses come to be kept under another session from
+one gathering to the next, as where two presences name its session
+and their order turns, or its session is named anew, with its address,
+each want's id and how each stands as they were, keeps each record
+whole at its count, read as it was, and nothing stays by the session
+it left, so that is no word to it either; a sense under the same
+want's id that is another sense, or a second session of the cell
+while the first still stands, is newly taken. A record is read once
+a read of its cell's own session has
 shown it and an ask of that session has come since by a count at or
 past the record's own, until it next moves: a reader asks for what
 moved after the highest count it was shown, so that ask is its word
