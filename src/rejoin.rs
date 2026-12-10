@@ -5423,4 +5423,69 @@ mod tests {
         assert!(!Carried::Nowhere.leads_to("kestrel", 7), "none takes it");
         assert!(!Carried::Unheard.leads_to("kestrel", 7), "none was heard");
     }
+
+    /// A window of kitty's, as a join tells its node.
+    fn kitty() -> Window {
+        Window {
+            terminal: "kitty".to_owned(),
+            id: "7".to_owned(),
+            within: None,
+            app_id: None,
+            joined_at: None,
+        }
+    }
+
+    /// How long after `began` each time a join told the node at `node`
+    /// of its window, within `within`: the node, at `listens`, keeps
+    /// each word and lets its connection go after `stands`.
+    async fn told_at(
+        listens: &tokio::net::UnixListener,
+        stands: Duration,
+        within: Duration,
+    ) -> Vec<Duration> {
+        let began = Instant::now();
+        let mut asked = Vec::new();
+        while let Ok(Ok((asking, _))) =
+            tokio::time::timeout_at(began + within, listens.accept()).await
+        {
+            asked.push(began.elapsed());
+            let (reading, mut writing) = asking.into_split();
+            let mut line = String::new();
+            let mut reading = tokio::io::BufReader::new(reading);
+            reading
+                .read_line(&mut line)
+                .await
+                .expect("the word is read");
+            let mut kept = serde_json::to_vec(&Reply::Ok(Response::Joined)).expect("an answer");
+            kept.push(b'\n');
+            writing.write_all(&kept).await.expect("the word is kept");
+            tokio::time::sleep(stands).await;
+        }
+        asked
+    }
+
+    // A test lead's row of 10 December 2026, and a lead's word of the
+    // 9th to guard against herds: a node that keeps a join's word of
+    // its window and lets it go at once was told again a second on,
+    // every time, by every join on the machine, for as long as that
+    // went on. A word kept for less than a try that held waits on
+    // doubling, as one the node never heard does.
+    #[tokio::test(start_paused = true)]
+    async fn a_node_that_lets_a_kept_window_go_at_once_is_told_again_ever_more_slowly() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("work.sock");
+        let listens = tokio::net::UnixListener::bind(&node).expect("a node's socket");
+        let target = Target::Held("5e55".to_owned());
+        let told = tells(node, "skiff", &target, kitty(), Waits::default());
+
+        let asked = told_at(&listens, Duration::ZERO, Duration::from_secs(60)).await;
+        drop(told);
+
+        // 1, 2, 4, 8 and 16 s apart, each a part of a second more:
+        // six in a minute, where a second apart would be thirty.
+        assert!(
+            (2..=7).contains(&asked.len()),
+            "told again ever more slowly, not a second apart: {asked:?}"
+        );
+    }
 }
