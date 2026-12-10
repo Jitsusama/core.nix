@@ -10,7 +10,9 @@
 //! starter, or name none, is a case of its own, on the nodes and the
 //! room its helpers share.
 
-use super::super::worker::tests::presence;
+use super::super::worker::Holdings;
+use super::super::worker::tests::reads::client_with;
+use super::super::worker::tests::{Client, presence};
 use super::carried_beside::{as_its_links_end, tells_its_seat};
 use super::carries_itself::{listed, skiff_room, skiff_seated};
 use super::carry_failed::{carried_on, carry_fails};
@@ -1459,5 +1461,114 @@ async fn the_persons_carry_of_a_rooms_seat_says_the_starter_the_rooms_book_names
         (Some("KESTRL"), &json!("KESTRL")),
         "and skiff's own book names that cell of the hold on tern, on a line that says \
          its session left with it"
+    );
+}
+
+/// Skiff as a room's node ([`skiff_room`]), all it keeps in `dir`,
+/// with its seat 01b2 present through its worker socket as a seat's
+/// pi presents it, but saying a pi host holds it, and the connection
+/// that keeps it present.
+async fn skiff_seated_saying_a_host(dir: &Path, store: &Memory) -> (Shared<Memory>, Client) {
+    let room = skiff_room(dir, store);
+    let door = room.clone();
+    let (seat, said) = tokio::task::spawn_blocking(move || {
+        let mut seat = client_with(&door, &Holdings::default());
+        let mut says = presence("01b2", "7WRKR1");
+        says["fence"] = json!("none");
+        says["hosted"] = json!({"host": "work-background", "conversation": "c-native"});
+        let said = seat.ask(&json!({"Presence": {"presence": says}}));
+        (seat, said)
+    })
+    .await
+    .expect("it presents");
+    assert_eq!(
+        said,
+        json!({"Ok": "Present"}),
+        "its node keeps its presence"
+    );
+    room.read_sessions();
+    (room, seat)
+}
+
+/// Has `room` be a node that launches its machine's sessions as an
+/// account, as a room's does, and its own record seat each of
+/// `sessions` in its hold 5e551011, saying a host holds it or not,
+/// as a look does that finds them all there while the hold's command
+/// names one, one look for each; its seats are kept in no file from
+/// here on.
+fn seats_in_its_hold(room: &mut Shared<Memory>, sessions: &[(&str, bool)]) {
+    room.launches_as = Some(rustix::process::geteuid().as_raw());
+    room.seats = Arc::new(ended::seats::Seats::keeping_in(None, false));
+    let found: Vec<_> = (sessions.iter())
+        .map(|(session, hosted)| ended::seats::Found {
+            session,
+            hold: "5e551011",
+            hosted: *hosted,
+            left: false,
+            spoke: None,
+        })
+        .collect();
+    for (session, _) in sessions {
+        let command = ["pi", "--session", session].map(str::to_owned);
+        let hold = ended::seats::Hold {
+            id: "5e551011",
+            command: &command,
+            since: "2026-12-09T00:00:00Z",
+        };
+        room.seats
+            .look(&found, &[hold], &[], jiff::Timestamp::now())
+            .expect("a look");
+    }
+    for (session, _) in sessions {
+        assert!(
+            room.seats.sits(session, "5e551011"),
+            "{session} sits in the hold by its node's own record"
+        );
+    }
+}
+
+/// The starter the first line `dir`'s carries keep names, and the
+/// line.
+fn starter_kept_first(dir: &Path) -> (Option<Value>, Value) {
+    let kept = fs::read_to_string(dir.join("carries.jsonl")).expect("the carry is kept");
+    let first = kept.lines().next().expect("the carry's own line");
+    let line: Value = serde_json::from_str(first).expect("a JSON line");
+    (line.get("starter").cloned(), line)
+}
+
+// The security register's row of 9 December 2026: a room's seat
+// writes its own presence, and one that says a pi host holds it was
+// read as running in no hold of its own, so the person's carry of it
+// kept no starter and its arrival was booked as one that left with
+// none: the cell that started it was named nowhere it landed. The
+// worker's door keeps what a seat says of a host, since a real
+// host's conversations say it, so the starter is read of the hold
+// this node's own record seats the session in, alone.
+#[tokio::test]
+async fn a_rooms_seat_saying_a_host_holds_it_leaves_with_the_starter_its_book_names() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (mut room, _seat) = skiff_seated_saying_a_host(dir.path(), &store).await;
+    let seat = listed(&room, "01b2");
+    assert!(
+        seat.presence["hosted"].is_object(),
+        "its node keeps what its seat said of a host: {:?}",
+        seat.presence
+    );
+    seats_in_its_hold(&mut room, &[("01b2", true)]);
+    let mut asked = as_its_links_end(dir.path(), &room);
+    asked.starts = two_booked(&dir.path().join("work.sock"));
+    let told = tells_its_seat(&asked, "tern").await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        matches!(&told, Answer::Ok(Response::Steered { .. })),
+        "its seat is told the person's carry: {told:?}"
+    );
+    let (starter, line) = starter_kept_first(dir.path());
+    assert_eq!(
+        (&line["by"], &line["session"], starter.as_ref()),
+        (&json!("person"), &json!("01b2"), Some(&json!("KESTRL"))),
+        "kept naming the cell its book says started the hold it sits in: {line}"
     );
 }
