@@ -43,16 +43,19 @@ onLinux {
   # where it was refused. An ending mycelium gains fails here only where
   # it ends with a status pineapple reads as another's, or ends 0 in the
   # word of a keep; with a status of its own it is read as any status
-  # unnamed is, a give that failed where it may have landed. A line of
-  # either match that no arm can be read from fails too, so an ending in
-  # a shape the reading doesn't know isn't passed unseen. The same reading is shown on stand-ins for both
-  # places, which end in statuses and a word of their own and are read
-  # only against each other, so a real move changes none of them: each
-  # case below names every line the reading must give and no more, and a
-  # case that reads wrongly is said by name with what it gave, before
-  # anything is said of the lock. It holds core's own lock: a machine
-  # running a mycelium ahead of this lock is asked by a pineapple with
-  # every check here green.
+  # unnamed is, a give that failed where it may have landed. Two endings
+  # pineapple names that come to one status fail, whether or not its
+  # constants followed them. A line of either match that no arm can be
+  # read from fails too, a word of more than one word among them, so an
+  # ending in a shape the reading doesn't know isn't passed unseen. The
+  # same reading is shown on stand-ins for both places, which end in
+  # statuses and a word of their own and are read only against each
+  # other, so a real move changes none of them: each case below names
+  # every line the reading must give and no more, and a case that reads
+  # wrongly is said by name with what it gave, before anything is said
+  # of the lock. It holds core's own lock: a machine running a mycelium
+  # ahead of this lock is asked by a pineapple with every check here
+  # green.
   pineapple-reads-an-ending-as-its-node-gives-it =
     let
       inherit (import ./stop-endings.nix { inherit lib; }) shorts;
@@ -63,6 +66,8 @@ onLinux {
       };
       # The stand-ins that agree: a node's two matches, between two blocks
       # of other types whose matches part from them and must not be read,
+      # and before a third function of its own block, shaped as the real
+      # `why` is, whose arms and folded lines must not be read either;
       # and a reader's constants, shaped as the real ones are.
       agreeing = {
         node = ''
@@ -94,6 +99,14 @@ onLinux {
                       Self::NotItsMaker { .. } => 15,
                       Self::NoFolder => 16,
                       Self::TooOld { .. } => 17,
+                  }
+              }
+              pub fn why(&self) -> Option<&str> {
+                  match self {
+                      Self::Kept => "another",
+                      Self::Unreached { .. } => 13,
+                      Self::Refused { why }
+                      | Self::Unasked { why } => Some(why),
                   }
               }
           }
@@ -141,8 +154,10 @@ onLinux {
       keeps = "Self::Kept | Self::Dropped => 0,";
       word = "Self::Kept => \"held\",";
       refused = "Self::Refused { .. } => 13,";
-      unreadable = name: line: "${node} holds a line in `${name}` no arm can be read from: ${line}";
-      absent = name: "${node} holds no `fn ${name}` in `impl Ended` that opens with a match on itself";
+      last = "Self::TooOld { .. } => 17,\n        }";
+      unreadable =
+        name: line: "${node} holds a line in `${name}` no arm can be read from: ${builtins.toJSON line}";
+      absent = name: "${node} holds no `fn ${name}` in `impl Ended` that is one match on itself";
       # Each case: what the reading gave, and every line it must give.
       cases = {
         "a change that changes nothing" = {
@@ -199,6 +214,51 @@ onLinux {
         "a node whose drop is said in a keep's word" = {
           gave = stood "node" "Self::Dropped => \"let-go\"," "Self::Dropped => \"held\",";
           must = [ "${node} ends Dropped with 0 in the word \"held\", which pineapple reads as a keep" ];
+        };
+        "a node whose drop is said in words that open with a keep's" = {
+          gave = stood "node" "Self::Dropped => \"let-go\"," "Self::Dropped => \"held back\",";
+          must = [ (unreadable "word" "Self::Dropped => \"held back\",") ];
+        };
+        "a node saying an ending with an escape in it" = {
+          gave = stood "node" "Self::Dropped => \"let-go\"," "Self::Dropped => \"held\\tback\",";
+          must = [ (unreadable "word" "Self::Dropped => \"held\\tback\",") ];
+        };
+        "a node saying an ending in no word" = {
+          gave = stood "node" "Self::Dropped => \"let-go\"," "Self::Dropped => \"\",";
+          must = [ (unreadable "word" "Self::Dropped => \"\",") ];
+        };
+        "a node with a second arm on a line" = {
+          gave = stood "node" refused "${refused} Self::Late { .. } => 11,";
+          must = [
+            "${node} gives no status for Refused"
+            (unreadable "status" "${refused} Self::Late { .. } => 11,")
+          ];
+        };
+        "a node whose status is made of more than its match gives" = {
+          gave = stood "node" last "${last} + 1";
+          must = [ (absent "status") ];
+        };
+        "a node whose status goes on after its match" = {
+          gave = stood "node" last "${last}\n        .max(1)";
+          must = [ (absent "status") ];
+        };
+        "a node ending two endings pineapple names with one status" = {
+          gave = stood "node" "Self::Unasked { .. } => 14," "Self::Unasked { .. } => 13,";
+          must = [
+            "${reader} holds UNREAD_HERE as 14 where the node ends Unasked with 13"
+            "${node} ends Unasked with 13, which pineapple reads as REFUSED"
+          ];
+        };
+        "a reader holding two endings by one status" = {
+          gave = stood "reader" "const UNREAD_HERE: i32 = 14;" "const UNREAD_HERE: i32 = 13;";
+          must = [
+            "${reader} holds UNREAD_HERE as 13 where the node ends Unasked with 14"
+            "${node} ends Refused with 13, which pineapple reads as UNREAD_HERE"
+          ];
+        };
+        "a reader whose word is more than one" = {
+          gave = stood "reader" "const KEPT: &str = \"held\";" "const KEPT: &str = \"held ok\";";
+          must = [ "${reader} gives no value for KEPT" ];
         };
         "a node whose refusal is said in a keep's word" = {
           gave = gaining "node" word "Self::Refused { .. } => \"held\",";
@@ -308,7 +368,10 @@ onLinux {
         + " that is no status out of that file. Where a file moved, change the path"
         + " modules/pineapple/checks.nix reads it by and the name stop-endings.nix and the"
         + " cases say it by. Where a line was reshaped with nothing changed, or no arm can be"
-        + " read from one, change what stop-endings.nix reads and add its case."
+        + " read from one, change what stop-endings.nix reads and add its case. Where the"
+        + " node no longer has an ending a line says it gives no status for, take that"
+        + " ending's constant and what reads it from node.rs, and its pair from `decided`;"
+        + " where that ending is Unknown, change what stop-endings.nix asks of it."
     ) (locked == [ ] && misread == { });
   # pineapple-slack starts at login, reads pi's Slack sign-in from the
   # keyring as slack-unreads does, comes back as the new one after a

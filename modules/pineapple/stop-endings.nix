@@ -15,6 +15,12 @@
 # read as a command, which no arm of the match says. Nor a drop's
 # status or word: pineapple ends a stop by a keep and asks no drop, so
 # a drop is weighed only where it would be read as a keep.
+#
+# Pineapple takes a keep by the first word of what was printed, not the
+# whole of it. So a word is read here only where it is one word, with
+# no blank or backslash in it: "kept later" would be taken as a keep
+# and equal no "kept", so a line saying an ending so is said as one no
+# arm can be read from, and a reader's word so written as not declared.
 { lib }:
 let
   # What the two files are called where one falls short.
@@ -23,22 +29,29 @@ let
 
   # One arm of a match on the ways an ask ends, as a pattern a whole line
   # matches: each way it names, parted by bars, then what it gives, the
-  # last group, and anything after its comma. A line comment naming a way
+  # fifth group, and after its comma nothing but a line comment, so a
+  # second arm on the line isn't passed over. A line comment naming a way
   # doesn't count. The lines are read as text, not as code: an arm inside
   # a block comment or a string still counts. An arm of any other shape
   # isn't read: one folded over two lines, bound to a name, given a
   # guard or a tuple's fields, giving a name where a value goes, or
   # standing for every way left. Each such line of a match that is read
   # is said (`unread`), so none passes for want of being seen.
-  arm = gives: "[[:space:]]*((Self::[A-Za-z0-9]+( [{] [.][.] [}])?( [|] )?)+) => ${gives},.*";
+  arm =
+    gives:
+    "[[:space:]]*((Self::[A-Za-z0-9]+( [{] [.][.] [}])?( [|] )?)+) => ${gives},[[:space:]]*(//.*)?";
+  # Where an arm's groups hold what it gives.
+  gave = groups: lib.elemAt groups 4;
   # A Rust constant's declaration, read the same way, at any depth and
   # any visibility: its name, where `name` is a group, then what it
-  # holds, the last group.
+  # holds, the last group. What follows its semicolon isn't read: the
+  # file is pineapple's own, laid out a declaration a line by the
+  # rustfmt its checks hold it to.
   constant =
     type: holds: name:
     "[[:space:]]*(pub(\\([a-z: ]+\\))? )?const ${name}: ${type} = ${holds};.*";
   number = "([0-9]+)";
-  quoted = "\"([^\"]*)\"";
+  quoted = "\"([^\"[:space:]\\]+)\"";
 
   # Each of `lines` that `pattern` matches whole, as its groups.
   matching = pattern: lines: lib.filter (groups: groups != null) (map (builtins.match pattern) lines);
@@ -57,10 +70,17 @@ let
     else
       lib.splitString "\n" (lib.head (lib.splitString "\n}\n" (lib.elemAt parts 1)));
 
+  # A line without the blanks it opens with.
+  bare = line: lib.head (builtins.match "[[:space:]]*(.*)" line);
+
   # The lines of the match that `fn name` among the block's `lines`
-  # opens with: those after its `match self {`, which must be the line
-  # after the function's own, up to the first that closes a brace. Null
-  # where the block holds no such function or it opens otherwise.
+  # is: those after its `match self {`, which must be the line after
+  # the function's own, up to the first that closes a brace. Null
+  # where the block holds no such function, it opens otherwise, or
+  # the match isn't the whole of it: the line that closes the match
+  # and the one after, the function's own close, must each hold a
+  # brace and nothing more, so nothing is made of what the match gave
+  # before the function gives it.
   matched =
     name: lines:
     let
@@ -70,9 +90,17 @@ let
       closes = lib.lists.findFirstIndex (
         line: builtins.match "[[:space:]]*[}].*" line != null
       ) (lib.length inside) inside;
+      closing = map bare (lib.take 2 (lib.drop closes inside));
     in
     if
-      at == null || rest == [ ] || builtins.match "[[:space:]]*match self [{]" (lib.head rest) == null
+      at == null
+      || rest == [ ]
+      || builtins.match "[[:space:]]*match self [{]" (lib.head rest) == null
+      ||
+        closing != [
+          "}"
+          "}"
+        ]
     then
       null
     else
@@ -82,7 +110,7 @@ let
   # line comment nor empty, without the blanks it opens with.
   unread =
     gives: lines:
-    map (line: lib.head (builtins.match "[[:space:]]*(.*)" line)) (
+    map bare (
       lib.filter (
         line: builtins.match (arm gives) line == null && builtins.match "[[:space:]]*(//.*)?" line == null
       ) lines
@@ -102,7 +130,7 @@ let
         groups:
         map (way: {
           inherit way;
-          value = lib.last groups;
+          value = gave groups;
         }) (named groups)
       ) (matching (arm gives) lines);
     in
@@ -140,19 +168,21 @@ in
   # Why the two files don't end an ask as one, a line for each thing that
   # falls short. Either file missing (given as null), the node's opening
   # no one `impl Ended`, or that block's holding no `fn status` or no
-  # `fn word` that opens with a match on itself, is said alone.
+  # `fn word` that is one match on itself, is said alone.
   # Otherwise: a way pineapple decides by with no status or two, or a
   # status other than the constant paired with it holds; a constant not
   # declared or declared as two things; an `i32` constant the reader
   # declares that is paired with no way; a keep that doesn't end 0, or
   # is said in another word than the reader takes it by; another way
   # that ends 0 in the word the reader takes a keep by; an unknown
-  # ending with no status read; any way but a drop, the unknown or one
-  # pineapple has no name for, that ends with a status a constant holds
-  # for another, since it would be read as that other; and each line of
-  # either match that no arm can be read from. None where they agree. A
-  # way pineapple has no name for that ends with a status of its own is
-  # none of these: it is read as a give that may have landed.
+  # ending with no status read; every way except a drop, be it a keep,
+  # the unknown, one pineapple names or one it has no name for, that
+  # ends with a status a constant paired with another way holds, since
+  # it would be read as that other, which also says two constants
+  # holding one status; and each line of either match that no arm can
+  # be read from. None where they agree. A way pineapple has no name
+  # for that ends with a status of its own is none of these: it is
+  # read as a give that may have landed.
   shorts =
     files:
     let
@@ -163,16 +193,17 @@ in
       body = ended files.node;
       lines = lib.splitString "\n" files.reader;
       matches = lib.genAttrs [ "status" "word" ] (name: matched name body);
-      absent = map (
-        name: "${node} holds no `fn ${name}` in `impl Ended` that opens with a match on itself"
-      ) (lib.filter (name: matches.${name} == null) (lib.attrNames matches));
+      absent = map (name: "${node} holds no `fn ${name}` in `impl Ended` that is one match on itself") (
+        lib.filter (name: matches.${name} == null) (lib.attrNames matches)
+      );
       statuses = given number matches.status;
       words = given quoted matches.word;
       strange = lib.concatLists (
         lib.mapAttrsToList
           (
             name: gives:
-            map (line: "${node} holds a line in `${name}` no arm can be read from: ${line}") (
+            # Said as a quoted string, so where the node's text ends is seen.
+            map (line: "${node} holds a line in `${name}` no arm can be read from: ${builtins.toJSON line}") (
               unread gives matches.${name}
             )
           )
@@ -239,21 +270,26 @@ in
           );
       unknown = ends "Unknown";
       unsure = if unknown ? why then "${node} ${unknown.why}" else null;
-      # Each way no constant is paired with, by each status it ends with
-      # that a constant holds: all but a drop, which pineapple never asks.
+      # Each way, by each status it ends with that a constant paired with
+      # another way holds: all but a drop, which pineapple never asks. A
+      # way's own constant is `short`'s to hold, and two ways pineapple
+      # names that come to one status are said here, each as the other,
+      # whether or not their constants followed them there.
       taken = lib.concatLists (
         lib.mapAttrsToList (
           way: values:
           lib.concatMap (
             value:
             let
-              as = lib.attrNames (lib.filterAttrs (name: _: ((holds name).value or null) == value) decided);
+              as = lib.attrNames (
+                lib.filterAttrs (name: paired: paired != way && ((holds name).value or null) == value) decided
+              );
             in
             lib.optional (
               as != [ ]
             ) "${node} ends ${way} with ${value}, which pineapple reads as ${lib.concatStringsSep ", " as}"
           ) (lib.unique values)
-        ) (removeAttrs statuses (lib.attrValues decided ++ [ "Dropped" ]))
+        ) (removeAttrs statuses [ "Dropped" ])
       );
     in
     if missing != [ ] then
