@@ -296,6 +296,11 @@ fn an_end_that_cant_be_noted_isnt_given_again_while_it_cant_be() {
 /// What a run says when it can't start here, its record too long to pass.
 const TOO_LONG: &str = "mycelium can't run: Argument list too long (os error 7)";
 
+/// What only the run that writes the first stop names, where the act
+/// asked ahead of it, whose copy is short, starts and is answered: the
+/// file its script writes before it renames it.
+const C1_WRITTEN: &str = "/slack-C1-1.000000.new";
+
 #[test]
 fn a_stop_that_cant_start_here_holds_no_other_stop_back() {
     assert!(
@@ -308,7 +313,7 @@ fn a_stop_that_cant_start_here_holds_no_other_stop_back() {
     // The give answers two seconds into the look, which the hold counts
     // from.
     let mut here = Machine {
-        refusing: Some(C1),
+        refusing: Some(C1_WRITTEN),
         refusal: Some(TOO_LONG),
         clock: Some(2_000),
         ..machine()
@@ -366,7 +371,7 @@ fn a_stop_that_couldnt_start_while_the_clock_ran_ahead_is_held_a_minute_from_now
     // The clock reads ten minutes ahead as the give answers, then is
     // stepped back.
     let mut here = Machine {
-        refusing: Some(C1),
+        refusing: Some(C1_WRITTEN),
         refusal: Some(TOO_LONG),
         clock: Some(10 * AGAIN_MS),
         ..machine()
@@ -401,7 +406,7 @@ fn a_resume_that_cant_start_after_its_hour_is_told_and_tried_again_in_a_minute()
     resumes_owed(&state, &[C1], &mut carrier, &mut here);
     let due = asleep_an_hour(&state, &mut carrier, &mut here) + AGAIN_MOST_MS;
     here.unreached = None;
-    here.refusing = Some(C1);
+    here.refusing = Some(C1_WRITTEN);
     here.refusal = Some(TOO_LONG);
 
     let tried = carry(&mut carrier, &state, due, &mut here);

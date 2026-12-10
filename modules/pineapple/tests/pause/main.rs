@@ -26,6 +26,7 @@ mod locked;
 mod look;
 mod missed;
 mod named;
+mod node;
 mod parted;
 mod parts;
 mod reach;
@@ -105,6 +106,8 @@ struct Machine {
     held: BTreeSet<String>,
     late_takes: bool,
     says: BTreeMap<&'static str, Vec<String>>,
+    /// The copies of stops the nodes of other machines keep, by machine and id.
+    kept: BTreeMap<(String, String), Value>,
 }
 
 /// What a run says when mycelium couldn't run the command there at all.
@@ -194,6 +197,7 @@ impl Runs for Machine {
             ["--user", verb @ ("freeze" | "thaw"), "--", names @ ..] => {
                 systemd::settle(self, verb, names)?
             }
+            ["stops", act, asked @ ..] => realms::stops(self, act, asked)?,
             words => realms::answers(self, words),
         };
         Ok(answer)

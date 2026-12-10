@@ -439,7 +439,7 @@ fn refused(answer: &Value) -> Option<String> {
 
 /// The start of `text` on one line, as much of an answer as is told,
 /// marked where it was cut.
-fn start_of(text: &str) -> String {
+pub(super) fn start_of(text: &str) -> String {
     let line = one_line(text.trim(), " ");
     if line.chars().count() <= ANSWER_TOLD {
         return line;

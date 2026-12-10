@@ -1,0 +1,332 @@
+//! A stop given to a machine whose own node keeps its stops: asked of the
+//! node first, as a keep while the stop stands and a drop once it is
+//! resumed or kept here no longer, and run there only where the node says
+//! the act isn't for its machine.
+
+use std::fs;
+use std::path::Path;
+
+use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, copy, script, unreached};
+use pineapple::pause::{AT_ONCE, Plan};
+use serde_json::{Value, json};
+
+use super::carry::{gave, heard, keep};
+use super::{Machine, asked_with, json, machine, plan, scratch};
+
+/// The name the stop of these cases is kept under here.
+const NAME: &str = "slack-C1-1.000000";
+
+/// A plan naming each of `machines`, beside the Mac its sessions name.
+fn naming(machines: &[&str]) -> Plan {
+    Plan {
+        machines: machines.iter().map(|one| (*one).to_owned()).collect(),
+        ..plan()
+    }
+}
+
+/// One look of `carrier` under `named` at `at`, and what it gave.
+fn look(
+    carrier: &mut Carrier,
+    named: &Plan,
+    state: &Path,
+    at: u64,
+    here: &mut Machine,
+) -> Vec<Carried> {
+    let (gives, listing) = carrier.carry(named, state, "here", at, here);
+    assert!(listing.is_empty(), "every machine was listed: {listing:?}");
+    gives
+}
+
+/// What `room`'s node keeps of the stop, or nothing.
+fn kept_on(here: &Machine, room: &str) -> Option<Value> {
+    here.kept.get(&(room.to_owned(), NAME.to_owned())).cloned()
+}
+
+/// How many times a run was asked of `machine`.
+fn runs_on(here: &Machine, machine: &str) -> usize {
+    asked_with(here, &format!("mycelium run --need machine={machine} --")).len()
+}
+
+#[test]
+fn a_stop_is_kept_by_a_rooms_own_node_and_run_only_where_the_act_isnt_for_the_machine() {
+    let state = scratch("node-keep");
+    let record = heard("slack:C1:1.000000");
+    keep(&state, NAME, &record);
+    let named = naming(&["room", "bare"]);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+
+    let gives = look(&mut carrier, &named, &state, 0, &mut here);
+
+    assert_eq!(
+        gives,
+        vec![
+            gave(NAME, "room", Gift::Stop),
+            gave(NAME, "bare", Gift::Stop),
+            gave(NAME, "mac", Gift::Stop),
+        ],
+        "each takes the stop, by its node or by a run"
+    );
+    assert_eq!(
+        kept_on(&here, "room"),
+        Some(json!({
+            "id": NAME,
+            "shadow": false,
+            "said_by": "U0SOMEONE1",
+            "where": "https://example.slack.com/archives/C1/p1",
+            "words": "<@U0JOEL0001> pineapple override on this PR, it's queued",
+            "reaches": ["pr:owner/name#12"],
+            "resumed": null,
+            "carried_from": "here",
+        })),
+        "the room's node keeps what a guard reads of it, under the name it is kept by here"
+    );
+    assert_eq!(
+        here.asked
+            .iter()
+            .filter(|asked| asked.starts_with("mycelium stops keep "))
+            .count(),
+        3,
+        "each machine is asked the act, once: {:?}",
+        here.asked
+    );
+    let handed = format!("mycelium stops keep room {}", copy(NAME, &record));
+    assert!(
+        here.asked.contains(&handed),
+        "the room is asked by its name, with the copy: {:?}",
+        here.asked
+    );
+    assert_eq!(
+        (
+            runs_on(&here, "room"),
+            runs_on(&here, "bare"),
+            runs_on(&here, "mac")
+        ),
+        (0, 1, 1),
+        "no run is asked of the room, and one of each machine the act isn't for"
+    );
+    let run = format!(
+        "mycelium run --need machine=bare -- sh -c {}",
+        script(NAME, &record, "here")
+    );
+    assert!(
+        here.asked.contains(&run),
+        "a machine told no folder runs the script, with the record whole: {:?}",
+        here.asked
+    );
+    assert_eq!(
+        here.batches,
+        vec![3, 2],
+        "the acts go together, then the runs they left"
+    );
+    let noted = json(&state.join(format!("carried/{NAME}.json")));
+    assert_eq!(
+        (
+            &noted["machines"][0]["machine"],
+            &noted["machines"][0]["holds"]
+        ),
+        (&json!("room"), &record),
+        "what the room holds is noted as the record whole, so only a change sends it again"
+    );
+
+    let asked = here.asked.len();
+    let again = look(&mut carrier, &named, &state, 5_000, &mut here);
+    assert!(
+        again.is_empty() && asked_with(&here, "mycelium stops").len() == 3,
+        "nothing is asked twice: {again:?}, of {asked} asks before"
+    );
+}
+
+#[test]
+fn a_resume_goes_to_a_room_as_a_drop_and_a_stop_standing_again_as_a_keep() {
+    let state = scratch("node-resume");
+    let record = heard("slack:C1:1.000000");
+    keep(&state, NAME, &record);
+    let named = naming(&["room"]);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &named, &state, 0, &mut here);
+    let mut resumed = record.clone();
+    resumed["resumed"] = json!({"at": 7, "by": "joel"});
+    keep(&state, NAME, &resumed);
+
+    let gives = look(&mut carrier, &named, &state, 5_000, &mut here);
+
+    assert_eq!(
+        gives,
+        vec![
+            gave(NAME, "room", Gift::Resume),
+            gave(NAME, "mac", Gift::Resume)
+        ],
+        "each holding it takes the resume"
+    );
+    assert_eq!(
+        (
+            kept_on(&here, "room"),
+            asked_with(&here, "mycelium stops drop room"),
+            runs_on(&here, "room")
+        ),
+        (None, vec![format!("mycelium stops drop room {NAME}")], 0),
+        "the room's node is asked to drop its copy by name, since it counts each it keeps, \
+         and no run is asked there"
+    );
+    let run = format!(
+        "mycelium run --need machine=mac -- sh -c {}",
+        script(NAME, &resumed, "here")
+    );
+    assert!(
+        here.asked.contains(&run),
+        "a machine the act isn't for is run the record as resumed: {:?}",
+        here.asked
+    );
+
+    let mut widened = record.clone();
+    widened["reaches"] = json!(["everything"]);
+    keep(&state, NAME, &widened);
+    let stands = look(&mut carrier, &named, &state, 10_000, &mut here);
+    assert_eq!(
+        (
+            stands.len(),
+            kept_on(&here, "room").map(|kept| kept["reaches"].clone())
+        ),
+        (2, Some(json!(["everything"]))),
+        "standing again, and changed, it is kept there again as it now stands: {stands:?}"
+    );
+}
+
+#[test]
+fn a_stop_kept_here_no_longer_is_dropped_by_a_rooms_node() {
+    let state = scratch("node-gone");
+    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    let named = naming(&["room"]);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &named, &state, 0, &mut here);
+    assert!(kept_on(&here, "room").is_some(), "the room holds it first");
+    fs::remove_file(state.join(format!("stops/{NAME}.json"))).expect("forgotten here");
+
+    let gives = look(&mut carrier, &named, &state, 5_000, &mut here);
+
+    assert_eq!(
+        gives,
+        vec![
+            gave(NAME, "room", Gift::Removal),
+            gave(NAME, "mac", Gift::Removal)
+        ],
+        "its end reaches each machine given it"
+    );
+    assert_eq!(
+        (kept_on(&here, "room"), runs_on(&here, "room")),
+        (None, 0),
+        "the room's node dropped it, and nothing was run there"
+    );
+    assert!(
+        !state.join(format!("carried/{NAME}.json")).exists(),
+        "and what each held is forgotten"
+    );
+}
+
+#[test]
+fn a_room_that_refuses_a_stop_or_is_out_of_reach_is_asked_no_run_and_again_in_a_minute() {
+    let state = scratch("node-failed");
+    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    let named = naming(&["full", "away"]);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+
+    let gives = look(&mut carrier, &named, &state, 0, &mut here);
+
+    assert_eq!(
+        gives,
+        vec![
+            Carried {
+                failed: Some(
+                    "mycelium: refused: full holds 256 stops already (exit status: 65)".to_owned()
+                ),
+                ..gave(NAME, "full", Gift::Stop)
+            },
+            Carried {
+                failed: Some(
+                    "mycelium: unreached: no link reaches away now (exit status: 69)".to_owned()
+                ),
+                ..gave(NAME, "away", Gift::Stop)
+            },
+            gave(NAME, "mac", Gift::Stop),
+        ],
+        "each failure is said as mycelium said it, and holds no other machine up"
+    );
+    assert_eq!(
+        (runs_on(&here, "full"), runs_on(&here, "away")),
+        (0, 0),
+        "a room that keeps its own stops is never run on: {:?}",
+        here.asked
+    );
+    assert_eq!(
+        unreached(&state, NAME),
+        ["away", "full"],
+        "the stop names each machine lacking it, for Joel's row"
+    );
+    let early = look(&mut carrier, &named, &state, AGAIN_MS - 1, &mut here);
+    assert!(
+        early.is_empty() && asked_with(&here, "mycelium stops keep full").len() == 1,
+        "neither is asked again within the minute: {early:?}"
+    );
+    let later = look(&mut carrier, &named, &state, AGAIN_MS, &mut here);
+    assert_eq!(
+        (
+            later.len(),
+            asked_with(&here, "mycelium stops keep full").len(),
+            asked_with(&here, "mycelium stops keep away").len()
+        ),
+        (2, 2, 2),
+        "a standing stop is asked of each again once the minute is out: {later:?}"
+    );
+}
+
+#[test]
+fn a_mycelium_here_from_before_the_act_gives_every_machine_its_stop_by_a_run() {
+    let state = scratch("node-older-here");
+    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    let named = naming(&["bare"]);
+    let mut here = Machine {
+        refusing: Some("mycelium stops "),
+        refusal: Some("error: unrecognized subcommand 'stops' (exit status: 64)"),
+        ..machine()
+    };
+
+    let gives = look(&mut Carrier::default(), &named, &state, 0, &mut here);
+
+    assert_eq!(
+        gives,
+        vec![
+            gave(NAME, "bare", Gift::Stop),
+            gave(NAME, "mac", Gift::Stop)
+        ],
+        "each is given the stop all the same"
+    );
+    assert_eq!(
+        (runs_on(&here, "bare"), runs_on(&here, "mac")),
+        (1, 1),
+        "by the run, as before the act: {:?}",
+        here.asked
+    );
+}
+
+#[test]
+fn machines_are_asked_a_lot_at_a_time_each_lots_runs_following_its_acts() {
+    let state = scratch("node-lots");
+    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    let lot: Vec<String> = (0..AT_ONCE).map(|at| format!("m{at}")).collect();
+    let named = naming(&lot.iter().map(String::as_str).collect::<Vec<_>>());
+    let mut here = machine();
+
+    let gives = look(&mut Carrier::default(), &named, &state, 0, &mut here);
+
+    assert_eq!(gives.len(), AT_ONCE + 1, "each named, and the Mac");
+    assert_eq!(
+        here.batches,
+        vec![AT_ONCE, AT_ONCE, 1, 1],
+        "a lot's machines that take a run are run before the next lot is asked the act, \
+         so none waits on every lot's acts"
+    );
+}

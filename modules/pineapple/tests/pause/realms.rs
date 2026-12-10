@@ -2,7 +2,46 @@
 //! in: most as a node that takes each act, and a few named for how
 //! theirs doesn't, which the cases join to see what a stop makes of it.
 
+use serde_json::Value;
+
 use super::Machine;
+
+/// What mycelium answers an act on the stops another machine's node
+/// keeps, `asked` after `stops keep` or `stops drop`, by the machine
+/// named, as its client ends and what it says (mycelium's design of
+/// the act, 13450ee5): `room` keeps a stops folder of its node's, which
+/// keeps each copy under its id and names where it came from; `full`
+/// holds as many as it may; `away` has no link up; `bare` was told no
+/// folder; and any other, as the Mac, is from before the act.
+pub(super) fn stops(machine: &mut Machine, act: &str, asked: &[&str]) -> Result<String, String> {
+    let [.., at, last] = asked else {
+        return Err(format!(
+            "error: {asked:?} names no machine (exit status: 64)"
+        ));
+    };
+    let ended = |said: &str, status: u8| Err(format!("mycelium: {said} (exit status: {status})"));
+    match *at {
+        "room" if act == "keep" => {
+            let mut copy: Value = serde_json::from_str(last).expect("a record as JSON");
+            let id = copy["id"].as_str().expect("a copy names its id").to_owned();
+            copy["carried_from"] = Value::from("here");
+            machine.kept.insert(("room".to_owned(), id), copy);
+            Ok("kept\n".to_owned())
+        }
+        "room" => {
+            let key = ("room".to_owned(), (*last).to_owned());
+            machine.kept.remove(&key);
+            Ok("dropped\n".to_owned())
+        }
+        "full" => ended("refused: full holds 256 stops already", 65),
+        "away" => ended("unreached: no link reaches away now", 69),
+        "bare" => ended("no-folder: bare's node keeps no stops folder", 78),
+        old => ended(
+            &format!("too-old: {old}'s mycelium is too old to keep or drop a stop"),
+            76,
+        ),
+    }
+}
 
 /// What the realm `wordy` answers a stop of its starts and a list of its
 /// sessions: a refusal whose words run past what is told of an answer,

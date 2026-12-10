@@ -99,6 +99,9 @@
 //! A stop in shadow refuses nothing, so it isn't carried, and Joel's stop
 //! on everything reaches the other machines through its own steps, with
 //! its starts.
+//!
+//! A machine whose agents can't write its stops folder is given a stop
+//! by its own node, which each machine is asked first (`node.rs`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -112,10 +115,13 @@ use super::{Plan, Runs, quoted};
 
 mod kept;
 mod look;
+mod node;
 mod waits;
 
 use kept::{gone, kept_no_longer, live, stands};
 pub use look::Looking;
+use node::Act;
+pub use node::copy;
 pub use waits::WAITS;
 use waits::Waiting;
 
@@ -474,7 +480,7 @@ impl Carrier {
                 holds != Some(record) && !self.waits(&target.machine, here.at, gift, name)
             })
             .collect();
-        let answers = give(here.plan, runs, &lacking, &script(name, record, here.host));
+        let answers = node::give(here, runs, &lacking, name, Act::Keep(record));
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
         let mut waiting = false;
@@ -527,7 +533,7 @@ impl Carrier {
             .into_iter()
             .partition(|(target, _)| self.waits(&target.machine, here.at, Gift::Removal, name));
         let targets: Vec<Reached> = taking.iter().map(|(target, _)| target.clone()).collect();
-        let answers = give(here.plan, runs, &targets, &taken_away(name));
+        let answers = node::give(here, runs, &targets, name, Act::Drop);
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
         for ((target, holds), answer) in taking.into_iter().zip(answers) {
@@ -610,43 +616,6 @@ pub fn taken_away(name: &str) -> String {
          sync \"$d\" >/dev/null 2>&1 </dev/null &\n",
         begun = reach::BEGUN,
     )
-}
-
-/// Asks mycelium to run `script` on each machine `at` names, sixteen at
-/// a time, so one out of reach holds the others up by a run's limit at
-/// most; answers each in the order named.
-fn give(plan: &Plan, runs: &mut dyn Runs, at: &[Reached], script: &str) -> Vec<Result<(), Failed>> {
-    if at.is_empty() {
-        return Vec::new();
-    }
-    let Some(mycelium) = &plan.mycelium else {
-        let unnamed = "this machine names no mycelium to reach it";
-        let failed = || Failed {
-            why: unnamed.to_owned(),
-            never_ran: false,
-            unsent: true,
-        };
-        return at.iter().map(|_| Err(failed())).collect();
-    };
-    let asked: Vec<Vec<String>> = at
-        .iter()
-        .map(|one| reach::run_there(&one.machine, one.realm.as_deref(), script.to_owned()))
-        .collect();
-    let each: Vec<(&Path, &[String])> = asked
-        .iter()
-        .map(|args| (mycelium.as_path(), args.as_slice()))
-        .collect();
-    let unstarted = super::unstarted(mycelium);
-    runs.run_all(&each)
-        .into_iter()
-        .map(|answer| {
-            answer.map(|_| ()).map_err(|why| Failed {
-                unsent: why.starts_with(&unstarted),
-                why: reach::without_begun(&why),
-                never_ran: reach::didnt_run(&why),
-            })
-        })
-        .collect()
 }
 
 /// When a give answered, as the clock reads once it has, but never before
