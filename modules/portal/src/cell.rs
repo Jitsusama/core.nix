@@ -37,7 +37,7 @@ use crate::brackets;
 use crate::folds::{self, Folds, Hidden, Row};
 use crate::frame::{Caret, Frame, Held, Looks, Shape, Square, Style, Under};
 use crate::letters;
-use crate::modes::{Fold, Motion, Move, Seek, Span};
+use crate::modes::{Fold, Motion, Move, Object, Seek, Span};
 use crate::outline::{self, Part};
 use crate::pty::Patient;
 use crate::seek::{Found, Place, Seeking};
@@ -796,12 +796,28 @@ impl Joined {
     /// the cursor as it goes after a key's. The column a run of j and
     /// k kept is let go, as Vim's is. Nothing with no selection.
     pub fn other_end(&self) {
+        self.reselects(select::other);
+    }
+
+    /// Takes one of Vim's objects into the selection, `times` over,
+    /// as `iw` and `aw` take a word while his editor selects: by
+    /// letters from then on, the cursor at the end the keys move and
+    /// the view after it. The column a run of j and k kept is let
+    /// go. Nothing with no selection.
+    pub fn object(&self, object: Object, times: u32) {
+        self.reselects(|screen| select::object(screen, object, times));
+    }
+
+    /// Has `change` move the selection's ends and the window's own
+    /// cursor with them, by no motion of the cursor's own, and takes
+    /// the view after the cursor.
+    fn reselects(&self, change: impl FnOnce(&mut Term<Listener>)) {
         let mut screen = self.screen.lock();
         let owed = self.hold(&mut screen, Instant::now());
         seat(&mut screen);
         self.moved.store(true, Ordering::Relaxed);
         self.wanted.store(NOWHERE, Ordering::Relaxed);
-        select::other(&mut screen);
+        change(&mut screen);
         let hidden = self.hidden(&screen);
         view::bring(&mut screen, &hidden, &self.bare);
         self.left(&mut screen, owed);
@@ -2227,6 +2243,84 @@ mod tests {
         joined.other_end();
         joined.go(Motion::Down, 1);
         assert_eq!(stood(&joined), ((2, 2), "abcdef".to_owned()), "j after o");
+    }
+
+    /// What a selection begun so many letters into the screen's first
+    /// line copies once an object is taken into it, `times` over, and
+    /// the square the cursor went to before the copy.
+    fn taken(
+        joined: &Joined,
+        (letters, span): (u32, Span),
+        (around, word): (bool, Word),
+        times: u32,
+    ) -> (u16, String) {
+        joined.unselect();
+        joined.go(Motion::Up, 9);
+        joined.go(Motion::LineStart, 1);
+        (0..letters).for_each(|_| joined.go(Motion::Right, 1));
+        joined.select(span);
+        joined.object(Object { around, word }, times);
+        let ((went, _), _) = stood(joined);
+        let (text, _) = joined.yanked().expect("a selection to yank");
+        (went, text)
+    }
+
+    #[test]
+    fn iw_and_aw_take_the_word_under_the_cursor_into_a_selection_as_vim_s_do() {
+        let script = "printf 'on two  ab.cd  five\\nend'; sleep 30";
+        let (joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        // With nothing selected there's nothing to take one into.
+        joined.object(
+            Object {
+                around: false,
+                word: Word::Small,
+            },
+            1,
+        );
+        assert_eq!(joined.picked(), None, "iw with nothing selected");
+        // Each is what Neovim selects from the t of two.
+        let from = (3, Span::Letters);
+        let took = |object, times| taken(&joined, from, object, times);
+        assert_eq!(took((false, Word::Small), 1), (5, "two".to_owned()));
+        assert_eq!(took((true, Word::Small), 1), (7, "two  ".to_owned()));
+        // Blanks between two words count as one of them.
+        assert_eq!(took((false, Word::Small), 3), (9, "two  ab".to_owned()));
+        // With no blanks after the last word, those before the first
+        // are taken.
+        assert_eq!(took((true, Word::Small), 2), (9, " two  ab".to_owned()));
+        // A capital's word is everything between two blanks.
+        let dotted = |object| taken(&joined, (10, Span::Letters), object, 1);
+        assert_eq!(dotted((false, Word::Small)), (10, ".".to_owned()));
+        assert_eq!(dotted((false, Word::Big)), (12, "ab.cd".to_owned()));
+        assert_eq!(dotted((true, Word::Big)), (14, "ab.cd  ".to_owned()));
+        // A selection by lines is by letters once it has taken one.
+        let lines = taken(&joined, (3, Span::Lines), (false, Word::Small), 1);
+        assert_eq!(lines, (5, "two".to_owned()), "V then iw");
+    }
+
+    #[test]
+    fn a_selection_s_ends_on_wide_letters_are_the_letters_own_squares() {
+        // Two letters two squares wide each, a blank, and a third.
+        let script = "printf '\\346\\227\\245\\346\\234\\254 \\346\\227\\245\\nend'; sleep 30";
+        let (joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        let word = (false, Word::Small);
+        // Begun on the first, the word is taken on from it, and the
+        // cursor rests on the second's own square.
+        let both = taken(&joined, (0, Span::Letters), word, 1);
+        assert_eq!(both, (2, "\u{65e5}\u{672c}".to_owned()));
+        // `o` goes to a letter's own square too, not the one it
+        // spills onto.
+        joined.unselect();
+        joined.go(Motion::LineStart, 1);
+        joined.select(Span::Letters);
+        joined.go(Motion::Right, 1);
+        assert_eq!(stood(&joined).0.0, 2, "l over a wide letter");
+        joined.other_end();
+        joined.other_end();
+        assert_eq!(stood(&joined).0.0, 2, "o and o again");
+        assert_eq!(joined.picked(), Some(Picked::Characters(2)));
     }
 
     #[test]

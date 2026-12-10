@@ -131,8 +131,11 @@ mod tests {
     use crossterm::event::{Event, KeyCode};
 
     use super::*;
-    use crate::modes::{Does, Fold, Letter, Mode, Modes, Motion, Move, Put, Seek, Span, Step};
+    use crate::modes::{
+        Does, Fold, Letter, Mode, Modes, Motion, Move, Object, Put, Seek, Span, Step,
+    };
     use crate::pressed::{ALT, CONTROL, NONE, SHIFT, key, pressed};
+    use crate::words::Word;
 
     /// Where a key works, as the file says it.
     const FINDER: &str = "in the finder";
@@ -625,9 +628,14 @@ mod tests {
 
     /// What an act to a letter of the line comes to, for the letter
     /// the tests type after its key or the one Normal went to before,
-    /// or the act to a bracket's other end; none for any other act.
+    /// the act to a bracket's other end, or one that takes a word
+    /// into a selection; none for any other act.
     fn meant_on_the_line(act: &str) -> Option<Outcome> {
+        let word = Word::Small;
+        let took = |around| Does::Object(Object { around, word }, 1);
         let went = match act {
+            "in-word" => took(false),
+            "a-word" => took(true),
             "to-letter" => to_the_letter(false, false),
             "to-letter-backward" => to_the_letter(true, false),
             "letter-again" => to_the_letter(false, true),
@@ -836,9 +844,10 @@ mod tests {
 
     #[test]
     fn selecting_takes_normal_s_keys_and_its_own_but_the_ones_that_give_the_cell_the_keys() {
-        // `viw` is in his hand: its i, taken as normal's, would hand
-        // the w to the cell, so the keys that type are refused there.
-        let not = ["i", "a", "Return"].map(one);
+        // `viw` is in his hand: there i and a begin an object and
+        // type nothing, and Return, which would give the cell the
+        // keys as normal's, is refused.
+        let not = ["Return"].map(one);
         says_not_here_but_where_listed(selecting, &["", SELECTING], &not);
     }
 
@@ -883,6 +892,7 @@ mod tests {
     fn a_key_after_a_pair_s_first_is_spent_with_it_but_where_the_key_map_lists_the_pair() {
         spends_a_key_that_makes_no_listed_pair(normal, "");
         spends_a_key_that_makes_no_listed_pair(finder_list, LIST);
+        spends_a_key_that_makes_no_listed_pair(selecting, SELECTING);
     }
 
     /// Presses each pair's first key the file lists for a place and

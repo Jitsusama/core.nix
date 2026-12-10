@@ -44,7 +44,7 @@ mod rows;
 mod selecting;
 mod wheel;
 
-pub use selecting::Span;
+pub use selecting::{Object, Span};
 
 /// How soon after the Return that gave a cell the keys another is the
 /// same key held: longer than a held key waits before it first repeats,
@@ -308,6 +308,9 @@ pub enum Does {
     /// Normal's cursor goes to the selection's other end, which is
     /// then where it began.
     OtherEnd,
+    /// The selection takes an object in, that many of it: the word
+    /// under Normal's cursor, as his editor's `iw` and `aw` take it.
+    Object(Object, u32),
     /// A selection of the finder's rows begins at its choice.
     Pick,
     /// The rows of the finder's list last selected are selected
@@ -993,13 +996,14 @@ impl Modes {
     /// Takes a pair's first key, which waits for its second. A count
     /// goes with it but after a bracket, whose pair with itself goes
     /// that many parts on, after `g`, whose pair with itself goes to
-    /// the line of that number, and after a key to a letter of the
-    /// line, which goes to that many on. The key waiting is said where a
+    /// the line of that number, after a key to a letter of the line,
+    /// which goes to that many on, and after the key an object begins
+    /// with, which takes that many. The key waiting is said where a
     /// count is, after the count it keeps, as his editor's `showcmd`
     /// says them.
     fn waits_on(&mut self, pair: char, count: Option<u32>, now: Instant) {
         self.pair = Some((pair, now));
-        self.count = count.filter(|_| "][gfFtT".contains(pair));
+        self.count = count.filter(|_| "][gfFtTia".contains(pair));
         let kept = self.count.map(|count| count.to_string());
         self.note = Some(vec![format!("{}{pair}", kept.unwrap_or_default())]);
     }

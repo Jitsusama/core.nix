@@ -59,6 +59,7 @@ pub mod lines;
 pub mod modes;
 pub mod mouse;
 pub mod node;
+mod objects;
 pub mod outline;
 #[cfg(test)]
 mod pressed;

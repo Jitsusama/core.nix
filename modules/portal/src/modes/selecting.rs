@@ -7,14 +7,19 @@
 //! as his editor lights what it yanked. A selection is Normal's: it's
 //! gone once the keys go anywhere else, a search of the screen aside,
 //! which takes its end to what's found as Vim's does. `*` and `#` end
-//! it and seek what it held, as his editor's two do there.
+//! it and seek what it held, as his editor's two do there. And `iw`
+//! and `aw` take the word under the cursor, `iW` and `aW` the one
+//! between blanks, a count before them that many, as Vim's objects
+//! do while it selects (objects.rs).
 
 use std::time::Instant;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::{Does, Mode, Modes, Seek, named, parts};
+use crate::keys;
 use crate::language;
+use crate::words::Word;
 
 /// What a selection takes in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,6 +29,19 @@ pub enum Span {
     /// Every line from where it began to the cursor's, whole: `V`.
     Lines,
 }
+
+/// One of Vim's objects, taken into a selection: the word under the
+/// cursor as `iw` takes it, or as `aw` does `around` it, with the
+/// blanks beside it; `W`'s word after a capital.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Object {
+    pub around: bool,
+    pub word: Word,
+}
+
+/// The keys an object begins with, which wait for the one that names
+/// it.
+const OBJECT: [char; 2] = ['i', 'a'];
 
 impl Span {
     /// The kind a key begins, where it's one of the two that do.
@@ -70,11 +88,12 @@ impl Modes {
     }
 
     /// A key while a selection stands. The keys that end it, change
-    /// its kind, go to its other end or copy it are its own; a key
-    /// that would type into the
-    /// cell is refused, since `viw` is in his hand and its `i` must not
-    /// hand the `w` to the cell; and every other key is normal's, the
-    /// cursor it moves taking the selection's end with it.
+    /// its kind, go to its other end or copy it are its own; `i` and
+    /// `a` begin an object as they do in Vim's visual mode and never
+    /// hand the cell the keys, a count typed before one kept for it;
+    /// Return, which would give the cell the keys too, is refused;
+    /// and every other key is normal's, the cursor it moves taking
+    /// the selection's end with it.
     pub(super) fn selecting(&mut self, key: &KeyEvent, now: Instant, span: Span) -> Vec<Does> {
         // A key waiting for its second, the leader among them, is
         // finished as normal finishes it.
@@ -105,7 +124,12 @@ impl Modes {
                 let (back, times) = (way == '#', self.count.unwrap_or(1));
                 vec![Does::Seek(Seek::Picked { back, times })]
             }
-            KeyCode::Char('i' | 'a') | KeyCode::Enter if plain => {
+            KeyCode::Char(way) if plain && OBJECT.contains(&way) => {
+                let count = self.count.take();
+                self.waits_on(way, count, now);
+                return vec![];
+            }
+            KeyCode::Enter if plain => {
                 self.note = Some(self.not_here(&named(key.code, control, plain)));
                 // A count typed before it is spent with it.
                 self.count = None;
@@ -116,6 +140,38 @@ impl Modes {
         self.note = None;
         self.count = None;
         does
+    }
+
+    /// The key after an object's `i` or `a`, which only a selection
+    /// takes: `w` or `W` takes Vim's word under the cursor, that many
+    /// with a count, and a selection by lines becomes one by letters,
+    /// as Vim's does. Any other key is spent with the first and said
+    /// not to be here, Escape aside, and so is the word once the
+    /// screen changed under what was selected. None where no object
+    /// waits, or the key is the chord to the next cell that needs
+    /// him, which goes there from a pair half pressed too.
+    pub(super) fn object(
+        &mut self,
+        first: Option<char>,
+        key: &KeyEvent,
+        count: Option<u32>,
+    ) -> Option<Vec<Does>> {
+        let way = first.filter(|way| OBJECT.contains(way) && !keys::asks_next(key))?;
+        let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+        let word = match key.code {
+            KeyCode::Char('w') => Some(Word::Small),
+            KeyCode::Char('W') => Some(Word::Big),
+            _ => None,
+        };
+        let Some(word) = word.filter(|_| plain && self.selects.is_some()) else {
+            let control = key.modifiers == KeyModifiers::CONTROL;
+            self.spends(way, key.code, &named(key.code, control, plain));
+            return Some(vec![]);
+        };
+        self.selects = Some(Span::Letters);
+        let around = way == 'a';
+        let object = Object { around, word };
+        Some(vec![Does::Object(object, count.unwrap_or(1))])
     }
 
     /// Copies what's selected and ends the selection, which stays lit
@@ -136,7 +192,7 @@ mod tests {
     use super::super::tests::{letter, normal, noted, pi};
     use super::super::{Motion, Seek, Step};
     use super::*;
-    use crate::pressed::{CONTROL, NONE, key, pressed};
+    use crate::pressed::{ALT, CONTROL, NONE, key, pressed};
 
     #[test]
     fn v_and_capital_v_begin_a_selection_the_same_key_ends_and_the_other_changes() {
@@ -253,16 +309,66 @@ mod tests {
         assert!(!plain.contains(&Does::OtherEnd), "o with no selection");
     }
 
+    /// What taking a word into the selection asks of the window.
+    fn took(around: bool, word: Word, times: u32) -> Does {
+        Does::Object(Object { around, word }, times)
+    }
+
     #[test]
-    fn a_key_that_would_type_into_the_cell_is_refused_while_selecting() {
+    fn i_and_a_wait_for_an_object_s_key_and_take_a_word_into_the_selection() {
+        for (way, around) in [('i', false), ('a', true)] {
+            for (names, word) in [('w', Word::Small), ('W', Word::Big)] {
+                let mut modes = normal();
+                pressed(&mut modes, &[letter('v')]);
+                assert_eq!(pressed(&mut modes, &[letter(way)]), [], "{way} alone");
+                // The key waiting is said as his editor says one, and
+                // the keys are the window's still: it types nothing.
+                assert_eq!(noted(&modes), [way.to_string()], "{way} waiting");
+                assert_eq!(modes.mode, Mode::Normal, "{way} gave the keys up");
+                assert_eq!(
+                    pressed(&mut modes, &[letter(names)]),
+                    [took(around, word, 1)],
+                    "{way}{names}"
+                );
+                assert_eq!(modes.selects(), Some(Span::Letters), "{way}{names}");
+                assert_eq!(modes.note, None, "{way}{names} is said still");
+            }
+        }
+    }
+
+    #[test]
+    fn a_count_before_an_object_takes_that_many_and_by_lines_it_becomes_by_letters() {
+        let mut modes = normal();
+        pressed(&mut modes, &[letter('V')]);
+        assert_eq!(pressed(&mut modes, &[letter('3'), letter('a')]), []);
+        assert_eq!(noted(&modes), ["3a"], "the count is said with its key");
+        assert_eq!(
+            pressed(&mut modes, &[letter('w')]),
+            [took(true, Word::Small, 3)]
+        );
+        assert_eq!(modes.selects(), Some(Span::Letters), "it's by lines still");
+        // The count went with the object.
+        assert_eq!(
+            pressed(&mut modes, &[letter('j')]),
+            [Does::Go(Motion::Down, 1)]
+        );
+    }
+
+    #[test]
+    fn a_key_that_names_no_object_is_spent_with_the_first_and_the_selection_stands() {
         let mut modes = normal();
         pressed(&mut modes, &[letter('v')]);
-        for (refused, said) in [
-            (letter('i'), "i"),
-            (letter('a'), "a"),
-            (key(KeyCode::Enter, NONE), "that key"),
+        // A figure there is no count either: Vim's `vi3w` takes
+        // nothing, since a count goes before the i.
+        for (second, said) in [
+            (letter('p'), "i p"),
+            (letter('3'), "i 3"),
+            (letter('i'), "i i"),
+            (key(KeyCode::Char('w'), CONTROL), "i Ctrl+w"),
+            (key(KeyCode::Enter, NONE), "i that key"),
         ] {
-            assert_eq!(pressed(&mut modes, &[letter('2'), refused]), [], "{said}");
+            let typed = [letter('2'), letter('i'), second];
+            assert_eq!(pressed(&mut modes, &typed), [], "{said}");
             assert_eq!(
                 noted(&modes),
                 [&format!("{said} not here"), "y yanks", "Esc ends"]
@@ -270,7 +376,45 @@ mod tests {
             assert_eq!(modes.mode, Mode::Normal, "{said} left normal");
             assert_eq!(modes.selects(), Some(Span::Letters), "{said} ended it");
         }
-        // The count typed before one was spent with it.
+        // The count typed before it was spent with it.
+        assert_eq!(
+            pressed(&mut modes, &[letter('w')]),
+            [Does::Go(Motion::WordOn, 1)]
+        );
+        // Escape gives the wait up and says nothing, the selection
+        // left standing as Vim leaves its own.
+        let escape = key(KeyCode::Esc, NONE);
+        assert_eq!(pressed(&mut modes, &[letter('a'), escape]), []);
+        assert_eq!(modes.note, None, "Escape after a is said not to be here");
+        assert_eq!(modes.selects(), Some(Span::Letters), "Escape after a");
+        // And once the screen changed under what was selected there's
+        // nothing to take a word into, and the cell is typed nothing.
+        pressed(&mut modes, &[letter('i')]);
+        modes.unselected();
+        assert_eq!(pressed(&mut modes, &[letter('w')]), []);
+        assert_eq!(noted(&modes), ["i w not here", "i types", ":q closes"]);
+        assert_eq!(modes.mode, Mode::Normal, "the w went to the cell");
+    }
+
+    #[test]
+    fn the_chord_to_the_next_cell_goes_there_from_an_object_half_typed() {
+        let mut modes = normal();
+        pressed(&mut modes, &[letter('v')]);
+        let next = key(KeyCode::Char('n'), ALT);
+        assert_eq!(pressed(&mut modes, &[letter('i'), next]), [Does::Next]);
+        assert_eq!(modes.note, None, "it's said not to be here, and went");
+    }
+
+    #[test]
+    fn return_which_would_give_the_cell_the_keys_is_refused_while_selecting() {
+        let mut modes = normal();
+        pressed(&mut modes, &[letter('v')]);
+        let enter = key(KeyCode::Enter, NONE);
+        assert_eq!(pressed(&mut modes, &[letter('2'), enter]), []);
+        assert_eq!(noted(&modes), ["that key not here", "y yanks", "Esc ends"]);
+        assert_eq!(modes.mode, Mode::Normal, "Return left normal");
+        assert_eq!(modes.selects(), Some(Span::Letters), "Return ended it");
+        // The count typed before it was spent with it.
         assert_eq!(
             pressed(&mut modes, &[letter('j')]),
             [Does::Go(Motion::Down, 1)]
