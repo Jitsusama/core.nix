@@ -665,8 +665,9 @@ pub struct Windows {
     /// kept across the watches it makes of the node.
     seat: Option<Seat>,
     /// The node's being watched for a session listed in the hold,
-    /// where it is or was ([`Self::learns`]).
-    learning: Option<tokio::task::JoinHandle<()>>,
+    /// or a session's being written again, where either is or was
+    /// ([`Self::learns`]).
+    learning: Option<Learning>,
     /// Where the node listed that session instead at the last ask
     /// made after a try dropped, if it did ([`Self::notes`]).
     elsewhere: Option<Elsewhere>,
@@ -832,7 +833,7 @@ impl Windows {
     /// Has the session of the hold `target` on `on` kept beside
     /// this hold, by a task nothing waits for, where none is kept,
     /// or another than the one known here, and no such task still
-    /// stands. Where none is known and none kept, the node at
+    /// stands for it. Where none is known and none kept, the node at
     /// `node` is watched until it lists one there: a join
     /// that starts with a terminal already joined never waited, so
     /// it watched nothing and saw no session there. The session the
@@ -851,10 +852,14 @@ impl Windows {
     /// of its try before heard ([`Over::runs_watched`]), is written
     /// again after the same wait, and so on until it is kept or the task
     /// is let go, of the id in hand: the node, which answered
-    /// already, is asked nothing for it. Nothing is said of any of
-    /// it: a join's only voice is its
-    /// person's window. What the node never says takes nothing away
-    /// that is kept.
+    /// already, is asked nothing for it. A task still to write
+    /// another session than the one known here is let go first,
+    /// and one made for the one known: left standing it wrote its
+    /// older session once the seat could be written, and nothing
+    /// wrote the newer before a try after that (our council
+    /// 000153). Nothing is said of any of it: a join's only voice
+    /// is its person's window. What the node never says takes
+    /// nothing away that is kept.
     fn learns(&mut self, node: &Path, on: &str, target: &Target, again: Duration) {
         // One known here with none kept, or another than is kept,
         // was seen as its seat could not be written, or is of words
@@ -864,13 +869,19 @@ impl Windows {
         if kept.is_some() && (known.is_none() || known == kept) {
             return;
         }
-        let stands = |learning: &tokio::task::JoinHandle<()>| !learning.is_finished();
+        let stands = |learning: &Learning| {
+            let (of, known) = (learning.of.as_ref(), known.as_ref());
+            let other = of.zip(known).is_some_and(|(of, known)| of != known);
+            !other && !learning.task.is_finished()
+        };
         if self.learning.as_ref().is_some_and(stands) {
             return;
         }
+        self.learns_no_more();
         let (node, on, target) = (node.to_owned(), on.to_owned(), target.clone());
         let (dir, id) = (self.dir.clone(), self.id.clone());
-        self.learning = Some(tokio::spawn(async move {
+        let of = known.clone();
+        let task = tokio::spawn(async move {
             let wait = again + spread(again);
             let session = if let Some(session) = known {
                 tokio::time::sleep(wait).await;
@@ -887,7 +898,8 @@ impl Windows {
             while keeps(&dir, &id, &session, &on, target.id()).is_err() {
                 tokio::time::sleep(wait).await;
             }
-        }));
+        });
+        self.learning = Some(Learning { of, task });
     }
 
     /// Lets go the watch [`Self::learns`] made, where it still
@@ -898,7 +910,7 @@ impl Windows {
     /// nothing once this has answered.
     fn learns_no_more(&mut self) {
         if let Some(learning) = self.learning.take() {
-            learning.abort();
+            learning.task.abort();
         }
     }
 
@@ -942,6 +954,15 @@ impl Windows {
             }
         }
     }
+}
+
+/// A task [`Windows::learns`] made, which nothing waits for.
+struct Learning {
+    /// The session whose seat it is to write again, none where it
+    /// watches the node for one.
+    of: Option<String>,
+    /// The task itself.
+    task: tokio::task::JoinHandle<()>,
 }
 
 /// What a watch made to learn a hold's session came to.
@@ -2541,7 +2562,10 @@ impl Over {
     /// stayed, to whatever join was started in this one's place
     /// (KP0L6A's row of 10 December 2026). One that can't be
     /// written then is written by the try that follows, after its
-    /// wait ([`Windows::learns`]).
+    /// wait ([`Windows::learns`]). A task still to write the
+    /// session this try began with is let go as another is heard:
+    /// it slept on, and woke to write its older session over the
+    /// one just kept (our council 000153).
     /// Where the join knows no session and none is kept, the watch
     /// that learns one stands already ([`Windows::learns`]), and
     /// this one begins once that has kept what it listed and ended,
@@ -2563,13 +2587,19 @@ impl Over {
         let kept = windows.kept(&on, &target);
         let mut seat = windows.seat.take().or(kept);
         let (dir, hold) = (windows.dir.clone(), windows.id.clone());
-        let mut keeps_seen = |seen: &Seat| {
-            let _ = keeps(&dir, &hold, &seen.id, &on, target.id());
-        };
         let mut learning = if seat.is_none() {
             windows.learning.take()
         } else {
             None
+        };
+        // What is still to write the session this try began with.
+        let older = windows.learning.as_ref();
+        let older = older.map(|learning| learning.task.abort_handle());
+        let mut keeps_seen = |seen: &Seat| {
+            if let Some(older) = &older {
+                older.abort();
+            }
+            let _ = keeps(&dir, &hold, &seen.id, &on, target.id());
         };
         // When the node is watched next: not while the session is
         // still learnt, nor once the hold couldn't be pointed.
@@ -2592,7 +2622,7 @@ impl Over {
                     match learning.as_mut() {
                         // However it ended, it watches no more.
                         Some(learning) => {
-                            let _ = learning.await;
+                            let _ = (&mut learning.task).await;
                         }
                         None => std::future::pending().await,
                     }
