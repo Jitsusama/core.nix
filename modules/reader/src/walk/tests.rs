@@ -147,6 +147,42 @@ fn a_quote_and_an_alert_hold_only_their_words() {
 }
 
 #[test]
+fn a_copy_in_the_runtime_folder_asks_for_none_of_the_pictures_it_names() {
+    let world = PageWorld::new(&[], std::path::Path::new("/nowhere"));
+    let own = crate::test_folder::TestFolder::new("walk-own");
+    let walk = |markdown: &str, base: &std::path::Path| {
+        program(
+            markdown,
+            "notes",
+            Some(base),
+            &Pieces::new(),
+            &world,
+            crate::page::Width::whole(),
+            &mut Costs::default(),
+        )
+    };
+    let copied = "https://reader.invalid/named-by-a-copy.png";
+    let boxed = walk(
+        &format!("![What it shows]({copied})\n"),
+        &crate::web::tests::runtime(),
+    );
+    assert!(
+        boxed.contains("#picture(\"What it shows\")"),
+        "a copy's picture on the web is a box saying what it shows: {boxed}"
+    );
+    assert!(
+        !crate::web::asked(copied),
+        "a copy in the runtime folder had {copied} asked for"
+    );
+    let his = "https://reader.invalid/named-by-his-own.png";
+    walk(&format!("![What it shows]({his})\n"), &own);
+    assert!(
+        crate::web::asked(his),
+        "a page in a folder of his own never had {his} asked for"
+    );
+}
+
+#[test]
 fn a_picture_alone_is_a_figure_and_one_among_words_stays_in_its_line() {
     let world = PageWorld::new(&[], std::path::Path::new("/nowhere"));
     let walk = |markdown: &str| walked(&world, markdown);

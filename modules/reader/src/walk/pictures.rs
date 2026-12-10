@@ -66,11 +66,12 @@ impl Walker<'_> {
     /// whose kind Typst can't set.
     fn local_picture(&mut self, src: &str) -> Option<(String, Option<f64>, Option<f64>)> {
         // A picture on the web is set once fetched; until then it's a box,
-        // and it's asked for.
+        // and it's asked for, unless the page is a copy of another
+        // machine's words, which asks for none.
         if crate::web::is_web(src) {
             let bytes = crate::web::cached(src);
             if bytes.is_none() {
-                crate::web::want(src);
+                crate::web::want_for(src, self.base);
             }
             return self.put_picture(bytes?);
         }
