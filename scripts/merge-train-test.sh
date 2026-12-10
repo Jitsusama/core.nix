@@ -3017,10 +3017,11 @@ unheld "a landing whose read of main never answered"
 
 # The reader takes main's own line of what the remote answers and no
 # other: git lists every ref whose name ends as the one asked does,
-# and a branch named `aside/refs/heads/main` is listed ahead of main.
-# Until the change after 10 December 2026's seventh the first line
-# was taken for main, so one such branch stopped every check five
-# seconds in, round after round, with main at rest. `looked` waits
+# and a branch named `aside/refs/heads/main` is listed ahead of main,
+# one named `zeta/refs/heads/main` after it. Until the change after
+# 10 December 2026's seventh the first line was taken for main, so
+# one such branch stopped every check five seconds in, round after
+# round, with main at rest. `looked` waits
 # until the git of look-seen has been asked for main `$1` times
 # more, by when what it answered the time before has been acted on,
 # or until the landing has ended, or a minute has gone each time.
@@ -3037,7 +3038,8 @@ looked() {
   done
 }
 moved_under_more stray-ref "main rests as it is type-checked, a branch named as it beside it"
-git push -q origin "${under}:refs/heads/aside/refs/heads/main"
+git push -q origin "${under}:refs/heads/aside/refs/heads/main" \
+  "${under}:refs/heads/zeta/refs/heads/main"
 lingers_next
 heard_anew
 before=$(checked)
@@ -3048,11 +3050,12 @@ before=$(checked)
 ) &
 PATH="${work}/look-seen:${PATH}" lands_heard "${under}"
 asked=$(checked)
-git push -q origin --delete aside/refs/heads/main
+git push -q origin --delete aside/refs/heads/main zeta/refs/heads/main
 if ((landing != 0 || asked != before + 1)) || [[ ! -e ${work}/lingered-out ||
   ${said} == *"cargo was stopped"* ||
   ${said} != *"which type-checked its every target"* ]]; then
-  echo "FAIL a branch whose name ends as main's does is not read as main:" \
+  echo "FAIL a branch whose name ends as main's does, listed before it" \
+    "or after, is not read as main:" \
     "the check ends by itself and its tip is pushed: it ended ${landing}," \
     "cargo asked $((asked - before)) times, saying: ${said}" >&2
   failed=1
