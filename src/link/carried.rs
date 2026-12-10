@@ -2249,7 +2249,9 @@ mod tests {
 
     // A test lead's row of 10 December 2026: a line shaped as no word
     // the link says, though it names those held twice, answers nothing
-    // and moves nothing of what the link said of them before.
+    // and moves nothing of what the link said of them before; a link
+    // lead's row of that day adds one with a key beside it, and one
+    // that is no JSON at all.
     #[tokio::test]
     async fn a_twice_line_out_of_shape_leaves_the_word_as_it_was() {
         use tokio::io::AsyncWriteExt;
@@ -2267,6 +2269,8 @@ mod tests {
             r#"{"twice":"LANE8"}"#,
             r#"{"twice":[8]}"#,
             r#"{"twice":null}"#,
+            r#"{"twice":"LANE8","beside":1}"#,
+            "twice LANE8",
         ] {
             let said = format!("{bad}\n");
             (link.writing.write_all(said.as_bytes()).await).expect("the link says it");
@@ -2304,6 +2308,8 @@ mod tests {
             .await
             .expect("the word moves in time")
             .expect("the word is held");
+        // Read with no lend between, as the set is kept under the lock
+        // that moves the watch, before it moves.
         assert_eq!(
             asks.twice(),
             tern(&["LANE7"]),
