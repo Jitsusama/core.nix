@@ -952,6 +952,11 @@ press -k Return
 logged "$asking" $((asks + 1))
 logged "$lapsed" 1
 logged '^saved: ' $((saves + 1))
+# Told as the page takes the screen, after that set's own line: told as
+# the set arrived, an ask made at once was for the words still shown.
+told=$(grep -a -n -E "$lapsed" said | head -n 1 | cut -d: -f1)
+shown=$(grep -a -n -E '^saved: ' said | sed -n "$((saves + 1))p" | cut -d: -f1)
+((told > shown)) || fail "a lapsed ask was told before its page took the screen"
 sent=$(how_many "$unseen")
 ((sent == 0)) || fail "a picture named in words he had not been shown was fetched at his ask"
 press ':pic'
@@ -964,9 +969,10 @@ logged '^saved: ' $((saves + 3))
 said_lapsed=$(how_many "$lapsed")
 ((said_lapsed == 1)) || fail "an ask of the page as it shows was said lapsed"
 
-# An ask of a page whose file can't be read then says that, and names
-# no ask to make: one made while it can't be read ends the same way.
-unread="^said: No picture asked for: the page's file could not be read"
+# An ask of a page whose file can't be read then says that, and when
+# to ask: one made while it can't be read ends the same way. The line
+# whole, so one advising to ask again at once would not pass for it.
+unread='^said: No picture asked for: the page could not be read; :pictures asks once it can be$'
 mv theirs/words.md theirs/words.away
 asks=$(how_many "$asking")
 press ':pic'
