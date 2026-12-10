@@ -350,7 +350,7 @@ async fn a_name_a_session_parked_here_a_boot_ago_listed_is_no_name_of_a_later_le
 // reach, not ended: where no session in reach goes by the name the
 // seat says, it lends each name it lists, and the question wakes
 // the seat as it lands, before its leader is back.
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_leader_parked_here_a_boot_ago_lends_its_names_for_a_question_let_go_before_it_is_back() {
     let Some(mut before) = parked_a_boot_ago("0a11", "7WRKR1") else {
         return;
