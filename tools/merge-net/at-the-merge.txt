@@ -11,13 +11,20 @@
 # that change's own files, so it merged on its pass, and the check that
 # reads the rows stopped evaluating on main. Pineapple reads how a stop
 # ended by constants that must agree with the locked mycelium's, and a
-# lock's move and a constant's touch no file of each other's.
+# lock's move and a constant's touch no file of each other's; where they
+# part, a stop on everything is read on a machine as given where it
+# wasn't, so its check is here before any merge showed it. Other checks
+# hold the tree's text to the locked mycelium's the same way and aren't
+# here: each waits for its owner's ask.
 #
 # A line is a check's name. Only checks that read the tree's text, or
 # no more of the flake than its checks' names, as
 # every-check-weighed-at-the-merge-exists does, or the text of a locked
 # input, as pineapple-reads-an-ending-as-its-node-gives-it does of
 # mycelium's, belong, since ready
+# (a locked input is fetched where the store lacks it as the merge locks
+# it, once after each move of that lock; where the fetch fails nix failed
+# by itself, and ready refuses the head and says so)
 # builds them on the machine it is asked on, each time it is asked: one
 # that builds a package of the tree's or evaluates a machine waits for
 # the net, which runs after the merge. (What an earlier pass named is

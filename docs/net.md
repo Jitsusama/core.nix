@@ -302,8 +302,10 @@ marked did the same to the check that reads those rows, so
 marks and builds no mycelium, is on the list. So is
 `pineapple-reads-an-ending-as-its-node-gives-it`, which holds
 pineapple's reading of a stop's ending to the locked mycelium's text
-and builds nothing: a lock's move and a change to that reading touch no
-file of each other's. They are built on the asking machine, in seconds
+and builds no package: a lock's move and a change to that reading touch
+no file of each other's. It reads the source of a locked input, which
+a machine fetches once after that lock moves, and a head is refused
+where the fetch fails. They are built on the asking machine, in seconds
 where its store holds code-health as the tree builds it and in minutes
 where it doesn't, the build stopped at fifteen minutes, or at thirty
 seconds for each check it builds where that is longer, up to an hour, however

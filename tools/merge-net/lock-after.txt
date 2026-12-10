@@ -20,7 +20,10 @@
 # sessions-come-back's; since 5 December omni's too, which asks the
 # locked program for the help of each command its table runs, at build
 # alone, and since 10 December pineapple's, which reads the text of one
-# of its files at evaluation alone, for how a stop ends):
+# of mycelium's files at evaluation alone, for how a stop ends; two more
+# take it and were named here only on 10 December, by no audit: slack's,
+# which runs the locked program, and pi's recall reader's, which
+# evaluates machines whose node is built from it):
 # - its nodes, one a realm, are the account's own user services, wanted by
 #   the user manager's default.target, and only its own balance reader
 #   orders itself after one;
