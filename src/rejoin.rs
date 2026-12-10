@@ -1847,8 +1847,10 @@ fn terminal_kept() {
 /// was typed is dropped as the modes are set, in the one act, so no
 /// key typed between the two is kept. That act can wait and be cut
 /// short: the terminal counts as put back only once it answered
-/// that it was, so one it refused is put back again as the next
-/// try begins or as the command ends (our council 000135).
+/// that it was, so one it refused as a try begins is put back
+/// again as the next begins or as the command ends (our council
+/// 000135). One it refused as the command ends is made no more,
+/// the process ending there (our council 000145).
 fn terminal_put_back() {
     use rustix::termios::{OptionalActions, tcsetattr};
     if !AS_TYPED.load(Ordering::SeqCst) {

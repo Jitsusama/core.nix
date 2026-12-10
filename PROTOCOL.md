@@ -11660,8 +11660,9 @@ typed: read as keys were first heard, after an SSH that died
 putting nothing back, as one that is killed does, it was that
 SSH's own modes that were kept and put back, and the words run
 again started on a terminal that read no line. A put-back the
-terminal refused is made again as the next try begins or as the
-command ends. A join ended by a signal it does not
+terminal refused as a try begins is made again as the next begins
+or as the command ends; one it refused as the command ends is
+made no more. A join ended by a signal it does not
 take, or by a panic, puts nothing back itself. Where its hold
 ends with it, as after a panic, the terminal ends too; where its
 holder starts a program on that terminal again, as after a join
