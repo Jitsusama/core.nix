@@ -5,7 +5,11 @@
 //! machine's own word of its way, said over its own link, replaces
 //! what is held, but for the very way the machine that made this
 //! one said within three hours, which stays that maker's word
-//! ([`MAKERS_WORD_STANDS`]); a way passed on is kept only from the machine that
+//! ([`MAKERS_WORD_STANDS`]), and only where something held that
+//! end to its name before it said one: over a link nothing held,
+//! its word keeps alive the very way already held as its own or
+//! its maker's, and writes and changes no other
+//! ([`Passing::named_ahead`]). A way passed on is kept only from the machine that
 //! made this one or from one that has said its own, only where none
 //! is held for its name, and never for that maker's name from
 //! another, so no machine's way is written over by another's word.
@@ -568,6 +572,10 @@ impl Passing {
     /// word lapse for their maker's silence (the owner's order,
     /// 81ea86fd, 10 December 2026). A way held as heard from any
     /// other end is that end's word, and stands as it was heard.
+    /// The file is read here and written after, by a caller that
+    /// trusts it to stand still between the two: another link's
+    /// word that lands between them is written over, as any two
+    /// links' words of one name are, the later standing.
     fn stands_already(&self, way: &Way, now: Timestamp, maker: &Maker) -> bool {
         let Ok(Some(held)) = kept(&self.folder.join(&self.other), &self.other, now) else {
             return false;
@@ -1605,6 +1613,188 @@ mod tests {
         assert!(
             !dir.path().join("tern").exists(),
             "it passes none on while the way held is not the one it said"
+        );
+    }
+
+    /// Kestrel's passing of the ways kept in `folder` over a link
+    /// with osprey that nothing held to that name before it said
+    /// one, nothing said over it yet.
+    fn with_osprey_unheld(folder: &std::path::Path) -> Passing {
+        Passing {
+            named_ahead: false,
+            ..with_osprey(folder)
+        }
+    }
+
+    /// Whom the way kept for osprey in `folder` was heard from,
+    /// which way it is and when it was said, as of `now`; none
+    /// where none is kept.
+    fn record(folder: &std::path::Path, now: Timestamp) -> Option<(String, Way, Timestamp)> {
+        let held = kept(&folder.join("osprey"), "osprey", now);
+        let held = held.ok().flatten()?;
+        Some((held.from, held.way, held.at))
+    }
+
+    // Our council on the link nothing held (000031: F22, F29, F36,
+    // F46), 10 December 2026: every test of a machine's own word
+    // ran over a link held to its name ahead, so the rule for one
+    // nothing held stood on the tests through the binary alone.
+    // Pinned here, each beside the code it proves. Where none is
+    // held such a word writes no record, whichever machine made
+    // this one, and the log is told so once a link.
+    #[test]
+    fn an_unheld_ends_own_word_writes_no_record_where_none_is_held() {
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let makers = [
+            Maker::Unknown,
+            Maker::TheOther,
+            Maker::Another("heron".to_owned()),
+            Maker::Unread("it names no machine".to_owned()),
+        ];
+        for maker in makers {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let mut passing = with_osprey_unheld(dir.path());
+            passing.hear(vec![says("osprey", now)], now, &maker);
+            passing.hear(vec![says("osprey", now)], now, &maker);
+            assert!(
+                !dir.path().join("osprey").exists(),
+                "no record is written on the word of an end nothing held, made by {maker:?}"
+            );
+            let told = passing.refused.iter();
+            let told: Vec<_> = told.filter(|line| line.contains("osprey's own")).collect();
+            assert_eq!(told.len(), 1, "and the log is told so once: {told:?}");
+        }
+    }
+
+    // And it changes no way held: the very way must already stand.
+    // Without that an end first to say a name over a line could
+    // move the way kept under it to its own address and keys.
+    #[test]
+    fn an_unheld_ends_own_word_of_another_way_changes_no_way_held() {
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let maker = Maker::Another("heron".to_owned());
+        let lately = now - SignedDuration::from_hours(1);
+        let long_ago = now - SignedDuration::from_hours(4);
+        for (from, at) in [("osprey", lately), ("heron", lately), ("heron", long_ago)] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            holds(dir.path(), "osprey", from, at);
+            let mut passing = with_osprey_unheld(dir.path());
+            passing.hear(vec![says_another("osprey", now)], now, &maker);
+            assert_eq!(
+                record(dir.path(), now),
+                Some((from.to_owned(), way("osprey"), at)),
+                "the way held as heard from {from} stands, way, name and time"
+            );
+        }
+    }
+
+    // The very way already held as its machine's own word, or as
+    // its maker's, is kept alive by it, so no two machines that
+    // kept each other by their own word lapse for their maker's
+    // silence: the record is its machine's own as of now, but for
+    // one the maker said within three hours, which stays the
+    // maker's as over a link held ahead.
+    #[test]
+    fn an_unheld_ends_own_word_keeps_the_very_way_held_as_its_own_or_its_makers() {
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let maker = Maker::Another("heron".to_owned());
+        let lately = now - SignedDuration::from_hours(1);
+        let long_ago = now - SignedDuration::from_hours(4);
+        let stands = [
+            ("osprey", lately, ("osprey", now)),
+            ("heron", long_ago, ("osprey", now)),
+            ("heron", lately, ("heron", lately)),
+        ];
+        for (from, at, (then_from, then_at)) in stands {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            holds(dir.path(), "osprey", from, at);
+            let mut passing = with_osprey_unheld(dir.path());
+            passing.hear(vec![says("osprey", now)], now, &maker);
+            assert_eq!(
+                record(dir.path(), now),
+                Some((then_from.to_owned(), way("osprey"), then_at)),
+                "the very way held as heard from {from} at {at}"
+            );
+        }
+    }
+
+    // A way held as heard from any other end is that end's word:
+    // the word of an end nothing held leaves it as it was heard,
+    // where one held to its name ahead takes it as its own.
+    #[test]
+    fn an_unheld_ends_own_word_leaves_a_way_another_end_said_as_it_was_heard() {
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let long_ago = now - SignedDuration::from_hours(4);
+        let heard = Some(("tern".to_owned(), way("osprey"), long_ago));
+        for maker in [Maker::Unknown, Maker::Another("heron".to_owned())] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            holds(dir.path(), "osprey", "tern", long_ago);
+            let mut passing = with_osprey_unheld(dir.path());
+            passing.hear(vec![says("osprey", now)], now, &maker);
+            assert_eq!(
+                record(dir.path(), now),
+                heard,
+                "tern's word of the way stands, this machine made by {maker:?}"
+            );
+            let mut passing = with_osprey(dir.path());
+            passing.hear(vec![says("osprey", now)], now, &maker);
+            assert_eq!(
+                record(dir.path(), now),
+                Some(("osprey".to_owned(), way("osprey"), now)),
+                "and an end held to its name ahead takes the record as its own"
+            );
+        }
+    }
+
+    // A record that can't be read, or one a day old, is none held:
+    // the word of an end nothing held mends neither, and the file
+    // stands as it was, where one held to its name ahead writes it
+    // anew (000031: F42, a cost the change took knowingly).
+    #[test]
+    fn an_unheld_ends_own_word_mends_no_record_unread_or_a_day_old() {
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let maker = Maker::Another("heron".to_owned());
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("osprey");
+        fs::write(&file, "no way at all\n").expect("the file is written");
+        let mut passing = with_osprey_unheld(dir.path());
+        passing.hear(vec![says("osprey", now)], now, &maker);
+        assert_eq!(
+            fs::read_to_string(&file).ok().as_deref(),
+            Some("no way at all\n"),
+            "a record that can't be read stands as it was"
+        );
+        let lapsed = now - LAPSES_AFTER - SignedDuration::from_secs(1);
+        holds(dir.path(), "osprey", "osprey", lapsed);
+        let stale = fs::read_to_string(&file).expect("the file is read");
+        let mut passing = with_osprey_unheld(dir.path());
+        passing.hear(vec![says("osprey", now)], now, &maker);
+        assert_eq!(
+            fs::read_to_string(&file).ok(),
+            Some(stale),
+            "and one a day old is written no later"
+        );
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says("osprey", now)], now, &maker);
+        assert_eq!(
+            record(dir.path(), now),
+            Some(("osprey".to_owned(), way("osprey"), now)),
+            "an end held to its name ahead writes it anew"
+        );
+    }
+
+    // An end whose own word was let go has said no way that stands,
+    // so a way it passes on is kept no more than its own.
+    #[test]
+    fn an_unheld_end_whose_own_word_was_let_go_passes_no_way_on() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let maker = Maker::Another("heron".to_owned());
+        let mut passing = with_osprey_unheld(dir.path());
+        passing.hear(vec![says("osprey", now), says("tern", now)], now, &maker);
+        assert!(
+            !dir.path().join("tern").exists(),
+            "the way it passed on is let go with its own"
         );
     }
 }
