@@ -1947,4 +1947,32 @@ mod tests {
             assert_eq!(one.asked, kept, "word for word, or none");
         }
     }
+
+    // A term of the mover's turn-on (10 December 2026): a failed
+    // carry told of, whose session the person's stop then held
+    // closed, was left with nothing owed, so nothing brought the
+    // session back once the stop was let go.
+    #[test]
+    fn a_failed_carry_held_back_once_told_of_is_left_untold_until_told_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("carries.jsonl");
+        let began = jiff::Timestamp::now();
+        let carry = json!({"at": began.to_string(), "session": "s-harbour", "from": "skiff"});
+        let id = format!("s-harbour:{began}");
+        let failure = super::failure(&id, ("start-unsent", "it failed"), None, began);
+        let told = super::told_failed(&id, began);
+        let held = json!({"held": id, "said": began.to_string()});
+        let record = format!("{carry}\n{failure}\n{told}\n");
+        let owed = |record: &str| {
+            fs::write(&file, record).expect("the record");
+            super::untold(&file, jiff::Timestamp::MIN)
+                .expect("it reads")
+                .len()
+        };
+        assert_eq!(owed(&record), 0, "told of, it is owed nothing");
+        let record = format!("{record}{held}\n");
+        assert_eq!(owed(&record), 1, "held back since, it is left untold again");
+        let record = format!("{record}{told}\n");
+        assert_eq!(owed(&record), 0, "and told of again, it is owed nothing");
+    }
 }
