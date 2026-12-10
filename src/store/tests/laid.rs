@@ -30,6 +30,7 @@ mod filed;
 mod marks;
 mod modes;
 mod reach;
+mod stray;
 
 /// A week, in milliseconds: how long the mesh keeps a message.
 const WEEK: i64 = 7 * 24 * 60 * 60 * 1000;
