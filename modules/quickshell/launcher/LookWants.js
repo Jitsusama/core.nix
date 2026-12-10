@@ -15,7 +15,8 @@
 // What such a look may be about: a page or a pull request, on the web. A room's path, diff or
 // terminal names something on the room, not here, and any other scheme would have this
 // machine open what a room picked, so a want pointing at one stays what its session asks,
-// unless it asks nothing back, when it is a look that leads to its session (shownThere).
+// unless it asks nothing back or offers choices, when it is a look that leads to its session
+// (leadsThere).
 const KINDS = ["pr", "page"];
 const WEB = /^https:\/\/[^\s/]+(?:\/\S*)?$/u;
 // How many of a look's choices are offered, as Looks.js's OFFERED.
@@ -167,19 +168,26 @@ function offersOf(wants) {
 // at, a room's path, diff or terminal, or a page off the web: one that leads to its session,
 // `address`, where it can be read, as a terminal's look does, so it is a thing to read and
 // never what its session asks (Shows.js; the agents daemon's joels.rs only_shows, which
-// leaves its session needing nobody). Titled by its look, else by its words; null for one
-// with choices of its own, one taking his words, or one saying no title.
-function shownThere(wants, address) {
+// leaves its session needing nobody). As is a look offering choices of its own, which waits
+// on him with them: a room's ask is a look of its own window with choices, and said as what
+// its session asks its row read the session's name and "needs your yes", its title, what
+// happened and what follows each choice nowhere (XL4N3E, 2026-12-10). Only one the harness
+// raised as a look, carrying one or worded as one, so a gate's approval stays its session's.
+// Titled by its look, else by its words; null for one taking his words beside no choice of
+// its own, or one saying no title.
+function leadsThere(wants, address) {
     const said = String(wants.said ?? "");
     const worded = said.startsWith(TITLED) ? said.slice(TITLED.length) : said;
     const called = String(wants.ask?.look?.title ?? worded).trim();
-    return Shows.only(wants) && called !== ""
+    const raised = said.startsWith(TITLED) || (wants.ask?.look ?? null) !== null;
+    const chosen = raised && offersOf(wants).some(one => one.value !== Shows.SEEN);
+    return (Shows.only(wants) || chosen) && called !== ""
         ? { title: called, target: address, kind: "terminal" } : null;
 }
 
 // The look a session's want is, or null for any other want: only an approval, which the
 // harness raises a look as, saying what it points at on the web, or showing only what its
-// session holds (shownThere), from a time it can be answered by. Its id is its session's
+// session holds (leadsThere), from a time it can be answered by. Its id is its session's
 // and its want's, so a want raised once the last was lowered is a look of its own, while one
 // raised over another keeps its id (reworded). It has no file, so nothing
 // settles it but the session lowering its want; `want`
@@ -195,7 +203,7 @@ function look(session) {
     if (wants?.kind !== "approval" || address === "") {
         return null;
     }
-    const pointed = pointedBy(wants) ?? shownThere(wants, address);
+    const pointed = pointedBy(wants) ?? leadsThere(wants, address);
     const asks = keyOf(wants);
     if (pointed === null || asks === "") {
         return null;
