@@ -42,13 +42,15 @@
   the void told that it started and the cell's address, or
   that it failed and why, then his words whole, and any other line, one that forbids by
   word or by a count of none, asks by a mark on any word of it up to the colon that sets
-  its task off, in a word too where no plain letter follows it, a mark standing alone
+  its task off, in any word but a link from where the link begins, a mark standing alone
   read with the word before it and the marks a pasted line may bear as his own, so a
   task typed as a question with no such colon is the void's however long, no colon
-  setting a task off but one on the thing or on one of the three words after it where
-  more than three follow the thing, counted from the thing with words of marks alone left
+  setting a task off but one on the thing, however few words follow, or on one of the
+  three words after it where three or more stand past it up to and with the first that
+  asks, counted from the thing with words of marks alone left
   out, and never one in a word of marks alone, a face's typed against a word, one after
-  a word that turns the line into a choice, one that only spells its word, one before
+  a word that turns the line into a choice or with one the first word after it, one that
+  only spells its word, one before
   anything but plain marks or further in than its word's last twelve characters, or
   speaks of a
   session there already among them, is the void's; and a line said over a window the agents
@@ -79,8 +81,9 @@
   no place is to be had, and else asking him where or starting at the place found; an in
   run while they're still coming saying they aren't heard yet; and the keys going back
   after the ask to the mode his Return came from; and a line that names a thing to start yet
-  asks is the void's, the foot saying so and that a colon after the thing starts it, a
-  mark asking wherever it stands but in a link, a colon setting the task off only where
-  three words stand past it up to the one that asks and no word that turns the line
-  stands before or right after it, a dash, a face or a picture counted as no word
+  asks is the void's, the foot saying so and, where a colon typed after one of its words
+  would begin a start of it at the place it puts, after which word: the thing where it
+  puts none, the place it puts right after the thing, and none where no colon would,
+  where the place it puts is none listed, or where it puts one by in with the places not
+  yet heard
 ''
