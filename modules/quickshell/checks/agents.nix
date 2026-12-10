@@ -611,6 +611,7 @@
         "SessionTalks.js"
         "TalkLine.js"
         "TalkOver.js"
+        "TalkPuts.js"
         "TalkStarts.js"
         "TalkThread.js"
         "launcher/Sprouting.js"
