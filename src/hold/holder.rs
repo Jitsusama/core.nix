@@ -815,6 +815,11 @@ pub async fn hold(
                 Some(status) => (status?, false),
                 None => (ends(&mut child, pid).await?, true),
             };
+            // From its end on, so nothing typed before the next start
+            // is shown by the terminal. A Mac's holder holds no end
+            // open between the two, and sets no mode at a start.
+            #[cfg(not(target_os = "macos"))]
+            end.quiet();
             terminal.runs(0);
             // Taken whatever the code, so none is left to a later run; a
             // program exiting so with none written ends, as any other, and
@@ -2335,6 +2340,29 @@ mod kept {
                 let _ = tcsetattr(&self.pts, OptionalActions::Now, &modes);
             }
             on_end(command, self.pts.as_fd())
+        }
+
+        /// Sets the end's echo off, as the program on it has ended,
+        /// and leaves every other mode as that program left it. A
+        /// program that draws each key itself may put the echo back
+        /// as it ends, and the echo was set off only as the next
+        /// start began: what reached the terminal between the two,
+        /// as what is typed behind the key that wakes a parked
+        /// program, one waiting its turn after a park among them,
+        /// was shown in the person's window as stray words. It is
+        /// kept for the program started next still, whichever that
+        /// is, and no longer shown. What that run
+        /// started that outlives it reads the same terminal still,
+        /// and finds its echo off from here. A terminal whose modes
+        /// can't be read or set is left as it is.
+        pub(super) fn quiet(&self) {
+            use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
+            if let Ok(mut modes) = tcgetattr(&self.pts) {
+                modes
+                    .local_modes
+                    .remove(LocalModes::ECHO | LocalModes::ECHONL);
+                let _ = tcsetattr(&self.pts, OptionalActions::Now, &modes);
+            }
         }
     }
 
@@ -4108,6 +4136,57 @@ mod tests {
             !window.seen.contains("$((3 + 4))"),
             "the line typed is read and run, and the terminal shows none of it: {:?}",
             window.seen
+        );
+    }
+
+    // A program that draws each key itself may put the echo back as
+    // it ends, and its holder set the echo off only as the next
+    // start began. Whatever reached the terminal between the two,
+    // as what is typed behind the key that wakes a parked program,
+    // was shown in the person's window as stray words. So the echo
+    // is off from the end on, and every other mode as the program
+    // left it. No key is typed here: a parked program is given
+    // none, and what follows the key that wakes it races its
+    // start, so the terminal's modes are read by its name while
+    // its program is parked. The stand-in leaves a mode of each
+    // kind behind: the line's echo on, and no key taken for a
+    // signal.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_parked_programs_terminal_has_its_echo_off_and_its_other_modes_as_left() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, _holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        let named = root.path().join("terminal");
+        window
+            .types(&format!(
+                "tty > {}; echo first $((40 + 2)); stty -isig echonl; exit 75\r",
+                named.display()
+            ))
+            .await;
+        window.sees("first 42").await;
+        listed_parked(&dir, &mut changes, true).await;
+        let terminal = fs::read_to_string(&named).expect("the program named its terminal");
+        let read = tokio::process::Command::new("stty")
+            .args(["-a", "-F", terminal.trim()])
+            .output()
+            .await
+            .expect("stty runs");
+        assert!(
+            read.status.success(),
+            "the terminal named {terminal:?} is read: {}",
+            String::from_utf8_lossy(&read.stderr)
+        );
+        let modes = String::from_utf8_lossy(&read.stdout);
+        let set = |asked: &str| modes.split([' ', ';', '\n']).any(|mode| mode == asked);
+        assert!(
+            set("-echo") && set("-echonl"),
+            "its echo is off while it is parked, the line's among it: {modes:?}"
+        );
+        assert!(
+            set("-isig"),
+            "every other mode is as its program left it: {modes:?}"
         );
     }
 
