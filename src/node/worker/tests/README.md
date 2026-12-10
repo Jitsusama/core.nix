@@ -124,6 +124,9 @@ area, each a module of `tests.rs` that shares its helpers:
   cut a start's tree, run in it. The node writes the mark for the
   hold the kernel shows its asker below, and marks none for a process
   in no hold.
+- `stops.rs`: a stop's record asked kept or dropped through the
+  worker socket. It is no ask of that socket, before a seat is present
+  or after, and the folder stands as it stood.
 - `tidy.rs`: the node's own tidy of the mesh's messages. Where it
   serves workers it moves each message six hours old into its day's
   folder, a standing hold and its thread staying at the top, and lets
