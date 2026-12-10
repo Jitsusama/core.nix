@@ -238,6 +238,43 @@ async fn a_room_that_links_while_the_stop_stands_is_stopped_as_it_links() {
 }
 
 #[tokio::test]
+async fn a_room_stopped_with_the_stop_is_stopped_again_where_it_links_anew_allowed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut link = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    stopped_with_ours(&mut link, 0).await;
+    lists(&person, &wren("stopped")).await;
+    // Its node is made again, or what it kept of its stop is lost:
+    // it links anew, and its last answer holds for that link no
+    // more. It says its starts are allowed and is stopped again.
+    drop(link);
+    let mut again = carried(&shared, &carries()).await;
+    stopped_with_ours(&mut again, 0).await;
+    lists(&person, &wren("stopped")).await;
+    asked_nothing_before(&shared, &mut again, 2).await;
+}
+
+#[tokio::test]
+async fn the_list_names_a_room_that_links_anew_as_asked_until_it_answers_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut link = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    stopped_with_ours(&mut link, 0).await;
+    lists(&person, &wren("stopped")).await;
+    drop(link);
+    let mut again = carried(&shared, &carries()).await;
+    // What it said through the link it left says nothing of how it
+    // stands now: the list names it as asked, not as stopped.
+    lists(&person, &wren("asking")).await;
+    asked_and_answers(&mut again, (0, "list"), "stopped").await;
+    lists(&person, &wren("stopped")).await;
+}
+
+#[tokio::test]
 async fn a_room_out_of_reach_at_the_resume_is_let_go_as_it_links_again() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
