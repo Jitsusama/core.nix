@@ -2664,6 +2664,102 @@ fn a_join_with_a_window_open_follows_no_session_listed_elsewhere_until_a_carry_s
     );
 }
 
+/// Opens a window on a join of skiff whose words run, has the node
+/// keep `carries` and list the session on kestrel with words that
+/// join it there, and answers whether the join followed it there,
+/// once it has asked for its carries and then either watched the
+/// node again or run words for kestrel. A join that follows names
+/// its hold the kestrel words before it ends, so the hold's record
+/// is read too: the join started in its place watches the node,
+/// and may do so before its words have said they ran.
+fn follows_to_kestrel_on(name: &str, carries: &serde_json::Value) -> bool {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let _holder = holder_told(
+        home.path(),
+        name,
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let waits = |what: &str| {
+        let waited = node.watching.recv_timeout(PATIENCE);
+        assert!(waited.is_ok(), "never: {what}");
+    };
+    waits("the join watches the node");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let mut first = window(&held, name);
+    sees(&mut first, "far joined");
+    until("the join keeps the session it saw", || {
+        held.join(format!("{name}.seat")).exists().then_some(())
+    });
+    waits("the join, its window open, watches the node");
+
+    *node.carries.lock().expect("no thread panicked") = listing(carries);
+    let words = kestrel_words(home.path());
+    let there = seat_on("kestrel", "0e50", "idle", &words);
+    let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
+    *node.lists.lock().expect("no thread panicked") = all.to_string();
+    node.says
+        .send(on_kestrel("0e50", "idle", &words))
+        .expect("the node says the session is listed on kestrel");
+    let asked = home.path().join("asked");
+    until("the join asks for the carries, or follows", || {
+        let carries = node.asked.load(Ordering::SeqCst);
+        (carries >= 1 || lines_of(&asked, " kestrel ") >= 1).then_some(())
+    });
+    until("the join watches the node again, or follows", || {
+        let again = node.watching.try_recv().is_ok();
+        (again || lines_of(&asked, " kestrel ") >= 1).then_some(())
+    });
+    let pointed = fs::read_to_string(held.join(format!("{name}.json")))
+        .ok()
+        .and_then(|said| serde_json::from_str::<serde_json::Value>(&said).ok())
+        .is_some_and(|said| said["command"] == serde_json::json!(words));
+    pointed || lines_of(&asked, " kestrel ") >= 1
+}
+
+// A session carried on reads to its node as taken by its newest
+// carry, the first one stuck: a node judges how a carry stands
+// from where it sees the session run, so once the session is on a
+// third machine the carry that took it from the first never reads
+// arrived (our council 000138 of 10 December 2026). A window
+// follows it where the carries lead, through both.
+#[test]
+fn a_join_with_a_window_open_follows_a_session_carried_on_to_where_its_carries_lead() {
+    let carries = serde_json::json!([
+        carry_of("2026-11-16T09:00:00Z", "0e50", "skiff", "tern", "stuck"),
+        carry_of("2026-11-16T10:04:00Z", "0e50", "tern", "kestrel", "arrived"),
+    ]);
+    assert!(
+        follows_to_kestrel_on("chain0", &carries),
+        "the carries lead from skiff through tern to kestrel"
+    );
+}
+
+// A session carried to kestrel and back runs on skiff. A seat on
+// kestrel that says its id has the node judge the carry away as
+// arrived and the one back as back, since it judges each from the
+// listing: the newest takes the session nowhere, and its window
+// stays.
+#[test]
+fn a_join_with_a_window_open_follows_no_session_its_carries_brought_back() {
+    let carries = serde_json::json!([
+        carry_of(
+            "2026-11-16T09:00:00Z",
+            "0e50",
+            "skiff",
+            "kestrel",
+            "arrived"
+        ),
+        carry_of("2026-11-16T09:30:00Z", "0e50", "kestrel", "skiff", "back"),
+    ]);
+    assert!(
+        !follows_to_kestrel_on("chain5", &carries),
+        "the carries lead back to skiff, the window is not moved"
+    );
+}
+
 // A watch that ended as the node said the session had left was the
 // last a window whose words ran made: a carry that had its source
 // say the session ended, and listed it where it went a moment

@@ -4838,4 +4838,107 @@ mod tests {
             "whole seconds of thirty"
         );
     }
+
+    /// A node's socket in `dir` that answers each ask of its carries
+    /// with `records`, for as long as the test runs.
+    fn carries_said(dir: &Path, records: &Value) -> PathBuf {
+        use std::io::{BufRead as _, BufReader, Write as _};
+        let node = dir.join("carries.sock");
+        let listens = std::os::unix::net::UnixListener::bind(&node).expect("a node's socket");
+        let answer = format!("{}\n", serde_json::json!({"id": 1, "records": records}));
+        std::thread::spawn(move || {
+            for asking in listens.incoming() {
+                let Ok(asking) = asking else { return };
+                let mut asks = BufReader::new(asking);
+                // The hello, then the ask of the carries.
+                let mut line = String::new();
+                for _ in 0..2 {
+                    line.clear();
+                    let _ = asks.read_line(&mut line);
+                }
+                let _ = asks.into_inner().write_all(answer.as_bytes());
+            }
+        });
+        node
+    }
+
+    /// A carry's record as a node says it, of the session 0e50.
+    fn carry(at: &str, from: &str, to: &str, state: &str) -> Value {
+        serde_json::json!({
+            "kind": "carry", "at": at, "session": "0e50",
+            "from": from, "to": to, "machine": from, "state": state,
+        })
+    }
+
+    // What a node's carries say of a session joined on skiff had no
+    // test of its own (our council 000136 of 10 December 2026). A
+    // node judges how each carry stands from where it sees the
+    // session run as it is asked, so the histories here are said
+    // with the states a node gives them (our council 000138): the
+    // newest of the session's takes it away while it stands and is
+    // to another machine, one that failed or brought it back takes
+    // it nowhere, and another session's says nothing of it.
+    #[tokio::test]
+    async fn a_session_is_taken_away_by_its_newest_carry_while_that_stands() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let says = |name: &str, records: Value| {
+            let at = dir.path().join(name);
+            std::fs::create_dir(&at).expect("a folder of its own");
+            carries_said(&at, &records)
+        };
+        let (early, late) = ("2026-11-16T09:00:00Z", "2026-11-16T09:40:00Z");
+        let taken = [
+            (
+                "carrying",
+                serde_json::json!([carry(early, "skiff", "kestrel", "carrying")]),
+            ),
+            // Carried on: seen on tern, its first carry reads stuck.
+            (
+                "onward",
+                serde_json::json!([
+                    carry(early, "skiff", "kestrel", "stuck"),
+                    carry(late, "kestrel", "tern", "arrived"),
+                ]),
+            ),
+        ];
+        for (name, records) in taken {
+            let node = says(name, records);
+            assert!(
+                matches!(carried(&node, "0e50", "skiff").await, Carried::Taken { .. }),
+                "{name}: a carry takes it from skiff"
+            );
+        }
+        let mut other = carry(early, "skiff", "kestrel", "arrived");
+        other["session"] = serde_json::json!("a771");
+        let nowhere = [
+            ("none", serde_json::json!([])),
+            (
+                "failed",
+                serde_json::json!([
+                    carry(early, "skiff", "kestrel", "back"),
+                    carry(late, "skiff", "kestrel", "failed"),
+                ]),
+            ),
+            // Brought back: seen on skiff, its carry away reads back.
+            (
+                "back",
+                serde_json::json!([
+                    carry(early, "skiff", "kestrel", "back"),
+                    carry(late, "kestrel", "skiff", "arrived"),
+                ]),
+            ),
+            (
+                "stuck",
+                serde_json::json!([carry(early, "skiff", "kestrel", "stuck")]),
+            ),
+            ("another", serde_json::json!([other])),
+        ];
+        for (name, records) in nowhere {
+            let node = says(name, records);
+            assert!(
+                matches!(carried(&node, "0e50", "skiff").await, Carried::Nowhere),
+                "{name}: no carry takes it from skiff"
+            );
+        }
+    }
 }
