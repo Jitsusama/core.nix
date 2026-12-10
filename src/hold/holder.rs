@@ -3854,6 +3854,35 @@ mod tests {
         );
     }
 
+    // A program ended by a signal puts nothing back: one that had its
+    // terminal hand each key over as typed, as a join does while it
+    // hears keys, left the next start a terminal that echoes nothing
+    // and reads no line (our council 000135 of 10 December 2026).
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_program_started_again_finds_its_terminal_as_its_first_start_did() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, _holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window
+            .types("stty -icanon -isig -echo; echo set $((40 + 2)); kill -USR2 $$\r")
+            .await;
+        window.sees("set 42").await;
+        runs_anew(&dir, &mut changes, held.pid).await;
+        let modes =
+            "case \"$(stty -a)\" in *-icanon*|*-isig*|*\"-echo \"*) m=typed;; *) m=lined;; esac";
+        window
+            .types(&format!("{modes}; echo modes $m $((3 + 4))\r"))
+            .await;
+        window.sees(" 7").await;
+        assert!(
+            window.seen.contains("modes lined 7"),
+            "the second start reads by the line, echoing, as the first did: {:?}",
+            window.seen
+        );
+    }
+
     #[tokio::test]
     async fn a_program_quitting_unasked_too_often_is_parked_saying_why() {
         let root = tempfile::tempdir().expect("a temporary folder");
