@@ -495,6 +495,145 @@ mod said {
         assert_eq!(said["budgets"], Value::Null, "one that isn't a file: {out}");
     }
 
+    /// What a guard keeps of the machine's disk at the machine's root:
+    /// `days`, each a day and the least it had in use then. Beside it,
+    /// days that aren't that disk's to say, each with the disk within
+    /// any line: a place kept on another disk, and one kept on this
+    /// disk's number that is on another disk now.
+    fn least_of(machine: &Machine, days: &[(&str, u64)]) -> String {
+        use disk_guard::least::{Least, Place};
+        let disk = disk_guard::pool::pool(&machine.root).unwrap();
+        let place = |disk: u64, days: &[(&str, u64)]| Place {
+            disk,
+            days: days
+                .iter()
+                .map(|(day, least)| ((*day).to_owned(), *least))
+                .collect(),
+        };
+        let own = machine.root.to_str().unwrap().to_owned();
+        let elsewhere = "/dev".to_owned();
+        assert_ne!(
+            disk_guard::pool::pool(std::path::Path::new(&elsewhere)).unwrap(),
+            disk,
+            "the case needs a place on another disk"
+        );
+        let within = [("2026-12-05", 0)];
+        let kept = Least {
+            places: [
+                (own, place(disk, days)),
+                ("/".to_owned(), place(disk + 1, &within)),
+                (elsewhere, place(disk, &within)),
+            ]
+            .into(),
+        };
+        serde_json::to_string(&kept).unwrap()
+    }
+
+    /// Has the machine's guard have kept `days` of the machine's disk.
+    fn kept_least(machine: &Machine, days: &[(&str, u64)]) {
+        let file = machine.env.system_state.join(disk_guard::least::FILE);
+        write_file(&file, &least_of(machine, days));
+    }
+
+    /// The first two of the account's `budgets`, the disk's use against
+    /// the guard's own lines, each as the last day it was within its
+    /// line, or the oldest day kept and how many were, each past it.
+    fn since(machine: &Machine) -> Vec<(Value, Value, Value)> {
+        let out = account(machine, "--json ");
+        let said: Value = serde_json::from_str(&out).unwrap();
+        let rows = said["budgets"].as_array().unwrap();
+        let since = |row: &Value| {
+            let each = (&row["past_each_day_since"], &row["days_past"]);
+            (row["last_within"].clone(), each.0.clone(), each.1.clone())
+        };
+        for row in &rows[2..] {
+            let none = (Value::Null, Value::Null, Value::Null);
+            assert_eq!(since(row), none, "no day is a class's");
+        }
+        rows[..2].iter().map(since).collect()
+    }
+
+    #[test]
+    fn a_disk_past_a_line_says_the_last_day_it_was_within_it_or_how_many_days_it_wasnt() {
+        let budgets = r#"{"classes": {"work trees": "1GiB"}}"#;
+        let machine = held_to(budgets, r#""1KiB""#);
+        let none = (Value::Null, Value::Null, Value::Null);
+        assert_eq!(
+            since(&machine),
+            [none.clone(), none.clone()],
+            "with no day kept, since when isn't said"
+        );
+        let out = account(&machine, "");
+        assert!(!out.contains("The disk was last within"), "{out}");
+        assert!(!out.contains("The disk was past"), "{out}");
+        assert!(!out.contains("UTC"), "{out}");
+        kept_least(&machine, &[("2026-12-01", 1024), ("2026-12-02", u64::MAX)]);
+        let within = (Value::from("2026-12-01"), Value::Null, Value::Null);
+        assert_eq!(
+            since(&machine),
+            [none.clone(), within],
+            "healthy and so with no since, and past its budget since a day"
+        );
+        let out = account(&machine, "").replace('\n', " ");
+        let last = "The disk was last within the guard's budget on 2026-12-01. Days are UTC's.";
+        assert!(out.contains(last), "{out}");
+        assert!(!out.contains("what leaves it healthy"), "{out}");
+        kept_least(&machine, &[("2026-11-20", 1025), ("2026-12-02", u64::MAX)]);
+        let each = (Value::Null, Value::from("2026-11-20"), Value::from(2));
+        assert_eq!(since(&machine), [none.clone(), each], "never within it");
+        let out = account(&machine, "").replace('\n', " ");
+        let past = "The disk was past the guard's budget on each of the 2 days its use is \
+                    kept for, the oldest 2026-11-20. Days are UTC's.";
+        assert!(out.contains(past), "{out}");
+        kept_least(&machine, &[("2026-12-02", u64::MAX)]);
+        let one = (Value::Null, Value::from("2026-12-02"), Value::from(1));
+        assert_eq!(since(&machine), [none.clone(), one], "one day kept");
+        let out = account(&machine, "").replace('\n', " ");
+        let past = "The disk was past the guard's budget on 2026-12-02, the one day its use \
+                    is kept for. Days are UTC's.";
+        assert!(out.contains(past), "{out}");
+        // A day after today, which a clock set ahead for a beat leaves,
+        // isn't read: the day before it stands as the newest.
+        kept_least(&machine, &[("2026-12-01", 1024), ("9999-01-01", 0)]);
+        let within = (Value::from("2026-12-01"), Value::Null, Value::Null);
+        assert_eq!(since(&machine), [none.clone(), within], "not the year 9999");
+        // Within its budget, the same days say nothing of it.
+        write_file(&machine.env.system_config, &config(budgets, r#""100%""#));
+        assert_eq!(since(&machine), [none.clone(), none], "within both");
+        let out = account(&machine, "");
+        assert!(!out.contains("The disk was"), "{out}");
+    }
+
+    #[test]
+    fn a_day_the_accounts_own_guard_alone_kept_is_read_beside_the_machines() {
+        let machine = held_to("{}", r#""1KiB""#);
+        kept_least(&machine, &[("2026-12-02", u64::MAX)]);
+        // A home on a disk of its own is watched by its account's guard
+        // alone, which keeps its days in the account's state folder.
+        let file = machine.env.state.join(disk_guard::least::FILE);
+        write_file(&file, &least_of(&machine, &[("2026-12-01", 1024)]));
+        let within = (Value::from("2026-12-01"), Value::Null, Value::Null);
+        assert_eq!(since(&machine)[1], within, "the day its own guard kept");
+    }
+
+    #[test]
+    fn a_disk_no_longer_healthy_says_since_when_beside_its_budget() {
+        let machine = held_to("{}", r#""4KiB""#);
+        let healthy = r#""pressure": "1KiB""#;
+        let never = r#""pressure": "100%", "target": "100%""#;
+        let unhealthy = config("{}", r#""4KiB""#).replace(healthy, never);
+        assert!(unhealthy.contains(never), "{unhealthy}");
+        write_file(&machine.env.system_config, &unhealthy);
+        kept_least(&machine, &[("2026-12-03", 0), ("2026-12-04", 4096)]);
+        let healthy = (Value::from("2026-12-03"), Value::Null, Value::Null);
+        let budget = (Value::from("2026-12-04"), Value::Null, Value::Null);
+        assert_eq!(since(&machine), [healthy, budget], "each by its own line");
+        let out = account(&machine, "").replace('\n', " ");
+        let both = "The disk was last within what leaves it healthy on 2026-12-03. The disk \
+                    was last within the guard's budget on 2026-12-04. Days are UTC's.";
+        assert!(out.contains(both), "{out}");
+    }
+
     #[test]
     fn a_disk_not_counted_is_held_to_its_use_and_says_its_classes_wait_on_a_count() {
         let machine = held_to(r#"{"classes": {"work trees": "1GiB"}}"#, r#""1KiB""#);

@@ -1,13 +1,16 @@
 //! What `disk-guard account` says of the budgets its machine holds a
 //! disk to: each thing held to one, what it holds, what it may, and
-//! how far past that it is.
+//! how far past that it is; and of the disk's use past a line, since
+//! when, by the least it had in use each day its guards kept.
 
 use super::Env;
 use crate::accounting::Account;
 use crate::budgets::{Held, Lines, What, held, need_a_count};
 use crate::config::Config;
+use crate::least::{Days, Since, since};
 use crate::units::shown as size;
 use serde_json::Value;
+use std::path::Path;
 use terminal_kit::Context;
 use terminal_kit::layout::{self, Align};
 
@@ -29,6 +32,86 @@ pub(super) struct Judged {
     held: Vec<Held>,
     /// Whether budgets wait on a count the disk hasn't had.
     uncounted: bool,
+    /// The least the disk had in use each day, as the guards that watch
+    /// it kept it: no day where none does, or none has beaten yet.
+    least: Days,
+}
+
+impl Judged {
+    /// Since when `one` has been past its line, as far as the days kept
+    /// say: of the disk's use alone, which has days, and only past it.
+    fn since(&self, one: &Held) -> Option<Since> {
+        let of_use = matches!(one.what, What::Healthy | What::Used);
+        if !of_use || one.over() == 0 {
+            return None;
+        }
+        since(&self.least, one.may)
+    }
+
+    /// As one of the account's `budgets`: what `one` is and holds, with
+    /// the last day it was within its line as `last_within`; or, where
+    /// no day kept had it so, how many were kept as `days_past` and the
+    /// oldest of them as `past_each_day_since`.
+    fn json(&self, one: &Held) -> Value {
+        let (within, each) = match self.since(one) {
+            Some(Since::Within(day)) => (Some(day), None),
+            Some(Since::Each { days, oldest }) => (None, Some((days, oldest))),
+            None => (None, None),
+        };
+        let mut said = one.json();
+        said["last_within"] = within.into();
+        said["days_past"] = each.as_ref().map(|(days, _)| *days).into();
+        said["past_each_day_since"] = each.map(|(_, oldest)| oldest).into();
+        said
+    }
+
+    /// Since when the disk's use has been past each line it's past, a
+    /// sentence for each and whose days they are, or nothing where
+    /// it's within both or no day was kept. No more is said than the
+    /// days do: the oldest was read from when its guard started, and a
+    /// day no guard ran has no reading, so a disk past a line on each
+    /// day kept says how many those are rather than "since before".
+    fn lasting(&self) -> Option<String> {
+        let line = |one: &Held| match one.what {
+            What::Healthy => "what leaves it healthy",
+            _ => "the guard's budget",
+        };
+        let said: Vec<String> = self
+            .held
+            .iter()
+            .filter_map(|one| match self.since(one)? {
+                Since::Within(day) => {
+                    Some(format!("The disk was last within {} on {day}.", line(one)))
+                }
+                Since::Each { days: 1, oldest } => Some(format!(
+                    "The disk was past {} on {oldest}, the one day its use is kept for.",
+                    line(one)
+                )),
+                Since::Each { days, oldest } => Some(format!(
+                    "The disk was past {} on each of the {days} days its use is kept for, \
+                     the oldest {oldest}.",
+                    line(one)
+                )),
+            })
+            .collect();
+        // A day here is UTC's, which west of it ends in the evening.
+        (!said.is_empty()).then(|| format!("{} Days are UTC's.", said.join(" ")))
+    }
+}
+
+/// The least the disk `account` is of had in use each day up to today,
+/// from what the machine's guard kept and what the asking account's
+/// did, of each place they watch that is on that disk still.
+fn days(env: &Env, account: &Account) -> Days {
+    // A disk that won't say which it is has no days kept as its own.
+    let Ok(disk) = crate::pool::pool(&account.path) else {
+        return Days::new();
+    };
+    let today = crate::swap::day(super::wall());
+    // A place that won't say which disk it's on, as one unmounted
+    // since, is on none: its days aren't this disk's to say.
+    let on = |place: &Path| crate::pool::pool(place).ok();
+    crate::least::of(disk, &[&env.system_state, &env.state], &today, on)
 }
 
 /// What the machine's config holds `account` to, with what each holds,
@@ -48,6 +131,7 @@ pub(super) fn of(env: &Env, account: &Account) -> Result<Judged, String> {
             return Ok(Judged {
                 held: Vec::new(),
                 uncounted: false,
+                least: Days::new(),
             });
         }
         Err(error) => return Err(format!("{}: {error}", env.system_config.display())),
@@ -62,6 +146,7 @@ pub(super) fn of(env: &Env, account: &Account) -> Result<Judged, String> {
     Ok(Judged {
         held: held(account, budgets, lines),
         uncounted: account.counted_at.is_none() && need_a_count(budgets),
+        least: days(env, account),
     })
 }
 
@@ -70,7 +155,9 @@ pub(super) fn of(env: &Env, account: &Account) -> Result<Judged, String> {
 /// the machine's config can't say.
 pub(super) fn json(env: &Env, account: &Account, answer: &mut Value) {
     match of(env, account) {
-        Ok(judged) => answer["budgets"] = judged.held.iter().map(Held::json).collect(),
+        Ok(judged) => {
+            answer["budgets"] = judged.held.iter().map(|one| judged.json(one)).collect();
+        }
         Err(why) => {
             answer["budgets"] = Value::Null;
             answer["budgets_unread"] = why.into();
@@ -177,6 +264,9 @@ pub(super) fn blocks(env: &Env, account: &Account, context: &Context) -> Vec<Vec
             &[],
         ));
         blocks.push(prose(&said(&judged.held)));
+        if let Some(lasting) = judged.lasting() {
+            blocks.push(prose(&lasting));
+        }
     }
     if judged.uncounted {
         blocks.push(prose(
