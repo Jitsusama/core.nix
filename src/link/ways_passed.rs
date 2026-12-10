@@ -2425,4 +2425,36 @@ mod tests {
             "and the node is given what to say of it: {refused:?}"
         );
     }
+
+    // A way's key whose line names no passer is a way's key too:
+    // read as none, its end was the one a first-word maker's saying
+    // of its way still vouched for (our council 000067: F56, F67,
+    // F71). A laid maker vouches for it as for any, and once
+    // something holds it to its name ahead so does a first-word
+    // maker, as for an end whose line names its passer.
+    #[test]
+    fn an_end_a_ways_key_naming_no_passer_let_in_is_vouched_for_as_one_naming_it() {
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let lately = now - SignedDuration::from_hours(1);
+        let first_word = || Maker::OnItsWord("heron".to_owned());
+        let cases = [
+            (first_word(), false, false),
+            (Maker::Another("heron".to_owned()), false, true),
+            (first_word(), true, true),
+        ];
+        for (maker, ahead, passes) in cases {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            holds(dir.path(), "osprey", "heron", lately);
+            let mut passing = with_osprey_unheld(dir.path());
+            passing.named_ahead(ahead);
+            passing.let_in_by_a_way_naming_none();
+            passing.hear(vec![says("osprey", now), says("tern", now)], now, &maker);
+            assert_eq!(
+                dir.path().join("tern").exists(),
+                passes,
+                "a way passed on by an end a way's key naming no passer let in, its own held \
+                 as heard from {maker:?}, held to its name ahead: {ahead}"
+            );
+        }
+    }
 }
