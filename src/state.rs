@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
 use crate::group::{Group, Pattern};
-use crate::record::{Message, Session};
+use crate::record::{Message, Session, State as Standing};
 use crate::unanswered::{Open, Unanswered};
 use crate::wire::Event;
 
@@ -71,8 +71,24 @@ impl State {
     }
 
     /// Takes `sessions` as every session there is, returning an event for
-    /// each that changed, came or went.
+    /// each that changed, came or went. Of two that claim one id, one is
+    /// held by rule ([`one_each`]), as on no machine of theirs.
     pub fn set_sessions(&mut self, sessions: Vec<Session>) -> Vec<Event> {
+        self.set_sessions_on(None, sessions)
+    }
+
+    /// Takes `sessions` as every session there is, as
+    /// [`Self::set_sessions`] does, on `here`, the machine the node runs
+    /// on: of two living claimants of one id, the one here is held.
+    pub fn set_sessions_here(&mut self, here: &str, sessions: Vec<Session>) -> Vec<Event> {
+        self.set_sessions_on(Some(here), sessions)
+    }
+
+    /// Takes `sessions` as every session there is, each id's claimants
+    /// taken apart first, so the one held is always the one the rule
+    /// holds and a judgement of the same claimants moves nothing.
+    fn set_sessions_on(&mut self, here: Option<&str>, sessions: Vec<Session>) -> Vec<Event> {
+        let sessions = one_each(here, sessions);
         let ids: HashSet<&str> = sessions.iter().map(|one| one.id.as_str()).collect();
         let gone = self.gone(|id| ids.contains(id));
         self.settle(gone, sessions)
@@ -242,6 +258,47 @@ fn in_one_form(mut message: Message, heard: jiff::Timestamp) -> Message {
 /// Whether `held` was sent before `message`, by time and then by id.
 fn sent_first(held: &Message, message: &Message) -> bool {
     (&held.at, &held.id) < (&message.at, &message.id)
+}
+
+/// Whether `session` runs, busy or idle, and its presence doesn't say
+/// it parked: what makes it one of a quest's double, and what holds it
+/// over another claimant of its id that doesn't.
+#[must_use]
+pub fn lives(session: &Session) -> bool {
+    matches!(session.state, Standing::Busy | Standing::Idle)
+        && session.presence["state"] != "parked"
+}
+
+/// `sessions` with one of each id, where the first of it was in their
+/// order, each the claimant the rule holds: a living one over one that
+/// isn't; of two living, the one on `here`; else the least by machine;
+/// else the one whose presence says it was written last, one whose `at`
+/// reads as no time after any that does; and of two alike in all of
+/// that, the later given, as the store lists them, whichever moved. A
+/// lead's word of 9 December 2026: a parked leaving record must never
+/// stand over the living one elsewhere.
+fn one_each(here: Option<&str>, sessions: Vec<Session>) -> Vec<Session> {
+    let rank = |session: &Session| {
+        (
+            !lives(session),
+            here != Some(session.machine.as_str()),
+            session.machine.clone(),
+            std::cmp::Reverse(session.at.parse::<jiff::Timestamp>().ok()),
+        )
+    };
+    let mut each: Vec<Session> = Vec::with_capacity(sessions.len());
+    let mut at: HashMap<String, usize> = HashMap::with_capacity(sessions.len());
+    for session in sessions {
+        match at.get(&session.id) {
+            Some(&kept) if rank(&session) <= rank(&each[kept]) => each[kept] = session,
+            Some(_) => {}
+            None => {
+                at.insert(session.id.clone(), each.len());
+                each.push(session);
+            }
+        }
+    }
+    each
 }
 
 #[cfg(test)]

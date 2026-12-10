@@ -260,7 +260,10 @@ impl Doubled {
 #[must_use]
 pub fn doubles(sessions: &[Session]) -> HashMap<String, Doubled> {
     let mut living: HashMap<&str, Vec<&Session>> = HashMap::new();
-    for session in sessions.iter().filter(|session| lives(session)) {
+    for session in sessions
+        .iter()
+        .filter(|session| crate::state::lives(session))
+    {
         if let Some(quest) = session.quest.as_deref() {
             living.entry(quest).or_default().push(session);
         }
@@ -286,12 +289,6 @@ pub fn doubles(sessions: &[Session]) -> HashMap<String, Doubled> {
             Some((quest.to_owned(), doubled))
         })
         .collect()
-}
-
-/// Whether `session` runs, busy or idle, and its presence doesn't say
-/// it parked: what makes it one of a double.
-fn lives(session: &Session) -> bool {
-    matches!(session.state, State::Busy | State::Idle) && session.presence["state"] != "parked"
 }
 
 /// Each declared subject's hubs, by key, a subject read by
