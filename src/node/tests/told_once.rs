@@ -148,9 +148,9 @@ async fn a_seats_own_carry_its_session_refused_reads_on_its_way_no_more() {
 }
 
 /// Has every line skiff's node keeps of a carry say it was ordered
-/// five minutes ago: before the node of this test began, as one
-/// kept by a node since stopped is.
-fn kept_by_a_node_before(dir: &Path) {
+/// five minutes ago, before the node of this test began, and be
+/// what `as_kept` makes of it besides.
+fn ordered_before(dir: &Path, as_kept: impl Fn(&mut Value)) {
     let carries = dir.join("carries.jsonl");
     let before = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(5);
     let kept = fs::read_to_string(&carries).expect("the carries kept");
@@ -158,10 +158,29 @@ fn kept_by_a_node_before(dir: &Path) {
     for line in kept.lines() {
         let mut line: Value = serde_json::from_str(line).expect("a line kept whole");
         line["at"] = json!(before.to_string());
+        as_kept(&mut line);
         again.push_str(&line.to_string());
         again.push('\n');
     }
     fs::write(&carries, again).expect("kept as ordered before");
+}
+
+/// Has every line skiff's node keeps of a carry read as one kept
+/// by a node since stopped: ordered five minutes ago, and by a run
+/// that is not this node's.
+fn kept_by_a_node_before(dir: &Path) {
+    ordered_before(dir, |line| line["run"] = json!(1));
+}
+
+/// Has every line skiff's node keeps of a carry read as one a
+/// build from before a line said its run kept: ordered five
+/// minutes ago, and saying no run.
+fn kept_by_a_build_before(dir: &Path) {
+    ordered_before(dir, |line| {
+        if let Some(line) = line.as_object_mut() {
+            line.remove("run");
+        }
+    });
 }
 
 // A carry told is carried on from the memory of the node that told
@@ -188,6 +207,27 @@ async fn a_carry_told_before_this_node_began_and_never_left_holds_no_asking_back
         "the program's carry is made, nothing carrying the one before on: {told:?}"
     );
     assert_eq!(carries_kept(dir.path()), 2, "each carry is kept");
+}
+
+// A line kept by a build from before a line said its run says none,
+// so whether this node told it is read by its time alone: ordered
+// before the node began, it holds no asking back.
+#[tokio::test]
+async fn a_carry_whose_line_says_no_run_is_read_by_when_it_was_ordered() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let _stops = Stops(room.stopped.clone());
+    heron_given(dir.path());
+    let said = seat_asks(&room, carry_to("tern")).await;
+    assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
+    kept_by_a_build_before(dir.path());
+    let end = as_its_links_end(dir.path(), &room);
+    let told = answered(&end, Ok(asks_heron())).await;
+    assert!(
+        matches!(&told, Answer::Ok(Response::Carried(_))),
+        "the program's carry is made, the line read by its time: {told:?}"
+    );
 }
 
 // Where the carries kept here can't be read, which of the seat's are
