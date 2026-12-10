@@ -23667,9 +23667,12 @@ the folder's next change and never before, a mark past the 256 is
 waited on as another wait ends and, at each change of the folder
 until then, asked without waiting whether its join has gone, so 256
 locks held for good bound the waits and never which join's end is
-said. The time such a mark then says is that of the change that
-asked, later than its join left, since a join's own end changes
-nothing in the folder. At each change every mark of a hold that lies
+said. The time a mark so asked comes to say is that of the change
+that asked, later than its join left, since a join's own end changes
+nothing in the folder; one given a place only after its join left
+says the time the place was given, later too; and one given a place
+while its join lives says its leaving as any other does. At each
+change every mark of a hold that lies
 there no more is removed. A mark let go while no
 node watched is stamped as the next starts to, later than its join
 left.

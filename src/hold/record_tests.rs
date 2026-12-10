@@ -548,9 +548,16 @@ async fn a_wait_that_could_not_say_its_time_hides_no_loss_and_is_tried_again() {
 /// mark and its wait's own copy, and two such run side by side: past
 /// the 1024 a process starts with under systemd and the 256 under
 /// launchd. So this process is given all it may have first, as the
-/// node gives itself, which changes nothing where it has it already.
+/// node gives itself. Where it has it already the limit stands, but
+/// the limit it started with is kept from then on, so what this
+/// process starts after by [`crate::open_files::as_started`] is set
+/// back to that as it starts. A raise refused is passed over, as
+/// the node carries on past one, though the node says so and this
+/// doesn't: a test short of files then fails, and names files only
+/// where its own mark can't be made, not where a wait can't open
+/// its copy of one.
 fn joins_filling_every_wait(dir: &Path, id: &str) -> Vec<(fs::File, PathBuf)> {
-    crate::open_files::raise().expect("a process may raise its own soft limit");
+    let _ = crate::open_files::raise();
     (0..256)
         .map(|nth| joins(dir, id, &format!("k{nth}")))
         .collect()
