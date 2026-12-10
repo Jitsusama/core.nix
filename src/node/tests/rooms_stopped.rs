@@ -19,7 +19,7 @@ use super::*;
 /// person, keeping its starts' stop and what is beside it in a
 /// state folder under `dir`, as a node started there again would
 /// read them, and the book of the machines it made in `dir` too.
-fn works_here(dir: &Path) -> Shared<Memory> {
+pub(super) fn works_here(dir: &Path) -> Shared<Memory> {
     let state = dir.join("state");
     fs::create_dir_all(&state).expect("its state folder is made");
     let membership = Realm {
@@ -45,14 +45,14 @@ fn works_here(dir: &Path) -> Shared<Memory> {
 
 /// A link to wren that says it carries an ask of a room's starts and
 /// a stop's record.
-fn carries() -> Value {
+pub(super) fn carries() -> Value {
     json!({"Carry": {"machine": "wren", "reopens": true, "starts_of": true, "stops": true}})
 }
 
 /// `shared` as its node serves the person's own login: this process,
 /// told by a stand-in for `/proc` as a shell in the person's
 /// terminal.
-fn persons(shared: &Shared<Memory>) -> Shared<Memory> {
+pub(super) fn persons(shared: &Shared<Memory>) -> Shared<Memory> {
     let procs = shared.node.with_file_name("persons-proc");
     let own = procs.join(std::process::id().to_string());
     fs::create_dir_all(&own).expect("its folder is made");
@@ -69,7 +69,7 @@ fn persons(shared: &Shared<Memory>) -> Shared<Memory> {
 
 /// What the node answers the person's own login asking `act` of the
 /// starts agents ask of it, whole.
-async fn answered(person: &Shared<Memory>, act: &str) -> Value {
+pub(super) async fn answered(person: &Shared<Memory>, act: &str) -> Value {
     tokio::time::timeout(
         PATIENCE,
         asks_to_carry(person, &json!({"Starts": {"act": act}})),
@@ -81,7 +81,7 @@ async fn answered(person: &Shared<Memory>, act: &str) -> Value {
 /// What the node answers the person's own login asking `act` of the
 /// starts agents ask of it, of its own starts: the rooms it names
 /// beside them are taken out, which [`lists`] reads.
-async fn starts(person: &Shared<Memory>, act: &str) -> Value {
+pub(super) async fn starts(person: &Shared<Memory>, act: &str) -> Value {
     let mut answer = answered(person, act).await;
     if let Some(own) = (answer.pointer_mut("/Ok/Starts")).and_then(Value::as_object_mut) {
         own.remove("rooms");
@@ -93,7 +93,7 @@ async fn starts(person: &Shared<Memory>, act: &str) -> Value {
 /// stop stands with it: asked until it does, since a room's answer
 /// is taken on a task of its own, and failing at once where the
 /// list names no room at all.
-async fn lists(person: &Shared<Memory>, rooms: &Value) {
+pub(super) async fn lists(person: &Shared<Memory>, rooms: &Value) {
     let until = tokio::time::Instant::now() + PATIENCE;
     loop {
         let answer = answered(person, "list").await;
@@ -114,24 +114,24 @@ async fn lists(person: &Shared<Memory>, rooms: &Value) {
 }
 
 /// Wren, as the list names it standing so.
-fn wren(stands: &str) -> Value {
+pub(super) fn wren(stands: &str) -> Value {
     json!([{"machine": "wren", "stands": stands}])
 }
 
 /// Wren, as the list names it standing so after an ask of it that
 /// ended in the word `ended`.
-fn wren_ended(stands: &str, ended: &str) -> Value {
+pub(super) fn wren_ended(stands: &str, ended: &str) -> Value {
     json!([{"machine": "wren", "stands": stands, "ended": ended}])
 }
 
 /// How the node says its own starts stand.
-fn stand(stopped: bool) -> Value {
+pub(super) fn stand(stopped: bool) -> Value {
     json!({"Ok": {"Starts": {"stopped": stopped, "newest": []}}})
 }
 
 /// The next ask the link is handed, which must be ask `ask`, to
 /// `act` wren's starts; wren's link answers that they `stand` so.
-async fn asked_and_answers(
+pub(super) async fn asked_and_answers(
     (lines, writing): &mut (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf),
     (ask, act): (u64, &str),
     stand: &str,
@@ -149,7 +149,7 @@ async fn asked_and_answers(
 /// stop said here reaches it: it says they are allowed, is asked to
 /// stop them and says they are stopped. The two are asks `first` and
 /// the one after.
-async fn stopped_with_ours(
+pub(super) async fn stopped_with_ours(
     link: &mut (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf),
     first: u64,
 ) {
@@ -585,7 +585,7 @@ fn an_answer_that_names_no_room_is_read_as_one_from_before_any_was_named() {
 
 /// Books that the node made `machine` for an agent, by a make that
 /// stands a day yet, as its book keeps one it hasn't released.
-fn made_here(shared: &Shared<Memory>, machine: &str) -> Made {
+pub(super) fn made_here(shared: &Shared<Memory>, machine: &str) -> Made {
     let mut made = made_by("/nowhere/lend", machine, a_day_out());
     made.asker = Some("QK4T7Z".to_owned());
     shared.book.made(&made).expect("the make is booked");
