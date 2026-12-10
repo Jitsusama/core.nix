@@ -41,9 +41,13 @@ impl LeftOut {
     /// word and keeps no stop runs its agents on, and where the
     /// machine is noted as holding a copy it took from here: nothing
     /// here resumes or ends that copy now, so the line names the drop
-    /// a person ends it by, each word as a shell takes it. Any other
-    /// is told plainly: one of Joel's own machines answers so each
-    /// time it is asked.
+    /// a person ends it by, each word as a shell takes it, and where
+    /// it is typed: a room's node drops a record only at the word of
+    /// the machine that made it. Where making a name plain for the
+    /// line changed it, the words typed would name another machine
+    /// or stop, so the drop is named without them. Any other is told
+    /// plainly: one of Joel's own machines answers so each time it
+    /// is asked.
     pub(super) fn line(&self) -> String {
         let what = self.gift.said();
         let machine = one_line(&self.machine, " ");
@@ -64,13 +68,24 @@ impl LeftOut {
             let warned = self.gift == Gift::Stop && self.said.is_some();
             return format!("{}{left}", if warned { "<4>" } else { "" });
         }
-        let realm = self.realm.as_deref().map_or_else(String::new, |realm| {
-            format!(" --realm {}", typed(&one_line(realm, " ")))
-        });
+        let stands = "though it is noted as holding a copy it took from here, which may \
+                      stand there with nothing here to end it; a person ends such a copy by";
+        let whole = |word: &str| one_line(word, " ") == word;
+        let realm = self.realm.as_deref().unwrap_or_default();
+        if !(whole(&self.machine) && whole(&self.name) && whole(realm)) {
+            return format!(
+                "<4>{left}, {stands} mycelium stops drop, typed on the machine that made \
+                 it with the machine's name and the stop's whole, which this line \
+                 doesn't tell"
+            );
+        }
+        let realm = self
+            .realm
+            .as_deref()
+            .map_or_else(String::new, |realm| format!(" --realm {}", typed(realm)));
         format!(
-            "<4>{left}, though it is noted as holding a copy it took from here, which may \
-             stand there with nothing here to end it; a person ends such a copy by \
-             mycelium{realm} stops drop -- {} {}, from a machine whose mycelium has the act",
+            "<4>{left}, {stands} mycelium{realm} stops drop -- {} {}, typed on the \
+             machine that made it, whose word alone its node takes",
             typed(&machine),
             typed(&name)
         )
@@ -144,10 +159,10 @@ mod tests {
             "<4>left room out of the resume of stop-all-1: its node takes no word of this \
              machine's, so it is asked nothing more of it, though it is noted as holding a \
              copy it took from here, which may stand there with nothing here to end it; a \
-             person ends such a copy by mycelium stops drop -- room stop-all-1, from a \
-             machine whose mycelium has the act",
+             person ends such a copy by mycelium stops drop -- room stop-all-1, typed on \
+             the machine that made it, whose word alone its node takes",
             "a copy that may stand with nothing here to end it is a warning that names \
-             the drop, in mycelium's own realm where none was asked"
+             the drop and where it is typed, in mycelium's own realm where none was asked"
         );
         let odd = LeftOut {
             name: "it's all".to_owned(),
@@ -159,9 +174,36 @@ mod tests {
         assert!(
             line.ends_with(
                 "by mycelium --realm 'my realm' stops drop -- 'a room' 'it'\\''s all', \
-                 from a machine whose mycelium has the act"
+                 typed on the machine that made it, whose word alone its node takes"
             ),
             "the realm asked in is named, and each word is as a shell takes it: {line}"
         );
+    }
+
+    #[test]
+    fn a_drop_is_named_without_words_the_line_would_tell_as_other_than_they_are() {
+        let hidden = "room\u{200b}";
+        for (machine, name, realm) in [
+            (hidden, "stop-all-1", None),
+            ("room", "stop\nall", None),
+            ("room", "stop-all-1", Some(hidden)),
+        ] {
+            let odd = LeftOut {
+                name: name.to_owned(),
+                realm: realm.map(str::to_owned),
+                held: true,
+                ..left(machine, Gift::Resume, None)
+            };
+            let line = odd.line();
+            assert!(
+                line.ends_with(
+                    "a person ends such a copy by mycelium stops drop, typed on the \
+                     machine that made it with the machine's name and the stop's whole, \
+                     which this line doesn't tell"
+                ),
+                "a name the line can't tell as it is would be typed as another's, so \
+                 no word of the drop is given for {machine:?} {name:?} {realm:?}: {line}"
+            );
+        }
     }
 }

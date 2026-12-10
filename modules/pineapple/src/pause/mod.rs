@@ -630,12 +630,14 @@ fn try_lock(state: &Path) -> io::Result<Option<File>> {
 /// Whether another holds the pause folder under `state` now, as a
 /// stop does while it is pressed and a resume while it is undone,
 /// asked of the lock as it stands and making none: not where there
-/// is no lock, nor where it can't be opened or asked.
+/// is no lock, nor where it can't be opened or asked. It is asked as
+/// one that reads, which every such holder refuses and a handle
+/// opened only to read may ask wherever a lock is kept.
 fn held_now(state: &Path) -> bool {
     let Ok(lock) = File::open(state.join(PAUSED).join(".lock")) else {
         return false;
     };
-    matches!(lock.try_lock(), Err(fs::TryLockError::WouldBlock))
+    matches!(lock.try_lock_shared(), Err(fs::TryLockError::WouldBlock))
 }
 
 /// The pause folder's lock opened for writing, made where there is

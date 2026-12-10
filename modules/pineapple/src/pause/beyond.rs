@@ -4,8 +4,10 @@
 //! is asked, so a resume undoes it. By then the stop holds here, with
 //! agents' work frozen, so a record that can't be kept no longer fails
 //! the stop: what it would have named isn't asked, and that is said.
-//! Where there is nothing to name, no other machine or no starts
-//! standing open, nothing is written and so nothing of it can fail.
+//! Where no starts stand open nothing is written of them, and so
+//! nothing of it can fail. Where there is no other machine, only that
+//! the press reached none is noted, which the carrier gives the stop
+//! by to a machine listed after (src/pause/carry/every.rs).
 
 use std::io;
 
@@ -55,7 +57,12 @@ pub(super) fn asked(
     // clock reads by then (src/pause/undoing.rs).
     let sent = reach::now_from(runs, paused["at"].as_u64().unwrap_or_default());
     let mut unkept = if asked.is_empty() {
-        None
+        // With no machine to ask, none listed or the list not read, the
+        // press's note of whom it reached is whole now: it reached none, and
+        // asks none after this, so a copy the carrier gives a machine
+        // listed since lands ahead of none of the press's.
+        paused[HELD] = json!([]);
+        keep(paused).err()
     } else {
         paused["sent"] = json!(sent);
         keep(paused).err()
@@ -68,11 +75,19 @@ pub(super) fn asked(
         unkept = if noted { None } else { keep(paused).err() };
     }
     if let Some(why) = unkept {
-        failed.push(format!(
-            "couldn't note which machines it asks, so no other machine was asked to stop, \
-             and none but one whose own node keeps its stops is until a resume and a new \
-             stop: {why}"
-        ));
+        failed.push(if asked.is_empty() {
+            format!(
+                "couldn't note that it asked no other machine, so one listed after this \
+                 whose own node keeps its stops is given the stop only by a look that \
+                 finds no stop or resume under way: {why}"
+            )
+        } else {
+            format!(
+                "couldn't note which machines it asks, so no other machine was asked to \
+                 stop, and none but one whose own node keeps its stops is until a resume \
+                 and a new stop: {why}"
+            )
+        });
         return Vec::new();
     }
     let mut took = Vec::new();

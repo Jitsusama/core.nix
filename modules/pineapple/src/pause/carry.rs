@@ -476,13 +476,10 @@ impl Carrier {
             };
             self.took(&target.machine, answered, gift, name, failed.as_ref());
             let failed = failed.map(|failed| failed.why);
-            // One that answered it couldn't may still have written it, so it
-            // is noted as holding something no record equals, given again
-            // and given whatever follows.
             let holds = if failed.is_none() {
                 record.clone()
             } else {
-                Value::Null
+                note::after_failing(gift, note.holds(&target.machine))
             };
             note.machines
                 .retain(|(reached, _)| reached.machine != target.machine);

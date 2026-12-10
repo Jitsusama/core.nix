@@ -257,6 +257,12 @@ const UNASKED: &str = "couldn't note which machines it asks, so no other machine
                        stop, and none but one whose own node keeps its stops is until a \
                        resume and a new stop";
 
+/// What he is told where it couldn't note that it asked no other
+/// machine, none being listed or the list not read.
+const NONE_ASKED: &str = "couldn't note that it asked no other machine, so one listed after \
+                          this whose own node keeps its stops is given the stop only by a \
+                          look that finds no stop or resume under way";
+
 /// What he is told where it couldn't name the realms whose starts the
 /// stop refuses.
 const OPEN: &str = "couldn't note whose starts it refuses, so agents' starts weren't refused, \
@@ -476,13 +482,14 @@ const UNKEPT: [Unkept; 11] = [
         starts: &[],
         look: Some(60_002),
     },
-    // Nothing to note: no other machine, and no starts standing open.
+    // Only that no machine was asked is left to note: no other machine,
+    // and no starts standing open.
     Unkept {
         name: "unkept-nothing",
         plan: lone,
         machine: alone,
         blocked: ("mycelium sessions", None),
-        said: &["couldn't list the sessions"],
+        said: &["couldn't list the sessions", NONE_ASKED],
         refused: false,
         reached: false,
         noted: 0,

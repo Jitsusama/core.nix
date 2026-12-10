@@ -292,6 +292,68 @@ fn a_noted_machine_whose_node_takes_no_act_at_a_stop_on_everythings_resume_is_fo
 }
 
 #[test]
+fn a_noted_machine_out_of_reach_at_its_resume_that_then_says_the_act_isnt_for_it_is_warned_of() {
+    let state = scratch("node-left-out-resume-woke");
+    keep(&state, ALL, &pause::record(ALL, "mac", 1));
+    resumed(&state, 2_000);
+    let note = noted_as_holding(&state, "bare");
+    let (mut here, unnamed) = (machine(), naming(&[]));
+    let mut carrier = Carrier::default();
+    here.unreached = Some(NO_LINKS);
+    look(&mut carrier, &unnamed, &state, 9_000, &mut here);
+    assert_eq!(
+        (carrier.take_left_out(), note.exists()),
+        (vec![], true),
+        "with no link its resume stays owed and it is noted still"
+    );
+    here.unreached = None;
+
+    look(&mut carrier, &unnamed, &state, 9_000 + AGAIN_MS, &mut here);
+
+    assert_eq!(
+        (carrier.take_left_out(), note.exists()),
+        (
+            vec![left_out("bare", Gift::Resume, Some(NO_FOLDER), true)],
+            false
+        ),
+        "a resume that failed at a machine noted as holding a copy leaves it noted \
+         as holding one, so once it answers that the act isn't for it, it is kept \
+         for the journal as one whose copy may stand"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_left_out_in_a_realm_is_kept_with_the_realm_it_was_asked_in() {
+    let state = scratch("node-left-out-realm");
+    keep(&state, ALL, &pause::record(ALL, "mac", 1));
+    let joined = Plan {
+        realms: vec!["personal".to_owned()],
+        ..naming(&[])
+    };
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+
+    look(&mut carrier, &joined, &state, 1_000, &mut here);
+
+    let builder: Vec<LeftOut> = carrier
+        .take_left_out()
+        .into_iter()
+        .filter(|left| left.machine == "builder")
+        .collect();
+    assert_eq!(
+        builder,
+        vec![LeftOut {
+            realm: Some("personal".to_owned()),
+            ..left_out("builder", Gift::Stop, None, false)
+        }],
+        "a machine listed in a realm and left out is kept with that realm, which \
+         the drop its line names is typed in"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_machine_noted_only_as_asked_that_says_at_the_end_the_act_isnt_for_it_is_told_plainly() {
     let state = scratch("node-left-out-asked");
     let note = noted(&state, "odd", &Value::Null);

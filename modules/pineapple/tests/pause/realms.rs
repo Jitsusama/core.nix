@@ -274,8 +274,8 @@ pub(super) const MIDDLE_OPEN: &str = r#"{"Ok":{"Starts":{"at":1,"stopped":false,
 
 impl Machine {
     /// What the realm `reads` answers the next ask of `act` on its
-    /// starts, where the case said: each answer in turn, the last to
-    /// every ask after.
+    /// starts, or any realm one of who runs `sessions`, where the case
+    /// said: each answer in turn, the last to every ask after.
     fn said(&mut self, act: &str) -> Option<String> {
         let answers = self.says.get_mut(act)?;
         if answers.len() > 1 {
@@ -295,6 +295,11 @@ fn starts_stand(stopped: bool) -> String {
 pub(super) fn answers(machine: &mut Machine, words: &[&str]) -> String {
     if let ["starts", act, "--realm", "reads"] = words
         && let Some(said) = machine.said(act)
+    {
+        return said;
+    }
+    if let ["sessions", ..] = words
+        && let Some(said) = machine.said("sessions")
     {
         return said;
     }
