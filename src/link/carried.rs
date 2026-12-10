@@ -2758,6 +2758,79 @@ mod tests {
         linking.abort();
     }
 
+    // A room's starts are stopped from where the person works over a
+    // link that machine dialled, so the ask crosses the node's socket
+    // to the link, as each ask it carries does, and the link says as
+    // it connects that it carries one.
+    #[tokio::test]
+    async fn a_dialled_link_asks_a_room_of_its_starts_as_its_node_hands_it() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("node.sock");
+        let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
+        let (asks, mut asked) = mpsc::unbounded_channel();
+        let linking = tokio::spawn(async move {
+            let (taken, _first_taken) = oneshot::channel();
+            carry(
+                &path,
+                ("tern", false),
+                &asks,
+                &mut (Some(taken), watch::channel(Node::default()).0),
+                (
+                    &mut watch::channel(None).1,
+                    &mut watch::channel(Vec::new()).1,
+                ),
+            )
+            .await
+        });
+        let (stream, _) = listener.accept().await.expect("the link asks its node");
+        let (reading, mut writing) = stream.into_split();
+        let mut node = BufReader::new(reading).lines();
+        let first = node.next_line().await.expect("it asks").expect("a line");
+        let said: Value = serde_json::from_str(&first).expect("what it asks reads");
+        assert_eq!(
+            said["Carry"]["starts_of"],
+            json!(true),
+            "the link says it carries an ask of a room's starts: {first}"
+        );
+        write(&mut writing, &Reply::Ok(Response::Carrying))
+            .await
+            .expect("the node answers");
+        let handed = json!({"ask": 0, "asked": {"StartsOf": "stop"}});
+        write(&mut writing, &handed)
+            .await
+            .expect("the node hands it");
+        let Some(Ask {
+            asked, answer: to, ..
+        }) = tokio::time::timeout(PATIENCE, asked.recv())
+            .await
+            .expect("the link is asked in time")
+        else {
+            panic!("the link couldn't read an ask of a room's starts");
+        };
+        assert_eq!(
+            crossing(asked),
+            Some(handed["asked"].clone()),
+            "the link is asked what its node handed it, word for word"
+        );
+        let stopped = json!({"Ok": {"StartsOf": {
+            "machine": "tern",
+            "ended": {"stopped": {"newest": []}},
+        }}});
+        let answer: Reply = serde_json::from_value(stopped.clone()).expect("an answer reads");
+        to.send(answer).expect("the link answers");
+        let line = tokio::time::timeout(PATIENCE, node.next_line())
+            .await
+            .expect("the link says it in time")
+            .expect("its connection holds")
+            .expect("a line");
+        assert_eq!(
+            serde_json::from_str::<Value>(&line).ok(),
+            Some(json!({"ask": 0, "reply": stopped})),
+            "the node hears how the room's starts stand after it"
+        );
+        linking.abort();
+    }
+
     /// What a room asks to be told of a source as a node hands it to a
     /// link, and its answer.
     fn senses_handed() -> (Value, Reply) {
@@ -4001,6 +4074,51 @@ mod tests {
             "an end whose hello lacks `stands` would skip the frame unread, so it is asked \
              none, in these words"
         );
+        assert_eq!(
+            super::super::cannot_carry(&Asked::Update, &older),
+            None,
+            "it is still asked to update"
+        );
+    }
+
+    // An ask of a room's starts is a frame an end from before it
+    // skips unread, so its asker would wait on nothing: it is put
+    // only to an end whose hello says it hands one on.
+    #[test]
+    fn a_rooms_starts_are_asked_only_of_an_end_that_says_it_hands_the_ask_on() {
+        use crate::link::membership::{Membership as _, Realm, VERSION};
+        let newer = Realm {
+            name: "work".to_owned(),
+            machine: "kestrel".to_owned(),
+        }
+        .hello();
+        // Every word this build says but this ask's, so no other
+        // word of a hello stands in for it.
+        let mut older = serde_json::to_value(&newer).expect("a hello writes");
+        assert_eq!(older["version"], json!(VERSION));
+        let words = older.as_object_mut().expect("a hello's words");
+        assert_eq!(
+            words.remove("starts_of"),
+            Some(json!(true)),
+            "this build says it"
+        );
+        let older = serde_json::from_value(older).expect("an older hello reads");
+        for act in ["stop", "resume", "list"] {
+            let said = json!({"StartsOf": act});
+            let carried: Carried = serde_json::from_value(said).expect("the ask reads");
+            let asked = carried.asked().0;
+            assert_eq!(
+                super::super::cannot_carry(&asked, &newer),
+                None,
+                "this build's end says it hands one on, to {act}"
+            );
+            assert_eq!(
+                super::super::cannot_carry(&asked, &older),
+                Some("stop, resume or list a room's starts"),
+                "an end whose hello lacks `starts_of` would skip the frame unread, so it \
+                 is asked none to {act}, in these words"
+            );
+        }
         assert_eq!(
             super::super::cannot_carry(&Asked::Update, &older),
             None,
