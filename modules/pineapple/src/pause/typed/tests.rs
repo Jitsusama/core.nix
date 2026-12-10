@@ -419,6 +419,19 @@ fn a_resume_of_a_stop_another_machine_gave_says_the_starts_it_doesnt_let_go() {
 }
 
 #[test]
+fn what_a_look_left_with_no_machine_among_it_is_said_tried_each_minute() {
+    let ids = ["stop-all-1".to_owned()];
+    let left = ["work-1.scope frozen".to_owned()];
+    assert_eq!(
+        line(&typed(&ids, &[], &left)),
+        "resumed stop-all-1; still work-1.scope frozen, tried again each minute; other \
+         agents carry on within a minute\n",
+        "what is left here is tried each minute, so how a machine out of reach waits \
+         is said only where a machine is left"
+    );
+}
+
+#[test]
 fn a_typed_resumes_line_makes_plain_what_a_stop_names() {
     let ids = ["stop\u{1b}]52;c;eA==\u{7}-1\r\u{1b}[2K".to_owned()];
     let left = ["mac\nagents carry on\u{202e} not yet resumed".to_owned()];
@@ -438,7 +451,11 @@ fn a_typed_resumes_line_makes_plain_what_a_stop_names() {
     assert!(
         !moves(&said)
             && !moves(&stood)
-            && said.contains("; still mac agents carry on not yet resumed, tried")
+            && said.contains(
+                "; still mac agents carry on not yet resumed, tried again each minute, or, \
+                 once only machines out of reach are left, after twice as long each time, \
+                 an hour at most; "
+            )
             && stood.contains("by stop-all-1 (in wo [2Krk ) aren't let go")
             && stood.contains("; slack [2K -C1-2.0 still stands, so"),
         "an id and what is left, the stop that stands and a realm a mark names, \

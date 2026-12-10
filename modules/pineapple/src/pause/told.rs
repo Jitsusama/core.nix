@@ -151,8 +151,9 @@ fn said_as(
             .iter()
             .any(|one| one.failed.iter().any(|step| undoing::may_stand(step)));
     let mut unasked: Vec<Owed> = Vec::new();
-    // Whether the plan a try must read is said whole yet.
-    let mut plan_said = false;
+    // Whether the plan a try must read is said whole yet, and how a
+    // machine out of reach is tried again.
+    let (mut plan_said, mut far_said) = (false, false);
     for one in took.iter().filter(|one| !one.failed.is_empty()) {
         if one.failed == [undoing::NO_RECORD] {
             let (machine, realm) = (one.machine.as_str(), one.realm.as_deref());
@@ -180,7 +181,12 @@ fn said_as(
         let so = if act == "resuming" {
             let wait = undoing::waits(&one.failed, held).unwrap_or(after);
             let again = undoing::said_again(wait);
-            if once && again != wait && std::mem::replace(&mut plan_said, true) {
+            let said = if wait == undoing::UNTIL_REACHED {
+                &mut far_said
+            } else {
+                &mut plan_said
+            };
+            if once && again != wait && std::mem::replace(said, true) {
                 again
             } else {
                 wait
@@ -404,6 +410,52 @@ mod tests {
              each once and in the order met, so no stop a record is owed back for goes \
              unsaid where its machines go unnamed; one a machine named is owed too is \
              said by that machine alone, and an id that says nothing is said as such"
+        );
+    }
+
+    #[test]
+    fn a_line_says_how_machines_out_of_reach_wait_once_and_points_back_after() {
+        let far = |machine: &str| Took {
+            machine: machine.to_owned(),
+            failed: vec!["couldn't reach it to resume there: no link".to_owned()],
+            recorded: false,
+            reached: false,
+            realm: None,
+            stop: "s1".to_owned(),
+        };
+        let answered = Took {
+            failed: vec!["couldn't resume there: refused".to_owned()],
+            ..far("mac")
+        };
+        let unnamed = |machine: &str| Took {
+            failed: vec![undoing::NO_MYCELIUM_THERE.to_owned()],
+            ..far(machine)
+        };
+        let plan = undoing::waits(&unnamed("lab").failed, false).expect("a plan to wait on");
+        let took = [
+            unnamed("lab"),
+            far("room"),
+            answered,
+            far("den"),
+            unnamed("shed"),
+        ];
+        let line = said("resuming", &took, None);
+        assert_eq!(
+            line,
+            format!(
+                "resuming nothing fully; lab {there}{plan}; room couldn't reach it to \
+                 resume there: no link, tried again each minute, or, once only machines \
+                 out of reach are left, after twice as long each time, an hour at most; \
+                 mac couldn't resume there: refused, tried again each minute; den \
+                 couldn't reach it to resume there: no link, tried again as that one is; \
+                 shed {there}{}",
+                undoing::said_again(plan),
+                there = undoing::NO_MYCELIUM_THERE
+            ),
+            "the first machine out of reach says how such a machine waits, though a \
+             plan was said whole before it, each after it points back, as a second \
+             machine left by the plan does to that, and a machine that answered \
+             waits its minute"
         );
     }
 

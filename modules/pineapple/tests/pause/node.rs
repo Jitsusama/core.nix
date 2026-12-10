@@ -20,6 +20,7 @@ use super::{Machine, asked_with, json, machine, plan, scratch};
 
 mod all;
 mod every;
+mod far;
 mod refused;
 mod sent;
 mod takers;

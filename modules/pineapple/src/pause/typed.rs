@@ -94,7 +94,9 @@ fn left_paused(what: &str) -> String {
 /// undo is tried while it stands, under another's one is, and the
 /// line says neither. An undo taken under one is said to thaw, since
 /// its sessions stay parked. Otherwise what is left is tried again
-/// each minute, by the daemon alone where no plan was read here,
+/// each minute, or, where a machine is among it, as a machine out of
+/// reach is (`UNTIL_REACHED` in src/pause/undoing.rs), by the daemon
+/// alone where no plan was read here,
 /// which is said with why none was, and only the agents nothing was
 /// left of are said to carry on. Where a stop not yet undone went
 /// unread no look undoes, so what is left is said tried by no look
@@ -140,6 +142,9 @@ pub fn line(typed: &Typed) -> String {
     let (act, tried) = match (typed.stands, typed.unplanned) {
         (Some(_), _) => ("thawing", String::new()),
         (None, None) if typed.beside.held => ("resuming", undoing::HELD_BACK.to_owned()),
+        (None, None) if typed.left.iter().any(|one| one.ends_with(super::UNRESUMED)) => {
+            ("resuming", undoing::UNTIL_REACHED.to_owned())
+        }
         (None, None) => ("resuming", ", tried again each minute".to_owned()),
         (None, Some(why)) => (
             "resuming",

@@ -16,7 +16,9 @@
 //! that wasn't running stays stopped, and starts Joel had refused already
 //! stay refused. Undoing a step that never happened does no harm, so a
 //! stop cut short is still resumed whole, and a step a resume couldn't
-//! take is tried again each minute until it can. A unit the machine names
+//! take is tried again each minute until it can, or less often, hourly
+//! at the least, once only machines no link reaches are left
+//! (src/pause/undoing.rs). A unit the machine names
 //! to keep is never frozen, such as the compile cache Joel's own builds
 //! read, or anything started for the demo itself; and while the stop
 //! stands, [`tend`] freezes agents' work started since, as `pineapple
@@ -418,6 +420,9 @@ pub fn settle(
     Ok(took)
 }
 
+/// What is said after the machines a resume is still owed to.
+const UNRESUMED: &str = " not yet resumed";
+
 /// What each stop-all resumed, but not yet undone, still holds, as Joel
 /// is told it: what a tend that took the undo from his resume, or one
 /// that couldn't finish it, left to be tried again.
@@ -445,7 +450,7 @@ pub fn left(state: &Path) -> Vec<String> {
             .map(Reached::named)
             .collect();
         if !machines.is_empty() {
-            left.push(format!("{} not yet resumed", machines.join(", ")));
+            left.push(format!("{}{UNRESUMED}", machines.join(", ")));
         }
     }
     left

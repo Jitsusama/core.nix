@@ -160,6 +160,18 @@ fn refuse(
     true
 }
 
+/// What a step a machine out of reach couldn't take opens with, after
+/// "couldn't" and before what was asked there.
+const REACH_TO: &str = "reach it to ";
+
+/// Whether `step`, one a machine couldn't take, says no link reached
+/// it: the act was put nowhere, so the machine holds what it held, and
+/// asking again mends nothing until it is back in reach.
+pub(super) fn out_of_reach(step: &str) -> bool {
+    step.strip_prefix("couldn't ")
+        .is_some_and(|what| what.starts_with(REACH_TO))
+}
+
 /// The stop `said` asked of the machine `at` reaches, for `act`, stop
 /// or resume: first of its own node, to keep the stop's copy as it is
 /// here, standing or resumed (src/pause/carry/node.rs), which is all a
@@ -223,7 +235,15 @@ pub(super) fn elsewhere(
     let node = match node::read(runs.run(mycelium, &args), &unstarted(mycelium)) {
         Answer::Done => return took(Vec::new(), true),
         Answer::Failed(failed) => {
-            return took(vec![couldnt(&there, &failed.why)], failed.may_have_landed());
+            // A machine no link reached says so in words of this
+            // machine's own, ahead of what mycelium said, so what waits
+            // on it can be told apart from a machine that answered.
+            let what = if failed.out_of_reach() {
+                format!("{REACH_TO}{there}")
+            } else {
+                there
+            };
+            return took(vec![couldnt(&what, &failed.why)], failed.may_have_landed());
         }
         Answer::Unkept(node, _) => node,
     };

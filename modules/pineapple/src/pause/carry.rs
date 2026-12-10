@@ -263,6 +263,13 @@ impl Failed {
     pub(super) fn may_have_landed(&self) -> bool {
         !(self.never_ran || self.alone)
     }
+
+    /// Whether what was asked was put nowhere that could take it, the
+    /// machine being out of reach, so that asking again mends nothing
+    /// until it is back.
+    pub(super) fn out_of_reach(&self) -> bool {
+        self.never_ran
+    }
 }
 
 /// Where a look of the carrier stands: the plan, the state folder, this
