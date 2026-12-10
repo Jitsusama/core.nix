@@ -69,39 +69,47 @@ size() {
 # The case's words, then what must be so: the file's size, how the run
 # ended, and a part of what it said, or that it said nothing.
 expect() {
-  local case=$1 bytes=$2 end=$3 words=$4 size
+  local case=$1 bytes=$2 end=$3 words=$4 size want said
   # One left removed reads as nothing, so the case is said with its words.
   size=$(stat -c %s "$work/swapfile" 2>/dev/null || echo 0)
-  if [ "$size" != "$(numfmt --from=iec "$bytes")" ]; then
+  want=$(numfmt --from=iec "$bytes")
+  said=$(cat "$work/said")
+  if [ "$size" != "$want" ]; then
     echo "$case, but the swap file is $size bytes, not $bytes"
     exit 1
   fi
   if [ "$ended" != "$end" ]; then
-    echo "$case, but it ended $ended, not $end, saying: $(cat "$work/said")"
+    echo "$case, but it ended $ended, not $end, saying: $said"
     exit 1
   fi
   if [ -z "$words" ] && [ -s "$work/said" ]; then
-    echo "$case, saying nothing, but it said: $(cat "$work/said")"
+    echo "$case, saying nothing, but it said: $said"
     exit 1
   fi
   if [ -n "$words" ] && ! grep -qF -- "$words" "$work/said"; then
-    echo "$case, but it said nothing of '$words': $(cat "$work/said")"
+    echo "$case, but it said nothing of '$words': $said"
     exit 1
   fi
 }
 
 # Nothing was asked of btrfs or mkswap, so the file is the one it was.
 untouched() {
+  local asked
   if [ -s "$work/asked" ]; then
-    echo "$1, but the file was touched: $(cat "$work/asked")"
+    asked=$(cat "$work/asked")
+    echo "$1, but the file was touched: $asked"
     exit 1
   fi
 }
 
 # The header was written for these bytes, before the end was cut.
 headed() {
-  if [ "$(cat "$work/header" 2>/dev/null)" != "$(numfmt --from=iec "$2")" ]; then
-    echo "$1, but its header wasn't written for $2: $(cat "$work/asked")"
+  local header want asked
+  header=$(cat "$work/header" 2>/dev/null || true)
+  want=$(numfmt --from=iec "$2")
+  if [ "$header" != "$want" ]; then
+    asked=$(cat "$work/asked" 2>/dev/null || true)
+    echo "$1, but its header wasn't written for $2: $asked"
     exit 1
   fi
 }
