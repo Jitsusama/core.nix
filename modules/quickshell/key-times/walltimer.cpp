@@ -3,8 +3,9 @@
 // though Qt makes one this short precise anyway, so a longer interval
 // given it later isn't let run 5% late. One that repeats and comes due
 // while the thread is held ends once when the thread is free, not once
-// for each time it missed, so the gap between two ends is how long the
-// thread was held.
+// for each time it missed (walltimer_test.cpp's heldEndsOnce), so the gap
+// between two ends is how long the thread was held and up to an interval
+// more.
 
 #include "walltimer.h"
 

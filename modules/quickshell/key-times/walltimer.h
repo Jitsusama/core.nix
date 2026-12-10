@@ -13,7 +13,9 @@
 // the thread held, though it slept (21 of the 22 stalls that began 150 ms
 // or more into Joel's openings at 60 Hz on 2026-12-09 slept half or more
 // of their time). `running` and start() are as QML's Timer has them, which
-// the watch reads and calls.
+// the watch reads and calls, but for two things: `running` is read here
+// and never set, and one told to repeat with no interval ends at every
+// turn of the event loop until it's stopped.
 #pragma once
 
 #include <QObject>

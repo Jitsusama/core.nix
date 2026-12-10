@@ -6,22 +6,17 @@
 // the launcher reads it. And that each is said arriving before it's
 // handed on. And how long the thread ran and waited for a
 // CPU, read while it spins alone and then beside another thread held to
-// the same CPU. And that a WallTimer ends on its time, once a start, from
-// its latest start, and not at all once stopped; that one told to repeat
-// ends again and again from one start until it's stopped; that each says
-// whether it's going; and that a start while it's going keeps the time it
-// has. And that the thread's
+// the same CPU. And the wall timer's cases, which walltimer_test.cpp
+// holds, are run from here. And that the thread's
 // major page faults are read, leaving out its minor ones. It exits 0
 // once all hold, and otherwise 1, saying which didn't.
 #include "keytimes.h"
-#include "walltimer.h"
+#include "walltimer_test.h"
 
-#include <QEventLoop>
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QWheelEvent>
-#include <QTimer>
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
@@ -35,13 +30,14 @@
 #include <thread>
 #include <unistd.h>
 
-namespace {
-
+// Declared in walltimer_test.h, as the wall timer's cases read it too.
 double monotonicNow() {
     timespec now{};
     clock_gettime(CLOCK_MONOTONIC, &now);
     return static_cast<double>(now.tv_sec) * 1000.0 + static_cast<double>(now.tv_nsec) / 1e6;
 }
+
+namespace {
 
 // How long before now the first press of a held key went down, as a key
 // held for most of a second has.
@@ -543,236 +539,6 @@ bool faultsCounted(const KeyTimes &times) {
                      " fresh pages taking %ld minor faults\n", before, after, TOUCHED_PAGES,
                      minor);
     return holds;
-}
-
-// The launcher's bound on a key's hold for its answers (Launcher.qml's
-// answersWaitedFor). There's no
-// render loop here to hold QML's own Timer back, so this holds the type to
-// its word rather than telling it from that one, which walltimer.h's
-// sources and the keys lab do.
-constexpr int HELD_FOR_MS = 8;
-// How long a try waits for it to end at all. Only its lower bounds are
-// held tight, since load can make a timer late but never early: this test
-// failed once under a gate's load with a ceiling of 12 ms (2026-11-17), and
-// a flake here fails the machine's Quickshell build.
-constexpr int ENDS_WITHIN_MS = 200;
-// Tries at the bound, spaced apart so one burst of load can't spoil them
-// all; a restart is held to its word only in a try whose second start came
-// before the first end, and none such is said rather than failed.
-constexpr int TRIES = 10;
-constexpr int TRIED_APART_MS = 20;
-
-bool expectTimer(const char *what, bool holds, const char *said) {
-    if (!holds)
-        std::fprintf(stderr, "FAIL a wall timer %s: %s\n", what, said);
-    return holds;
-}
-
-// Turns the event loop for `ms`.
-void turnFor(int ms) {
-    QEventLoop loop;
-    QTimer::singleShot(ms, &loop, &QEventLoop::quit);
-    loop.exec();
-}
-
-// How long after it's started `timer` says it's triggered, or -1 when it
-// doesn't within `within` ms.
-double endedAfter(WallTimer &timer, int within) {
-    QEventLoop loop;
-    double ended = -1;
-    const double began = monotonicNow();
-    const auto heard = QObject::connect(&timer, &WallTimer::triggered, &loop, [&] {
-        ended = monotonicNow() - began;
-        loop.quit();
-    });
-    QTimer::singleShot(within, &loop, &QEventLoop::quit);
-    timer.restart();
-    loop.exec();
-    QObject::disconnect(heard);
-    return ended;
-}
-
-bool endsOnTime(WallTimer &timer) {
-    double soonest = -1;
-    bool early = false;
-    for (int tried = 0; tried < TRIES; ++tried) {
-        const double ended = endedAfter(timer, ENDS_WITHIN_MS);
-        early = early || (ended >= 0 && ended < HELD_FOR_MS - 1);
-        if (ended >= 0 && (soonest < 0 || ended < soonest))
-            soonest = ended;
-        turnFor(TRIED_APART_MS);
-    }
-    char said[96];
-    if (soonest < 0)
-        std::snprintf(said, sizeof said, "never ended in %d tries", TRIES);
-    else
-        std::snprintf(said, sizeof said, "soonest %.1f ms of %d%s", soonest, HELD_FOR_MS,
-                      early ? ", one before its time" : "");
-    return expectTimer("ends on its time", soonest >= 0 && !early &&
-                                               soonest < ENDS_WITHIN_MS,
-                       said);
-}
-
-// How one try of a start, and a start again before it ends, went: how many
-// times it ended, and how long after the second start it first did. A try
-// whose second start came too late to be before the end is no try at all,
-// since the builder's load, not the timer, decided it.
-struct Restarted {
-    bool tried;
-    int ends;
-    double ended;
-};
-
-Restarted restartedOnce(WallTimer &timer) {
-    double again = -1;
-    double ended = -1;
-    int ends = 0;
-    const auto heard = QObject::connect(&timer, &WallTimer::triggered, [&] {
-        if (++ends == 1)
-            ended = monotonicNow();
-    });
-    timer.restart();
-    QTimer::singleShot(HELD_FOR_MS / 2, &timer, [&] {
-        if (ends == 0) {
-            again = monotonicNow();
-            timer.restart();
-        }
-    });
-    turnFor(HELD_FOR_MS * 6);
-    QObject::disconnect(heard);
-    return {again >= 0, ends, again >= 0 && ended >= 0 ? ended - again : -1};
-}
-
-// Started again before it ends, it ends its interval from then, and once.
-bool restartedEndsLater(WallTimer &timer) {
-    Restarted last{false, 0, -1};
-    for (int tried = 0; tried < TRIES && !last.tried; ++tried) {
-        last = restartedOnce(timer);
-        turnFor(TRIED_APART_MS);
-    }
-    if (!last.tried) {
-        std::fprintf(stderr, "a wall timer started again: untried, load came first %d times\n",
-                     TRIES);
-        return true;
-    }
-    char said[96];
-    if (last.ends != 1)
-        std::snprintf(said, sizeof said, "it ended %d times", last.ends);
-    else
-        std::snprintf(said, sizeof said, "ended %.1f ms after its second start", last.ended);
-    return expectTimer("started again ends its interval from then",
-                       last.ends == 1 && last.ended >= HELD_FOR_MS - 1, said);
-}
-
-// It ends once a start, and not at all once stopped.
-bool endsOnceAndStops(WallTimer &timer) {
-    int ends = 0;
-    const auto heard = QObject::connect(&timer, &WallTimer::triggered, [&ends] { ++ends; });
-    timer.restart();
-    turnFor(HELD_FOR_MS * 6);
-    const bool once = expectTimer("ends once a start", ends == 1,
-                                  ends == 0 ? "it never ended" : "it ended again");
-    const int endedOnce = ends;
-    timer.restart();
-    timer.stop();
-    turnFor(HELD_FOR_MS * 4);
-    QObject::disconnect(heard);
-    const bool stopped = expectTimer("stopped never ends", ends == endedOnce, "it ended");
-    return once && stopped;
-}
-
-// Told to repeat, it ends again and again from one start, with no frame
-// and nothing starting it again, until it's stopped; it says it's going
-// from its start until then, and tells that twice, as it starts and as
-// it stops. A start while it's going changes neither. The loop gives up
-// after REPEATS_WITHIN_MS only so a timer that never repeats fails rather
-// than hangs: no time is judged.
-constexpr int REPEATS = 3;
-constexpr int REPEATS_WITHIN_MS = 5000;
-
-bool repeatsUntilStopped(WallTimer &timer) {
-    QEventLoop loop;
-    int ends = 0;
-    int told = 0;
-    const auto heard = QObject::connect(&timer, &WallTimer::triggered, &loop, [&] {
-        if (++ends == REPEATS)
-            loop.quit();
-    });
-    const auto tells = QObject::connect(&timer, &WallTimer::runningChanged, [&told] { ++told; });
-    timer.setRepeat(true);
-    timer.start();
-    timer.start();
-    const bool began = timer.running();
-    QTimer::singleShot(REPEATS_WITHIN_MS, &loop, &QEventLoop::quit);
-    loop.exec();
-    const bool still = timer.running();
-    timer.stop();
-    const int atStop = ends;
-    turnFor(HELD_FOR_MS * 4);
-    QObject::disconnect(heard);
-    QObject::disconnect(tells);
-    const bool stopped = !timer.running();
-    timer.setRepeat(false);
-    char said[96];
-    std::snprintf(said, sizeof said, "it ended %d times, then %d more once stopped", atStop,
-                  ends - atStop);
-    const bool again = expectTimer("told to repeat ends again and again until stopped",
-                                   atStop >= REPEATS && ends == atStop, said);
-    std::snprintf(said, sizeof said, "going %d at its start, %d as it ended, %d stopped, told %d",
-                  began, still, !stopped, told);
-    const bool goes = expectTimer("told to repeat says it's going from its start until stopped",
-                                  began && still && stopped && told == 2, said);
-    return again && goes;
-}
-
-// One that goes once says it's going from its start and stopped once it has
-// ended.
-bool goesOnceThenStops(WallTimer &timer) {
-    timer.restart();
-    const bool began = timer.running();
-    turnFor(HELD_FOR_MS * 6);
-    return expectTimer("that goes once says it's going until it ends",
-                       began && !timer.running(),
-                       began ? "still going once ended" : "not going at its start");
-}
-
-// A start while it's going keeps the time it has: started at every turn
-// of the loop, it still ends, where one begun again each turn never
-// would. It gives up as repeatsUntilStopped does, judging no time.
-bool startKeepsItsTime(WallTimer &timer) {
-    QEventLoop loop;
-    QTimer everyTurn;
-    bool ended = false;
-    const auto again = QObject::connect(&everyTurn, &QTimer::timeout, [&] {
-        if (!ended)
-            timer.start();
-    });
-    const auto heard = QObject::connect(&timer, &WallTimer::triggered, &loop, [&] {
-        ended = true;
-        loop.quit();
-    });
-    timer.start();
-    everyTurn.start(0);
-    QTimer::singleShot(REPEATS_WITHIN_MS, &loop, &QEventLoop::quit);
-    loop.exec();
-    everyTurn.stop();
-    timer.stop();
-    QObject::disconnect(again);
-    QObject::disconnect(heard);
-    return expectTimer("started while it's going keeps the time it has", ended,
-                       "started at every turn, it never ended");
-}
-
-bool wallTimed() {
-    WallTimer timer;
-    timer.setInterval(HELD_FOR_MS);
-    const bool onTime = endsOnTime(timer);
-    const bool restarted = restartedEndsLater(timer);
-    const bool once = endsOnceAndStops(timer);
-    const bool repeats = repeatsUntilStopped(timer);
-    const bool goesOnce = goesOnceThenStops(timer);
-    const bool keeps = startKeepsItsTime(timer);
-    return onTime && restarted && once && repeats && goesOnce && keeps;
 }
 
 } // namespace
