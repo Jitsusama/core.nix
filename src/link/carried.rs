@@ -123,6 +123,9 @@ pub(super) struct Node {
     /// ended with none there; none while a node holds the asks or
     /// has just refused them.
     pub(super) away: Option<tokio::time::Instant>,
+    /// Whether the log was told the node went away, and not yet that
+    /// one answers again ([`from_node`]).
+    told_away: bool,
 }
 
 /// How many pieces of a lend's answer the node holds for a reader that
@@ -1006,6 +1009,15 @@ impl Drop for Carrying {
 /// this one goes to the node each time it reaches it, and again as it
 /// changes. What it answers says each time a node answers the asking
 /// and since when none does ([`Carrying::node`]).
+///
+/// The log is told once that the node went away, where an asking
+/// after the one that first found none finds none still, and once
+/// that it answers again, with how long none did, where it was told
+/// the first: this end's lines go to the log of the machine that
+/// dialled it, which otherwise reads nothing of a node that started
+/// again under a link that stands. A node back by the asking after
+/// the one that found none, [`ASKED_AGAIN_AFTER`] on, is said nothing
+/// of, as one that never went.
 pub(super) fn from_node(
     node: PathBuf,
     (machine, copies): (&str, bool),
@@ -1036,11 +1048,26 @@ pub(super) fn from_node(
                 // The node hung up or none answered: away from now,
                 // unless it was already.
                 let now = tokio::time::Instant::now();
-                taken.1.send_if_modified(|node| {
+                let noticed = taken.1.send_if_modified(|node| {
                     let noticed = node.away.is_none();
                     node.away.get_or_insert(now);
                     noticed
                 });
+                // Away at the asking before this one too: said once
+                // for each going, and never of a node back by the
+                // next asking. Whatever waits on the node is told
+                // nothing by it.
+                let told = taken.1.borrow().told_away;
+                if !noticed && !told {
+                    said!(
+                        "mycelium: this link carries its node's asks of {machine}, and its \
+                         node went away"
+                    );
+                    taken.1.send_if_modified(|node| {
+                        node.told_away = true;
+                        false
+                    });
+                }
             }
             if let Err(error) = carried {
                 let why = error.to_string();
@@ -1081,6 +1108,29 @@ fn carries(machine: &str, copies: bool) -> Request {
     }
 }
 
+/// Counts in `taken` that a node answered this link's asking of what
+/// it asks of `machine`, and tells the log first that one answers
+/// again, with how long none did, where it was told the node went
+/// away ([`from_node`]): whatever reads the count reads a log that
+/// already holds the line.
+fn node_answered(taken: &watch::Sender<Node>, machine: &str) {
+    let was = *taken.borrow();
+    if was.told_away
+        && let Some(since) = was.away
+    {
+        said!(
+            "mycelium: this link carries its node's asks of {machine}, and its node answers \
+             again, after {} ms",
+            since.elapsed().as_millis()
+        );
+    }
+    taken.send_modify(|node| {
+        node.answered += 1;
+        node.away = None;
+        node.told_away = false;
+    });
+}
+
 /// Says to a node that has just taken this link's asks what `machine`
 /// last `handed` this one and the sessions held twice, where there are
 /// any: a node that started again holds neither until it hears.
@@ -1106,7 +1156,9 @@ async fn say_held(
 /// `machine` last `handed` this one goes to the node as it takes them,
 /// so a node that started again holds it anew, and again each time it
 /// changes, the last alone, so an older lend never follows a newer one;
-/// the sessions held twice go likewise.
+/// the sessions held twice go likewise. Where the log was told the
+/// node went away it is told, as a node answers, that one does again
+/// and how long none did ([`node_answered`]).
 async fn carry(
     node: &Path,
     (machine, copies): (&str, bool),
@@ -1128,10 +1180,7 @@ async fn carry(
     // was away hears that one is back: a start goes to the node over
     // a connection of its own, whether or not the node lets this
     // link carry.
-    taken.1.send_modify(|node| {
-        node.answered += 1;
-        node.away = None;
-    });
+    node_answered(&taken.1, machine);
     match serde_json::from_str::<Reply>(&first) {
         Ok(Ok(Response::Carrying)) => {
             if let Some(first) = taken.0.take() {
