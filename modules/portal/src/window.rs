@@ -4736,6 +4736,21 @@ mod tests {
         hears(&mut opened, holds(&[&gate, &mirror, &lanes]));
         notes(&opened, &["The Mirror Builds is up", ":b 2 opens it"]);
         assert_eq!(opened.asked(), [""; 0], "it was opened under him");
+        // Escape calls a wait off, as it cancels everywhere: up
+        // after it, the buffer is opened by nothing but him. The
+        // Escape that Shift sends on to the cell is the cell's.
+        hears(&mut opened, holds(&[&gate, &lanes]));
+        runs(&mut opened, "b 2");
+        notes(
+            &opened,
+            &["The Mirror Builds isn't up yet", "opens when it is"],
+        );
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let wanted = opened.window.buffers.wanted();
+        assert_eq!(wanted, Some(("MIRROR", "GATE01")), "the cell's Escape");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        hears(&mut opened, holds(&[&gate, &mirror, &lanes]));
+        assert_eq!(opened.asked(), [""; 0], "a wait called off opened it");
         // With none of the others up, the next buffer is waited
         // for as one named is.
         hears(&mut opened, holds(&[&gate]));

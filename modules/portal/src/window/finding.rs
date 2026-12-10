@@ -5,7 +5,7 @@
 use std::io::{self, Write};
 use std::time::Instant;
 
-use crossterm::event::{Event, KeyCode, KeyEventKind};
+use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
 use serde_json::Value;
 use terminal_kit::layout::{cut, width};
 
@@ -263,13 +263,19 @@ impl<Out: Write> Window<Out> {
 
     /// Leaves a cell that is being opened unopened once a key is
     /// pressed that isn't nobody's, which while one opens is Escape
-    /// alone: it cancels, as it does everywhere. A key let go says
-    /// nothing of the kind, nor does anything else the terminal says.
+    /// alone: it cancels, as it does everywhere, and so calls off a
+    /// buffer waited for until its cell is up (finding/buffers.rs),
+    /// which the Escape sent on to the cell with Shift doesn't, being
+    /// the cell's. A key let go says nothing of the kind, nor does
+    /// anything else the terminal says.
     pub(super) fn moved_on(&mut self, event: &Event) {
         if let Event::Key(key) = event
             && key.kind != KeyEventKind::Release
         {
             self.opening = None;
+            if key.code == KeyCode::Esc && !key.modifiers.contains(KeyModifiers::SHIFT) {
+                self.buffers.unwants();
+            }
         }
     }
 
