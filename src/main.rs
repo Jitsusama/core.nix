@@ -5843,29 +5843,37 @@ fn dated_lately(kept: &serde_json::Value, now: jiff::Timestamp) -> bool {
 /// machine's person is the one who can end it. The line holds the
 /// key's name, nothing it asked, and all it was told with the socket
 /// after. No more than one is kept in [`REFUSED_NAME_AGAIN`] for a
-/// key and what it was told ([`told_lately`]): a link refused is
-/// dialled again within seconds, and a line a dial would grow the
-/// file without bound.
+/// key and a socket, whatever the key asked and was told
+/// ([`told_lately`]): a link refused is dialled again within
+/// seconds, and a line a dial would grow the file without bound.
 fn keep_anothers(state: &Path, from: &str, socket: &Path, refused: &io::Error) {
-    let why = format!("{refused} (asked at {})", socket.display());
-    if !told_lately(state, from, &why, jiff::Timestamp::now()) {
-        keep_refused(state, from, None, &why);
+    let asked_at = format!(" (asked at {})", socket.display());
+    if !told_lately(state, from, &asked_at, jiff::Timestamp::now()) {
+        keep_refused(state, from, None, &format!("{refused}{asked_at}"));
     }
 }
 
 /// Whether `state`'s `refused-keys.jsonl` holds, in its last
 /// [`REFUSED_TAIL`] bytes, a line saying `from`'s key, quoting
-/// nothing it asked, was told `why` less than
+/// nothing it asked, was told something that ends `asked_at`, the
+/// socket asked at as [`keep_anothers`] ends why with it, less than
 /// [`REFUSED_NAME_AGAIN`] before `now`, and not after it, as a
-/// refused name is paced ([`refused_lately`]). The name and why are
-/// held to what a line keeps of each ([`keep_refused`]).
-fn told_lately(state: &Path, from: &str, why: &str, now: jiff::Timestamp) -> bool {
+/// refused name is paced ([`refused_lately`]). What it was told
+/// before that isn't compared: until 10 December 2026 it was, and it
+/// holds the road the key asked by and, for a session, the machine
+/// it asked one on, a word of the key's own choosing, so each name
+/// it asked kept a line of the one thing this machine's person can
+/// end (our council 000111 of that day, F4 and F22). A cause that
+/// changes at one socket within the hour is so kept no second time.
+/// The name is held to what a line keeps of it ([`keep_refused`]);
+/// a why cut in its middle ([`both_ends`]) keeps its end, longer
+/// than any path a socket can have.
+fn told_lately(state: &Path, from: &str, asked_at: &str, now: jiff::Timestamp) -> bool {
     let from: String = from.chars().take(REFUSED_FROM_MOST).collect();
-    let why = both_ends(why, REFUSED_WHY_MOST);
     refused_tail(state).iter().any(|kept| {
         kept["from"].as_str() == Some(from.as_str())
             && kept["asked"].is_null()
-            && kept["why"].as_str() == Some(why.as_str())
+            && (kept["why"].as_str()).is_some_and(|why| why.ends_with(asked_at))
             && dated_lately(kept, now)
     })
 }
@@ -15505,40 +15513,14 @@ mod tests {
             assert_eq!(whys, [json!(why)], "one line, all the key was told");
         }
 
-        // The owner's order has the line said once a reason: a link
-        // refused is dialled again within seconds, and a line a dial
-        // would grow the file without bound. Another reason is kept.
-        #[test]
-        fn a_key_refused_so_again_is_kept_once_a_reason() {
-            let dir = tempfile::tempdir().expect("a temporary folder");
-            let (socket, _heard) = hearing(dir.path());
-
-            for asked in [LINK, LINK, THROUGH, LINK, THROUGH] {
-                key_refused(dir.path(), &socket, asked);
-            }
-
-            let kept = refusals_kept(dir.path());
-            let ends: Vec<_> = (kept.iter())
-                .map(|line| {
-                    line["why"]
-                        .as_str()
-                        .expect("why")
-                        .starts_with("what answers")
-                })
-                .collect();
-            assert_eq!(
-                ends,
-                [true, false],
-                "the link's refusal once and the session's once: {kept:?}"
-            );
-        }
-
-        // Our council 000111 of 10 December 2026 (F4, F22): the line
-        // was paced by all the key was told, which holds the road it
-        // asked by and, for a session, the machine it asked one on, a
-        // word of its own choosing, so each name it asked kept a line.
-        // What answers at one socket is one thing for this machine's
-        // person to end, whatever a key asked of it.
+        // The owner's order has the line paced: a link refused is
+        // dialled again within seconds, and a line a dial would grow
+        // the file without bound. Our council 000111 of 10 December
+        // 2026 (F4, F22): it was paced by all the key was told, which
+        // holds the road it asked by and, for a session, the machine
+        // it asked one on, a word of its own choosing, so each name it
+        // asked kept a line. What answers at one socket is one thing
+        // for this machine's person to end, whatever a key asked.
         #[test]
         fn a_key_refused_again_at_one_socket_is_kept_once_whatever_it_asked() {
             let dir = tempfile::tempdir().expect("a temporary folder");
