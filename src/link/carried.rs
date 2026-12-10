@@ -123,6 +123,9 @@ pub(super) struct Node {
     /// ended with none there; none while a node holds the asks or
     /// has just refused them.
     pub(super) away: Option<tokio::time::Instant>,
+    /// Whether the log was told the node went away, and not yet that
+    /// one answers again ([`from_node`]).
+    told_away: bool,
 }
 
 /// How many pieces of a lend's answer the node holds for a reader that
@@ -1006,6 +1009,15 @@ impl Drop for Carrying {
 /// this one goes to the node each time it reaches it, and again as it
 /// changes. What it answers says each time a node answers the asking
 /// and since when none does ([`Carrying::node`]).
+///
+/// The log is told once that the node went away, where an asking
+/// after the one that first found none finds none still, and once
+/// that it answers again, with how long none did, where it was told
+/// the first: this end's lines go to the log of the machine that
+/// dialled it, which otherwise reads nothing of a node that started
+/// again under a link that stands. A node back by the asking after
+/// the one that found none, [`ASKED_AGAIN_AFTER`] on, is said nothing
+/// of, as one that never went.
 pub(super) fn from_node(
     node: PathBuf,
     (machine, copies): (&str, bool),
@@ -1036,11 +1048,26 @@ pub(super) fn from_node(
                 // The node hung up or none answered: away from now,
                 // unless it was already.
                 let now = tokio::time::Instant::now();
-                taken.1.send_if_modified(|node| {
+                let noticed = taken.1.send_if_modified(|node| {
                     let noticed = node.away.is_none();
                     node.away.get_or_insert(now);
                     noticed
                 });
+                // Away at the asking before this one too: said once
+                // for each going, and never of a node back by the
+                // next asking. Whatever waits on the node is told
+                // nothing by it.
+                let told = taken.1.borrow().told_away;
+                if !noticed && !told {
+                    said!(
+                        "mycelium: this link carries its node's asks of {machine}, and its \
+                         node went away"
+                    );
+                    taken.1.send_if_modified(|node| {
+                        node.told_away = true;
+                        false
+                    });
+                }
             }
             if let Err(error) = carried {
                 let why = error.to_string();
@@ -1081,6 +1108,29 @@ fn carries(machine: &str, copies: bool) -> Request {
     }
 }
 
+/// Counts in `taken` that a node answered this link's asking of what
+/// it asks of `machine`, and tells the log first that one answers
+/// again, with how long none did, where it was told the node went
+/// away ([`from_node`]): whatever reads the count reads a log that
+/// already holds the line.
+fn node_answered(taken: &watch::Sender<Node>, machine: &str) {
+    let was = *taken.borrow();
+    if was.told_away
+        && let Some(since) = was.away
+    {
+        said!(
+            "mycelium: this link carries its node's asks of {machine}, and its node answers \
+             again, after {} ms",
+            since.elapsed().as_millis()
+        );
+    }
+    taken.send_modify(|node| {
+        node.answered += 1;
+        node.away = None;
+        node.told_away = false;
+    });
+}
+
 /// Says to a node that has just taken this link's asks what `machine`
 /// last `handed` this one and the sessions held twice, where there are
 /// any: a node that started again holds neither until it hears.
@@ -1106,7 +1156,9 @@ async fn say_held(
 /// `machine` last `handed` this one goes to the node as it takes them,
 /// so a node that started again holds it anew, and again each time it
 /// changes, the last alone, so an older lend never follows a newer one;
-/// the sessions held twice go likewise.
+/// the sessions held twice go likewise. Where the log was told the
+/// node went away it is told, as a node answers, that one does again
+/// and how long none did ([`node_answered`]).
 async fn carry(
     node: &Path,
     (machine, copies): (&str, bool),
@@ -1128,10 +1180,7 @@ async fn carry(
     // was away hears that one is back: a start goes to the node over
     // a connection of its own, whether or not the node lets this
     // link carry.
-    taken.1.send_modify(|node| {
-        node.answered += 1;
-        node.away = None;
-    });
+    node_answered(&taken.1, machine);
     match serde_json::from_str::<Reply>(&first) {
         Ok(Ok(Response::Carrying)) => {
             if let Some(first) = taken.0.take() {
@@ -3969,6 +4018,93 @@ mod tests {
             ),
             "each refusal doubles the wait, and a link once carried starts over: {waited:?}"
         );
+    }
+
+    // K205V7's stamps, 10 December 2026: a room's node was started
+    // again by hand under a link home dialled, and home's log held
+    // no line of it. The room's end of that link is a process apart
+    // from its node, which lives through the restart; it said a line
+    // only where it couldn't reach its node, and none when one
+    // answered again. A machine that dialled reads its far end's
+    // lines in its own log, so the end says each going and coming
+    // once (the owner's seat, 7c61ac7b).
+    #[tokio::test(start_paused = true)]
+    async fn a_link_says_once_that_its_node_went_away_and_once_that_one_answers_again() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("node.sock");
+        let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
+        let (_handing, handed) = watch::channel(None);
+        let (_asked, carrying, _taken) = from_node(
+            path.clone(),
+            ("tern", false),
+            (handed, watch::channel(Vec::new()).1),
+        );
+        let mut node = carrying.node();
+        carries_and_hangs_up(&listener).await;
+        // The node goes: nothing is at its socket for three askings.
+        drop(listener);
+        std::fs::remove_file(&path).expect("its socket goes with it");
+        let went = node.wait_for(|node| node.away.is_some()).await;
+        let went = went.expect("the asking stands").away.expect("away since");
+        tokio::time::sleep_until(went + ASKED_AGAIN_AFTER * 3 + ASKED_AGAIN_AFTER / 2).await;
+        let listener = tokio::net::UnixListener::bind(&path).expect("the node binds anew");
+        carries_and_hangs_up(&listener).await;
+        let back = node.wait_for(|node| node.answered == 2).await;
+        assert_eq!(back.expect("the asking stands").answered, 2);
+
+        let said = crate::lines::said();
+        let of = |words: &str| said.iter().filter(|line| line.contains(words)).count();
+        assert_eq!(
+            of("its node went away"),
+            1,
+            "said once, however many askings found none: {said:?}"
+        );
+        assert_eq!(
+            of("its node answers again, after "),
+            1,
+            "said once as one answers, with how long none did: {said:?}"
+        );
+    }
+
+    // A node started again is back by the asking after the one that
+    // found it gone, half a second on, where it starts fast: the
+    // link lost it for no asking, and says nothing of it, as the
+    // owner's seat asked (7c61ac7b).
+    #[tokio::test(start_paused = true)]
+    async fn a_link_says_nothing_of_a_node_back_by_its_next_asking() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("node.sock");
+        let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
+        let (_handing, handed) = watch::channel(None);
+        let (_asked, carrying, _taken) = from_node(
+            path,
+            ("tern", false),
+            (handed, watch::channel(Vec::new()).1),
+        );
+        let mut node = carrying.node();
+        carries_and_hangs_up(&listener).await;
+        carries_and_hangs_up(&listener).await;
+        let back = node.wait_for(|node| node.answered == 2).await;
+        assert_eq!(back.expect("the asking stands").answered, 2);
+
+        let said = crate::lines::said();
+        let of = |words: &str| said.iter().any(|line| line.contains(words));
+        assert!(
+            !of("its node went away") && !of("its node answers again"),
+            "a node back by the next asking is said to have gone: {said:?}"
+        );
+    }
+
+    /// A node at `listener` that takes the next asking of a link,
+    /// answers that the link carries, and hangs up.
+    async fn carries_and_hangs_up(listener: &tokio::net::UnixListener) {
+        let (stream, _) = listener.accept().await.expect("the link asks its node");
+        let (reading, mut writing) = stream.into_split();
+        let mut asked = BufReader::new(reading).lines();
+        let first = asked.next_line().await.expect("it asks").expect("a line");
+        assert!(first.contains("Carry"), "the link asks to carry: {first}");
+        let reply: Reply = Ok(Response::Carrying);
+        write(&mut writing, &reply).await.expect("the node answers");
     }
 
     // KP0L6A 46da9b43, 7 December 2026: how a take went is a frame an
