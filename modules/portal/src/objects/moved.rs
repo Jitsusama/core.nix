@@ -18,7 +18,11 @@
 //! onto the screen's last line takes that line's last letter too.
 //! A key to a letter the line doesn't hold takes nothing, nor does
 //! `%` with no bracket, nor `{` or `}` asked more paragraphs than
-//! there are.
+//! there are. `^` takes to the line's first letter from either
+//! side of it, whatever count it's given. `G` and `gg` take whole
+//! lines to the screen's last and first, the cursor's alone from
+//! that end, and after `gg` the cursor rests on the first as far
+//! along as it stood.
 
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Point};
@@ -27,7 +31,7 @@ use alacritty_terminal::term::Term;
 use super::Place;
 use super::operated::{Took, between};
 use crate::modes::{Motion, Span};
-use crate::words::{Word, paragraph};
+use crate::words::{Word, first_letter, paragraph};
 use crate::{brackets, letters};
 
 impl<T> Place<'_, T> {
@@ -85,6 +89,15 @@ pub(super) fn moved<T>(
             to.at = to.at.saturating_add(squares).min(to.held.len());
             between(&stood, to, true)
         }
+        // Either way from the cursor, and however many are asked.
+        Motion::LineFirst => {
+            let to = Place::on(screen, first_letter(screen, cursor), word);
+            if to.stands() < stood.stands() {
+                between(&to, stood, true)
+            } else {
+                between(&stood, to, true)
+            }
+        }
         Motion::LineEnd => {
             let mut to = stood.lines_on(false, times.saturating_sub(1))?;
             to.at = to.held.len();
@@ -137,16 +150,31 @@ pub(super) fn moved<T>(
 /// when `back`, whole. The cursor goes to the first of them, as far
 /// along it as it stood, or to its last letter.
 fn lines<T>(stood: &Place<'_, T>, back: bool, times: u32) -> Option<Took> {
-    let mut to = stood.lines_on(back, times)?;
+    Some(whole(stood, stood.lines_on(back, times)?, back))
+}
+
+/// The cursor's line and every one to the screen's last, or to its
+/// first when `back`, whole: `yG` and `ygg`. From that end itself
+/// it's the cursor's line alone.
+pub(super) fn ended<T>(screen: &Term<T>, cursor: Point, back: bool) -> Took {
+    let stood = Place::on(screen, cursor, Word::Big);
+    let to = stood.lines_on(back, u32::MAX);
+    whole(&stood, to.unwrap_or_else(|| stood.clone()), back)
+}
+
+/// The lines from the cursor's to another, which is before it when
+/// `back`, whole. The cursor goes to the first of them, as far
+/// along it as it stood, or to its last letter.
+fn whole<T>(stood: &Place<'_, T>, mut to: Place<'_, T>, back: bool) -> Took {
     to.at = stood.at.min(to.held.len().saturating_sub(1));
     let (first, last) = if back { (&to, stood) } else { (stood, &to) };
     let goes = first.square();
     let last = Point::new(last.rows.0, Column(0));
-    Some(Took {
+    Took {
         held: Some(((goes, last), Span::Lines)),
         goes,
         ends_its_line: false,
-    })
+    }
 }
 
 /// What's taken to the line that holds nothing `times` paragraphs on
@@ -241,17 +269,34 @@ mod tests {
         Point::new(line + i32::from(column.0 >= 20), Column(column.0 % 20))
     }
 
-    #[test]
-    fn y_takes_by_each_motion_what_neovim_s_takes_from_every_square() {
-        let asks: Vec<&str> = ASKED.split("\n\n").collect();
-        assert_eq!(asks.len(), SCREENS.len(), "a screen's asks are missing");
+    /// How many asks each screen answered, all as Neovim did.
+    fn answered(screens: &[&str], asked_of: &str) -> Vec<usize> {
+        let asks: Vec<&str> = asked_of.split("\n\n").collect();
+        assert_eq!(asks.len(), screens.len(), "a screen's asks are missing");
         let mut read = Vec::new();
-        for (at, (lines, asks)) in SCREENS.into_iter().zip(asks).enumerate() {
+        for (at, (lines, asks)) in screens.iter().zip(asks).enumerate() {
             let placed = if at == 3 { rowed } else { square };
             let (differ, read_of) = differing(&mut screen(lines), asks, (asked, placed));
             assert_eq!(differ, [""; 0], "{} of them differ", differ.len());
             read.push(read_of);
         }
-        assert_eq!(read, [1344, 576, 1175, 384], "the asks read");
+        read
+    }
+
+    #[test]
+    fn y_takes_by_each_motion_what_neovim_s_takes_from_every_square() {
+        assert_eq!(answered(&SCREENS, ASKED), [1344, 576, 1175, 384]);
+    }
+
+    /// What it answered of `y^`, `y2^`, `yG` and `ygg` from every
+    /// square of those and of a fifth, whose first line is shorter
+    /// than its third: every third square of the fourth.
+    const ENDED: &str = include_str!("ended.neovim.txt");
+
+    #[test]
+    fn y_takes_to_a_line_s_first_letter_and_to_the_lines_ends_what_neovim_s_takes() {
+        let short = "ab\r\n\r\n   long one here\r\nx\r\n\r\ny";
+        let screens = [SCREENS[0], SCREENS[1], SCREENS[2], SCREENS[3], short];
+        assert_eq!(answered(&screens, ENDED), [112, 48, 188, 64, 88]);
     }
 }

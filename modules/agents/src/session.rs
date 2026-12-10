@@ -6,7 +6,7 @@
 
 use serde_json::Value;
 
-use crate::address::{kept, listed};
+use crate::address::{entries, kept, listed};
 use crate::joels::{JoelCan, asks_joel, only_shows};
 use crate::standing::{self, Stands};
 
@@ -39,12 +39,19 @@ impl<'a> Session<'a> {
     /// an address's shape (address.rs), so the daemon's rows, cells and
     /// routes match, show and send to no other.
     pub fn addresses(self) -> impl Iterator<Item = &'a str> {
-        self.presence()
-            .and_then(|presence| presence.get("addresses"))
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(listed)
+        let id = self.id();
+        self.listing()
+            .iter()
+            .filter_map(move |entry| listed(id, entry))
+    }
+
+    /// The entries of its presence's `addresses`, where they're a list.
+    fn listing(self) -> &'a [Value] {
+        entries(
+            self.id(),
+            self.presence()
+                .and_then(|presence| presence.get("addresses")),
+        )
     }
 
     /// Its own address, the first its presence names, or none: none too
@@ -53,11 +60,9 @@ impl<'a> Session<'a> {
     /// own, which it would then be keyed, shown and closed as. The first
     /// of the same list `addresses` reads, so it's always one of those.
     pub fn address(self) -> &'a str {
-        self.presence()
-            .and_then(|presence| presence.get("addresses"))
-            .and_then(Value::as_array)
-            .and_then(|named| named.first())
-            .and_then(listed)
+        self.listing()
+            .first()
+            .and_then(|entry| listed(self.id(), entry))
             .unwrap_or("")
     }
 
@@ -80,11 +85,14 @@ impl<'a> Session<'a> {
 
     /// The address its presence says orchestrates it, wherever it
     /// stands, or none: none too where that has no address's shape, as
-    /// it's the session's own word and is shown and matched as one.
+    /// it's the session's own word and is shown and matched as one. What
+    /// stands there that's no string is said as a name out of the shape
+    /// is, so a list isn't passed over as a field left out.
     pub fn led_by(self) -> &'a str {
-        self.said("orchestratedBy")
-            .and_then(|name| kept("orchestratedBy", name))
-            .unwrap_or("")
+        let named = self
+            .presence()
+            .and_then(|presence| presence.get("orchestratedBy"));
+        kept(self.id(), "orchestratedBy", named).unwrap_or("")
     }
 
     /// What it stands at Agents' top as, if its presence says it does
@@ -464,6 +472,12 @@ mod tests {
             (Session(&first).address(), Session(&first).under()),
             ("skiff7", ""),
             "a first of the shape is its own, and it's under no name out of it"
+        );
+        let listed = json!({"presence": {"addresses": ["skiff7"], "orchestratedBy": ["REEF"]}});
+        assert_eq!(
+            Session(&listed).under(),
+            "",
+            "nor under what's no string, a list of one address too"
         );
         // Its own is the first of the list it goes by, and of nothing
         // else that reads as a first: an object's key "0" is none.

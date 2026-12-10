@@ -664,6 +664,7 @@ impl Guard {
             seconds: walked.seconds,
             read: walked.read,
             spared,
+            rested: None,
             cut_short: false,
         };
         if let Err(error) = self.journal.write(&line) {
@@ -709,6 +710,9 @@ impl Guard {
             self.tried.insert(taken.clone());
             if held.contains(taken) {
                 continue;
+            }
+            if outcome.took() {
+                self.remeasure.took(taken, wall);
             }
             if *outcome == Outcome::Reclaimed
                 && let Some(offered) = &mut self.offered

@@ -41,11 +41,16 @@
   only by the hold it started under on the machine holding it,
   the void told that it started and the cell's address, or
   that it failed and why, then his words whole, and any other line, one that forbids by
-  word or by a count of none, asks however its mark is set, on the thing it starts or a
-  word before it, on one of the three words after it whatever leads it, or on its last
-  word, a mark standing alone read with the word before it and a wide mark as his own,
-  no colon setting a task off but one on the thing or, in more than six words, on one of
-  the three after it, and never one in a word of marks alone, or speaks of a
+  word or by a count of none, asks by a mark on any word of it up to the colon that sets
+  its task off, in a word too where no plain letter follows it, a mark standing alone
+  read with the word before it and the marks a pasted line may bear as his own, so a
+  task typed as a question with no such colon is the void's however long, no colon
+  setting a task off but one on the thing or on one of the three words after it where
+  more than three follow the thing, counted from the thing with words of marks alone left
+  out, and never one in a word of marks alone, a face's typed against a word, one after
+  a word that turns the line into a choice, one that only spells its word, one before
+  anything but plain marks or further in than its word's last twelve characters, or
+  speaks of a
   session there already among them, is the void's; and a line said over a window the agents
   daemon names
   no session for is said over the cell whose own window it is, pane said or not, else over
@@ -56,9 +61,10 @@
   by its address in capitals, only where that is the shape of one before capitals, and by
   its title on one line of what's seen, parted at any line end, read only so far, half a
   character with no other left out, a letter's stacked marks held to three and a mark on no
-  letter dropped, cut never through a pair of halves nor between a letter and its marks, as
-  whom the daemon names is, only where the address the daemon gives is the shape of one,
-  the shell's reading standing in and read again where it isn't, and a reading that names
+  letter dropped in each script and range listed, a middle dot a hyphen, cut never through
+  a pair of halves nor between a letter and its marks, as whom the daemon names is, in
+  capitals, only where the address the daemon gives is text in the shape of one, the
+  shell's reading standing in and read again where it isn't, and a reading that names
   it the same kept as it was; and a start that says no place, with nothing else to say one
   and more than one listed, asks him where rather than starting, the places listed each
   once, repositories first, narrowed by what he types to those that start so or whose last

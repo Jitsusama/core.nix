@@ -82,6 +82,24 @@ pub enum Outcome {
     Failed(String),
 }
 
+/// Why a delete kept a folder written to as it was emptied: what it
+/// held before is gone all the same.
+pub const WRITTEN_AGAIN: &str = "written again while it was cleared, so what's new stays";
+
+impl Outcome {
+    /// Whether it may have taken anything from the disk: a reclaim, one
+    /// that failed, which may have unlinked part before it did, and a
+    /// folder kept for what was written as it was emptied. Any other
+    /// keep judged its candidate and touched nothing.
+    #[must_use]
+    pub fn took(&self) -> bool {
+        match self {
+            Outcome::Reclaimed | Outcome::Failed(_) => true,
+            Outcome::Kept(why) => why == WRITTEN_AGAIN,
+        }
+    }
+}
+
 /// Why a delete kept a batch whose every path a running program holds by
 /// Nix's link, which judges the paths themselves.
 pub const HELD_BY_RUNNING: &str = "running programs hold all of it";

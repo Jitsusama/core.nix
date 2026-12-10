@@ -69,6 +69,15 @@ QtObject {
         expect("gone, the quest's own session before another on it",
             Looks.cellOf({ session: "s-0", quest: "QEST-1-ABCDEF" }, [helper], [own]).address,
             "ABCDEF");
+        // A quest's last part is its own session's address only where it has
+        // an address's shape: a long s there isn't the session at the S.
+        const oddQuest = "QEST-1-\u017fBCDEF";
+        expect("a quest named by a long s has no own session, so the first on it",
+            Looks.cellOf({ session: "s-0", quest: oddQuest },
+                [{ address: "FFFFFF", presence: { session: "s-7", quest: oddQuest } },
+                    { address: "SBCDEF", presence: { session: "s-9", quest: oddQuest } }], [])
+                .address,
+            "FFFFFF");
         expect("nothing held, none", Looks.cellOf(lookLeft, undefined, undefined), null);
         // As the agents daemon names it (cells.rs): the cell a look names goes
         // to the live session it is now, running or parked; ended with none

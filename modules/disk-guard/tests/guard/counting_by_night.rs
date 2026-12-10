@@ -304,6 +304,8 @@ fn a_disk_named_only_through_a_link_isnt_counted_by_night() {
     let mut guard = home.guard(config);
     let asked = Arc::new(AtomicUsize::new(0));
     counting(&mut guard, &asked, false);
+    // Lying where a count reads, whatever the disk the case runs on.
+    guard.count_lost_with(Arc::new(|_| true));
     let heard = hearing(&mut guard);
     until(&mut guard, NIGHT, &|| heard.lock().unwrap().len() > 1);
     assert_eq!(asked.load(Ordering::Relaxed), 0, "a link names no disk");

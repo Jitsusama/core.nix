@@ -36,21 +36,48 @@ pub const NOTHING_COUNTED: &str = "disk-guard: no disk was counted for the accou
                                    with a path on the disk meant, or starting the guard \
                                    again counts now";
 
-/// What a count answers of a path on a disk of another kind than it
-/// reads, as the payload of its error: a kind of its own, since the
-/// kind of error it comes as is also what any call beneath a real
-/// count gives where the kernel doesn't offer it, or a filter refuses
-/// it as unimplemented, and such a failure is a count that failed.
-#[derive(Debug)]
-pub struct AnotherKind(String);
+/// What a count answers that the night's count goes by, as the
+/// payload of its error: a kind of its own each, since the kind of
+/// error one comes as is also what any call beneath a real count gives,
+/// as where the kernel doesn't offer it or a filter refuses it as
+/// unimplemented, and such a failure is a count that failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answer {
+    /// The path is on a disk of another kind than a count reads.
+    AnotherKind,
+    /// The path is none to count a disk through, whatever its disk is:
+    /// a link or reached through one, in a folder on another disk, or
+    /// neither a file nor a folder. Another root on its disk counts it.
+    NoRoot,
+    /// Another count of the disk is under way, and holds it.
+    UnderWay,
+}
 
-impl std::fmt::Display for AnotherKind {
+/// An answer and the words it is said in.
+#[derive(Debug)]
+struct Answered(Answer, String);
+
+impl std::fmt::Display for Answered {
     fn fmt(&self, said: &mut std::fmt::Formatter) -> std::fmt::Result {
-        said.write_str(&self.0)
+        said.write_str(&self.1)
     }
 }
 
-impl std::error::Error for AnotherKind {}
+impl std::error::Error for Answered {}
+
+/// The error a count ends with for `answer`, of the `kind` its caller
+/// by hand goes by, in the words `said`.
+#[must_use]
+pub fn answered(answer: Answer, kind: std::io::ErrorKind, said: String) -> std::io::Error {
+    std::io::Error::new(kind, Answered(answer, said))
+}
+
+/// What `error` is of a count's answers, where it is one.
+#[must_use]
+pub fn answer(error: &std::io::Error) -> Option<Answer> {
+    let within = error.get_ref()?.downcast_ref::<Answered>()?;
+    Some(within.0)
+}
 
 /// The error a count ends with for `path`, on a disk of another kind.
 #[must_use]
@@ -59,16 +86,27 @@ pub fn another_kind(path: &std::path::Path) -> std::io::Error {
         "{} isn't on a Btrfs disk, the one kind counted",
         path.display()
     );
-    std::io::Error::new(std::io::ErrorKind::Unsupported, AnotherKind(said))
+    answered(Answer::AnotherKind, std::io::ErrorKind::Unsupported, said)
 }
 
 /// Whether `error` is a count's answer of a disk of another kind.
 #[must_use]
 pub fn is_another_kind(error: &std::io::Error) -> bool {
-    error
-        .get_ref()
-        .and_then(|within| within.downcast_ref::<AnotherKind>())
-        .is_some()
+    answer(error) == Some(Answer::AnotherKind)
+}
+
+/// The error a count ends with for a path that is none to count a disk
+/// through, in the words `said`.
+#[must_use]
+pub fn no_root(said: String) -> std::io::Error {
+    answered(Answer::NoRoot, std::io::ErrorKind::InvalidInput, said)
+}
+
+/// The error a count ends with where another count holds its disk.
+#[must_use]
+pub fn under_way() -> std::io::Error {
+    let said = "a count of this disk is already under way".to_owned();
+    answered(Answer::UnderWay, std::io::ErrorKind::WouldBlock, said)
 }
 
 /// The account's note for a disk counted while it was read-only: no
