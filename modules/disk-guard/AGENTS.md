@@ -1230,10 +1230,15 @@ or launchd, and [`home.nix`][2] the account's.
   night names a mend where none mends anything. A root on no disk, or
   a link in a root's place, may be all there is of a disk a count
   reads, so a night with either isn't silent where the nearest folder
-  there above it is on Btrfs. Above a disk of another kind neither
-  is: a module declares folders for every machine that most never
-  make, and a machine with no Btrfs disk would hear of them each
-  night. A disk is of another kind by the count's own word for it,
+  there above it, reached through no link, is on Btrfs: a root lies
+  where the machine declared it, not where a link in its place or
+  above it leads, which is its owner's to aim and no count follows.
+  Above a disk of another kind neither is: a module declares folders
+  for every machine that most never make, and a machine with no Btrfs
+  disk would hear of them each night, so roots declared with none
+  lost and no disk a count reads make a silent night whether or not
+  any is on a disk. A machine that declares no root says its night
+  counted nothing. A disk is of another kind by the count's own word for it,
   not by the kind of error, which a call the kernel doesn't offer
   within a real count gives too, by night and by hand alike. The
   root a disk is counted through is looked for as its own count
@@ -1242,7 +1247,13 @@ or launchd, and [`home.nix`][2] the account's.
   whether a root is lost is read at the last look. Each root is asked
   through once a night at most: whoever owns a folder above one can
   have it name a new disk at each look, and the night ends all the
-  same. A count that failed names the command that counts now with
+  same. A disk is done by what its count answered and not by what
+  the look named: the disk a count kept is the one it says it
+  counted, and a root that is none to count a disk through, as a
+  file mounted from another disk is, leaves its disk to the next
+  root on it, with a line that names no command, since the command
+  fails the same way. Any other count that failed ends the night of
+  the disk the look named. A count that failed names the command that counts now with
   the root as a shell reads it back. A
   disk counted whose account couldn't be
   kept is none counted: it is said, journalled cut short and tried
@@ -1282,7 +1293,11 @@ or launchd, and [`home.nix`][2] the account's.
   thread waiting so takes only as the commit lands, so a stop that
   meets a commit ten seconds from landing is said to have failed and
   the guard started after runs beside what is left of the old one,
-  which does nothing more. Whatever a count kept is written whole or
+  which does nothing more but hold the lock of the disk it was
+  counting until that commit lands. A night's count that finds a
+  disk's lock held, by that or by a count by hand, stands down as
+  for a disk being moved and begins again five minutes on, rather
+  than failing the disk's night. Whatever a count kept is written whole or
   is read again. A
   count by hand, at its caller's own priority, asks `syncfs` then,
   which writes files' data out too and frees the one waiting. A count
@@ -1330,7 +1345,9 @@ or launchd, and [`home.nix`][2] the account's.
   the folder it is named in, the working folder for a name alone,
   where that has the file's own device number, and only a file
   mounted from another disk is opened itself. Such a file as a root
-  counts no disk and says to declare a path on its own. By
+  counts no disk and says to declare a path on its own, and a path
+  that is neither a file nor a folder, as a pipe or a device is, is
+  refused as that and not as lying on another disk. By
   hand the path is resolved first, so root may
   name a link. A balance of the metadata gives every subvolume a new
   stamp, so the count after it reads them all once. It

@@ -25,6 +25,7 @@ use crate::modes::{Object, Of, Span};
 use crate::words::{Kind, Word, spilt, wraps};
 
 mod blocks;
+mod moved;
 mod operated;
 mod paragraphs;
 mod quotes;
@@ -243,21 +244,23 @@ impl<'a, T> Place<'a, T> {
         false
     }
 
-    /// Vim's `w` as an object asks it: to the next word's start, or
-    /// no further than its line's end. Whether it could go at all.
-    fn goes_to_the_next_start(&mut self) -> bool {
+    /// Vim's `w` as an operator asks it: to the next word's start,
+    /// or where it `stops`, as an object's does and the last an
+    /// operator counts, no further than its line's end. Whether it
+    /// could go at all.
+    fn goes_to_the_next_start(&mut self, stops: bool) -> bool {
         let of = self.kind();
         let last = self.on_the_last_line();
         let went = self.steps_on();
         if went == Went::Nowhere || (went.left() && last) {
             return false;
         }
-        if went.left() {
+        if went.left() && stops {
             return true;
         }
         if of != Kind::Blank {
             while self.kind() == of {
-                if self.steps_on() != Went::Within {
+                if self.steps_on() != Went::Within && stops {
                     return true;
                 }
             }
@@ -271,10 +274,11 @@ impl<'a, T> Place<'a, T> {
         true
     }
 
-    /// Vim's `e` as an object asks it: to the end of the word it's
-    /// in, or of the next where it's on a blank, a line that holds
-    /// nothing being one. Whether the screen held one to go to.
-    fn goes_to_the_end(&mut self) -> bool {
+    /// Vim's `e`: to the end of the word it's in, or of the next.
+    /// An `object` asks it of the next only where it's on a blank,
+    /// a line that holds nothing being a word to it. Whether the
+    /// screen held one to go to.
+    fn goes_to_the_end(&mut self, object: bool) -> bool {
         let of = self.kind();
         if self.steps_on() == Went::Nowhere {
             return false;
@@ -283,9 +287,9 @@ impl<'a, T> Place<'a, T> {
             if self.passes(of, false) {
                 return false;
             }
-        } else if of == Kind::Blank {
+        } else if !object || of == Kind::Blank {
             while self.kind() == Kind::Blank {
-                if self.on_an_empty_line() {
+                if object && self.on_an_empty_line() {
                     return true;
                 }
                 if self.steps_on() == Went::Nowhere {
@@ -300,15 +304,15 @@ impl<'a, T> Place<'a, T> {
         true
     }
 
-    /// Vim's `b` as an object asks it: to the start of the word it's
-    /// in, or of the one before where it's on a blank. Whether the
-    /// screen held anything before it.
-    fn goes_to_the_start(&mut self) -> bool {
+    /// Vim's `b`: to the start of the word it's in, or of the one
+    /// before, which an `object` asks only where it's on a blank.
+    /// Whether the screen held anything before it.
+    fn goes_to_the_start(&mut self, object: bool) -> bool {
         let of = self.kind();
         if self.steps_back() == Went::Nowhere {
             return false;
         }
-        if of == self.kind() || of == Kind::Blank {
+        if !object || of == self.kind() || of == Kind::Blank {
             while self.kind() == Kind::Blank {
                 if self.on_an_empty_line() || self.steps_back() == Went::Nowhere {
                     return true;
@@ -352,9 +356,9 @@ impl<'a, T> Place<'a, T> {
     /// None where the screen's edge stopped it.
     fn takes_its_own(&mut self, around: bool) -> Option<bool> {
         if (self.kind() == Kind::Blank) == around {
-            return self.goes_to_the_end().then_some(false);
+            return self.goes_to_the_end(true).then_some(false);
         }
-        self.goes_to_the_next_start();
+        self.goes_to_the_next_start(true);
         if self.at == 0 {
             self.steps_back_a_letter();
         } else {
@@ -372,7 +376,7 @@ impl<'a, T> Place<'a, T> {
                 return Ended::Stopped;
             }
             if around != (self.kind() != Kind::Blank) {
-                return took(self.goes_to_the_start());
+                return took(self.goes_to_the_start(true));
             }
             if !self.goes_to_the_end_before() {
                 return Ended::Stopped;
@@ -384,7 +388,7 @@ impl<'a, T> Place<'a, T> {
             return Ended::Stopped;
         }
         if around != (self.kind() == Kind::Blank) {
-            if !self.goes_to_the_next_start() && !last {
+            if !self.goes_to_the_next_start(true) && !last {
                 return Ended::Stopped;
             }
             // From a line that holds nothing it's the next line's
@@ -394,7 +398,7 @@ impl<'a, T> Place<'a, T> {
             }
             return Ended::Before;
         }
-        took(self.goes_to_the_end())
+        took(self.goes_to_the_end(true))
     }
 }
 

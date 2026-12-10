@@ -203,11 +203,17 @@ pub fn held_disk(path: &Path) -> io::Result<Option<HeldDisk>> {
              path the link leads to",
             path.display()
         );
-        return Err(io::Error::other(linked));
+        return Err(crate::counting::said::no_root(linked));
     };
     let sysfs = Path::new(super::BTRFS_SYSFS);
     if !is_btrfs(&rustix::fs::fstatfs(&held)?) || !sysfs.exists() {
         return Ok(None);
+    }
+    // Said before the pools are compared: a pipe, a socket or a device
+    // answers with its device alone, which is no folder's pool, and
+    // would be told it lies on another disk.
+    if !counted_kind(&held)? {
+        return Err(crate::counting::said::no_root(neither(path)));
     }
     let pool = pool_of_held(&held, path, true)?;
     if pool_held(&folder)? != pool {
@@ -216,7 +222,7 @@ pub fn held_disk(path: &Path) -> io::Result<Option<HeldDisk>> {
              declare a path on its own disk",
             path.display()
         );
-        return Err(io::Error::other(apart));
+        return Err(crate::counting::said::no_root(apart));
     }
     let sysfs = sysfs.join(fsid_named(fsid_asked(&folder)?));
     Ok(Some(HeldDisk {
@@ -224,6 +230,43 @@ pub fn held_disk(path: &Path) -> io::Result<Option<HeldDisk>> {
         sysfs,
         folder,
     }))
+}
+
+/// Whether `held` is a file or a folder, the two kinds a disk is
+/// counted through and asked of.
+fn counted_kind(held: &rustix::fd::OwnedFd) -> io::Result<bool> {
+    use rustix::fs::FileType;
+    let kind = FileType::from_raw_mode(rustix::fs::fstat(held)?.st_mode);
+    Ok(matches!(kind, FileType::Directory | FileType::RegularFile))
+}
+
+/// What is said of `path`, which is neither.
+fn neither(path: &Path) -> String {
+    format!("{} is neither a file nor a folder", path.display())
+}
+
+/// The pool `path` is on where a count may go through it, read through
+/// one handle taken without following a link: none for a path that is
+/// a link or reached through one. One look, so no name aimed elsewhere
+/// between two has a root lie on a disk it was never found on.
+pub fn placed(path: &Path) -> io::Result<Option<u64>> {
+    let Some((held, _)) = held_unlinked(path)? else {
+        return Ok(None);
+    };
+    pool_of_held(&held, path, true).map(Some)
+}
+
+/// Whether `root`, a path on no disk or a link, lies on Btrfs, the one
+/// kind of disk a count reads: by the nearest folder above it that is
+/// there and reached through no link. Where a link leads is its
+/// owner's to say, as where a folder above a root is aimed is, and a
+/// count follows neither, so a root lies where the machine declared
+/// it and not where either leads. False where no folder above answers.
+#[must_use]
+pub fn lies_on_btrfs(root: &Path) -> bool {
+    let held = |folder: &Path| Some(held_unlinked(folder).ok()??.0);
+    let nearest = root.ancestors().find_map(held);
+    nearest.is_some_and(|held| rustix::fs::fstatfs(&held).is_ok_and(|stats| is_btrfs(&stats)))
 }
 
 /// Whether the filesystem behind the mount numbered `mount` is
@@ -260,9 +303,6 @@ pub fn held_read_only(held: &rustix::fd::OwnedFd) -> bool {
     use rustix::fs::{AtFlags, StatVfsMountFlags, StatxFlags};
     let closed = rustix::fs::fstatvfs(held)
         .is_ok_and(|stats| stats.f_flag.contains(StatVfsMountFlags::RDONLY));
-    if !closed {
-        return false;
-    }
     let wanted = StatxFlags::MNT_ID;
     let line = || {
         let found = rustix::fs::statx(held, "", AtFlags::EMPTY_PATH, wanted).ok()?;
@@ -273,7 +313,14 @@ pub fn held_read_only(held: &rustix::fd::OwnedFd) -> bool {
         let mountinfo = std::fs::read_to_string("/proc/self/mountinfo").ok()?;
         filesystem_read_only(&mountinfo, found.stx_mnt_id)
     };
-    line().unwrap_or(true)
+    read_only_by(closed, &line)
+}
+
+/// What `held_read_only` answers by: whether the folder is `closed` to
+/// writing, and what its mount's `line` says of the disk itself, asked
+/// only of one that is.
+fn read_only_by(closed: bool, line: &dyn Fn() -> Option<bool>) -> bool {
+    closed && line().unwrap_or(true)
 }
 
 /// `STATX_SUBVOL`: asks statx for the Btrfs subvolume a file is in, since
@@ -427,14 +474,8 @@ fn btrfs_id_of(found: &rustix::fd::OwnedFd, path: &Path) -> io::Result<[u8; 16]>
     use rustix::fs::OFlags;
     let none = rustix::fs::Mode::empty();
     let kind = rustix::fs::FileType::from_raw_mode(rustix::fs::fstat(found)?.st_mode);
-    if !matches!(
-        kind,
-        rustix::fs::FileType::Directory | rustix::fs::FileType::RegularFile
-    ) {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("{} is neither a file nor a folder", path.display()),
-        ));
+    if !counted_kind(found)? {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, neither(path)));
     }
     // A file is asked through the folder `path` names it in, where that
     // is on the file's own disk: a file its writer holds a lease on
@@ -703,6 +744,18 @@ mod tests {
              refused within five seconds: {read:?}"
         );
         drop(held);
+    }
+
+    #[test]
+    fn a_disk_is_read_only_by_its_mounts_line_only_where_its_folder_cant_be_written() {
+        use super::read_only_by;
+        let unasked = || -> Option<bool> { panic!("a folder that can be written asked /proc") };
+        assert!(!read_only_by(false, &unasked), "a folder written through");
+        // A disk read-only itself, a writable one through a read-only
+        // mount, and a mount with no line, which is as its folder says.
+        for (line, read_only) in [(Some(true), true), (Some(false), false), (None, true)] {
+            assert_eq!(read_only_by(true, &|| line), read_only, "{line:?}");
+        }
     }
 
     #[test]

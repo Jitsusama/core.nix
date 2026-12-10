@@ -573,6 +573,13 @@ when = "while selecting"
 act = "copy-selection"
 group = "selecting"
 
+# His editor's own: the lines the selection is on, whatever its kind.
+[[key]]
+chord = "Y"
+does = "Copy the lines selected, whole"
+when = "while selecting"
+group = "selecting"
+
 [[key]]
 chord = "*"
 does = "To the next match of what's selected"
@@ -832,7 +839,7 @@ group = "selecting/quotes"
 # goes before the y or after it, and two are multiplied, as in `2y3y`.
 # What's copied is lit a moment and the cursor goes to its start, the
 # cursor's line aside. Where the screen holds none of it, nothing is
-# copied, which is said. y and a motion, as `yw` is, isn't here yet.
+# copied, which is said.
 [[key]]
 chord = "y y"
 does = "Copy the cursor's line; after a count, that many lines"
@@ -870,6 +877,126 @@ chord = "y a p"
 does = "Copy the paragraph and the empty lines after it"
 act = "copy-a-paragraph"
 group = "copying"
+
+# y and a key that moves the cursor copies what the key would cross,
+# as his editor's operator takes a motion: up to where it goes for h,
+# l, 0, w, b, { and } and the keys back to a letter, that square too
+# for e, $, % and the keys on to a letter, and whole lines for j and
+# k. A w stops at the end of the line its last word is on; one that
+# ends before a line's first square takes to the end of the line
+# before, and whole lines where only blanks stand before its start.
+# A count is that many of the motion. Y is `y $`, as his editor maps
+# it. `y G`, `y g g` and a search aren't here yet.
+[[key]]
+chord = "y w"
+does = "Copy to the next word's start"
+group = "copying/words"
+
+[[key]]
+chord = "y e"
+does = "Copy to the word's end"
+group = "copying/words"
+
+[[key]]
+chord = "y b"
+does = "Copy back to the word's start"
+group = "copying/words"
+
+[[key]]
+chord = "y W"
+does = "Copy to the start of what's after the next blank"
+group = "copying/words"
+
+[[key]]
+chord = "y E"
+does = "Copy to the next blank"
+group = "copying/words"
+
+[[key]]
+chord = "y B"
+does = "Copy back to the blank before"
+group = "copying/words"
+
+[[key]]
+chord = "y $"
+does = "Copy to the line's end; after a count, to that many lines' end"
+group = "copying/motions"
+
+[[key]]
+chord = "Y"
+does = "Copy to the line's end; after a count, to that many lines' end"
+group = "copying/motions"
+
+[[key]]
+chord = "y 0"
+does = "Copy from the line's start to the cursor"
+group = "copying/motions"
+
+[[key]]
+chord = "y h"
+does = "Copy the square before the cursor"
+group = "copying/motions"
+
+[[key]]
+chord = "y l"
+does = "Copy the square under the cursor"
+group = "copying/motions"
+
+[[key]]
+chord = "y j"
+does = "Copy the cursor's line and the one below"
+group = "copying/motions"
+
+[[key]]
+chord = "y k"
+does = "Copy the cursor's line and the one above"
+group = "copying/motions"
+
+[[key]]
+chord = "y }"
+does = "Copy to the next line that holds nothing"
+act = "copy-to-paragraph-end"
+group = "copying/motions"
+
+[[key]]
+chord = "y {"
+does = "Copy back to the line that holds nothing before"
+group = "copying/motions"
+
+[[key]]
+chord = "y %"
+does = "Copy to the bracket's other end, both brackets too"
+group = "copying/motions"
+
+[[key]]
+chord = "y f"
+does = "Copy on to the letter typed after it, the letter too"
+group = "copying/letters"
+
+[[key]]
+chord = "y t"
+does = "Copy on to the square before the letter typed after it"
+group = "copying/letters"
+
+[[key]]
+chord = "y F"
+does = "Copy back to the letter typed after it"
+group = "copying/letters"
+
+[[key]]
+chord = "y T"
+does = "Copy back to the square after the letter typed after it"
+group = "copying/letters"
+
+[[key]]
+chord = "y ;"
+does = "Copy to that letter again, the same way"
+group = "copying/letters"
+
+[[key]]
+chord = "y ,"
+does = "Copy to that letter again, the other way"
+group = "copying/letters"
 
 # What brackets hold, named as the selection's objects are.
 [[key]]

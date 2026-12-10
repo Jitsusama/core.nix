@@ -6,7 +6,7 @@
 
 use serde_json::Value;
 
-use crate::address::{kept, listed};
+use crate::address::{entries, kept, listed};
 use crate::joels::{JoelCan, asks_joel, only_shows};
 use crate::standing::{self, Stands};
 
@@ -39,12 +39,19 @@ impl<'a> Session<'a> {
     /// an address's shape (address.rs), so the daemon's rows, cells and
     /// routes match, show and send to no other.
     pub fn addresses(self) -> impl Iterator<Item = &'a str> {
-        self.presence()
-            .and_then(|presence| presence.get("addresses"))
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(listed)
+        let id = self.id();
+        self.listing()
+            .iter()
+            .filter_map(move |entry| listed(id, entry))
+    }
+
+    /// The entries of its presence's `addresses`, where they're a list.
+    fn listing(self) -> &'a [Value] {
+        entries(
+            self.id(),
+            self.presence()
+                .and_then(|presence| presence.get("addresses")),
+        )
     }
 
     /// Its own address, the first its presence names, or none: none too
@@ -53,11 +60,9 @@ impl<'a> Session<'a> {
     /// own, which it would then be keyed, shown and closed as. The first
     /// of the same list `addresses` reads, so it's always one of those.
     pub fn address(self) -> &'a str {
-        self.presence()
-            .and_then(|presence| presence.get("addresses"))
-            .and_then(Value::as_array)
-            .and_then(|named| named.first())
-            .and_then(listed)
+        self.listing()
+            .first()
+            .and_then(|entry| listed(self.id(), entry))
             .unwrap_or("")
     }
 
@@ -83,7 +88,7 @@ impl<'a> Session<'a> {
     /// it's the session's own word and is shown and matched as one.
     pub fn led_by(self) -> &'a str {
         self.said("orchestratedBy")
-            .and_then(|name| kept("orchestratedBy", name))
+            .and_then(|name| kept(self.id(), "orchestratedBy", name))
             .unwrap_or("")
     }
 

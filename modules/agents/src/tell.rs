@@ -181,15 +181,25 @@ impl Map {
         let address = Some(address)
             .filter(|address| shaped(address))
             .map(capitals)?;
-        let one = self
-            .sessions
-            .iter()
-            .find(|one| one.addresses.contains(&address))?;
+        let one = self.going_by(&address)?;
         Some(Heard {
             to: one.addresses[0].clone(),
             name: one.name.clone(),
             why,
         })
+    }
+
+    /// The session going by `address`: the one whose own it is, its
+    /// first, before any that only lists it, since a listed name is a
+    /// weaker claim (cells.rs) and a session writes its own presence: one
+    /// listing another's own would else be sent that one's words wherever
+    /// it came earlier among the sessions.
+    fn going_by(&self, address: &str) -> Option<&Hears> {
+        let lists = |one: &&Hears| one.addresses.iter().any(|own| own == address);
+        self.sessions
+            .iter()
+            .find(|one| one.addresses[0] == address)
+            .or_else(|| self.sessions.iter().find(lists))
     }
 
     /// The session standing at Agents' top, the void.
@@ -221,7 +231,8 @@ impl Map {
             let one = self
                 .sessions
                 .iter()
-                .find(|one| one.quest == id || one.addresses.contains(&address))?;
+                .find(|one| one.quest == id || one.addresses[0] == address)
+                .or_else(|| self.going_by(&address))?;
             Some(Heard {
                 to: one.addresses[0].clone(),
                 name: one.name.clone(),
@@ -493,6 +504,38 @@ mod tests {
             one
         };
         let routes = routes(
+            &[
+                odd(&["BU\nOY", "Buoy"], "QEST-1-BUOY"),
+                session(&["DORY", "\u{17f}KIFF"], "QEST-1-DORY", "running"),
+                session(&["SKIFF"], "QEST-1-SKIFF", "running"),
+                session(&["KELP", "SHOAL"], "QEST-1-KELP", "running"),
+                session(&["SHOAL"], "QEST-1-SHOAL", "running"),
+            ],
+            &[
+                json!({"id": "QEST-1-ODD", "address": "\u{17f}hoal",
+                    "orchestrator": "\u{17f}hoal"}),
+                json!({"id": "QEST-1-REEF", "address": "SHOAL"}),
+                json!({"id": "QEST-1-SKIFF", "address": "SKIFF"}),
+            ],
+            &[],
+        );
+        assert_eq!(
+            (
+                routes.by_address("shoal").map(|heard| heard.to),
+                routes.heard("QEST-1-REEF").map(|heard| heard.to),
+                routes.heard("shoal").map(|heard| heard.to),
+                routes.by_address("kelp").map(|heard| heard.to)
+            ),
+            (
+                Some("SHOAL".to_owned()),
+                Some("SHOAL".to_owned()),
+                Some("SHOAL".to_owned()),
+                Some("KELP".to_owned())
+            ),
+            "an address reaches the session whose own it is, by itself or as a quest's, past \
+             one that came first and only lists it"
+        );
+        let routes = self::routes(
             &[
                 odd(&["BU\nOY", "Buoy"], "QEST-1-BUOY"),
                 session(&["DORY", "\u{17f}KIFF"], "QEST-1-DORY", "running"),
