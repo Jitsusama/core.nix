@@ -1522,6 +1522,15 @@ async fn carried(node: &Path, id: &str, on: &str) -> Carried {
     }
 }
 
+/// What a join whose words ended says of the session `name`, which
+/// a carry takes from `on`, while it waits for where it went.
+fn carried_line(name: &str, on: &str) -> String {
+    format!(
+        "{name} is being carried from {on}. This window follows it once this machine's \
+         node lists it."
+    )
+}
+
 /// What a join that waits says of the session `name`, which the node
 /// has listed on `on` no more for as long as it is given to return.
 fn listed_no_more(name: &str, on: &str) -> String {
@@ -1793,6 +1802,9 @@ enum Stopped {
     Closed,
     /// The terminal this process reads hung up.
     HungUp,
+    /// The node listed the session on another machine and the hold
+    /// was named the words that join it there, the words ended.
+    Followed,
 }
 
 /// Waits, for as long as it takes, until the terminal this process
@@ -1947,6 +1959,19 @@ impl Over {
     /// this join's, or by one the system says no account of, which
     /// is said the same.
     fn follows(&mut self, moved: &Moved, by: Option<u32>) -> bool {
+        let Some(words) = self.may_follow(moved, by) else {
+            return false;
+        };
+        self.say(&format!("{} moved to {}.", moved.name, moved.to));
+        self.points(moved, &words)
+    }
+
+    /// The words that join the session where it `moved`, where this
+    /// join may follow it there, and none where it may not, saying
+    /// why: the node says no such words, or the move was said `by`
+    /// another account than this join's or by one the system says
+    /// no account of ([`Self::follows`]).
+    fn may_follow(&mut self, moved: &Moved, by: Option<u32>) -> Option<Vec<String>> {
         let Moved { name, to, words } = moved;
         if by != Some(self.account) {
             let whose = by.map_or_else(
@@ -1958,16 +1983,25 @@ impl Over {
                  joins {}.",
                 self.on
             ));
-            return false;
+            return None;
         }
-        let Some(words) = words else {
+        if words.is_none() {
             self.say(&format!(
                 "{name} moved to {to}, and this machine's node says no words that join it \
                  there from here."
             ));
-            return false;
-        };
-        self.say(&format!("{name} moved to {to}."));
+        }
+        words.clone()
+    }
+
+    /// Whether this join's hold is named `words`, their first
+    /// replaced by the program this join runs as, as what it starts
+    /// next, at once, so that this join ending as a parked program
+    /// does starts them in its place ([`Self::follows`]). False
+    /// where it can't be, which is said, the session having `moved`
+    /// where they join it.
+    fn points(&mut self, moved: &Moved, words: &[String]) -> bool {
+        let to = &moved.to;
         let own = std::env::args_os().next();
         let own = own.and_then(|program| program.into_string().ok());
         let named = own
@@ -1998,6 +2032,180 @@ impl Over {
                 false
             }
         }
+    }
+
+    /// Waits for the words `joined` runs to end, a window on this
+    /// hold: until they end, the last window on the hold goes, or
+    /// this join's terminal hangs up, as it did before, and now
+    /// until this machine's node lists the session on another
+    /// machine too. It watches the node meanwhile as a join that
+    /// waits for a window does ([`leaves`]), which costs no ask
+    /// while nothing changes, and where the session moved and may
+    /// be followed ([`Self::may_follow`]) it names the hold the
+    /// words that join it there, ends the words it ran
+    /// ([`hung_up`]), puts the terminal back and says where the
+    /// session went, so its holder starts those words in this
+    /// join's place with the window still open. A hold that can't
+    /// be named them says so and is watched no more, its words
+    /// running on; one the node says no words for is watched on.
+    /// Where the join knows no session and none is kept, the watch
+    /// that learns one stands already ([`Windows::learns`]), and
+    /// this one begins once that has kept what it listed and ended,
+    /// so no join keeps two at once; it begins not at all where
+    /// that one kept nothing, as of a node that serves no watch.
+    /// What the node says of a session that left is not acted on
+    /// here: the words end by it themselves. A watch that ended is
+    /// made again after the join's wait and a part of it more that
+    /// this process's number sets ([`spread`]), so the windows one
+    /// node's going ends the watches of come back over that long.
+    async fn runs_watched(
+        &mut self,
+        joined: &mut tokio::process::Child,
+        windows: &mut Windows,
+    ) -> io::Result<Stopped> {
+        let (node, on, target) = (self.node.clone(), self.on.clone(), self.target.clone());
+        let again = self.watches_again + spread(self.watches_again);
+        let waits = (again, self.returns_within);
+        let kept = windows.kept(&on, &target);
+        let mut seat = windows.seat.take().or(kept);
+        let mut learning = if seat.is_none() {
+            windows.learning.take()
+        } else {
+            None
+        };
+        let mut watches = learning.is_none();
+        let stopped = loop {
+            let left = {
+                let leaving = async {
+                    if watches {
+                        leaves(&node, &on, &target, &mut seat, waits).await
+                    } else {
+                        std::future::pending().await
+                    }
+                };
+                let learnt = async {
+                    match learning.as_mut() {
+                        // However it ended, it watches no more.
+                        Some(learning) => {
+                            let _ = learning.await;
+                        }
+                        None => std::future::pending().await,
+                    }
+                };
+                tokio::select! {
+                    // An end is read before a move said with it.
+                    biased;
+                    ended = joined.wait() => break ended.map(Stopped::Ended),
+                    () = windows.turns(false) => break Ok(Stopped::Closed),
+                    () = terminal_hung_up() => break Ok(Stopped::HungUp),
+                    () = learnt => None,
+                    left = leaving => Some(left),
+                }
+            };
+            let Some(left) = left else {
+                learning = None;
+                seat = windows.kept(&on, &target);
+                watches = seat.is_some();
+                continue;
+            };
+            let Leaves::Moved(moved, by) = left else {
+                watches = false;
+                continue;
+            };
+            let Some(words) = self.may_follow(&moved, by) else {
+                watches = moved.words.is_none();
+                continue;
+            };
+            if self.points(&moved, &words) {
+                hung_up(joined).await;
+                self.reset();
+                self.say(&format!("{} moved to {}.", moved.name, moved.to));
+                break Ok(Stopped::Followed);
+            }
+            watches = false;
+        };
+        windows.seat = seat;
+        if learning.is_some() {
+            windows.learning = learning;
+        }
+        stopped
+    }
+
+    /// What a try that ended with `code`, no dropped way's and no
+    /// Ctrl+C's, ends with where this join is its hold's own: `code`,
+    /// unless this machine's node says a carry takes the session the
+    /// join saw from the machine it joins ([`carried`]), asked once.
+    /// The far program of a session a carry takes may end before
+    /// the node lists it where it went, and a hold that ended then
+    /// closed its window on a session that ran on. Where one does it
+    /// says so ([`carried_line`]) and watches the node as a join
+    /// that waits for a window does, its window open: once the
+    /// session is listed on another machine it follows it there
+    /// ([`Self::follows`]), ending as a parked program does; a
+    /// session the node says ended, or a move it can't follow, ends
+    /// it with `code`. The node is asked again each time the session
+    /// has been given as long to return as one waited for is, and
+    /// once it says no carry takes it the session is taken to have
+    /// ended, which is said. The last window going hands the join
+    /// back to its holder, where it waits and watches as it would
+    /// have; its own terminal's hang-up ends it with [`HUNG_UP`].
+    async fn outwaits_a_carry(&mut self, code: i32) -> i32 {
+        let Some(mut windows) = self.windows.take() else {
+            return code;
+        };
+        let (node, on, target) = (self.node.clone(), self.on.clone(), self.target.clone());
+        let kept = windows.kept(&on, &target);
+        let mut seat = windows.seat.take().or(kept);
+        let mut taken = None;
+        if let Some(saw) = &seat
+            && matches!(carried(&node, &saw.id, &on).await, Carried::Taken)
+        {
+            taken = Some(saw.clone());
+        }
+        let ended = if let Some(saw) = taken {
+            self.reset();
+            self.say(&carried_line(&saw.name, &on));
+            let again = self.watches_again + spread(self.watches_again);
+            let waits = (again, self.returns_within);
+            let mut asks_at = tokio::time::Instant::now() + self.returns_within;
+            loop {
+                let left = tokio::select! {
+                    biased;
+                    left = leaves(&node, &on, &target, &mut seat, waits) => Some(left),
+                    () = windows.turns(false) => {
+                        break if self.hands_back() { hold::holder::PARKED } else { code };
+                    }
+                    () = terminal_hung_up() => break HUNG_UP,
+                    () = tokio::time::sleep_until(asks_at) => None,
+                };
+                match left {
+                    Some(Leaves::Left(said)) => {
+                        self.say(&said);
+                        break code;
+                    }
+                    Some(Leaves::Moved(moved, by)) => {
+                        if self.follows(&moved, by) {
+                            break hold::holder::PARKED;
+                        }
+                        if moved.words.is_some() {
+                            break code;
+                        }
+                    }
+                    None => {
+                        if matches!(carried(&node, &saw.id, &on).await, Carried::Nowhere) {
+                            self.say(&listed_no_more(&saw.name, &on));
+                            break code;
+                        }
+                        asks_at = tokio::time::Instant::now() + self.returns_within;
+                    }
+                }
+            }
+        } else {
+            code
+        };
+        windows.seat = seat;
+        self.windows = Some(windows);
+        ended
     }
 
     /// Whether this join, its last window gone, is handed back to its
@@ -2041,8 +2249,9 @@ impl Joining for Over {
         }
         // Once the hang-up is told no words are run: nobody reads
         // the terminal, and an SSH started there stands as long as
-        // the far machine lets it. A first try asks before any
-        // hang-up can be told, and is ended by the wait below.
+        // the far machine lets it. A try that waited for no window
+        // first asks before any hang-up can be told, and is ended
+        // by the wait below.
         if terminal_has_hung_up() {
             return Ok(HUNG_UP);
         }
@@ -2069,13 +2278,9 @@ impl Joining for Over {
                 () = terminal_hung_up() => Stopped::HungUp,
             },
             Some(mut windows) => {
-                let stopped = tokio::select! {
-                    ended = joined.wait() => Stopped::Ended(ended?),
-                    () = windows.turns(false) => Stopped::Closed,
-                    () = terminal_hung_up() => Stopped::HungUp,
-                };
+                let stopped = self.runs_watched(&mut joined, &mut windows).await;
                 self.windows = Some(windows);
-                stopped
+                stopped?
             }
         };
         let ended = match stopped {
@@ -2092,12 +2297,17 @@ impl Joining for Over {
             // started is ended here: it would stand with the far
             // seat joined for as long as the far machine let it.
             Stopped::HungUp => return Ok(hangs_up(&mut joined).await),
+            Stopped::Followed => return Ok(hold::holder::PARKED),
         };
         // A signal that ended it is said as a shell says one.
-        Ok(ended
+        let code = ended
             .code()
             .or_else(|| ended.signal().map(|signal| 128 + signal))
-            .unwrap_or(1))
+            .unwrap_or(1);
+        if code == DROPPED || code == i32::from(INTERRUPTED) {
+            return Ok(code);
+        }
+        Ok(self.outwaits_a_carry(code).await)
     }
 
     async fn still(&mut self) -> Still {
