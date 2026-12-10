@@ -10,8 +10,11 @@
 // session goes by (cellNamed); when a Go says its session moved on
 // (movedOn); when a served look is settled once it opened; and a look a
 // session raised as its want, as a cloud room's does, read back as a look
-// (LookWants.js). How For You weighs a look is for-you.qml's.
+// (LookWants.js), with the drawer's words for a room's file held to those
+// shipped, For You's own copied beside this file as on.json and read by
+// tests/lib/Beside.js. How For You weighs a look is for-you.qml's.
 import QtQuick
+import "Beside.js" as Beside
 import "ForYou.js" as ForYou
 import "LookWants.js" as LookWants
 import "Looks.js" as Looks
@@ -666,6 +669,46 @@ QtObject {
                 "quickshell-look-want-..-..-etc-x-y-approval---id-.md",
                 "quickshell-look-a-b--c.txt", "quickshell-look-.txt", "quickshell-look-.txt",
                 140]);
+        // Its drawer says a copy opens, and its Open writes one, by one test: a look's file,
+        // which any session writes, naming a text had the drawer say a copy where Open
+        // opened what the file points at (#9420's round).
+        const filesOwn = { kind: "file", target: "/home/joel/hull.md", text: words, cut: true };
+        expect("a copy opens only for a file whose want carries its words, never a look's file"
+            + " naming a text, a look of another kind, or one of no words",
+            [copy, texts, filesOwn, Object.assign({}, copy, { kind: "page" }),
+                Object.assign({}, copy, { text: undefined }), seen, null]
+                .map(one => LookWants.opensCopy(one)),
+            [true, true, false, false, false, false, false]);
+        expect("and its drawer says a copy of it, or only its start where its room cut it",
+            [copy, sent({ cut: true }), texts, filesOwn, seen]
+                .map(one => LookWants.opensSaid(one)),
+            ["opensCopy", "opensStart", "opensCopy", "", ""]);
+        const shippedOn = Beside.json(Qt.resolvedUrl("on.json")).things
+            .find(one => one.id === "on:waiting").said;
+        expect("each in words For You ships, the copy's claiming no day it's gone by, and one"
+            + " that couldn't be written said as that",
+            [shippedOn.opensCopy, shippedOn.opensStart, shippedOn.copyUnwritten],
+            ["a copy of its file, written here",
+                "the start of its file, cut short where it was sent",
+                "its file's copy couldn't be written here, so nothing opened"]);
+        // A carried look points at nothing, so its words tell it from another raised under
+        // its id: a choice on a row held still went for words he never opened.
+        const revised = raised("2026-11-08T13:15:00.000Z");
+        revised.presence.wants.ask = { look: Object.assign({}, file,
+            { text: words.replace("Two", "Six") }), choices: posting.presence.wants.ask.choices };
+        const keptTexts = { [texts.id]: { sent: 1, taken: true, says: LookWants.saysOf(texts) } };
+        expect("a file's words tell it from another under its id, as long or with two letters"
+            + " changed about, and no other look says more than it did",
+            [LookWants.look(revised).id === texts.id,
+                LookWants.saysOf(LookWants.look(revised)) === LookWants.saysOf(texts),
+                sent({ text: "ab" }).reads === sent({ text: "ba" }).reads,
+                sent({ text: "ab" }).reads, JSON.parse(LookWants.saysOf(texts)).length,
+                JSON.parse(LookWants.saysOf(seen)).length],
+            [true, false, false, "2:9832", 7, 6]);
+        expect("so an answer kept for the one is let go once the other is heard, and stands"
+            + " while the same words are",
+            [otherNow([revised], keptTexts, {}), otherNow([posting], keptTexts, {})],
+            [[texts.id], []]);
         // One that asks nothing back is a thing to read wherever it points: what nothing here
         // opens leads to its session, where it can be read, and opening it answers it as seen.
         const showing = (look, ask) => {

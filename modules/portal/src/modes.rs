@@ -276,6 +276,9 @@ pub enum Seek {
     /// many matches as the count before the key said, and kept as
     /// the pattern.
     Word { back: bool, times: u32 },
+    /// The same word is sought wherever it is, inside a longer word
+    /// too, as Vim's `g*` and `g#` seek it.
+    Part { back: bool, times: u32 },
     /// What's selected is sought as the word is, wherever it is, and
     /// kept as the pattern.
     Picked { back: bool, times: u32 },
@@ -1146,6 +1149,8 @@ impl Modes {
             _ if between.is_some() => between.unwrap_or_default(),
             // Vim's own key for a page's outline.
             (Some('g'), KeyCode::Char('O')) if plain => self.floated(Does::Outline),
+            // And its two for the cursor's word inside longer ones.
+            (Some('g'), KeyCode::Char(way @ ('*' | '#'))) if plain => within(way == '#', count),
             // Vim's own keys from heading to heading of a page, which
             // here go from part to part of the cell's screen.
             (Some(way @ (']' | '[')), KeyCode::Char(again)) if plain && again == way => {
@@ -1327,10 +1332,11 @@ impl Modes {
     /// where one is typed, and the keys that begin typing there go
     /// back to the prompt. Every row answers what was typed, so `n`
     /// and `N` go to the next and the one before, round the ends.
-    /// `dd`, and `d` over rows selected, have the window ask whether
-    /// to close the cells among them. Escape closes nothing here
-    /// either: `:q` and `Z Z` close the finder, as they close a
-    /// window of his editor's.
+    /// `yy` and `Y` copy the chosen row, or a count of them, and
+    /// `y` or `Y` the rows selected. `dd`, and `d` over them, have
+    /// the window ask whether to close the cells among them. Escape
+    /// closes nothing here either: `:q` and `Z Z` close the finder,
+    /// as they close a window of his editor's.
     fn listed(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         self.note = None;
         let count = self.count.take();
@@ -1386,9 +1392,12 @@ impl Modes {
                 return vec![];
             }
             // Over rows selected `y` copies them at once, as it
-            // copies a selection of his editor's, and Ctrl+C does as
-            // it does over a selection anywhere.
-            (_, KeyCode::Char('y')) if plain && self.rows => return self.copies(now, None),
+            // copies a selection of his editor's, `Y` the same, a
+            // row being whole already, and Ctrl+C does as it does
+            // over a selection anywhere. With none selected `Y` is
+            // `y y`: a row has no letters for it to stop short of.
+            (_, KeyCode::Char('y' | 'Y')) if plain && self.rows => return self.copies(now, None),
+            (_, KeyCode::Char('Y')) if plain => return self.copies(now, count),
             (_, KeyCode::Char('c')) if control && self.rows => return self.copies(now, None),
             (_, KeyCode::Char('d')) if plain && self.rows => return self.ends(None),
             // As many changes taken back as were counted, one where
@@ -1521,6 +1530,13 @@ fn moves(letter: char, count: Option<u32>) -> Does {
         ('%', Some(percent)) => Does::Scroll(Move::Percent(percent)),
         _ => Does::Go(Motion::of(letter), count.unwrap_or(1)),
     }
+}
+
+/// What `*` or `#` does after `g`: the word under the cursor is
+/// sought wherever it is, on or back, as many matches as counted.
+fn within(back: bool, count: Option<u32>) -> Vec<Does> {
+    let times = count.unwrap_or(1);
+    vec![Does::Seek(Seek::Part { back, times })]
 }
 
 /// What a key that puts a line at a row of the view does: the line
@@ -3643,6 +3659,42 @@ mod tests {
         // The count was spent with its key: the next has none.
         assert_eq!(sought(&mut modes, &[letter('*')]), word(false, 1));
         assert_eq!(modes.mode, Mode::Normal);
+    }
+
+    #[test]
+    fn g_before_star_or_hash_seeks_the_word_inside_longer_ones_too() {
+        let mut modes = normal();
+        let part = |back, times| [Seek::Part { back, times }];
+        assert_eq!(
+            sought(&mut modes, &[letter('g'), letter('*')]),
+            part(false, 1)
+        );
+        assert_eq!(
+            sought(&mut modes, &[letter('g'), letter('#')]),
+            part(true, 1)
+        );
+        // A count before g waits with it and is that many matches.
+        let counted = [letter('3'), letter('g'), letter('#')];
+        assert_eq!(sought(&mut modes, &counted), part(true, 3));
+        // The pair and its count are spent: the key alone is its own.
+        let word = [Seek::Word {
+            back: false,
+            times: 1,
+        }];
+        assert_eq!(sought(&mut modes, &[letter('*')]), word);
+        // Held with Control it's no second key of g's.
+        let held = key(KeyCode::Char('*'), CONTROL);
+        assert_eq!(pressed(&mut modes, &[letter('g'), held]), []);
+        assert!(noted(&modes)[0].ends_with("not here"), "{:?}", modes.note);
+        assert_eq!(modes.mode, Mode::Normal);
+        // While selecting the pair is Normal's, and the selection
+        // stays for its end to follow the match.
+        pressed(&mut modes, &[letter('v')]);
+        assert_eq!(
+            sought(&mut modes, &[letter('g'), letter('*')]),
+            part(false, 1)
+        );
+        assert!(modes.selects().is_some(), "g * ended the selection");
     }
 
     #[test]

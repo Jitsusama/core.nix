@@ -1140,6 +1140,7 @@ impl Joined {
             Seek::Keeps { said, back } => Some(seeking.keeps(&mut screen, said, *back)),
             Seek::Again { turned, times } => Some(seeking.again(&mut screen, *turned, *times)),
             Seek::Word { back, times } => Some(seeking.word(&mut screen, *back, *times)),
+            Seek::Part { back, times } => Some(seeking.part(&mut screen, *back, *times)),
             Seek::Picked { back, times } => {
                 // A closed fold an end of it is in is held whole, as
                 // what's copied holds it.
@@ -4090,6 +4091,34 @@ mod tests {
         // `#` seeks it back, and `n` after it goes back again.
         assert_eq!(joined.seek(&word(true, 1)), Some(Found::At(None)));
         assert_eq!(stood(&joined).0, (6, 1));
+        let again = Seek::Again {
+            turned: false,
+            times: 1,
+        };
+        assert_eq!(joined.seek(&again), Some(Found::At(None)));
+        assert_eq!(stood(&joined).0, (0, 0));
+    }
+
+    #[test]
+    fn g_star_seeks_the_word_under_the_cursor_inside_longer_ones_and_g_hash_back() {
+        let script = "printf 'one two\\ntones one\\n\\none end'; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        let part = |back: bool, times: u32| Seek::Part { back, times };
+        // The cell's own cursor is past the last word of its line.
+        assert_eq!(joined.seek(&part(false, 1)), Some(Found::Wordless));
+        // From the word's start, and the one in `tones` is a match.
+        joined.go(Motion::WordBack, 2);
+        let round = Some(Found::At(Some(End::Bottom)));
+        assert_eq!(joined.seek(&part(false, 1)), round);
+        assert_eq!(stood(&joined).0, (0, 0));
+        assert_eq!(joined.found(), Some(Place { nth: 1, of: 4 }));
+        // A count goes that many on, past the one in `tones`.
+        assert_eq!(joined.seek(&part(false, 2)), Some(Found::At(None)));
+        assert_eq!(stood(&joined).0, (6, 1));
+        // `g#` seeks it back, and `n` after it goes back again.
+        assert_eq!(joined.seek(&part(true, 1)), Some(Found::At(None)));
+        assert_eq!(stood(&joined).0, (1, 1));
         let again = Seek::Again {
             turned: false,
             times: 1,
