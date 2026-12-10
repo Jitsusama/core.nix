@@ -626,7 +626,20 @@ pub fn carry(
         "carrying each session's work".to_owned(),
     );
     said.or_failed(Step::Push, bring_cells(hands, &sessions))?;
-    let (ordered, carried_on) = said.or_failed(Step::Push, tell(hands, to, asked, &sessions))?;
+    let Telling {
+        ordered,
+        carried_on,
+        untold,
+    } = said.or_failed(Step::Push, tell(hands, to, asked, &sessions))?;
+    if let Some((told, why)) = untold {
+        return Err(told_in_part(
+            hands,
+            (quest, here, to),
+            (&sessions[..told], &carried_on),
+            ordered.as_ref(),
+            (&mut said, &why),
+        ));
+    }
     // The person's carry too, where a room's node carries its seat's
     // on: the start is then the node's to ask, and where nothing
     // starts there the node runs the seat again where it was.
@@ -703,6 +716,160 @@ fn handed_on<F: FnMut(&Value)>(
         said,
     )?;
     Ok(said.carried("carried", to, arrived, skipped))
+}
+
+/// The rest of a carry whose node refused to tell a session once it
+/// had told those before it, `told`, the refusal being `untold`,
+/// which names the one not told. Those told carry their work and end
+/// whatever follows, so they are carried on without it: by this
+/// machine's node where it said it carries them on (`carried_on`),
+/// and from here otherwise, their own work alone, since the quest's
+/// own trees stay with the sessions that stay. The carry fails all
+/// the same, as not every session found went, its last line naming
+/// the one not told, why, and what became of each told.
+///
+/// What refused the one may refuse the starts of those told too, as
+/// the person's stop of agents' starts does, so for those carried
+/// on from here this machine's node is asked again whether they
+/// would start on `to` before any of their work is moved
+/// ([`Hands::takes`]). Where they wouldn't, or the node can't say,
+/// nothing of theirs is shared or started, and the last line says
+/// they end with their work in the handover, started nowhere. Of
+/// those the node carries on nothing is asked here: they go on by
+/// the node whatever it answers.
+///
+/// The step it fails at says whether a session may run on `to`,
+/// since whoever asked the carry reads a failure at the find, the
+/// push or the share as nothing started there
+/// ([`through::landed_nowhere`]). So it fails at the push only where
+/// none told may start there; where the node carries some on, or
+/// those carried on from here arrived, it fails at the answer; and
+/// where a step of theirs fails, at that step, in that step's words,
+/// a line before their push having said which wasn't told, but at
+/// the answer where it failed before the start and the node
+/// carries others on. Until 10 December 2026 it ended at the
+/// refusal, naming the one not told alone, and those told ended
+/// with their work in the handover, started nowhere: a stop of
+/// agents' starts the person made between two orders of one command
+/// did it.
+fn told_in_part<F: FnMut(&Value)>(
+    hands: &mut impl Hands,
+    (quest, here, to): (&str, &str, &str),
+    (told, carried_on): (&[Session], &BTreeSet<String>),
+    ordered: Option<&Ordered>,
+    (said, untold): (&mut Saying<'_, F>, &str),
+) -> Failed {
+    let (theirs, ours): (Vec<Session>, Vec<Session>) = told
+        .iter()
+        .cloned()
+        .partition(|one| carried_on.contains(&one.address));
+    let names = |sessions: &[Session]| {
+        let names: Vec<&str> = sessions.iter().map(|one| one.address.as_str()).collect();
+        names.join(", ")
+    };
+    let mut became = Vec::new();
+    // Whether any told may start on `to`.
+    let mut may_land = !theirs.is_empty();
+    if may_land {
+        became.push(format!(
+            "{}, told before it, this machine's node carries on to {to} without it",
+            names(&theirs)
+        ));
+    }
+    let taken =
+        (!ours.is_empty()).then(|| takes_still(hands, (quest, here, to), &ours, ordered.is_some()));
+    match taken {
+        None => {}
+        Some(Err(Untaken::Refused(why))) => became.push(format!(
+            "{}, told before it, carry their work into the handover and end, started \
+             nowhere, since they can't start on {to} now: {why}",
+            names(&ours)
+        )),
+        Some(Err(Untaken::Unasked(why))) => became.push(format!(
+            "{}, told before it, carry their work into the handover and end, started \
+             nowhere, since this machine's node couldn't say whether {to} would start \
+             them: {why}",
+            names(&ours)
+        )),
+        Some(Ok(())) => {
+            // What the node carries on is said here too, since this
+            // may be the last line that names it.
+            let by_node = (became.first())
+                .map(|one| format!("{one}; "))
+                .unwrap_or_default();
+            said.line(
+                Step::Push,
+                Stood::Doing,
+                format!(
+                    "{untold}; {by_node}{}, told before it, carry their work and end, so \
+                     this carries them on to {to} without it",
+                    names(&ours)
+                ),
+            );
+            let went = rest(
+                hands,
+                (quest, here, to),
+                (&ours, false, true),
+                ordered,
+                said,
+            );
+            match went {
+                Ok(_) => {
+                    may_land = true;
+                    became.push(format!(
+                        "{}, told before it, went on to {to} without it",
+                        names(&ours)
+                    ));
+                }
+                Err(failed) if may_land && started_none(failed.step) => became.push(format!(
+                    "{}, told before it, weren't carried on, as the line before this says",
+                    names(&ours)
+                )),
+                Err(failed) => return failed,
+            }
+        }
+    }
+    let step = if may_land { Step::Answer } else { Step::Push };
+    said.line(
+        step,
+        Stood::Failed,
+        format!("{untold}; {}", became.join("; ")),
+    );
+    Failed { step }
+}
+
+/// Whether the arrivals of `told`, their own work alone, would
+/// still start on `to`, as this machine's node judges it and as
+/// [`find`] asked of every session before any was told: asked
+/// again once the node refused to tell one after them, since what
+/// refused it may refuse their starts too.
+fn takes_still(
+    hands: &mut impl Hands,
+    (quest, here, to): (&str, &str, &str),
+    told: &[Session],
+    ordered: bool,
+) -> Result<(), Untaken> {
+    let starts = told
+        .iter()
+        .filter_map(session_id)
+        .map(|session| Done {
+            session: session.to_owned(),
+            started_before: None,
+        })
+        .map(|one| arriving(quest, here, to, &one, None))
+        .collect();
+    hands.takes(&Taking {
+        starts,
+        ordered,
+        proven: false,
+    })
+}
+
+/// Whether a carry that failed at `step` started nothing on the
+/// machine carried to, as whoever asked it reads the step
+/// ([`through::landed_nowhere`]).
+fn started_none(step: Step) -> bool {
+    matches!(step, Step::Find | Step::Push | Step::Share)
 }
 
 /// What a carry says where it hands the rest of a carry to this machine's
@@ -2097,12 +2264,16 @@ fn find(
 /// this command may then end before they have, as a timeout ends it,
 /// without leaving the quest carried into the handover and started
 /// nowhere. A node too old to read `with` carries none of them on.
+/// Where the node refuses to tell the first, nothing was told and
+/// that is the error; where it refuses one after, no more are told
+/// and the answer says how many were and the refusal
+/// ([`Telling::untold`]), since those told leave whatever follows.
 fn tell(
     hands: &mut impl Hands,
     to: &str,
     asked: Asked,
     sessions: &[Session],
-) -> Result<(Option<Ordered>, BTreeSet<String>), String> {
+) -> Result<Telling, String> {
     let steer = match asked {
         Asked::Person => json!({"act": "carry", "to": to, "from": "person"}),
         Asked::Ordered(why) => json!({"act": ordered::ACT, "to": to, "why": why}),
@@ -2112,6 +2283,7 @@ fn tell(
     let together = matches!(asked, Asked::Ordered(_)) && sessions.len() > 1;
     let mut by: Option<String> = None;
     let mut carried_on = BTreeSet::new();
+    let mut untold = None;
     for (told_before, session) in sessions.iter().enumerate() {
         let mut steer = steer.clone();
         if together && told_before == sessions.len() - 1 {
@@ -2121,9 +2293,17 @@ fn tell(
                 .collect();
             steer["with"] = json!(with);
         }
-        let told = hands
-            .steer(&session.address, steer)
-            .map_err(|why| format!("{} wasn't told: {why}", session.address))?;
+        let told = match hands.steer(&session.address, steer) {
+            Ok(told) => told,
+            Err(why) => {
+                let why = format!("{} wasn't told: {why}", session.address);
+                if told_before == 0 {
+                    return Err(why);
+                }
+                untold = Some((told_before, why));
+                break;
+            }
+        };
         if told.carries_on {
             carried_on.insert(session.address.clone());
         }
@@ -2152,7 +2332,22 @@ fn tell(
         by,
         why: why.to_owned(),
     });
-    Ok((ordered, carried_on))
+    Ok(Telling {
+        ordered,
+        carried_on,
+        untold,
+    })
+}
+
+/// What [`tell`] told.
+struct Telling {
+    /// Who ordered the carry, as the node proved, and why.
+    ordered: Option<Ordered>,
+    /// The sessions told that the node carries on, by address.
+    carried_on: BTreeSet<String>,
+    /// Where the node refused to tell a session after the first: how
+    /// many it told before that one, and the refusal, naming it.
+    untold: Option<(usize, String)>,
 }
 
 /// Waits until each of `sessions`, told, has carried its work, then,
