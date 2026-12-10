@@ -3734,7 +3734,9 @@ Three seams shape a link:
   else. That link
   admits only NAME, since the key proved it, and refuses an end saying
   it is another; anything else asked is refused, said to the asker, and
-  kept as a JSON line in `refused-keys.jsonl` in mycelium's folder.
+  kept as a JSON line in `refused-keys.jsonl` in mycelium's folder:
+  what was asked to its first 512 characters, beside its whole
+  length as `asked_chars`, and why to its first 2048.
   One of a node's own `--ssh` destinations may be named as the machine
   that keeps copies of the quests this node shares, with the name that
   machine says in its hello and the one file the key it answers SSH
@@ -3887,8 +3889,8 @@ Three seams shape a link:
   session is carried to it where no record stands, there being
   no machine of its name to judge, and what this machine says of
   itself names it in no `stands`. The node holds the name from
-  its start line for as long as it runs, and nothing of it is
-  kept on disk for a link to read. A
+  its start line for as long as it runs, and no file tells a
+  link of it. A
   link by any other way, dialled or come in, whose far end says
   that name, whatever the case of its letters, is refused,
   having been said this node's hello and no more, and nothing
@@ -3906,9 +3908,14 @@ Three seams shape a link:
   keeps its folders, before it says hello; its refusal is said
   to the far end and, as it is refused, kept as a JSON line in
   `refused-keys.jsonl` in mycelium's folder: the name said as
-  `said`, and as `from` the machine the key that let the link
-  in proved, none where no key did; no more than one line in
-  an hour for a name and a key. Beside a node of
+  `said`, and of the key that let the link in the machine its
+  line names as `from` and how the line came by that name as
+  `pinned` (`hand`, `way` for a way passed on, or `copies`),
+  none of either where no key did. No more than one line is
+  kept in an hour for a name and a key so pinned, while the
+  earlier line lies in the file's last 64 kilobytes and is not
+  dated ahead of now; two links that refuse at one moment may
+  each keep one. Beside a node of
   a build before this one, which says no name there, such a
   link goes by none, so the word is given only where the node
   is of this build or later. A link that came in under that
