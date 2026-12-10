@@ -13,6 +13,9 @@
 // (LookWants.js), with the drawer's words for a room's file held to those
 // shipped, For You's own copied beside this file as on.json and read by
 // tests/lib/Beside.js. How For You weighs a look is for-you.qml's.
+// Long because a want's look is read from the records the cell cases
+// build, in the one run of the files its check copies; a want's cases are
+// the first to go to a file of their own if it grows past this.
 import QtQuick
 import "Beside.js" as Beside
 import "ForYou.js" as ForYou
@@ -619,7 +622,8 @@ QtObject {
             one.presence.wants.ask = { look: look };
             return LookWants.look(one);
         };
-        expect("never a path, a page off the web, another scheme, or a room's file or terminal",
+        expect("offering nothing, never a path, a page off the web, another scheme, or a room's"
+            + " file or terminal",
             [LookWants.look(asking("approval", "Look: Hull", "Open: /home/room/hull.md")),
                 LookWants.look(asking("approval", "Look: Hull", "Open: http://e.com")),
                 LookWants.look(asking("approval", "Look: Hull", "Open: steam://run/1")),
@@ -751,10 +755,54 @@ QtObject {
             [shown({ kind: "page", title: "Hull", target: "http://e.com" }).kind,
                 LookWants.look(worded).title, LookWants.look(worded).kind],
             ["terminal", "Probe 7 Look", "terminal"]);
-        expect("never one taking his words, one with a choice of its own, or one untitled",
-            [shown(hull, { allowOther: true }), shown(hull, { choices: [{ value: "Post It" }] }),
+        expect("never one taking his words beside no choice of its own, or one untitled",
+            [shown(hull, { allowOther: true }),
                 shown({ kind: "file", title: " ", target: "/h" })],
-            [null, null, null]);
+            [null, null]);
+        // A room's ask is a look of its own window with choices: said as what its session
+        // asks, its row read the session's name and "needs your yes" (XL4N3E, 2026-12-10).
+        const offered = [{ value: "keep", label: "Keep It", description: "It stays." },
+            { value: "drop", label: "Drop It" }];
+        const itsOwn = { kind: "terminal", title: "Test Row", target: "01a2-its-session" };
+        const roomAsk = showing(itsOwn, { choices: offered });
+        roomAsk.presence.wants.asked = "It ran.\nIt needs a yes.\nOpen: 01a2-its-session";
+        // Known by the look it carries, whatever its words, and by nothing less.
+        roomAsk.presence.wants.said = "Pick one";
+        const led = LookWants.look(roomAsk) ?? { offers: [] };
+        expect("a room's look of its own window with choices leads to its session, saying its"
+            + " title, what happened, why, and each choice with what follows it",
+            [led.title, led.kind, led.target, led.cell, led.asks, led.happened, led.matters,
+                led.offers.map(one => `${one.label}: ${one.follows}`),
+                led.want === undefined ? "none" : LookWants.openAnswers(led)],
+            ["Test Row", "terminal", "F8BA0979", "F8BA0979", true, "It ran.", "It needs a yes.",
+                ["Keep It: It stays.", "Drop It: "], null]);
+        expect("so it waits among his looks, its session listed no second time as one asking",
+            [LookWants.looks([roomAsk]).waiting.map(one => one.title),
+                LookWants.asking([roomAsk]).length], [["Test Row"], 0]);
+        const pathed = raised("2026-11-08T13:20:00.000Z");
+        pathed.presence.wants.asked = worded.presence.wants.asked;
+        pathed.presence.wants.ask = { choices: offered };
+        const gated = asking("approval", "May I push?", "Push main?");
+        gated.presence.wants.ask = { choices: offered };
+        const lookless = asking("approval", "Look: at the plan", "Push main?");
+        lookless.presence.wants.ask = { look: { title: "Plan" }, choices: offered };
+        expect("as does a room's path with choices, a file of more words than are sent, and one"
+            + " offering that it was seen beside a choice, before it or after; never one"
+            + " worded as a look that carries none, a gate's approval with choices, one"
+            + " carrying a look of no kind or of no title, one that also takes his words, one"
+            + " whose choices say no value, nor one whose title is blank",
+            [shown(hull, { choices: offered }),
+                shown(Object.assign({}, file, { text: "x".repeat(32001) }), { choices: offered }),
+                shown(itsOwn, { choices: [just, offered[0]] }),
+                shown(itsOwn, { choices: [offered[0], just] }),
+                LookWants.look(pathed), LookWants.look(gated), LookWants.look(lookless),
+                shown({ kind: "terminal" }, { choices: offered }),
+                shown(itsOwn, { choices: offered, allowOther: true }),
+                shown(itsOwn, { choices: [{ label: "Keep It" }] }),
+                shown({ kind: "terminal", title: " " }, { choices: offered })]
+                .map(one => one?.kind ?? null),
+            ["terminal", "terminal", "terminal", "terminal", null, null, null, null, null, null,
+                null]);
         expect("so its session is none that asks, and it is listed to read",
             [LookWants.asking([showing(hull)]).length,
                 LookWants.looks([showing(hull)]).reading.map(one => one.kind)],

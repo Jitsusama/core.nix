@@ -727,12 +727,12 @@ fn sized(path: &Path, stamp: f64, world: &World) -> u64 {
 }
 
 /// What an entry holds: a directory's allocated size beneath it, a file's
-/// own, nothing when it can't be read, less what's in `counted`.
+/// own, nothing when unread or told to stop, less what's in `counted`.
 fn measured(path: &Path, counted: &mut Counted, stop: &dyn Fn() -> bool) -> u64 {
     match fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_dir() => Dir::open(path)
-            .and_then(|dir| dir.size_until(counted, stop))
-            .unwrap_or(0),
+        Ok(meta) if meta.is_dir() => {
+            Dir::open(path).map_or(0, |dir| dir.size_until(counted, stop).unwrap_or(0))
+        }
         Ok(meta) => meta.blocks() * 512,
         Err(_) => 0,
     }

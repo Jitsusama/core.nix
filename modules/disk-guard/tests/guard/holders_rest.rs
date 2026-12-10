@@ -33,6 +33,7 @@ pub(super) fn plain(
         now: 0.0,
         stamp: &|path, dir| stamp(path, dir).ok_or(Unkept::Unstamped),
         stop,
+        size: &holders::size,
         read: &|| None,
         cleared: &Clears::new(),
         rest: true,
@@ -51,6 +52,7 @@ pub(super) fn plain_kept(
         now: 0.0,
         stamp: &|path, dir| stamp(path, dir).ok_or(Unkept::Unstamped),
         stop: &|| false,
+        size: &holders::size,
         read: &|| None,
         cleared: &Clears::new(),
         rest: true,
@@ -122,7 +124,14 @@ impl<'a> Disk<'a> {
 
     /// A measure at `now` nothing stops.
     pub(super) fn measure(&self, config: &Config, kept: &mut Sized, now: f64) -> Measured {
-        self.measure_until(config, kept, now, &|| false)
+        self.measure_of(places(config), kept, now)
+    }
+
+    /// A measure of `places` at `now` nothing stops: for a case whose
+    /// place is no longer a folder, which a config's roots wouldn't
+    /// name.
+    pub(super) fn measure_of(&self, places: Vec<Place>, kept: &mut Sized, now: f64) -> Measured {
+        self.measure_until(places, kept, now, &|| false)
             .expect("a measure nothing stopped was cut short")
     }
 
@@ -131,7 +140,7 @@ impl<'a> Disk<'a> {
     /// the walk reads.
     fn measure_until(
         &self,
-        config: &Config,
+        places: Vec<Place>,
         kept: &mut Sized,
         now: f64,
         stop: &dyn Fn() -> bool,
@@ -161,11 +170,12 @@ impl<'a> Disk<'a> {
             now,
             stamp: &stamping,
             stop,
+            size: &holders::size,
             read: &reading,
             cleared: &self.cleared,
             rest: self.rest,
         };
-        holders::measure(places(config), kept, &asking)
+        holders::measure(places, kept, &asking)
     }
 }
 
@@ -364,7 +374,7 @@ fn a_measure_cut_short_keeps_what_the_walks_before_the_stop_cost() {
     let mut kept = Sized::default();
     // The hold begins as the third place is come to, the cache and the
     // checkout sized before it.
-    let stopped = disk.measure_until(&config, &mut kept, THEN, &|| disk.asked.get() > 2);
+    let stopped = disk.measure_until(places(&config), &mut kept, THEN, &|| disk.asked.get() > 2);
     assert!(stopped.is_none(), "a measure told to stop ended whole");
     let walked: Vec<_> = kept.walks.keys().cloned().collect();
     assert_eq!(
@@ -404,6 +414,7 @@ fn what_a_walk_cost_outlives_a_boot_and_a_guard_started_again_says_when_each_siz
             now,
             stamp: &stamping,
             stop: &|| false,
+            size: &holders::size,
             read: &reading,
             cleared: &disk.cleared,
             rest: true,
@@ -415,7 +426,7 @@ fn what_a_walk_cost_outlives_a_boot_and_a_guard_started_again_says_when_each_siz
     let second = measure("second", THEN + HOUR);
     let rested = BTreeMap::from([(tree, THEN)]);
     assert_eq!(second.rested, rested, "a rest was let go with the boot");
-    disk_guard::ledger::record(&state, THEN + HOUR, &second.sized, &second.rested).unwrap();
+    second.record(&state, THEN + HOUR).unwrap();
     let (at, sized, noted) = disk_guard::ledger::last(&state, places(&config))
         .expect("a guard started again found no measure");
     assert_eq!(
@@ -488,6 +499,7 @@ fn the_journal_says_how_many_places_a_measure_rested_and_each_costly_walk() {
         read: Some(7 << 30),
         spared: Some(821),
         rested: Some(14),
+        short: Some(2),
         cut_short: false,
     };
     let sized = Line::Sized {
@@ -514,7 +526,7 @@ fn the_journal_says_how_many_places_a_measure_rested_and_each_costly_walk() {
         [
             serde_json::json!({
                 "event": "walk", "at": THEN, "step": "holders", "seconds": 195.0,
-                "read": 7u64 << 30, "spared": 821, "rested": 14,
+                "read": 7u64 << 30, "spared": 821, "rested": 14, "short": 2,
             }),
             serde_json::json!({
                 "event": "sized", "at": THEN, "path": "/home/u/world/git",

@@ -16217,15 +16217,23 @@ Scope {
         const spans = feltSpans.concat(Hearing.listen(false));
         const ranInto = stalled > 0
             ? Pacing.stallSpent(spans, stallAt, stallAt + feltTicks.stall) : "";
+        // The turns of the loop that held the thread in a stall, which its
+        // ticks alone can't tell from one hold (Thread.turned).
+        const turns = KeyTimes.heldTurns(feltFrom, now);
+        const turned = (from, to) => Thread.turned(turns, from, to,
+            (began, ended) => Pacing.stallSpent(spans, began, ended));
         // What ran in the stall it was usable only after, worked out only
         // where the line says that stall apart from its head's (Felt.said).
         const held = Felt.heldApart(feltWatch, feltFrom);
-        const heldBy = held === null ? ""
+        const heldRan = held === null ? ""
             : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);
+        const heldBy = heldRan === "" ? ""
+            : heldRan + turned(held.stallAt, held.stallAt + held.stall);
         const tail = Collector.collectorSaid(feltTicks.stallCollected,
             Heap.collected() - feltCollectedFrom)
             + Collector.standingSaid(feltTicks.stallCollected, feltTicks.asked)
-            + Thread.said(feltTicks.stall, feltTicks.stallThread, "the stall");
+            + Thread.said(feltTicks.stall, feltTicks.stallThread, "the stall")
+            + (stalled > 0 ? turned(stallAt, stallAt + feltTicks.stall) : "");
         feltSpans = [];
         console.info("launcher: " + Felt.said(feltWatch, { from: feltFrom, chord: feltFromChord,
             now, up: cardUp, again: again === true, ranInto, heldBy, tail }));

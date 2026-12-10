@@ -5,7 +5,8 @@ what it is asked (`node.rs`, `reach.rs`, `far.rs`), the cells it names and
 what is found across them (`cells.rs`, `quests.rs`, `lines.rs`, `wrote.rs`,
 `talks.rs`, `receptors.rs`), the cells he opened, as his editor's buffers
 (`buffers.rs`), the cell joined and its screen (`cell.rs`,
-`pty.rs`, `watched.rs`, `view.rs`), what Vim's keys do on that screen
+`pty.rs`, `watched.rs`, `view.rs`), its session's record as a page
+(`record.rs`), what Vim's keys do on that screen
 (`words.rs`, `seek.rs`, `select.rs`, `folds.rs`, `outline.rs`), where a key
 goes (`modes.rs`, `keys.rs`, `chords.rs`, `language.rs`, `mouse.rs`), and
 what is drawn (`frame.rs`, `line.rs`, `finder.rs`, `verbs.rs`, `help.rs`,
