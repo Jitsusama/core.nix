@@ -207,6 +207,32 @@ pub fn operated<T>(screen: &mut Term<T>, taken: Taken, times: u32) -> objects::T
     took
 }
 
+/// What the screen's selection holds, as his clipboard takes it. One
+/// by letters that ends on a line's break, where the cursor stands
+/// past the line's last letter or on a line that holds nothing, takes
+/// that line's end with it, as Vim's does: but for the screen's last
+/// line, which has no line after it to end before. A row whose
+/// letters reach the window's edge has no square for a break, and so
+/// no end to take this way.
+pub fn copied<T>(screen: &Term<T>) -> Option<String> {
+    let mut text = screen.selection_to_string()?;
+    let selection = screen.selection.as_ref()?;
+    let SelectionRange { start, end, .. } = selection.to_range(screen)?;
+    let length = screen.grid()[end.line].line_length();
+    if selection.ty != SelectionType::Simple || end.column < length {
+        return Some(text);
+    }
+    // The screen drops the end of the line before a last line that
+    // holds nothing, which is his to copy whatever follows.
+    if start.line < end.line && length == Column(0) {
+        text.push('\n');
+    }
+    if end.line < screen.bottommost_line() {
+        text.push('\n');
+    }
+    Some(text)
+}
+
 /// Whether the screen holds a selection: the cell takes one away by
 /// drawing over what was selected, and a window resized takes it too.
 pub fn held<T>(screen: &Term<T>) -> bool {

@@ -8102,18 +8102,15 @@ mod tests {
             (caret.column, caret.row)
         };
         // Where Normal first stands is a square past the cell's last
-        // letter: selected, it holds nothing, and his clipboard is
-        // left as it was.
+        // letter, the line's break: selected, it holds no letter, and
+        // `y` takes the line's end alone, as his editor's does.
         opened.type_in("v");
         assert_eq!(sides(&opened.rows()[7]), (" VIS", "0 characters"));
         let before = opened.window.aside.len();
         opened.type_in("y");
         let wrote = String::from_utf8_lossy(&opened.window.aside[before..]).into_owned();
-        assert!(
-            !wrote.contains("\u{1b}]52;"),
-            "nothing was copied: {wrote:?}"
-        );
-        assert_eq!(at_right(&opened.rows()[7]), "nothing selected to yank");
+        // A line's end alone, as the clipboard is handed it.
+        assert!(wrote.contains("\u{1b}]52;c;Cg==\u{1b}\\"), "{wrote:?}");
         opened.type_in("k0lve");
         assert_eq!(stands(&opened), (4, 1));
         let before = opened.window.aside.len();
@@ -8157,6 +8154,26 @@ mod tests {
         opened.type_in("v");
         assert_eq!(sides(&opened.rows()[7]), (" VIS", "1 character"), "v");
         assert_eq!(lit(&opened), [(0, 0)], "v took up what was copied");
+    }
+
+    #[test]
+    fn y_on_the_break_of_the_screen_s_last_line_copies_nothing_and_says_so() {
+        let mut opened = opened("printf '1\\n2\\n3\\n4\\n5\\n6\\nlast'; sleep 30");
+        opened.until("last");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        // The square past the letters of the screen's last line has
+        // no line's end after it to take, as the last line of a
+        // buffer of his editor's has none: his clipboard is left be.
+        opened.type_in("v");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "0 characters"));
+        let before = opened.window.aside.len();
+        opened.type_in("y");
+        let wrote = String::from_utf8_lossy(&opened.window.aside[before..]).into_owned();
+        assert!(
+            !wrote.contains("\u{1b}]52;"),
+            "nothing was copied: {wrote:?}"
+        );
+        assert_eq!(at_right(&opened.rows()[7]), "nothing selected to yank");
     }
 
     #[test]
