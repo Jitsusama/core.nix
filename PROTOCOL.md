@@ -11289,12 +11289,20 @@ nothing on: there the join has the terminal hand each key over as
 it is typed, none echoed and none taken for a signal's (10 December
 2026, when Ctrl+C closed no such window), and puts it back as it
 was, what was typed and not read dropped, as each try begins and
-as the command ends, however it ends: left so, a Ctrl+C typed
+as the command ends, by whichever end it comes to itself: left
+so, a Ctrl+C typed
 between tries was kept for the next SSH and reached the far
 session, and the far terminal began with the same modes; and a
 holder starts a join that ended as a program that quit unasked
 does again on the same terminal, in a process that set nothing
-and so put nothing back. It hears
+and so put nothing back. A join ended by a signal it does not
+take, or by a panic, puts nothing back itself. Where its hold
+ends with it, as after a panic, the terminal ends too; where its
+holder starts a program on that terminal again, as after a join
+killed by `SIGUSR2`, a holder on Linux sets the terminal's modes
+before that start, as below, so the join started next reads by
+the line all the same.
+It hears
 keys from the
 moment the join has ended, dropping what was typed before, so
 Ctrl+C or Ctrl+D closes it in the 2 seconds before it says it stays
@@ -25383,7 +25391,27 @@ room runs is the child of a first process of its own, which ends so
 where the signal ended its pi, and its holder sees no signal. It is
 started again the same way, its journal line naming the code and
 the signal a first process says by it; a program exiting so of its
-own accord is too. One such quit with three others in
+own accord is too. On Linux, where a holder keeps the child end of
+its terminal open from one start to the next, it sets that end's
+modes before every start as they were when it opened it: the ones
+a terminal's own settings hold (`termios`), as whether keys are
+echoed, read by the line and taken for signals. In those a start
+is a fresh terminal, so a program that set some of its own, on
+purpose or not, finds none of them where it is started again.
+What a program asked of its window by what it wrote, as the other
+screen or reports of the mouse, is not among them and stands as
+it did. A program that is killed puts nothing back, and one that
+had the terminal hand each key over as typed, as a join does
+while it hears keys, left the program started after it a terminal
+that echoed nothing and read no line (10 December 2026). Setting
+them drops nothing typed and not yet read, since a person types
+on while a program starts again; from then the terminal takes
+keys as it does at a first start, so a Ctrl+C typed before the
+program has set modes of its own is taken for a signal and not
+read. A Mac's holder opens the child end anew at each start and
+sets no modes on it: what was typed between two starts may be
+dropped there, and whether a start there finds the modes a killed
+program left has not been run. One such quit with three others in
 the minute before it is parked instead, so a program that quits as it
 starts can't start forever: every window, and each joining while it
 is parked, is told why, and the journal warns that it was parked,
