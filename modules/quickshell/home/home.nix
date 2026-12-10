@@ -16,4 +16,5 @@
   "launcher/LookForm.js"
   "launcher/LookWants.js"
   "launcher/Looks.js"
+  "launcher/MeshAddress.js"
 ]

@@ -316,6 +316,10 @@ pub struct World<'a> {
     /// The folders those walks couldn't list, or list all of, which the
     /// journal names: what lies past one is offered by nobody.
     pub unread: Vec<PathBuf>,
+    /// How many quests the harness's park markers held as worked on, and
+    /// how many markers told less than one should
+    /// (`workspaces::Parks::untold`), which the journal counts.
+    pub parked: [usize; 2],
     /// Whether the daemon has been told to stop, asked as the survey walks,
     /// so a stop never waits on a walk. A stopped survey offers nothing
     /// more, and what it offered is acted on by nobody.
@@ -406,10 +410,12 @@ fn offer_source(
             quests,
             sessions,
             rosters,
+            parked,
             shared,
             ..
         } => {
-            let worked = Worked::read(sessions.as_deref(), rosters.as_deref(), world);
+            let resting = (rosters.as_deref(), parked.as_deref());
+            let worked = Worked::read(sessions.as_deref(), resting, quests, world);
             offer_workspaces(path, quests, &worked, shared, world, offers);
         }
         Source::Temp { path } => offer_temp(path, world, offers),

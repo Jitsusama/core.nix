@@ -107,6 +107,8 @@ ShellRoot {
                 starting();
             else if (stage === "unset")
                 unset();
+            else if (stage === "byPath")
+                byPath();
             else if (stage === "skipping")
                 skipping();
             else if (stage === "asking")
@@ -422,26 +424,47 @@ ShellRoot {
         // that reads it, and none the bare name: a window's first start,
         // one told words as the Ask row carries a question on, with no
         // program of its own or an empty one, and one resumed with a
-        // window or without. A start told words under a program of its
-        // own runs that.
-        const before = Niri.spawns.length;
+        // window or without, which is asked of the node first, by the
+        // path as it is, each word the node's own, and begun by a holder
+        // of its own where the node, as here, begins none. A start told
+        // words under a program of its own runs that.
+        root.before = Niri.spawns.length;
+        Sessions.asksNode = (command, then) => {
+            root.nodeAsked = root.nodeAsked.concat([command]);
+            then("");
+        };
         Sessions.start("QEST-NAMED", root.folder, false);
         Sessions.tell("say hi", root.folder, undefined);
+        Sessions.tell("say hi", root.folder, "");
         Sessions.reopened({ id: "s-by-path" }, root.folder);
         Sessions.reopenedHeld({ id: "s-by-path-held", fresh: true }, root.folder);
-        Sessions.tell("say hi", root.folder, "");
-        const byPath = Niri.spawns.slice(before);
+        stage = "byPath";
+    }
+    // Each ask the node was put, as its words, and where the starts by
+    // the machine's pi begin among what was spawned.
+    property var nodeAsked: []
+    property int before: 0
+    function byPath() {
+        const byPath = Niri.spawns.slice(root.before);
+        if (byPath.length < 5)
+            return;
+        const bare = Quickshell.env("MACHINES_PI");
+        const starts = root.nodeAsked.filter(command => command.includes("start"))
+            .map(command => command.slice(command.indexOf("--") + 1));
+        Expect.expect("the node is asked to begin each by the machine's pi, a word of its own",
+            JSON.stringify(starts) === JSON.stringify([[bare, "--session", "s-by-path"],
+                [bare, "--session-id", "s-by-path-held"]]), JSON.stringify(root.nodeAsked));
         Expect.expect("each start of a session here runs the pi the machine names, none a "
             + "bare pi",
             byPath.length === 5 && byPath.every(one => `${one} `.includes(` ${pi} `)
                 && !`${one} `.includes(" pi "))
-            && byPath[2].endsWith(` ${pi} --session s-by-path`)
-            && byPath[3].includes(` ${pi} --session-id s-by-path-held `),
+            && byPath[3].endsWith(` ${pi} --session s-by-path`)
+            && byPath[4].includes(` ${pi} --session-id s-by-path-held `),
             byPath.join("\n"));
         Sessions.tell("say hi", root.folder, "another-pi");
         Sessions.machinesPi = "";
         Sessions.start("QEST-UNNAMED", root.folder, false);
-        const byName = Niri.spawns.slice(before + 5);
+        const byName = Niri.spawns.slice(root.before + 5);
         Expect.expect("a start told words under a program of its own runs that, and with no "
             + "pi named a start runs pi by name",
             byName.length === 2 && byName[0].includes(" another-pi -- ")

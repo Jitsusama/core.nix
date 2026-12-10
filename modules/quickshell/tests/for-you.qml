@@ -1028,6 +1028,16 @@ QtObject {
             (Looks.answer(elsewhere, posted, { address: "DDDDDD", presence: {} }, now) ?? {})
                 .address, "VP50PC");
         expect("with nowhere to go, none", Looks.answer({ id: "N" }, posted, null, now), null);
+        // A look is a file its session wrote, so a name in it out of an address's shape
+        // names no session: the long s isn't read as the S its capitals turn it into.
+        const longS = "\u017fP50PC";
+        expect("a look naming its address, its quest or its cell by a long s goes to none by it",
+            [Looks.answer(Object.assign({}, elsewhere, { address: longS, quest: "" }), posted,
+                null, now),
+                Looks.answer({ id: "P", quest: `QEST-1-${longS}` }, posted, null, now),
+                (Looks.answer(Object.assign({}, elsewhere, { cell: "\u017fCCCCC" }), posted,
+                    { address: "SCCCCC", presence: { session: "s-q" } }, now) ?? {}).address],
+            [null, null, "VP50PC"]);
         const given = { P: { label: "Posted", at: now } };
         expect("an answer given, while the node may yet say it took it, then not",
             [Looks.answering(choosing, given, now + 4 * 1000),

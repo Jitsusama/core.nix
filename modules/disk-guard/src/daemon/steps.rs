@@ -139,7 +139,7 @@ impl Guard {
             survey_said: None,
             offered: None,
             sizes: crate::sizes::Sizes::load(state),
-            remeasure: false,
+            remeasure: super::measuring::Again::default(),
             measured: Arc::new(Mutex::new(measured)),
             measuring: None,
             #[cfg(target_os = "linux")]
@@ -445,6 +445,8 @@ impl Guard {
                 }
                 Ok(())
             })();
+            // Emptied or not, it may have taken from the place it is in.
+            self.remeasure.took(&path, tick.wall);
             self.journal.write(&Line::Action {
                 at: tick.wall,
                 band: Band::Healthy,

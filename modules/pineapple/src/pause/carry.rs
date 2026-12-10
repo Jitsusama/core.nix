@@ -126,7 +126,7 @@
 //! by its own node, which each machine not known to take a run is
 //! asked first (`node.rs`).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 
@@ -137,12 +137,15 @@ use super::{Plan, Runs, quoted};
 
 mod every;
 mod kept;
+mod left;
 mod look;
 pub(super) mod node;
 mod note;
 mod waits;
 
+use every::Put;
 use kept::{gone, kept_no_longer, live, stands};
+pub use left::LeftOut;
 pub use look::Looking;
 use node::Act;
 pub use node::copy;
@@ -236,11 +239,14 @@ pub struct Carrier {
     takers: node::Takers,
     /// Each machine, beside the name of one of Joel's stops on
     /// everything kept here still, whose node was asked to keep that
-    /// stop and answered that the act isn't for it: it is asked
-    /// nothing more of the stop, which is run nowhere (`every.rs`).
-    /// Kept in memory only, since a restart asking each once more
-    /// costs an ask a machine.
-    unasked: BTreeSet<(String, String)>,
+    /// stop and answered that the act isn't for it, and when: it is
+    /// asked nothing more of the stop, which is run nowhere, for the
+    /// hour after (`every.rs`). Kept in memory only, since a restart
+    /// asking each once more costs an ask a machine.
+    unasked: BTreeMap<(String, String), u64>,
+    /// Each machine left out so since the journal was last told
+    /// ([`Carrier::take_left_out`]).
+    left_out: Vec<LeftOut>,
 }
 
 /// Why a machine couldn't take what it was given: said plainly, whether
@@ -300,6 +306,9 @@ impl Carrier {
         runs: &mut dyn Runs,
     ) -> (Vec<Carried>, Vec<String>) {
         let stops = live(&state.join("stops"));
+        // Before anything ends the look, so a stop kept here no longer
+        // is forgotten though it was the last.
+        self.ask_again(&stops, at);
         let mut gone = gone(state);
         // A stop whose note couldn't be written is taken away as one
         // noted is, once it is kept here no longer.
@@ -336,10 +345,13 @@ impl Carrier {
         // minute is out.
         self.alone
             .retain(|_, failed_at| at < failed_at.saturating_add(AGAIN_MS));
-        self.unasked
-            .retain(|(_, name)| stops.iter().any(|(kept, _)| kept == name));
         let mut carried = Vec::new();
         for (name, record) in &stops {
+            // A stop on everything whose press or resume is under way
+            // is left to it this look (`every.rs`).
+            if every::under_way(state, name, record) {
+                continue;
+            }
             carried.extend(self.give_each(here, runs, name, record, &machines));
         }
         for name in &gone {
@@ -461,9 +473,9 @@ impl Carrier {
         }
         for (target, answer) in lacking.into_iter().zip(answers) {
             let failed = match answer {
-                Ok(true) => None,
-                Ok(false) => {
-                    self.left_out(&mut note, &target.machine, name);
+                Ok(Put::Kept) => None,
+                Ok(Put::NotForIt(said)) => {
+                    self.left_out((here, &mut note), &target, (name, gift), said);
                     waiting = true;
                     continue;
                 }
@@ -532,13 +544,15 @@ impl Carrier {
         let answers = self.put(here, runs, &targets, ended, &mut sent);
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
-        // Whether a machine is forgotten with no line to say so, its
-        // node having said the act isn't for it.
+        // Whether a machine is forgotten with no line here to say so,
+        // its node having said the act isn't for it.
         let mut unsaid = false;
         for ((target, holds), answer) in taking.into_iter().zip(answers) {
             let failed = match answer {
-                Ok(true) => None,
-                Ok(false) => {
+                Ok(Put::Kept) => None,
+                Ok(Put::NotForIt(said)) => {
+                    let ended = (name, Gift::Removal);
+                    self.leave_out(here.at, &target, ended, said, holds.is_object());
                     unsaid = true;
                     continue;
                 }

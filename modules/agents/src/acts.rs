@@ -12,6 +12,8 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use crate::address::asked_by;
+
 /// The acts that steer a session by their own name, as the node takes
 /// them; Wake only wakes one parked, putting nothing in its inbox.
 const STEERED: [&str; 5] = ["pause", "resume", "stop", "close", "wake"];
@@ -48,17 +50,12 @@ pub fn steer_of(said: &Value, now_ms: u128) -> Option<Result<Value, String>> {
     } else {
         return None;
     };
-    let Some(address) = said["address"]
-        .as_str()
-        .filter(|address| !address.is_empty())
-    else {
-        return Some(Err(format!(
-            "{ask} names the session it's for by its address"
-        )));
-    };
-    Some(Ok(
-        json!({"ask": "steer", "address": address.to_uppercase(), "steer": steer}),
-    ))
+    // Only an address of an address's shape is sent the node: the shell
+    // reads a presence itself, so what it asks by is a session's own word.
+    Some(
+        asked_by(ask, &said["address"])
+            .map(|address| json!({"ask": "steer", "address": address, "steer": steer})),
+    )
 }
 
 /// The answer to an act: the node's own, `steered` with the machine it
@@ -198,6 +195,16 @@ mod tests {
             matches!(steer_of(&json!({"ask": "pause"}), 7), Some(Err(_))),
             "an act for no session isn't sent"
         );
+        // The long s capitalises to S: sent on, it would steer SKIFF.
+        for odd in ["\u{17f}kiff", "SKI\nFF", "ABCDEFGHIJKLM"] {
+            assert!(
+                matches!(
+                    steer_of(&json!({"ask": "pause", "address": odd}), 7),
+                    Some(Err(_))
+                ),
+                "nor one for {odd:?}, which is no address"
+            );
+        }
         assert_eq!(
             steer_of(&json!({"ask": "sharing", "sharing": true}), 7),
             None,

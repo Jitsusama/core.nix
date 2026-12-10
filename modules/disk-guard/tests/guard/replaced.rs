@@ -117,7 +117,7 @@ fn a_target_in_a_layout_it_doesnt_know_replaces_nothing() {
     assert_eq!(replaced(&target), vec![]);
 }
 
-fn build(deps: &Path, written: f64) -> Build {
+pub(crate) fn build(deps: &Path, written: f64) -> Build {
     Build {
         deps: deps.to_owned(),
         name: "alpha".to_owned(),

@@ -302,6 +302,40 @@ fn a_root_within_another_roots_item_takes_what_lies_in_it_and_leaves_the_item_th
 }
 
 #[test]
+fn three_roots_each_counted_apart_one_straight_in_the_next_each_name_their_own() {
+    let disk = Disk::new();
+    let mark = |class| Mark { class, each: true };
+    // As programs' state holds pi's, and pi's its work trees: a root
+    // straight in a root, where the folder that would be the outer
+    // class's item is the inner class's root, three in one line.
+    let marks = HashMap::from([
+        ((HOME, ACCOUNT), mark(1)),
+        ((HOME, SCRATCH), mark(3)),
+        ((HOME, QUEST), mark(2)),
+    ]);
+    let mut placing = Placing::new(&disk, &disk.subvolumes, marks);
+    let mut placed = |inode, folder, name: &str| {
+        let place = placing.of_file(HOME, inode, folder, name.as_ref()).unwrap();
+        named(&placing, place)
+    };
+    assert_eq!(
+        placed(910, DEEP, "log"),
+        place("trees", Some("deep")),
+        "the innermost names what lies two roots down"
+    );
+    assert_eq!(
+        placed(911, SCRATCH, "notes"),
+        place("scratch", Some("notes")),
+        "the middle one keeps what lies beside the inner root, and is no item of the outer"
+    );
+    assert_eq!(
+        placed(912, CACHE, "blob"),
+        place("home", Some(".cache")),
+        "the outermost names its other folders"
+    );
+}
+
+#[test]
 fn what_lies_straight_in_a_root_that_counts_each_apart_is_an_item_by_its_name() {
     let disk = Disk::new();
     let mut placing = Placing::new(&disk, &disk.subvolumes, Disk::marks());

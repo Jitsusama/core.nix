@@ -7,14 +7,43 @@ use serde_json::Value;
 use std::fmt::Write as _;
 
 /// How long the walk `entry` took, `seconds`, how many places it spared
-/// where it says, and that a hold cut it short where one did.
+/// and how many it rested where it says, and that a hold cut it short
+/// where one did.
 fn walked_for(entry: &Value, seconds: f64) -> String {
-    let spared = entry["spared"]
-        .as_u64()
-        .map_or_else(String::new, |spared| format!(", {spared} spared"));
+    let counted = |key: &str| {
+        entry[key]
+            .as_u64()
+            .map_or_else(String::new, |count| format!(", {count} {key}"))
+    };
     let cut = entry["cut_short"].as_bool() == Some(true);
     let cut = if cut { ", cut short by a hold" } else { "" };
-    format!("in {}{spared}{cut}", span(seconds))
+    let (spared, rested) = (counted("spared"), counted("rested"));
+    format!("in {}{spared}{rested}{cut}", span(seconds))
+}
+
+/// What one of a measure's costliest walks says. One place a measure
+/// walked frees nothing, so its size is what the walk read, as a walk's
+/// is, and what says its place, how long the walk took, how much the
+/// place holds, and why no stamp keeps its size, where the line says.
+fn sized(entry: &Value) -> [String; 4] {
+    let why = match entry["unkept"].as_str() {
+        Some("unstamped") => ", kept by no stamp: none was told",
+        Some("unsettled") => ", kept by no stamp: its subvolume had just changed",
+        Some("missed") => ", kept by no stamp: a fault hid part of it",
+        Some("failed") => ", unsized: the walk failed",
+        _ => "",
+    };
+    [
+        "sized".to_owned(),
+        "holders".to_owned(),
+        entry["read"].as_u64().map_or_else(String::new, size),
+        format!(
+            "{} in {}, holding {}{why}",
+            entry["path"].as_str().unwrap_or("?"),
+            span(entry["seconds"].as_f64().unwrap_or(0.0)),
+            size(entry["bytes"].as_u64().unwrap_or(0)),
+        ),
+    ]
 }
 
 /// What a journal line says after when, whose and in what band: what
@@ -69,6 +98,7 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
                 .as_f64()
                 .map_or_else(String::new, |seconds| walked_for(entry, seconds)),
         ],
+        Some("sized") => sized(entry),
         // A survey frees nothing either, so its size is what it can tell
         // it read from disk, and its kind the source that read most.
         Some("survey") => {

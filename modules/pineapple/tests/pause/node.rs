@@ -22,6 +22,8 @@ mod all;
 mod ended;
 mod every;
 mod far;
+mod left_out;
+mod pressing;
 mod refused;
 mod sent;
 mod takers;

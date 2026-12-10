@@ -84,9 +84,14 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       # QEMU's TPM, for the initrd to open the disk with.
       boot.initrd.availableKernelModules = [ "tpm_tis" ];
       environment.etc."disk.key".source = key;
+      # swap-file-sized is what a machine sizes its swap file with as it
+      # starts: only a kernel that wrote an image to the file and read it
+      # back shows the header that leaves, which the program must read
+      # as the size it was.
       environment.systemPackages = [
         pkgs.btrfs-progs
         pkgs.cryptsetup
+        (pkgs.callPackage ../../../modules/disko/swap-file-sized.nix { })
       ];
       # An eighth of memory, about the share the Surface Laptop 4 keeps of
       # its own, which the tests read back and hibernate a loaded machine

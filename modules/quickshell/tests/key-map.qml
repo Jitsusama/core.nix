@@ -262,10 +262,11 @@ ShellRoot {
             // no title read: Neovim's window is the one in front here.
             const portalKeys = map.layerOf("portal");
             const portalHeld = portalKeys ? names(portalKeys.verbs()).join(", ") : "nothing";
+            const portalGroups = "Cells, Moving, Scrolling, Searching, Selecting, Copying, "
+                + "Finder, Command Line";
             expect("portal holds the portal's keys by its entry, in their groups",
-                portalKeys !== null && portalKeys.layer === "portal" && portalHeld
-                === "Cells, Moving, Scrolling, Searching, Selecting, Finder, Command Line",
-                portalHeld);
+                portalKeys !== null && portalKeys.layer === "portal"
+                && portalHeld === portalGroups, portalHeld);
             over("kitty", "\u03C0 - core.nix");
             expect("over pi, Agents first", names(map.everything()).slice(0, 3).join(", ")
                 === "Agents, Terminal, Desktop", names(map.everything()).join(", "));

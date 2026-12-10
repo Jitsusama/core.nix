@@ -21,16 +21,21 @@ type ByMinute = BTreeMap<i64, (f64, String)>;
 
 /// Spend by minute from the logs, at list prices, kept between a running
 /// daemon's passes. Reading eight weeks of turns again took a sixth of each
-/// pass on 7 November, so the hour under way is read every time, and the
-/// hours gone only once `hour_moves`, which every turn added or forgotten
-/// moves, says one of them changed. Summing their `turn_hours` to tell
-/// whether one had changed read those rows back off the disk each pass, 22
-/// to 61 MB on 24 November, once the machine had dropped them from memory.
+/// pass on 7 November, so the hour under way is read every time, and of the
+/// hours gone only those `hour_moves`, which every turn added or forgotten
+/// moves, says changed, and those that ended since the last read. Summing
+/// their `turn_hours` to tell whether one had changed read those rows back
+/// off the disk each pass, 22 to 61 MB on 24 November, once the machine had
+/// dropped them from memory. Reading every hour gone again whenever one
+/// moved or a new hour began read 2.5 GB of a 3 GB history in the first
+/// minute of each hour on 10 December.
 #[derive(Debug, Default)]
 pub struct Minutes {
     gone: Option<Gone>,
     /// How many times the hours gone were read whole.
     whole: usize,
+    /// How many of the hours gone the last read read again.
+    again: usize,
 }
 
 #[derive(Debug)]
@@ -38,37 +43,87 @@ struct Gone {
     /// The hours read, from `first` to before `split`.
     first: i64,
     split: i64,
-    /// The last move among them when read.
+    /// The last move of any hour when they were read.
     moved: i64,
     by_minute: ByMinute,
+}
+
+impl Gone {
+    /// Every hour from `first` to before `split`, read whole. `moved` is
+    /// the last move read before these rows, so a turn added between the
+    /// two is read again next time rather than missed.
+    fn whole(history: &History, first: i64, split: i64, moved: i64) -> Result<Gone, String> {
+        Ok(Gone {
+            first,
+            split,
+            moved,
+            by_minute: minutes(
+                history,
+                crate::time::hour_start(first),
+                crate::time::hour_start(split),
+            )?,
+        })
+    }
+
+    /// These hours brought on to run from `first` to before `split`, and
+    /// how many hours were read to do it: each hour kept that moved since
+    /// `self.moved`, and each that ended since these were read. What falls
+    /// before `first` goes.
+    fn onward(
+        mut self,
+        history: &History,
+        first: i64,
+        split: i64,
+        moved: i64,
+    ) -> Result<(Gone, usize), String> {
+        let mut spans: Vec<(i64, i64)> = moved_since(history, self.moved, first, self.split)?
+            .into_iter()
+            .map(|hour| (hour, hour + 1))
+            .collect();
+        let mut hours = spans.len();
+        // A window moved on past all that was kept reads none before it.
+        let ended = self.split.max(first);
+        if ended < split {
+            spans.push((ended, split));
+            hours += usize::try_from(split - ended).unwrap_or(usize::MAX);
+        }
+        let mut by_minute = self.by_minute.split_off(&(first * 60));
+        for (from, to) in spans {
+            by_minute.retain(|minute, _| !(from * 60..to * 60).contains(minute));
+            by_minute.extend(minutes(
+                history,
+                crate::time::hour_start(from),
+                crate::time::hour_start(to),
+            )?);
+        }
+        self.first = first;
+        self.split = split;
+        self.moved = moved;
+        self.by_minute = by_minute;
+        Ok((self, hours))
+    }
 }
 
 impl Minutes {
     /// Spend by minute since the minute `from` falls in.
     pub fn read(&mut self, history: &History, from: f64, now: f64) -> Result<ByMinute, String> {
         let start = crate::time::minute_of(from);
+        let first = crate::time::hour_of(from);
         let split = crate::time::hour_of(now);
+        let moved = last_move(history)?;
+        // Hours kept from as early, read no later and at no later a move,
+        // are brought on. A move lower than the one kept is a history taken
+        // back or brought up again under a running daemon.
         let kept = match self.gone.take() {
-            Some(gone)
-                if gone.split == split
-                    && gone.first <= crate::time::hour_of(from)
-                    && last_move(history, gone.first, split)? == gone.moved =>
-            {
+            Some(gone) if gone.first <= first && gone.split <= split && gone.moved <= moved => {
+                let (gone, hours) = gone.onward(history, first, split, moved)?;
+                self.again = hours;
                 gone
             }
             _ => {
                 self.whole += 1;
-                let first = crate::time::hour_of(from);
-                Gone {
-                    first,
-                    split,
-                    moved: last_move(history, first, split)?,
-                    by_minute: minutes(
-                        history,
-                        crate::time::minute_start(start),
-                        crate::time::hour_start(split),
-                    )?,
-                }
+                self.again = 0;
+                Gone::whole(history, first, split, moved)?
             }
         };
         let mut out: ByMinute = kept
@@ -84,17 +139,27 @@ impl Minutes {
     }
 }
 
-/// The last move of any hour from `first` to before `to`, which every turn
-/// added to or forgotten from one of them raises.
-fn last_move(history: &History, first: i64, to: i64) -> Result<i64, String> {
+/// The last move of any hour, which every turn added to or forgotten from
+/// one raises.
+fn last_move(history: &History) -> Result<i64, String> {
     history
         .db
-        .query_row(
-            "SELECT COALESCE(MAX(move), 0) FROM hour_moves WHERE hour >= ?1 AND hour < ?2",
-            [first, to],
-            |row| row.get(0),
-        )
+        .query_row("SELECT COALESCE(MAX(move), 0) FROM hour_moves", [], |row| {
+            row.get(0)
+        })
         .map_err(fail)
+}
+
+/// The hours from `first` to before `to` that moved after the move `since`.
+fn moved_since(history: &History, since: i64, first: i64, to: i64) -> Result<Vec<i64>, String> {
+    let mut statement = history
+        .db
+        .prepare("SELECT hour FROM hour_moves WHERE move > ?1 AND hour >= ?2 AND hour < ?3")
+        .map_err(fail)?;
+    let rows = statement
+        .query_map([since, first, to], |row| row.get(0))
+        .map_err(fail)?;
+    rows.collect::<Result<_, _>>().map_err(fail)
 }
 
 /// Spend by minute from the logs, at list prices, from `from` to before `to`.

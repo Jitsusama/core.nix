@@ -125,11 +125,12 @@ fn sanitizer() -> ammonia::Builder<'static> {
 
 /// The page's program at `width`, with what each step took. `about` is
 /// the eyebrow's words over the title: what the file is and when it
-/// changed.
+/// changed. `file` is the file the words were read from, none for words
+/// read from no file.
 pub fn program(
     markdown: &str,
     about: &str,
-    base: Option<&std::path::Path>,
+    file: Option<&std::path::Path>,
     pieces: &Pieces,
     world: &PageWorld,
     width: crate::page::Width,
@@ -157,7 +158,8 @@ pub fn program(
         world,
         costs,
         out: &mut out,
-        base,
+        base: file.map(crate::links::folder_of),
+        page: file.map_or_else(|| crate::web::Page::in_folder(None), crate::web::Page::set),
         pictures: 0,
         blocks: 0,
         head: Head::Headings,
@@ -251,6 +253,10 @@ struct Walker<'a> {
     out: &'a mut String,
     /// The folder the file is in, which its pictures' paths start from.
     base: Option<&'a std::path::Path>,
+    /// What the page's pictures may do, by where it lies: a copy of
+    /// another machine's words has none fetched and no file read for it,
+    /// and one others write waits to be asked (web.rs).
+    page: crate::web::Page,
     /// How many pictures the world holds, to name the next.
     pictures: usize,
     /// How many blocks the page has, to number the next.

@@ -21,6 +21,57 @@ pub(crate) fn ran(argv: &[&OsStr], timeout: Duration, idle: bool) -> Result<Stri
     }
 }
 
+/// The job that runs `argv` for at most `timeout`, at idle priority
+/// where `idle`, in the guard's own folder and environment.
+fn job(argv: &[&OsStr], timeout: Duration, idle: bool) -> Job {
+    Job {
+        argv: argv.iter().map(|&arg| arg.to_owned()).collect(),
+        cwd: None,
+        env: Vec::new(),
+        timeout,
+        limit: OUTPUT_LIMIT,
+        idle,
+    }
+}
+
+/// How long a listing asked to stop has to end before it is killed: it
+/// only reads.
+const STOP_GRACE: Duration = Duration::from_secs(2);
+
+/// Hands what a command prints to `sink` as it comes, for a listing too
+/// long to hold, or says why it failed: in its own last words, or the
+/// sink's. It ends once `stop` is set, or the guard is stopped. A
+/// failure names the command by all it was asked, since one program
+/// gives more than one listing.
+pub(crate) fn streamed(
+    argv: &[&OsStr],
+    timeout: Duration,
+    idle: bool,
+    stop: &std::sync::atomic::AtomicBool,
+    sink: &mut dyn FnMut(&[u8]) -> Result<(), String>,
+) -> Result<(), String> {
+    let asked: Vec<String> = std::iter::once(name(argv))
+        .chain(
+            argv.iter()
+                .skip(1)
+                .map(|word| word.to_string_lossy().into_owned()),
+        )
+        .collect();
+    let asked = asked.join(" ");
+    let job = job(argv, timeout, idle);
+    let mut handed = |piece: &[u8]| sink(piece).map_err(std::io::Error::other);
+    let ran = commands::streamed(&job, stop, STOP_GRACE, &mut handed);
+    match ran.map_err(|error| format!("{asked}: {error}"))? {
+        Ran::TimedOut => Err(format!("{asked} ran past {timeout:?}")),
+        Ran::Stopped => Err(format!("{asked} was stopped before it ended")),
+        Ran::Finished(output) if output.status == Some(0) => Ok(()),
+        Ran::Finished(output) => Err(match last_words(&String::from_utf8_lossy(&output.stderr)) {
+            Some(why) => format!("{asked} failed: {why}"),
+            None => format!("{asked} failed, saying nothing"),
+        }),
+    }
+}
+
 /// How a command ended, by its exit code or none when a signal ended it,
 /// with what it printed if it succeeded and what it said on its error
 /// stream if not.
@@ -31,14 +82,7 @@ pub(super) fn output(
     input: &[u8],
 ) -> Result<(Option<i32>, String), String> {
     let name = name(argv);
-    let job = Job {
-        argv: argv.iter().map(|&arg| arg.to_owned()).collect(),
-        cwd: None,
-        env: Vec::new(),
-        timeout,
-        limit: OUTPUT_LIMIT,
-        idle,
-    };
+    let job = job(argv, timeout, idle);
     match commands::fed(&job, input).map_err(|error| format!("starting {name}: {error}"))? {
         Ran::TimedOut => Err(format!("{name} ran past {timeout:?}")),
         Ran::Stopped => Err(format!("{name} was stopped with the guard")),

@@ -7,6 +7,7 @@
 //! base got beside its tree, keeping a base, carrying one past a record,
 //! what each check read alone, and the command.
 
+mod aging;
 mod alone;
 mod beside;
 mod building;
@@ -64,7 +65,9 @@ fn starting() -> MutexGuard<'static, ()> {
 /// with `ls-files -z` what the tree tracks under a folder, it names a
 /// file where the tree has the folder, and fails once that file names
 /// `tree`. A test writes `diff` a change a line, and it is given as
-/// git gives it with `-z`.
+/// git gives it with `-z`. Asked with `log` when the last commit was
+/// made, it says ten minutes ago, or what a test writes `committed`,
+/// after a signature's line unless asked for none.
 const GIT: &str = r#"#!/bin/sh
 case "$1" in
   rev-parse)
@@ -87,6 +90,9 @@ case "$1" in
           "--is-ancestor 9876543210fedcba9876") ;;
           *) exit 1 ;;
         esac ;;
+      log)
+        if [ "$5" != --no-show-signature ]; then echo "gpg: Signature made"; fi
+        cat "$STAND_IN/committed" 2>/dev/null || echo $(( $(date +%s) - 600 )) ;;
       ls-files)
         if [ "$4 $5" = "-z --" ]; then
           if grep -qxF tree "$STAND_IN/probe-fails" 2>/dev/null; then

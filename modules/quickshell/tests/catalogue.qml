@@ -577,6 +577,29 @@ QtObject {
         expect("one only told late isn't refused", Reached.refused([""]), "");
         expect("two refusals say the first", Reached.refused(["", "couldn't", "no answer"]),
             "couldn't");
+        // Who hears that an act did nothing: a walk before what is up, a
+        // launcher up or opening before his talk line, and shut last.
+        const standing = flags => Reached.heard(Object.assign({ walking: false, late: false,
+            worded: true, open: false, opening: false, talk: false }, flags));
+        expect("a walk hears, whatever is up",
+            [{}, { open: true }, { opening: true }, { talk: true },
+                { open: true, opening: true, talk: true }]
+                .map(up => standing(Object.assign({ walking: true }, up))),
+            Array(5).fill("walk"));
+        expect("one whose act ran after it answered is said late, and one with no word "
+            + "to be told is said unworded, late or not",
+            [{ late: true }, { worded: false }, { late: true, worded: false },
+                { late: true, open: true }]
+                .map(how => standing(Object.assign({ walking: true }, how))),
+            ["late", "unworded", "unworded", "late"]);
+        expect("a launcher open or still opening stays, over his talk line too",
+            [{ open: true }, { opening: true }, { open: true, talk: true },
+                { opening: true, talk: true }, { open: true, late: true, worded: false }]
+                .map(standing),
+            Array(5).fill("stayed"));
+        expect("over his talk line alone the word waits, and shut the launcher opens",
+            [{ talk: true }, {}, { late: true }, { worded: false }].map(standing),
+            ["waits", "opened", "opened", "opened"]);
         // What `launcher do` is answered: done, refused, or unavailable where
         // the act's daemon had no answer to give, which may be asked again.
         const names = ["Asks", "Whimbrel"];

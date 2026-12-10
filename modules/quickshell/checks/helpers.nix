@@ -747,6 +747,7 @@ let
         "launcher/Now.qml"
         "launcher/PastNotices.qml"
         "launcher/Provider.qml"
+        "launcher/Reached.js"
         "launcher/ReadyRows.qml"
         "launcher/words.json"
         "pieces/Piece.qml"

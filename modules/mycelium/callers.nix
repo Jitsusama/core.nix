@@ -145,6 +145,34 @@ in
       "machine=somewhere"
     ]
   ))
+  # pineapple's keep of a stop on a machine's own node, which is how it
+  # ends one there too. The machine and the copy follow a `--`, which
+  # help doesn't read.
+  (holds ../pineapple/src/pause/carry/node.rs
+    [
+      "const ACT: &str = \"stops\";"
+      "&[ACT, \"keep\"]"
+      "args.push(\"--\".to_owned());"
+    ]
+    "stops keep"
+    (
+      [
+        "stops"
+        "keep"
+      ]
+      ++ realm
+    )
+  )
+  # pineapple makes no drop of its own, and tells one as the hand way out
+  # where a stop's record here is gone: words a person types, so the lock
+  # must take them as much as a call's, the realm first as they are told.
+  (holds ../pineapple/src/pause/undoing.rs [ "mycelium [--realm REALM] stops drop" ] "stops drop" (
+    realm
+    ++ [
+      "stops"
+      "drop"
+    ]
+  ))
   # elsewhere's run of a job, and its placing of one.
   (holds ../elsewhere/src/main.rs [ "[\"run\", \"--need\", &need]" ".arg(\"--folder\")" ] "run" (
     [
@@ -216,11 +244,15 @@ in
     ]
   ))
   (holds ../quickshell/Sessions.qml [ "root.realm, \"place\"]" ] "place" (realm ++ [ "place" ]))
-  (holds ../quickshell/Sessions.qml
+  # The start's words are made in SessionStarts.js (elsewhere), which Sessions.qml's
+  # startOn runs: with a folder for one of his own machines, with none for a room, and
+  # with a folder and no machine wherever the node places it, which it does as a bare
+  # place does, beginning at that machine's home where the folder isn't.
+  (holds ../quickshell/SessionStarts.js
     [
       "realm, \"start\"]"
       "[\"--need\", `machine="
-      "[\"--folder\", folder, \"--\"]"
+      "[\"--folder\", folder]"
     ]
     "start"
     (
@@ -234,6 +266,53 @@ in
       ]
     )
   )
+  (holds ../quickshell/SessionStarts.js [ "folder === \"\" ? []" ] "start" (
+    realm
+    ++ [
+      "start"
+      "--need"
+      "machine=somewhere"
+    ]
+  ))
+  (holds ../quickshell/SessionStarts.js [ "on === \"\" ? []" ] "start" (
+    realm
+    ++ [
+      "start"
+      "--folder"
+      "/home/someone"
+    ]
+  ))
+  (holds ../quickshell/Sessions.qml [ "SessionStarts.elsewhere(among || realm," ] "start" (
+    realm ++ [ "start" ]
+  ))
+  # A Reopen's read of the holds here, its start through the node and the
+  # window that joins what the node began, which Sessions.qml's begunAgain
+  # and joinedHere run. What follows the start's `--` isn't asked.
+  (holds ../quickshell/SessionStarts.js [ "realm, \"holds\"];" ] "holds" (realm ++ [ "holds" ]))
+  (holds ../quickshell/SessionStarts.js
+    [
+      "realm, \"start\", \"--need\", `machine=\${machine}`,"
+      "\"--folder\", folder, \"--\"].concat(words);"
+    ]
+    "start"
+    (
+      realm
+      ++ [
+        "start"
+        "--need"
+        "machine=somewhere"
+        "--folder"
+        "/home/someone"
+      ]
+    )
+  )
+  (holds ../quickshell/SessionStarts.js [ "exec mycelium --realm \"$0\" attach \"$1\"" ] "attach" (
+    realm
+    ++ [
+      "attach"
+      "h1"
+    ]
+  ))
   # cadence's reading of the machines, sessions and holds.
   (holds ../cadence/src/hour.rs [ "&[\"--realm\", realm, \"machines\"]" ] "machines" (
     realm ++ [ "machines" ]

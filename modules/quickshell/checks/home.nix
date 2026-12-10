@@ -61,6 +61,7 @@
       cp ${../launcher/ForYouKeys.js} ForYouKeys.js
       cp ${../launcher/LookForm.js} LookForm.js
       cp ${../launcher/Looks.js} Looks.js
+      cp ${../launcher/MeshAddress.js} MeshAddress.js
       cp ${../launcher/Order.js} Order.js
       cp ${../launcher/Raised.js} Raised.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
@@ -78,7 +79,8 @@
   # it opened, and a look a session raised as its want, as a cloud room's
   # does, is read back as a look that leads to that session, as
   # modules/quickshell/tests/look-cells.qml holds Looks.js and LookWants.js
-  # to it in Qt's own engine.
+  # to it in Qt's own engine, with For You's own words copied beside it as
+  # on.json, the drawer's words for a room's file being held to those shipped.
   a-look-leads-to-its-cell =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -92,10 +94,13 @@
       cp ${../launcher/LookWants.js} LookWants.js
       cp ${../launcher/Shows.js} Shows.js
       cp ${../launcher/Looks.js} Looks.js
+      cp ${../launcher/MeshAddress.js} MeshAddress.js
       cp ${../launcher/Order.js} Order.js
       cp ${../launcher/Raised.js} Raised.js
+      cp ${../../../tests/lib/Beside.js} Beside.js
+      cp ${(import ../launcher/words.nix).places.on} on.json
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
-      export FONTCONFIG_FILE=${noFonts}
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml look-cells.qml
       touch $out
@@ -194,7 +199,8 @@
   # settle is put back as it read and said in the journal, and one it
   # settles stays as its stream then tells it, the same look in the
   # daemon's own words leaving the act's text, and a served look whose
-  # session is gone is never settled, Now telling the launcher once, the
+  # session is gone is never settled, Now telling the launcher its word
+  # once and asking it once who hears, the
   # daemon stood in on its socket by the case itself
   # (modules/quickshell/tests/now-look-unwritten.qml).
   # With reports off, the journal names the look's file by its letters and

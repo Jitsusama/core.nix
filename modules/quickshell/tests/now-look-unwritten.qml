@@ -84,8 +84,9 @@ ShellRoot {
     property string watch: "all"
 
     // The launcher as Now reads it, shut, with no other source, counting
-    // each time it's asked to say a Go's session is gone (Launcher.qml's
-    // toldGone): this pins Now's call, by name, not the launcher's own.
+    // each time it's told a Go's session is gone and asked who hears it
+    // (Launcher.qml's toldThat and heardNothing): this pins Now's calls,
+    // by name, not the launcher's own.
     QtObject {
         id: theLauncher
 
@@ -94,9 +95,17 @@ ShellRoot {
         readonly property var sources: []
         property int goneTold: 0
 
-        function toldGone(moved) {
+        property var told: []
+
+        function goneSaid(moved) {
+            return { gone: "gone", why: "why" };
+        }
+        function toldThat(what, why) {
+            told = told.concat([`${what}: ${why}`]);
+        }
+        function heardNothing(why) {
             goneTold += 1;
-            return true;
+            return "opened";
         }
 
         function wants(source) {
@@ -185,6 +194,7 @@ ShellRoot {
             // Asked in order on one socket, so with h's here g's would be too.
             holds: () => root.settles.includes("h") && !root.settles.includes("g")
                 && Sessions.wentTo?.address === "HERE01" && theLauncher.goneTold === 1
+                && theLauncher.told.join() === "gone: why"
         }
     ]
 

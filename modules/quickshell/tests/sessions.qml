@@ -83,6 +83,8 @@ ShellRoot {
 
     // Each session Sessions said Joel was at, in order.
     property var visits: []
+    // Each address a steer's refusal was said of, in order.
+    property var unsteeredAt: []
     Connections {
         target: Sessions
         function onVisited(address) {
@@ -206,7 +208,8 @@ ShellRoot {
         const other = find("OTHER2");
         if (addresses() !== "FARAWY LIVE01 NOWIN6 OTHER2 OUTRCH OUTSHW" || !other
             || !other.window
-            || Sessions.toReopen.length === 0 || Sessions.keptPlaces["s-moving"] === undefined)
+            || Sessions.toReopen.length === 0 || Sessions.keptPlaces["s-moving"] === undefined
+            || !markAnswered)
             return;
         const live = find("LIVE01");
         expect("a kitty with one window has it", live.window && live.window.id === 10,
@@ -258,6 +261,24 @@ ShellRoot {
         expect("known as the daemon knows it, and rung for, being new",
             Sessions.key(live) === "LIVE01 question-1" && Sessions.ringing === live,
             `${Sessions.key(live)} ${Sessions.ringing?.address}`);
+        // Its bell rang as it was first heard, the node marking Joel nowhere. Once the node
+        // says his desktop marks him away, the same ask heard as new sounds nothing, and
+        // sounds again once the mark says he's here; the node is asked for a machine only
+        // as its mark moves. What's said of each is read from the journal
+        // (sessions-heard.sh).
+        const bells = () => Niri.spawns.filter(one => one === "ring --volume=0.5 bell.oga").length;
+        const marked = word => {
+            PiSource.markKind.said(JSON.stringify({ id: "all", records: [{ key: "machine:here",
+                name: Sessions.machine, here: true,
+                here_mark: { mark: word, written: Date.now() } }] }));
+            Sessions.told = {};
+            Sessions.stoppedChanged();
+            return [Sessions.markedAway, bells()];
+        };
+        const bellsHeard = [bells(), marked("away"), marked("here"), root.markWhen];
+        expect("the want bell sounds but while the node says his desktop marks him away",
+            JSON.stringify(bellsHeard) === '[1,[true,1],[false,2],["here_mark"]]',
+            JSON.stringify(bellsHeard));
         // One he puts off stays put off while its session stands on that
         // ask, though the daemon, whose hour for it is over or never began,
         // says nothing of it (this stand-in never does): among those put off,
@@ -451,6 +472,36 @@ ShellRoot {
         });
         expect("an act of his steered to a session says he was at it, refused or not",
             root.visits[root.visits.length - 1] === "FARAWY", root.visits.join(" "));
+        // The long s reads as S in capitals: steered by, it would go to
+        // the session at the S, and say he was at that one.
+        let odd = null;
+        Sessions.steer("\u017farawy", { act: "pause" }, (put, answer, sent) => {
+            odd = [put, answer, sent];
+        });
+        expect("a steer by a name out of an address's shape is told unsent at once, he at none",
+            JSON.stringify(odd) === "[false,null,false]"
+                && root.visits[root.visits.length - 1] === "FARAWY",
+            JSON.stringify([odd, root.visits.slice(-2)]));
+        // And pi's source, asked by one itself, asks the node nothing.
+        let direct = "unsaid";
+        PiSource.steer("\u017farawy", { act: "pause" }, answer => {
+            direct = answer;
+        });
+        expect("pi's source sends no steer by such a name, telling its caller at once",
+            direct === null, JSON.stringify(direct));
+        // Nor is what became of a steer said of any session by such a name,
+        // or he said to have been at one.
+        const blamed = root.unsteeredAt.length;
+        const put = Sessions.steered("\u017farawy", { error: { message: "refused" } }, "pause");
+        Sessions.visit("\u017farawy");
+        expect("a refusal by a name out of the shape is no session's, and no visit",
+            put === false && root.unsteeredAt.length === blamed
+                && root.visits[root.visits.length - 1] === "FARAWY",
+            JSON.stringify([put, root.unsteeredAt.slice(blamed), root.visits.slice(-2)]));
+        // Nor is one parked at such a name woken; that the node was asked
+        // none of the three is read as the last stage ends (lost).
+        Sessions.wake({ address: "\u017foddly", presence: { session: "s-oddly",
+            addresses: ["\u017foddly"], state: "parked" } });
     }
     // What the refused steer's caller was told: not put, the node's
     // refusal, and sent, so a caller tells it from one never sent.
@@ -1843,6 +1894,10 @@ ShellRoot {
         expect("and the join the daemon didn't hear is said once it speaks, once",
             again === 1 && JSON.stringify(Sessions.joinsUnheard) === "{}",
             JSON.stringify([all, Sessions.joinsUnheard]));
+        const odd = steers.map(one => String(one.ask.address))
+            .filter(to => ["SARAWY", "SODDLY", ""].includes(to));
+        expect("and the node was asked no steer or wake by a name out of an address's shape",
+            odd.length === 0, JSON.stringify(odd));
         drawnAsked = true;
         drawn();
         console.log("a session is known by its own record");
@@ -3836,6 +3891,7 @@ ShellRoot {
 
         function onUnsteered(session, why, act) {
             try {
+                root.unsteeredAt = root.unsteeredAt.concat([session.address]);
                 // One Wake mustn't reopen, or can't, is said as the node
                 // refused it (reopensUnwoken); one it reopens never is.
                 if (session.address === "STRAY") {
@@ -3905,6 +3961,12 @@ ShellRoot {
     // for every change, and whether one was asked again under its id.
     property var whens: []
     property bool rewatched: false
+    // The fields the watch of machines was asked to be sent for.
+    property var markWhen: null
+    // Its answer moves nothing else a stage here waits on, so it's looked at again as it
+    // comes.
+    readonly property bool markAnswered: PiSource.markKind?.answered === true
+    onMarkAnsweredChanged: Qt.callLater(check)
 
     // A stand-in for the machine's node, listening only once asked, which
     // speaks the daemon interface as mycelium's does (its PROTOCOL.md, The
@@ -3941,6 +4003,12 @@ ShellRoot {
                         root.watchId = ask.id;
                         answer = { id: ask.id, records: root.sessions() };
                     } else if (ask.ask === "watch" && (ask.kind === "run" || ask.kind === "talk")) {
+                        answer = { id: ask.id, records: [] };
+                    } else if (ask.ask === "watch" && ask.kind === "machine") {
+                        // pi's source watches the realm's machines for the mark of
+                        // whether Joel is at his desktop; this node lists none, so
+                        // he's marked nowhere until a case says a record itself.
+                        root.markWhen = ask.when ?? null;
                         answer = { id: ask.id, records: [] };
                     } else if (ask.ask === "steer") {
                         root.steers = root.steers.concat([{ ask: ask }]);

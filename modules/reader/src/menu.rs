@@ -44,6 +44,7 @@ pub const TITLES: &[(&str, &str)] = &[
     ("close", "Close the Page"),
     ("show-keys", "List the Keys"),
     ("history", "List Earlier Lines"),
+    ("pictures", "Fetch the Pictures"),
 ];
 
 /// The page's menu, from the key language's commands for the page in
@@ -351,6 +352,7 @@ mod tests {
                 "q[uit] ZZ",
                 "h[elp] Space ?",
                 "his[tory] ",
+                "pic[tures] ",
                 "{n} ",
             ]
         );

@@ -17,10 +17,35 @@ use super::{Does, Letter, Modes, Motion};
 const WAIT: [char; 4] = ['f', 'F', 't', 'T'];
 
 impl Modes {
+    /// The letter a key that waited for one goes to, kept from then
+    /// to go to again.
+    pub(super) fn letter_after(&mut self, way: char, letter: char) -> Letter {
+        let to = Letter {
+            letter,
+            back: way.is_uppercase(),
+            till: way.eq_ignore_ascii_case(&'t'),
+            again: false,
+        };
+        self.letter = Some(to);
+        to
+    }
+
+    /// The letter kept, to go to again the way it was gone to at `;`
+    /// and the other at `,`; none with none typed yet.
+    pub(super) fn letter_again(&self, way: char) -> Option<Letter> {
+        self.letter.map(|kept| Letter {
+            back: kept.back != (way == ','),
+            again: true,
+            ..kept
+        })
+    }
+
     /// What a key does where normal hands it on before its own keys:
-    /// one of those from one buffer to another, one to a letter of
-    /// the line, or the one that names an object while he selects
-    /// (selecting.rs); none where it's none of them.
+    /// one a `y` waits for (yanking.rs) or that names a register
+    /// before one (registered.rs), one of those from one buffer
+    /// to another, one to a letter of the line, or the one that
+    /// names an object while he selects (selecting.rs); none where
+    /// it's none of them.
     pub(super) fn aside(
         &mut self,
         first: Option<char>,
@@ -28,6 +53,11 @@ impl Modes {
         count: Option<u32>,
         now: Instant,
     ) -> Option<Vec<Does>> {
+        let yanking = self.yanking(first, key, count, now);
+        let yanking = yanking.or_else(|| self.registered(first, key, count, now));
+        if yanking.is_some() {
+            return yanking;
+        }
         let between = self.between(first, key, count, now);
         let between = between.map(|does| vec![does]);
         let between = between.or_else(|| self.lettered(first, key, count, now));
@@ -48,25 +78,14 @@ impl Modes {
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         let to = match (first, key.code) {
             (Some(way), KeyCode::Char(letter)) if plain && WAIT.contains(&way) => {
-                let to = Letter {
-                    letter,
-                    back: way.is_uppercase(),
-                    till: way.eq_ignore_ascii_case(&'t'),
-                    again: false,
-                };
-                self.letter = Some(to);
-                Some(to)
+                Some(self.letter_after(way, letter))
             }
             (Some(way), _) if WAIT.contains(&way) => None,
             (None, KeyCode::Char(way)) if plain && WAIT.contains(&way) => {
                 self.waits_on(way, count, now);
                 None
             }
-            (None, KeyCode::Char(way @ (';' | ','))) if plain => self.letter.map(|kept| Letter {
-                back: kept.back != (way == ','),
-                again: true,
-                ..kept
-            }),
+            (None, KeyCode::Char(way @ (';' | ','))) if plain => self.letter_again(way),
             _ => return None,
         };
         let went = |to| Does::Go(Motion::Letter(to), count.unwrap_or(1));

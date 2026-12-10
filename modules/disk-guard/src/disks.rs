@@ -40,6 +40,27 @@ pub fn written_since_boot(stat: &str) -> Option<u64> {
     sectors.checked_mul(SECTOR)
 }
 
+/// What a disk was told to discard since boot, in bytes, from its
+/// `stat` in sysfs, whose fourteenth field counts sectors discarded;
+/// none from a kernel before 4.18, whose `stat` ends at the eleventh.
+pub fn discarded_since_boot(stat: &str) -> Option<u64> {
+    let sectors: u64 = stat.split_whitespace().nth(13)?.parse().ok()?;
+    sectors.checked_mul(SECTOR)
+}
+
+/// A disk's counts since boot, as the kernel says them now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Count {
+    /// Its name in the kernel, such as `nvme0n1`.
+    pub name: String,
+    /// Its entry in `/sys/block`.
+    pub entry: std::path::PathBuf,
+    /// Bytes written.
+    pub written: u64,
+    /// Bytes it was told to discard, where the kernel says.
+    pub discarded: Option<u64>,
+}
+
 /// How worn a disk says it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Wear {
@@ -48,16 +69,24 @@ pub struct Wear {
     pub used: u8,
     /// What it wrote in its life, in bytes.
     pub written: u64,
+    /// The hours it was powered on in its life.
+    pub hours_on: u64,
 }
 
 /// A disk's wear from its NVMe health log (log page 2): byte 5 is the
-/// percentage used and bytes 48 to 63 the data units written, little
-/// endian.
+/// percentage used, bytes 48 to 63 the data units written and bytes 128
+/// to 143 the hours powered on, each little endian.
 pub fn health(log: &[u8]) -> Option<Wear> {
     let used = *log.get(5)?;
     let units = u128::from_le_bytes(log.get(48..64)?.try_into().ok()?);
     let written = u64::try_from(units.saturating_mul(DATA_UNIT)).unwrap_or(u64::MAX);
-    Some(Wear { used, written })
+    let hours = u128::from_le_bytes(log.get(128..144)?.try_into().ok()?);
+    let hours_on = u64::try_from(hours).unwrap_or(u64::MAX);
+    Some(Wear {
+        used,
+        written,
+        hours_on,
+    })
 }
 
 /// One disk as read now.
@@ -91,6 +120,8 @@ pub struct DiskStatus {
     pub used_percent: Option<u8>,
     /// Bytes written in its life, once its health has been read.
     pub written_in_life: Option<u64>,
+    /// Hours powered on in its life, once its health has been read.
+    pub hours_on: Option<u64>,
     /// Seconds until it reaches its rated endurance at the pace it was
     /// written since boot, asleep and all; none until it's worn a percent
     /// and an hour of the boot has passed, or once it's past its rating.
@@ -179,6 +210,7 @@ impl Watch {
                 written_per_hour: rate(&seen.counts),
                 used_percent: seen.wear.map(|wear| wear.used),
                 written_in_life: seen.wear.map(|wear| wear.written),
+                hours_on: seen.wear.map(|wear| wear.hours_on),
                 rated_wear_in: seen
                     .wear
                     .and_then(|wear| rated_wear_in(wear, seen.written, self.booted_for)),
@@ -275,34 +307,53 @@ fn is_controller(name: &str) -> bool {
 
 /// Whether a disk in sysfs can be written: not read-only, and holding
 /// something. A file that can't be read leaves it in.
-#[cfg(target_os = "linux")]
 fn writable(entry: &std::path::Path) -> bool {
     let said = |name: &str| std::fs::read_to_string(entry.join(name)).ok();
     said("ro").is_none_or(|ro| ro.trim() != "1")
         && said("size").is_none_or(|size| size.trim() != "0")
 }
 
+/// Each disk under `block`, the kernel's `/sys/block`, by its name in
+/// order, with its counts since boot. A disk is an entry with a device
+/// behind it that can be written; none where the folder won't read, as
+/// on a Mac, which has none.
+pub fn counts(block: &std::path::Path) -> Vec<Count> {
+    let Ok(entries) = std::fs::read_dir(block) else {
+        return Vec::new();
+    };
+    let mut counts: Vec<_> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.join("device").symlink_metadata().is_ok() && writable(path))
+        .filter_map(|entry| {
+            let stat = std::fs::read_to_string(entry.join("stat")).ok()?;
+            Some(Count {
+                name: entry.file_name()?.to_str()?.to_owned(),
+                written: written_since_boot(&stat)?,
+                discarded: discarded_since_boot(&stat),
+                entry,
+            })
+        })
+        .collect();
+    counts.sort_by(|one, other| one.name.cmp(&other.name));
+    counts
+}
+
 #[cfg(target_os = "linux")]
 impl Disks for Sysfs {
     fn read(&mut self, health: bool) -> Vec<Reading> {
-        let Ok(entries) = std::fs::read_dir(&self.block) else {
-            return Vec::new();
-        };
-        let mut readings: Vec<Reading> = entries
-            .flatten()
-            .map(|entry| entry.path())
-            .filter(|path| path.join("device").symlink_metadata().is_ok() && writable(path))
-            .filter_map(|path| {
-                let stat = std::fs::read_to_string(path.join("stat")).ok()?;
-                Some(Reading {
-                    name: path.file_name()?.to_str()?.to_owned(),
-                    written: written_since_boot(&stat)?,
-                    wear: if health { self.wear(&path) } else { None },
-                })
+        counts(&self.block)
+            .into_iter()
+            .map(|count| Reading {
+                name: count.name,
+                written: count.written,
+                wear: if health {
+                    self.wear(&count.entry)
+                } else {
+                    None
+                },
             })
-            .collect();
-        readings.sort_by(|one, other| one.name.cmp(&other.name));
-        readings
+            .collect()
     }
 }
 

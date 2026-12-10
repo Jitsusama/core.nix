@@ -25,7 +25,7 @@ mod swapping;
 mod wont_run;
 
 #[cfg(target_os = "linux")]
-pub use counting::{Counter, Hears, Moving};
+pub use counting::{Counter, Hears, Lost, Moving, Placing};
 
 use crate::band::{Band, Space};
 use crate::config::{Config, GARBAGE, Source};
@@ -426,8 +426,8 @@ pub struct Guard {
     /// since.
     sizes: crate::sizes::Sizes,
     /// Whether the holders are to be measured again on the next step,
-    /// since a clear has just changed them.
-    remeasure: bool,
+    /// a clear having just changed them, and what clears took from since.
+    remeasure: measuring::Again,
     /// What holds the disks, as last measured and when, in wall seconds,
     /// and how much each grew in the day before.
     measured: Measured,

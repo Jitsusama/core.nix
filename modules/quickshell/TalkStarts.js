@@ -13,6 +13,7 @@
 // tests/talk-starts.qml holds it to its cases in Qt's own engine.
 .pragma library
 .import "launcher/Sprouting.js" as Sprouting
+.import "TalkAsks.js" as Asks
 .import "TalkPuts.js" as Puts
 
 // The act a start typed on the line is asked as, among Start New Work's, so how it
@@ -51,63 +52,15 @@ const COUNT = /^[1-9]\d?$/u;
 const WITHIN = 6;
 
 // What rounds a word that isn't part of it, as a comma or a colon after "cell":
-// the words that matter are plain letters, read lower-cased.
+// the words that matter are plain letters, read lower-cased. And the longest
+// word rounded: none that matters is near so long with what rounds it, and
+// rounding a pasted run of marks a line long at every letter typed is the
+// read TalkAsks.js's LONGEST stops (a council, 2026-12-10).
 const ROUND = /^[^a-z0-9]+|[^a-z0-9]+$/gu;
+const LONGEST = 24;
 
 // What parts one word from the next.
 const BETWEEN = /\s+/u;
-
-// What rounds a word's end.
-const ENDS = /[^a-z0-9]+$/u;
-
-// How many words after the thing a line starts may still be only how it
-// begins, as "now" and "or not yet": a mark on a fourth asks about its task.
-const AFTER = 3;
-
-// A line of so few words in all is only how it begins, however they fall.
-const SHORT = 6;
-
-// Whether a word as typed ends with `mark` among what rounds it.
-function endsBy(typed, mark) {
-    const end = String(typed ?? "").match(ENDS) ?? [""];
-    return end[0].includes(mark);
-}
-
-// Whether a word as typed ends by asking, whatever else rounds it: "cell?",
-// "cell?!" and a mark standing alone.
-function asking(typed) {
-    return endsBy(typed, "?");
-}
-
-// His words `typed` with each mark standing alone joined to the word before
-// it, so "start a cell or not yet ?" asks as "yet?" does.
-function joined(typed) {
-    const said = [];
-    for (const word of typed) {
-        if (said.length > 0 && word.replace(ROUND, "") === "") {
-            said[said.length - 1] += word;
-        } else {
-            said.push(word);
-        }
-    }
-    return said;
-}
-
-// Whether a line whose thing to start is its word `at` asks rather than tells:
-// the thing asks, or a word after it does that's still how the line begins,
-// one of the AFTER next or any in a line of SHORT words, whatever leads the
-// thing: counted from the line's first word, "please spin up a cloud cell or
-// not yet?" started a paid cell, and so did "start a cell now? or wait", read
-// at its last word alone (a council, 2026-12-10). What a colon sets off is the
-// task (TalkPuts.js's endsAt), and a task that asks is still a start, as is
-// one that asks further on. A question that starts a paid cell costs more than
-// a short task the void is asked to start, so where a line may ask, it asks.
-function asks(typed, at) {
-    const said = joined(typed);
-    const reach = said.length <= SHORT ? said.length : at + AFTER;
-    return asking(said[at])
-        || said.slice(at + 1, Math.min(Puts.endsAt(said, at), reach) + 1).some(asking);
-}
 
 // Where the thing a line starts stands among its words `typed`, lower-cased
 // as typed, or -1 for a line that starts none: its first word, or its second
@@ -115,7 +68,8 @@ function asks(typed, at) {
 // isn't how many or what kind (KINDS) is a cell or a session, among its first
 // WITHIN words.
 function thingIn(typed) {
-    const words = typed.slice(0, WITHIN).map(word => word.replace(ROUND, ""));
+    const words = typed.slice(0, WITHIN)
+        .map(word => word.length > LONGEST ? "" : word.replace(ROUND, ""));
     const from = POLITE.includes(words[0]) ? 1 : 0;
     const verb = VERBS.find(one => one.every((word, at) => words[from + at] === word));
     if (verb === undefined) {
@@ -128,12 +82,19 @@ function thingIn(typed) {
 }
 
 // Whether `text` begins a start: it names a thing to start (thingIn) and
-// isn't asked as a question ("start a cell? or wait", `asks`). Only how it
-// begins is read, never what it goes on to say.
+// isn't asked as a question ("start a cell? or wait", TalkAsks.js). Only how
+// it begins and where its marks stand are read, never what its words mean.
 function begins(text) {
     const typed = String(text ?? "").trim().toLowerCase().split(BETWEEN);
     const thing = thingIn(typed);
-    return thing >= 0 && !asks(typed, thing);
+    return thing >= 0 && !Asks.asks(typed, thing);
+}
+
+// Whether `text` names a thing to start, asked as a question or not: a
+// start (begins) or a line the foot says goes to the void for asking
+// (TalkColon.js).
+function names(text) {
+    return thingIn(String(text ?? "").trim().toLowerCase().split(BETWEEN)) >= 0;
 }
 
 // Whether `folder` is `under` or inside it.
@@ -173,8 +134,33 @@ function placeOf(session, made, wheres) {
     return "";
 }
 
-// What may round a place's name in his words and is no part of it.
-const ROUND_PLACE = /^[("'`[<]+|[)\]>"'`.,;:!?]+$/gu;
+// What may round a place's name in his words and is no part of it: the
+// wide colon and the curly quotes' closings too, which set a task off as
+// his own colon does (TalkPuts.js's SETS_OFF), and their openings, which a
+// name pasted in them bears. Left on the name, "start a cell in
+// core.nix\uff1a mend it" named no repository and started where the
+// session works (councils, 2026-12-10).
+const OPENS_PLACE = "(\"'`[<\u2018\u201c";
+const CLOSES_PLACE = ")]>\"'`.,;:!?\uff1a\u2019\u201d";
+
+// His `word` bare of what rounds a place's name (OPENS_PLACE before it,
+// CLOSES_PLACE after). Walked from each end and never matched: as a pattern
+// held to the word's end, a run of its marks further in was read again from
+// each of them, at every key, over every word of a pasted line, and over an
+// asking line once for each colon the foot tries (TalkColon.js; councils,
+// 2026-12-10).
+function roundedPlace(word) {
+    const typed = String(word ?? "");
+    let from = 0;
+    let to = typed.length;
+    while (from < to && OPENS_PLACE.includes(typed[from])) {
+        from += 1;
+    }
+    while (to > from && CLOSES_PLACE.includes(typed[to - 1])) {
+        to -= 1;
+    }
+    return typed.slice(from, to);
+}
 
 // The names of the zones among the node's `places`, as launcher/Wheres.js's
 // listable left them (`{ kind, name }`): what the node calls a zone and
@@ -202,7 +188,8 @@ function zonesNamed(places) {
 // whatever its shape, so one mistyped is said and never started somewhere
 // else; a repository of `wheres` names it there after "in" alone, since a
 // plain word is a place's name only by that list; and further on, only a
-// zone that's listed, right after "in" or "inside" (putLater). The node starts
+// zone that's listed, after "in" or "inside" with whose it is or what he
+// calls it between or not (putLater). The node starts
 // only at a place it lists (KP0L6A [9aba57d9]), a zone never checked out
 // here among them, so a //path that is none of `wheres` nor of `zones`, the
 // node's own names for them (zonesNamed), is no place, unless it's the
@@ -218,7 +205,7 @@ function zonesNamed(places) {
 // told to say which repository (Joel's, 2026-12-09 22:58Z).
 function placeSaid(text, wheres, cut, zones) {
     const typed = String(text ?? "").trim().split(BETWEEN);
-    const words = typed.map(word => word.replace(ROUND_PLACE, ""));
+    const words = typed.map(roundedPlace);
     const thing = thingIn(typed.map(word => word.toLowerCase()));
     if (thing < 0) {
         return { place: "", named: "", near: "" };
@@ -227,19 +214,19 @@ function placeSaid(text, wheres, cut, zones) {
     const known = starts.filter(one => one.startsWith("//"))
         .concat(Array.isArray(zones) ? zones : []);
     const repos = starts.filter(one => !one.startsWith("//")).map(one => one.toLowerCase());
-    const ends = Puts.endsAt(typed, thing);
-    const put = Puts.putAfter(words, thing, ends, repos);
+    const line = { typed, words };
+    const put = Puts.putAfter(line, thing, Puts.endsAt(typed, thing), { repos, known });
     const zone = Puts.zoneIn(put.word);
     if (zone !== "") {
         if (known.includes(zone) || (cut === true && Puts.shaped(zone))) {
             return { place: zone, named: zone, near: "" };
         }
-        return { place: "", named: Puts.told(zone), near: Puts.told(Puts.nearOf(zone, known)) };
+        return { place: "", named: Puts.told(zone), near: Puts.nearOf(zone, known) };
     }
     const said = put.by === "in" ? put.word.toLowerCase() : "";
     const repo = starts.find(one => said !== "" && !one.startsWith("//")
         && one.toLowerCase() === said);
-    const later = repo ?? Puts.putLater(words, thing + 2, known, ends);
+    const later = repo ?? Puts.putLater(line, thing + 2, known);
     return { place: later, named: later, near: "" };
 }
 

@@ -469,7 +469,7 @@ pub fn entry(
     match parent.remove_if_empty(name) {
         Ok(true) => Outcome::Reclaimed,
         Ok(false) if matches!(dir.written_again(), Ok(true)) => {
-            Outcome::Kept("written again while it was cleared, so what's new stays".to_owned())
+            Outcome::Kept(crate::pass::WRITTEN_AGAIN.to_owned())
         }
         Ok(false) => Outcome::Failed("something was left in it".to_owned()),
         Err(error) => failed("removing it", error),
