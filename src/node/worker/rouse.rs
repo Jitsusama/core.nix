@@ -636,10 +636,13 @@ impl<S: Store> Shared<S> {
         // The word of the judgement that last ended and the
         // sessions it set, under one hold of them: a judgement
         // says its word before it lets them go.
+        // Asked before the sessions are held: a Mac runs a program for it.
+        let boot = crate::store::folders::boot_id();
         let (judged, seats, leaders) = {
             let inner = self.lock();
             let judged = held(&self.rousing.judged).take();
-            let (seats, leaders) = seat::read(inner.state.each_session(), &self.machine);
+            let here = (&*self.machine, boot.as_deref());
+            let (seats, leaders) = seat::read(inner.state.each_session(), here);
             (judged, seats, leaders)
         };
         if let Some((began, whole)) = judged {

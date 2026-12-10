@@ -81,10 +81,16 @@ helpers:
 - `rouse_leads.rs`: which sessions that node reads a leader's
   names and a leader's word from. A leader that parked lends its
   names, and one out of reach where none in reach goes by the name
-  a seat says; one that ended lends none. Of the sessions that
-  list one address, the word of who leads it is read from one in
-  reach over one out of reach, and from either over one that
-  ended.
+  a seat says, less each name a session in reach goes by; one
+  that ended lends none, nor one out of reach whose presence says
+  it ended. A park this machine wrote a boot ago is out of reach,
+  so a question from before the boot wakes the seat its leader
+  led by another name. Of the sessions that list one address, the
+  word of who leads it is read from one in reach over one out of
+  reach, and from either over one that ended; a word that names
+  none, by its bytes or its white space, hides no other. The two
+  cases of a park a boot ago say that they were skipped where the
+  machine names no boot.
 - `roused.rs`: what that node keeps toward it, and how far. What
   it settled, kept beside its holds for the node started after
   it, with a floor no line holds back for good; what a seat is

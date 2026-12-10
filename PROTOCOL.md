@@ -744,9 +744,13 @@ parked seat on a room only from a session that leads it, by the
 seat's own presence: its `orchestratedBy` says the line's sender, in
 any case, or another name, the id or an address, of one session held
 here that goes by both: one that runs or parked on a machine in
-reach or, where none such goes by the name the seat says, one whose
-machine is out of reach. A session that ended goes by no name here,
-nor one whose park this machine wrote in an earlier boot, so its
+reach or, where none such goes by the name the seat says, one out
+of reach. Out of reach is a session whose machine is, and one whose
+park this machine wrote in an earlier boot, where the machine and
+the park both name a boot: its hold went with that boot, and its
+node may begin it again. Such a session lends no name a session in
+reach goes by. A session that ended goes by no name here, also one
+whose presence says it ended on a machine since out of reach, so its
 other names are none of a later session that takes its address up,
 and an empty word, one of more than 64 bytes or one with white space
 in it names no leader. A seat that says its leader anew, or
@@ -760,8 +764,8 @@ its presence lists, letter for letter, and the leader it names is the
 seat only by an address of the seat's, in any case. Where sessions
 list one address, what the one in nearest reach says of who leads it
 is read, also where it says none does: one that runs or parked on a
-machine in reach, then one whose machine is out of reach, then one
-that ended or whose park this machine wrote in an earlier boot. Of
+machine in reach, then one out of reach, by its machine or by such
+a park, then one that ended. Of
 two in one reach, the word of one that names a leader is read over
 that of one that names none, and of two that each name one, that of
 the session whose id sorts last. At
