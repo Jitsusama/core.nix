@@ -4176,6 +4176,62 @@ mod tests {
         );
     }
 
+    // A row of 10 December 2026: a cell's senses were let go and
+    // taken again in one second while it waited, and its wait heard
+    // nothing of what moved in the hour after.
+    #[tokio::test(start_paused = true)]
+    async fn a_wait_hears_what_moves_after_its_cells_senses_are_taken_again() {
+        use crate::wire::Response;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let one = (58, 500);
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        let mine = format!("{TERN}/12");
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&mine]), true);
+        shared.gather_senses_once(&open).await;
+        (shared.client, shared.client_started) = (Some(one.0), Some(one.1));
+        let read = shared.sensed("AAAAAA".to_owned(), 0).await;
+        let Ok(Response::Sensed(records)) = read else {
+            panic!("the cell reads its senses: {read:?}");
+        };
+        let after = records[0]["seq"].as_u64().expect("a count");
+        let wait = |after: u64| {
+            let shared = shared.clone();
+            tokio::spawn(
+                async move { shared.sensed_within("AAAAAA".to_owned(), after, 3600).await },
+            )
+        };
+        let mut waiting = wait(after);
+        settled().await;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[]), true);
+        shared.gather_senses_once(&open).await;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&mine]), true);
+        shared.gather_senses_once(&open).await;
+        settled().await;
+        if waiting.is_finished() {
+            // Its record taken anew may answer it, telling nothing
+            // moved; its cell then waits again past it, as a cell does.
+            let answered = waiting.await.expect("the wait ran");
+            let Ok(Response::Sensed(anew)) = answered else {
+                panic!("the wait is answered with records: {answered:?}");
+            };
+            let seqs = anew.iter().filter_map(|record| record["seq"].as_u64());
+            waiting = wait(seqs.max().unwrap_or(after));
+            settled().await;
+        }
+        assert!(!waiting.is_finished(), "nothing has moved yet");
+        let line = json!({"unit": mine, "fields": {"draft": "no"}});
+        let found = shared.sensing.tray.found("changes", &[line], 2_000);
+        assert_eq!(found.map(|found| found.moved), Ok(1));
+        let answered = tokio::time::timeout(Duration::from_secs(20), waiting).await;
+        let Ok(Ok(Ok(Response::Sensed(moved)))) = answered else {
+            panic!("the wait is answered as its record moves: {answered:?}");
+        };
+        assert_eq!(moved[0]["told"][0]["unit"], json!(mine));
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_wait_open_as_a_node_starts_again_is_answered_only_past_its_count() {
         use crate::wire::Response;
