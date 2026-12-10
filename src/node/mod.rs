@@ -28722,17 +28722,18 @@ impl<S: Store> Shared<S> {
     /// program parking soon after its start ([`says_one_parked_early`]),
     /// unless its command resumes a session: one resuming is recorded
     /// parked while it waits for its turn, and starts by itself, so it
-    /// isn't looked at. Where its runs are cut a `tree`, that is said
-    /// beside the hold before its holder starts ([`hold::say_tree`]),
-    /// so no hold stands whose tree only this process knows, and
-    /// taken away again where the holder never holds.
+    /// isn't looked at. Where its runs are cut a `tree`, that is kept
+    /// with the lines of this node's holds before its holder starts
+    /// ([`comes_back::Kept::say_tree`]), so no hold stands whose tree
+    /// only this process knows, and taken away again where the holder
+    /// never holds.
     async fn holds(
         &self,
         starter: Arc<Starter>,
         begins: PathBuf,
         (within, command): (Vec<String>, Vec<String>),
         (exactly, none_joined): (bool, bool),
-        tree: Option<hold::Tree>,
+        tree: Option<tree_again::Tree>,
     ) -> Result<(String, Option<(u32, Option<String>)>), String> {
         let realm = self.realm.clone();
         let resumes = hold::turn::resumed(&command).is_some();
@@ -28744,10 +28745,10 @@ impl<S: Store> Shared<S> {
             // its holder has its first start wait its turn.
             no_echo: resumes,
         };
-        let (processes, beside) = (self.processes.clone(), self.held.clone());
+        let (processes, kept) = (self.processes.clone(), self.kept_holds());
         // Through the login shell, each start of it: the holder has only
         // the node's environment, where a woken `pi` wouldn't be found.
-        let (held, holder) = tokio::task::spawn_blocking(move || {
+        let (unkept, begun) = tokio::task::spawn_blocking(move || {
             let reads = |holder: u32| {
                 let since = i32::try_from(holder)
                     .ok()
@@ -28755,26 +28756,29 @@ impl<S: Store> Shared<S> {
                 (holder, since)
             };
             let id = hold::new_id();
-            if let Some(tree) = &tree
-                && let Err(error) = hold::say_tree(&beside, &id, tree)
-            {
-                said!(
-                    "the tree {} that the hold {id} is cut couldn't be said beside it, so its \
-                     line keeps none and a boot's return of its session begins where its \
-                     launcher stood: {error}",
+            let unkept = tree.as_ref().and_then(|tree| {
+                let error = kept.say_tree(&id, tree).err()?;
+                Some(format!(
+                    "the tree {} that the hold {id} is cut couldn't be kept with the lines of \
+                     this node's holds, so its line keeps none and a boot's return of its \
+                     session begins where its launcher stood: {error}",
                     tree.name.escape_debug()
-                );
-            }
+                ))
+            });
             let told = (within.as_slice(), command.as_slice());
             let held = starter.start_named(id.clone(), &realm, &begins, told, (true, how), reads);
             if held.is_err() {
-                hold::unsay_tree(&beside, &id);
+                kept.unsay_tree(&id);
             }
-            held
+            (unkept, held)
         })
         .await
-        .map_err(|error| format!("its start stopped: {error}"))?
-        .map_err(|error| format!("it didn't start: {error}"))?;
+        .map_err(|error| format!("its start stopped: {error}"))?;
+        // Said here, by the task that asked, as its other lines are.
+        if let Some(unkept) = unkept {
+            said!("{unkept}");
+        }
+        let (held, holder) = begun.map_err(|error| format!("it didn't start: {error}"))?;
         if !resumes {
             tokio::spawn(says_one_parked_early(self.held.clone(), held.clone()));
         }

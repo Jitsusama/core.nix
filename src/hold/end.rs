@@ -411,7 +411,6 @@ fn take_away(dir: &Path, id: &str) -> io::Result<()> {
         ending(dir, id),
         fenced(dir, id),
         super::stood::stood(dir, id),
-        super::tree::tree(dir, id),
         seat(dir, id),
         dir.join(format!(".{id}.seat")),
     ]

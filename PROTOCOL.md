@@ -26999,17 +26999,28 @@ A start that carries a zone, on a machine that cuts trees (see
 `trees`), runs in a tree its node named, entered by the words the
 start goes within, while its hold's folder is where its launcher
 began. So before such a hold's holder starts its node writes
-`<id>.tree` beside it, `{"name", "zone"}`, over nothing and for its
-account alone. The node alone writes and reads it: a holder never
-touches it, a session is told nothing of it, and it goes as the
-hold is ended by an ask or, left beside no record, as a tree is
-said ten minutes or more later. A hold's line keeps it as `"tree"`,
+`<id>.tree`, `{"name", "zone"}`, where it keeps the lines of its
+holds, over nothing and for its account alone, in that folder
+opened and judged as a line's write opens it. The node alone writes
+and reads it, and reads a tree from nowhere else: a holder never
+touches it, a session is told nothing of it, and it goes at the
+look that finds its hold lying here no longer, ten minutes or more
+after it was written. Until 10 December 2026 it lay beside the
+hold, where on a machine whose sessions write files of their own
+in the holds folder a fenced command of the node's account could
+lay one for any hold, which a boot then believed. Where it can't be
+written the start goes on, and the log says `the tree NAME that the
+hold ID is cut couldn't be kept with the lines of this node's
+holds, so its line keeps none and a boot's return of its session
+begins where its launcher stood: ERROR`: after a boot that session
+is begun at its launcher's folder, where pi asks of nobody whether
+to fork it. A hold's line keeps it as `"tree"`,
 for as long as the same session stands there, and keeps `"treeless":
 true` once the hold is marked `<id>.stood`. A line that keeps a
 tree and no such mark has its session begun again where its hold's
 program started, within the cut by the kept name, so the cut takes
 up the tree that stands and pi resumes in it; the new hold's tree is
-said beside it in turn. The name is given to the cut as the
+kept in turn. The name is given to the cut as the
 session's account, so it is believed only of a line no other
 account could have written, where it is `sprout-`, digits, `-` and
 eight hex digits and its zone is one a cut may be given. Any other

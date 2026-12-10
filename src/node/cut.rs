@@ -40,8 +40,8 @@
 use std::path::{Component, Path};
 use std::time::Duration;
 
+use super::tree_again::Tree;
 use crate::declared::Declared;
-use crate::hold::Tree;
 use crate::wire::Start;
 
 /// How much longer a sprout carrying a zone waits for its session to be
@@ -122,8 +122,8 @@ const CUTS_OR_ENDS: &str = cuts_or!(
 /// session that ran in a tree ([`super::tree_again`]), so the cut
 /// takes up the tree that stands. No other word names a tree, and
 /// nothing else writes the cut's words. It answers beside them the
-/// tree they cut, for the node to say beside the hold
-/// ([`crate::hold::tree`]). Every run goes within them, the first and
+/// tree they cut, for the node to keep with the lines of its holds
+/// ([`super::tree_again`]). Every run goes within them, the first and
 /// each after a park, so the command pi names for its next begins in the
 /// tree too, the cut taking up the tree it cut before by its name. Only
 /// a start `launched` within this machine's launcher cuts one, so the cut
