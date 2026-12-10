@@ -26166,6 +26166,346 @@ mod tests {
         );
     }
 
+    /// `machine` as a node started again on what it kept: every
+    /// folder of it copied whole to a place of its own, each file
+    /// with the time it was last written. Nothing a process holds
+    /// by the path of its state's folder is the copy's, as nothing
+    /// a node held in memory is a later node's.
+    fn started_again(machine: &Machine) -> Machine {
+        fn copied(from: &Path, to: &Path) {
+            fs::create_dir_all(to).expect("a folder made");
+            for entry in fs::read_dir(from).expect("a folder read") {
+                let entry = entry.expect("an entry read");
+                let (from, to) = (entry.path(), to.join(entry.file_name()));
+                if entry.file_type().expect("its kind").is_dir() {
+                    copied(&from, &to);
+                    continue;
+                }
+                fs::copy(&from, &to).expect("a file copied");
+                let written = fs::metadata(&from).and_then(|kept| kept.modified());
+                let file = fs::File::options().write(true).open(&to).expect("opened");
+                file.set_modified(written.expect("its time read"))
+                    .expect("its time kept");
+            }
+        }
+        let again = Machine::new(machine.name);
+        let whole = |of: &Machine| of.places.state.parent().map(Path::to_owned);
+        let from = whole(machine).expect("the first one's folder");
+        copied(&from, &whole(&again).expect("a folder of its own"));
+        again
+    }
+
+    // At a node's start on 10 December 2026 the sessions of twelve
+    // quests were told 24 times over of rooms that only read them,
+    // each a finding they had been told before: what was told was
+    // kept only while the node ran. Kept on disk, a node started
+    // again tells them only where the room says twice as much.
+    #[test]
+    fn a_reader_told_of_is_told_of_by_a_node_started_again_only_where_it_says_more() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        near.findings();
+        let made = said_at(b"notes\n", Version::default().changed_on("tern"));
+        let notes = format!("record/{TERNS_NOTES}");
+        let one = || holds_of_it(BTreeMap::from([(notes.clone(), made.clone())]));
+        near.hear(one()).expect("what it wrote is heard");
+        assert_eq!(told_since(&mut near).len(), 1, "told of by the first node");
+
+        let again = started_again(&skiff);
+        let mut anew = again.exchange(&Machine::new("tern")).for_worker();
+        anew.hear(one()).expect("what it wrote is heard again");
+        assert!(
+            told_since(&mut anew).is_empty(),
+            "a node started again, hearing no more, has nobody told again"
+        );
+
+        let third = started_again(&again);
+        let mut third = third.exchange(&Machine::new("tern")).for_worker();
+        let more = "record/attachments/more-from-tern.md".to_owned();
+        let two = holds_of_it(BTreeMap::from([(notes, made.clone()), (more, made)]));
+        third.hear(two).expect("what more it wrote is heard");
+        let told = told_since(&mut third);
+        assert!(
+            matches!(told.as_slice(), [one] if one.contains("at least 2 of the files")),
+            "started once more and hearing twice as many, it tells of it anew: {told:?}"
+        );
+    }
+
+    // A hand that says the same gift again, as at each carry to a
+    // room, changes nothing of what the worker holds: the mark stands
+    // as it was written, and nobody is told again for it.
+    #[test]
+    fn a_reader_given_the_quest_again_as_it_stands_has_nobody_told_again() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        near.findings();
+        let made = said_at(b"notes\n", Version::default().changed_on("tern"));
+        let notes = format!("record/{TERNS_NOTES}");
+        let one = || holds_of_it(BTreeMap::from([(notes.clone(), made.clone())]));
+        near.hear(one()).expect("what it wrote is heard");
+        assert_eq!(told_since(&mut near).len(), 1, "told of by the first node");
+        drop(near);
+
+        // Said again and again until the clock that stamps a file has
+        // moved on, so a mark written anew would show a time of its own.
+        let mark = skiff.places.state.join("given").join("tern").join(QUEST);
+        let stamped = |at: &Path| fs::metadata(at).and_then(|kept| kept.modified());
+        let before = stamped(&mark).expect("the mark's time");
+        let probe = skiff.places.state.join("probe");
+        for _ in 0..1_000_000 {
+            skiff.places.give("tern", QUEST).expect("given again");
+            fs::write(&probe, "").expect("a file written now");
+            if stamped(&probe).expect("its time") > before {
+                break;
+            }
+        }
+        skiff.places.give("tern", QUEST).expect("given once more");
+        assert!(
+            stamped(&probe).expect("its time") > before,
+            "the clock moved on"
+        );
+        assert_eq!(
+            stamped(&mark).expect("the mark's time"),
+            before,
+            "and the mark stands as it was written"
+        );
+
+        let again = started_again(&skiff);
+        let mut anew = again.exchange(&Machine::new("tern")).for_worker();
+        anew.hear(one()).expect("what it wrote is heard again");
+        assert!(
+            told_since(&mut anew).is_empty(),
+            "the same gift said again, nobody is told again"
+        );
+    }
+
+    // As many are kept as may be and no more: one fewer keeps all, a
+    // pair kept already is kept anew with nothing let go, and one
+    // more pair lets all go.
+    #[test]
+    fn what_was_told_of_readers_is_kept_for_so_many_and_one_more_lets_all_go() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        near.findings();
+        let kept = skiff.places.state.join("told-changed");
+        let wrens = || fs::read_dir(kept.join("wren")).map_or(0, Iterator::count);
+        fs::create_dir_all(kept.join("wren")).expect("a folder of another worker's");
+        for one in 1..TOLD_OF_KEPT {
+            fs::write(kept.join("wren").join(one.to_string()), "1 0\n").expect("kept");
+        }
+        let made = said_at(b"notes\n", Version::default().changed_on("tern"));
+        let notes = format!("record/{TERNS_NOTES}");
+        let more = "record/attachments/more-from-tern.md".to_owned();
+        let one = holds_of_it(BTreeMap::from([(notes.clone(), made.clone())]));
+        let two = || {
+            holds_of_it(BTreeMap::from([
+                (notes.clone(), made.clone()),
+                (more.clone(), made.clone()),
+            ]))
+        };
+        near.hear(one).expect("what it wrote is heard");
+        assert_eq!(told_since(&mut near).len(), 1, "told of");
+        assert!(kept.join("tern").join(QUEST).exists(), "and kept as told");
+        assert_eq!(
+            wrens(),
+            TOLD_OF_KEPT - 1,
+            "one fewer than may be kept: all stand"
+        );
+
+        // As many as may be are kept now, and one more of wren's is
+        // laid past them. The pair kept already is kept anew, at
+        // twice the files, and nothing is let go.
+        fs::write(kept.join("wren").join("0"), "1 0\n").expect("one more kept");
+        let mut anew = skiff.exchange(&Machine::new("tern")).for_worker();
+        anew.hear(two()).expect("what more it wrote is heard");
+        assert_eq!(told_since(&mut anew).len(), 1, "told of twice as many");
+        assert_eq!(wrens(), TOLD_OF_KEPT, "a pair kept already lets nothing go");
+
+        // Tern's taken away, as many are kept as may be. A pair not
+        // kept is one more: all are let go.
+        fs::remove_file(kept.join("tern").join(QUEST)).expect("tern's forgotten by hand");
+        let mut third = skiff.exchange(&Machine::new("tern")).for_worker();
+        third.hear(two()).expect("what it wrote is heard once more");
+        assert_eq!(told_since(&mut third).len(), 1, "told of as never before");
+        assert!(kept.join("tern").join(QUEST).exists(), "and kept as told");
+        assert!(!kept.join("wren").exists(), "with all kept before let go");
+    }
+
+    // A gift changed and changed back with no link looking, as while
+    // the node is down, is a giving changed since the sessions were
+    // told: the mark's own time says so, and the next link's first
+    // word of the worker's tells of it anew, though it says no more.
+    #[test]
+    fn a_reader_whose_mark_was_written_again_with_no_link_looking_is_told_of_anew() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        near.findings();
+        let made = said_at(b"notes\n", Version::default().changed_on("tern"));
+        let notes = format!("record/{TERNS_NOTES}");
+        let one = || holds_of_it(BTreeMap::from([(notes.clone(), made.clone())]));
+        near.hear(one()).expect("what it wrote is heard");
+        assert_eq!(told_since(&mut near).len(), 1, "told of on the first link");
+        drop(near);
+
+        // A link begun anew with the mark as it was: nobody is told.
+        let mut second = skiff.exchange(&Machine::new("tern")).for_worker();
+        second.hear(one()).expect("what it wrote is heard again");
+        assert!(
+            told_since(&mut second).is_empty(),
+            "the mark as it was, nobody is told"
+        );
+        drop(second);
+
+        // A seat given and then only the reading again, each by a
+        // hand's word, until the mark's time has moved: the clock
+        // that stamps a file may be coarser than two words apart.
+        let mark = skiff.places.state.join("given").join("tern").join(QUEST);
+        let stamped = || fs::metadata(&mark).and_then(|mark| mark.modified());
+        let before = stamped().expect("the mark's time");
+        for _ in 0..1_000_000 {
+            skiff
+                .places
+                .give_a_seat("tern", QUEST)
+                .expect("given a seat");
+            skiff
+                .places
+                .give("tern", QUEST)
+                .expect("only to read again");
+            if stamped().expect("the mark's time") != before {
+                break;
+            }
+        }
+        assert_ne!(stamped().expect("the mark's time"), before, "written again");
+
+        let mut third = skiff.exchange(&Machine::new("tern")).for_worker();
+        third.hear(one()).expect("what it wrote is heard once more");
+        assert_eq!(
+            told_since(&mut third).len(),
+            1,
+            "its mark written again since, it is told of anew"
+        );
+    }
+
+    // A worker given the quest to write has what was told of it
+    // forgotten at each word of its. Where that can't be, the log
+    // says so once a link, and not at the worker's pace.
+    #[test]
+    fn what_was_told_that_cant_be_forgotten_is_said_once_a_link() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        near.findings();
+        let kept = skiff
+            .places
+            .state
+            .join("told-changed")
+            .join("tern")
+            .join(QUEST);
+        fs::create_dir_all(kept.join("in the way")).expect("a folder where the file would be");
+        let given = skiff.places.give_to_write("tern", QUEST);
+        given.expect("the quest given to write");
+        let before = crate::lines::said().len();
+        let made = said_at(b"notes\n", Version::default().changed_on("tern"));
+        let notes = format!("record/{TERNS_NOTES}");
+        for _ in 0..3 {
+            let says = holds_of_it(BTreeMap::from([(notes.clone(), made.clone())]));
+            near.hear(says).expect("a word of the writer's is heard");
+        }
+        let said = said_since(before, "can't be forgotten");
+        assert_eq!(said.len(), 1, "said once for three words of its: {said:?}");
+    }
+
+    // A file cut short as it was written, one that holds no count,
+    // and one damaged into what is no text each read as never told:
+    // the sessions are told once more and the file is written whole,
+    // so the next link tells nobody.
+    #[test]
+    fn what_was_told_that_reads_as_no_count_is_told_of_once_and_kept_whole() {
+        let cut_short: [&[u8]; 4] = [b"", b"many files\n", b"1", b"\xff\xfe\n"];
+        for kept in cut_short {
+            let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+            holds_said(&mut near);
+            near.findings();
+            let at = skiff.places.state.join("told-changed").join("tern");
+            fs::create_dir_all(&at).expect("the folder of what tern was told");
+            fs::write(at.join(QUEST), kept).expect("a file that holds no count");
+            let made = said_at(b"notes\n", Version::default().changed_on("tern"));
+            let notes = format!("record/{TERNS_NOTES}");
+            let one = || holds_of_it(BTreeMap::from([(notes.clone(), made.clone())]));
+            near.hear(one()).expect("what it wrote is heard");
+            assert_eq!(told_since(&mut near).len(), 1, "told of, after {kept:?}");
+            let whole = fs::read_to_string(at.join(QUEST)).expect("the file read");
+            let mut words = whole.split_whitespace();
+            assert_eq!(
+                words.next(),
+                Some("1"),
+                "kept whole, the count first: {whole:?}"
+            );
+            assert!(
+                words
+                    .next()
+                    .is_some_and(|time| time.parse::<u128>().is_ok()),
+                "and the time its mark showed: {whole:?}"
+            );
+            let mut anew = skiff.exchange(&Machine::new("tern")).for_worker();
+            anew.hear(one()).expect("what it wrote is heard again");
+            assert!(
+                told_since(&mut anew).is_empty(),
+                "and on the next link nobody is told"
+            );
+        }
+    }
+
+    // What was told is this machine's to keep, and a record of it
+    // that can't be read is no leave to tell at every link: the log
+    // says so and nobody is told.
+    #[test]
+    fn a_reader_whose_telling_cant_be_read_has_nobody_told() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        near.findings();
+        let kept = skiff
+            .places
+            .state
+            .join("told-changed")
+            .join("tern")
+            .join(QUEST);
+        fs::create_dir_all(&kept).expect("a folder where the file would be");
+        let before = crate::lines::said().len();
+        let made = said_at(b"notes\n", Version::default().changed_on("tern"));
+        let notes = format!("record/{TERNS_NOTES}");
+        let says = holds_of_it(BTreeMap::from([(notes, made)]));
+        near.hear(says).expect("what it wrote is heard");
+        assert!(
+            told_since(&mut near).is_empty(),
+            "what was told can't be read, so nobody is told"
+        );
+        let said = said_since(before, "can't be read");
+        assert_eq!(said.len(), 1, "and the log says so: {said:?}");
+    }
+
+    // Nor is anybody told where what they are told can't be kept:
+    // told and not kept, they would be told again at every link.
+    #[test]
+    fn a_reader_whose_telling_cant_be_kept_has_nobody_told() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        near.findings();
+        let kept = skiff.places.state.join("told-changed");
+        fs::create_dir_all(&kept).expect("the folder of what was told");
+        std::os::unix::fs::symlink("nowhere", kept.join("tern")).expect("a link to nothing");
+        let before = crate::lines::said().len();
+        let made = said_at(b"notes\n", Version::default().changed_on("tern"));
+        let notes = format!("record/{TERNS_NOTES}");
+        let says = holds_of_it(BTreeMap::from([(notes, made)]));
+        near.hear(says).expect("what it wrote is heard");
+        assert!(
+            told_since(&mut near).is_empty(),
+            "what is told can't be kept, so nobody is told"
+        );
+        let said = said_since(before, "can't be kept");
+        assert_eq!(said.len(), 1, "and the log says so: {said:?}");
+    }
+
     // Our council on the journal (000014): an ask of a reader's
     // journal that lapsed was forgotten, so its late answer was
     // refused as unasked, where a writer's is waited on and taken.
