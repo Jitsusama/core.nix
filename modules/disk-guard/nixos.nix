@@ -123,6 +123,14 @@ in
           made_by = "pi-packages";
           for = "what the agents run, by the host it was fetched from, and the stores it installs from";
         };
+        # Whole, not log by log: its folders are named for where each
+        # session worked, hundreds of them. On 10 December its 2,101
+        # files summed to 51 GiB, all of it read as the rest of home.
+        "agents' session logs" = inHome {
+          roots = inHomes [ ".pi/agent/sessions" ];
+          made_by = "pi, a log for each session";
+          for = "what each session said and did, to resume it, mine it and count what it spent";
+        };
         "caches" = inHome {
           roots = inHomes [ ".cache" ];
           each = named;

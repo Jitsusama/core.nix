@@ -221,7 +221,8 @@
   # from whatever owns it, so one that moves there moves here: the work
   # trees, the quests' scratch, the checkouts, the package stores and
   # the containers from where the account's guard reclaims, the caches
-  # and the agents' packages from the account's own settings. The call
+  # and the agents' packages from the account's own settings, the
+  # session logs from where the spend watch reads them. The call
   # transcriber's is the graphical role's, which a workstation needn't
   # have, so it is held as written. Where the machine gives cargo's
   # builds a filesystem of their own, the file behind it is a class too.
@@ -234,7 +235,7 @@
       whole = name: roots: classes.${name}.roots == roots && !(classes.${name}.each or false);
     in
     holds "disk-account-names-what-a-home-holds"
-      "A workstation's account of its disks no longer names the agents' work trees, the quests' scratch, the checkouts, the caches, the agents' packages, the package stores, the containers, the call transcriber's models or cargo's builds as classes of their own, the first five folder by folder, or names one where its owner doesn't keep it."
+      "A workstation's account of its disks no longer names the agents' work trees, the quests' scratch, the checkouts, the caches, the agents' packages, the agents' session logs, the package stores, the containers, the call transcriber's models or cargo's builds as classes of their own, the first five folder by folder, or names one where its owner doesn't keep it."
       (
         reclaimed.installs.roots == (
           classes.checkouts.roots ++ classes."agents' work trees".roots ++ classes."quests' scratch".roots
@@ -244,6 +245,7 @@
         && each "quests' scratch" [ reclaimed.workspaces.path ]
         && each "caches" [ home.xdg.cacheHome ]
         && each "agents' packages" [ home.jitsusama.pi-packages.root ]
+        && whole "agents' session logs" [ home.jitsusama.spend-watch.paths.sessions ]
         && whole "call transcriber's models" [ "${home.xdg.cacheHome}/call-transcripts" ]
         && whole "package stores" [
           reclaimed.go-mod.path
