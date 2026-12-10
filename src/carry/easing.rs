@@ -2270,6 +2270,46 @@ mod tests {
         );
     }
 
+    // Our councils on the holder's count (000242, 000248, 10 December
+    // 2026): a presence file that names this machine was read as one
+    // a link carried, its hold and its count taken from its own
+    // body, and listed as a session here; the look then read its
+    // screen off a count no holder here said, or took it as parked
+    // by another session's holder. Made a session by the reader the
+    // node uses, such a presence says no hold: nothing is told of
+    // its screen by a count, and parked it is one no holder would
+    // wake, which stays.
+    #[test]
+    fn a_presence_naming_this_machine_hands_the_look_no_hold_or_count() {
+        let named = |id: &str, state: &str| {
+            let body = json!({
+                "session": id, "addresses": [id.to_uppercase()], "state": state, "at": NOW,
+                "machine": "skiff", "heldAs": "0d1e", "joinedAs": {"joined": 0},
+            });
+            let read = crate::store::Presence {
+                session: id.to_owned(),
+                body: std::sync::Arc::new(body),
+                elsewhere: Some("skiff".to_owned()),
+                lives: true,
+                unreachable_since: None,
+            };
+            crate::mesh::session(&read, "skiff").expect("a session of skiff's")
+        };
+        let sessions = [named("s1", "idle"), named("s2", "parked")];
+        assert_eq!(
+            sessions
+                .each_ref()
+                .map(|one| (one.held.as_deref(), one.joined)),
+            [(None, None); 2],
+            "no holder here holds either, running or parked, whatever its body says"
+        );
+        assert_eq!(
+            on_screens(&sessions[..1]),
+            [None],
+            "so the count its own body says tells nothing of its screen"
+        );
+    }
+
     #[test]
     fn what_a_session_says_of_its_screen_goes_before_its_holders_count() {
         let old = ago(600).to_string();

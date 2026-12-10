@@ -1567,6 +1567,49 @@ mod tests {
         );
     }
 
+    // Our council on the look's read of a holder's count (000248, 10
+    // December 2026): a presence file that names this machine as its
+    // `machine` was read as one a link carried, so the hold, the
+    // count and the starter its own body said were taken as another
+    // machine's word of it. A session could name another session's
+    // parked holder as its own that way. A link carries only what
+    // another machine says, so one that names this machine is this
+    // machine's own, and those words of its body are read as nothing.
+    #[test]
+    fn a_presence_naming_this_machine_says_no_hold_count_or_starter_of_its_own() {
+        let named = |machine: &str| {
+            let body = json!({
+                "session": "01a1", "addresses": ["KESTRL"], "at": "2026-12-10T04:00:00Z",
+                "machine": machine, "heldAs": "5e551011", "startedByAs": "HARBOR",
+                "joinedAs": {"joined": 0},
+            });
+            let read = Presence {
+                session: "01a1".to_owned(),
+                body: body.into(),
+                elsewhere: Some(machine.to_owned()),
+                lives: true,
+                unreachable_since: None,
+            };
+            let said = session(&read, "skiff").expect("a presence reads");
+            (said.machine, said.held, said.started_by, said.joined)
+        };
+        assert_eq!(
+            named("kestrel"),
+            (
+                "kestrel".to_owned(),
+                Some("5e551011".to_owned()),
+                Some("HARBOR".to_owned()),
+                Some(0)
+            ),
+            "another machine's, as a link wrote it"
+        );
+        assert_eq!(
+            named("skiff"),
+            ("skiff".to_owned(), None, None, None),
+            "this machine's own, whose holders and starts are read where they are kept"
+        );
+    }
+
     #[test]
     fn a_session_says_what_it_does_next_leaving_it_out_when_it_cant_be_read() {
         let presence = |doing: Value| Presence {
