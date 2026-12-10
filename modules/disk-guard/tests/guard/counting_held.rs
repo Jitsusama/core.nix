@@ -12,12 +12,13 @@ use crate::counting_kinds::{
 };
 use crate::daemon::{Home, walks};
 use disk_guard::accounting::Counted;
+use disk_guard::config::Config;
 use disk_guard::counting::said::{NOTHING_COUNTED, under_way};
-use disk_guard::daemon::{Counter, Placing};
+use disk_guard::daemon::{Counter, Guard, Placing};
 use std::fs;
 use std::path::Path;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 /// What a count through `root` found, as of the disk `on_its_own`
 /// names for it: `own`'s, or every other root's.
@@ -36,6 +37,29 @@ fn pass(pass: u32) -> f64 {
     NIGHT + 400.0 * f64::from(pass - 1)
 }
 
+/// A guard of `config` with its night's first pass taken up, which
+/// met `busy`'s disk under another count, as each pass after does
+/// for as long as the flag that comes last is set. What it hears and
+/// each root it asked through come with it, as `answering` gives them.
+fn held_at_first(
+    home: &Home,
+    config: Config,
+    busy: &Path,
+) -> (Guard, Arc<Mutex<Vec<String>>>, Asked, Arc<AtomicBool>) {
+    let held = Arc::new(AtomicBool::new(true));
+    let (holds, on) = (Arc::clone(&held), busy.to_owned());
+    let (mut guard, heard, asked) = answering(home, config, move |root| {
+        if root == on && holds.load(Ordering::Relaxed) {
+            return Err(under_way());
+        }
+        found_on(&on, root)
+    });
+    guard.count_placed_with(on_its_own(busy));
+    until(&mut guard, NIGHT, &|| !walks(home, "account").is_empty());
+    taken_up(&mut guard);
+    (guard, heard, asked, held)
+}
+
 /// How many roots `asked` holds.
 fn tried(asked: &Asked) -> usize {
     asked.lock().unwrap().len()
@@ -50,17 +74,7 @@ fn a_disk_another_count_holds_is_left_five_minutes_and_no_disk_counted_is_read_a
     let third = home.root.join("third");
     fs::create_dir(&third).unwrap();
     also(&mut config, "c third", &third);
-    let held = Arc::new(AtomicBool::new(true));
-    let (holds, on) = (Arc::clone(&held), busy.clone());
-    let (mut guard, heard, asked) = answering(&home, config, move |root| {
-        if root == on && holds.load(Ordering::Relaxed) {
-            return Err(under_way());
-        }
-        found_on(&on, root)
-    });
-    guard.count_placed_with(on_its_own(&busy));
-    until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
-    taken_up(&mut guard);
+    let (mut guard, heard, asked, held) = held_at_first(&home, config, &busy);
     assert_eq!(
         *asked.lock().unwrap(),
         [busy.clone(), sound.clone()],
@@ -154,17 +168,7 @@ fn a_night_the_guard_couldnt_go_on_with_says_nothing_of_a_held_disk_it_never_tri
     let (mut config, busy, sound) = two_roots(&home);
     let mark = home.root.join("hold");
     config.writer_holds = vec![mark.clone()];
-    let held = Arc::new(AtomicBool::new(true));
-    let (holds, on) = (Arc::clone(&held), busy.clone());
-    let (mut guard, heard, asked) = answering(&home, config, move |root| {
-        if root == on && holds.load(Ordering::Relaxed) {
-            return Err(under_way());
-        }
-        found_on(&on, root)
-    });
-    guard.count_placed_with(on_its_own(&busy));
-    until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
-    taken_up(&mut guard);
+    let (mut guard, heard, asked, held) = held_at_first(&home, config, &busy);
     // A writers' hold stands from the first pass until past an hour
     // after it: no pass is made in it, so none has found the disk
     // held again, and the night neither leaves it nor says it did.
