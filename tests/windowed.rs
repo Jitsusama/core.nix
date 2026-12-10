@@ -219,6 +219,23 @@ fn window(held: &Path, id: &str) -> UnixStream {
     window
 }
 
+/// Reads `from` into `buffer` as [`Read::read`] does, and again
+/// where a read was interrupted. A read under a timeout ends so,
+/// nothing read, when the word of a signal wakes its thread, as the
+/// end of another case's child does while the thread that started
+/// it starts one more. Taken for the window's end, it failed a case
+/// whose window, holder and join all stood, well inside its patience
+/// (a gate of 10 December 2026, and 5 of 360 runs of the window
+/// cases twelve at once).
+fn read_through(from: &mut impl Read, buffer: &mut [u8]) -> std::io::Result<usize> {
+    loop {
+        match from.read(buffer) {
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            read => return read,
+        }
+    }
+}
+
 /// Reads `window` until it has shown `wanted`, failing past the test's
 /// patience with what it did show, and answers all it showed.
 fn sees(window: &mut UnixStream, wanted: &str) -> String {
@@ -228,7 +245,7 @@ fn sees(window: &mut UnixStream, wanted: &str) -> String {
     let mut seen = String::new();
     let mut buffer = [0u8; 4096];
     while !seen.contains(wanted) {
-        let read = window.read(&mut buffer).unwrap_or(0);
+        let read = read_through(window, &mut buffer).unwrap_or(0);
         assert!(
             read > 0,
             "the window never showed {wanted:?}; it showed {seen:?}"
