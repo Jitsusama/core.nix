@@ -486,6 +486,12 @@ fn lane_word(here: &str, looked: &Looked, lane: &Session) -> Option<Word> {
                 "{who}, parked, though whether in this boot can't be told"
             ))),
         },
+        // No link of this machine's goes to itself, so one out of reach
+        // under its own name is out of no link's reach, and the marks
+        // its drop is timed by go unread with its body
+        // ([`crate::mesh::session`]): untold, it would keep the session
+        // it names here for as long as it stood.
+        State::Unreachable if lane.machine == here => None,
         State::Unreachable => {
             let away = format!("{who}, out of reach on {}", lane.machine);
             let out = seen_out_of_reach(&lane.presence, looked.now.as_millisecond());

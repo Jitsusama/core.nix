@@ -459,6 +459,12 @@ pub fn crossed(message: &Message, from_realm: &str, pid: u32) -> Value {
 /// What a link writes into one it carried, the hold, the starter and
 /// the holder's count ([`HELD_AS`], [`STARTED_BY_AS`], [`JOINED_AS`]),
 /// is read only of one that names another machine than `here`.
+/// One that names `here` itself is no machine's word, whoever wrote
+/// it: it is listed by its id, its address and what else is read of
+/// it into a field of its own, with no host, no conversation and an
+/// empty `presence`, so no reader of a session's `presence` reads a
+/// word of its body. The store's own reading of that body is not
+/// this listing's, and what reads it there reads it still.
 /// One parked reads as ended, its process gone, wherever it is parked:
 /// another machine's link keeps it standing for its address, and a
 /// parked one here lives no more.
@@ -504,14 +510,17 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
     // this machine's holders hold no presence that names a machine
     // ([`held_by`], [`joined_by`]).
     let far = (presence.elsewhere.as_ref()).filter(|machine| machine.as_str() != here);
-    // The host a presence says it runs in, and its conversation
-    // there, are its machine's words of it, this machine's own or
-    // another's as its link carried them. One that names this
-    // machine came by a link too and is no machine's word, so it
-    // says neither: saying a background host, it stood to a look
-    // easing this machine as a session off the person's screen.
+    // Whether what the presence says of itself is its machine's
+    // word of it: this machine's own, or another's as its link
+    // carried it. One that names this machine is neither, whoever
+    // wrote it: no link's far end goes by this machine's name, and
+    // none of this machine's sessions writes a machine into its own.
+    let its_machines = presence.elsewhere.is_none() || far.is_some();
+    // So such a one says no host and no conversation: saying a
+    // background host, it stood to a look easing this machine as a
+    // session off the person's screen.
     let hosted = |word: &str| {
-        (far.is_some() || presence.elsewhere.is_none())
+        its_machines
             .then(|| said.hosted[word].as_str().map(str::to_owned))
             .flatten()
     };
@@ -587,7 +596,17 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         conversation,
         twice: Vec::new(),
         at: said.at,
-        presence: presence.body.clone(),
+        // Nor is its body handed on: it is listed with an empty
+        // presence, so each reader of a session's reads every word
+        // of it as unsaid. Saying its window long out of focus, it
+        // stood to the same look as off the person's screen by that
+        // word. Empty rather than left out, so a record never lacks
+        // the field a reader of it has always found.
+        presence: if its_machines {
+            presence.body.clone()
+        } else {
+            json!({}).into()
+        },
     })
 }
 

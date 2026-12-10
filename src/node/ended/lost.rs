@@ -386,9 +386,14 @@ impl Telling {
 
 /// Whether `session` says a home node relayed it: a stub of a
 /// session that lives on another machine, where it isn't under this
-/// node's own ([`own_word`]).
+/// node's own ([`own_word`]). One whose presence says nothing is
+/// read so too: it names the machine reading it and is listed with
+/// an empty presence ([`crate::mesh::session`]), so it is no
+/// machine's word and says nothing of where its session went,
+/// whatever it said.
 pub(super) fn stub(session: &Session) -> bool {
-    session.presence.get(RELAYED_FROM).is_some()
+    let presence = session.presence.as_object();
+    presence.is_none_or(|says| says.is_empty() || says.contains_key(RELAYED_FROM))
 }
 
 /// Whether `other` shows that `gone`, a session its machine said
@@ -626,9 +631,9 @@ pub fn elsewhere(
     // under ([`own_word`]): a link is never made with this machine
     // itself, so none it lets go is under this machine's name. A
     // store that holds one all the same, as a machine renamed may,
-    // is trusted for nothing: its stub is read as any stub is, which
-    // tells of a loss rather than keeps it, and it is left out
-    // below.
+    // is trusted for nothing: it is listed with an empty presence and read
+    // as any stub is, whatever it said, which tells of a loss rather
+    // than keeps it, and it is left out below.
     let mut last: HashMap<&str, jiff::Timestamp> = HashMap::new();
     for (one, _) in gone.iter().filter(|(one, _)| !stub(one)) {
         if let Ok(at) = one.at.parse::<jiff::Timestamp>() {

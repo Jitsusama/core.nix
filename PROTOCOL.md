@@ -2034,13 +2034,28 @@ The lines are:
    node is whoever runs on the machine lent. Either field a presence
    says of itself is dropped first, by the sender and again by the
    other end, so neither is ever the session's own word. Nor does
-   the node's listing read either, or a `joinedAs`, or the `host`
-   and `conversation` its `hosted` says, from a presence that names
-   as its `machine` the machine reading it: a link carries what
-   another machine says, so the node lists such a presence with no
+   the node's listing read either, or a `joinedAs`, or any word of
+   its body but those it reads into a field of its own, from a
+   presence that names as its `machine` the machine reading it,
+   whoever wrote it: no link's far end goes by that machine's
+   name, and a session there says no `machine` of itself, so such
+   a presence is no machine's word. The node lists it with no
    hold, starter, count, host or conversation, from its body or
    from the holders of the machine reading it, which hold only a
-   presence that names no machine. The end asks
+   presence that names no machine, and with an empty `presence`,
+   so a reader of the listed session's `presence` reads every
+   word of it as unsaid. What stays is what the listing reads
+   into a field of its own, each still that presence's own word
+   and taken by whatever reads the field, as who leads whom is:
+   `id`, `address`, `machine`, `state`, `title`, `working_on`,
+   `groups`, `step`, `since`, `orchestrated_by`, `quest`, `wants`,
+   `landings`, `doing`, `events` and `at`. A lane listed so that
+   is out of reach leads nobody. What reads the store's own
+   reading of the body, and not the listing, reads it still: a
+   link takes the names it lists from a worker's session that
+   says them, and a worker's socket counts them among the names
+   other sessions go by. The
+   end asks
    its node with `{"StartedBy": [held]}` apart from the link's other
    work, sending each presence with the starters known
    so far and again once one more is named; a hold named none is asked
@@ -11832,8 +11847,8 @@ that runs among others in one pi host, whose presence says `hosted`
 the host's restarts), says its `host` and `conversation` too, and is
 never `held`: its process is the host's, which many share, so the
 host's holder is none of its own. A part of `hosted` it can't read is
-left out, as is all of it where a link wrote the presence naming the
-machine that reads it (A Link). Its `attach` is
+left out, as is all of it where the presence names as its `machine`
+the machine that reads it (A Link). Its `attach` is
 `mycelium --realm REALM attach --host HOST
 --session CONVERSATION`, or the dial's words for it elsewhere; on
 this machine, where its presence says the words that view it
@@ -11870,7 +11885,9 @@ one (The Socket); closing that terminal only leaves, and a frame of
 a kind it doesn't know is passed over rather than ending the join. Its
 `presence` goes along whole, as its session wrote it, for a reader that
 shows more of it, such as the launcher; a session elsewhere's is as
-its link last sent it (Presence), with its process taken out.
+its link last sent it (Presence), with its process taken out; and one
+whose presence names as its `machine` the machine reading it goes
+along empty, `{}` (A Link).
 Whether a session lives is its `state`, never anything in its
 presence.
 
