@@ -12,7 +12,9 @@
 //!
 //! Each machine not yet known to take a run is asked the act first,
 //! and the run only where the
-//! answer says the act isn't for it: the machine keeps no such folder;
+//! answer says the act isn't for it (Joel's own stop on everything
+//! keeps no memory, so it asks each node at every ask, known here or
+//! not): the machine keeps no such folder;
 //! it doesn't take this machine's word as its maker's, as one of Joel's
 //! own that this machine never made; or its node, or the mycelium
 //! here, is from before the act. A machine
@@ -32,8 +34,11 @@
 //! the act wasn't for it, keeping no folder or taking no word of this
 //! one's, is remembered while this daemon runs, and asked the
 //! run at once, beside its lot's acts and with no act of its own, until
-//! a run there fails. A node that hangs on an act then holds back no
-//! run of its own lot but the first to a machine not yet known; a
+//! a run there fails, as most often on a laptop asleep, which is asked
+//! its node first again once it is back. An act that fails forgets no
+//! machine, whichever realm it was asked in. A node that hangs on an
+//! act then holds back no run of its own lot to a machine known to
+//! take one; a
 //! lot still waits for the one before it. An answer that says nothing
 //! lasting of the machine makes none known: something on the way from
 //! before the act, or a client here that asked nothing, may be the
@@ -89,7 +94,8 @@
 //! landing after the drop, would stand there with no record here to
 //! resume it by.
 //!
-//! The road is chosen by the answer, and nothing is written of which a
+//! The road is chosen by the answer, or by what is remembered of the
+//! machine, and nothing is written of which a
 //! copy took: what is remembered of a machine is that a run there did
 //! an act, and only while this daemon runs. A machine made for agents
 //! fails every run, so it is never remembered as taking one, and one
@@ -140,7 +146,7 @@ const REFUSED: i32 = 65;
 /// on words it can't read as a command, or it asked no machine, the
 /// record or the asker being one no node takes; and the machine doesn't
 /// take this one's word as its maker's, so its node is asked nothing.
-const UNKEPT: [i32; 4] = [NO_FOLDER, TOO_OLD, UNREAD_HERE, 77];
+const UNKEPT: [i32; 4] = [NO_FOLDER, TOO_OLD, UNREAD_HERE, NOT_ITS_MAKER];
 
 /// What mycelium's client prints first once a node has kept a copy.
 const KEPT: &str = "kept";
@@ -170,6 +176,11 @@ pub(super) const WORDS_MOST: usize = 2_000;
 /// Of the ways [`UNKEPT`] names, the one a machine's own node
 /// answers: that it was told no stops folder.
 const NO_FOLDER: i32 = 78;
+
+/// Of the ways [`UNKEPT`] names, the one the machine's end of the
+/// link answers, in its own words and with its node asked nothing:
+/// that it takes this machine's word as no maker's of its own.
+const NOT_ITS_MAKER: i32 = 77;
 
 /// Of the ways [`UNKEPT`] names, the one that says something on the
 /// way is from before the act: this machine's node, its link to the
@@ -210,9 +221,10 @@ pub(super) const CUT: &str = " ...";
 
 /// The machines known to take a run, by realm and name: each whose run
 /// did an act after the machine itself said the act wasn't for it,
-/// until a run fails there, in whichever realm it was asked. Kept in
-/// memory only, since a restart asking each its act once more costs an
-/// ask a machine.
+/// until a run fails there, in whichever realm it was asked and
+/// whether or not an act was asked before it; an act that fails
+/// forgets none. Kept in memory only, since a restart asking each its
+/// act once more costs an ask a machine.
 pub(super) type Takers = BTreeSet<(Option<String>, String)>;
 
 /// What a machine is asked of the stop kept here under a name.
@@ -333,18 +345,30 @@ pub(in crate::pause) fn read(
             UNREAD_HERE => (Some(HERE_SAID), false),
             NO_FOLDER => (Some(NODE_SAID), true),
             TOO_OLD => (Some(ACT_SAID), false),
-            _ => (None, true),
+            NOT_ITS_MAKER => (None, true),
+            // None today: a way named among those since, and not
+            // here, is taken as saying nothing lasting of the machine,
+            // which costs it an act where the other costs a stop late.
+            _ => (None, false),
         };
         let said = who.map(|who| format!("{who}{}", reach::start_of(&why)));
         return Answer::Unkept(said, its_own);
     }
     let refused = ended == Some(REFUSED);
     Answer::Failed(Failed {
-        alone: refused || why.starts_with(unstarted),
+        alone: refused || unsent(&why, unstarted),
         refused,
         never_ran: ended == Some(UNREACHED),
         why: reach::without_begun(&why),
     })
+}
+
+/// Whether `why` is the client here saying it couldn't start, so
+/// nothing was sent: it opens as `unstarted` does and names no status
+/// the client ended with, which one that started always does, so what
+/// a machine's run printed can't be read as nothing sent.
+fn unsent(why: &str, unstarted: &str) -> bool {
+    why.starts_with(unstarted) && ended(why).is_none()
 }
 
 /// The status the program whose run failed saying `why` ended with, or
@@ -363,9 +387,9 @@ fn ended(why: &str) -> Option<i32> {
 /// machine made for agents fails every run, and what was said of the
 /// act is then what there is to mend. A machine among `takers` is
 /// asked the run alone, beside its lot's acts; one whose run does the
-/// act it said itself wasn't for it joins them, and one of them whose
-/// run fails, for any cause but that it couldn't start here, is one
-/// no longer, in any realm.
+/// act it said itself wasn't for it joins them, and one whose run
+/// fails, for any cause but that it couldn't start here, is one of
+/// them no longer, in any realm.
 pub(super) fn give(
     here: Here<'_>,
     runs: &mut dyn Runs,
@@ -412,6 +436,7 @@ pub(super) fn give(
                 (args, Some(done))
             })
             .unzip();
+        let known: Vec<bool> = done.iter().map(Option::is_none).collect();
         let read: Vec<Answer> = all(runs, mycelium, &first)
             .into_iter()
             .zip(done)
@@ -428,16 +453,14 @@ pub(super) fn give(
             .map(|(one, _)| run(one))
             .collect();
         let mut after = all(runs, mycelium, &unkept).into_iter();
-        for (one, answer) in lot.iter().zip(read) {
+        for ((one, answer), known) in lot.iter().zip(read).zip(known) {
             answers.push(match answer {
                 Answer::Done => Ok(()),
                 Answer::Failed(failed) => {
-                    // Its run failed, where it was known to take one, so
-                    // its node is asked first again, whichever realm it
-                    // is asked in. One that couldn't start here says
-                    // nothing of the machine.
-                    if !failed.alone {
-                        takers.retain(|(_, name)| *name != one.machine);
+                    // A run that failed, where it was known to take
+                    // one; an act that failed says nothing of its runs.
+                    if known {
+                        forget(takers, &failed, &one.machine);
                     }
                     Err(failed)
                 }
@@ -450,7 +473,11 @@ pub(super) fn give(
                             }
                             Ok(())
                         }
-                        Err(why) => Err(run_failed(&why, said, &unstarted)),
+                        Err(why) => {
+                            let failed = run_failed(&why, said, &unstarted);
+                            forget(takers, &failed, &one.machine);
+                            Err(failed)
+                        }
                     }
                 }
             });
@@ -464,12 +491,21 @@ fn taker(one: &Reached) -> (Option<String>, String) {
     (one.realm.clone(), one.machine.clone())
 }
 
+/// Forgets `machine` among `takers`, in whichever realm it is known,
+/// so its node is asked first again: a run there `failed`. One that
+/// couldn't start here says nothing of the machine, and forgets none.
+fn forget(takers: &mut Takers, failed: &Failed, machine: &str) {
+    if !failed.alone {
+        takers.retain(|(_, known)| known != machine);
+    }
+}
+
 /// How a run that failed saying `why` failed, told with what was
 /// `said` of the act before it, where anything was.
 fn run_failed(why: &str, said: Option<String>, unstarted: &str) -> Failed {
     let run = reach::without_begun(why);
     Failed {
-        alone: why.starts_with(unstarted),
+        alone: unsent(why, unstarted),
         refused: false,
         never_ran: reach::didnt_run(why),
         // The run's words cut on their own where the two are long, so
@@ -501,18 +537,22 @@ mod tests {
 
     use super::{
         ACT_SAID, Act, Answer, CUT, DROPPED, HERE_SAID, KEPT, NODE_SAID, Reached, WORDS_MOST,
-        asked, copy, read,
+        asked, copy, read, run_failed,
     };
 
     /// How `answer` to an act that prints `done` reads: which way, and
     /// for a failure whether it never ran, what it holds back, its
     /// machine or, alone, the stop a node refused or one never sent,
-    /// and why.
+    /// and why; for an act left to the run, who said so, the machine
+    /// of itself or another.
     fn reads(answer: Result<&str, &str>, done: &str) -> (&'static str, bool, &'static str, String) {
         let answer = answer.map(str::to_owned).map_err(str::to_owned);
         match read(answer, done, "mycelium can't run: ") {
             Answer::Done => ("done", false, "", String::new()),
-            Answer::Unkept(why, _) => ("unkept", false, "", why.unwrap_or_default()),
+            Answer::Unkept(why, its_own) => {
+                let who = if its_own { "itself" } else { "another" };
+                ("unkept", false, who, why.unwrap_or_default())
+            }
             Answer::Failed(failed) => {
                 let holds = match (failed.alone, failed.refused) {
                     (false, false) => "machine",
@@ -595,20 +635,21 @@ mod tests {
 
     #[test]
     fn how_the_client_ended_says_whether_the_run_is_asked_or_the_act_failed() {
-        for (status, who) in [
-            (78, Some(NODE_SAID)),
-            (76, Some(ACT_SAID)),
-            (64, Some(HERE_SAID)),
-            (77, None),
+        for (status, who, whose) in [
+            (78, Some(NODE_SAID), "itself"),
+            (76, Some(ACT_SAID), "another"),
+            (64, Some(HERE_SAID), "another"),
+            (77, None, "itself"),
         ] {
             let said =
                 format!("mycelium: of (exit status: 65), not for it (exit status: {status})");
             let told = who.map_or_else(String::new, |who| format!("{who}{said}"));
             assert_eq!(
                 reads(Err(&said), KEPT),
-                ("unkept", false, "", told),
+                ("unkept", false, whose, told),
                 "ending {status}, the act isn't for the machine, and what was said of why \
-                 is kept to tell, opened by who is known to have said it"
+                 is kept to tell, opened by who is known to have said it; only the \
+                 machine's own node, or its end of the link, says it of the machine itself"
             );
         }
         let room = "r".repeat(34);
@@ -656,6 +697,21 @@ mod tests {
             reads(Err(unsent), KEPT),
             ("failed", false, "unsent", unsent.to_owned()),
             "an act that couldn't start here sent nothing, so it too failed alone"
+        );
+        let printed = "mycelium can't run: so it printed (exit status: 1)";
+        assert_eq!(
+            (
+                reads(Err(printed), KEPT),
+                run_failed(printed, None, "mycelium can't run: ").alone,
+                run_failed(unsent, None, "mycelium can't run: ").alone
+            ),
+            (
+                ("failed", false, "machine", printed.to_owned()),
+                false,
+                true
+            ),
+            "a client that started ended with a status, so what it or a machine's run \
+             printed, opening as one that couldn't start does, is no act or run unsent"
         );
     }
 

@@ -3,7 +3,8 @@
 //! and a drop once it is kept here no longer, and run there only where
 //! the node says the act isn't for its machine, or at once where the
 //! machine is known to take a run (`takers.rs`). Joel's own stop on
-//! everything takes the same road to each machine it reaches.
+//! everything asks each machine's node first too, at every ask, and
+//! knows none.
 
 use std::fs;
 use std::path::Path;
