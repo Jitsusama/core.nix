@@ -34,7 +34,6 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::io;
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use super::Shared;
@@ -187,9 +186,10 @@ pub(super) struct Rooms {
     turns: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     /// What asks each room as it links, once it is begun.
     watching: OnceLock<tokio::task::AbortHandle>,
-    /// Whether a read of the book of the machines made here, begun
-    /// for the person's answer, is out ([`Shared::made_standing`]).
-    pub(super) reading: Arc<AtomicBool>,
+    /// What is kept of the reads of the book of the machines made
+    /// here, begun for the person's answer
+    /// ([`Shared::made_standing`]).
+    pub(super) reads: super::rooms_made::Reads,
 }
 
 /// Whether `machine` can be a line's last word: no room is named
@@ -237,7 +237,7 @@ impl Rooms {
             kept: Mutex::new(kept),
             turns: Mutex::default(),
             watching: OnceLock::new(),
-            reading: Arc::default(),
+            reads: super::rooms_made::Reads::default(),
         }
     }
 
@@ -499,10 +499,11 @@ impl<S: Store> Shared<S> {
     /// one no link has reached is asked nothing and known nowhere
     /// else. Where the book can't be read, or not in the time the
     /// answer is held for it, or not whole, the answer names the
-    /// rest and says in one word that they may be fewer than the
-    /// machines made ([`Shared::made_standing`]): the person's word
-    /// is done and answered whatever the book is. No stop standing,
-    /// the book isn't read and no such word is said.
+    /// rest, with what the last read that read the book named, and
+    /// says in one word that they may be fewer than the machines
+    /// made ([`Shared::made_standing`]): the person's word is done
+    /// and answered whatever the book is. No stop standing, the
+    /// book isn't read and no such word is said.
     pub(super) async fn rooms_listed(&self) -> (Vec<Reached>, Option<Short>) {
         let (made, short) = if self.rooms.reaching() {
             self.made_standing().await
