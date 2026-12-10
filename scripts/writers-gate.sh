@@ -54,8 +54,9 @@
 # `nix log` and the Mac's own of nix; a fetch's tidying, which git
 # may leave running, can so hold a checkout past its run's end, and
 # the next run there ends `no-tip` and is laid again. The file is
-# opened without emptying it, and a link of that name is refused; a
-# pipe of that name is not, and its open would wait without end. A
+# opened without emptying it, and a link or a pipe of that name is
+# refused: a pipe's open would wait without end, and did until the
+# change after 10 December 2026's fifth. A
 # second run with a tip in the same checkout would lay its head and
 # its tip from under the first one's steps, so it ends `no-tip`
 # before it lays either or runs a step, and is laid again; a run
@@ -588,6 +589,8 @@ hold_tip() {
   held+=/writers-gate.held
   unheld="${held}, which a run with a tip holds this checkout by, is a link"
   [[ ! -L ${held} ]] || return 1
+  unheld="${held}, which a run with a tip holds this checkout by, is a pipe"
+  [[ ! -p ${held} ]] || return 1
   unheld="${held}, which a run with a tip holds this checkout by, can't be opened"
   { exec 9>> "${held}"; } 2>> "${L}"
 }
