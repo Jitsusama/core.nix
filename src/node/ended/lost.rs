@@ -572,7 +572,9 @@ fn writer(session: &Session) -> Option<u64> {
 }
 
 /// Whether `at` is within [`LOST_WITHIN`] of `now`, either side: an
-/// end written ahead of the clock is as untold as an old one.
+/// end written ahead of the clock is as untold as an old one. A going
+/// elsewhere is asked only once it has settled, its date then behind
+/// the clock, so the side ahead bars none of those.
 fn lately(at: jiff::Timestamp, now: jiff::Timestamp) -> bool {
     now.duration_since(at).abs() <= LOST_WITHIN
 }

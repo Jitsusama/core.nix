@@ -808,10 +808,13 @@ A session held
 only as the stub a home node relays of another machine's session,
 which says `relayedFrom`, says no `at` as a link keeps it, and
 with none it is read as no session at all: it goes by no name
-here, lends none and has left none. One kept with a time, as a
-store from before links took it away may hold, is read as a
-session of the machine that relayed it, by that time, under its
-address or, where it lists none, its id. A session that
+here, lends none and has left none. One kept with an `at` that
+is a string, as a store from before links took it away may hold,
+is read as a session of the machine that relayed it, under the
+first name it lists that is an address or, where none is, its
+id, and as none where that id reads as a source's name, whether
+or not the `at` reads as a time; one kept with an `at` that is
+no string is no session either. A session that
 took a name up and ended on a machine in reach leaves no presence
 here, its link having said its end, so the name it took is lent
 again. A session out of reach that waited while one beside it
@@ -834,15 +837,23 @@ is a far one, read as the link last carried it: the `at` its
 presence said as it said the end, which a link sends within its ten
 seconds' pace, so the ten minutes reach this order only where a
 session writes its `at` anew after it says it ended. A session a
-machine tells of itself cut to a stub's fields, or to fewer
-(`Presence`, below), is no relayed stub: it keeps its `at`, and
-carries no `ended` field. The end of a session is told by an
+machine tells of itself cut to a stub's fields, to those and the
+three more a room beside is told, or to fewer (`Presence`,
+below), is no relayed stub: the cut leaves out any `relayedFrom`
+it says, so it keeps its `at`, and it carries no `ended` field.
+One told whole that says `relayedFrom` is kept as a stub is, with
+no `at`, by a node that hears its machine as no worker (The
+Socket, below). The end of a session is told by an
 `Ended` frame of its own, whole or stub, at the pass that finds it
 no longer living; where the link drops before that pass, the
-hearer reads a session whose body carries no `ended` as out of
-reach, not ended, until a link with that machine says otherwise.
-One told whole whose body says `ended` already is out of reach to
-the mesh all the same, and ended to the rank above. At
+hearer reads a session whose body says no `ended`, or says it
+null, as out of reach, not ended, until a link with that machine
+says otherwise or, its machine's record gone, the node lets it go
+a day on (below). One told whole whose body says any other
+`ended` keeps the state `unreachable` all the same, as a node's
+list reads it, and is ended to the rank above, which lends none
+of its names and, where its `at` reads as a time, counts it
+among the ends. At
 home a question to a named group wakes each member.
 That home and rooms differ here is a known
 difference, kept until a link marks a
@@ -2064,10 +2075,12 @@ The lines are:
    that says no other mark; dates by it, at its first look, a going
    from before that look, tells of none it dates over a day back,
    and of one it dates ahead of its own clock only once that clock
-   is ten minutes past the date; says a session elsewhere runs or
-   is parked only where it is no older than this machine's boot,
-   where the machine says when it booted; and keeps it as when a
-   session was last heard.
+   is ten minutes past the date, however far ahead, and never where
+   the store lets the going go first, a week after this node let
+   it go by its own clock; says a session elsewhere runs or is parked only
+   where its `at` reads as a time no older than this machine's
+   boot, where the machine says when it booted; and keeps it as
+   when a session was last heard.
    Each of these takes the far machine's word for the time: nothing
    holds it to this node's clock. So it goes
    from a worker to a sibling it links. To either, none reads what a
@@ -5287,8 +5300,9 @@ Three seams shape a link:
   reading that stands are made again a quarter minute on, so a
   mark newly laid shows in them within two minutes. It
   says no `at`, and one told with it is kept without: a stub that
-  said an address and the time it was written would read, at the node
-  it lands on, as a session of the machine that relayed it, and each
+  said the time it was written would read, at the node it lands on,
+  as a session of the machine that relayed it, under its address or
+  its id, and each
   would be told again as that time moved, up to 4096 a link, where a
   stub is read by what else it says. It
   is in no group, and says so as `groups`, a list of none: the mesh
@@ -15612,14 +15626,18 @@ file is written whole and read where it is a plain file of eight
 mebibytes at most. Nothing that
 ended before `first` is told, a lane here by its outcome's `at` and
 one elsewhere by the count below, so a node that first runs this
-tells of no lane already ended; a file that can't be read is said in
+tells of no lane already ended but one elsewhere whose machine
+dated its going at `first` or after; a file that can't be read is said in
 the log and counts as first kept then. So a lane elsewhere that
 quit of its own accord, or was ended by an ask this node didn't
 relay, is told too, as ended and how not known. The node counts a
 session gone from when it first read it so, or, of one gone before
 the node's first look, from when its presence was last written, and
 afresh once its id has been present again, and
-tells of none gone a day or more by that count; a lane here is told
+tells of none gone a day or more by that count, and of one whose
+count begins ahead of its clock only once ten minutes of it have
+run, and so never where that is past the week the store keeps
+one gone; a lane here is told
 only within a day of its outcome's `at`. A lane's machine, held id
 and title are the book's; a `"` in a title is said as `'`, since the
 title is said in quotes. Its address and its session's id are its
