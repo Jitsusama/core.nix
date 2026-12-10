@@ -24,6 +24,13 @@ pub fn handle(_dir: &Path) -> io::Result<Vec<u8>> {
     ))
 }
 
+/// Whether `now` names the folder `before` named, mounted again since:
+/// never, since nothing here names one.
+#[must_use]
+pub fn mounted_again(_before: &[u8], _now: &[u8]) -> bool {
+    false
+}
+
 /// A watch there can't be.
 pub struct Watch {
     never: std::convert::Infallible,
