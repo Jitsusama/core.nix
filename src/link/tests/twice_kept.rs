@@ -24,7 +24,9 @@ const MOST: usize = 64;
 /// with it.
 const MOVES: Duration = Duration::from_secs(45);
 
-/// `count` session ids that sort as they are numbered.
+/// `count` session ids that sort as they are numbered, so the least
+/// [`MOST`] of any count are the first [`MOST`] numbered, and those
+/// past it are the ones numbered after.
 fn sessions(count: usize) -> Vec<String> {
     (0..count)
         .map(|number| format!("LANE{number:03}"))
@@ -96,7 +98,8 @@ fn a_session_two_machines_hold_twice_names_both_least_first() {
 // A test lead's row of 10 December 2026: what moves the watch the
 // node wakes on is a link's set of sessions changing, and nothing
 // else: neither the count past the bound nor a link let go that
-// said none.
+// said none. That a link let go that did say a set moves it is the
+// case before's to hold.
 #[test]
 fn only_a_links_set_changing_moves_what_the_node_wakes_on() {
     let mut held = Held::default();
