@@ -13267,6 +13267,25 @@ mod tests {
         assert!(is_asked_wrongly(&refused), "{refused}");
     }
 
+    // A lead's row of 10 December 2026: a flow names realms too, each
+    // held to a realm's name, so one that opens with a dash is refused
+    // there as the command's own is.
+    #[test]
+    fn a_flow_naming_a_realm_that_opens_with_a_dash_is_asked_wrongly() {
+        let named = |realms: &[&str]| realms.iter().map(|realm| (*realm).to_owned()).collect();
+        for (to, from) in [(&["-x"][..], &[][..]), (&[][..], &["work", "-x"][..])] {
+            let given = super::flows_given(named(to), named(from), Path::new("/nowhere"));
+            let Err(refused) = given else {
+                panic!("a flow to {to:?} and from {from:?} is refused");
+            };
+            assert!(is_asked_wrongly(&refused), "{refused}");
+            let said = refused.to_string();
+            assert!(said.starts_with("\"-x\" is not a realm: "), "{said}");
+        }
+        let kept = super::flows_given(named(&["a-b"]), named(&[]), Path::new("/nowhere"));
+        assert!(kept.is_ok(), "a dash further in is a realm's still");
+    }
+
     #[test]
     fn only_a_refusal_made_as_asked_wrongly_ends_as_one() {
         assert!(is_asked_wrongly(&asked_wrongly_by("say which realm")));
