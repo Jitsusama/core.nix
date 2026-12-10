@@ -14014,6 +14014,53 @@ mod tests {
         }
     }
 
+    #[test]
+    fn starts_names_a_room_whose_starts_are_asked_and_its_help_says_each_ending() {
+        let stops = |words: &[&str]| {
+            let words = [["mycelium", "starts"].as_slice(), words].concat();
+            match Command::try_parse_from(words.clone()).map(|asked| asked.action) {
+                Ok(Some(Action::Starts { act, .. })) => Ok(matches!(act, super::StartsAsked::Stop)),
+                Ok(_) => panic!("{words:?} asks nothing of starts"),
+                Err(error) => Err(error.kind()),
+            }
+        };
+        assert_eq!(stops(&["stop"]), Ok(true), "this machine's own");
+        assert_eq!(stops(&[]), Ok(false), "a list of this machine's own");
+        assert_eq!(stops(&["stop", "tern"]), Ok(true), "a room's, by its name");
+        assert_eq!(stops(&["list", "tern"]), Ok(false), "a room's, listed");
+        assert_eq!(
+            stops(&["stop", "--", "-tern"]),
+            Ok(true),
+            "a name that opens with a dash is read as one after `--`"
+        );
+        assert!(
+            stops(&["stop", "tern", "wren"]).is_err(),
+            "one room an ask: a second is refused, never dropped"
+        );
+        assert!(
+            stops(&["tern"]).is_err(),
+            "a room is named after what is asked of it"
+        );
+        // Whatever asks reads the status, so the help a person reads
+        // names each with the word it is printed as.
+        let starts = Command::command();
+        let starts = starts.find_subcommand("starts").expect("the command");
+        let help = starts.get_long_about().map(ToString::to_string);
+        let help = help.unwrap_or_default();
+        let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        for said in [
+            "`stopped` or `allowed` (0)",
+            "`unreached` (69)",
+            "`unknown` (75)",
+            "`refused` (65)",
+            "`unasked` (64)",
+            "`not-its-maker` (77)",
+            "`too-old` (76)",
+        ] {
+            assert!(help.contains(said), "the help says {said}: {help:?}");
+        }
+    }
+
     // Council 000050 on #1094: the flag's help said a node told of none
     // reads its own account's record, which it no longer does once one
     // is found in its data home.
