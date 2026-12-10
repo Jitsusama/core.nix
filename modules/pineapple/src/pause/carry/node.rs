@@ -91,9 +91,10 @@
 //! pressed again over its resume is sent later than the resume, and is
 //! kept over it. The order is the one the copies were put in here, not
 //! the clock's: each is stamped as the clock reads and never sooner
-//! than one past the last put for its stop, which is noted before it
-//! is put (`note.rs`), so a clock stepped back misorders nothing while
-//! the note is kept. Joel's stop on everything, which isn't carried
+//! than one past the last put for its stop, which is noted before a
+//! give's first lot is put, and once the give has answered for each
+//! lot after it, so a clock stepped back misorders nothing by itself;
+//! `note.rs` says what more it takes. Joel's stop on everything, which isn't carried
 //! from here, notes its stamp so in its pause's record before any
 //! machine is asked (src/pause/beyond.rs), and each try of its
 //! resume's once the try has answered (src/pause/undoing.rs).

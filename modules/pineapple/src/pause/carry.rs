@@ -415,7 +415,7 @@ impl Carrier {
     }
 
     /// Notes, before the stop kept under `name` is put to `lacking`,
-    /// each of them `note` doesn't name, as one that may hold it, and
+    /// each of them `note` doesn't name, as one asked, which may hold it, and
     /// when its next copy says it was sent: no sooner than now, and
     /// later than the last put for it, whatever the clock reads
     /// (`note.rs`). A note that can't be written is unsaid here: the
@@ -427,7 +427,7 @@ impl Carrier {
         }
         for target in lacking {
             if note.holds(&target.machine).is_none() {
-                note.machines.push((target.clone(), Value::Null));
+                note.machines.push((target.clone(), note::asking()));
             }
         }
         note.sent = reach::now_from(runs, here.at).max(note.sent.saturating_add(1));

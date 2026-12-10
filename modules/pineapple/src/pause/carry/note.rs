@@ -10,17 +10,25 @@
 //! last one put for its stop, and that stamp is noted before the copy
 //! is put, beside each machine it is put to that the note didn't name:
 //! a restart while the give runs finds each owed whatever follows, and
-//! the next copy stamped later than one that may still land. A clock
-//! stepped back between a lot's put and a restart inside the same give
-//! is the one way left to stamp a copy sooner than one put before it,
-//! the note holding the first lot's stamp until the give answers; and
-//! a note lost leaves the clock alone to order by.
-//! The note is put in place unsynced, so that
-//! a stop's way to each machine waits on no disk, which is slowest
-//! when agents write hardest: a power loss may put back the note from
-//! before a give, with its older stamp, as well as none, and the
-//! clock, which a power loss may leave behind too, then orders alone
-//! until it passes what a node holds.
+//! the next copy stamped later than one that may still land. Until
+//! its give answers, a machine the note didn't name is noted as
+//! asked, which says only that it may hold the stop: nothing has
+//! failed there, so no row names it as lacking the stop.
+//!
+//! Three things can still have a copy stamped sooner than one put
+//! before it, each only where the clock has stepped back as well. A
+//! restart inside a give of more lots than one, after a later lot's
+//! put: the note holds the first lot's stamp until the give answers.
+//! A note that couldn't be written before the put, which goes ahead
+//! all the same, a stop waiting on no disk: the stamp is then in this
+//! daemon's memory alone, and a restart reads the older one. And a
+//! note lost, which leaves the clock alone to order by. The note is
+//! put in place unsynced, for the same reason, a disk being slowest
+//! when agents write hardest: so a power loss may put back the note
+//! from before a give, with its older stamp, as well as none. In each
+//! a keep is refused until it is stamped no sooner than the copy the
+//! node holds, which each minute's try raises by one, or by as much
+//! as the clock has moved.
 
 use std::fs;
 use std::io;
@@ -35,8 +43,8 @@ use super::{CARRIED, Carried, Gift};
 #[derive(Clone, Debug, Default)]
 pub(super) struct Note {
     /// What each machine holds of it: the record as it was last given,
-    /// or null for one that may hold it or not, its give having failed
-    /// or not yet answered.
+    /// null for one that may hold it or not, its give having failed,
+    /// or [`asking`] for one whose give hasn't answered.
     pub(super) machines: Vec<(Reached, Value)>,
     /// When the latest copy of it put to a node says it was sent, in
     /// milliseconds; nought where none was put.
@@ -50,9 +58,11 @@ impl Note {
         // No note there says the stop was given to no machine. One
         // that can't be read, or is torn, is taken the same way, the
         // cautious reading while its stop stands, since each machine
-        // listed is then given it again; a resume or an end finds no
-        // machine to go to, and the copies given stand, until the
-        // note reads again or its stop is given afresh.
+        // listed is then given it again, and noted afresh, so what
+        // the unread note held is lost with it: its stamp, and each
+        // machine it named that is listed no longer. A resume or an
+        // end finds no machine to go to, and the copies given stand,
+        // until the note reads again.
         let kept = fs::read_to_string(state.join(CARRIED).join(format!("{name}.json")))
             .ok()
             .and_then(|text| serde_json::from_str::<Value>(&text).ok());
@@ -101,6 +111,14 @@ impl Note {
     }
 }
 
+/// What a machine is noted as holding from before a stop is put to it
+/// until its give answers: nothing any record equals, so it is given
+/// the stop again, and whatever follows, should the give be cut off,
+/// and not null, since nothing has failed there for a row to tell.
+pub(super) fn asking() -> Value {
+    json!("asking")
+}
+
 /// Forgets what is noted of the stop `name`, once no machine holds it.
 pub(super) fn forget(state: &Path, name: &str) -> io::Result<()> {
     match fs::remove_file(state.join(CARRIED).join(format!("{name}.json"))) {
@@ -110,9 +128,9 @@ pub(super) fn forget(state: &Path, name: &str) -> io::Result<()> {
 }
 
 /// Each machine that couldn't take the stop kept here under `name` when
-/// last given it, or hasn't yet answered a give that is running, by
-/// name, so Joel's row can say his agents there may not have stopped;
-/// none once each has taken it.
+/// last given it, by name, so Joel's row can say his agents there may
+/// not have stopped; none once each has taken it, and none whose give
+/// is still running, where nothing has failed.
 #[must_use]
 pub fn unreached(state: &Path, name: &str) -> Vec<String> {
     let mut machines: Vec<String> = Note::read(state, name)
@@ -128,7 +146,9 @@ pub fn unreached(state: &Path, name: &str) -> Vec<String> {
 
 /// What a give answers when what each machine was given couldn't be noted:
 /// it is kept in memory in the note's place, and written at each look
-/// until it can be.
+/// until it can be. A restart before then reads the note as it was, so
+/// a machine given the stop since isn't named in it, and the next copy
+/// may say it was sent before the last.
 pub(super) fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
     Carried {
         name: name.to_owned(),
@@ -137,7 +157,7 @@ pub(super) fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
         failed: Some(format!(
             "couldn't note what was given under the state folder's {CARRIED}/, so it is \
              kept in mind until that takes a write, and a restart before then may leave a \
-             resume or an end ungiven: {error}"
+             resume or an end ungiven, or a copy refused as sent before the last: {error}"
         )),
     }
 }

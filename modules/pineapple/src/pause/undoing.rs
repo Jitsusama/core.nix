@@ -439,20 +439,23 @@ fn steps(
     // Each copy of the resume says it was sent as the clock reads, and
     // later than the last copy of this stop noted as sent, which is
     // the stop's own or an earlier try's of this: a node takes it over
-    // what it holds whatever the clock here read between them. A
-    // try's stamp is noted once the try has answered, with the rest of
-    // what it left, where a stop's is noted first: a try cut off
-    // before that is stamped as late or later when tried again, and
-    // each is a resume, so the worst a clock stepped back between the
-    // two leaves is a resume refused by a node that holds one, and
-    // told as left, until the clock passes it.
+    // what it holds whatever the clock here read between them. Every
+    // copy of one try says the same, read once before any is put, as
+    // a stop's do, so the stamp noted is the try's latest whatever the
+    // clock reads between two machines. It is noted once the try has
+    // answered, with the rest of what it left, where a stop's is noted
+    // first: a try cut off before that starts again from the stamp
+    // noted before it, and each is a resume, so the worst a clock
+    // stepped back between the two leaves is a resume refused by a
+    // node that holds one, and told as left, until a try's stamp
+    // reaches the one it holds.
     let later = paused["sent"]
         .as_u64()
         .map_or(0, |sent| sent.saturating_add(1));
+    let sent = reach::now_from(runs, at).max(later);
     for machine in &machines {
         let one = match &said {
             Some(said) if !stands => {
-                let sent = reach::now_from(runs, at).max(later);
                 paused["sent"] = json!(sent);
                 beyond::elsewhere(plan, runs, machine, said, "resume", at, sent)
             }
