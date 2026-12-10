@@ -711,4 +711,28 @@ mod tests {
             "skiff's a, held, is told first, where kestrel's a was given"
         );
     }
+
+    #[test]
+    fn the_held_middle_one_of_three_claimants_alone_is_told_in_the_first_ones_place() {
+        // A test lead's row of 10 December 2026: with the one held
+        // given between two that aren't, neither the first nor the
+        // last takes its place, and nothing else is told beside.
+        let mut state = State::default();
+        let skiff = claimant("a", "skiff", Standing::Busy);
+        let tern = claimant("b", "tern", Standing::Busy);
+        let told = state.set_sessions(vec![
+            claimant("a", "kestrel", Standing::Ended),
+            tern.clone(),
+            skiff.clone(),
+            claimant("a", "wren", Standing::Ended),
+        ]);
+        let changed = |session: Session| Event::SessionChanged {
+            session: Box::new(session),
+        };
+        assert_eq!(
+            told,
+            [changed(skiff), changed(tern)],
+            "skiff's a alone, where kestrel's a was given, then tern's b"
+        );
+    }
 }
