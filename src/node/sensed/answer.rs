@@ -8,8 +8,8 @@
 //! wait of an hour on them read as an hour in which nothing moved. So
 //! an answer to a reader kept from records of its own says how many
 //! of its wants hold them, and why, in a line no reader takes for a
-//! record; what it is shown stays as it was. HBZALA's read of that
-//! day: a count of those that moved past the count it asks after
+//! record; what it is shown stays as it was. The risk desk's read of
+//! that day: a count of those that moved past the count it asks after
 //! would tell it, asked again and again, the minute each moved, so
 //! the count is of wants, whatever it asks after.
 
