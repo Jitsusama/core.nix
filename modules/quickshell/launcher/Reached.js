@@ -28,14 +28,23 @@ function refused(told) {
 // heardNothing; Y2YBTS, 2026-12-10 [1c1cdd1f]): an act asked from
 // outside (`walking`) has its walk told, whatever is up ("walk"), which
 // only the journal hears where its walk answered before it ran (`late`)
-// and nobody where there is no word to tell it (`worded` false,
-// "unworded"), since a walk told nothing reads as done; a launcher
-// `open` or still `opening` stays ("stayed"); over his `talk` line
-// alone the word waits for his next opening ("waits"); shut, the
-// launcher opens to say it ("opened").
+// and nobody where there is no word to tell it ("unworded"), since a
+// walk told nothing reads as done; a launcher `open` or still `opening`
+// stays ("stayed"); over his `talk` line alone the word waits for his
+// next opening ("waits"); shut, the launcher opens to say it
+// ("opened"). Gives who (`by`) and the `word` a walk is told: `why`
+// it did nothing, or `what` it was where no why is said, as words
+// edited so might leave it, so every caller tells a walk the same.
 function heard(stands) {
+    const word = [stands.why, stands.what]
+        .find(said => typeof said === "string" && said !== "") ?? "";
+    return { by: hearer(stands, word !== ""), word };
+}
+
+// Who hears, as heard says it, `worded` where there is a word to tell.
+function hearer(stands, worded) {
     if (stands.walking) {
-        if (!stands.worded) {
+        if (!worded) {
             return "unworded";
         }
         return stands.late ? "late" : "walk";

@@ -644,6 +644,17 @@ fn the_check_that_holds_the_list_is_on_it() {
 }
 
 #[test]
+fn the_check_of_the_callers_rows_is_on_the_list() {
+    // 10 December: a lock's new rows marked calls a change cut before
+    // it had rewritten, and each passed alone.
+    let checks = checks();
+    assert!(
+        checks.contains(&"every-call-to-mycelium-is-where-its-row-says"),
+        "the check of the marks callers.nix holds isn't built at the merge: {checks:?}"
+    );
+}
+
+#[test]
 fn a_build_is_allowed_what_its_count_of_checks_needs() {
     // 7 December: 387 checks named by a change to the terminal kit
     // weren't built in the fifteen minutes six are given.

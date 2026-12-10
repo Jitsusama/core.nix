@@ -14,7 +14,7 @@ use crate::cell::Joined;
 use crate::cells::{self, Cell, Order, Standing};
 use crate::finder::{self, Choice, Found, Lists, Shows};
 use crate::frame::{Caret, Frame};
-use crate::modes::{Mode, Move, Step};
+use crate::modes::{Mode, Step};
 use crate::reach::Asked;
 
 mod answers;
@@ -382,7 +382,7 @@ impl<Out: Write> Window<Out> {
         }
         if cell.address == self.cell.address {
             // Back at its newest, as every way back to the cell is.
-            self.joined.scroll(Move::Bottom);
+            self.joined.newest();
             self.modes.give_back(Some(KeyCode::Enter));
             return;
         }

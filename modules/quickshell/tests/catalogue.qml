@@ -580,7 +580,7 @@ QtObject {
         // Who hears that an act did nothing: a walk before what is up, a
         // launcher up or opening before his talk line, and shut last.
         const standing = flags => Reached.heard(Object.assign({ walking: false, late: false,
-            worded: true, open: false, opening: false, talk: false }, flags));
+            why: "a why", open: false, opening: false, talk: false }, flags)).by;
         expect("a walk hears, whatever is up",
             [{}, { open: true }, { opening: true }, { talk: true },
                 { open: true, opening: true, talk: true }]
@@ -588,18 +588,30 @@ QtObject {
             Array(5).fill("walk"));
         expect("one whose act ran after it answered is said late, and one with no word "
             + "to be told is said unworded, late or not",
-            [{ late: true }, { worded: false }, { late: true, worded: false },
+            [{ late: true }, { why: "" }, { late: true, why: "" },
                 { late: true, open: true }]
                 .map(how => standing(Object.assign({ walking: true }, how))),
             ["late", "unworded", "unworded", "late"]);
         expect("a launcher open or still opening stays, over his talk line too",
             [{ open: true }, { opening: true }, { open: true, talk: true },
-                { opening: true, talk: true }, { open: true, late: true, worded: false }]
+                { opening: true, talk: true }, { open: true, late: true, why: "" }]
                 .map(standing),
             Array(5).fill("stayed"));
         expect("over his talk line alone the word waits, and shut the launcher opens",
-            [{ talk: true }, {}, { late: true }, { worded: false }].map(standing),
+            [{ talk: true }, {}, { late: true }, { why: "" }].map(standing),
             ["waits", "opened", "opened", "opened"]);
+        // The word a walk is told: why it did nothing, or what it was
+        // where no why is said, so a walk is never told nothing for an
+        // act that has a word (#9472's round).
+        const told = (why, what) => Reached.heard({ walking: true, late: false, why, what,
+            open: false, opening: false, talk: false });
+        expect("a walk is told why, what it was where no why is said or none is a word, "
+            + "and nothing, said unworded, where neither is",
+            [told("a why", "an act"), told("", "an act"), told(undefined, "an act"),
+                told(7, "an act"), told("", ""), told(undefined, undefined), told("a why")]
+                .map(one => `${one.by}:${one.word}`),
+            ["walk:a why", "walk:an act", "walk:an act", "walk:an act", "unworded:",
+                "unworded:", "walk:a why"]);
         // What `launcher do` is answered: done, refused, or unavailable where
         // the act's daemon had no answer to give, which may be asked again.
         const names = ["Asks", "Whimbrel"];

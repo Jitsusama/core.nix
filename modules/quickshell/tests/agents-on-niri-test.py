@@ -3535,16 +3535,36 @@ def steers(address: str) -> set[Path]:
     return set(inbox.glob("*.json"))
 
 
+def heard_since(shell: Shell, taken: int, what: str) -> None:
+    """Wait until the shell has sorted its sessions again since it had taken `taken`.
+
+    A case that lays sessions wanting looks reads the count first and waits here before it
+    opens the launcher: the node tells a watch no more than once a second, so its sessions
+    came in the one telling that took the case before's as many, To Read's count stood as
+    it was, and For You, stepped into before that telling, listed that case's looks for
+    as long as nothing else moved (five gates and a round of the net's on 10 December,
+    the wait for a case's rows running out).
+    """
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while sortings_taken(shell) == taken:
+        assert time.monotonic() < deadline, f"the shell never heard {what}"
+        time.sleep(launcher_on_niri.POLL)
+
+
 def showings_laid(
-    words: str, titles: tuple[str, str] = ("First Showing", "Second Showing")
+    shell: Shell, words: str, shown: dict[str, str] | None = None
 ) -> tuple[Path, Path]:
-    """Lay two sessions that each want a look at a room's file of `words`.
+    """Lay two sessions that each want a look at a room's file of `words`, heard by the shell.
 
     Gives where the first's copy and the second's go, in the shell's runtime folder. A
-    case after another's gives `titles` of its own, so a row it waits for is one it laid.
+    case after another's gives `shown` of its own, each session's address and its look's
+    title, so a row it waits for is one it laid. It returns once the shell has heard them
+    (heard_since).
     """
+    shown = shown or {"SHOWER": "First Showing", "SHOWN2": "Second Showing"}
+    taken = sortings_taken(shell)
     since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-    for address, title in zip(("SHOWER", "SHOWN2"), titles, strict=True):
+    for address, title in shown.items():
         look = {"kind": "file", "title": title, "target": "/home/room/notes.txt", "text": words}
         wants = {
             "kind": "approval",
@@ -3556,23 +3576,28 @@ def showings_laid(
         lay(address, f"{title} Quest", {"state": "listening", "busy": False, "wants": wants})
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
     stamp = since.replace(":", "-")
-    return (
-        runtime / f"quickshell-look-want-SHOWER-approval-{stamp}.txt",
-        runtime / f"quickshell-look-want-SHOWN2-approval-{stamp}.txt",
+    first, second = (
+        runtime / f"quickshell-look-want-{address}-approval-{stamp}.txt" for address in shown
     )
+    heard_since(shell, taken, f"the sessions of {shown}")
+    return first, second
+
+
+def shower_of(copy: Path) -> str:
+    """Give the address of the session whose look's copy this is, which its name carries."""
+    return copy.name.split("-")[3]
 
 
 def showings_gone(shell: Shell, first: Path, second: Path) -> None:
     """Take the two showings' sessions and their copies away, the launcher closed."""
-    for address in ("shower", "shown2"):
-        (PRESENCE / f"{address}.json").unlink(missing_ok=True)
-    if first.is_dir():
-        first.rmdir()
-    first.unlink(missing_ok=True)
-    second.unlink(missing_ok=True)
+    for copy in (first, second):
+        (PRESENCE / f"{shower_of(copy).lower()}.json").unlink(missing_ok=True)
+        if copy.is_dir():
+            copy.rmdir()
+        copy.unlink(missing_ok=True)
     shell.close_launcher()
-    left_the_node("s-shower")
-    left_the_node("s-shown2")
+    for copy in (first, second):
+        left_the_node(f"s-{shower_of(copy).lower()}")
 
 
 def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
@@ -3592,7 +3617,7 @@ def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
     for words it had just written, whatever the file's name.
     """
     words = "The same words, twice.\n"
-    first, second = showings_laid(words)
+    first, second = showings_laid(shell, words)
     # A folder where its copy goes is a file that can't be written.
     first.mkdir()
     steered = steers("SHOWER")
@@ -3649,32 +3674,110 @@ def test_a_selection_holding_a_look_whose_copy_cant_be_written_keeps_the_launche
     the next frame: it shut the launcher on the why another had just said, the press that
     showed nothing and said nothing again (#9446's round). The look whose copy writes
     opens it, the foot says why the other opened nothing, and the launcher keeps the keys.
+    Here the look that opened nothing is the first laid, with a plain look among them.
     """
-    titles = ("Third Showing", "Fourth Showing")
-    first, second = showings_laid("The same words, twice.\n", titles)
-    first.mkdir()
-    before = opened_before()
-    try:
+    shown = {"SHOWN3": "Third Showing", "SHOWN4": "Fourth Showing"}
+    a_selections_stay_holds(shell, shown, "SHOWN3", "Plain Showing")
+
+
+def test_a_selection_whose_other_look_cant_be_written_keeps_the_launcher_too(
+    shell: Shell,
+) -> None:
+    """The same holds with the other of the two looks the one that opened nothing.
+
+    The two run in the order the list holds them, so between this case and the one before
+    the look that stays runs both before and after the look that goes: run after, the keys
+    had been let go by then and were taken back a frame on (#9462's round).
+    """
+    shown = {"SHOWN5": "Fifth Showing", "SHOWN6": "Sixth Showing"}
+    a_selections_stay_holds(shell, shown, "SHOWN6")
+
+
+def plain_look_laid(title: str) -> Path:
+    """Lay a look no want raised and that asks nothing, which opens once the launcher is gone."""
+    looks = STATE / "pi/agentic-harness.pi/looks"
+    looks.mkdir(parents=True, exist_ok=True)
+    look = looks / "plain.json"
+    # It came just now, since one three days old goes quiet (launcher/Looks.js).
+    came = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    said = {"v": 1, "id": "plain", "title": title, "target": "/etc/hostname", "kind": "file"}
+    # It asks nothing, said as the harness says it, so it lies in To Read (Looks.js).
+    said.update({"state": "waiting", "at": came, "address": "LISTEN", "asks": False})
+    launcher_on_niri.laid_whole(look, json.dumps(said))
+    return look
+
+
+def returned_over(shell: Shell, titles: list[str]) -> None:
+    """Press Return over a selection of To Read's rows `titles`, which lie together there."""
+    if shell.showing()["held"][-1:] != ["To Read"]:
         in_for_you(shell)
         shell.launcher_until(lambda shown: "To Read" in shown["rows"])
         shell.down_to("To Read")
         shell.step_in()
-        shell.launcher_until(lambda shown: all(title in shown["rows"] for title in titles))
-        rows = shell.showing()["rows"]
-        ends = sorted(titles, key=rows.index)
-        shell.down_to(ends[0])
-        shell.normal()
-        shell.send_chars("v")
-        shell.launcher_until(lambda shown: shown["mode"] == "visual")
-        shell.down_to(ends[1])
-        shell.send_key("ret")
-        opened = opened_since(before)
-        assert opened == [str(second)], (
-            f"over a selection, the look whose copy writes opened {opened}, not {second}"
-        )
+    shell.launcher_until(lambda shown: all(title in shown["rows"] for title in titles))
+    rows = shell.showing()["rows"]
+    ends = sorted(titles, key=rows.index)
+    among = rows[rows.index(ends[0]) : rows.index(ends[-1]) + 1]
+    assert sorted(among) == sorted(titles), f"other rows lie among {titles}: {rows}"
+    shell.down_to(ends[0])
+    shell.normal()
+    shell.send_chars("v")
+    shell.launcher_until(lambda shown: shown["mode"] == "visual")
+    shell.down_to(ends[-1])
+    shell.send_key("ret")
+
+
+def opened_all(before: list[str], count: int) -> list[str]:
+    """Give the links asked to be opened since `before` was read, once there are `count`."""
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while len(opened := opened_before()[len(before) :]) < count:
+        assert time.monotonic() < deadline, f"only {opened} was asked to open, of {count}"
+        time.sleep(launcher_on_niri.POLL)
+    return opened
+
+
+def a_selections_stay_holds(
+    shell: Shell, shown: dict[str, str], unwritten: str, plain: str = ""
+) -> None:
+    """Return over two looks, that of session `unwritten` opening nothing, and see the stay hold.
+
+    A look `plain` lies among them where named: raised by no want, it runs once the launcher
+    is gone, and shut it outright on the why (#9462's round). The rows that go open and
+    nothing more, the look that opened nothing is answered nothing, the keys are never let
+    go, and the stay is that Return's alone: with the copy writable, the next closes.
+    """
+    titles = list(shown.values())
+    copies = showings_laid(shell, "The same words, twice.\n", shown)
+    blocked = next(copy for copy in copies if shower_of(copy) == unwritten)
+    blocked.mkdir()
+    look = plain_look_laid(plain) if plain else None
+    wanted = [str(copy) for copy in copies if copy != blocked]
+    wanted += ["/etc/hostname"] if plain else []
+    told = steers(unwritten)
+    before, mark = opened_before(), shell.mark()
+    try:
+        returned_over(shell, [*titles, *([plain] if plain else [])])
+        opened = opened_all(before, len(wanted))
         stays_up_saying(shell, UNWRITTEN)
+        opened = opened_before()[len(before) :]
+        assert sorted(opened) == sorted(wanted), (
+            f"over a selection, the rows that go opened {opened}, not {wanted}"
+        )
+        assert steers(unwritten) == told, (
+            f"a look that opened nothing was answered over a selection: {steers(unwritten)}"
+        )
+        let_go = [said for said in shell.said_since(mark)[0] if said == "let go of the keys"]
+        assert not let_go, f"a Return that kept the launcher let go of the keys: {let_go}"
+        blocked.rmdir()
+        left = [title for title in titles if title in shell.showing()["rows"]]
+        returned_over(shell, left)
+        shell.launcher_closed()
+        after = opened_all(before, len(wanted) + 1)
+        assert str(blocked) in after, f"the Return after a stay opened {after}, never {blocked}"
     finally:
-        showings_gone(shell, first, second)
+        if look is not None:
+            look.unlink(missing_ok=True)
+        showings_gone(shell, *copies)
 
 
 UNWRITTEN = "its file's copy couldn't be written here, so nothing opened"
@@ -3765,6 +3868,7 @@ def test_return_on_a_look_whose_session_cant_be_gone_to_keeps_the_launcher(shell
     and a look that opened nothing isn't answered as seen.
     """
     since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    taken = sortings_taken(shell)
     for address, title in (("ROOMER", "Room Terminal"), ("ROOMR2", "Other Terminal")):
         wants = {
             "kind": "approval",
@@ -3779,6 +3883,7 @@ def test_return_on_a_look_whose_session_cant_be_gone_to_keeps_the_launcher(shell
         lay(address, f"{title} Quest", {"state": "listening", "busy": False, "wants": wants})
     steered = steers("ROOMER")
     try:
+        heard_since(shell, taken, "the two sessions showing their terminals")
         in_for_you(shell)
         shell.launcher_until(lambda shown: "To Read" in shown["rows"])
         shell.down_to("To Read")
