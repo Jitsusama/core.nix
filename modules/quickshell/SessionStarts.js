@@ -416,16 +416,19 @@ function askSaid(command) {
 // node.
 const LATE = 75000;
 
-// What such a start has waited by its next look, or -1 where its wait is
-// over at this one, which found no hold of it: `waited` so far, an ask's
-// `patience` more where this look's listing was ended `unanswered` too,
-// which it lasted at the least, and the `pace` until the next. Counted in
-// the shell's own timers and never by the clock, which is stepped in the
-// minutes after a boot: back, and a wait by it would run on; forward, and
-// it would end with the node's minute still running.
-function lateWait(waited, unanswered, spans) {
-    const now = waited + (unanswered ? spans.patience : 0);
-    return now < LATE ? now + spans.pace : -1;
+// What such a start does at a look that found no hold of it, having
+// `waited` so long: it "waits" while that is short of its wait; it
+// "looks" once more where its wait is over at a listing ended
+// `unanswered`, which says nothing of the holds, unless it has `looked`
+// so already; and else it "ends", begun by a holder of its own. Counted
+// by a ticker of the shell's and never by the clock, which is stepped in
+// the minutes after a boot: back, and a wait by it would run on; forward,
+// and it would end with the node's minute still running.
+function lateAt(waited, unanswered, looked) {
+    if (waited < LATE) {
+        return "waits";
+    }
+    return unanswered && !looked ? "looks" : "ends";
 }
 
 // What the node said of a start of the session `id` asked through it
