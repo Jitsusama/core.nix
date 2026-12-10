@@ -132,9 +132,15 @@
 # newer main moved main forward again, and what had been taken out
 # of main was back in it under a line saying main is now the tip. A
 # main that moved on refuses the push as it always did, and the
-# heads are laid again. A tip this checkout has no record of making
-# is held to main as the landing last read it, so a main set back
-# before such a landing began is not seen.
+# heads are laid again, but not where it no longer holds the main
+# the tip was made on, by that record: it was set back and has moved
+# on since, the heads hold what was taken out, and land says main
+# was set back and lays nothing. Until the change after 10 December
+# 2026's eighth it laid them, and they landed. A tip this checkout
+# has no record of making is held to main as the landing last read
+# it where the tip holds that, and to nothing where it doesn't; its
+# heads are laid again onto any main that moved, so a main set back
+# under such a tip is not seen.
 #
 # Heads are laid again so for as long as a pass carries, thirty
 # minutes from the landing's start, which MERGE_TRAIN_LASTS, a number
@@ -505,6 +511,48 @@ trains_made="$(git rev-parse --path-format=absolute --git-common-dir)/merge-trai
 # line each, the last said of a tip standing, shared by its trees.
 trains_on="$(git rev-parse --path-format=absolute --git-common-dir)/merge-trains-on"
 
+# The main this checkout made `tip` on, by its record, where that
+# names a commit the tip holds, and nothing otherwise. The word kept
+# is read as a commit once and said as git names that commit, so
+# each ask made of it after is of the one commit, whatever else a
+# word of that length might name.
+made_on() {
+  local tip=$1 on="" each main
+  [[ -f ${trains_on} ]] || return 0
+  while read -r each main; do
+    [[ ${each} != "${tip}" ]] || on=${main}
+  done < "${trains_on}"
+  [[ ${on} =~ ^[0-9a-f]{40,64}$ ]] || return 0
+  on=$(git rev-parse --verify -q "${on}^{commit}") || return 0
+  git merge-base --is-ancestor "${on}" "${tip}" 2> /dev/null || return 0
+  echo "${on}"
+}
+
+# Main, as last read, doesn't hold the main this checkout made `tip`
+# on, by its record: it was set back, and the heads `tip` laid, cut
+# on what was taken out, hold it. None is laid onto main again and
+# the landing of `$2` ends here, saying so. A tip this checkout has
+# no record of making says nothing of the main it was made on, and
+# goes on as it always did.
+ends_set_back() {
+  local tip=$1 passed_at=$2 on now
+  on=$(made_on "${tip}")
+  [[ -n ${on} ]] || return 0
+  if git merge-base --is-ancestor "${on}" "${main_ref}"; then
+    return 0
+  fi
+  now=$(git rev-parse "${main_ref}")
+  echo "merge-train: main was set back under ${tip:0:12} and has moved on" \
+    "since: it reads ${now:0:12}, which doesn't hold ${on:0:12}, the" \
+    "main ${tip:0:12} was made on, so none of its heads is laid onto" \
+    "main again and nothing landed. Laid again, they would put back" \
+    "what was taken out of main. Where that stays out, a head that" \
+    "holds it can't ride: cut the head again on main as it is, then" \
+    "make its train. Where main is put forward again, land" \
+    "${passed_at} again." >&2
+  exit 1
+}
+
 # The main the push of `tip` as main is held to, or nothing where
 # none is known that the tip holds. It is the main this checkout made
 # the tip on, by its record, or main as it was last read here where
@@ -512,15 +560,10 @@ trains_on="$(git rev-parse --path-format=absolute --git-common-dir)/merge-trains
 # where there is no record. Only a commit the tip holds is said: held
 # to any other, the push would set main back to the tip.
 held_to() {
-  local tip=$1 seen on="" each main
+  local tip=$1 seen on
   seen=$(git rev-parse "${main_ref}")
-  if [[ -f ${trains_on} ]]; then
-    while read -r each main; do
-      [[ ${each} != "${tip}" ]] || on=${main}
-    done < "${trains_on}"
-  fi
-  if [[ ${on} =~ ^[0-9a-f]{40,64}$ ]] &&
-    git merge-base --is-ancestor "${on}" "${tip}" 2> /dev/null; then
+  on=$(made_on "${tip}")
+  if [[ -n ${on} ]]; then
     if git merge-base --is-ancestor "${on}" "${seen}" &&
       git merge-base --is-ancestor "${seen}" "${tip}"; then
       echo "${seen}"
@@ -1102,6 +1145,12 @@ land_train() {
         "there's nothing to land."
       return
     fi
+    # Set back and then moved on, under the tip named or under the
+    # last made of it again here: nothing is laid onto such a main.
+    ends_set_back "${tip}" "${tip}"
+    if [[ -n ${last_train} ]]; then
+      ends_set_back "${last_train}" "${tip}"
+    fi
     echo "merge-train: main moved under ${tip:0:12}, so its heads are laid" \
       "again, in their order, onto main as it is now." >&2
     # Made in this shell, never one of its own, so whatever stops the
@@ -1265,8 +1314,9 @@ land_train() {
           "${now:0:12}, which no longer holds ${leased:0:12}, the main" \
           "${tip:0:12} was made on, so the push, held to that main, was" \
           "refused and nothing landed. Landed, ${tip:0:12} would put back" \
-          "what was taken out of main. Where that stays out, make the train" \
-          "again on main as it is; where main is put forward again, land" \
+          "what was taken out of main. Where that stays out, a head that" \
+          "holds it can't ride: cut the head again on main as it is, then" \
+          "make its train. Where main is put forward again, land" \
           "${passed_at:-${tip}} again." >&2
         exit 1
       fi
