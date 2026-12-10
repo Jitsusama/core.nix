@@ -1814,6 +1814,180 @@ fn a_join_whose_words_ended_ends_its_hold_where_no_carry_takes_its_session() {
     );
 }
 
+// The carry asked for was the newest of that session from the
+// machine joined, whatever came after: a session carried away and
+// back, by a later carry from the other machine, read as taken by
+// the first for good, so its plain end left its window waiting on a
+// carry long over (our council 000130, 10 December 2026). The newest
+// carry of the session from any machine is read now, and only one
+// from the machine joined holds the window.
+#[test]
+fn a_join_whose_words_ended_ends_its_hold_though_an_older_carry_took_its_session_away() {
+    let home = short_home();
+    let words = join_words(home.path(), true);
+    let (node, mut holder, _first) = open_on_skiff(home.path(), "back1", &words);
+    let carries = serde_json::json!([
+        carry_of(
+            "2026-11-16T09:00:00Z",
+            "0e50",
+            "skiff",
+            "kestrel",
+            "arrived"
+        ),
+        carry_of(
+            "2026-11-16T09:30:00Z",
+            "0e50",
+            "kestrel",
+            "skiff",
+            "arrived"
+        ),
+    ]);
+    *node.carries.lock().expect("no thread panicked") = listing(&carries);
+    ends_far(home.path());
+
+    until("the hold ends as its program does", || {
+        holder.0.try_wait().ok().flatten()
+    });
+    assert_eq!(
+        lines_of(&home.path().join("said"), "is being carried"),
+        0,
+        "nothing is said of a carry"
+    );
+}
+
+/// Types Ctrl+D at `window`, the end of what is typed at a terminal
+/// read by the line.
+fn closes_by_key(window: &mut UnixStream) {
+    window
+        .write_all(&Said::Typed(vec![4]).encode())
+        .expect("Ctrl+D is typed");
+}
+
+/// What a window that waits on a carry says the keys do.
+const CLOSES: &str = "Ctrl+C or Ctrl+D closes this window.";
+
+// A window that waited on a carry waited for as long as the node
+// said one took its session, with no end and no key heard: a carry
+// that never lists the session left a window its person could do
+// nothing at (Joel, 9 December 2026: "i need to intract with
+// them"). It now waits twice as long as a session is given to
+// return, says it waits no more, and stays until a key closes it.
+#[test]
+fn a_join_that_waits_on_a_carry_that_never_lists_its_session_says_so_and_stays_for_a_key() {
+    let home = short_home();
+    let words = join_words(home.path(), true);
+    let (node, mut holder, mut first) = open_on_skiff(home.path(), "never1", &words);
+    let carries = serde_json::json!([carry_of(
+        "2026-11-16T10:04:00Z",
+        "0e50",
+        "skiff",
+        "kestrel",
+        "carrying"
+    )]);
+    *node.carries.lock().expect("no thread panicked") = listing(&carries);
+    let unlisted = serde_json::json!({"SessionsChanged": {"sessions": []}});
+    *node.lists.lock().expect("no thread panicked") = unlisted.to_string();
+    ends_far(home.path());
+
+    let said = home.path().join("said");
+    let over = "Harbour work is still listed nowhere, so this window waits for it no more.";
+    until("the join says it waits no more", || {
+        (lines_of(&said, over) == 1).then_some(())
+    });
+    until("it says again what the keys do", || {
+        (lines_of(&said, CLOSES) == 2).then_some(())
+    });
+    assert!(
+        holder.0.try_wait().ok().flatten().is_none(),
+        "the window stays where its person can read it"
+    );
+    closes_by_key(&mut first);
+    until("the hold ends at the key", || {
+        holder.0.try_wait().ok().flatten()
+    });
+}
+
+// A carry that failed while a window waited on it was noticed ten
+// minutes on, and the window then said its session had ended and
+// closed, though a node starts such a session again where it was.
+// The node's carries are asked sooner now, from the join's wait and
+// doubling, and once none takes the session the window says so and
+// stays until a key closes it. Thirty first waits of 40 ms are the
+// join's wait here, so the carry fails well before it is asked of
+// again.
+#[test]
+fn a_join_that_waits_on_a_carry_that_failed_says_so_and_stays_for_a_key() {
+    let home = short_home();
+    let words = join_words(home.path(), true).replace("--first-wait 5 ", "--first-wait 40 ");
+    assert!(words.contains("--first-wait 40 "), "the wait is given");
+    let (node, mut holder, mut first) = open_on_skiff(home.path(), "failed2", &words);
+    let taking = |state: &str| {
+        let carry = carry_of("2026-11-16T10:04:00Z", "0e50", "skiff", "kestrel", state);
+        listing(&serde_json::json!([carry]))
+    };
+    *node.carries.lock().expect("no thread panicked") = taking("carrying");
+    let unlisted = serde_json::json!({"SessionsChanged": {"sessions": []}});
+    *node.lists.lock().expect("no thread panicked") = unlisted.to_string();
+    ends_far(home.path());
+
+    let said = home.path().join("said");
+    until("the join says it waits for where its session went", || {
+        (lines_of(&said, "Harbour work is being carried from skiff.") == 1).then_some(())
+    });
+    *node.carries.lock().expect("no thread panicked") = taking("failed");
+
+    let over = "No carry takes Harbour work from skiff any more, so this window waits for it \
+                no more.";
+    until("the join says no carry takes it", || {
+        (lines_of(&said, over) == 1).then_some(())
+    });
+    assert!(
+        holder.0.try_wait().ok().flatten().is_none(),
+        "the window stays where its person can read it"
+    );
+    closes_by_key(&mut first);
+    until("the hold ends at the key", || {
+        holder.0.try_wait().ok().flatten()
+    });
+}
+
+// A join that is its hold's program reads no terminal of its own
+// for signals, so while it waited on a carry no key closed its
+// window. It hears Ctrl+C and Ctrl+D as a window that stays does.
+// Thirty first waits of 300 s are the join's wait here, so nothing
+// but the key ends it within the test's patience.
+#[test]
+fn a_join_that_waits_on_a_carry_closes_its_window_at_a_key() {
+    let home = short_home();
+    let words = join_words(home.path(), true).replace("--first-wait 5 ", "--first-wait 300000 ");
+    assert!(words.contains("--first-wait 300000 "), "the wait is given");
+    let (node, mut holder, mut first) = open_on_skiff(home.path(), "key1", &words);
+    let carries = serde_json::json!([carry_of(
+        "2026-11-16T10:04:00Z",
+        "0e50",
+        "skiff",
+        "kestrel",
+        "carrying"
+    )]);
+    *node.carries.lock().expect("no thread panicked") = listing(&carries);
+    let unlisted = serde_json::json!({"SessionsChanged": {"sessions": []}});
+    *node.lists.lock().expect("no thread panicked") = unlisted.to_string();
+    ends_far(home.path());
+
+    let said = home.path().join("said");
+    until("the join says what the keys do as it waits", || {
+        (lines_of(&said, CLOSES) == 1).then_some(())
+    });
+    assert!(
+        holder.0.try_wait().ok().flatten().is_none(),
+        "the hold stands while the carry does"
+    );
+    closes_by_key(&mut first);
+    until("the hold ends at the key", || {
+        holder.0.try_wait().ok().flatten()
+    });
+}
+
 // A join whose try begins with a window on its hold asked the node
 // once which session the hold lists, so one the node came to list a
 // moment later was never learnt while that window stayed, and a
