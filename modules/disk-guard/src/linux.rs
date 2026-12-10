@@ -5,8 +5,8 @@ mod pool;
 use crate::band::{BtrfsSpace, Space};
 use crate::pace::Settling;
 pub use pool::{
-    HeldDisk, Rooted, btrfs_sysfs, held_disk, is_btrfs, pool, pool_held, rooted, subvolume_beneath,
-    subvolume_on_the_mount, subvolume_within,
+    HeldDisk, Rooted, btrfs_sysfs, held_disk, held_to_search, is_btrfs, pool, pool_held, rooted,
+    subvolume_beneath, subvolume_on_the_mount, subvolume_within,
 };
 use pool::{btrfs_fsid, btrfs_generation};
 use std::os::fd::AsRawFd;
@@ -91,7 +91,7 @@ pub fn settle(path: &Path, settling: Settling) -> io::Result<()> {
     }
     match settling {
         Settling::Patient => wait_for_commit(path, &fd),
-        Settling::Hurried => commit_now(&fd),
+        Settling::Hurried => commit_now(&fd, || sync_filesystem(&fd)),
     }
 }
 
@@ -218,9 +218,12 @@ fn wait_in_the_kernel(fd: &rustix::fd::OwnedFd) -> io::Result<()> {
 /// reaches the thread while it's busy with another commit can wait out
 /// the whole commit interval: two settling at once waited 10 to 30 s in
 /// half of ten runs, in `btrfs_commit_transaction_async`. So a commit not
-/// back within a second gives way to `syncfs`, which commits in the
-/// caller's own time and so frees the one waiting too.
-pub(crate) fn commit_now(fd: &rustix::fd::OwnedFd) -> io::Result<()> {
+/// back within a second gives way to `late`: `syncfs` for a pass, which
+/// commits in the caller's own time and so frees the one waiting too.
+pub(crate) fn commit_now(
+    fd: &rustix::fd::OwnedFd,
+    late: impl FnOnce() -> io::Result<()>,
+) -> io::Result<()> {
     let committing = rustix::io::fcntl_dupfd_cloexec(fd, 0)?;
     patiently(
         &COMMITTING,
@@ -247,7 +250,7 @@ pub(crate) fn commit_now(fd: &rustix::fd::OwnedFd) -> io::Result<()> {
                 Err(io::Error::last_os_error())
             }
         },
-        || sync_filesystem(fd),
+        late,
     )
 }
 
@@ -256,7 +259,7 @@ pub(crate) fn commit_now(fd: &rustix::fd::OwnedFd) -> io::Result<()> {
 /// scenario settling there failed its pass whenever a Btrfs commit took
 /// past its second. Unsettled, the frees show at the filesystem's next
 /// commit instead.
-fn sync_filesystem(fd: &rustix::fd::OwnedFd) -> io::Result<()> {
+pub(crate) fn sync_filesystem(fd: &rustix::fd::OwnedFd) -> io::Result<()> {
     match rustix::fs::syncfs(fd) {
         Err(rustix::io::Errno::NOSYS) => Ok(()),
         other => Ok(other?),

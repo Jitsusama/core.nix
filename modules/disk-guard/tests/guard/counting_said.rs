@@ -1,8 +1,9 @@
-//! What a count says in words: why the guard stands one down, the
+//! What a count says in words: why the guard stands one down, and the
 //! notes an account carries for a class cut short and a root declared
-//! twice, and the line for a night that counted no disk.
+//! twice. That the guard says them, and when, is held by night
+//! (`counting_by_night.rs`).
 
-use disk_guard::counting::said::{NOTHING_COUNTED, cut_short, stands_down_for, twice};
+use disk_guard::counting::said::{cut_short, stands_down_for, twice};
 use std::path::Path;
 
 #[test]
@@ -60,16 +61,4 @@ fn a_root_declared_twice_is_noted_as_a_swap_file_or_as_two_classes_root() {
                  as the later of them by name alone";
     assert!(both.starts_with(later), "{both}");
     assert!(both.ends_with("declare it in one"), "{both}");
-}
-
-#[test]
-fn a_night_that_counted_no_disk_says_how_to_count_now() {
-    for said in [
-        "no disk was counted",
-        "left until tomorrow",
-        "`sudo disk-guard account --count`",
-        "starting the guard again",
-    ] {
-        assert!(NOTHING_COUNTED.contains(said), "{said}");
-    }
 }

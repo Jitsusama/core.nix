@@ -271,12 +271,10 @@ pub use search::Search;
 mod search {
     use super::{INODE_EXTREF, INODE_REF, Item, Key, MOVES, ROOT_ITEM, ROOTS, items};
     use crate::places::{Entry, Subvolume, Trees};
-    use rustix::fs::{Mode, OFlags};
     use std::cell::RefCell;
     use std::ffi::OsString;
     use std::io;
     use std::os::fd::{AsRawFd, OwnedFd};
-    use std::path::Path;
 
     /// `BTRFS_IOC_TREE_SEARCH_V2`, `_IOWR(0x94, 17)` on a 112-byte header.
     const TREE_SEARCH_V2: libc::c_ulong = 0xC070_9411;
@@ -299,13 +297,6 @@ mod search {
     const SMALL: usize = 20 << 10;
 
     impl Search {
-        /// Through the folder at `path`, which any folder of the
-        /// filesystem serves as: a search names its tree by id.
-        pub fn through(path: &Path) -> io::Result<Search> {
-            let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
-            Ok(Search::held(rustix::fs::open(path, flags, Mode::empty())?))
-        }
-
         /// Through the folder `dir`, held open to read: what a count
         /// hands over, having found its disk by that one handle.
         pub fn held(dir: OwnedFd) -> Search {
@@ -428,14 +419,27 @@ mod search {
         /// Commits the transaction under way, where there is one, and
         /// waits for it, as every commit the guard asks for is waited
         /// for (`crate::linux::commit_now`): a second, on a thread of
-        /// its own, after which `syncfs` is asked instead, so a commit
-        /// held up behind another neither holds the count nor a guard
-        /// told to stop. A commit writes the disk's trees alone, far
-        /// less than a sync of the disk; files' data goes out with it
-        /// only on a disk mounted `flushoncommit`, or where `syncfs`
-        /// had to be asked.
+        /// its own, so a commit held up behind another neither holds
+        /// the count nor a guard told to stop. A commit writes the
+        /// disk's trees alone, far less than a sync of the disk.
+        ///
+        /// One not back by then is left to land in its own time where
+        /// the count runs at idle priority, as the guard's by night
+        /// does: `syncfs` commits in its caller's own time, and every
+        /// writer on the disk would wait behind a commit whose thread
+        /// the machine's load keeps from the processor. The count goes
+        /// on, and stands down if a stamp lands under it. A count
+        /// asked by hand, at its caller's priority, asks `syncfs`
+        /// then, which writes files' data out too.
         fn settle(&self) -> io::Result<()> {
-            super::commit_ended(crate::linux::commit_now(&self.dir))
+            let dir = &self.dir;
+            let late = || {
+                if crate::commands::at_idle() {
+                    return Ok(());
+                }
+                crate::linux::sync_filesystem(dir)
+            };
+            super::commit_ended(crate::linux::commit_now(dir, late))
         }
 
         fn folder_of(&self, tree: u64, inode: u64) -> io::Result<Option<(u64, OsString)>> {

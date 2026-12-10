@@ -2,7 +2,7 @@
 //! hours, the writers' hold, most of a day since the last, a declaration
 //! told from the one before, and thirty days with no count.
 
-use disk_guard::counting::{KEPT_FOR, due, fingerprint, let_go, may_go};
+use disk_guard::counting::{KEPT_FOR, due, fingerprint, let_go, let_go_where, may_go};
 use disk_guard::hours::Hours;
 use std::fs;
 use std::time::Duration;
@@ -100,6 +100,30 @@ fn what_wont_go_of_a_disk_let_go_keeps_its_note_and_is_tried_again() {
         assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
         let_go(dir.path(), &dir.path().join("ours"), now);
     }
+}
+
+#[test]
+fn a_disk_counted_between_the_look_and_the_lock_is_no_longer_one_to_let_go() {
+    let dir = tempfile::tempdir().unwrap();
+    let gone = dir.path().join("gone");
+    fs::create_dir(&gone).unwrap();
+    for name in ["lock", "5.0.runs", "read.json"] {
+        fs::write(gone.join(name), "").unwrap();
+    }
+    // Old as it is met, and counted afresh by the time its lock is
+    // held: the second asking says so.
+    let asked = std::cell::Cell::new(0);
+    let old_at_first = |folder: &std::path::Path| {
+        assert_eq!(folder, gone, "asked of the disk's own folder");
+        asked.set(asked.get() + 1);
+        asked.get() == 1
+    };
+    let_go_where(dir.path(), &dir.path().join("ours"), &old_at_first);
+    assert_eq!(asked.get(), 2, "asked again once the lock is held");
+    assert!(gone.join("5.0.runs").exists(), "its fresh runs stay");
+    assert!(gone.join("read.json").exists(), "and its fresh note");
+    let_go_where(dir.path(), &dir.path().join("ours"), &|_| true);
+    assert!(!gone.join("5.0.runs").exists(), "one still old goes");
 }
 
 #[test]

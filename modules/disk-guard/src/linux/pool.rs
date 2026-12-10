@@ -130,6 +130,48 @@ pub fn rooted(path: &Path) -> io::Result<Rooted> {
     })
 }
 
+/// A handle on `path` taken as `held_unlinked` takes one, and a folder
+/// on its disk opened to read, which a search of the disk's trees goes
+/// through: the path's own where it is a folder, opened again through
+/// the handle and not by name. A file's is the folder it lies in, held
+/// the same way first, with the file found beneath that handle by its
+/// last name alone: so the folder searched is the one the file was
+/// found in, whatever a name on the way is aimed at since. None for a
+/// path that is a link or passes through one.
+pub fn held_to_search(
+    path: &Path,
+) -> io::Result<Option<(rustix::fd::OwnedFd, rustix::fd::OwnedFd)>> {
+    use rustix::fs::{FileType, Mode, OFlags};
+    let opened = |held: &rustix::fd::OwnedFd| {
+        let itself = format!("/proc/self/fd/{}", held.as_raw_fd());
+        let reading = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
+        rustix::fs::open(itself, reading, Mode::empty())
+    };
+    let Some((held, kind)) = held_unlinked(path)? else {
+        return Ok(None);
+    };
+    let (Some(above), Some(name)) = (path.parent(), path.file_name()) else {
+        // The root folder, which has none above it.
+        let folder = opened(&held)?;
+        return Ok(Some((held, folder)));
+    };
+    if kind == FileType::Directory {
+        let folder = opened(&held)?;
+        return Ok(Some((held, folder)));
+    }
+    let Some((above, _)) = held_unlinked(above)? else {
+        return Ok(None);
+    };
+    let flags = OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let held = rustix::fs::openat(&above, name, flags, Mode::empty())?;
+    let kind = FileType::from_raw_mode(rustix::fs::fstat(&held)?.st_mode);
+    if kind == FileType::Symlink {
+        return Ok(None);
+    }
+    let folder = opened(&above)?;
+    Ok(Some((held, folder)))
+}
+
 /// A Btrfs disk as one handle found it: its pool, its sysfs folder and
 /// a folder on it to search its trees through.
 pub struct HeldDisk {
@@ -144,12 +186,11 @@ pub struct HeldDisk {
 /// since. None where it's on another kind of filesystem, or there's no
 /// sysfs to read. A path that is a link, or reached through one, is
 /// refused: whoever owns a folder on the way could have root read a
-/// disk the machine never declared. A file's folder is the one it lies
-/// in, opened by its name beside it, which the caller holds to the
-/// file's own pool.
+/// disk the machine never declared. A file's folder is the one it was
+/// found in (`held_to_search`), which the caller holds to the file's
+/// own pool besides.
 pub fn held_disk(path: &Path) -> io::Result<Option<HeldDisk>> {
-    use rustix::fs::{FileType, Mode, OFlags};
-    let Some((held, kind)) = held_unlinked(path)? else {
+    let Some((held, folder)) = held_to_search(path)? else {
         let linked = format!(
             "{} is reached through a link, so no disk is counted through it: name the \
              path the link leads to",
@@ -163,16 +204,6 @@ pub fn held_disk(path: &Path) -> io::Result<Option<HeldDisk>> {
     }
     let sysfs = sysfs.join(fsid_named(btrfs_id_of(&held, path)?));
     let pool = pool_of_held(&held, path, true)?;
-    let folder = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
-    let folder = match path.parent() {
-        Some(above) if kind != FileType::Directory => {
-            rustix::fs::open(above, folder | OFlags::NOFOLLOW, Mode::empty())?
-        }
-        _ => {
-            let itself = format!("/proc/self/fd/{}", held.as_raw_fd());
-            rustix::fs::open(itself, folder, Mode::empty())?
-        }
-    };
     Ok(Some(HeldDisk {
         pool,
         sysfs,

@@ -21,14 +21,22 @@ pub fn stands_down_for(held: bool, may: bool, powered: bool) -> &'static str {
     }
 }
 
-/// What the guard says of a count that tried every disk and counted
-/// none, each having failed, been of another kind or had no root there:
-/// a root on a disk mounted after the guard started leaves no other
-/// line, and the night is otherwise lost without a word.
+/// What the guard says of a count that counted no disk where one at
+/// least could have been: each failed or had no root there. A root on a
+/// disk mounted after the guard started leaves no other line, and the
+/// night is otherwise lost without a word. Not said where every disk is
+/// of another kind than a count reads: there is none to count there,
+/// and a line each night would name a mend that mends nothing.
 pub const NOTHING_COUNTED: &str = "disk-guard: no disk was counted for the account, each \
-                                   having failed, been of another kind or had no root there: \
-                                   it is left until tomorrow, and `sudo disk-guard account \
-                                   --count` or starting the guard again counts now";
+                                   having failed or had no root there: it is left until \
+                                   tomorrow, and `sudo disk-guard account --count` or \
+                                   starting the guard again counts now";
+
+/// The account's note for a disk counted while it was read-only: no
+/// commit can be asked of one, so what it had still to write as it
+/// became so isn't in the count.
+pub const READ_ONLY: &str = "the disk was read-only as it was counted, so it is counted as \
+                             it last committed: what it had still to write isn't in this";
 
 /// The account's note for each class in `unnamed`, a class's number
 /// being where its name is in `names`: some of what it holds was

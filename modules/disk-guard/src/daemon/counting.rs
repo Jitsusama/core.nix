@@ -8,7 +8,7 @@ use super::Guard;
 #[cfg(target_os = "linux")]
 pub(super) use by_night::Counts;
 #[cfg(target_os = "linux")]
-pub use by_night::{Counter, Moving};
+pub use by_night::{Counter, Hears, Moving};
 
 impl Guard {
     /// Reads what the guard reads of its disks by itself, each on a
@@ -59,6 +59,19 @@ mod by_night {
     /// is, as `crate::moving::moving` does.
     pub type Moving = Arc<dyn Fn(&Path) -> Option<String> + Send + Sync>;
 
+    /// What hears each line the guard says of a count, beside the line
+    /// being said.
+    pub type Hears = Arc<dyn Fn(&str) + Send + Sync>;
+
+    /// Says `line` of a count, and hands it to `hears` where a case
+    /// listens.
+    fn said(hears: Option<&Hears>, line: &str) {
+        say!("{line}");
+        if let Some(hears) = hears {
+            hears(line);
+        }
+    }
+
     /// How a count of the disks ended.
     #[derive(Clone, Copy, PartialEq, Eq)]
     pub(super) enum Ended {
@@ -66,11 +79,16 @@ mod by_night {
         /// failed as another try tonight wouldn't mend: the next count
         /// waits most of a day, whichever guard makes it.
         Whole,
-        /// Every disk was tried and none counted: each failed, was of
-        /// another kind, or no root was there. This guard leaves it
-        /// until tomorrow, and one started after tries at once, so
-        /// starting the guard again is how a mended cause is counted.
+        /// No disk was counted, and one at least could have been: a
+        /// count failed or wasn't kept, or no root was there to count
+        /// a disk through. This guard leaves it until tomorrow, and
+        /// one started after tries at once, so starting the guard
+        /// again is how a mended cause is counted.
         Nothing,
+        /// Every disk a root is on is of another kind than a count
+        /// reads, so there is none to count and nothing to mend: left
+        /// until tomorrow without a word, night after night.
+        OtherKinds,
         /// The guard told it to stop, for a writers' hold, the end of
         /// its hours, low power or a nearly full disk: it goes on at
         /// the next step it may.
@@ -121,6 +139,8 @@ mod by_night {
         counter: Option<Counter>,
         /// What says a disk is being moved, where a case gave its own.
         moving: Option<Moving>,
+        /// What hears each line said of a count, where a case listens.
+        hears: Option<Hears>,
     }
 
     /// The first of the `classes`' roots on each disk, which a count of
@@ -142,15 +162,15 @@ mod by_night {
 
     /// Counts the disk each of the `classes`' roots is on, once each,
     /// with `by`, and gives the journal's lines for what it read
-    /// and how it ended. A count that failed is said and journalled as
-    /// cut short, and the next disk is counted; one whose disk an
-    /// operation moved ends the count there, to begin again once the
-    /// disk is still.
+    /// and how it ended. A count that failed is said, to `hears` too,
+    /// and journalled as cut short, and the next disk is counted; one
+    /// whose disk an operation moved ends the count there, to begin
+    /// again once the disk is still.
     fn count_each(
         classes: &BTreeMap<String, Class>,
         swaps: &Path,
         state: &Path,
-        (by, stop): (&Counter, &dyn Fn() -> bool),
+        (by, stop, hears): (&Counter, &dyn Fn() -> bool, Option<&Hears>),
         now: f64,
     ) -> (Vec<Line>, Ended) {
         // A machine that swaps to no file has none to place.
@@ -160,8 +180,12 @@ mod by_night {
             .map(|swap| swap.path)
             .collect();
         let mut lines = Vec::new();
+        // Whether a disk was counted, and how many were tried and how
+        // many of those were of another kind.
         let mut any = false;
+        let (mut tried, mut other) = (0_usize, 0_usize);
         for root in first_on_each(classes).0 {
+            tried += 1;
             let walk = Walk::start();
             let counted = by(root, classes, &swaps, state, stop);
             let walked = walk.end();
@@ -180,30 +204,36 @@ mod by_night {
                             Some(spared)
                         }
                         Err(error) => {
-                            say!(
+                            let unkept = format!(
                                 "disk-guard: keeping the disks' account, so this count of \
                                  the disk that {on} is on is as none made: {error}"
                             );
+                            said(hears, &unkept);
                             None
                         }
                     }
                 }
                 Ok(None) => None,
                 // A disk of another kind is none a count reads.
-                Err(error) if error.kind() == io::ErrorKind::Unsupported => continue,
+                Err(error) if error.kind() == io::ErrorKind::Unsupported => {
+                    other += 1;
+                    continue;
+                }
                 Err(error) if error.kind() == io::ErrorKind::ResourceBusy => {
-                    say!(
+                    let stands_down = format!(
                         "disk-guard: the count of the disk that {on} is on stands down, to \
                          begin again once the disk is still: {error}"
                     );
+                    said(hears, &stands_down);
                     moved = true;
                     None
                 }
                 Err(error) => {
-                    say!(
+                    let failed = format!(
                         "disk-guard: counting the disk that {on} is on, which is tried \
                          again tomorrow, or now by `disk-guard account --count`: {error}"
                     );
+                    said(hears, &failed);
                     None
                 }
             };
@@ -222,7 +252,12 @@ mod by_night {
                 return (lines, Ended::Short);
             }
         }
-        (lines, if any { Ended::Whole } else { Ended::Nothing })
+        let ended = match (any, tried > 0 && other == tried) {
+            (true, _) => Ended::Whole,
+            (false, true) => Ended::OtherKinds,
+            (false, false) => Ended::Nothing,
+        };
+        (lines, ended)
     }
 
     impl Guard {
@@ -238,6 +273,13 @@ mod by_night {
         /// what a count waits out.
         pub fn moving_with(&mut self, moving: Moving) {
             self.counts.moving = Some(moving);
+        }
+
+        /// Has `hears` hear each line the guard says of a count, beside
+        /// saying it: what a case hands a guard to prove what it says
+        /// of one, and when.
+        pub fn count_heard_by(&mut self, hears: Hears) {
+            self.counts.hears = Some(hears);
         }
 
         /// Whether a count is under way, or has ended and isn't yet
@@ -314,10 +356,11 @@ mod by_night {
                 if !goes_on && !self.counts.stop.swap(true, Ordering::Relaxed) {
                     let why =
                         crate::counting::said::stands_down_for(self.writers_held, may, powered);
-                    say!(
+                    let stands_down = format!(
                         "disk-guard: the count of the disks for their account stands down \
                          for {why}, keeping what it read"
                     );
+                    said(self.counts.hears.as_ref(), &stands_down);
                 }
                 return;
             }
@@ -347,6 +390,7 @@ mod by_night {
             self.counts.stop = Arc::clone(&stop);
             self.counts.began = now;
             let counter = self.counts.counter.clone();
+            let hears = self.counts.hears.clone();
             let started = std::thread::Builder::new()
                 .name("account".to_owned())
                 .spawn(move || {
@@ -354,7 +398,8 @@ mod by_night {
                     crate::commands::idle();
                     let counter = counter.unwrap_or_else(|| Arc::new(crate::counting::disk));
                     let stop = || stop.load(Ordering::Relaxed);
-                    count_each(&classes, &swaps, &state, (&counter, &stop), now)
+                    let with = (&counter, &stop as &dyn Fn() -> bool, hears.as_ref());
+                    count_each(&classes, &swaps, &state, with, now)
                 });
             match started {
                 Ok(thread) => self.counts.thread = Some(thread),
@@ -393,9 +438,11 @@ mod by_night {
             match ended {
                 Ended::Whole => self.ran_whole(),
                 Ended::Nothing => {
-                    say!("{}", crate::counting::said::NOTHING_COUNTED);
+                    let nothing = crate::counting::said::NOTHING_COUNTED;
+                    said(self.counts.hears.as_ref(), nothing);
                     self.counts.last = Some(self.counts.began);
                 }
+                Ended::OtherKinds => self.counts.last = Some(self.counts.began),
                 Ended::Moved => self.counts.moved = Some(now),
                 Ended::Short => {}
             }

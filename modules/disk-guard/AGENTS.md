@@ -1220,10 +1220,13 @@ or launchd, and [`home.nix`][2] the account's.
   and goes on from the subvolumes it finished. When it last ran a count
   to its end is the guard's own note, `account/last.json`, so a count
   by hand or one that stood down costs no night. A count that counted
-  no disk, each having failed or being of another kind, writes no note
-  and the guard says so: the guard that made it leaves it until
-  tomorrow, and one started after tries at once, so starting the guard
-  again counts a mended disk. A disk counted whose account couldn't be
+  no disk where one could have been, each having failed or had no
+  root there, writes no note and the guard says so: the guard that
+  made it leaves it until tomorrow, and one started after tries at
+  once, so starting the guard again counts a mended disk. Where every
+  disk is of another kind than a count reads, the night ends the same
+  way without a word: no line each night names a mend where none
+  mends anything. A disk counted whose account couldn't be
   kept is none counted: it is said, journalled cut short and tried
   again. A note later than now, kept by a clock that ran ahead, is as
   none. A clock stepped a month ahead at one count has every other
@@ -1245,13 +1248,21 @@ or launchd, and [`home.nix`][2] the account's.
   opening look and the stamp it takes: a count begun on a disk just
   come still isn't stood down for a move that ended before it. That
   commit is waited for as each the guard asks for is: a second, on a
-  thread of its own, then `syncfs`, so one held up behind another holds
-  neither the count nor a guard told to stop. It writes the disk's
-  trees; files' data goes out with it only on a disk mounted
-  `flushoncommit`, or where `syncfs` was asked. A count told to stop
+  thread of its own, so one held up behind another holds neither the
+  count nor a guard told to stop. It writes the disk's trees alone.
+  One not back in that second is left to land in its own time by the
+  guard's count, which runs at idle priority: `syncfs` commits in its
+  caller's own time, and every writer on the disk would wait behind a
+  commit whose thread the machine's load keeps from the processor. The
+  count reads on, and stands down if the stamp lands under it. A count
+  by hand, at its caller's own priority, asks `syncfs` then, which
+  writes files' data out too. A count told to stop
   before it asks for none. A disk the kernel has made read-only
-  refuses one and has nothing pending, so it is counted as it stands;
-  any other failure ends the count, said as the commit's. An
+  refuses one and has nothing pending, so it is counted as it stands,
+  and a disk read-only as it is counted, however it came to be, has
+  that said in its account's notes: what it had still to write isn't
+  in the count. Any other failure ends the count, said as the
+  commit's. An
   operation seen at any look, or a stamp that
   changed, ends
   the count failed, with nothing tallied or kept but the subvolumes it
@@ -1276,7 +1287,10 @@ or launchd, and [`home.nix`][2] the account's.
   following a link: the pool it marks, the folder of sysfs it watches
   and the folder it searches are that handle's, so they are one disk
   whatever a name on the way is aimed at meanwhile, and a path through
-  a link is refused. By hand the path is resolved first, so root may
+  a link is refused. A root that is a file is searched through the
+  folder it lies in: that folder is held the same way first and the
+  file found beneath the handle, never by walking its name again. By
+  hand the path is resolved first, so root may
   name a link. A balance of the metadata gives every subvolume a new
   stamp, so the count after it reads them all once. It
   journals a `walk` line for step `account` with what it read, cut short
@@ -1296,7 +1310,8 @@ or launchd, and [`home.nix`][2] the account's.
   that ended meanwhile left fresh runs. The folder a save writes
   through goes with the runs, and the note `read.json` last and only
   once the rest went: a folder with no note is never looked at again,
-  so what wouldn't go is tried after the next count. A machine turns
+  so what wouldn't go is tried after the next count, as is what the
+  folder's listing couldn't name. A machine turns
   the count off with
   `account.classes = lib.mkForce { }`, and `/var/lib/disk-guard/account`
   and `account.json` may then be removed. `src/counting.rs` holds the
