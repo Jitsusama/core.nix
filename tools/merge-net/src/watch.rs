@@ -811,7 +811,8 @@ fn attempt_together(world: &dyn World, state: &State, commit: &str, check: &str)
     attempt_in_turn(world, state, commit, check, Confirming::AtOnce)
 }
 
-/// Run each check at `commit`, `at_once` at a time and longest first, and
+/// Run each check at `commit`, `at_once` at a time, those another machine
+/// takes first and then the longest (`longest_first`), and
 /// give each outcome in the order asked. `then` hears each outcome the moment its check
 /// ends, on the thread that ran it, while the others still run.
 pub fn attempt_all(

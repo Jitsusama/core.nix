@@ -226,8 +226,8 @@ fn no_plan_file_sends_nothing_and_one_that_cant_read_says_so() {
 
 #[test]
 fn only_a_plan_that_reads_and_lists_a_test_sends_it() {
-    // 10 December: a round starts the tests its plan sends ahead of
-    // its longest, so what it asks must be what a send would do.
+    // 10 December: a round starts the tests its plan lists ahead of
+    // its longest, and asks only the plan which those are.
     let state = Scratch::named("elsewhere-sends");
     assert!(
         !sends(&state.root, CHECK),

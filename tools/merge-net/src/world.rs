@@ -1618,15 +1618,18 @@ impl World for Real {
     }
 
     fn sent_away(&self, check: &str) -> bool {
-        // Only a whole test is sent (`build`).
-        subtests::subtests_of(check).is_empty() && crate::elsewhere::sends(&self.state, check)
+        // The plan lists whole tests by name, so a narrowed one, which
+        // `build` never sends, is found in none.
+        crate::elsewhere::sends(&self.state, check)
     }
 }
 
-/// From how many seconds on a test's evaluation, made to send it to
-/// another machine, is said. A derivation kept from an earlier
-/// asking reads at once, so a line is said only where evaluating
-/// is what the sending waited on.
+/// From how many seconds on the naming of a test's derivation, asked
+/// so as to send the test to another machine, is said. It times the
+/// whole ask (`drv`): the evaluation and its way to a builder and
+/// back, whether or not it named one. A derivation kept from an
+/// earlier asking reads at once, so a line is said only where that
+/// ask is what the sending waited on.
 const SLOW_TO_NAME: u64 = 60;
 
 /// The runs this net has out on other machines, and has sent.
@@ -1678,8 +1681,8 @@ impl Real {
         let took = began.elapsed().as_secs();
         if took >= SLOW_TO_NAME {
             say(&format!(
-                "{check} at {}'s derivation took {took} s to evaluate before it could be \
-                 sent to another machine",
+                "naming {check} at {}'s derivation took {took} s, ahead of sending it to \
+                 another machine",
                 short(commit)
             ));
         }

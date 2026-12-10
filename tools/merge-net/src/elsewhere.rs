@@ -204,6 +204,8 @@ pub fn plan_in(state: &Path) -> Option<Result<Plan, String>> {
 
 /// Whether the plan kept in the state folder `state` sends `check` to
 /// another machine. No plan, and one that doesn't read, send nothing.
+/// It asks the plan alone: `send` may still leave a listed test to be
+/// built here, as after a run that wasn't back in time.
 pub fn sends(state: &Path, check: &str) -> bool {
     matches!(plan_in(state), Some(Ok(plan)) if plan.quiet(check).is_some())
 }
