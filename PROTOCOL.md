@@ -10933,7 +10933,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
 | `{"Free": {"quest"}}` | `"Orchestrated"`, freed, from the person's own login |
-| `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest"}}`, `stop`, `resume` or `list` from the person's own login |
+| `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest", "rooms"?}}`, `stop`, `resume` or `list` from the person's own login |
 | `{"StartsOf": {"machine", "act", "from"?}}` | `{"StartsOf": {"machine", "ended"}}`, how stopping, resuming or listing the starts agents ask of `machine`'s node ended: `ended` is `{"stopped": {"newest"}}` or `{"allowed": {"newest"}}`, how they stand there after it, or one of `unreached`, `unknown`, `refused`, `unasked`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"Update": {"machine"}}` | `{"Updated": ending}`, as its updater said it |
@@ -14766,7 +14766,8 @@ an agent asking either, or the list, is refused. The stop is
 write there could lift it, as it could stop the node. The stop and
 its resume go on to each room a link there reaches (`"StartsOf"`,
 below): the asks are begun as the word is done there, and the
-person's answer waits on none of them. Every start,
+person's answer waits on none of them, naming each as `rooms`
+and how the stop stands with it. Every start,
 refused ones too, is kept in `starts.jsonl` beside `runs.jsonl` as a
 JSON line, `{"at", "by", "started_by", "folder", "program",
 "resumes", "reopens", "carried", "left_started_by",
@@ -14883,9 +14884,12 @@ gets no new day.
 A start
 dated up to an hour ahead of an ask counts, as a clock set back leaves
 it; one further ahead doesn't. `mycelium starts` prints whether
-starts are stopped and the newest 100. A start counts on the node an
+starts are stopped, the newest 100 and, where the person's stop
+there has to do with any, each room and how it stands with it
+(`rooms`, under `"StartsOf"`). A start counts on the node an
 agent asks, wherever it is placed, and only that node's book says who
-started it, so each machine's node is stopped on its own. A start
+started it, so each machine's node is stopped on its own, a room's
+at the word the person's stop where they work sends it. A start
 relayed from another machine's node through the person's link is that
 node's to count, book and stop, so the machine it runs on does none of
 these again; one relayed by an agent is counted, booked and stopped
@@ -16432,14 +16436,64 @@ each room itself. Each ending is said in the node's log, `starts
 of MACHINE stopped with HOME's, which the person stopped`, `starts
 of MACHINE resumed with HOME's, which stopped them`, and where a
 room isn't known stopped, `so agents there may start sessions
-still`, with how its ask ended. Known wrong: the `list` and the
-`stop` are two asks, so a room stopped by name between them is
-kept as stopped by the node; no answer names the rooms a stop
-has not reached, which the log alone says, and a room whose ask
-went unanswered may start sessions still until it next links or
-the person says the word again; and a stop that stood
-before a node took this build reaches its rooms only once it is
-said again.
+still`, with how its ask ended.
+
+The person's answer (`"Starts"`) names each machine the stop has
+to do with, as `rooms`: a list of `{"machine", "stands",
+"ended"?}` in the order of the machines' names, left out where it
+would be empty. So a node told no stop answers letter for letter
+as one from before 10 December 2026, which named none, and a
+reader from before then drops it unread. While the stop stands it
+names each machine a link there reaches, each it asked under that
+stop, in reach still or not, and each room a word is kept of;
+once the person has resumed, each room still owed that resume and
+no other. `stands` is one of six words today:
+
+| `stands` | What it says | May agents there start sessions still |
+|----------|--------------|----------------------------------------|
+| `stopped` | the room said its starts are stopped, with the node's own, by the stop said there: its resume lets them go | no, by what it last said |
+| `left` | the room said its starts stood stopped already, by another word, and they are left to it: the resume said there leaves them stopped | no, by what it last said |
+| `by-name` | the person said a `stop` or a `resume` of the room by name while the stop stood, and neither the stop nor its resume asks it more | as that word left them, which `mycelium starts list MACHINE` says |
+| `asking` | the machine is asked and hasn't answered, or is about to be asked | yes, until it answers |
+| `untold` | the machine's starts aren't known stopped: the last ask put to it ended as `ended` says, and it is asked again as it next links or at the person's next word there | yes |
+| `stopped-still` | no stop stands at the node, and the room is stopped by that stop still: the resume hasn't reached it, or its ask ended as `ended` says | no: they stay stopped until it next links or the person resumes them by name |
+
+`ended` is there only where the last ask put to the machine ended
+without its saying what was hoped of it, and is that ending's
+word alone, from the table below: `unreached`, `unknown`,
+`refused`, `unasked`, `not-its-maker` or `too-old`; `allowed`,
+where a room answered the `stop` that its starts are allowed
+still; or `stopped`, where one answered the `resume` that they
+are stopped still. The why a machine gave stays in the node's
+log and rides no answer. These are the whole set today, and a
+later node may say another: a reader shows a word it doesn't know
+as it was given, fails no answer for one, and counts a machine as
+one where agents may start sessions still wherever `stands` is
+`untold`, `asking` or a word it doesn't know.
+
+Every machine reads `asking` in the answer to the `stop` itself,
+which waits on none; `mycelium starts list` says how each ask
+ended. How an ask fared is kept in memory alone. So after the
+node starts again each machine a link reaches reads `asking`
+until it has answered, though nothing is put to its link before
+the link takes the node's asks; and a room the node before kept
+as asked to stop, which no link reaches now, reads `untold` with
+`unreached`. A machine that takes no such word from this one, as
+another of the person's own machines, reads `untold` with
+`not-its-maker`: the stop said here doesn't stop its starts, and
+the answer says so.
+
+Known wrong: the `list` and the `stop` are two asks, so a room
+stopped by name between them is kept as stopped by the node; a
+room the machine made that no link has reached since the stop was
+said, or since the node started again, is named nowhere, since the
+node names what its links reach and not what its book of rooms
+holds; a room released while it is kept stays in the record, and
+so in `rooms`, with no link to ask it through; nothing but
+`mycelium starts` reads `rooms` yet, so whatever shows the person
+their stop from `stopped` alone says nothing of a room it hasn't
+reached; and a stop that stood before a node took this build
+reaches its rooms only once it is said again.
 
 The node of the machine named does it only at the word of the
 machine that made it, which the end of its link with that machine

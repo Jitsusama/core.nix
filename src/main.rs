@@ -836,10 +836,12 @@ enum Action {
     },
     /// Lists recent starts here, or stops or resumes agents' starts.
     ///
-    /// Stopping holds till resumed, through a restart, and only on this
-    /// machine's node, so each machine's is stopped on its own. Only the
-    /// person may list, stop or resume, and their own starts are never
-    /// stopped.
+    /// Stopping holds till resumed, through a restart. It stops this
+    /// machine's node and goes on to each room a link here reaches,
+    /// waiting on none: the answer names each as `rooms`, and
+    /// agents may start sessions still on one that reads `untold`
+    /// or `asking` there. Only the person may list, stop or resume,
+    /// and their own starts are never stopped.
     ///
     /// With a room made here named after it, the room's node is
     /// asked instead, over the link that reaches it now. It prints
