@@ -202,8 +202,9 @@ pub fn orchestrators(
 }
 
 /// What a look's line says it told who orchestrates by
-/// (`orchestrators_by`) on a node that serves no quests' record and
-/// keeps the machine that made it: its own record of orchestrations
+/// (`orchestrators_by`) on a room, a node that serves no quests'
+/// record, reads for itself the machine that made it and runs its
+/// sessions as another account: its own record of orchestrations
 /// and what its lanes say, and no quest's record.
 pub const BY_CLAIMS: &str =
     "this node's own claims and its lanes' words alone, as it serves no quests' record";

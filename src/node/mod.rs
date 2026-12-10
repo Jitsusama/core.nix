@@ -21309,7 +21309,9 @@ impl<S: Store> Shared<S> {
     /// ([`Self::has_room`]), which a carry so judged is otherwise
     /// not asked. A quest a seat only says it runs could be
     /// another's, so none of that quest's own trees ride with it.
-    /// Any other node serving no record carries nobody, as before.
+    /// Any other node serving no record carries nobody, as before;
+    /// one a machine made that is no room is refused with `address`
+    /// first and then why, since a reason may end in what mends it.
     fn eases_by(
         &self,
         target: &Session,
@@ -21320,7 +21322,7 @@ impl<S: Store> Shared<S> {
         }
         let made = self
             .made_serving_none()
-            .map_err(|why| format!("{why}, so {address} isn't carried"))?;
+            .map_err(|why| format!("{address} isn't carried: {why}"))?;
         if !made {
             return Err(format!(
                 "this node serves no quests' record, so {address} isn't carried"
