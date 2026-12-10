@@ -59818,6 +59818,40 @@ mod tests {
         heard
     }
 
+    /// What skiff says over `lines` until it has said its machine
+    /// twice and on, sixty times at most, until the lines `ids` are
+    /// among it `many` times in all: a machine is said apart from a
+    /// keep too ([`until_kept_as_held`]), so no count of them says
+    /// that what a keep sends has gone. On a loaded machine two said
+    /// were no keep, and none of 4098 lines had gone (EBA482F1's
+    /// red, 10 December 2026). The lines are counted as each machine
+    /// is said, so thousands are not counted again at every one. It
+    /// reads no further than the machine said as the last of them
+    /// went, so a line that goes once more after that is its
+    /// caller's to read on for; fewer gone by the sixtieth is a red
+    /// here, that says how many.
+    async fn keeps_until_went(
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        ids: &[String],
+        many: usize,
+    ) -> Vec<Frame> {
+        let mut heard = Vec::new();
+        let mut went = 0;
+        for minute in 0..60 {
+            let said = through_keeps(lines, 1).await;
+            went += times_in_all(&said, ids);
+            heard.extend(said);
+            if minute > 0 && went >= many {
+                break;
+            }
+        }
+        assert!(
+            went >= many,
+            "{went} of {many} lines had gone as skiff said its machine a sixtieth time"
+        );
+        heard
+    }
+
     /// A skiff that has linked no machine yet: its own session
     /// answers to TIDE01, and it holds a session of wren's, which
     /// answers to WREN09.
@@ -60086,7 +60120,7 @@ mod tests {
             let room = dir.path().join(far.machine);
             let (skiff, own) = skiff_said_to_wrens(n);
             let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), far).await;
-            let heard = through_keeps(&mut lines, 2).await;
+            let heard = keeps_until_went(&mut lines, std::slice::from_ref(&own), 1).await;
             assert_eq!(
                 times(&heard, &own),
                 1,
@@ -60123,7 +60157,7 @@ mod tests {
             let room = dir.path().join(case);
             let (skiff, own) = skiff_said_to_wrens(n);
             let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), far).await;
-            let heard = through_keeps(&mut lines, 2).await;
+            let heard = keeps_until_went(&mut lines, std::slice::from_ref(&own), 1).await;
             assert_eq!(
                 times(&heard, &own),
                 1,
@@ -60155,7 +60189,7 @@ mod tests {
         let (ahead, said) = line_to(0, "EBB002", "@WREN09");
         skiff.send_here(&ahead, said);
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
-        let heard = through_keeps(&mut lines, 2).await;
+        let heard = keeps_until_went(&mut lines, std::slice::from_ref(&ahead), 1).await;
         assert_eq!(
             times(&heard, &ahead),
             1,
@@ -60242,11 +60276,12 @@ mod tests {
         let skiff = skiff_among_rooms();
         let ahead = lines_of_ebb(&skiff, 201);
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
-        let heard = through_keeps(&mut lines, 2).await;
+        let heard = keeps_until_went(&mut lines, &ahead, 201).await;
         assert_eq!(times_in_all(&heard, &ahead), 201, "each went once");
 
         skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
-        let heard = through_keeps(&mut lines, 3).await;
+        let mut heard = keeps_until_went(&mut lines, &ahead, 201).await;
+        heard.extend(through_keeps(&mut lines, 1).await);
         assert_eq!(times_in_all(&heard, &ahead), 201, "each went again, once");
         let first = said_holding("skiff says 200 of its own sessions' lines to tern again").await;
         assert!(
@@ -60271,7 +60306,7 @@ mod tests {
         // Said once the link stands and its far end reads, since
         // so many fill the pipe between the two.
         let ahead = lines_of_ebb(&skiff, 4098);
-        let heard = through_keeps(&mut lines, 2).await;
+        let heard = keeps_until_went(&mut lines, &ahead, 4098).await;
         assert_eq!(times_in_all(&heard, &ahead), 4098, "each went once");
         let full = said_holding("lines it sent tern ahead of their sayer").await;
         assert_eq!(
@@ -60281,7 +60316,8 @@ mod tests {
         );
 
         skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
-        let heard = through_keeps(&mut lines, 23).await;
+        let mut heard = keeps_until_went(&mut lines, &ahead, 4096).await;
+        heard.extend(through_keeps(&mut lines, 2).await);
         assert_eq!(
             times_in_all(&heard, &ahead),
             4096,
@@ -60429,7 +60465,7 @@ mod tests {
         let skiff = skiff_among_rooms();
         let ahead = lines_of_ebb(&skiff, 201);
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
-        let heard = through_keeps(&mut lines, 2).await;
+        let heard = keeps_until_went(&mut lines, &ahead, 201).await;
         assert_eq!(times_in_all(&heard, &ahead), 201, "each went once");
 
         skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
@@ -60468,7 +60504,7 @@ mod tests {
         let (gone, said) = line_to(201, "G0NE01", "@WREN09");
         skiff.send_here(&gone, said);
         let (end, mut lines, writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
-        through_keeps(&mut lines, 2).await;
+        keeps_until_went(&mut lines, &ahead, 201).await;
         skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
         until_went(&mut lines, &ahead, 200).await;
 
@@ -60506,18 +60542,9 @@ mod tests {
                 id
             })
             .collect();
-        // Two keeps, and on a keep at a time until each went: a
-        // machine is said apart from a keep too
-        // (`until_kept_as_held`), so on a loaded machine two of
-        // them said were no keep, and none had gone (3FF1KI's red,
-        // 10 December 2026).
-        let mut heard = through_keeps(&mut lines, 2).await;
-        for _ in 0..60 {
-            if times_in_all(&heard, &ahead) >= 60 {
-                break;
-            }
-            heard.extend(through_keeps(&mut lines, 1).await);
-        }
+        // Two keeps, and on a keep at a time until each went
+        // (3FF1KI's red, 10 December 2026).
+        let heard = keeps_until_went(&mut lines, &ahead, 60).await;
         assert_eq!(times_in_all(&heard, &ahead), 60, "each went once");
 
         // Its seat comes back, and the far end reads no more.
@@ -60561,7 +60588,7 @@ mod tests {
             id
         });
         let (_end, mut lines, _writing) = skiff_linking_unanswered(&skiff, dir.path()).await;
-        let heard = through_keeps(&mut lines, 2).await;
+        let heard = keeps_until_went(&mut lines, &ahead, 2).await;
         assert_eq!(times_in_all(&heard, &ahead), 2, "each went once");
 
         skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
@@ -60629,7 +60656,7 @@ mod tests {
         let (lengthy, said) = line_to(0, &long, "@WREN09");
         skiff.send_here(&lengthy, said);
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
-        let heard = through_keeps(&mut lines, 2).await;
+        let heard = keeps_until_went(&mut lines, std::slice::from_ref(&lengthy), 1).await;
         assert_eq!(times(&heard, &lengthy), 1, "it went once: {heard:?}");
 
         let seat = json!({"session": long, "addresses": ["L0NG01"]});
@@ -60655,7 +60682,7 @@ mod tests {
         let skiff = skiff_among_rooms();
         let ahead = lines_of_ebb(&skiff, 201);
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
-        let heard = through_keeps(&mut lines, 2).await;
+        let heard = keeps_until_went(&mut lines, &ahead, 201).await;
         assert_eq!(times_in_all(&heard, &ahead), 201, "each went once");
 
         skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
@@ -60691,7 +60718,7 @@ mod tests {
         let (ahead, said) = line_to(0, "EBB002", "#nobody");
         skiff.send_here(&ahead, said);
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), false), HOME).await;
-        let heard = through_keeps(&mut lines, 2).await;
+        let heard = keeps_until_went(&mut lines, std::slice::from_ref(&ahead), 1).await;
         assert_eq!(times(&heard, &ahead), 1, "it went once: {heard:?}");
 
         skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
@@ -60721,7 +60748,7 @@ mod tests {
             id
         });
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
-        let before = through_keeps(&mut lines, 2).await;
+        let before = keeps_until_went(&mut lines, &ahead, 2).await;
         let seat = json!({"session": "lane-3", "addresses": ["EBB002", "EBB0X2"]});
         skiff.start_here("lane-3", seat, true);
         let after = through_keeps(&mut lines, 2).await;
@@ -60757,7 +60784,7 @@ mod tests {
             |frame: &Frame| matches!(frame, Frame::Machine(said) if !said.declares_nothing);
         heard_until(&mut lines, declared).await;
         skiff.send_here(&old, said);
-        let heard = through_keeps(&mut lines, 3).await;
+        let heard = keeps_until_went(&mut lines, std::slice::from_ref(&old), 1).await;
         assert_eq!(times(&heard, &old), 1, "it went once: {heard:?}");
 
         skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
@@ -60779,7 +60806,7 @@ mod tests {
         let (ahead, said) = line_to(0, "EBB002", "@WREN09");
         skiff.send_here(&ahead, said.clone());
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
-        let heard = through_keeps(&mut lines, 2).await;
+        let heard = keeps_until_went(&mut lines, std::slice::from_ref(&ahead), 1).await;
         assert_eq!(times(&heard, &ahead), 1, "it went once: {heard:?}");
 
         let mut filed = said;
