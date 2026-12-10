@@ -408,7 +408,7 @@ mod tests {
     }
 
     #[test]
-    fn a_line_cut_among_its_steps_ahead_of_machines_owed_says_the_plan_whole_of_each() {
+    fn a_line_with_machines_owed_says_the_plan_once_unless_its_steps_are_cut() {
         let left = |machine: &str, failed: &[&str]| Took {
             machine: machine.to_owned(),
             failed: failed.iter().map(|step| (*step).to_owned()).collect(),
@@ -417,21 +417,45 @@ mod tests {
             realm: None,
             stop: "s1".to_owned(),
         };
-        let long = format!("couldn't thaw {}.scope: why", "a".repeat(8_000));
-        let took = [
-            left("here", &[&long, undoing::NO_MYCELIUM]),
-            left("mac", &[undoing::NO_MYCELIUM_THERE]),
-            left("studio", &[undoing::NO_RECORD]),
-        ];
+        let took = |thaw: &str| {
+            [
+                left("here", &[thaw, undoing::NO_MYCELIUM]),
+                left("mac", &[undoing::NO_MYCELIUM_THERE]),
+                left("studio", &[undoing::NO_RECORD]),
+            ]
+        };
+        let named = undoing::waits(&[undoing::NO_MYCELIUM.to_owned()], false)
+            .expect("the wait of a step left for want of a mycelium");
+        let such = undoing::said_again(named);
+        let short = said("resuming", &took("couldn't thaw a.scope: why"), None);
+        let end = format!(
+            "; mac {}{such}; studio (for s1) {}",
+            undoing::NO_MYCELIUM_THERE,
+            undoing::NO_RECORD
+        );
+        assert!(
+            such != named && short.ends_with(&end),
+            "a line no cut touches says the plan by a few words of the second \
+             machine that waits on it, with a machine owed a record after it as \
+             with none: {short}"
+        );
+        // Steps that fit a line alone, and don't beside the words of a
+        // record owed, so the cut among them is the one made for those.
+        let long = format!("couldn't thaw {}.scope: why", "a".repeat(7_400));
+        let took = took(&long);
+        let alone = said("resuming", &took[..2], None);
         let line = said("resuming", &took, None);
         assert!(
-            !line.contains("such a plan")
+            alone.chars().count() <= LINE_MOST
+                && alone.ends_with(such)
+                && !line.contains("such a plan")
                 && line.contains("the daemon only as it starts; studio (for s1) ")
                 && line.ends_with(undoing::NO_RECORD)
                 && line.chars().count() <= LINE_MOST,
             "where the steps give way to the machines owed a record, the cut among \
              them may take the first saying of the plan, so the last machine that \
-             waits on it says it whole and not by the words that point back: {line}"
+             waits on it says the plan itself, as far as the cut keeps its part, and \
+             not by the words that point back: {line}"
         );
     }
 
