@@ -1356,6 +1356,41 @@ or launchd, and [`home.nix`][2] the account's.
   a machine with no config is held to nothing. Nothing is cleared for
   being past one: a budget says, and what to delete stays its owner's
   to judge.
+  How far past a line the disk is says nothing of how long, and a
+  standing debt reads as a day's spike does. So each guard keeps the
+  least each disk it watches had in use each day, thirty days of them
+  by the day in UTC, in its state folder's `least.json`
+  (`src/least.rs`): read at each heartbeat from the status it just
+  wrote, and written at a day's first reading and then only 64 MiB
+  under its least, so a disk being cleared writes a few times. It is
+  written unflushed, as swap's most is: the heartbeat's thread never
+  waits on a disk that's filling, and a write that fails is tried
+  again at the next beat. Both guards keep it, each once it has a
+  status of its own, since the status names only the disks a guard's
+  own sources lie on and a home on a disk of its own is its
+  account's alone; the account reads both and takes the lesser of a
+  day both kept.
+  Days are kept by the place watched, with the number its disk had.
+  Off Btrfs that number is a device's, which a boot may hand to
+  another disk, so a place's days are a disk's only while the place
+  is on the disk they were kept of: the account reads none of a
+  place that is on another disk now, and the keeper starts its days
+  again. The days kept are the thirty newest up to today, by their
+  count and not the calendar, and the account reads none after
+  today: a clock set far ahead for a beat so costs one day, not
+  thirty, and the day it leaves isn't said. A file that won't read
+  is said and set aside as `least.json.unread`, and a reader passes
+  over what it doesn't know, so a later guard may keep more there.
+  Under the table the account says, of each of the disk's two lines
+  the use is past, the last day the disk was within it, or on how
+  many days kept it was past it and the oldest of them, and that
+  days are UTC's; the JSON's row has them as `last_within`, and as
+  `days_past` and `past_each_day_since`, null where they don't hold.
+  It doesn't say "since before": the oldest day was read from when
+  its guard started, and a day no guard ran has no reading, so the
+  count of days is what tells a standing debt from a guard new to
+  the disk. A day that dipped within a line by under 64 MiB below a
+  reading already kept may read as one that stayed past it.
 - **Swap's most.** A swap file is real disk whether it's used or not, and
   what it needs to be is answered only by how much was in use at its
   most. The account's guard reads `/proc/meminfo` at each heartbeat and
@@ -1654,6 +1689,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
 | `src/ledger.rs`           | what held each disk over two days, and what grew         |
 | `src/swap.rs`             | each day's most swap in use and on the disk, kept 30 days |
+| `src/least.rs`            | each day's least use of each disk, kept 30 days          |
 | `src/clears.rs`           | the folders Joel asked cleared now                       |
 | `src/anchor.rs`           | removal that never leaves its root                       |
 | `src/footprint.rs`        | what files take on a compressed disk, read as root       |
@@ -1687,7 +1723,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
 | `src/daemon/survey_says.rs` | what a daemon's own survey says once it ends, in the journal and the log |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
-| `src/daemon/swapping.rs`  | what the heartbeat's thread does besides: swap's most    |
+| `src/daemon/swapping.rs`  | what the heartbeat's thread does besides: swap's most, disks' least |
 | `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |
 | `src/garbage.rs`, `generations.rs`, `dedupe.rs` | Nix's garbage, generations and linking |

@@ -36,9 +36,10 @@
   only by the hold it started under on the machine holding it,
   the void told that it started and the cell's address, or
   that it failed and why, then his words whole, and any other line, one that forbids by
-  word or by a count of none, asks however its mark is set, in six words in all or
-  however long with at most two words after the thing it starts, no colon on that thing
-  setting a task off, or speaks of a
+  word or by a count of none, asks however its mark is set, on the thing it starts, on
+  one of the three words after it whatever leads it, or anywhere in six words in all, a
+  mark standing alone read with the word before it and no colon before the mark setting
+  a task off, or speaks of a
   session there already among them, is the void's; and a line said over a window the agents
   daemon names
   no session for is said over the cell whose own window it is, pane said or not, else over
@@ -47,5 +48,7 @@
   could be, one held here believed over one elsewhere saying its window, over nobody where
   the cell's machine can't be reached or the windows daemon hasn't answered, the cell named
   by its address in capitals, only where that is the shape of one before capitals, and by
-  its title on one line, and a reading that names it the same kept as it was
+  its title on one line of what's seen, parted at any line end and never cut through a
+  character, as whom the daemon names is, and a reading that names it the same kept as
+  it was
 ''

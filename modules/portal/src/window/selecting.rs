@@ -24,13 +24,14 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Takes one of Vim's objects into the selection, `times` over,
-    /// which is by letters from then on, as his editor's is. One the
+    /// which is by letters from then on, as his editor's is, or by
+    /// lines where it took a paragraph. One the
     /// screen holds nothing of, as brackets with none round the
     /// cursor or after it, leaves the selection as it stood and the
     /// kind it was, as his editor leaves its own.
     pub(super) fn takes(&mut self, object: Object, times: u32) {
-        if self.joined.object(object, times) {
-            self.modes.took_an_object();
+        if let Some(span) = self.joined.object(object, times) {
+            self.modes.took_an_object(span);
         }
     }
 

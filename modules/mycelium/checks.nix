@@ -1610,6 +1610,66 @@ onLinux {
         ]
       );
 
+  # The home realm's node reads taints only from a file a machine names
+  # (taints.nix), so a line written there holds a machine out of
+  # placement with no switch: it alone is handed the file, on Linux and
+  # on a Mac, and no further realm's node is. A machine that names none
+  # hands none, since a file in a folder others may write would keep
+  # work off every machine; a node built from a source without the flag
+  # is handed none and the switch warns, shown by a stand-in whose
+  # main.rs names the flag only in a comment and by a longer name. A
+  # name that is no whole path of plain words, or that ends as a folder
+  # does, is refused. It proves what a node is handed, not what a node
+  # reads of the file nor that its folder is fit; that the locked node
+  # takes the flag is mycelium-node-takes-its-flags'.
+  mycelium-hands-the-home-node-a-taints-file =
+    holds "mycelium-hands-the-home-node-a-taints-file"
+      "A machine naming a taints file doesn't hand it to its home realm's node alone; or one naming none, or a node built from a source without the flag, is handed one; or the switch doesn't warn of that source; or a name that is no whole path of plain words is taken; or the locked mycelium names no such flag."
+      (
+        let
+          file = "/a/config/mycelium/taints";
+          hands = lib.hasInfix " --vias-taints ";
+          handed = words: lib.hasInfix " --vias-taints ${file} " " ${words} ";
+          naming = name: both // { viasTaints = name; };
+          # A node's words, by its unit on Linux and its agent on a Mac.
+          byUnit = home: unit: toString home.systemd.user.services.${unit}.Service.ExecStart;
+          byAgent = home: agent: toString home.launchd.agents.${agent}.config.ProgramArguments;
+          told = linux (naming file);
+          toldMac = mac (naming file);
+          untoldMac = mac both;
+          # An account whose node is built from a source with a main.rs
+          # that has no line of code naming the flag.
+          flagless =
+            settings:
+            account (machineFrom bareNixos self.nixosModules.workstation (standIn "flagless") settings);
+          lacking = flagless (naming file);
+          warns = home: lib.filter (lib.hasInfix "viasTaints") home.warnings;
+          taken = name: (builtins.tryEval (byUnit (linux (naming name)) "mycelium")).success;
+        in
+        handed (byUnit told "mycelium")
+        && handed (byAgent toldMac "mycelium")
+        && !(hands (byUnit told "mycelium-other"))
+        && !(hands (byAgent toldMac "mycelium-other"))
+        && warns told == [ ]
+        && !(hands (byUnit bothOn "mycelium"))
+        && !(hands (byAgent untoldMac "mycelium"))
+        && !(hands (byUnit lacking "mycelium"))
+        && map (lib.hasInfix "(stand-in-flagless)") (warns lacking) == [ true ]
+        && warns (flagless both) == [ ]
+        && lib.elem "    vias_taints: Option<PathBuf>," (lockedLines "main.rs")
+        && taken file
+        && !(lib.any taken [
+          "%h/taints"
+          "/a/%t/taints"
+          "a/taints"
+          "/a folder/taints"
+          "/a/folder/"
+          "/a//taints"
+          "/"
+          ""
+        ])
+      );
+
   # The home realm's node on Linux shows the Nix builders nix-offload's
   # lists name beside the machines, the lent one among them, by the folder
   # its lender keeps its health in; a further realm's node shows none, as
@@ -2399,6 +2459,10 @@ onLinux {
           (toString
             (linux (links // { recallsWith = [ "/bin/reader" ]; }))
             .systemd.user.services.mycelium.Service.ExecStart
+          )
+          # The node of a machine that names a taints file.
+          (toString
+            (linux (links // { viasTaints = "/a/taints"; })).systemd.user.services.mycelium.Service.ExecStart
           )
         ]
       );
@@ -10396,8 +10460,9 @@ onLinux {
         env -u SSH_ORIGINAL_COMMAND HOME="$PWD/home" XDG_STATE_HOME="$PWD/state" \
           timeout -k 10 60 ${mycelium} "$@" < /dev/null > said 2> told \
           || ended=$?
-        # mycelium's errors end 1, its refusal among them, and clap's refusal
-        # of the words 2; the record kept below says which error it was.
+        # mycelium's errors end 1, its refusal among them, and words it
+        # can't read end 64 (its `asked_wrongly`), not clap's own 2; the
+        # record kept below says which error it was.
         case $ended in
           1) ;;
           0) echo "mycelium took a login on $from's link key words"; cat said told; exit 1 ;;

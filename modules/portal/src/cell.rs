@@ -803,12 +803,13 @@ impl Joined {
 
     /// Takes one of Vim's objects into the selection, `times` over,
     /// as `iw` and `aw` take a word while his editor selects: by
-    /// letters from then on, the cursor at the end the keys move and
-    /// the view after it. The column a run of j and k kept is let
-    /// go. Whether it took one: nothing changes with no selection,
-    /// or where the screen holds nothing of the object.
-    pub fn object(&self, object: Object, times: u32) -> bool {
-        let mut took = false;
+    /// letters from then on, or by lines for a paragraph, the cursor
+    /// at the end the keys move and the view after it. The column a
+    /// run of j and k kept is let go. The kind it then is, where it
+    /// took one: nothing changes with no selection, or where the
+    /// screen holds nothing of the object.
+    pub fn object(&self, object: Object, times: u32) -> Option<Span> {
+        let mut took = None;
         self.reselects(|screen| took = select::object(screen, object, times));
         took
     }
@@ -2278,7 +2279,7 @@ mod tests {
         joined.go(Motion::LineStart, 1);
         (0..letters).for_each(|_| joined.go(Motion::Right, 1));
         joined.select(span);
-        let took = joined.object(object, times);
+        let took = joined.object(object, times).is_some();
         let ((went, _), _) = stood(joined);
         let (text, _) = joined.yanked().expect("a selection to yank");
         (took, went, text)
@@ -2294,7 +2295,7 @@ mod tests {
             around: false,
             of: Of::Word(Word::Small),
         };
-        assert!(!joined.object(word, 1), "iw took a word into nothing");
+        assert_eq!(joined.object(word, 1), None, "iw with nothing selected");
         assert_eq!(joined.picked(), None, "iw with nothing selected");
         // Each is what Neovim selects from the t of two.
         let from = (3, Span::Letters);
@@ -2351,6 +2352,39 @@ mod tests {
         assert_eq!(took(by, true, angle, 1), (false, 8, "b".to_owned()));
         let whole = "say (a \"b c\" d) [\n".to_owned();
         assert_eq!(took(Span::Lines, true, angle, 1), (false, 8, whole));
+    }
+
+    #[test]
+    fn ip_and_ap_take_the_paragraph_under_the_cursor_by_lines_as_vim_s_do() {
+        let script = "printf 'one\\ntwo\\n\\nthree\\n\\nend'; sleep 30";
+        let (joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        let of = Of::Paragraph;
+        let took = |span, around, times| {
+            let took = taken_of(&joined, (1, span), Object { around, of }, times);
+            (took, joined.picked())
+        };
+        // Each is what Neovim selects from the n of one, by lines
+        // from then on, the cursor on its last line's first square.
+        let by = Span::Letters;
+        let two = (true, 0, "one\ntwo\n".to_owned());
+        assert_eq!(took(by, false, 1), (two.clone(), Some(Picked::Lines(2))));
+        // Around it, the line that holds nothing after it too.
+        let three = (true, 0, "one\ntwo\n\n".to_owned());
+        assert_eq!(took(by, true, 1), (three, Some(Picked::Lines(3))));
+        // To `ip` such lines count as a paragraph does.
+        let four = (true, 0, "one\ntwo\n\nthree\n".to_owned());
+        assert_eq!(took(by, false, 3), (four, Some(Picked::Lines(4))));
+        // Asked more than the screen holds, it stands as it was.
+        let stood = (false, 1, "n".to_owned());
+        assert_eq!(took(by, true, 9), (stood, Some(Picked::Characters(1))));
+        // By lines from a paragraph's first line, it goes on to the
+        // paragraph's end.
+        assert_eq!(
+            took(Span::Lines, false, 1),
+            (two, Some(Picked::Lines(2))),
+            "V then ip"
+        );
     }
 
     #[test]

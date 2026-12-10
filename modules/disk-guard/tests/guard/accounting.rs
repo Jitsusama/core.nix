@@ -534,6 +534,37 @@ mod said {
     }
 
     #[test]
+    fn a_name_that_would_drive_the_terminal_is_said_without_what_drives_it() {
+        let machine = swapping();
+        let disk = disk_guard::pool::pool(&machine.root).unwrap();
+        fs::create_dir_all(&machine.env.system_state).unwrap();
+        // Any account may make a folder in a root counted each apart, and name it as it
+        // likes: here to clear the screen of whoever reads the account.
+        let named = "tree\u{1b}[2J\u{7}-1";
+        let mut counted = super::counted(disk, 1_796_850_000.0);
+        counted.classes[0].items[0].name = named.to_owned();
+        super::keep(&machine.env.system_state, counted).unwrap();
+        let at = machine.root.display();
+        let (code, out, err) = machine.run(&format!("account {at}"));
+        assert_eq!((code, err.as_str()), (0, ""), "{out}");
+        assert!(
+            out.contains("work trees: tree[2J-1"),
+            "the name is said: {out:?}"
+        );
+        let (code, json, err) = machine.run(&format!("account --json {at}"));
+        assert_eq!((code, err.as_str()), (0, ""), "{json}");
+        for out in [&out, &json] {
+            let drives = out.chars().any(|said| said.is_control() && said != '\n');
+            assert!(!drives, "a control character reached the terminal: {out:?}");
+        }
+        let said: Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(
+            said["classes"][0]["items"][0]["name"], named,
+            "whole as JSON: {json}"
+        );
+    }
+
+    #[test]
     fn counting_is_refused_to_an_account_that_isnt_root() {
         // SAFETY: geteuid only reads the process's own credentials.
         if unsafe { libc::geteuid() } == 0 {

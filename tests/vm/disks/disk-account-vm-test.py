@@ -194,6 +194,19 @@ def test_an_account_says_what_is_within_its_budget_and_each_tree_past_what_one_m
     words = as_account(laid_out, f"{GUARD} account /home")
     for line in ("HELD TO A BUDGET", "work trees: b", "One holds more than its machine says"):
         assert line in words, words
+    # The machine's guard keeps the least each disk it watches had in use each day, which an
+    # account reads to say since when a disk is past a line: within both, it has none to say.
+    kept = "/var/lib/disk-guard/least.json"
+    laid_out.wait_until_succeeds(f"test -s {kept}", timeout=SOON)
+    places = json.loads(as_account(laid_out, f"cat {kept}"))["places"]
+    assert any(place["disk"] and min(place["days"].values()) > 0 for place in places.values()), (
+        places
+    )
+    # Asked again now its days are kept: a disk within its line says no since of them.
+    said = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))
+    healthy = said["budgets"][0]
+    since = (healthy["last_within"], healthy["days_past"], healthy["past_each_day_since"])
+    assert (healthy["on"], healthy["over_bytes"], since) == ("healthy", 0, (None, None, None)), said
 
 
 def test_a_subvolume_nothing_changed_isnt_read_again_and_one_written_to_is(
