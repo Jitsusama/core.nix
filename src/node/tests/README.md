@@ -632,8 +632,9 @@ areas sharing one would hide one from a reader:
   a background host and one on a screen, idle, idle with a window
   long out of focus, and parked; at home for one parked that
   claims a fence and a background host, and for one idle that
-  says its window long out of focus. And a word gone from under
-  this machine's own name carries no lost lane on.
+  says its window long out of focus. And a word under this
+  machine's own name carries no lost lane on, gone or standing,
+  and one that stays holds back a loss no machine can confirm.
 - `names_folded.rs`: whose a name is where two sessions say it, as
   the node's ties name cells. A holder elsewhere keeps its own
   address from a session here that holds no subject, one that
