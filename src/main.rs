@@ -31,7 +31,7 @@ use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
 use mycelium::link::dial::{Connection, Dial as _, Held, KEYS_MOST, Program, Ssh, Way};
 use mycelium::link::discovery::{Filed, READ_EVERY, SshFile};
 use mycelium::link::membership::{
-    FromAWay, HeldOff, Holding, KeepsCopies, Membership, Proven, Realm,
+    FromAWay, HeldOff, Holding, KeepsCopies, Membership, PassedOnBy, Proven, Realm, names_a_passer,
 };
 use mycelium::link::refused::Refusals;
 use mycelium::link::share_pace;
@@ -5728,6 +5728,13 @@ fn run_link(
             let pinned = FromAWay(proven(far));
             serve_link(store, &Holding::new(pinned, holds), shares, starting)
         }
+        Keyed::PassedOn { far, by } => {
+            let pinned = PassedOnBy {
+                by: proven(far),
+                passer: by.clone(),
+            };
+            serve_link(store, &Holding::new(pinned, holds), shares, starting)
+        }
         Keyed::KeepsCopies(far) => {
             let pinned = KeepsCopies(proven(far));
             serve_link(store, &Holding::new(pinned, holds), shares, starting)
@@ -5883,7 +5890,11 @@ fn told_lately(state: &Path, from: &str, asked_at: &str, now: jiff::Timestamp) -
 /// this machine rather than by a hand ([`Keyed::FromAWay`]). A
 /// variable rather
 /// than a flag, so a build from before it reads past it and links as
-/// it did, whichever of the two is newer.
+/// it did, whichever of the two is newer. Where the word is one a
+/// machine may be named by ([`names_a_passer`]), it names the machine
+/// the way was heard from ([`Keyed::PassedOn`]); a build from before
+/// that reads any word as set and no more, so what writes the line
+/// may name one whichever of the two is newer.
 const FROM_A_WAY: &str = "MYCELIUM_FROM_A_WAY";
 
 /// What a link's end says, after the machine its line names, where
@@ -5904,6 +5915,14 @@ enum Keyed {
     ByAHand(String),
     /// A way another machine passed on, so that machine's word.
     FromAWay(String),
+    /// A way the line says `by` passed on, so that machine's word if
+    /// the line's own is believed.
+    PassedOn {
+        /// The machine the line names.
+        far: String,
+        /// The machine it says passed the way on.
+        by: String,
+    },
     /// A hand, on a line that says the machine keeps copies of the
     /// quests shared with it.
     KeepsCopies(String),
@@ -5917,7 +5936,7 @@ impl Keyed {
         match self {
             Self::ByNone => None,
             Self::ByAHand(far) => Some((far, "hand")),
-            Self::FromAWay(far) => Some((far, "way")),
+            Self::FromAWay(far) | Self::PassedOn { far, .. } => Some((far, "way")),
             Self::KeepsCopies(far) => Some((far, "copies")),
         }
     }
@@ -5926,12 +5945,22 @@ impl Keyed {
     /// any word at all or in none, so one that says it otherwise
     /// than it should is no hand's: a hand's line doesn't say it.
     /// A hand's line says its machine keeps `copies` in its own
-    /// words, which a way's line says of none.
+    /// words, which a way's line says of none. A way's line whose
+    /// word is one a machine may be named by says which machine
+    /// passed the way on.
     fn pinned(far: String, says: Option<&std::ffi::OsStr>, copies: bool) -> Self {
-        match (says, copies) {
-            (Some(_), _) => Self::FromAWay(far),
-            (None, true) => Self::KeepsCopies(far),
-            (None, false) => Self::ByAHand(far),
+        let Some(word) = says else {
+            return if copies {
+                Self::KeepsCopies(far)
+            } else {
+                Self::ByAHand(far)
+            };
+        };
+        if let Some(by) = word.to_str().filter(|by| names_a_passer(by)) {
+            let by = by.to_owned();
+            Self::PassedOn { far, by }
+        } else {
+            Self::FromAWay(far)
         }
     }
 }

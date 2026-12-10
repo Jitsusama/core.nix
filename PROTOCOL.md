@@ -3779,7 +3779,18 @@ Three seams shape a link:
   let NAME's link in was pinned from a way passed on to HERE, which
   is the word of whichever machine passed it on`. A build from before
   the variable reads past it, and one that went back to such a build
-  holds none of this. Nor is a session on another machine opened
+  holds none of this. Where the word is one a machine may be named
+  by, an ASCII letter and then ASCII letters, digits and `-`, as in
+  `MYCELIUM_FROM_A_WAY=MAKER`, it names the machine the way was
+  heard from, and what writes the line writes that name, or `1`
+  where it names none. The name is read for one thing: where it is,
+  letter for letter, the machine this one's record of its maker
+  names, laid as the machine was made and not kept on an end's
+  first word, NAME's node is heard under its machine's name
+  (below, where a worker's lines are taken), the maker's word of a
+  room being what its own dial of it is. All above holds of such a key as of
+  any way's. A build from before the name reads any word as set.
+  Nor is a session on another machine opened
   through HERE for it ([A Held Session](#a-held-session)): `attach
   --on` is served to the machine that made this one, which a way's
   key isn't, so it is told what any key not the maker's is, and why
@@ -4522,13 +4533,16 @@ Three seams shape a link:
   `mycelium@` and the worker's machine with each `-` an `_`, is
   kept too where something held the worker to that name before it
   said one: a key a hand pinned to the name, which its link came
-  in by, or this node's own dial by a provider's program of a
+  in by, or one pinned from a way that the machine that made this
+  one passed on, as the key's line says (above); or
+  this node's own dial by a provider's program of a
   machine a make of its booked under that name, as the machine
   that made a room reaches it, or at a place that is the name. A
   node holds no presence, and says under that name what it tells
   a session elsewhere, as how a carry it took on ended. It is held
   to all else a worker's line is, and the log names the first such
-  line of a link. A key pinned from a way passed on, a line of the
+  line of a link. A key pinned from a way any other machine passed
+  on, or whose line names none, a line of the
   SSH file and a program's way no make booked hold a far end to no
   more than its own hello, so from such a worker, under another
   machine's node's name, or under another spelling of its own, it

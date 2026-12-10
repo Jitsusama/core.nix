@@ -287,6 +287,16 @@ pub trait Membership: Send + Sync + 'static {
         None
     }
 
+    /// Which machine passed on the way the other end's key was
+    /// pinned from, where what started this end named one
+    /// ([`PassedOnBy`]): that machine's word is all such a key
+    /// holds its far end by, so what reads it holds the name to the
+    /// machine it trusts for that. None is named, unless the
+    /// membership says so.
+    fn passed_on_by(&self) -> Option<&str> {
+        None
+    }
+
     /// Why the end this membership admitted is admitted no longer, if
     /// it isn't, for a link that stands to end saying it. None is
     /// turned away once admitted, unless the membership says so.
@@ -493,6 +503,10 @@ impl<M: Membership> Membership for Holding<M> {
         self.by.keyed_to()
     }
 
+    fn passed_on_by(&self) -> Option<&str> {
+        self.by.passed_on_by()
+    }
+
     fn withdrawn(&self) -> Option<String> {
         (self.other.get())
             .and_then(|other| self.held_off(other))
@@ -622,6 +636,10 @@ impl<M: Membership> Membership for Proven<M> {
         Some(&self.far)
     }
 
+    fn passed_on_by(&self) -> Option<&str> {
+        self.by.passed_on_by()
+    }
+
     fn withdrawn(&self) -> Option<String> {
         self.by.withdrawn()
     }
@@ -669,8 +687,72 @@ impl<M: Membership> Membership for FromAWay<M> {
         self.0.keyed_to()
     }
 
+    fn passed_on_by(&self) -> Option<&str> {
+        self.0.passed_on_by()
+    }
+
     fn withdrawn(&self) -> Option<String> {
         self.0.withdrawn()
+    }
+}
+
+/// Whether `word`, as the line of a file of keys says a way in it,
+/// is one a machine may be named by: an ASCII letter, then ASCII
+/// letters, digits and `-`. What writes such a line says the name
+/// of the machine the way was heard from, or the word `1` where it
+/// names none, as each line did before any named one.
+#[must_use]
+pub fn names_a_passer(word: &str) -> bool {
+    let mut letters = word.chars();
+    letters
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic())
+        && letters.all(|letter| letter.is_ascii_alphanumeric() || letter == '-')
+}
+
+/// A membership whose far end's key was pinned from a way passed on
+/// ([`FromAWay`]), where what started this end named the machine
+/// that passed the way on, as the line of the file of keys that
+/// lets a link in says it. The name is the word of whatever wrote
+/// that line, read from whom the way was heard, and proves nothing
+/// by itself: a reader holds it to the machine it trusts, letter
+/// for letter ([`Membership::passed_on_by`]). All else it admits,
+/// proves and pins as [`FromAWay`] does.
+#[derive(Debug, Clone)]
+pub struct PassedOnBy<M> {
+    /// What it otherwise admits by.
+    pub by: M,
+    /// The machine said to have passed the way on.
+    pub passer: String,
+}
+
+impl<M: Membership> Membership for PassedOnBy<M> {
+    fn hello(&self) -> Hello {
+        self.by.hello()
+    }
+
+    fn admit(&self, other: &Hello) -> Result<(), String> {
+        self.by.admit(other)
+    }
+
+    fn proves(&self) -> bool {
+        self.by.proves()
+    }
+
+    fn pinned(&self) -> Pinned {
+        Pinned::FromAWay
+    }
+
+    fn keyed_to(&self) -> Option<&str> {
+        self.by.keyed_to()
+    }
+
+    fn passed_on_by(&self) -> Option<&str> {
+        Some(&self.passer)
+    }
+
+    fn withdrawn(&self) -> Option<String> {
+        self.by.withdrawn()
     }
 }
 
@@ -709,6 +791,10 @@ impl<M: Membership> Membership for KeepsCopies<M> {
 
     fn keyed_to(&self) -> Option<&str> {
         self.0.keyed_to()
+    }
+
+    fn passed_on_by(&self) -> Option<&str> {
+        self.0.passed_on_by()
     }
 
     fn withdrawn(&self) -> Option<String> {
