@@ -1401,7 +1401,7 @@ impl Listed {
         };
         match carried(node, &left.id, on).await {
             Carried::Nowhere => Some(Watched::Left(listed_no_more(&left.name, on))),
-            Carried::Taken | Carried::Unheard => {
+            Carried::Taken { .. } | Carried::Unheard => {
                 self.leaves_at = Some(tokio::time::Instant::now() + returns);
                 None
             }
@@ -1524,7 +1524,15 @@ enum Carried {
     /// One takes it: the newest of the session's stands ordered,
     /// carrying or arrived, and is to another machine than the one
     /// asked of.
-    Taken,
+    Taken {
+        /// Where the carries lead the session from the machine
+        /// asked of ([`led_from`]), none where they lead it nowhere
+        /// from there.
+        to: Option<String>,
+        /// The account the system says what answered runs as, none
+        /// where it says none.
+        by: Option<u32>,
+    },
     /// None does: there is none, or the newest failed, was refused,
     /// stands stuck or is to the machine asked of, as one that
     /// brought the session back is.
@@ -1534,11 +1542,29 @@ enum Carried {
     Unheard,
 }
 
+impl Carried {
+    /// Whether what answered, as `account`, says a carry takes the
+    /// session and the carries lead it to the machine `to`. A window
+    /// is moved at once only on this. That a carry takes the session
+    /// says nothing of where the node lists it: the newest of the id
+    /// from any machine was read, so a seat elsewhere that said the
+    /// id and ordered a carry of its own made both the listing and
+    /// the record (HBZALA's row of 10 December 2026). And what another
+    /// account than the join's own says of the carries is no word of
+    /// its node, as with the watch (our council 000136).
+    fn leads_to(&self, to: &str, account: u32) -> bool {
+        matches!(self, Self::Taken { to: Some(led), by }
+            if led == to && *by == Some(account))
+    }
+}
+
 /// Whether a carry takes the session `id` away from the machine
 /// `on`, as the node at `node` says of the carries it keeps and
 /// those other machines' nodes told it of (the `carry` records of
 /// its daemon interface), by the newest of that session from any
-/// machine ([`taken_away`]). A node that answers the ask with records, none
+/// machine ([`taken_away`]), with where they lead it from `on`
+/// ([`led_from`]) and the account the system says what answered
+/// runs as. A node that answers the ask with records, none
 /// of them such a carry, has said there is none. One that can't be asked, answers
 /// with no records, as one that refuses the ask does, or answers
 /// nothing within [`ASKED_WITHIN`] has said nothing: a node that
@@ -1549,6 +1575,7 @@ async fn carried(node: &Path, id: &str, on: &str) -> Carried {
                           {\"id\":1,\"ask\":\"list\",\"kind\":\"carry\"}\n";
     let asked = async {
         let stream = tokio::net::UnixStream::connect(node).await.ok()?;
+        let by = stream.peer_cred().ok().map(|far| far.uid());
         let (reading, mut writing) = stream.into_split();
         writing.write_all(ASKS).await.ok()?;
         let mut lines = tokio::io::BufReader::new(reading).lines();
@@ -1558,19 +1585,59 @@ async fn carried(node: &Path, id: &str, on: &str) -> Carried {
             };
             if answer.get("id").and_then(Value::as_u64) == Some(1) {
                 let records = answer.get("records").and_then(Value::as_array);
-                return records.cloned();
+                return records.map(|records| (records.clone(), by));
             }
         }
         None
     };
-    let Ok(Some(carries)) = tokio::time::timeout(ASKED_WITHIN, asked).await else {
+    let Ok(Some((carries, by))) = tokio::time::timeout(ASKED_WITHIN, asked).await else {
         return Carried::Unheard;
     };
     if taken_away(&carries, id, on) {
-        Carried::Taken
+        let to = led_from(&carries, id, on).map(str::to_owned);
+        Carried::Taken { to, by }
     } else {
         Carried::Nowhere
     }
+}
+
+/// Where `carries` lead the session `id` from `on`, and none where
+/// they lead it nowhere from there. They are read by what each
+/// says it is from and to and by when it was ordered, never by how
+/// the node says each stands: a node judges that from where it
+/// sees the id run as it is asked, the very listing a window would
+/// follow, so a carry's standing vouches for nothing the listing
+/// doesn't say itself, and the first carry of a session carried on
+/// never reads arrived (our council 000138 of 10 December 2026).
+/// The newest of the session's from `on` begins them; each later
+/// one that is from where the last led takes it on; and they lead
+/// to where the last of those is to, nowhere where that is `on`
+/// again. A carry between other machines that those don't lead to
+/// counts for nothing, as one a seat elsewhere ordered of an id it
+/// said. One the session refused moved it nowhere, which its
+/// refusal says whatever the node sees: it is left out.
+fn led_from<'carries>(carries: &'carries [Value], id: &str, on: &str) -> Option<&'carries str> {
+    fn said<'carry>(carry: &'carry Value, field: &str) -> Option<&'carry str> {
+        carry.get(field).and_then(Value::as_str)
+    }
+    let mut of_it: Vec<&Value> = carries
+        .iter()
+        .filter(|carry| said(carry, "session") == Some(id))
+        .filter(|carry| said(carry, "state") != Some("refused"))
+        .collect();
+    of_it.sort_by_key(|carry| said(carry, "at"));
+    let first = of_it
+        .iter()
+        .rposition(|carry| said(carry, "from") == Some(on))?;
+    let mut led = None;
+    for carry in of_it.into_iter().skip(first) {
+        if let (Some(from), Some(to)) = (said(carry, "from"), said(carry, "to"))
+            && from == led.unwrap_or(on)
+        {
+            led = Some(to);
+        }
+    }
+    led.filter(|last| *last != on)
 }
 
 /// Whether the newest of `carries` of the session `id`, by when
@@ -1683,9 +1750,11 @@ static BY_THE_LINE: std::sync::Mutex<Option<rustix::termios::Termios>> =
 /// so reached the far session, and the far terminal began with the
 /// same modes, an SSH handing on those it finds (our council 000132
 /// of 10 December 2026). It is put back as each try begins and as
-/// the command ends ([`rejoin`]), however it does: a holder starts
-/// a program that quit unasked again on the same terminal, in a
-/// process that kept nothing to put back (our council 000133). What
+/// the command ends ([`rejoin`]), by whichever end it comes to
+/// itself: a holder starts a program that quit unasked again on the
+/// same terminal, in a process that kept nothing to put back (our
+/// council 000133). A join that is killed puts nothing back, and on
+/// Linux its holder sets the terminal's modes before each start. What
 /// was typed is dropped as the modes are set, in the one act, so no
 /// key typed between the two is kept.
 fn terminal_put_back() {
@@ -2346,7 +2415,7 @@ impl Over {
                 takes = carried(&node, &id, &on) => takes,
             };
             let words = moved.words.as_ref().filter(|_| by == Some(self.account));
-            let (Carried::Taken, Some(words)) = (takes, words) else {
+            let (true, Some(words)) = (takes.leads_to(&moved.to, self.account), words) else {
                 continue;
             };
             if self.points(&moved, words) {
@@ -2381,7 +2450,7 @@ impl Over {
         let mut seat = windows.seat.take().or(kept);
         let mut taken = None;
         if let Some(saw) = &seat
-            && matches!(carried(&node, &saw.id, &on).await, Carried::Taken)
+            && matches!(carried(&node, &saw.id, &on).await, Carried::Taken { .. })
         {
             taken = Some(saw.clone());
         }
@@ -2549,8 +2618,14 @@ impl Over {
     /// went where its session had (our council 000130 of 10
     /// December 2026; Joel, 9 December 2026: "as long as we move
     /// sessions before turning down cloud machines it shouldn't
-    /// matter"). It follows at once where the node's carries say
-    /// one takes the session away ([`carried`]), asked once a try.
+    /// matter"). It follows at once where the node's carries,
+    /// asked once a try, say one takes the session away and lead it
+    /// to where it is listed ([`Carried::leads_to`]). The ask and
+    /// what follows it come after this process's part of the join's
+    /// first wait ([`spread`]), so the windows of one machine turned
+    /// down, whose tries dropped in one instant, ask and dial across
+    /// a second and not in step (KP0L6A, 10 December 2026: a handful
+    /// of one person's windows, who sits through the wait).
     /// With none on record it follows only once [`GONE_AT`] such
     /// asks in a row found no session running in the hold joined:
     /// a carry's record may be gone, or the node started again
@@ -2564,7 +2639,10 @@ impl Over {
             return None;
         }
         let gone = windows.gone;
-        let recorded = matches!(carried(&self.node, &id, &self.on).await, Carried::Taken);
+        tokio::time::sleep(spread(Waits::default().first)).await;
+        let recorded = carried(&self.node, &id, &self.on)
+            .await
+            .leads_to(&moved.to, self.account);
         if !recorded && gone < GONE_AT {
             return None;
         }
@@ -2952,8 +3030,9 @@ async fn ends_with(
 /// where its person can read it, and is cleared only then. One line
 /// is said a try, so no faster than the least wait.
 /// Ctrl+C, as `interrupted` resolves, ends it with [`INTERRUPTED`].
-/// However it ends, a terminal set to hand keys over as typed is
-/// put back as it was ([`terminal_put_back`]).
+/// By whichever of those ends it comes to, a terminal set to hand
+/// keys over as typed is put back as it was ([`terminal_put_back`]);
+/// a join that is killed puts nothing back.
 pub async fn rejoin(
     on: &str,
     joining: &mut impl Joining,
