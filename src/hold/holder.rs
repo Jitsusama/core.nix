@@ -4007,6 +4007,82 @@ mod tests {
         );
     }
 
+    // A hold's first start is on the terminal as it was opened: a
+    // line typed to it is shown by the terminal as it is typed.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn keys_typed_to_a_holds_first_program_are_shown() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, _holder) = holding_sh(root.path()).await;
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window.types("echo first $((5 + 6))\r").await;
+        window.sees("first 11").await;
+        assert!(
+            window.seen.contains("$((5 + 6))"),
+            "the line typed is shown by the terminal, as well as what it ran: {:?}",
+            window.seen
+        );
+    }
+
+    // A program killed while it read each key itself and showed none
+    // leaves both to the one started again, which reads by the line
+    // and has none of it shown: the echo alone stays off.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_line_typed_after_a_program_killed_reading_each_key_is_read_whole_and_not_shown() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, _holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window
+            .types("stty -icanon -isig -echo; echo set $((40 + 2)); kill -USR2 $$\r")
+            .await;
+        window.sees("set 42").await;
+        runs_anew(&dir, &mut changes, held.pid).await;
+        let modes = "case \"$(stty -a)\" in *-icanon*|*-isig*) m=typed;; \
+                     *icanon*) m=lined;; *) m=unread;; esac";
+        window
+            .types(&format!("{modes}; echo modes $m $((3 + 4))\r"))
+            .await;
+        window.sees("modes lined 7").await;
+        assert!(
+            !window.seen.contains("$((3 + 4))"),
+            "the line typed is read whole and run, and the terminal shows none of \
+             it: {:?}",
+            window.seen
+        );
+    }
+
+    // The echo stays off at every start after the first, not at the
+    // second alone: a run that set no modes of its own, started
+    // after one that turned the echo off, leaves the third start
+    // one that shows nothing typed either.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn keys_typed_at_a_third_start_are_not_shown_though_the_second_run_set_no_modes() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, _holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window
+            .types("stty -echo; echo set $((40 + 2)); kill -USR2 $$\r")
+            .await;
+        window.sees("set 42").await;
+        let second = runs_anew(&dir, &mut changes, held.pid).await;
+        window
+            .types("echo second $((8 + 9)); kill -USR2 $$\r")
+            .await;
+        window.sees("second 17").await;
+        runs_anew(&dir, &mut changes, second).await;
+        window.types("echo third $((3 + 4))\r").await;
+        window.sees("third 7").await;
+        assert!(
+            !window.seen.contains("$((3 + 4))"),
+            "the line typed is read and run, and the terminal shows none of it: {:?}",
+            window.seen
+        );
+    }
+
     // The modes are set before a start by a set that drops nothing
     // typed and not yet read, since a person types on while a
     // program starts again, and no case held that: a set that
