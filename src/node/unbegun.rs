@@ -64,7 +64,10 @@ const SAID_EVERY: Duration = Duration::from_secs(10 * 60);
 
 /// The most arrivals and answers a node remembers it said so of.
 /// Past them, those said longer ago than [`SAID_EVERY`] are let go,
-/// and what still finds no place is paced by its answer alone.
+/// and what still finds no place is paced by its answer alone, in
+/// one place more for each answer a node gives: so it remembers
+/// this many and, at the most, one beside them for each of its six
+/// answers.
 const SAID_KEPT_MOST: usize = 64;
 
 /// How a line said once in [`SAID_EVERY`] ends: that it is paced, and

@@ -3606,7 +3606,10 @@ The lines are:
     handed: `HERE takes no ask after an arrival that names a
     session past 128 bytes or a hold past 64`. Its log says `OTHER
     asked whether an arrival began no session here, refused: WHY`
-    once a reason while the link stands, and says so. A room
+    once a reason while the link stands, and says so. A room's
+    link may stand for days, so a reason refused once is said once
+    in all that time, and the log's silence after it says nothing
+    of whether the asks went on. A room
     beside is handed on as any proved end is, since a session is
     carried between rooms beside each other. The end hands its node
     the name of the machine that asks as `from`, and the node judges
