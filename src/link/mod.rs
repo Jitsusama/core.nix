@@ -7439,10 +7439,17 @@ impl<S: Store> End<S> {
     /// so from one they are handed on as that end's words, which no
     /// asker reads as the promise. What it gives: the node that asked
     /// may run a session again where it was on those words alone,
-    /// and never on an end that didn't mean them.
+    /// and never on an end that didn't mean them. A refusal the
+    /// machine that keeps copies answered over the link it dialled
+    /// in by is handed on as that machine's words, cut and escaped
+    /// ([`copies::refusal_said`]): it is asked nothing but a quest's
+    /// open view, and starts nothing, so no words of its choosing
+    /// open or end what the asker reads.
     fn started(&mut self, ask: u64, reply: Reply) {
         let reply = reply.map_err(|why| {
-            if !self.said.seats && crate::wire::nothing_started(&why) {
+            if self.copies() == Some(copies::Side::DialledIn) {
+                copies::refusal_said(&self.other, &why)
+            } else if !self.said.seats && crate::wire::nothing_started(&why) {
                 format!(
                     "{} answered, promising nothing by the words: {why}",
                     self.other
@@ -17319,6 +17326,7 @@ mod tests {
     mod copies_alone;
     mod copies_in;
     mod copies_in_alone;
+    mod copies_in_answers;
     mod copies_named;
     mod here_mark;
     mod node_away;

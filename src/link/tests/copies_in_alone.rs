@@ -15,12 +15,12 @@ use super::copies_in::{Ends, heard_of, machine_of, told_dials_in};
 use super::*;
 
 /// The quest skiff asks tern's open view of.
-const QUEST: &str = "QEST-20261124-SKIFF1";
+pub(super) const QUEST: &str = "QEST-20261124-SKIFF1";
 
 /// Skiff's end of the link tern dialled, let in by a key a hand
 /// pinned to tern whose line says tern keeps copies, at a node told
 /// tern's name: on `store`, sharing `shares`, started as `starting`.
-fn skiff_dialled_by_tern(
+pub(super) fn skiff_dialled_by_tern(
     store: Memory,
     shares: Option<Places>,
     starting: Option<Starting>,
@@ -49,7 +49,9 @@ fn word(id: &str, from: &str) -> Value {
 /// Skiff's end of such a link with a node's asks behind it, once
 /// tern has said hello and its machine and skiff has said its own:
 /// the asks, what skiff says after, and what tern says to it.
-async fn skiff_asking(dir: &std::path::Path) -> (starts::Asks, FarLines, WriteHalf<DuplexStream>) {
+pub(super) async fn skiff_asking(
+    dir: &std::path::Path,
+) -> (starts::Asks, FarLines, WriteHalf<DuplexStream>) {
     let asks = starts::Asks::default();
     let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
     let starting = Starting {
@@ -67,7 +69,7 @@ async fn skiff_asking(dir: &std::path::Path) -> (starts::Asks, FarLines, WriteHa
 
 /// The record of [`QUEST`] as tern answers it under `ask`, with
 /// what its open view reads where `view` is given.
-fn answered(ask: u64, view: Option<&str>) -> Frame {
+pub(super) fn answered(ask: u64, view: Option<&str>) -> Frame {
     let document = view.map(|view| crate::wire::Document::Said(view.to_owned()));
     let record = json!({"id": QUEST});
     Frame::Started {
@@ -81,7 +83,7 @@ fn answered(ask: u64, view: Option<&str>) -> Frame {
 
 /// The lines the log said from `before` on that tell of a frame let
 /// go.
-fn let_go_since(before: usize) -> Vec<String> {
+pub(super) fn let_go_since(before: usize) -> Vec<String> {
     (crate::lines::said()[before..].iter())
         .filter(|line| line.contains("of the kind"))
         .cloned()

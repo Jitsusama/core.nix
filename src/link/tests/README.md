@@ -14,6 +14,9 @@ grow no further:
   it dials this one. This end says its hello, its machine and a
   quest's open view it asks, and takes that machine's hello, what it
   says of its machine and its answer to such an ask.
+- `copies_in_answers.rs`: what that machine answers and says over
+  that link. A refusal is said on as its own words, cut and escaped;
+  an answer to no ask out and a word of a quest's file are let go.
 - `copies_named.rs`: the name a node is told the machine that keeps
   copies says, held by the store. A link by any way but that machine's
   own dial whose far end says the name is refused, with nothing kept

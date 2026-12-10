@@ -4059,7 +4059,12 @@ Three seams shape a link:
   NAME's hello, what NAME says of its machine, and NAME's answer
   to such an ask: an answer to no ask this end has out is let
   go, and one that is neither a quest's record nor a refusal is
-  let go with its asker told so. Every other frame NAME says is
+  let go with its asker told so. A refusal NAME answers is said
+  on to its asker as NAME's own words and no more: their first
+  200 characters, each control character escaped, with words of
+  this end's before and after them, so they open and end as
+  nothing this machine's node reads a refusal for.
+  Every other frame NAME says is
   let go unanswered, the first said in the log with its kind
   and the rest counted as the link ends, so what NAME asks
   starts, runs and carries nothing here and waits out its own
