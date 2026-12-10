@@ -222,16 +222,21 @@ onLinux {
   # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):
   # live with the disk's sentence and every class listed the largest first,
   # the disk's use moving as the daemon reads it and a class as it's counted
-  # while the reader's row keeps its place, its fold and the keys, no disk
-  # drawn once its record goes, broken while the daemon is away with the
-  # account kept and live once it's back, stale once the server goes, a
-  # daemon never reached said unheard with no disk drawn, a path and a
-  # folder's name the daemon tells never reaching the page, a class's words
-  # drawn as words, its keys and a tap on those its head shows, a second disk
-  # as a place to go, within its budget, and the web-design skill's page
-  # checks passing at two widths in both looks with nothing logged. The feed
-  # is the one disk.nix declares for a machine that says where the daemon's
-  # socket is, so a field the declaration drops or lets through fails here.
+  # while the reader's row keeps its place, its fold and the keys, what has
+  # gone since the count said with the cargo kept under the water, its
+  # moments said again as the clock moves with nothing told, no disk drawn
+  # once its record goes, broken while the daemon is away with the account
+  # kept and live once it's back, stale once the server goes, a daemon never
+  # reached said unheard with no disk drawn, a record it can't read said so,
+  # a path or a folder's name an older daemon tells drawn nowhere, a
+  # record's words drawn as words, its keys and a tap on those its head
+  # shows, a second disk as a place to go and one no longer told said so,
+  # within its budget, and the web-design skill's page checks passing at two
+  # widths in both looks with nothing logged. The feed is the one disk.nix
+  # declares for a machine that says where the daemon's socket is, so a
+  # whole field the declaration drops or lets through fails here. What is
+  # inside a declared field is passed as told: only the daemon keeps a name
+  # out of one, and the test holds the page to drawing none it is told.
   # Chromium builds only on Linux.
   disk-site-reads-live =
     let

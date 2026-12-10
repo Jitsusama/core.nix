@@ -27,7 +27,11 @@ in
       The disk-account daemon's socket on a machine that runs it, absolute
       or under the user's runtime folder: the disk's page is then mounted
       at disk/ and reads its feed from there. Left null, on a machine with
-      no such daemon, the page is neither mounted nor listed.
+      no such daemon, the page is neither mounted nor listed. The daemon
+      lands apart from the page, as modules/disk-account: until a machine
+      runs it nothing answers here, and the page says it isn't hearing the
+      disk's account. Whatever does answer here is drawn as the disk's
+      account, so name only that daemon's socket.
     '';
   };
 
@@ -55,14 +59,23 @@ in
       ];
     };
 
-    # The disk-account daemon's account of each disk, a record a disk, as
-    # `disk-guard account --json` says it (modules/disk-guard/src/accounting.rs)
-    # with when its own figures were read. Any page here and any process
-    # on the machine can read a feed, so the daemon tells no path and no
-    # name of a folder, a root or a drive inside these, and the two fields
-    # that are nothing else, the path asked of and the swap files by path,
-    # are left undeclared: the page reads sizes, the classes' own names as
-    # their machine declared them, what each is for, and when.
+    # The disk-account daemon's account of each disk, a record a disk: what
+    # `disk-guard account --json` says (modules/disk-guard/src/accounting.rs)
+    # with when its own figures were read. Any page here and any process on
+    # the machine can read a feed, and this list is all the feed itself
+    # holds back: it names whole fields, and each is passed as the daemon
+    # told it, whatever is inside. So what it leaves out is the path asked
+    # of, should a daemon tell one, and the swap files, which the page draws
+    # nothing from. Keeping places out of the rest is the daemon's to do,
+    # and it lands apart from this page with the tests of it: it tells no
+    # path, no class's roots and no folder's or root's own name, the count's
+    # notes as how many they are and unread budgets as a yes or no, where
+    # the command's answer holds a path in each. What it does tell by name
+    # is what a machine declares, its classes and its kinds of root, and the
+    # kernel's names for its drives. The page for its part reads no field
+    # that would hold a place, so a daemon that told one would have it on
+    # the feed and still not on the page, which its tests hold
+    # (modules/disk-guard/site/tests).
     feeds.disk = {
       socket = cfg.diskAccount;
       kinds.disk-account.fields = [
