@@ -3285,8 +3285,28 @@ The lines are:
     The end that hears one keeps each way by these rules, in the
     order said, the first 256 of a frame. A way naming this machine
     is let go: its own is the one its node is told. A way naming the
-    other end's machine is that machine's own word: it replaces what
-    is held for it, and is kept as heard from it now. Where the way
+    other end's machine is that machine's own word where something
+    held the far end to its name before it said one: the key its
+    link came in by, pinned to that name by a hand or from a way
+    the machine that made this one passed on, or this node's own
+    dial of a machine a make of its booked under that name, or at
+    a place that is the name. It then replaces what is held for
+    it, and is kept as heard from it now. Over any other link the
+    name is the far end's hello's and no more, the first said over
+    a line or a program's way, or one a sibling's word pinned a
+    key to. Its word of that name's way then writes no record
+    anew and changes no way held: it is kept, as heard from that
+    machine now, only where the very way is already held as heard
+    from that machine or from the machine `made-by` keeps, so no
+    two machines that keep each other by their own word lapse
+    for their maker's silence. It is let go, which the log says,
+    where none is held for the name, where another way is, and
+    where the very way is held as heard from any other end. A way
+    kept as heard from its own machine is one its maker says on to
+    every machine it made, so no end takes that standing by being
+    first to say a name, nor by saying a way it passed on itself;
+    over such a link it may still keep alive the very way last
+    said under a name. Where the way
     held is the very one it says, and was heard from the machine
     `made-by` keeps, in the record's own letters, less than three
     hours before by the time kept, the record is left as it is,
