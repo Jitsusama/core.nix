@@ -23599,20 +23599,40 @@ judges it ([The Socket](#the-socket)): the system says which
 account the far end runs as, and one that isn't the account the
 key's command runs as, or that the system says no account of, is
 asked nothing.
-The socket's folder is still looked at first and must be that
-account's alone, but a folder judged by its path says nothing of
-what is connected to after. Where the folders are so refused the
-ask ends, told to any key alike: `this machine opens no session on
-another now, as its node didn't say where it keeps the record of
-which machine made it: what answers there runs as account N and
-not this one's (M), so it isn't asked`. Where the words are so
-refused its maker's key alone is told, and nothing is kept: `this
+The socket's folder is still looked at before the folders are
+read, at each try to connect for them and not again before the
+words are, and where it is there it must be that account's alone;
+one that isn't there is passed over. A folder judged by its path
+says nothing of what is connected to after. Where the folders are
+so refused the ask ends, told to any key alike: `this machine
+opens no session on another now, as its node didn't say where it
+keeps the record of which machine made it: what answers there runs
+as account N and not this one's (M), so it isn't asked`. Where the
+words are so refused its maker's key alone is told: `this
 machine's node didn't say its sessions (what answers there runs as
 account N and not this one's (M), so it isn't asked), so no session
-on MACHINE is opened through it now`. On a room a key's command
-runs as its node's own account, so nothing a room served is
-refused by this. A link, and a hold laid on one, read where their
-node keeps its folders by the folder's rule alone.
+on MACHINE is opened through it now`, with `its machine` for `its
+sessions` where the second of the two connections the words come
+by is the one refused. An end the system says no account of is
+said in each as `what answers there runs as no account the system
+says (WHY), so it isn't asked`. On a room a key's command runs as
+its node's own account, so nothing a room served is refused by
+this. A link, and a hold laid on one, read where their node keeps
+its folders the same way, of what runs as their own account alone:
+a link so refused ends saying the refusal bare, and the word that
+holds a machine off says it after `nothing is held off, as this
+machine's node wasn't asked:`. What a link asks of its node after
+that read comes by connections of their own, which nothing judges
+but the socket's path.
+
+A key so refused, for a link or for a session on another machine,
+is kept on ROOM too, whose person is the one who can end it: a
+line in `refused-keys.jsonl` in the folder the key's line names or
+its login's own, the node's own folder being what went unasked. It
+holds the key's name as `from`, no `asked`, and as `why` all the
+key was told and then `(asked at SOCKET)`. No more than one is
+kept in an hour for a key and what it was told, since a link
+refused is dialled again within seconds.
 
 Asked as a plain command with `--through-here` after them, ROOM
 runs those same words of its node's, made ready the same way, and
