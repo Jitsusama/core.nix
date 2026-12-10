@@ -35,6 +35,11 @@ async fn a_seat_that_asks_a_stops_record_kept_or_dropped_is_asked_nothing_of_and
     tokio::task::spawn_blocking(move || {
         let dropping = json!({"machine": "skiff", "act": {"drop": "stop-1"}});
         let keeping = json!({"machine": "skiff", "act": {"keep": {"id": "stop-2"}}});
+        // Each round's seat is a session of its own, by a name of
+        // its own: the node lets a seat's presence go only once it
+        // has read that seat's close, so the same session presented
+        // again at once may be refused as living still.
+        let mut seats = 0;
         for act in [dropping, keeping] {
             // As a client of the node's own socket says it, and as a
             // link's end hands it on for the machine that made this.
@@ -50,7 +55,9 @@ async fn a_seat_that_asks_a_stops_record_kept_or_dropped_is_asked_nothing_of_and
                 );
 
                 let mut seat = Client::connect(&worker);
-                let present = json!({"Presence": {"presence": presence("01b2", "7WRKR1")}});
+                seats += 1;
+                let (session, address) = (format!("01b{seats}"), format!("7WRKR{seats}"));
+                let present = json!({"Presence": {"presence": presence(&session, &address)}});
                 assert_eq!(seat.ask(&present), json!({"Ok": "Present"}));
                 let refused = seat.ask(&json!({"Stops": asked}));
                 let why = refused["Err"].as_str().unwrap_or_default();
