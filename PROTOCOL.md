@@ -16019,7 +16019,9 @@ longer. Asked, any answer but `ended`, or none, tells it to nobody
 for as long as that presence stands and this node runs, and so
 does an ask that couldn't be put once it was out (its link dropped
 or didn't come, or is from before the ask) and a session's name
-its machine would refuse the whole ask for; the log says once
+its machine would refuse the whole ask for. Answered `runs`,
+`parked` or `carried`, the log says of it what it says of any
+lane so answered, above. Of every other the log says once
 `MACHINE's node didn't say the session ID ended there, and a
 presence that names this machine keeps any other machine's word
 of it out, so its lane, held HELD, is told as ended to nobody`.
