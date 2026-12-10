@@ -245,6 +245,26 @@ fn a_count_is_kept_for_any_account_to_read_in_place_of_the_last_of_its_disk() {
 }
 
 #[test]
+fn a_count_kept_while_another_disks_is_being_kept_waits_and_loses_neither() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = dir.path().join("state");
+    fs::create_dir_all(&state).unwrap();
+    let lock = fs::File::create(state.join("account.lock")).unwrap();
+    rustix::fs::flock(&lock, rustix::fs::FlockOperation::LockExclusive).unwrap();
+    let theirs = state.clone();
+    let keeping = std::thread::spawn(move || keep(&theirs, counted(1, 10.0)));
+    // Long enough for a keep that took no lock to have read the counts
+    // kept, none, before the other disk's is written beneath it.
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    let other = serde_json::to_vec(&[counted(2, 20.0)]).unwrap();
+    fs::write(state.join("account.json"), other).unwrap();
+    drop(lock);
+    keeping.join().unwrap().unwrap();
+    let disks: Vec<u64> = kept(&state).iter().map(|count| count.disk).collect();
+    assert_eq!(disks, [2, 1], "the one kept meanwhile is kept still");
+}
+
+#[test]
 fn a_count_thirty_days_older_than_the_one_kept_is_of_a_disk_gone_and_let_go() {
     let dir = tempfile::tempdir().unwrap();
     let day = 24.0 * 3600.0;
@@ -406,13 +426,36 @@ mod said {
     fn count_kept(machine: &Machine) {
         let disk = disk_guard::pool::pool(&machine.root).unwrap();
         fs::create_dir_all(&machine.env.system_state).unwrap();
-        super::keep(
-            &machine.env.system_state,
-            super::counted(disk, 1_796_850_000.0),
-        )
-        .unwrap();
-        // Another disk's count, which this one's account never says.
-        super::keep(&machine.env.system_state, super::counted(disk ^ 1, 5.0)).unwrap();
+        let state = &machine.env.system_state;
+        // Another disk's count, kept first, which this one's account
+        // never says: taking the first kept would say it.
+        super::keep(state, super::counted(disk ^ 1, 1_796_849_999.0)).unwrap();
+        super::keep(state, super::counted(disk, 1_796_850_000.0)).unwrap();
+    }
+
+    #[test]
+    fn swap_files_the_count_placed_are_said_once_and_as_the_count_found_them() {
+        let machine = swapping();
+        let disk = disk_guard::pool::pool(&machine.root).unwrap();
+        fs::create_dir_all(&machine.env.system_state).unwrap();
+        let mut counted = super::counted(disk, 1_796_850_000.0);
+        counted.classes.push(super::Class {
+            name: disk_guard::accounting::SWAP.to_owned(),
+            own: 3 * super::GIB,
+            ..super::Class::default()
+        });
+        super::keep(&machine.env.system_state, counted).unwrap();
+        let (code, out, err) = machine.run(&format!("account --json {}", machine.root.display()));
+        assert_eq!((code, err.as_str()), (0, ""), "{out}");
+        let said: Value = serde_json::from_str(&out).unwrap();
+        let swap: Vec<&Value> = said["classes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|class| class["name"] == "swap files")
+            .collect();
+        assert_eq!(swap.len(), 1, "the kernel's list adds no second: {out}");
+        assert_eq!(swap[0]["own_bytes"], 3 * super::GIB, "the count's figure");
     }
 
     #[test]
@@ -456,7 +499,18 @@ mod said {
     #[test]
     fn an_account_in_words_lists_the_largest_of_each_class_and_how_many_more() {
         let machine = swapping();
-        count_kept(&machine);
+        let disk = disk_guard::pool::pool(&machine.root).unwrap();
+        fs::create_dir_all(&machine.env.system_state).unwrap();
+        // A small class kept before the large one, so the order said
+        // isn't the order kept.
+        let mut counted = super::counted(disk, 1_796_850_000.0);
+        let caches = super::Class {
+            name: "caches".to_owned(),
+            own: super::GIB,
+            ..super::Class::default()
+        };
+        counted.classes.insert(0, caches);
+        super::keep(&machine.env.system_state, counted).unwrap();
         let (code, out, err) = machine.run(&format!("account {}", machine.root.display()));
         assert_eq!((code, err.as_str()), (0, ""), "{out}");
         for said in [
@@ -475,8 +529,8 @@ mod said {
         }
         assert!(!out.contains("tree-6"), "only the largest five: {out}");
         let trees = out.find("work trees").unwrap();
-        let swap = out.find("swap files").unwrap();
-        assert!(trees < swap, "the class holding most comes first: {out}");
+        let caches = out.find("caches").unwrap();
+        assert!(trees < caches, "the class holding most comes first: {out}");
     }
 
     #[test]

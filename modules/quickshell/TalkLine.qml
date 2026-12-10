@@ -409,8 +409,19 @@ Scope {
         if (door === null)
             return { place: "", named: "", near: "" };
         return Starts.placeBy({ text, session: worked, made: door.sproutsMade },
-            Cloud.wheres(door.startWheres(), door.startPlaces), door.startPlaces.length);
+            starts ? startRows : Cloud.wheres(door.startWheres(), door.startPlaces),
+            door.startPlaces.length,
+            starts ? startZones : Starts.zonesNamed(door.startPlaces));
     }
+    // The places a start could begin at, In the Cloud's rows and the node's own names
+    // for its zones, kept while the line holds a start and made again only as the
+    // places or the quests move: made at each reading, every letter typed after a start
+    // began made both again over as many as 2000 places (a council, 2026-12-10). A
+    // start already Returned is asked with the line holding none, and reads them afresh.
+    readonly property var startRows: starts && agents() !== null
+        ? Cloud.wheres(agents().startWheres(), agents().startPlaces) : []
+    readonly property var startZones: starts && agents() !== null
+        ? Starts.zonesNamed(agents().startPlaces) : []
     // What the foot says over a line that begins a start: that Return starts it and
     // where, since the place is worked out and none of it typed, and said over a session
     // working in no place listed it's the one he last started work in, which the foot

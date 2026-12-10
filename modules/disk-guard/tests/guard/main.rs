@@ -20,6 +20,7 @@ mod coredumps;
 mod counting;
 #[cfg(target_os = "linux")]
 mod counting_by_night;
+mod counting_times;
 #[cfg(target_os = "linux")]
 mod daemon;
 mod dead;

@@ -189,6 +189,13 @@ fn a_plan_that_could_run_something_else_is_refused() {
             json!(["one; rm"]),
             "a machine that isn't a plain name",
         ),
+        (
+            "machines",
+            json!(["one", "kind-one"]),
+            "a machine whose runs would be taken for another's",
+        ),
+        ("machines", json!(["one", "one"]), "a machine named twice"),
+        ("pin", json!(null), "machines with nothing pinning a run"),
         ("at_once", json!(0), "no run at once"),
         ("inbox", json!("inbox"), "a folder not named whole"),
         ("tests", json!({ CHECK: 0 }), "a test with no quiet seconds"),
@@ -399,6 +406,12 @@ fn only_a_pass_of_the_run_asked_is_counted() {
         Ok("machine-one".to_owned()),
         "a pass of a run pinned nowhere"
     );
+    let whole = Some("machine-one");
+    assert_eq!(
+        counted(PASSED, &said_with(None), Some(HASH), &asked(), whole),
+        Ok("machine-one".to_owned()),
+        "a pass on a machine pinned by its whole name, dash and all"
+    );
     let failure = counted(
         FAILED,
         &said_with(Some(("code", "1"))),
@@ -419,6 +432,16 @@ fn only_a_pass_of_the_run_asked_is_counted() {
         ("drv", "", "no derivation"),
         ("machine", "", "no machine"),
         ("machine", "machine-two", "a machine it wasn't pinned to"),
+        (
+            "machine",
+            "machine-none",
+            "a machine whose name only ends as the pinned one's",
+        ),
+        (
+            "machine",
+            "machine.one",
+            "a machine whose name parts at a dot, not a dash",
+        ),
         ("machine", "one; passed", "a machine that is no plain name"),
         ("code", "1", "an exit its end doesn't say"),
         ("code", "", "no exit"),
@@ -624,6 +647,24 @@ fn a_run_that_says_less_than_asked_runs_here() {
     assert!(
         !state.root.join("log").exists(),
         "an uncounted run's log was kept as the test's"
+    );
+}
+
+#[test]
+fn a_pass_from_a_machine_the_run_wasnt_pinned_to_runs_here() {
+    let state = Scratch::named("elsewhere-strayed");
+    let plan = plan_under(&state, 24);
+    let said = said_with(Some(("machine", "machine-none")));
+    let (sent, lines) = sent_in(
+        &state,
+        &plan,
+        &Counts::new(),
+        Some((said.as_str(), "4 passed\n", PASSED)),
+    );
+    let why = "isn't counted, since it ran on machine-none, where it was pinned to one";
+    assert!(
+        sent == Sent::Here && says(&lines, why),
+        "a pass from a machine the send didn't pin it to: {sent:?}, {lines:?}"
     );
 }
 

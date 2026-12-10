@@ -12,8 +12,9 @@
 //! scrolled off it, moved by the letters Vim moves one by, each after a
 //! count where he types one, and the keys Vim scrolls a window by take
 //! it with them; `f`, `F`, `t` and `T` go to a letter of its line
-//! (modes/lettered.rs). A key Vim has that isn't here yet says so rather than
-//! doing half of what Vim's does. Space is his leader there: it waits
+//! (modes/lettered.rs), and `%` to a bracket's other end. A key Vim
+//! has that isn't here yet says so rather than doing half of what
+//! Vim's does. Space is his leader there: it waits
 //! for the verb's letter for as long as he likes, with each verb named
 //! once it has waited as long as his editor's list of keys does, and
 //! `f` opens the finder, whose keys are the ones his own finder takes
@@ -113,6 +114,9 @@ pub enum Move {
     /// To the line a count names, the oldest the screen keeps its
     /// first, as `G` and `g g` go to one after a count.
     Line(u32),
+    /// To the line that many hundredths of the way down the screen's
+    /// lines, as `%` goes to one after a count.
+    Percent(u32),
     /// Not the cursor at all: the line it's on, put at a row of the
     /// view.
     Put(Put),
@@ -188,7 +192,7 @@ impl Fold {
 /// moves one: by a square or a line, to a word's start or end, by
 /// Vim's small word or its big one, to an end of its line, by
 /// paragraphs, to the next line that holds nothing or the one before,
-/// or to a letter of its line.
+/// to a letter of its line, or to the other end of a bracket on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Motion {
     Left,
@@ -206,6 +210,7 @@ pub enum Motion {
     ParagraphOn,
     ParagraphBack,
     Letter(Letter),
+    Match,
 }
 
 /// A letter of the cursor's line to go to, as Vim's `f` goes onto the
@@ -238,6 +243,7 @@ impl Motion {
             '0' => Self::LineStart,
             '}' => Self::ParagraphOn,
             '{' => Self::ParagraphBack,
+            '%' => Self::Match,
             _ => Self::LineEnd,
         }
     }
@@ -269,7 +275,7 @@ pub enum Seek {
 }
 
 /// The letters that move Normal's cursor, each Vim's own for it.
-const MOVES: &str = "hjklwbeWBE0$}{";
+const MOVES: &str = "hjklwbeWBE0$}{%";
 
 /// The most a count comes to, so one typed without end stays a number
 /// a line can say.
@@ -1171,7 +1177,7 @@ impl Modes {
                 vec![]
             }
             (_, KeyCode::Char(letter)) if plain && MOVES.contains(letter) => {
-                vec![Does::Go(Motion::of(letter), count.unwrap_or(1))]
+                vec![moves(letter, count)]
             }
             (_, KeyCode::Char('v' | 'V')) if plain => {
                 self.selects = Span::begun_by(key);
@@ -1487,6 +1493,17 @@ impl Modes {
 fn word_back(typed: &mut String) {
     let kept = typed.trim_end().rfind(' ').map_or(0, |space| space + 1);
     typed.truncate(kept);
+}
+
+/// What a letter that moves Normal's cursor does: its motion, as many
+/// times as the count before it says or once. But `%`, which a count
+/// makes another key, as it is in Vim: to that percent of the way
+/// down the screen's lines, where alone it's to a bracket's other end.
+fn moves(letter: char, count: Option<u32>) -> Does {
+    match (letter, count) {
+        ('%', Some(percent)) => Does::Scroll(Move::Percent(percent)),
+        _ => Does::Go(Motion::of(letter), count.unwrap_or(1)),
+    }
 }
 
 /// Where a key that moves normal's view moves it, as Vim's own do,
@@ -3001,6 +3018,7 @@ mod tests {
             ('$', Motion::LineEnd),
             ('}', Motion::ParagraphOn),
             ('{', Motion::ParagraphBack),
+            ('%', Motion::Match),
         ];
         for (typed, motion) in goes {
             assert_eq!(
@@ -3036,6 +3054,13 @@ mod tests {
             [Does::Go(Motion::ParagraphOn, 3)],
             "a count before the key is so many paragraphs"
         );
+        // One before % makes it another key: to that percent of the
+        // way down, where alone it's to a bracket's other end.
+        assert_eq!(
+            pressed(&mut modes, &[letter('5'), letter('0'), letter('%')]),
+            [Does::Scroll(Move::Percent(50))]
+        );
+        assert_eq!(modes.note, None, "the count is said once it's spent");
         // A 0 goes on with a count and begins none: alone it's the key
         // to the line's start.
         assert_eq!(pressed(&mut modes, &[letter('1'), letter('0')]), []);

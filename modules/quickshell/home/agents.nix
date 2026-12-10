@@ -24,6 +24,7 @@
   "TalkLineMark.qml"
   "TalkNotes.js"
   "TalkOver.js"
+  "TalkPuts.js"
   "TalkSpoken.qml"
   "TalkStarts.js"
   "TalkThread.qml"
