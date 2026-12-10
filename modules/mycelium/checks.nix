@@ -13712,6 +13712,40 @@ onLinux {
         touch $out
       '';
 
+    # pineapple's stop on everything asks each machine's own node to keep
+    # the stop first (modules/pineapple/src/pause/carry/node.rs):
+    # `mycelium stops keep -- MACHINE RECORD`. The mycelium core locks is
+    # from before that act, so its client reads no command in those words
+    # and ends 64, which pineapple takes as nothing asked and gives the
+    # machine its stop by a run, as before the act. This runs the locked
+    # client on those words for real, a stand-in for the machine and the
+    # record, and holds how it ends and that it names the word it can't
+    # read: a lock whose client ended another way there would have each
+    # stop fail where a run gave it. It fails at the lock that brings the
+    # act (mycelium's 1110th main), and is meant to: the change that moves
+    # the lock there takes this check away and gives the call its row in
+    # callers.nix, the words then being the lock's to take. Not held: what
+    # a node of this lock answers, since none is asked, and the words with
+    # a realm named before them.
+    mycelium-reads-no-stops-yet = pkgs.runCommandLocal "mycelium-reads-no-stops-yet" { } ''
+      HOME=$(mktemp -d)
+      export HOME
+      ended=0
+      timeout -k 5 30 ${mycelium} stops keep -- x '{}' </dev/null >said 2>&1 || ended=$?
+      if [ "$ended" != 64 ]; then
+        echo "the locked mycelium ended $ended on stops keep, where pineapple reads 64 of" \
+          "a client from before the act (modules/pineapple/src/pause/carry/node.rs):" \
+          "$(cat said)" >&2
+        exit 1
+      fi
+      if ! grep -qF "unrecognized subcommand 'stops'" said; then
+        echo "the locked mycelium ended 64 on stops keep without saying it reads no such" \
+          "command, so it may know the act and refuse these words: $(cat said)" >&2
+        exit 1
+      fi
+      touch $out
+    '';
+
     # The script that runs each saying is held too
     # (tests/takes-each-receptor-s-say.sh): on a stand-in mycelium that
     # keeps who put each change up whole it passes, and on one that keeps
