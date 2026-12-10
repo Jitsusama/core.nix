@@ -4611,7 +4611,12 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             print_reply(&socket, &Request::Rooms { act, machine })
         }
         Action::Start(asked) => start(&socket, asked),
-        Action::Sprout(asked) => sprout(&socket, worker.as_deref(), asked),
+        Action::Sprout(asked) => sprout(
+            &socket,
+            worker.as_deref(),
+            (&realm, named.as_deref()),
+            asked,
+        ),
         Action::Fork(asked) => fork(&socket, asked),
         Action::Places { output } => places(&socket, &output),
         Action::Run(asked) => return run_there(&socket, roomed, asked),
@@ -8875,7 +8880,14 @@ fn start_asked(asked: Starting) -> io::Result<Start> {
 /// Starts pi on `asked`'s work in its repository, told to make it a quest
 /// of its own, in no window, saying where it runs and how to join it;
 /// with `--join`, at a terminal, it becomes that session's window.
-fn sprout(socket: &Path, below: Option<&Path>, asked: Sprouting) -> io::Result<()> {
+/// `by` is the realm it was asked in and the socket its words named,
+/// if they named one, which its last line says the portal by.
+fn sprout(
+    socket: &Path,
+    below: Option<&Path>,
+    by: (&str, Option<&Path>),
+    asked: Sprouting,
+) -> io::Result<()> {
     use mycelium::sprout;
     use std::io::IsTerminal as _;
     // A worker's session can't open the node's own socket, so it asks the
@@ -8983,7 +8995,10 @@ fn sprout(socket: &Path, below: Option<&Path>, asked: Sprouting) -> io::Result<(
     );
     // Last, and before a join takes the terminal: what the portal
     // opens it by.
-    tell!("mycelium sprout: {}", opened_by(started.address.as_deref()));
+    tell!(
+        "mycelium sprout: {}",
+        opened_by(started.address.as_deref(), by)
+    );
     if asked.join && io::stdin().is_terminal() && io::stdout().is_terminal() {
         join_started(&started.attach)
             .map_err(|why| io::Error::other(format!("couldn't join it ({why}); it runs on")))
@@ -9010,12 +9025,38 @@ const SHOWN_MOST: usize = 2 * mycelium::forage::ADDRESS_MOST;
 /// presence could say, is shown as it is and given no words to type:
 /// a line that tells the person what to run never carries a command a
 /// session wrote. It is shown no longer than [`SHOWN_MOST`].
-fn opened_by(address: Option<&str>) -> String {
+///
+/// The line is read in one terminal and typed in another, whose shell
+/// may hold another realm, and the portal looks for an address on one
+/// node alone. So the words name the node the sprout asked, by `by`:
+/// the realm it was asked in, always, which is the command's own word
+/// and held to a realm's letters before anything is asked
+/// ([`realm_named`]); and the socket its words named, unless that is
+/// the realm's own, since a portal told a socket keeps nothing of the
+/// realm's buffers. A socket no line types whole ([`typed`]) is named
+/// by no command.
+fn opened_by(address: Option<&str>, (realm, named): (&str, Option<&Path>)) -> String {
+    let own =
+        |named: &&Path| std::path::absolute(named).is_ok_and(|named| named == place::reach(realm));
     match address {
-        Some(address) if mycelium::forage::is_address(address) => format!(
-            "it is present as {address}; open it with: portal {address} (inside the \
-             portal: :e {address})"
-        ),
+        Some(address) if mycelium::forage::is_address(address) => {
+            match named.filter(|named| !own(named)).map(typed) {
+                None => format!(
+                    "it is present as {address}; open it with: portal --realm {realm} \
+                     {address} (inside a portal of that realm: :e {address})"
+                ),
+                Some(Some(socket)) => format!(
+                    "it is present as {address}; open it with: portal --realm {realm} \
+                     --socket {socket} {address} (inside a portal on that socket: :e \
+                     {address})"
+                ),
+                Some(None) => format!(
+                    "it is present as {address}; open it with portal, given --realm \
+                     {realm}, the --socket this was asked of and {address} (inside a portal \
+                     on that socket: :e {address})"
+                ),
+            }
+        }
         Some(address) => {
             let shown: String = address.chars().take(SHOWN_MOST).collect();
             let more = match address.len() - shown.len() {
@@ -9032,6 +9073,19 @@ fn opened_by(address: Option<&str>) -> String {
                  the words above"
             .to_owned(),
     }
+}
+
+/// `socket` as a line types it whole, from whatever folder it is read
+/// in: its path from the root, where that is letters, digits, `/`,
+/// `.`, `_` and `-` alone. Any other typed as it is would be other
+/// words to a shell.
+fn typed(socket: &Path) -> Option<String> {
+    let whole = std::path::absolute(socket).ok()?;
+    let whole = whole.to_str()?;
+    whole
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || b"/._-".contains(&byte))
+        .then(|| whole.to_owned())
 }
 
 /// Refuses a sprout judged on this machine's own disk, before its

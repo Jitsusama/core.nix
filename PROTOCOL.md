@@ -16124,8 +16124,16 @@ nothing of it.
 the node answers once a session of it is present. Once answered it
 says the machine, the folder and the words that join the hold, and
 last, before a `--join` takes the terminal, `it is present as
-ADDRESS; open it with: portal ADDRESS (inside the portal: :e
-ADDRESS)`. Where the answer says no address it says last that
+ADDRESS; open it with: portal --realm REALM ADDRESS (inside a
+portal of that realm: :e ADDRESS)`. REALM is the realm the sprout
+itself was asked in: the line is read in one terminal and typed
+in another, whose shell may hold another realm, and the portal
+looks for an address on one node alone. Where the sprout named a
+`--socket` that isn't the realm's own, the words say `--socket
+PATH` after the realm and `a portal on that socket`, PATH from the
+root; a path that isn't letters, digits, `/`, `.`, `_` and `-`
+alone is typed by no command, and the line says what the portal
+is to be given. Where the answer says no address it says last that
 none is said: the node that answered is from before a sprout's
 answer says one, or lists more than one session in the hold, and
 the answer tells the two apart by nothing. Where the address isn't
