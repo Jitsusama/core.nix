@@ -72,11 +72,14 @@ pub(super) fn asked(
     let since_ms = paused["at"].as_u64().unwrap_or_default();
     for machine in &asked {
         let one = elsewhere(plan, runs, machine, said, "stop", since_ms, sent);
-        // A machine mycelium never ran the stop on is kept as not asked:
-        // its resume is tried once, which undoes nothing there if the stop
-        // never landed, leaving only the mark that has the stop do
-        // nothing should it land after, and is let go if mycelium never
-        // runs that either, rather than tried each minute.
+        // A machine the stop can't have landed on is kept as not asked:
+        // one mycelium never ran it on or put the act to no node of, one
+        // whose node refused the copy, and each where the client here
+        // couldn't start. Its resume is tried once, which undoes nothing
+        // there if the stop never landed, leaving only what has the stop
+        // do nothing should it land after, a run's mark or a node's copy
+        // kept as resumed, and is let go if that can't have landed
+        // either, rather than tried each minute.
         kept.push(
             Reached {
                 asked: one.reached,
@@ -173,7 +176,8 @@ fn refuse(
 /// A machine counts as reached, so that its resume is owed, wherever
 /// the stop may have landed: not where no link carried the act, nor
 /// where its node refused the copy, since a node writes a record whole
-/// and answers only then, so one that refused holds none of it. The
+/// and answers only then, so one that refused holds none of it, nor
+/// where the client here couldn't start, which sent nothing. The
 /// road is chosen afresh at each ask and nothing notes which a stop
 /// took, as no machine known takes both: each of Joel's own leaves the
 /// act to the run at every ask, and a machine made for agents fails
@@ -218,7 +222,7 @@ pub(super) fn elsewhere(
     let node = match node::read(runs.run(mycelium, &args), done, &unstarted(mycelium)) {
         Answer::Done => return took(Vec::new(), true),
         Answer::Failed(failed) => {
-            let landed = !(failed.never_ran || failed.refused);
+            let landed = !(failed.never_ran || failed.alone);
             return took(vec![couldnt(&there, &failed.why)], landed);
         }
         Answer::Unkept(node) => node,
