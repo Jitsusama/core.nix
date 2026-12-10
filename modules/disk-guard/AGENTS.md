@@ -752,7 +752,29 @@ or launchd, and [`home.nix`][2] the account's.
   built, which nothing tells from a replacement, and every crate above a
   library builds from it, where a live executable so taken costs only the
   link its next run makes. A pinned snapshot's older builds, of either
-  kind, go an hour unused. A build with a file cargo shares with its
+  kind, go an hour unused. A filesystem unmounted and mounted again loses
+  every mark under it with nothing said, and its folders keep their ids
+  and handles: on 10 December an ext4 image so mounted on Linux 6.18 kept
+  its filesystem id, its folder's handle and the mount id a kernel gives
+  again, took a new one of the ids it gives no mount twice, and a mark
+  that heard an open before heard none after. So the guard knows a mark
+  by the mount it was made through as well, by that id (Linux 6.8 on; a
+  kernel that answers without one is said once, and there a remount
+  passes as heard throughout), and the handle it holds for a folder
+  carries it, so every comparison of two covers the mount. A build in a
+  folder reached through another mount than its mark is read as unwatched
+  at once, the hour's walk not waited for; the walk marks it again, says
+  how many folders were mounted again and names the first, and they are
+  heard, and watched, only from then. A folder marked by two paths is
+  remembered by each, so a remount under either is seen. The cost is
+  taken knowingly: each real remount starts a folder's watching anew, so
+  the replaced builds in an image let go by night wait their day and an
+  hour, or three days, from the next mark, and the let-go unmounts only
+  an image worth trimming. A guard started again between a remount and
+  the next walk holds no mark to compare and keeps what was watched
+  before, so what was opened between the two, an hour at most, went
+  unheard, and a build opened only then is taken as unopened.
+  A build with a file cargo shares with its
   profile, as the binary a person runs is, never goes, since taking it
   frees nothing. Each goes
   with cargo's locks held, and only while no process works in its target
@@ -2011,6 +2033,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/garbage.rs`, `generations.rs`, `dedupe.rs` | Nix's garbage, generations and linking |
 | `src/garbage/`            | running Nix's commands, its refused nix.conf lines left out |
 | `src/replaced.rs`, `opens.rs`, `unwatched.rs` | older builds, and the watch that dates them, or a Mac's lack of one |
+| `src/opens/folders.rs`    | which folder a mark is on: its handle, and the mount it's reached through |
 | `src/writers.rs`, `freeze.rs`, `freezer.rs` | who writes most, and freezing them through systemd |
 | `src/desktop.rs`, `notifier.rs` | notices and power saving over D-Bus, or on a Mac |
 | `src/dial.rs`             | dialling a bus no longer than a call waits               |
