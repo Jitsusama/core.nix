@@ -1366,15 +1366,14 @@ Provider {
             // machine's own and that is opened, once it's whole (lookCopied). One that
             // couldn't be written opened nothing, so it's answered nothing and stays his
             // to open: answered as seen, its session was told he read words that never
-            // reached his screen, and the look left his list (#9420's round). His foot
-            // says so, as an act's word is said once the launcher is gone (tellOnOpen).
+            // reached his screen, and the look left his list (#9420's round). He's told
+            // so at once, or the walk that asked is (copyUnwritten).
             // Written, it's opened by what LookWants.js's copied names for it: the reader
             // by its own program for markdown, never what the desktop takes the file for.
             const copy = LookWants.copied(one, readerProgram);
             const at = `${Quickshell.env("XDG_RUNTIME_DIR")}/${copy.name}`;
             if (!lookCopied(one, at)) {
-                provider.launcher?.tellOnOpen([[waitingSaid("copyUnwritten", {}), ""]], true,
-                    one.id);
+                copyUnwritten(one);
                 return false;
             }
             Niri.spawn(copy.by.concat([at]));
@@ -1394,6 +1393,30 @@ Provider {
         if (one.state === "waiting" || one.state === "quiet")
             settleLook(one, "opened", waitingSaid("openedHow", {}));
         return true;
+    }
+
+    // Says that look `one`'s copy couldn't be written, so nothing opened, where he
+    // reads it at once. Left for his next opening, a press that showed nothing said
+    // nothing either, and the word lapsed unread a quarter hour on (ToldShut.js's
+    // LAPSES_MS; #9430's round). Return on its row or its Open runs this with the
+    // launcher still up, which then stays, its foot saying so (the launcher's
+    // stayUp). An Open that waits for the launcher to be gone, as a look done with
+    // is opened from History (openServed), runs this with it shut, so it's opened
+    // to say so, his first keys held back, as a session that can't be gone to is
+    // said (goToCell's toldHere), which opens nothing over a launcher that stayed.
+    // Asked from outside (the launcher's walking) nothing stays or opens, as no
+    // press of his asked it, and the walk is told why, so it answers refused: told
+    // nothing, it answered done for a look that opened nothing.
+    function copyUnwritten(one) {
+        const why = waitingSaid("copyUnwritten", {});
+        const launcher = provider.launcher ?? null;
+        launcher?.tellOnOpen([[why, ""]], true, one.id);
+        if (launcher?.walking === true) {
+            launcher.walkRefused(why);
+            return;
+        }
+        launcher?.stayUp?.();
+        launcher?.toldHere();
     }
 
     // Writes the copy of a room's file that carried look `one` opens to `at`, in the

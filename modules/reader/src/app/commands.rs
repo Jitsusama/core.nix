@@ -1,7 +1,7 @@
 //! The command line's side: the file followed, what it says, the commands it
 //! runs and their history.
 
-use super::{Landing, desktop_open};
+use super::{Landing, Reload, desktop_open};
 use crate::{App, ex, keys_logged, links, outline, search};
 
 impl App {
@@ -174,6 +174,25 @@ impl App {
         self.list(rows, newest);
     }
 
+    /// :pic: asks for the pictures on the web of the pages in this one's
+    /// folder, where they wait to be asked for (web.rs), and sets the page
+    /// again, so each is fetched and shown as it comes. A page that asks
+    /// for its own, or may ask for none, says so.
+    fn ask_pictures(&mut self) {
+        let folder = links::folder_of(&self.file);
+        let page = crate::web::Page::in_folder(Some(folder));
+        if page.copy {
+            return self.say("A copy of another machine's words has no picture fetched");
+        }
+        if !page.waits {
+            return self.say("This page's pictures are fetched as it opens");
+        }
+        crate::web::ask_of(folder);
+        if let Some(to) = self.reload_to.as_ref() {
+            let _ = to.send(Reload::Fetched);
+        }
+    }
+
     /// Runs a command line's words, as Return on it does.
     pub(crate) fn run_line(&mut self, typed: &str) {
         let command = ex::parse(typed);
@@ -190,6 +209,7 @@ impl App {
             ex::Command::Marks(letters) => self.list_marks(letters),
             ex::Command::Jumps => self.list_jumps(),
             ex::Command::History => self.list_history(),
+            ex::Command::Pictures => self.ask_pictures(),
             ex::Command::Nothing => {}
             ex::Command::Refused(said) => self.say(said),
         }

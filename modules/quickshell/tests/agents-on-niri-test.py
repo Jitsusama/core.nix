@@ -3542,8 +3542,12 @@ def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
 
     One that only shows him its file was answered as seen the moment Open was pressed,
     whatever became of the write: its session was told he read words that never reached
-    his screen (#9420's round). Its foot says nothing opened now, no answer goes, and once
-    the copy can be written its Open opens it and says he saw it. A second look carrying
+    his screen (#9420's round). He reads that nothing opened at once: left for his next
+    opening, a press that showed nothing said nothing, and the word lapsed a quarter hour
+    on (#9430's round). Return on its Open keeps the launcher, its foot saying so, as
+    does Return on its row; and asked from outside, the same Open is refused with the
+    same why and nothing opens. No answer goes any of the three ways, and once the copy
+    can be written its Open opens it and says he saw it, once. A second look carrying
     the same words opens a copy of its own: one writer kept for every copy wrote nothing
     for words it had just written, whatever the file's name.
     """
@@ -3570,14 +3574,7 @@ def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
     try:
         on_a_looks_open(shell, "To Read", "First Showing", "a copy of its file, written here")
         shell.send_key("ret")
-        # Said as the launcher shut, so its next opening says it, before any key of his.
-        shell.launcher_closed()
-        shell.as_account(shell.ipc("collection", "on"))
-        shell.launcher_ready()
-        shell.launcher_until(
-            lambda shown: "copy couldn't be written here, so nothing opened" in foot(shown)
-        )
-        shell.close_launcher()
+        an_unwritten_copy_says_so_each_way(shell, "To Read", "First Showing")
         assert opened_before() == before, f"an unwritten copy opened {opened_before()}"
         assert steers("SHOWER") == steered, f"an unopened look was answered: {steers('SHOWER')}"
         first.rmdir()
@@ -3598,6 +3595,9 @@ def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
             assert time.monotonic() < deadline, "a look whose copy opened was never said seen"
             time.sleep(0.1)
         shell.launcher_closed()
+        # One answer, the opening's: one sent as a copy failed, come late, makes two.
+        answered = steers("SHOWER") - steered
+        assert len(answered) == 1, f"one Open that opened was answered {len(answered)} times"
         once = opened_before()
         on_a_looks_open(shell, "To Read", "Second Showing", "a copy of its file, written here")
         shell.send_key("ret")
@@ -3616,6 +3616,68 @@ def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
         shell.close_launcher()
         left_the_node("s-shower")
         left_the_node("s-shown2")
+
+
+UNWRITTEN = "its file's copy couldn't be written here, so nothing opened"
+
+
+def an_unwritten_copy_says_so_each_way(shell: Shell, group: str, title: str) -> None:
+    """From a Return just pressed on its Open, see each way a copy unwritten is said.
+
+    That Return keeps the launcher, as Return on the look's row does, and a walk from
+    outside is refused, each with the same why.
+    """
+    stays_up_saying(shell, UNWRITTEN)
+    shell.close_launcher()
+    in_for_you(shell)
+    shell.launcher_until(lambda shown: group in shown["rows"])
+    shell.down_to(group)
+    shell.step_in()
+    shell.launcher_until(lambda shown: title in shown["rows"])
+    shell.down_to(title)
+    shell.send_key("ret")
+    stays_up_saying(shell, UNWRITTEN)
+    shell.close_launcher()
+    walked_open_of_an_unwritten_copy_is_refused(shell, title)
+
+
+def stays_up_saying(shell: Shell, said: str) -> None:
+    """See that the launcher stays up after a Return that did nothing, its foot saying `said`.
+
+    The foot says it for a frame even where the launcher then shuts, so a key of his is
+    sent after and must move the selection, which only a launcher that kept the keys does.
+    """
+    shell.launcher_until(lambda shown: shown["open"] and said in foot(shown))
+    shown = shell.showing()
+    pressed = (shown["selected"] or {}).get("name")
+    others = [name for name in shown["rows"] if name != pressed]
+    assert shown["open"], f"the launcher shut on a Return that did nothing: {shown}"
+    assert others, f"no other row to move to after a Return that did nothing: {shown}"
+    shell.down_to(others[0])
+    shown = shell.showing()
+    assert shown["open"], f"the launcher shut after a Return that did nothing: {shown}"
+
+
+def walked_open_of_an_unwritten_copy_is_refused(shell: Shell, title: str) -> None:
+    """Walk the Open of a look whose copy can't be written from outside: refused, saying why.
+
+    Told only on the foot, the walk answered done for a look that opened nothing, its why
+    dropped as a walk's tells are (#9430's round). Nothing opens to say it, since no press
+    of his asked, and no word waits for his next opening.
+    """
+    waited = shell.showing()["toldWaiting"]
+    asked = json.dumps({"steps": ["Now", "For You", "To Read", title, "Open"], "sure": True})
+    did = json.loads(shell.as_account(shell.ipc("doing", shlex.quote(asked))))
+    assert did.get("refused") == UNWRITTEN, (
+        f"an Open walked from outside over a copy that can't be written was answered {did}"
+    )
+    shown = shell.showing()
+    up = shown["open"] or shown["opening"]
+    assert not up, f"a walked Open's refusal opened the launcher, saying {shown['saying']}"
+    assert shown["toldWaiting"] == waited, (
+        f"a walked Open's why waits for his next opening: {shown['toldWaiting']} words wait, "
+        f"where {waited} did"
+    )
 
 
 def talks(inbox: Path) -> list[Path]:

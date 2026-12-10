@@ -603,6 +603,10 @@ import ../lib/pytest-vm-test.nix { inherit pkgs; } {
         + pkgs.lib.optionalString (area == "keeps-pace") ''
           cp ${./keeps_pace.py} $out/${python.python.sitePackages}/keeps_pace.py
         ''
+        # And what outlives-a-switch counts as a load of the shell's files, only there too.
+        + pkgs.lib.optionalString (area == "outlives-a-switch") ''
+          cp ${./switch_loads.py} $out/${python.python.sitePackages}/switch_loads.py
+        ''
       )
     ))
   ];

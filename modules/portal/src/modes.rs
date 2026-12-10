@@ -198,7 +198,8 @@ impl Fold {
 /// to the end of the one before, by Vim's small word or its big one,
 /// to an end of its line or its
 /// first letter, to the first letter of a line below or above as
-/// Vim's `+`, `-` and `_` go, by paragraphs, to the next line that holds nothing or the one before,
+/// Vim's `+`, `-` and `_` go, to the square of its line a count
+/// names as Vim's `|` goes, by paragraphs, to the next line that holds nothing or the one before,
 /// to a letter of its line, or to the other end of a bracket on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Motion {
@@ -220,6 +221,7 @@ pub enum Motion {
     FirstBelow,
     FirstAbove,
     FirstHere,
+    Column,
     ParagraphOn,
     ParagraphBack,
     Letter(Letter),
@@ -261,6 +263,7 @@ impl Motion {
             '+' => Self::FirstBelow,
             '-' => Self::FirstAbove,
             '_' => Self::FirstHere,
+            '|' => Self::Column,
             _ => Self::LineEnd,
         }
     }
@@ -295,7 +298,7 @@ pub enum Seek {
 }
 
 /// The letters that move Normal's cursor, each Vim's own for it.
-const MOVES: &str = "hjklwbeWBE0^$}{%+-_";
+const MOVES: &str = "hjklwbeWBE0^$}{%+-_|";
 
 /// The most a count comes to, so one typed without end stays a number
 /// a line can say.
@@ -334,6 +337,9 @@ pub enum Does {
     /// The selection takes an object in, that many of it: the word
     /// under Normal's cursor, as his editor's `iw` and `aw` take it.
     Object(Object, u32),
+    /// What was last selected on the cell's screen is selected again,
+    /// as his editor's `gv` selects its last area again.
+    Reselect,
     /// A selection of the finder's rows begins at its choice.
     Pick,
     /// The rows of the finder's list last selected are selected
@@ -1161,6 +1167,9 @@ impl Modes {
             (Some('g'), KeyCode::Char('O')) if plain => self.floated(Does::Outline),
             // And its four for the cursor's word and the word before.
             (Some('g'), KeyCode::Char(to @ ('*' | '#' | 'e' | 'E'))) if plain => after_g(to, count),
+            // And its pair for the last selection again, which takes
+            // no count there either: one typed is spent.
+            (Some('g'), KeyCode::Char('v')) if plain => vec![Does::Reselect],
             // Vim's own keys from heading to heading of a page, which
             // here go from part to part of the cell's screen.
             (Some(way @ (']' | '[')), KeyCode::Char(again)) if plain && again == way => {
@@ -3072,7 +3081,7 @@ mod tests {
 
     /// Each letter that moves Normal's cursor, with where Vim's own
     /// key goes.
-    pub(super) const GOES: [(char, Motion); 19] = [
+    pub(super) const GOES: [(char, Motion); 20] = [
         ('h', Motion::Left),
         ('j', Motion::Down),
         ('k', Motion::Up),
@@ -3092,6 +3101,7 @@ mod tests {
         ('+', Motion::FirstBelow),
         ('-', Motion::FirstAbove),
         ('_', Motion::FirstHere),
+        ('|', Motion::Column),
     ];
 
     #[test]
@@ -3140,6 +3150,11 @@ mod tests {
             pressed(&mut modes, &[letter('3'), letter('_')]),
             [Does::Go(Motion::FirstHere, 3)],
             "a count before _ is lost"
+        );
+        assert_eq!(
+            pressed(&mut modes, &[letter('1'), letter('2'), letter('|')]),
+            [Does::Go(Motion::Column, 12)],
+            "a count before | isn't the column it names"
         );
         // One before % makes it another key: to that percent of the
         // way down, where alone it's to a bracket's other end.

@@ -28,7 +28,9 @@
 //! names, and the cursor rests on the earlier of the two. `+` takes
 //! whole lines as `j` does and `_` one fewer, the cursor's alone
 //! when it's alone; `-` takes them as `k` does, and the cursor
-//! rests on the first letter of the first of them.
+//! rests on the first letter of the first of them. `|` takes
+//! between the cursor and the square a count names, from either
+//! side of it, and never the line's last letter from before it.
 
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Point};
@@ -95,9 +97,17 @@ pub(super) fn moved<T>(
             to.at = to.at.saturating_add(squares).min(to.held.len());
             between(&stood, to, true)
         }
-        // Either way from the cursor, and however many are asked.
-        Motion::LineFirst => {
-            let to = Place::on(screen, first_letter(screen, cursor), word);
+        // Either way from the cursor: to the line's first letter,
+        // however many are asked, or to the square a count names,
+        // which past the line's last letter is that letter.
+        Motion::LineFirst | Motion::Column => {
+            if motion == Motion::Column {
+                to.at = squares
+                    .saturating_sub(1)
+                    .min(to.held.len().saturating_sub(1));
+            } else {
+                to = Place::on(screen, first_letter(screen, cursor), word);
+            }
             if to.stands() < stood.stands() {
                 between(&to, stood, true)
             } else {
@@ -340,6 +350,18 @@ mod tests {
         assert_eq!(answered(&screens, ENDED), [112, 48, 188, 64, 88]);
     }
 
+    /// What it answered of `y` to the line a count's percent of the
+    /// way down names, from every square of the screens no line
+    /// wraps on: `y1%` to `y100%`, some of each, past a hundred,
+    /// and `2y25%`, `3y%` and `2y60%`, whose counts it multiplies.
+    const PERCENTS: &str = include_str!("percents.neovim.txt");
+
+    #[test]
+    fn y_takes_to_the_line_a_percent_names_what_neovim_s_takes_from_every_square() {
+        let asked = answered(&[SCREENS[0], SCREENS[1], SCREENS[2], SHORT], PERCENTS);
+        assert_eq!(asked, [476, 204, 799, 374]);
+    }
+
     /// What it answered of `y` to a line a count names, from every
     /// square of the screens no line wraps on: `y1G` to `y9G`,
     /// `y1gg` to `y9gg`, some of each, with `2yG`, `3ygg` and
@@ -373,6 +395,16 @@ mod tests {
     fn y_takes_by_plus_minus_and_underscore_what_neovim_s_takes_from_every_square() {
         let screens = [SCREENS[0], SCREENS[1], SCREENS[3]];
         assert_eq!(answered(&screens, FIRSTS), [420, 180, 240]);
+    }
+
+    /// What it answered of `y` by `|` on the same three: alone and
+    /// after counts from 1 to 99, with `2y2|` and `3y|`.
+    const COLUMNS: &str = include_str!("columns.neovim.txt");
+
+    #[test]
+    fn y_takes_to_the_column_a_count_names_what_neovim_s_takes_from_every_square() {
+        let screens = [SCREENS[0], SCREENS[1], SCREENS[3]];
+        assert_eq!(answered(&screens, COLUMNS), [252, 108, 144]);
     }
 
     /// The rows `y` took lines between and where its cursor went.

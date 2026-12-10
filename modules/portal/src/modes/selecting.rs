@@ -112,6 +112,13 @@ impl Modes {
         }
     }
 
+    /// Hears that the screen holds again what was last selected, and
+    /// the kind it is: a selection stands from then, as his editor's
+    /// does after `gv`, whether one stood or none.
+    pub fn selected_again(&mut self, span: Span) {
+        self.selects = Some(span);
+    }
+
     /// Hears that the screen took an object into the selection, and
     /// the kind it then is: by letters whatever it was, as Vim's is,
     /// or by lines for a paragraph. One the screen held nothing of
@@ -348,6 +355,34 @@ mod tests {
             [Does::Go(Motion::Down, 1)]
         );
         assert!(!modes.flashes(), "a key left it lit");
+    }
+
+    #[test]
+    fn g_v_asks_for_the_last_selection_again_with_one_standing_or_none() {
+        let again = [letter('g'), letter('v')];
+        let mut modes = normal();
+        assert_eq!(pressed(&mut modes, &again), [Does::Reselect]);
+        assert_eq!(noted(&modes), [] as [&str; 0], "a note over g v");
+        // A selection stands once the screen says it holds one again,
+        // of the kind that one is.
+        assert_eq!(modes.selects(), None, "before the screen held one");
+        modes.selected_again(Span::Lines);
+        assert_eq!(modes.selects(), Some(Span::Lines));
+        // Over one standing the pair asks the same, and the kind is
+        // the one the screen then says.
+        assert_eq!(pressed(&mut modes, &again), [Does::Reselect]);
+        modes.selected_again(Span::Letters);
+        assert_eq!(modes.selects(), Some(Span::Letters));
+        // A count before the pair is spent with it, as Vim's takes none.
+        let counted = [letter('3'), letter('g'), letter('v'), letter('j')];
+        assert_eq!(
+            pressed(&mut modes, &counted),
+            [Does::Reselect, Does::Go(Motion::Down, 1)]
+        );
+        // Only the plain letter makes the pair.
+        let other = [letter('g'), key(KeyCode::Char('v'), CONTROL)];
+        assert_eq!(pressed(&mut modes, &other), []);
+        assert_eq!(noted(&modes)[0], "g Ctrl+v not here");
     }
 
     #[test]

@@ -42,6 +42,9 @@ pub enum Command {
     Jumps,
     /// :his to :history: the lines the command line ran.
     History,
+    /// :pic to :pictures, the reader's own: the pictures on the web of a
+    /// page that waits to be asked for them (web.rs).
+    Pictures,
     /// Nothing typed, which does nothing, as in Neovim.
     Nothing,
     /// What Neovim says of a line it won't run, as it says it.
@@ -152,6 +155,8 @@ pub fn parse(typed: &str) -> Command {
             return refusal(given, bang, None).unwrap_or(Command::History);
         }
         Some((Command::History, false, false))
+    } else if abbreviates(name, "pictures", 3) {
+        Some((Command::Pictures, false, false))
     } else {
         None
     };
@@ -359,6 +364,15 @@ mod tests {
         assert_eq!(parse("jumps"), Command::Jumps);
         assert_eq!(refused("jumps 3"), "E488: Trailing characters: 3");
         assert_eq!(refused("%marks"), "E481: No range allowed");
+    }
+
+    #[test]
+    fn pictures_asks_for_a_pages_pictures_and_takes_nothing_after_it() {
+        assert_eq!(parse("pic"), Command::Pictures);
+        assert_eq!(parse("pictures"), Command::Pictures);
+        assert_eq!(refused("pi"), "E492: Not an editor command: pi");
+        assert_eq!(refused("pic all"), "E488: Trailing characters: all");
+        assert_eq!(refused("%pic"), "E481: No range allowed");
     }
 
     #[test]

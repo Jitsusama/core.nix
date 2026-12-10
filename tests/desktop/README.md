@@ -18,6 +18,8 @@ machine runs to drive the desktop. Every file opens with what it is.
 | [`reports-tools.nix`][reports-tools]                | the tools that reader runs on, on the VM and off it    |
 | [`keeps_pace.py`][keeps-pace], `keeps-pace-test.py` | what keeps-pace reads of its builder, and its cases    |
 | `keeps-pace-proc-test.py`                           | its cases on a stand-in for the builder's `/proc`      |
+| [`switch_loads.py`][switch-loads]                   | what outlives-a-switch counts as a load of the shell   |
+| `switch-loads-test.py`                              | its cases, on the lines the net's failed runs held     |
 | `checks.nix`                                        | the checks of the areas' own logic, off any VM         |
 | [`desktop.nix`][desktop]                            | the machine every area boots, called once per area     |
 
@@ -30,3 +32,4 @@ machine runs to drive the desktop. Every file opens with what it is.
 [reports]: reports.sh
 [reports-tools]: reports-tools.nix
 [keeps-pace]: keeps_pace.py
+[switch-loads]: switch_loads.py

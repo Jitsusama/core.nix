@@ -258,7 +258,8 @@ onLinux {
   # shows on :, narrows as e or b is typed, and Tab, Shift+Tab, the arrows,
   # Ctrl+N, Ctrl+P, Ctrl+E and Ctrl+Y choose, put away and take its lines,
   # :e and a space listing the files, @: runs the last line again, :his
-  # lists them and Return runs one, and :q
+  # lists them and Return runs one, :pic takes his ask for the pictures of
+  # a page in a folder others write and keeps it, and :q
   # closes it (tests/reader-takes-its-keys.sh). The page is on the theme's background,
   # its heading in the strong text. Markdown files open in the reader.
   reader-takes-its-keys =
@@ -267,6 +268,8 @@ onLinux {
       inherit (home.jitsusama.theme) colours terminal;
     in
     assert opens == "reader.desktop";
+    # The account names the quests folder as one others write in.
+    assert lib.hasInfix "quest-workflow/quests" home.xdg.configFile."reader/others.json".text;
     pkgs.runCommandLocal "reader-takes-its-keys"
       {
         nativeBuildInputs = [
@@ -312,6 +315,10 @@ onLinux {
           echo '[Back to the top](#every-key-neovim-has)'
         } > page.md
         printf '# The Second Page\n\nWhat the first page sends here.\n' > second.md
+        # A folder the settings name as one others write in, for :pic.
+        mkdir theirs
+        printf '# Their Page\n\nWords a session wrote.\n' > theirs/words.md
+        printf '{"folders": ["%s"]}' "$PWD/theirs" > config/reader/others.json
         timeout 600 cage -- $BASH ${./tests/reader-takes-its-keys.sh} ${./tests/presses.sh} \
           page.md page.png \
           '${srgb colours.strong}' '${srgb terminal.cursor}' '${srgb terminal.cursor_text}' \

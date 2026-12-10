@@ -9,6 +9,13 @@
 //! is for Vim's words (words.rs), so a paragraph the window wrapped
 //! over three rows is one line selected, and copies as one. A closed
 //! fold an end of it is in is held whole, as Vim holds one (`whole`).
+//!
+//! One that ended is made again by `g v`, as his editor's last Visual
+//! area is. His editor keeps that by line and column, which a buffer
+//! holds still, and a cell's talk doesn't: its lines go up the screen
+//! as it adds more, by a count the screen stops keeping once it holds
+//! all the lines it keeps. So the rows a selection reached across are
+//! kept as they read, and it's found again by them (`Past`).
 
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Boundary, Column, Line, Point, Side};
@@ -101,6 +108,66 @@ fn between<T>(screen: &Term<T>) -> Option<(Point, Point)> {
     let SelectionRange { start, end, .. } = between.to_range(screen)?;
     let began = if stands == start { end } else { start };
     Some((began, stands))
+}
+
+/// A selection that ended, as `g v` makes it again.
+#[derive(Clone, Debug)]
+pub struct Past {
+    span: Span,
+    /// The square it began on, and the one the window's own cursor
+    /// stood on as it ended.
+    began: Point,
+    ended: Point,
+    /// What each row it reached across read, from its first.
+    rows: Vec<String>,
+    /// How many lines had scrolled off the screen's top by then.
+    off: usize,
+}
+
+/// What a row of the screen reads.
+fn reads<T>(screen: &Term<T>, row: i32) -> String {
+    let (first, last) = (Column(0), screen.last_column());
+    screen.bounds_to_string(Point::new(Line(row), first), Point::new(Line(row), last))
+}
+
+/// The screen's selection as one to make again, taken as it ends:
+/// none where the screen holds none.
+pub fn past<T>(screen: &Term<T>) -> Option<Past> {
+    let lines = screen.selection.as_ref()?.ty == SelectionType::Lines;
+    let (began, ended) = between(screen)?;
+    let (first, last) = (began.line.min(ended.line), began.line.max(ended.line));
+    Some(Past {
+        span: if lines { Span::Lines } else { Span::Letters },
+        began,
+        ended,
+        rows: (first.0..=last.0).map(|row| reads(screen, row)).collect(),
+        off: screen.history_size(),
+    })
+}
+
+/// Makes a selection that ended the screen's again, where the rows it
+/// reached across still read as they did: looked for as many lines up
+/// as have scrolled off since, and then at the nearest place up from
+/// where it was, since past all the lines a screen keeps that count
+/// stands still. The window's own cursor goes to the end it was at,
+/// as his editor's does. The kind it is; or none where those rows
+/// are found nowhere, the screen left as it was.
+pub fn again<T>(screen: &mut Term<T>, past: &Past) -> Option<Span> {
+    let first = past.began.line.min(past.ended.line).0;
+    let most = first - screen.topmost_line().0;
+    let grown = screen.history_size().saturating_sub(past.off);
+    let there = |up: &i32| {
+        let same = |(row, was): (i32, &String)| reads(screen, row) == *was;
+        *up <= most && (first - up..).zip(&past.rows).all(same)
+    };
+    let grown = i32::try_from(grown).unwrap_or(i32::MAX);
+    let up = std::iter::once(grown).chain(0..=most).find(there)?;
+    let raised = |point: Point| Point::new(Line(point.line.0 - up), point.column);
+    let began = Selection::new(kind(past.span), raised(past.began), Side::Left);
+    screen.selection = Some(began);
+    screen.vi_mode_cursor.point = raised(past.ended);
+    follow(screen);
+    Some(past.span)
 }
 
 /// Takes one of Vim's objects into the selection, `times` over, as
@@ -222,8 +289,11 @@ pub fn picked<T>(screen: &Term<T>) -> Option<Picked> {
 mod tests {
     use alacritty_terminal::event::VoidListener;
 
+    use alacritty_terminal::term::Config;
+    use alacritty_terminal::term::test::TermSize;
+
     use super::*;
-    use crate::written::screen;
+    use crate::written::{goes_on, screen};
 
     /// Stands the window's own cursor on a square.
     fn stand(screen: &mut Term<VoidListener>, line: i32, column: usize) {
@@ -266,6 +336,127 @@ mod tests {
         );
         screen.selection = None;
         assert!(whole(&screen, fold).is_none(), "with nothing selected");
+    }
+
+    /// Where the window's own cursor stands, and what's selected.
+    fn stands(screen: &Term<VoidListener>) -> ((i32, usize), Option<String>) {
+        let point = screen.vi_mode_cursor.point;
+        ((point.line.0, point.column.0), screen.selection_to_string())
+    }
+
+    /// Selects from one square to another and ends it, as Escape
+    /// does: what `g v` is then to make again.
+    fn ended(
+        screen: &mut Term<VoidListener>,
+        span: Span,
+        began: (i32, usize),
+        ends: (i32, usize),
+    ) -> Past {
+        screen.selection = None;
+        stand(screen, began.0, began.1);
+        begin(screen, span);
+        stand(screen, ends.0, ends.1);
+        let kept = past(screen).expect("a selection to keep");
+        screen.selection = None;
+        kept
+    }
+
+    #[test]
+    fn one_that_ended_is_made_again_from_where_it_began_to_where_the_cursor_stood() {
+        let mut screen = screen("one two\r\nthree four\r\nfive");
+        assert!(past(&screen).is_none(), "with nothing selected");
+        let kept = ended(&mut screen, Span::Letters, (0, 4), (1, 2));
+        stand(&mut screen, 2, 0);
+        assert_eq!(again(&mut screen, &kept), Some(Span::Letters));
+        assert_eq!(stands(&screen), ((1, 2), Some("two\nthr".to_owned())));
+        // The end the cursor then moves is the one it was at.
+        stand(&mut screen, 1, 4);
+        assert_eq!(stands(&screen).1.as_deref(), Some("two\nthree"));
+        // One made up the screen has the cursor at its start again.
+        let kept = ended(&mut screen, Span::Letters, (1, 2), (0, 4));
+        stand(&mut screen, 2, 0);
+        assert_eq!(again(&mut screen, &kept), Some(Span::Letters));
+        assert_eq!(stands(&screen), ((0, 4), Some("two\nthr".to_owned())));
+        stand(&mut screen, 0, 0);
+        assert_eq!(stands(&screen).1.as_deref(), Some("one two\nthr"));
+        // By lines it's by lines again, between the same two squares.
+        let kept = ended(&mut screen, Span::Lines, (2, 3), (1, 1));
+        stand(&mut screen, 0, 0);
+        assert_eq!(again(&mut screen, &kept), Some(Span::Lines));
+        let two = Some("three four\nfive\n".to_owned());
+        assert_eq!(stands(&screen), ((1, 1), two));
+        other(&mut screen);
+        assert_eq!(stands(&screen).0, (2, 3), "where by lines it began");
+    }
+
+    #[test]
+    fn one_that_ended_is_found_by_what_its_rows_read_where_the_cell_has_taken_them() {
+        let six = "one\r\ntwo\r\nthree\r\nfour\r\nfive\r\nsix";
+        // Lines the screen counts as they scroll off: it's that many up.
+        let mut counted = screen(six);
+        let kept = ended(&mut counted, Span::Letters, (1, 1), (2, 2));
+        goes_on(&mut counted, "\r\nseven\r\neight\r\nnine");
+        assert_eq!(again(&mut counted, &kept), Some(Span::Letters));
+        assert_eq!(stands(&counted), ((-1, 2), Some("wo\nthr".to_owned())));
+        // Rows that read the same nearer by aren't taken for it.
+        let mut alike = screen("a\r\nb\r\na\r\nb\r\na\r\nb");
+        let kept = ended(&mut alike, Span::Letters, (3, 0), (3, 0));
+        goes_on(&mut alike, "\r\na\r\nb\r\na\r\nb");
+        assert_eq!(again(&mut alike, &kept), Some(Span::Letters));
+        assert_eq!(stands(&alike), ((-1, 0), Some("b".to_owned())));
+        // Past all the lines a screen keeps it counts none, and the
+        // nearest place up that reads the same is taken.
+        let few = Config {
+            scrolling_history: 4,
+            ..Config::default()
+        };
+        let mut full = Term::new(few, &TermSize::new(20, 6), VoidListener);
+        goes_on(
+            &mut full,
+            &format!("zero\r\nnone\r\nnil\r\nnought\r\n{six}"),
+        );
+        let kept = ended(&mut full, Span::Lines, (4, 1), (3, 2));
+        goes_on(&mut full, "\r\nseven\r\neight");
+        assert_eq!(again(&mut full, &kept), Some(Span::Lines));
+        assert_eq!(stands(&full), ((1, 2), Some("four\nfive\n".to_owned())));
+    }
+
+    #[test]
+    fn one_that_ended_on_rows_the_screen_holds_no_more_is_made_nowhere() {
+        let six = "one\r\ntwo\r\nthree\r\nfour\r\nfive\r\nsix";
+        // What he's selecting and where he stands are left be.
+        let left = |screen: &mut Term<VoidListener>, kept: &Past, why: &str| {
+            stand(screen, 4, 1);
+            begin(screen, Span::Letters);
+            stand(screen, 4, 2);
+            let before = stands(screen);
+            assert_eq!(again(screen, kept), None, "{why}");
+            assert_eq!(stands(screen), before, "{why}");
+        };
+        // Drawn over, its rows read otherwise.
+        let mut drawn = screen(six);
+        let kept = ended(&mut drawn, Span::Letters, (1, 0), (2, 2));
+        goes_on(&mut drawn, "\x1b[3;1Hthird");
+        left(&mut drawn, &kept, "a row of it was drawn over");
+        // Scrolled off the top of all the screen keeps.
+        let few = Config {
+            scrolling_history: 4,
+            ..Config::default()
+        };
+        let mut full = Term::new(few, &TermSize::new(20, 6), VoidListener);
+        goes_on(&mut full, six);
+        let kept = ended(&mut full, Span::Letters, (0, 0), (1, 2));
+        goes_on(&mut full, "\r\n7\r\n8\r\n9\r\n10\r\n11");
+        left(
+            &mut full,
+            &kept,
+            "its first row scrolled off all that's kept",
+        );
+        // On lines scrolled off that the cell then cleared.
+        let mut cleared = screen(&format!("{six}\r\nseven\r\neight"));
+        let kept = ended(&mut cleared, Span::Letters, (-2, 0), (-1, 2));
+        goes_on(&mut cleared, "\x1b[3J");
+        left(&mut cleared, &kept, "the lines scrolled off were cleared");
     }
 
     #[test]

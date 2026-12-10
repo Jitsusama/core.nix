@@ -23,6 +23,7 @@ use alacritty_terminal::term::Term;
 
 use super::{Ended, Place, blocks, moved, paragraphs, quotes, words};
 use crate::modes::{Object, Of, Span, Taken};
+use crate::view;
 use crate::words::{Kind, Word};
 
 /// What an operator took: the two squares it holds between, the
@@ -78,6 +79,10 @@ pub fn operated<T>(screen: &Term<T>, cursor: Point, taken: Taken, times: u32) ->
         }
         Taken::End { back } => return moved::ended(screen, cursor, back),
         Taken::Line => return moved::to_line(screen, cursor, times),
+        Taken::Percent => {
+            let line = view::hundredths(screen, times);
+            return line.map_or(nothing, |line| moved::to_line(screen, cursor, line));
+        }
         Taken::Of(object) => object,
     };
     let alone = (cursor, cursor);

@@ -140,6 +140,19 @@ Scope {
     // row that acts at once does, so the window has them back in the next
     // frame and the closing's own work waits until after it (run).
     property bool lettingGo: false
+    // Whether an act run at once asked, as it ran, to keep the launcher
+    // (stayUp): read by the Return that ran it, and by nothing after.
+    property bool stayedUp: false
+    // Keeps the launcher for an act run at once that did nothing and told
+    // the foot why, as a look whose copy couldn't be written (Now.qml's
+    // copyUnwritten). Shut a frame on, as that Return shuts it for an act
+    // that went, the why went with it to wait for his next opening: his
+    // press showed nothing and said nothing, and a word not read within a
+    // quarter hour lapsed (#9430's round). Only while it's open, so asked
+    // by an act run once it had shut it keeps nothing for a later Return.
+    function stayUp() {
+        stayedUp = open;
+    }
 
     // Wide enough for a long action and its chord at the large size, or
     // as wide as a narrow screen gives, the margin the card keeps from the
@@ -9763,7 +9776,14 @@ Scope {
         // the clipboard's history presses the paste keys once niri says
         // the launcher let go (clipboard/src/main.rs).
         if (choice.now) {
+            stayedUp = false;
             choice.run();
+            // One that did nothing and said why keeps the launcher, its
+            // foot saying so, and is never learned as what was meant.
+            if (stayedUp) {
+                stayedUp = false;
+                return;
+            }
             lettingGo = true;
             Report.say("let go of the keys");
             afterFrame(() => closedAfter(choice));

@@ -9,7 +9,9 @@
 //! lines to the screen's last and `ygg` those to its first, `yge`
 //! and `ygE` copy back to the end of the word before, and
 //! after a count either copies those to the line it names, where
-//! the cursor's own `G` goes after it. A count before
+//! the cursor's own `G` goes after it; and after a count `y%`
+//! copies those to the line that percent of the way down, where
+//! the cursor's own `%` goes after one. A count before
 //! the `y` and one after it are multiplied, as his editor
 //! multiplies them, and the keys waiting are said where a count is,
 //! as its `showcmd` says them. Any other key is spent with those
@@ -38,6 +40,10 @@ pub enum Taken {
     /// Whole lines from the cursor's to the one a count names,
     /// which is said as how many times over: `y3G` and `y3gg`.
     Line,
+    /// Whole lines from the cursor's to the one a count's percent
+    /// of the way down the screen's lines names, the count said as
+    /// how many times over: `y50%`.
+    Percent,
 }
 
 /// A `y` that waits: the count typed before it, and the key typed
@@ -114,9 +120,10 @@ impl Modes {
                 Some(Taken::By(Motion::Letter(to)))
             }
             // After a count his editor's % goes to that percent of
-            // the lines, which nothing copies here.
+            // the lines, and so it copies to that line.
+            (None, KeyCode::Char('%')) if plain && counted => Some(Taken::Percent),
             (None, KeyCode::Char(moves)) if plain && MOVES.contains(moves) => {
-                (moves != '%' || !counted).then(|| Taken::By(Motion::of(moves)))
+                Some(Taken::By(Motion::of(moves)))
             }
             (Some(way @ ('i' | 'a')), KeyCode::Char(names)) if plain => {
                 Of::named(names).map(|of| {
@@ -279,12 +286,19 @@ mod tests {
             pressed(&mut modes, &typed("2y3w")),
             [Does::Yanks(Taken::By(Motion::WordOn), 6)]
         );
-        // After a count his editor's % is no bracket's other end.
-        for keys in ["y2%", "2y%"] {
-            assert_eq!(pressed(&mut modes, &typed(keys)), [], "{keys}");
-            assert_eq!(noted(&modes)[0], "y % not here", "{keys}");
-            assert!(!modes.flashes(), "{keys} lit something");
+        // After a count his editor's % is no bracket's other end: it
+        // copies to the line that percent of the way down.
+        for (keys, percent) in [("y2%", 2), ("2y%", 2), ("2y30%", 60), ("y101%", 101)] {
+            let mut modes = normal();
+            let to = [Does::Yanks(Taken::Percent, percent)];
+            assert_eq!(pressed(&mut modes, &typed(keys)), to, "{keys}");
+            assert_eq!(noted(&modes), [""; 0], "{keys} still said");
         }
+        assert_eq!(
+            pressed(&mut modes, &typed("y%")),
+            [Does::Yanks(Taken::By(Motion::Match), 1)],
+            "with no count it's the bracket's other end"
+        );
     }
 
     #[test]
