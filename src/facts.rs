@@ -2366,6 +2366,31 @@ fn found_here() -> Option<PathBuf> {
 mod tests {
     use super::*;
 
+    // The owner's seat, 10 December 2026 (eb50ded9): a desktop that
+    // empties the file and then writes its word leaves it empty for
+    // a moment, and a node that read it then said no mark, which a
+    // room reads as «here».
+    #[test]
+    fn a_mark_met_empty_as_it_is_written_is_read_once_more() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("here-or-away");
+        std::fs::write(&file, "").expect("the desktop empties its file");
+        let writes = std::thread::spawn({
+            let file = file.clone();
+            move || {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                std::fs::write(&file, "away\n").expect("and writes its word");
+            }
+        });
+        let read = HereMark::read(&file);
+        writes.join().expect("the desktop's write ends");
+        assert_eq!(
+            read.map(|mark| mark.mark),
+            Some(Here::Away),
+            "the word written a moment after the file was met empty"
+        );
+    }
+
     #[test]
     fn a_boot_is_named_by_what_its_system_said_less_its_line_end() {
         assert_eq!(
