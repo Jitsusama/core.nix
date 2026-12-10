@@ -19,6 +19,35 @@ counts=$(realpath "${3:?Name the counts: ${usage}}")
 # shellcheck source=scripts/gate-test-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 
+# The dev shell's cargo, which a landing made again asks whether its
+# tip type-checks, stood in for through every case: where this runs
+# there may be no nix, and a tree made here is no crate. It writes
+# one line in ${work}/checked of how it was asked, where, with what
+# build kept, whether it was given anything to read and over which
+# files, and passes; where ${work}/checks stands it ends as that
+# file's first line says, saying the rest.
+mkdir "${work}/checker"
+printf '#!%s\n' "${BASH}" > "${work}/checker/nix"
+cat >> "${work}/checker/nix" << CHECKER
+held=\$(printf '%s ' *)
+given=something
+[[ ! /dev/stdin -ef /dev/null ]] || given=nothing
+echo "\$* in \${PWD} kept \${CARGO_TARGET_DIR:-nowhere} given \${given} over \${held}" \\
+  >> "${work}/checked"
+[[ -e "${work}/checks" ]] || exit 0
+read -r ends < "${work}/checks"
+sed 1d "${work}/checks" >&2
+exit "\${ends}"
+CHECKER
+chmod +x "${work}/checker/nix"
+PATH="${work}/checker:${PATH}"
+# How often cargo has been asked.
+checked() {
+  local lines=0
+  [[ ! -e ${work}/checked ]] || lines=$(wc -l < "${work}/checked")
+  echo "${lines}"
+}
+
 git init -q --bare -b main "${work}/origin.git"
 git clone -q "${work}/origin.git" "${work}/tree" 2> /dev/null
 cd "${work}/tree"
@@ -550,12 +579,44 @@ points "refs/heads/train/${remade:0:12}" "${remade}" \
   "the tip made again is pushed for a builder to fetch"
 points "refs/heads/train/${late:0:12}" "" \
   "a train that can't land as it is any more is swept away"
+# Neither a train landed as it was made nor one its pass didn't carry
+# for has asked cargo anything: each check passed at that tip itself,
+# or nothing was about to land.
+asked=$(checked)
+if [[ ${asked} != 0 ]]; then
+  echo "FAIL only a tip made again that is about to land is type-checked," \
+    "and none has been yet: cargo was asked ${asked} times" >&2
+  failed=1
+fi
 # A fresh one does: main moves to the same heads laid again in their
 # order, and every check is named to build there.
 pass "${late}"
 rode goes "main is now ${remade:0:12}" \
   "a train main moved past lands, made again, on the pass kept at it" land "${late}"
 points refs/heads/main "${remade}" "main moves to the tip made again"
+# Its pass was kept before main gained what the tip made again holds,
+# so cargo was asked first, once, whether that tip type-checks: every
+# target, by the lock, in the dev shell the tip's own tree names, that
+# tree laid as a folder in the checkout's git folder with the build
+# kept beside it from one landing to the next.
+laid="$(git rev-parse --path-format=absolute --git-common-dir)/merge-train-check"
+asks="develop path:${laid}/tree -c cargo check --locked --all-targets"
+asks+=" in ${laid}/tree kept ${laid}/target given nothing over "
+asked=$(checked)
+was_asked=""
+[[ ! -e ${work}/checked ]] || was_asked=$(< "${work}/checked")
+if [[ ${asked} != 1 || ${was_asked} != "${asks}"* ]]; then
+  echo "FAIL a tip made again is type-checked once before it lands, as" \
+    "\"${asks}\": cargo was asked ${asked} times, as: ${was_asked}" >&2
+  failed=1
+fi
+for held in east far said scripts; do
+  if [[ " ${was_asked#"${asks}"}" != *" ${held} "* ]]; then
+    echo "FAIL what is type-checked is the tip made again, its heads and" \
+      "what main gained, ${held} among them: ${was_asked}" >&2
+    failed=1
+  fi
+done
 # The tip made again was pushed when the old pass didn't carry, and is
 # found here: what was built there isn't what this landing rests on.
 if [[ ${said} == *"so the checks built there count"* ]]; then
@@ -572,7 +633,7 @@ fi
 for words in "main moved under ${late:0:12}, so its heads are laid again" \
   "is ${late:0:12} made again there: the same 2 heads" \
   "once it's main, build checks.x86_64-linux.agents-cargo-goes-through-nix-offload" \
-  "It is ${late:0:12} made again, on the pass kept there: no check was built at ${remade:0:12} itself"; do
+  "It is ${late:0:12} made again, on the pass kept there: no check was built at ${remade:0:12} itself but cargo's, which type-checked its every target for this machine, so build every check there"; do
   if [[ ${said} != *"${words}"* ]]; then
     echo "FAIL a train landed as made again says \"${words}\": ${said}" >&2
     failed=1
@@ -584,6 +645,72 @@ points "refs/heads/train/${remade:0:12}" "" "the landed tip's branch goes"
 rode goes "main already holds each head ${late:0:12} laid" \
   "a train landed made again, landed again, says main holds its heads" land "${late}"
 points refs/heads/main "${remade}" "and main stays at the tip made again"
+# A tip made again that doesn't type-check doesn't land, whatever its
+# pass: what main gained and what its heads bring each built alone,
+# and no longer build as one. Until the change after 10 December 2026
+# it landed, and the checks built at main were the first to say so.
+odd=$(adds "${remade}" odd)
+rode goes "riding ${odd:0:12}" "a train is made that main will move under" make "${odd}"
+unsound=$(made)
+pass "${unsound}"
+west=$(moves "${remade}")
+printf '%s\n' 101 "    Checking mycelium v0.1.0 (${laid}/tree)" \
+  "warning: unused variable: error" "error[E0425]: cannot find function gone in this scope" \
+  "  --> src/link/mod.rs:3:5" "   |" "  --> src/link/mod.rs:9:1" \
+  "error: could not compile mycelium (lib) due to 1 previous error" > "${work}/checks"
+rode refuses "doesn't type-check, so nothing landed. Cargo's first word of it: error[E0425]: cannot find function gone in this scope, at src/link/mod.rs:3:5. What main gained" \
+  "a tip made again that doesn't type-check doesn't land" land "${unsound}"
+points refs/heads/main "${west}" "and main stays where it was"
+if [[ ${said} == *"build the checks at"* ]]; then
+  echo "FAIL and no tip is named to build at, since the head is its" \
+    "writer's to mend: ${said}" >&2
+  failed=1
+fi
+# Where cargo can't be asked nothing lands either, since nothing has
+# said the tip made again builds: it is named to build the checks at.
+printf '%s\n' 1 "error: unable to download the dev shell" \
+  "error: no route to cache.example.org" > "${work}/checks"
+rode refuses "couldn't be type-checked here, so nothing landed: \`nix develop path:${laid}/tree -c cargo check --locked --all-targets\` ended 1 with no word from cargo that it doesn't compile, saying last: error: no route to cache.example.org" \
+  "a tip made again that cargo can't be asked of doesn't land" land "${unsound}"
+points refs/heads/main "${west}" "and main stays where it was"
+named=$(sed -n 's/.*build the checks at \([0-9a-f]\{12\}\), pushed as train\/\1, then land that.*/\1/p' \
+  <<< "${said}")
+if ! sound=$(git rev-parse --verify -q "${named:-none}^{commit}"); then
+  echo "FAIL a tip made again that couldn't be type-checked is named to" \
+    "build the checks at: ${said}" >&2
+  exit 1
+fi
+points "refs/heads/train/${sound:0:12}" "${sound}" \
+  "and is pushed for a builder to fetch"
+# Asked again and passing, it lands, the train's script read from
+# what the shell is given, as its header says to run it: cargo is
+# given nothing to read all the same, and what it checks is the tip's
+# tree alone, with no file a tip laid there before it left behind.
+rm "${work}/checks"
+: > "${laid}/tree/stray"
+landing=0
+said=$(bash -s -- land "${unsound}" < "${train}" 2>&1) || landing=$?
+if ((landing != 0)) || [[ ${said} != *"main is now ${sound:0:12}"* ]]; then
+  echo "FAIL a tip made again that type-checks lands, read from what the" \
+    "shell is given: it ended ${landing}, saying: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${sound}" "main moves to the tip made again"
+was_asked=$(sed -n '$p' "${work}/checked")
+if [[ ${was_asked} != "${asks}"* ||
+  " ${was_asked#"${asks}"}" != *" odd "* || " ${was_asked#"${asks}"}" == *" stray "* ]]; then
+  echo "FAIL a landing read from what the shell is given asks cargo, given" \
+    "nothing to read, of the tip's own tree alone, odd in it and no stray" \
+    "file of a tip laid before: ${was_asked}" >&2
+  failed=1
+fi
+asked=$(checked)
+if [[ ${asked} != 4 ]]; then
+  echo "FAIL cargo is asked once a landing made again, three more since" \
+    "the first: it was asked ${asked} times" >&2
+  failed=1
+fi
+remade=${sound}
 # A head that clashes with what main gained can't be laid again: it is
 # its writer's to rebase, and nothing lands.
 git checkout -q -b sayer "${remade}"
@@ -1927,5 +2054,45 @@ pass "${unnamed}"
 rode refuses "the gate ended well without its yes of ${unnamed:0:12}" \
   "a tip the gate said yes of another commit over doesn't land" land "${unnamed}"
 points refs/heads/main "${misnamed}" "and nothing lands"
+
+# A checkout set to ask the remote what the two hold in common before
+# it pushes, as a seat's is on a room it reached by a carry, pushes
+# its train, lands it and deletes its branch with nothing asked: a
+# remote that doesn't speak that asking answers it 404. Git's own
+# record of what it ran says whether it asked. Main carries the gate
+# again first, the one above having said yes of another commit.
+git checkout -q -b regated "${misnamed}"
+cp "${gate}" scripts/merge-gate.sh
+git add scripts/merge-gate.sh
+git commit -q -m "the gate again"
+regated=$(git rev-parse HEAD)
+git push -q origin HEAD:main
+asker=$(adds "${regated}" asker)
+git config push.negotiate true
+GIT_TRACE="${work}/ran" rode goes "riding ${asker:0:12}" \
+  "a checkout set to ask before a push makes its train" make "${asker}"
+asking=$(made)
+pass "${asking}"
+GIT_TRACE="${work}/ran" rode goes "main is now ${asking:0:12}" \
+  "a checkout set to ask before a push lands its train" land "${asking}"
+git config --unset push.negotiate
+points refs/heads/main "${asking}" "main moves to its tip"
+points "refs/heads/train/${asking:0:12}" "" "and its branch goes"
+# The record holds the train's own pushes, or it would say nothing of
+# them: its tip's, main's, and the delete of its branch.
+for pushed_as in "refs/heads/train/${asking:0:12}\$" "${asking}:refs/heads/main\$" \
+  "--delete refs/heads/train/${asking:0:12}\$"; do
+  if ! grep -q "built-in: git push .*${pushed_as}" "${work}/ran"; then
+    echo "FAIL git's own record of making and landing a train holds its" \
+      "push of ${pushed_as}" >&2
+    failed=1
+  fi
+done
+askings=$(grep -c 'negotiate-only' "${work}/ran" || true)
+if ((askings != 0)); then
+  echo "FAIL a train's pushes ask the remote nothing first, whatever the" \
+    "checkout is set to: ${askings} askings" >&2
+  failed=1
+fi
 
 finish
