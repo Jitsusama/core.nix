@@ -11729,12 +11729,31 @@ on any linked machine that said the id of a quiet session had that
 session's window hung up and joined to the seat's own hold (10
 December 2026). Nor does a carry of the id alone: the carries lead
 a session from `MACHINE` by what each says it is from and to and
-by when it was ordered, never by how the node says each stands,
-which it judges from the listing itself. The newest of the
-session's from `MACHINE` begins them, each later one that is from
-where the last led takes it on, and they lead to where the last of
-those is to: nowhere where that is `MACHINE` again, or where none
-is from `MACHINE`. One the session `refused` is left out. So a
+by when it was ordered, read as a time, never by how the node says
+each stands, which it judges from the listing itself. The newest
+of the session's from `MACHINE` begins them. Of the later ones
+from where the last led, the oldest that itself led on takes the
+session on: one that is to `MACHINE`, or that a later carry is
+from where it is to. Where none of them led on the newest does,
+since a carry ordered there whose step failed reads as carrying,
+and the one ordered again after it took the session. And so
+again, and they lead to where the last of those is to: nowhere
+where that is `MACHINE` again, where none is from `MACHINE`, or
+where the one that begins them says no machine it is to. One the
+session `refused` is left out, and a later one that says no
+machine it is from or to is passed over. So a carry ordered later
+from a machine that a later carry shows the session went on or
+back from moves no window unless the carries lead the session back
+there before it, as one a seat left there that says its id
+orders. The last machine the carries say it left is not so
+held: with no later carry from where it went, a carry ordered
+later from that machine is the newest there and leads. A seat
+left on it that says the id and orders a carry so has the window
+follow that carry where the node lists the session at its end,
+or, ordering one back to `MACHINE`, has the window stay. A carry
+back to `MACHINE` whose step failed reads as one that took the
+session back, so the carries lead nowhere though one ordered
+again after it took the session on. So a
 carry between other machines that those don't lead to moves no
 window, as one a seat elsewhere ordered of an id it said; and no
 window is moved at once to a machine the carries only led its
