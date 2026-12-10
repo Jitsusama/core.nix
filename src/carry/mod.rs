@@ -3315,6 +3315,9 @@ mod tests {
         unshareable: Option<String>,
         /// Why `to` wouldn't take the sessions' starts, where it wouldn't.
         untaken: Option<Untaken>,
+        /// Why it wouldn't from the second time it is asked, where it
+        /// would the first: what stops the starts came between.
+        untaken_again: Option<Untaken>,
         /// Each start asked whether it would be taken.
         asked_takes: Vec<Taking>,
         /// Why an earlier carry's cells can't be taken away, where not.
@@ -3700,7 +3703,10 @@ mod tests {
         }
         fn takes(&mut self, taking: &Taking) -> Result<(), Untaken> {
             self.asked_takes.push(taking.clone());
-            self.untaken.clone().map_or(Ok(()), Err)
+            let again = (self.asked_takes.len() > 1)
+                .then(|| self.untaken_again.clone())
+                .flatten();
+            again.or_else(|| self.untaken.clone()).map_or(Ok(()), Err)
         }
         fn wait(&mut self) -> bool {
             if self.stopped() {
@@ -6731,6 +6737,142 @@ mod tests {
         assert!(
             realm.steered.is_empty() && realm.shared.is_empty() && realm.started.is_empty(),
             "no session after it is told, and nothing is shared or started: {lines:?}"
+        );
+    }
+
+    // The person's stop of agents' starts, made between two orders of
+    // one command, has the node refuse the second (10 December 2026).
+    // The first was told by then and ends whatever follows. Until then
+    // the command ended at the refusal, naming the one not told alone,
+    // so the one told ended with its work in the handover, started
+    // nowhere, and nothing said so. Where tern would still start the
+    // one told, it is carried on; the carry fails past its start,
+    // since a failure before one reads as nothing started there.
+    #[test]
+    fn a_carry_refused_a_later_session_carries_on_those_it_told() {
+        let mut realm = Realm {
+            by: Some("WCJQSG".to_owned()),
+            untold: Some(("NAPS02".to_owned(), STOPPED.to_owned())),
+            ..realm()
+        };
+        let (done, lines) = ordered(&mut realm);
+        assert_eq!(
+            arrivals(&realm.started),
+            ["s-busy01"],
+            "the one told before it is started on tern, not left ended with its \
+             work in the handover; the quest's own trees stay with the one that \
+             stays: {lines:?}"
+        );
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Answer }),
+            "it fails, since not every session found was told, and at no step \
+             that reads as nothing started on tern: {lines:?}"
+        );
+        let said = last_said(&lines);
+        assert!(
+            said.contains(&format!("NAPS02 wasn't told: {STOPPED}")) && said.contains("BUSY01"),
+            "and its last line says which wasn't told, why, and which went on \
+             without it: {said}"
+        );
+    }
+
+    #[test]
+    fn a_carry_refused_a_later_session_names_the_one_its_node_carries_on() {
+        let mut realm = Realm {
+            by: Some("WCJQSG".to_owned()),
+            carrying_on: ["BUSY01".to_owned()].into(),
+            untold: Some(("NAPS02".to_owned(), STOPPED.to_owned())),
+            ..realm()
+        };
+        let (done, lines) = ordered(&mut realm);
+        let said = last_said(&lines);
+        assert!(
+            said.contains(&format!("NAPS02 wasn't told: {STOPPED}"))
+                && said.contains("BUSY01")
+                && said.contains("this machine's node"),
+            "its last line says which wasn't told, why, and who carries the one \
+             told on: {said}"
+        );
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Answer }),
+            "it fails at no step that reads as nothing started on tern, since \
+             the node may start the one told there: {lines:?}"
+        );
+        assert!(
+            realm.started.is_empty() && realm.shared.is_empty(),
+            "the one told is the node's to carry on, so nothing of it is shared \
+             or started from the command, never twice: {lines:?}"
+        );
+    }
+
+    // The stop that refused the later session's order refuses the
+    // start of the one told too, so tern is asked again before any of
+    // its work is moved: where it would start none, nothing is shared
+    // or started, the carry fails at the push, which reads as nothing
+    // started there, and its last line says where the one told is left.
+    #[test]
+    fn a_carry_refused_a_later_session_moves_none_told_where_none_would_start() {
+        let mut realm = Realm {
+            by: Some("WCJQSG".to_owned()),
+            untold: Some(("NAPS02".to_owned(), STOPPED.to_owned())),
+            untaken_again: Some(Untaken::Refused(STOPPED.to_owned())),
+            ..realm()
+        };
+        let (done, lines) = ordered(&mut realm);
+        let said = last_said(&lines);
+        assert!(
+            said.contains(&format!("NAPS02 wasn't told: {STOPPED}"))
+                && said.contains("BUSY01")
+                && said.contains("handover")
+                && said.contains("started nowhere"),
+            "its last line says which wasn't told, why, and that the one told \
+             ends with its work in the handover, started nowhere: {said}"
+        );
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Push }),
+            "it fails at the push: {lines:?}"
+        );
+        assert!(
+            realm.shared.is_empty() && realm.started.is_empty(),
+            "nothing is shared or started: {lines:?}"
+        );
+        let [_, again] = realm.asked_takes.as_slice() else {
+            panic!("asked twice: {:?}", realm.asked_takes);
+        };
+        assert_eq!(
+            again.starts.len(),
+            1,
+            "the second time of the one told alone: {again:?}"
+        );
+    }
+
+    // Where the start of the one told is refused all the same, the
+    // carry fails at the start, in the start's own words, and a line
+    // before them has said which session wasn't told.
+    #[test]
+    fn a_carry_refused_a_later_session_fails_at_the_start_refused_the_one_told() {
+        let mut realm = Realm {
+            by: Some("WCJQSG".to_owned()),
+            untold: Some(("NAPS02".to_owned(), STOPPED.to_owned())),
+            refuses: Some("s-busy01".to_owned()),
+            ..realm()
+        };
+        let (done, lines) = ordered(&mut realm);
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Start }),
+            "it fails at the start: {lines:?}"
+        );
+        let untold = format!("NAPS02 wasn't told: {STOPPED}");
+        assert!(
+            lines
+                .iter()
+                .filter_map(|line| line["said"].as_str())
+                .any(|said| said.contains(&untold)),
+            "and a line before it says which wasn't told and why: {lines:?}"
         );
     }
 
