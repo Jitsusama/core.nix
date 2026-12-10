@@ -10753,31 +10753,43 @@ session to leave. Where the node is stopped by then, or the session
 leaves later, nothing starts it: its work rests in the handover until
 a carry a person runs starts it. How the carry ended
 is told to no session, since none ordered it: the log says it, and a
-failure is kept beside its line as any carried-on carry's is. A
+failure is kept beside its line as any carried-on carry's is, and
+one that leaves its session closed is told, as any carried-on
+carry's is, to the cell that orchestrates its quest and the cell
+that started its session, where there is one. A
 session whose carry failed before any start was asked is brought back
 here by the same node and asked to go on, where any carried-on
 carry's would be: in the agent fence at the least, whatever it ran
 in. Bringing it back is an agent's start too, so it isn't brought
-back while the person's stop of agents' starts stands, nor on a
-machine that holds no agent's start in a fence; the log alone says
-so. One whose carry failed at its start is brought back so too
+back on a machine that holds no agent's start in a fence, nor while
+the person's stop of agents' starts stands. A stop only holds it
+back: the node keeps beside the carry's line that its session is
+owed that start (`held`), and the first look once the stop is let
+go, by that node or one started since, brings the session back and
+asks it to go on, for as long as the carry is looked for, a week
+from when it was ordered. One whose carry failed at its start is
+brought back so too
 where every start the carry asked began nowhere and its harness
 knows that step (`start-unsent`, Carrying a Quest): so it is where
 `to` was stopped after the share, and where `to` filled while the
 session left and its node refuses the arrival before it begins it,
-in the words of a start it doesn't take now. A whole carry asks a
-start of the quest's own trees too: where that one begins on `to`,
-as a room holding all it may still begins it, a start began and the
-session is not brought back. Where a start's answer was lost or
-says anything else, and at any step after its start, it is brought
-back by nobody, since a start asked may have landed. Nor is one
-whose start this machine's own node refused before it placed it
-anywhere, as any refusal by its own book of starts is: the person's
-stop of agents' starts here, made once the carry was kept, and the
-limits pacing agents among them. Such a start is counted among no
-starts that began nowhere, so the carry fails at its start and the
-session stays closed, then and once the stop is let go, its failure
-told as any carry's that failed at its start is.
+in the words of a start it doesn't take now. So it is too where
+this machine's own node refused the start as it admitted it, before
+it placed it anywhere: for the person's stop of agents' starts
+here, made once the carry was kept, or where whether that stop
+stands can't be told, or by the limits pacing agents. Until 10
+December 2026 such a start was counted among no starts that began
+nowhere, so a stop made while a session left closed it for good. A
+whole carry asks a
+start of the quest's own trees too, placed as any start is until a
+start of the carry began: where this node's own count still reads a
+place on `to` and that one begins there, as a room holding all it
+may still begins it, a start began and the session is not brought
+back. Where a start's answer was lost or
+says anything else, where this node refused it otherwise, as for a
+session already coming back, and at any step after its start, it
+is brought back by nobody, since a start asked may have landed or
+another start of the session goes.
 
 Run with `--eases-sleep FOLDER` too, the node asks the harness to
 park each session it chose to sleep, rather than only saying so. The

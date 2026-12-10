@@ -2358,7 +2358,7 @@ async fn a_look_that_finds_nothing_to_do_here_says_the_session_may_rest_closed()
 
 /// What skiff's node answers the start that arrives HARBOR's session
 /// at tern, asked of it as a carry it carries on asks each start.
-async fn arrival_answered(skiff: &Shared<Memory>) -> Result<Response, String> {
+pub(super) async fn arrival_answered(skiff: &Shared<Memory>) -> Result<Response, String> {
     let one = crate::carry::Done {
         session: "s-harbour".to_owned(),
         started_before: None,

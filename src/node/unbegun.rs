@@ -521,6 +521,7 @@ impl<S: Store> Shared<S> {
             said: now.to_string(),
             why,
             asked,
+            held: false,
         };
         let before = format!(
             "{to}'s node answered that the arrival of {} began no session there, after its \
@@ -544,6 +545,8 @@ impl<S: Store> Shared<S> {
             Err(here) => here,
         };
         self.tell_stopped(&one, &here, &before);
-        self.keep_failed_told(std::slice::from_ref(&carry.id));
+        let kept = std::slice::from_ref(&carry.id);
+        self.keep_failed_told(kept);
+        self.keep_held(kept, &here);
     }
 }
