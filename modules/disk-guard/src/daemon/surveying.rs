@@ -687,6 +687,7 @@ impl Guard {
             read: walked.read,
             spared,
             rested: None,
+            short: None,
             cut_short: false,
         };
         if let Err(error) = self.journal.write(&line) {

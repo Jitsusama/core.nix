@@ -39,7 +39,9 @@
   or a portal's whose file says it shows that session's cell now, the file found by the
   address the launcher opened the portal on or by the pid of a kitty of his own, its line
   believed only as a cell, a space, a pid and its end, and only while that pid is a program
-  named portal, a portal that wrote none showing none, and never by the sessions' kitty's
-  pid, nor for a window whose pid niri doesn't say, nor, once that kitty's pid is known, for
-  a window another program named as a portal's
+  named portal by its whole name, a portal that wrote none and one whose file isn't there
+  showing none, and never by the sessions' kitty's pid, nor for a window whose pid niri
+  doesn't say, nor for a window named as a portal's that the sessions' kitty didn't draw or
+  while that kitty's pid isn't known, a file that says something and isn't believed said
+  once for each reason as it changes, and one asked with no cell read reading it itself
 ''

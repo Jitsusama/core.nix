@@ -8,6 +8,7 @@ import, what each screenshot says for the search by words, a source that
 walks the launcher somewhere by itself, one that holds a row of its own
 becoming until it's asked to let it go, the words that join a session
 another machine holds with the shell that hears how they ended, and a
-program named as the portal is, running.
+program named as the portal is, or by a longer name holding the portal's,
+running.
 Each script opens saying what it stands in for, and the checks that take them
 are in `../../checks/`, in the file of the place each serves.
