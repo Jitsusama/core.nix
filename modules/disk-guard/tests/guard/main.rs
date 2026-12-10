@@ -82,6 +82,7 @@ mod notices;
 #[cfg(target_os = "linux")]
 mod opens;
 mod pace;
+mod parked;
 mod pass;
 #[cfg(target_os = "linux")]
 mod pass_keeps;

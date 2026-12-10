@@ -230,6 +230,10 @@ pub enum Source {
     /// trees' builds spent. `rosters`, when given, is pi's hosts' rosters,
     /// one JSON file per host listing the conversations it holds: a quest
     /// one of them names is worked on even while its host is down.
+    /// `parked`, when given, is the harness's markers of the sessions it
+    /// parked, one JSON file per session naming its `session` and the
+    /// `quest` it had loaded: a session one of this boot and the last
+    /// week names goes on, and so does its quest.
     /// `shared` is the folders of mycelium's ledgers, one for each realm
     /// the machine joins, each holding a JSON file per shared quest naming
     /// the folders of its scratch it shares: none of those is offered, nor
@@ -243,6 +247,8 @@ pub enum Source {
         sessions: Option<PathBuf>,
         #[serde(default)]
         rosters: Option<PathBuf>,
+        #[serde(default)]
+        parked: Option<PathBuf>,
         #[serde(default)]
         shared: Vec<PathBuf>,
     },
@@ -409,12 +415,14 @@ impl Source {
                 trees,
                 sessions,
                 rosters,
+                parked,
                 shared,
             } => [path, quests]
                 .into_iter()
                 .chain(trees)
                 .chain(sessions)
                 .chain(rosters)
+                .chain(parked)
                 .chain(shared)
                 .map(PathBuf::as_path)
                 .collect(),

@@ -3855,6 +3855,8 @@ def test_return_on_a_look_whose_session_cant_be_gone_to_keeps_the_launcher(shell
     terminal the launcher can reach, so the foot says it wasn't opened; the Return that
     ran the act then shut the launcher a frame on, and the press showed nothing (#9446's
     round, mended over a stand-in by #9452, whose round asked for the press itself).
+    The foot names the session pressed, so no word an earlier case left passes for it,
+    and a look that opened nothing isn't answered as seen.
     """
     since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     for address, title in (("ROOMER", "Room Terminal"), ("ROOMR2", "Other Terminal")):
@@ -3869,6 +3871,7 @@ def test_return_on_a_look_whose_session_cant_be_gone_to_keeps_the_launcher(shell
             },
         }
         lay(address, f"{title} Quest", {"state": "listening", "busy": False, "wants": wants})
+    steered = steers("ROOMER")
     try:
         in_for_you(shell)
         shell.launcher_until(lambda shown: "To Read" in shown["rows"])
@@ -3876,8 +3879,16 @@ def test_return_on_a_look_whose_session_cant_be_gone_to_keeps_the_launcher(shell
         shell.step_in()
         shell.launcher_until(lambda shown: "Room Terminal" in shown["rows"])
         shell.down_to("Room Terminal")
+        pressed = (shell.showing()["selected"] or {}).get("name")
+        assert pressed == "Room Terminal", f"Return would press {pressed}"
         shell.send_key("ret")
-        stays_up_saying(shell, "not opened")
+        stays_up_saying(
+            shell,
+            "Room Terminal Quest not opened \u00b7 it runs in a terminal the launcher can't reach",
+        )
+        assert steers("ROOMER") == steered, (
+            f"a look that opened nothing was answered: {steers('ROOMER') - steered}"
+        )
     finally:
         for address in ("roomer", "roomr2"):
             (PRESENCE / f"{address}.json").unlink(missing_ok=True)

@@ -15,7 +15,11 @@
 //! are its corners: a line's end is a blank between two lines, and a
 //! line that holds nothing is a word. A line is what the screen
 //! wrapped across its rows, as it is for Vim's words (`words`), and
-//! ends at the last square that holds anything.
+//! ends at the last square that holds anything. An end of the
+//! selection on a line's break, the square past its last letter
+//! where `$` leaves the cursor while it selects, is past that
+//! letter as Vim's is on a line's end, and stays on the break where
+//! an object leaves it be.
 
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Line, Point};
@@ -89,8 +93,9 @@ impl<T> Clone for Place<'_, T> {
 }
 
 impl<'a, T> Place<'a, T> {
-    /// The place a square of the screen is: on its letter, or on the
-    /// line's last where the square is past it.
+    /// The place a square of the screen is: on its letter, past the
+    /// line's last where the square is its break, or on the line's
+    /// last where the square is further past it.
     fn on(screen: &'a Term<T>, point: Point, word: Word) -> Self {
         let mut place = Self {
             screen,
@@ -101,8 +106,28 @@ impl<'a, T> Place<'a, T> {
         };
         place.reads(point.line);
         let at = place.held.iter().position(|square| *square >= point);
-        place.at = at.unwrap_or(place.held.len().saturating_sub(1));
+        let broke = place.breaks() == Some(point);
+        let past = place.held.len() - usize::from(!broke && !place.held.is_empty());
+        place.at = at.unwrap_or(past);
         place
+    }
+
+    /// The square of its line's break, one past its last letter,
+    /// where an end of a selection may stand as Vim's Visual cursor
+    /// does after `$`: none on a line that holds nothing, or whose
+    /// letters reach the window's edge.
+    fn breaks(&self) -> Option<Point> {
+        let last = self.held.last()?;
+        let fits = last.column < self.screen.last_column();
+        fits.then(|| Point::new(last.line, last.column + 1))
+    }
+
+    /// The square an end of a selection rests on: its line's break
+    /// where it's past the line's letters, and else the one it's on.
+    fn rests(&self) -> Point {
+        let past = self.at >= self.held.len();
+        let broke = self.breaks().filter(|_| past);
+        broke.unwrap_or_else(|| self.square())
     }
 
     /// Reads the line a row is one of.
@@ -445,7 +470,7 @@ pub fn taken<T>(
 /// begins and where the cursor goes. `around` is `aw` for `iw`.
 fn word<T>(screen: &Term<T>, ends: (Point, Point), of: (bool, Word), times: u32) -> (Point, Point) {
     let (begins, cursor, _) = words(screen, ends, of, times);
-    (begins, cursor.square())
+    (begins, cursor.rests())
 }
 
 /// What a word object takes `times` over, from where a selection
@@ -476,7 +501,7 @@ fn words<T>(
         let back = cursor.stands() < begins.stands();
         ended = cursor.takes_one_more(around, back, left == 1);
         if ended == Ended::Stopped {
-            return (begins.square(), cursor, ended);
+            return (begins.rests(), cursor, ended);
         }
         left -= 1;
     }
@@ -493,7 +518,7 @@ fn words<T>(
             begins = before;
         }
     }
-    (begins.square(), cursor, ended)
+    (begins.rests(), cursor, ended)
 }
 
 #[cfg(test)]
@@ -536,6 +561,15 @@ mod tests {
         Point::new(Line(line - 1), Column(column.parse().expect("a square")))
     }
 
+    /// The object its two keys name.
+    fn named(object: &str) -> Object {
+        let of = object.chars().nth(1).and_then(Of::named);
+        Object {
+            around: object.starts_with('a'),
+            of: of.expect("an object's key"),
+        }
+    }
+
     /// An object's two ends by its name: those the selection had
     /// where there's nothing for it to take.
     fn taken(
@@ -544,11 +578,7 @@ mod tests {
         object: &str,
         times: u32,
     ) -> (Point, Point) {
-        let of = object.chars().nth(1).and_then(Of::named);
-        let object = Object {
-            around: object.starts_with('a'),
-            of: of.expect("an object's key"),
-        };
+        let object = named(object);
         let ends = (square(ends.0), square(ends.1));
         let took = super::taken(screen, ends, Span::Lines, object, times);
         took.map_or(ends, |(ends, span)| {
@@ -557,14 +587,14 @@ mod tests {
         })
     }
 
-    /// How many asks were read, and each whose answer isn't what
-    /// the object takes on a screen that holds `lines`. Where an
-    /// object runs into the end of all there is, Neovim says it
-    /// can't and leaves its cursor a square past the last letter;
-    /// here the cursor rests on that letter, with the same selected.
-    /// An ask begun past a line's last letter that took nothing is
-    /// answered from that letter, where Neovim put what it was told.
-    pub(super) fn differing(lines: &str, asks: &str) -> (usize, Vec<String>) {
+    /// How many asks were read, and each whose answer isn't, square
+    /// for square, what the object takes on a screen that holds
+    /// `lines`: a selection Neovim left as it stood is one the
+    /// object takes nothing into, and an answer by whole lines ends
+    /// in `!V`. Where the asks are `lettered`, each was begun by a
+    /// cursor Neovim keeps on a letter, so one said to begin past a
+    /// line's last began on that letter.
+    fn answered(lines: &str, asks: &str, lettered: bool) -> (usize, Vec<String>) {
         let ends: Vec<usize> = lines.split("\r\n").map(str::len).collect();
         let on_a_letter = |mut square: Point| {
             let line = usize::try_from(square.line.0).expect("a line of the screen");
@@ -578,15 +608,29 @@ mod tests {
         for ask in asks.split_whitespace() {
             let (from, to) = ask.split_once('=').expect("an ask and its answer");
             let from: Vec<&str> = from.split(';').collect();
-            let (began, stood) = to.split_once(';').expect("two ends");
+            let by_lines = to.strip_suffix("!V");
+            let span = by_lines.map_or(Span::Letters, |_| Span::Lines);
+            let (began, stood) = by_lines.unwrap_or(to).split_once(';').expect("two ends");
+            let mut ends = (square(from[0]), square(from[1]));
+            if lettered {
+                let alone = ends.0 == ends.1;
+                ends.0 = on_a_letter(ends.0);
+                ends.1 = if alone { ends.0 } else { ends.1 };
+            }
             let times = from[3].parse().expect("a count");
-            let took = taken(&screen, (from[0], from[1]), from[2], times);
-            if (on_a_letter(took.0), took.1) != (square(began), on_a_letter(square(stood))) {
+            let took = super::taken(&screen, ends, Span::Letters, named(from[2]), times);
+            let took = took.unwrap_or((ends, Span::Letters));
+            if took != ((square(began), square(stood)), span) {
                 differ.push(format!("{ask} took {took:?}"));
             }
             asked += 1;
         }
         (asked, differ)
+    }
+
+    /// The same of asks each begun on a letter.
+    pub(super) fn differing(lines: &str, asks: &str) -> (usize, Vec<String>) {
+        answered(lines, asks, true)
     }
 
     #[test]
@@ -606,6 +650,34 @@ mod tests {
         }
     }
 
+    /// The third of three screens asked with an end of the selection
+    /// on a line's break, the square past its last letter where `$`
+    /// leaves Visual's cursor: brackets and quotes, where the first
+    /// two are `LINES` and the first of `LAST`.
+    const PAIRED: &str = "a (b c)\r\n(d\r\ne) \"f g\"\r\n\r\nh \"i\" j\r\n(k)";
+
+    /// What Neovim 0.12.6 answered there, once, twice and thrice, an
+    /// empty line between two screens' asks: of words and paragraphs
+    /// on the first two and of round brackets and double quotes on
+    /// the third, with the cursor on each line's break and the
+    /// selection begun on every letter of that line and on the
+    /// first of the lines beside it, with it begun on the break and
+    /// the cursor on every letter, and with both on the break. An
+    /// answer by whole lines ends in `!V`.
+    const ASKED_BROKEN: &str = include_str!("objects.breaks.neovim.txt");
+
+    #[test]
+    fn an_object_asked_from_a_line_s_break_takes_what_neovim_s_does() {
+        let asks: Vec<&str> = ASKED_BROKEN.split("\n\n").collect();
+        let screens = [(LINES, 1368), (LAST[0], 1116), (PAIRED, 780)];
+        assert_eq!(asks.len(), screens.len(), "a screen's asks each");
+        for ((lines, read), asks) in screens.into_iter().zip(asks) {
+            let (asked, differ) = answered(lines, asks, false);
+            assert_eq!(asked, read, "the asks read");
+            assert_eq!(differ, [""; 0], "{} of them differ", differ.len());
+        }
+    }
+
     #[test]
     fn a_line_the_screen_wrapped_is_one_line_to_an_object() {
         // Twenty squares to a row: the s ends the first, and its
@@ -619,6 +691,30 @@ mod tests {
         // Twice over, it's the word and the blank after it.
         let twice = taken(&screen, ("1,3", "1,3"), "iw", 2);
         assert_eq!(twice, (square("1,0"), square("1,18")));
+    }
+
+    #[test]
+    fn a_line_s_break_is_past_its_last_row_and_only_where_a_row_has_one() {
+        // Twenty squares to a row: the line's break is the eighth
+        // square of its second row, and Neovim 0.12.6 keeps a
+        // selection begun there on it as the cursor goes back.
+        let wrapped = screen("abcdefghijklmnopqr stuvw xy");
+        let took = |ends, object: &str| taken(&wrapped, ends, object, 1);
+        assert_eq!(took(("2,7", "2,5"), "iw"), (square("2,7"), square("2,4")));
+        assert_eq!(took(("2,7", "2,4"), "iw"), (square("2,7"), square("1,19")));
+        // A row whose letters reach the window's edge has no square
+        // for one: where Neovim's cursor is left past the last
+        // letter, an object having run into the end of all there
+        // is, this one rests on the letter.
+        let full = screen("\r\n\r\n\r\n\r\n\r\nabcdefghijklmnopq rs");
+        let twice = taken(&full, ("6,18", "6,18"), "iw", 2);
+        assert_eq!(twice, (square("6,18"), square("6,19")));
+        // Coloured blanks after a line's letters are none of it: the
+        // break is the square past the last letter, where `$` is
+        // left, and a word asked from it is the next line's first.
+        let padded = screen("ab\x1b[42m   \x1b[m\r\ncd ef");
+        let word = taken(&padded, ("1,0", "1,2"), "iw", 1);
+        assert_eq!(word, (square("1,0"), square("2,1")));
     }
 
     #[test]

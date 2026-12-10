@@ -319,16 +319,12 @@ ShellRoot {
         function tellOnOpen(told, loose, about) {
             toldShut = toldShut.concat([[told, loose === true, about ?? null]]);
         }
-        // What it was told failed, as toldThat's what and why, the place it
-        // was last asked to open into, and how often it was asked to say a
-        // Go To's session is gone, its keys held back (Launcher.qml's
-        // toldGone), which Now asks rather than opening it bare.
+        // What it was told failed, as toldThat's what and why, and the place
+        // it was last asked to open into.
         property var told: []
         property string intoAsked: ""
-        property int goneTold: 0
-        property var goneMoved: []
-        // How often it was asked to open and say what's held for its next opening
-        // (Launcher.qml's toldHere), as a Go To that couldn't go asks.
+        // How often it opened to say what's held for its next opening, his
+        // first keys held back, as an act that did nothing asks of one shut.
         property int hereTold: 0
 
         function toldThat(what, why) {
@@ -337,30 +333,37 @@ ShellRoot {
         function into(name) {
             intoAsked = name;
         }
-        // Whether a talk line is up, and so whether it's in use, as
-        // Launcher.qml's inUse says of one up, opening or under a talk line,
-        // over which toldGone and toldHere say nothing. Not in use, toldGone
-        // tells a walk why, as Launcher.qml's does.
+        // Whether a talk line is up, whether an act walked from outside runs
+        // once its walk has answered, and who heard that an act did nothing,
+        // by Launcher.qml's heardNothing's rule, each time it was asked: a
+        // walk told why; a launcher up or opening asked to stay; over a talk
+        // line alone, nobody; and shut, opened to say it (counted as hereTold).
         property bool talkUp: false
+        property bool walkedLate: false
+        property var heard: []
 
-        function inUse() {
-            return open || opening || talkUp;
+        function heardNothing(why) {
+            let by = "opened";
+            if (walking) {
+                walkRefused(why);
+                by = walkedLate ? "late" : "walk";
+            } else if (open || opening) {
+                stayUp();
+                by = "stayed";
+            } else if (talkUp) {
+                by = "waits";
+            } else {
+                hereTold += 1;
+            }
+            heard = heard.concat([by]);
+            return by;
         }
-        function toldGone(moved) {
-            goneTold += 1;
-            goneMoved = goneMoved.concat([moved]);
-            if (inUse())
-                return false;
-            if (walking)
-                walkRefused(goneSaid(moved).why);
-            return true;
-        }
-        function toldHere() {
-            hereTold += 1;
-            return !inUse();
-        }
+        // Whether its words for a session gone say no why, as words edited
+        // so might.
+        property bool whyless: false
+
         function goneSaid(moved) {
-            return { gone: `gone:${moved}`, why: `why:${moved}` };
+            return { gone: `gone:${moved}`, why: whyless ? "" : `why:${moved}` };
         }
         // How often an act run at once asked it to stay (Launcher.qml's stayUp).
         property int stayAsked: 0
@@ -3334,29 +3337,40 @@ ShellRoot {
         // an Open run once it had gone. Left for his next opening alone, the press
         // showed nothing and said nothing (#9430's round).
         const unwritten = now.waitingSaid("copyUnwritten", {});
-        const stood = [theLauncher.toldShut, theLauncher.hereTold, theLauncher.walkTold];
+        const stood = [theLauncher.toldShut, theLauncher.hereTold, theLauncher.walkTold,
+            theLauncher.open];
         theLauncher.toldShut = [];
         theLauncher.hereTold = 0;
         theLauncher.stayAsked = 0;
         theLauncher.walkTold = [];
+        theLauncher.heard = [];
+        theLauncher.open = true;
         now.copyUnwritten({ id: "u" });
         const pressedSaid = JSON.stringify([theLauncher.toldShut, theLauncher.stayAsked,
-            theLauncher.hereTold, theLauncher.walkTold]);
-        expect("a copy that couldn't be written keeps the launcher, or opens it, to say so",
-            pressedSaid === JSON.stringify([[[[[unwritten, ""]], true, "u"]], 1, 1, []]),
-            pressedSaid);
+            theLauncher.hereTold, theLauncher.walkTold, theLauncher.heard]);
+        expect("a copy that couldn't be written keeps a launcher still up to say so",
+            pressedSaid === JSON.stringify([[[[[unwritten, ""]], true, "u"]], 1, 0, [],
+                ["stayed"]]), pressedSaid);
+        theLauncher.open = false;
+        now.copyUnwritten({ id: "u" });
+        const lateSaid = JSON.stringify([theLauncher.stayAsked, theLauncher.hereTold,
+            theLauncher.heard]);
+        expect("and opens one that had shut", lateSaid === JSON.stringify([1, 1,
+            ["stayed", "opened"]]), lateSaid);
         // Asked from outside, the walk is told why and nothing stays or opens, as no
         // press of his asked: told nothing, it answered done for a look unopened.
         theLauncher.walking = true;
         now.copyUnwritten({ id: "u" });
         theLauncher.walking = false;
         const walkedSaid = JSON.stringify([theLauncher.stayAsked, theLauncher.hereTold,
-            theLauncher.walkTold]);
+            theLauncher.walkTold, theLauncher.heard.slice(2)]);
         expect("asked by a walk, the walk is told why and no launcher stays or opens",
-            walkedSaid === JSON.stringify([1, 1, [unwritten]]), walkedSaid);
+            walkedSaid === JSON.stringify([1, 1, [unwritten], ["walk"]]), walkedSaid);
         theLauncher.toldShut = stood[0];
         theLauncher.hereTold = stood[1];
         theLauncher.walkTold = stood[2];
+        theLauncher.open = stood[3];
+        theLauncher.heard = [];
         // The sessions are said anew at each step and each focus move, the
         // same ones wanting Joel; only who wants him is what a look reads.
         Sessions.wanting = [];
@@ -4813,162 +4827,144 @@ ShellRoot {
             Sessions.wentTo === null, JSON.stringify(Sessions.wentTo?.address ?? null));
         Sessions.wentTo = null;
         // Go on a terminal look whose session is gone opens nothing, settles
-        // nothing and says so through the launcher's own toldGone, which
-        // holds Joel's keys back, never by opening it bare. Run late, as a
-        // look's Open is that no want raised, the launcher has shut by then.
+        // nothing and says so in the launcher's words for a session gone
+        // (goneSaid, told as toldThat tells). Who hears it is the launcher's
+        // one rule (heardNothing): each state it may stand in is run below,
+        // a look's Open run late finding it shut and a want's finding it up.
         const wasUp = theLauncher.open;
-        theLauncher.open = false;
         const textsGone = now.lookTexts;
         const goneLook = { id: "g", file: "g.json", kind: "terminal", title: "Read G",
             target: "", state: "waiting", session: "s-gone", address: "GONEGG",
             quest: "QEST-G", cell: "GONEGG" };
         now.lookTexts = Object.assign({}, textsGone, { "g.json": JSON.stringify(goneLook) });
         const textGone = now.lookTexts["g.json"];
-        theLauncher.told = [];
-        theLauncher.intoAsked = "";
-        theLauncher.goneTold = 0;
-        theLauncher.goneMoved = [];
-        const openedGone = now.openLook(goneLook);
-        expect("Go on a gone session opens nothing",
-            openedGone === false && Sessions.wentTo === null,
-            JSON.stringify([openedGone, Sessions.wentTo?.address ?? null]));
+        const stoodBefore = [theLauncher.told, theLauncher.walkTold, theLauncher.stayAsked];
+        // What opening `look` did over a launcher standing as `stands` names: whether it
+        // opened, what the foot was told, what a walk was, how often the launcher was
+        // asked to stay and to open, and who its one rule says heard.
+        const openedOver = (look, stands) => {
+            theLauncher.open = stands.includes("open");
+            theLauncher.opening = stands.includes("opening");
+            theLauncher.talkUp = stands.includes("talk");
+            theLauncher.walking = stands.includes("walked");
+            theLauncher.walkedLate = stands.includes("late");
+            theLauncher.told = [];
+            theLauncher.walkTold = [];
+            theLauncher.stayAsked = 0;
+            theLauncher.hereTold = 0;
+            theLauncher.heard = [];
+            const opened = now.openLook(look);
+            const did = JSON.stringify([opened, theLauncher.told, theLauncher.walkTold,
+                theLauncher.stayAsked, theLauncher.hereTold, theLauncher.heard]);
+            for (const flag of ["open", "opening", "talkUp", "walking", "walkedLate"])
+                theLauncher[flag] = false;
+            return did;
+        };
+        const ended = [{ what: "gone:false", why: "why:false" }];
+        const did = (...rest) => JSON.stringify([false].concat(rest));
+        Sessions.wentTo = null;
+        const goneShut = openedOver(goneLook, []);
+        expect("Go on a gone session opens nothing, and the launcher, shut, opens to say so",
+            goneShut === did(ended, [], 0, 1, ["opened"]) && Sessions.wentTo === null,
+            JSON.stringify([goneShut, Sessions.wentTo?.address ?? null]));
         expect("and leaves its look waiting as it was",
             now.lookTexts["g.json"] === textGone && now.looksSettling["g.json"] === undefined,
             JSON.stringify([now.lookTexts["g.json"], now.looksSettling["g.json"] ?? null]));
-        expect("and says so through the launcher's toldGone, as ended, never opening it bare",
-            theLauncher.goneTold === 1 && theLauncher.told.length === 0
-                && theLauncher.intoAsked === ""
-                && JSON.stringify(theLauncher.goneMoved) === "[false]",
-            JSON.stringify([theLauncher.goneTold, theLauncher.told, theLauncher.intoAsked,
-                theLauncher.goneMoved]));
-        // Go on one whose session is held but can't be gone to, as one on another machine no
-        // holder keeps, opens the launcher to say why (KP0L6A, 2026-11-24 [00902e94]), and
-        // leaves it waiting, since nothing opened.
+        // A want look's Open runs with the launcher still up: its foot is told and the
+        // launcher asked to stay, where the Return shut it on a press that showed
+        // nothing and said nothing (Y2YBTS's finding, #9446's round). One still
+        // drawing its first frame has his keys already, so it stays the same.
+        const goneUp = openedOver(goneLook, ["open"]);
+        expect("Go on a gone session over a launcher still up tells its foot and keeps it",
+            goneUp === did(ended, [], 1, 0, ["stayed"]), goneUp);
+        const goneOpening = openedOver(goneLook, ["opening"]);
+        expect("and over one still opening the same",
+            goneOpening === did(ended, [], 1, 0, ["stayed"]), goneOpening);
+        // Over his talk line alone nothing opens over what he types and nothing
+        // stays: the word waits for his next opening.
+        const goneTalk = openedOver(goneLook, ["talk"]);
+        expect("over a talk line alone nothing opens or stays, the word kept for his opening",
+            goneTalk === did(ended, [], 0, 0, ["waits"]), goneTalk);
+        // A walk from outside is told why, once, whatever is up, and nothing stays or
+        // opens: told only where the launcher was open, a walk over his talk line
+        // was answered done for a look that opened nothing (#9452's round).
+        for (const stands of [[], ["open"], ["opening"], ["talk"]]) {
+            const walked = openedOver(goneLook, stands.concat(["walked"]));
+            expect(`a walk over a gone look is told why, once, the launcher ${stands[0] ?? "shut"}`,
+                walked === did(ended, ["why:false"], 0, 0, ["walk"]), walked);
+        }
+        // One run once its walk had answered tells the journal alone, and says so.
+        const goneLate = openedOver(goneLook, ["walked", "late"]);
+        expect("a walked act run late says its walk had answered already",
+            goneLate === did(ended, ["why:false"], 0, 0, ["late"]), goneLate);
+        // Words that say no why still refuse a walk, by the word itself: an empty
+        // why reads as done.
+        theLauncher.whyless = true;
+        const goneWhyless = openedOver(goneLook, ["walked"]);
+        theLauncher.whyless = false;
+        expect("a walk is told the word itself where the words say no why",
+            goneWhyless === did([{ what: "gone:false", why: "" }], ["gone:false"], 0, 0,
+                ["walk"]), goneWhyless);
+        // Go on one whose session is held but can't be gone to, as one on another machine
+        // no holder keeps, leaves it waiting, since nothing opened. Its why is said by
+        // Agents' refusedGoing, which the Sessions here stands in for and tells nobody;
+        // the launcher opens to say it (KP0L6A, 2026-11-24 [00902e94]), or stays where
+        // it's up, and over his talk line does neither.
         const farLook = { id: "x", file: "x.json", kind: "terminal", title: "Read X",
             target: "", state: "waiting", cell: "ACTED" };
         now.lookTexts = Object.assign({}, now.lookTexts, { "x.json": JSON.stringify(farLook) });
         const textFar = now.lookTexts["x.json"];
         Sessions.wentTo = null;
         Sessions.goes = false;
-        theLauncher.hereTold = 0;
-        const openedFar = now.openLook(farLook);
-        Sessions.goes = true;
-        expect("Go on a session it can't go to says it opened nothing",
-            openedFar === false && Sessions.wentTo?.address === "ACTED",
-            JSON.stringify([openedFar, Sessions.wentTo?.address ?? null]));
+        const farShut = openedOver(farLook, []);
+        expect("Go on a session it can't go to opens nothing, and the launcher to say why",
+            farShut === did([], [], 0, 1, ["opened"]) && Sessions.wentTo?.address === "ACTED",
+            JSON.stringify([farShut, Sessions.wentTo?.address ?? null]));
         expect("and leaves its look waiting as it was",
             now.lookTexts["x.json"] === textFar && now.looksSettling["x.json"] === undefined,
             JSON.stringify([now.lookTexts["x.json"], now.looksSettling["x.json"] ?? null]));
-        expect("and opens the launcher to say why", theLauncher.hereTold === 1,
-            String(theLauncher.hereTold));
+        const farUp = openedOver(farLook, ["open"]);
+        expect("Go on a session it can't go to keeps a launcher still up",
+            farUp === did([], [], 1, 0, ["stayed"]), farUp);
+        const farTalk = openedOver(farLook, ["talk"]);
+        expect("and over a talk line alone opens and keeps nothing",
+            farTalk === did([], [], 0, 0, ["waits"]), farTalk);
         // Asked from outside, as a program's walk runs it, it's no press of his: the
-        // launcher stays shut, never opened over what he types in.
-        theLauncher.hereTold = 0;
-        theLauncher.walking = true;
-        Sessions.goes = false;
-        const walkedFar = now.openLook(farLook);
+        // launcher neither opens over what he types in nor stays, whatever is up.
+        for (const stands of [[], ["open"], ["talk"]]) {
+            const walked = openedOver(farLook, stands.concat(["walked"]));
+            expect(`a walk over one it can't go to opens and keeps nothing, the launcher ${
+                stands[0] ?? "shut"}`, walked === did([], [], 0, 0, []), walked);
+        }
         Sessions.goes = true;
-        theLauncher.walking = false;
-        expect("asked by a walk from outside, it opens nothing and no launcher",
-            walkedFar === false && theLauncher.hereTold === 0,
-            JSON.stringify([walkedFar, theLauncher.hereTold]));
-        // A want look's Open runs with the launcher still up, over which toldGone and
-        // toldHere say nothing: its foot is told the session is gone and the launcher
-        // asked to stay, where the Return shut it on a press that showed nothing and
-        // said nothing (Y2YBTS's finding, #9446's round).
-        const upBefore = [theLauncher.told, theLauncher.walkTold, theLauncher.stayAsked];
-        theLauncher.open = true;
-        theLauncher.told = [];
-        theLauncher.stayAsked = 0;
-        theLauncher.walkTold = [];
-        const goneUp = now.openLook(goneLook);
-        const upSaid = JSON.stringify([goneUp, theLauncher.told, theLauncher.stayAsked,
-            theLauncher.walkTold]);
-        expect("Go on a gone session over a launcher still up tells its foot and keeps it",
-            upSaid === JSON.stringify([false, [{ what: "gone:false", why: "why:false" }], 1, []]),
-            upSaid);
-        theLauncher.walking = true;
-        now.openLook(goneLook);
-        theLauncher.walking = false;
-        const upWalked = JSON.stringify([theLauncher.told.length, theLauncher.stayAsked,
-            theLauncher.walkTold]);
-        expect("asked by a walk, the walk is told why, and nothing said on his foot or kept",
-            upWalked === JSON.stringify([1, 1, ["why:false"]]), upWalked);
-        // One it can't go to says why on the foot, in the launcher itself (Agents'
-        // refusedGoing, which the Sessions here stands in for and tells nobody), so
-        // the launcher still up is kept for it; a walk's keeps nothing.
-        theLauncher.stayAsked = 0;
-        Sessions.goes = false;
-        const farUp = now.openLook(farLook);
-        const farKept = theLauncher.stayAsked;
-        theLauncher.walking = true;
-        now.openLook(farLook);
-        theLauncher.walking = false;
-        Sessions.goes = true;
-        expect("Go on a session it can't go to keeps a launcher still up, though no walk's",
-            farUp === false && farKept === 1 && theLauncher.stayAsked === 1,
-            JSON.stringify([farUp, farKept, theLauncher.stayAsked]));
-        // And over a talk line, the launcher not up, nothing is said or kept.
-        theLauncher.open = false;
-        theLauncher.talkUp = true;
-        theLauncher.told = [];
-        theLauncher.stayAsked = 0;
-        theLauncher.walkTold = [];
-        now.openLook(goneLook);
-        Sessions.goes = false;
-        now.openLook(farLook);
-        Sessions.goes = true;
-        expect("over a talk line alone nothing is said on the foot and nothing kept",
-            theLauncher.told.length === 0 && theLauncher.stayAsked === 0
-                && theLauncher.walkTold.length === 0,
-            JSON.stringify([theLauncher.told, theLauncher.stayAsked, theLauncher.walkTold]));
-        // A walk there is still told why its look opened nothing, as it is over a
-        // launcher drawing its first frame: told only where the launcher was open,
-        // it was answered done.
-        theLauncher.walking = true;
-        now.openLook(goneLook);
-        theLauncher.talkUp = false;
-        theLauncher.opening = true;
-        now.openLook(goneLook);
-        theLauncher.opening = false;
-        theLauncher.walking = false;
-        const overWalked = JSON.stringify([theLauncher.walkTold, theLauncher.told,
-            theLauncher.stayAsked]);
-        expect("a walk over a talk line alone, or a launcher still opening, is told why",
-            overWalked === JSON.stringify([["why:false", "why:false"], [], 0]), overWalked);
-        theLauncher.told = upBefore[0];
-        theLauncher.walkTold = upBefore[1];
-        theLauncher.stayAsked = upBefore[2];
-        theLauncher.hereTold = 0;
         Sessions.wentTo = null;
         now.lookTexts = textsGone;
-        theLauncher.goneTold = 0;
-        theLauncher.goneMoved = [];
+        theLauncher.told = [];
         now.lookServed({ held: { id: "q", kind: "terminal", title: "Read Q", target: "",
             state: "quiet", session: "s-gone", address: "GONEQQ", quest: "QEST-Q",
             cell: "GONEQQ" } }, "row:looks-history:q").run();
         expect("a served quiet terminal look whose session is gone opens nothing and says so",
-            Sessions.wentTo === null && theLauncher.goneTold === 1
-                && JSON.stringify(theLauncher.goneMoved) === "[false]",
-            JSON.stringify([Sessions.wentTo?.address ?? null, theLauncher.goneTold,
-                theLauncher.goneMoved]));
+            Sessions.wentTo === null && JSON.stringify(theLauncher.told) === JSON.stringify(ended),
+            JSON.stringify([Sessions.wentTo?.address ?? null, theLauncher.told]));
         // One whose session is still held, on another quest now, says it has
         // moved on, not that it has ended.
         const runningBefore = Sessions.running;
         Sessions.running = [{ address: "GONEQQ", title: "Elsewhere",
             presence: { session: "s-gone", quest: "QEST-OTHER" } }];
-        theLauncher.goneMoved = [];
+        theLauncher.told = [];
         now.lookServed({ held: { id: "q", kind: "terminal", title: "Read Q", target: "",
             state: "quiet", session: "s-gone", address: "GONEQQ", quest: "QEST-Q",
             cell: "GONEQQ" } }, "row:looks-history:q").run();
         expect("one whose session works on another quest now says it moved on, not gone",
-            Sessions.wentTo === null && JSON.stringify(theLauncher.goneMoved) === "[true]",
-            JSON.stringify([Sessions.wentTo?.address ?? null, theLauncher.goneMoved]));
+            Sessions.wentTo === null && JSON.stringify(theLauncher.told)
+                === JSON.stringify([{ what: "gone:true", why: "why:true" }]),
+            JSON.stringify([Sessions.wentTo?.address ?? null, theLauncher.told]));
         Sessions.running = runningBefore;
-        theLauncher.goneMoved = [];
-        theLauncher.goneTold = 0;
-        theLauncher.told = [];
-        theLauncher.intoAsked = "";
+        theLauncher.told = stoodBefore[0];
+        theLauncher.walkTold = stoodBefore[1];
+        theLauncher.stayAsked = stoodBefore[2];
+        theLauncher.hereTold = 0;
+        theLauncher.heard = [];
         theLauncher.open = wasUp;
         Sessions.wentTo = null;
         // As the shell makes one itself, the daemon not serving it.

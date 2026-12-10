@@ -174,7 +174,8 @@ or launchd, and [`home.nix`][2] the account's.
   rests: a concluded or retired quest's scratch ten minutes after its last
   write, and the builds in every tree its README lists, at once, whatever
   the band. So do the builds in a tree the tree broker's records say no
-  running process holds and no session a pi host's roster holds was cut
+  running process holds and no session a pi host's roster holds, or a
+  marker says is parked, was cut
   for (a restarted host resumes its sessions under a new process, while
   the record goes on naming the old one), unless a quest at work lists
   it (a quest parked on the bench or for someday isn't: its builds are a
@@ -298,7 +299,26 @@ or launchd, and [`home.nix`][2] the account's.
   while their sessions lived. Its browser profiles at rest
   go as any quest's do. A session lives while its process runs as the
   one that started then, told by its start ticks on Linux and by the
-  second it noted on a Mac, or while a pi host's roster holds it.
+  second it noted on a Mac, or while a pi host's roster holds it, or
+  while it is parked: an idle session ends its process, leaving a
+  marker that names it and its quest, until a message or a key wakes
+  it. On 10 December a guard took 2,511 entries a quest
+  had left beside its `tmp/` while its session was parked and no roster
+  held it. A marker holds from the boot it was written in, as the
+  harness reads one, since what would wake its session goes with the
+  machine, and for a week from its writing, so a session parked and
+  forgotten still ages out; a Mac says of no boot, to the guard as to
+  the harness, so there the week alone ends one. What a marker holds
+  is its quest's scratch, the trees its quest lists and the trees cut
+  for its session. A marker
+  that can't be read, the folder of them where that can't be, and one
+  naming a quest there's no README of keep no less than a guard that
+  read none kept, the last still holding the quest it names, and a
+  survey's line in the journal counts them. Known and left: a session
+  ended outright leaves no marker, so its quest's scratch goes by the
+  windows of a quest nobody works on, whichever machine's sessions
+  might yet take the quest up; `disk-guard keeps` spares a folder
+  until then.
   A `store-roots` source names links a tool keeps to hold its builds from
   collection, as a development shell keeps its environment: those under
   its roots that Nix's indirect roots list and its pattern matches go once
@@ -589,7 +609,10 @@ or launchd, and [`home.nix`][2] the account's.
   of a read: how many roots it walked for builds (`walked`), how many
   folders under them it spared (`spared`), what those walks read
   (`walk_read`) and what each source read beside them, by name
-  (`reads`), a source that read nothing left out. On 8 December a
+  (`reads`), a source that read nothing left out, and how many quests
+  the markers of parked sessions held as worked on (`parked`) and how
+  many markers told less than one should (`parked_untold`), each left
+  out at none. On 8 December a
   survey read 10 GB and no line said of what. A producer whose news its survey
   offered nothing, its folder gone, no folder, kept or holding a keep,
   keeps what it heard but is heard again only an hour on, as after a
