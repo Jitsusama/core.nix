@@ -5991,7 +5991,8 @@ fn run_asked(
             // says nothing of it; and kept nowhere, since no key was
             // refused for what it is (round
             // council-20261206T224446246-000069, F3, F11, F24).
-            let (maker, state) = maker_kept(&socket).map_err(io::Error::other)?;
+            let this = rustix::process::geteuid().as_raw();
+            let (maker, state) = maker_kept(&socket, this).map_err(io::Error::other)?;
             // A line that says its key came from a way, in any word
             // or in none, is no maker's whatever name it gives.
             let maker = match maker {
@@ -6000,7 +6001,7 @@ fn run_asked(
                 }
                 maker => maker,
             };
-            match through_here(&socket, &realm, (maker, &from), (&machine, &id)) {
+            match through_here(&socket, &realm, this, (maker, &from), (&machine, &id)) {
                 Ok(words) => join_through(&words),
                 // Told to its maker alone, as a hold that isn't there
                 // is to a key that attaches: no key asked what it may
@@ -6076,6 +6077,7 @@ enum Unopened {
 fn through_here(
     socket: &Path,
     realm: &str,
+    _account: u32,
     (maker, from): (Result<String, String>, &str),
     (machine, id): (&str, &str),
 ) -> Result<Vec<String>, Unopened> {
@@ -6104,7 +6106,7 @@ fn through_here(
 /// the node doesn't say its folders, that is all that is answered:
 /// nothing of any record is read, so it is no refusal of a key and
 /// passes with time, as while the node starts.
-fn maker_kept(socket: &Path) -> Result<(Result<String, String>, PathBuf), String> {
+fn maker_kept(socket: &Path, _account: u32) -> Result<(Result<String, String>, PathBuf), String> {
     let keeps = match kept_by_node(socket, MAKER_AWAITED) {
         Ok(Some(keeps)) => keeps,
         Ok(None) => {
@@ -14597,12 +14599,14 @@ mod tests {
     // nothing of another account's. No test can answer as another
     // account, so each has the join hold itself to be another.
     mod its_own_node {
-        use std::io::{BufRead as _, BufReader};
-        use std::os::unix::net::UnixListener;
+        use std::io::{BufRead as _, BufReader, Write as _};
+        use std::os::unix::net::{UnixListener, UnixStream};
         use std::path::{Path, PathBuf};
         use std::sync::{Arc, Mutex};
 
-        use super::super::{attach_named, attach_next, attach_through};
+        use super::super::{
+            Unopened, attach_named, attach_next, attach_through, maker_kept, through_here,
+        };
 
         /// Each line asked at a socket.
         type Asked = Arc<Mutex<Vec<String>>>;
@@ -14683,6 +14687,129 @@ mod tests {
                 .expect_err("nothing is joined");
 
             refused_as_anothers(&refused, &asked);
+        }
+
+        /// What a socket's stand-in heard on a connection: the line
+        /// it was asked, or none where the connection ended with
+        /// nothing asked.
+        type Heard = std::sync::mpsc::Receiver<Option<String>>;
+
+        /// How long a test waits for the stand-in to say what it heard
+        /// on a connection.
+        const PATIENCE: std::time::Duration = std::time::Duration::from_secs(10);
+
+        /// The line a test asks of the stand-in itself, after what it
+        /// tests has answered: connections are taken in the order
+        /// they were made, so all that was heard before it is all the
+        /// tested code made.
+        const MARK: &str = "the test's own mark\n";
+
+        /// A socket under `dir`, which is made this account's alone as
+        /// a node's folder is, so no ask is refused for its folder;
+        /// what answers there says of each connection what it heard,
+        /// once that connection asked a line or ended, and answers
+        /// nothing.
+        fn hearing(dir: &Path) -> (PathBuf, Heard) {
+            use std::os::unix::fs::PermissionsExt as _;
+
+            let alone = std::fs::Permissions::from_mode(0o700);
+            std::fs::set_permissions(dir, alone).expect("a folder of its own");
+            let socket = dir.join("node.sock");
+            let listener = UnixListener::bind(&socket).expect("a socket");
+            let (says, heard) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                for asking in listener.incoming().map_while(Result::ok) {
+                    let mut line = String::new();
+                    let read = BufReader::new(asking).read_line(&mut line);
+                    let asked = read.is_ok_and(|read| read > 0).then_some(line);
+                    if says.send(asked).is_err() {
+                        break;
+                    }
+                }
+            });
+            (socket, heard)
+        }
+
+        /// What the stand-in at `socket` heard on each connection made
+        /// before this is called, in the order they were made: waited
+        /// for, since it hears on a thread of its own, up to a mark
+        /// this asks of it last.
+        fn heard_until_now(socket: &Path, heard: &Heard) -> Vec<Option<String>> {
+            let mut marks = UnixStream::connect(socket).expect("the stand-in is there");
+            marks.write_all(MARK.as_bytes()).expect("a mark is asked");
+            let mut before = Vec::new();
+            loop {
+                let asked = heard
+                    .recv_timeout(PATIENCE)
+                    .expect("the stand-in says what it heard on each connection");
+                if asked.as_deref() == Some(MARK) {
+                    return before;
+                }
+                before.push(asked);
+            }
+        }
+
+        /// Holds that `said` names both accounts, and that what
+        /// answers at `socket` was connected to once and asked
+        /// nothing.
+        fn said_as_anothers(said: &str, socket: &Path, heard: &Heard) {
+            let (this, other) = accounts();
+            assert!(
+                said.contains(&format!(
+                    "runs as account {this} and not this one's ({other})"
+                )),
+                "it says the account that answers and the one that asks: {said}"
+            );
+            assert_eq!(
+                heard_until_now(socket, heard),
+                [None],
+                "what answers there is connected to once and asked nothing"
+            );
+        }
+
+        // Our council on the change that judged a join's node by its
+        // account (000107 of 10 December 2026, F2 and F20), and the
+        // owner's ruling of that day: a key's ask to open a session on
+        // another machine through this one became the words this
+        // machine's node says, read on connections nobody judged, the
+        // socket's folder alone having been looked at. That is the
+        // hole the change closed for a window's join. It asks nothing
+        // of what answers as another account, and says no words to
+        // run.
+        #[test]
+        fn a_keys_ask_through_this_machine_asks_nothing_of_what_answers_as_another_account() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, heard) = hearing(dir.path());
+            let maker = Ok("kestrel".to_owned());
+
+            let unopened = through_here(
+                &socket,
+                "work",
+                accounts().1,
+                (maker, "kestrel"),
+                ("skiff", "5e551011"),
+            )
+            .expect_err("no words are said to run");
+
+            let Unopened::Missed(said) = unopened else {
+                panic!("its maker is missed a session, and refused as no other: {unopened:?}");
+            };
+            said_as_anothers(&said, &socket, &heard);
+        }
+
+        // The same finding and ruling: before those words are read, a
+        // key's ask reads which machine made this one from the folders
+        // the node says it keeps, so what answers as another account
+        // would name the record a maker is read from. It is asked
+        // nothing either.
+        #[test]
+        fn a_keys_ask_reads_no_maker_of_what_answers_as_another_account() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, heard) = hearing(dir.path());
+
+            let unread = maker_kept(&socket, accounts().1).expect_err("no record is read");
+
+            said_as_anothers(&unread, &socket, &heard);
         }
     }
 }
