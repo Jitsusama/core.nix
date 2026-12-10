@@ -18,16 +18,29 @@ nothing and clears nothing.
   its own in the place of systemd's.
 - **What:** domain and kind `disk-account`, one record a disk, keyed
   `disk-account:<mount>`, so the laptop's is `disk-account:/`. A record is
-  every field of `disk-guard.account/2` unchanged, with `key`, `kind` and
-  `read_at`: the wall's seconds at the whole read that first found the
-  disk saying what the record says. A whole read that finds it saying
-  the same to the byte keeps the record and its time, so a watch is
-  told a record only when it moved; health's `read_at` dates the last
+  `disk-guard.account/2` less what names a place (below), with `key`,
+  `kind` and `read_at`: the wall's seconds at the whole read that first
+  found the disk saying what the record says. A whole read that finds it
+  saying the same to the byte keeps the record and its time, so a watch
+  is told a record only when it moved; health's `read_at` dates the last
   whole read.
 - **By whose code:** the guard's own (`disk_guard::cli::account_answer`,
   [`../disk-guard/src/cli/accounting.rs`][accounting]), which the command
-  answers with too, so the two never say a disk differently. A field
-  added to the command's answer is in the record with no change here.
+  answers with too, so the two never say a disk differently.
+- **No path and no folder's name:** the command is run by an account that
+  could list its folders itself; a record is read by whoever may open
+  the socket and by any page a feed hands it to, and a folder beneath a
+  home is named after the work in it. So a record is built field by
+  field, by name ([`src/serve/told.rs`][told]), and leaves out the
+  disk's `path` (the key says the mount), a class's `roots`, each
+  item's `name` (its sizes stay, largest first), a swap file's `path`,
+  the store's `store`, the `name` of each of its `other_roots` and the
+  `item` of a budget. `count_notes` is how many notes the count left and
+  `budgets_unread` is true or false, where the command says sentences.
+  Class names, `made_by`, `for`, the store's kinds and the drives' names
+  stay: they're the machine's declared words and the kernel's. A field
+  added to the command's answer is in no record until `told.rs` names
+  how it's told, and one added at the top fails a case until then.
 - **Which disks:** each mount named after the socket, or `/` alone. A
   mount is `/` or one the kernel lists (`/proc/self/mountinfo`), and
   the key is the kernel's spelling of it. A folder within a mount is
@@ -79,4 +92,5 @@ held for them.
 [daemons]: ../../docs/daemons.md
 [home]: home.nix
 [serve]: src/serve.rs
+[told]: src/serve/told.rs
 [tests]: src/serve/tests.rs

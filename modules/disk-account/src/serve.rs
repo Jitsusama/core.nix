@@ -1,8 +1,8 @@
 //! `disk-account serve`: the daemon. It holds each disk's account ready
 //! on the socket systemd holds for it, in the shell's daemon interface
 //! (docs/daemons.md), one record a disk, keyed by where it's mounted:
-//! every field `disk-guard account --json` answers, made by the guard's
-//! own function, with when it was read.
+//! what `disk-guard account --json` answers, made by the guard's own
+//! function, less what names a place (`told`), with when it was read.
 //!
 //! What it costs is what's asked of it:
 //!
@@ -270,11 +270,13 @@ impl Holder {
         self.shared.change(records, Value::Object(sources));
     }
 
-    /// One disk's record: the account as the guard's command answers it,
-    /// with its key, its kind and when it was read. A disk that says to
-    /// the byte what `before`, its record until now, says keeps that
-    /// record's time, so a whole read that found nothing moved tells no
-    /// watch the record again; health says when the last one was.
+    /// One disk's record: what a record tells of the account as the
+    /// guard's command answers it, which is no path and no folder's
+    /// name, with its key, its kind and when it was read. A disk that
+    /// says to the byte what `before`, its record until now, says keeps
+    /// that record's time, so a whole read that found nothing moved
+    /// tells no watch the record again; health says when the last one
+    /// was.
     fn record(
         &self,
         disk: &Path,
@@ -282,8 +284,9 @@ impl Holder {
         now: f64,
         before: Option<&Value>,
     ) -> Result<Value, String> {
-        let mut answer = (self.reads.whole)(&self.env, disk)
+        let answer = (self.reads.whole)(&self.env, disk)
             .map_err(|why| format!("{}: {why}", disk.display()))?;
+        let mut answer = told::told(&answer, &told::ACCOUNT);
         let Value::Object(fields) = &mut answer else {
             return Err(format!("{}: its account is no object", disk.display()));
         };
@@ -460,6 +463,8 @@ fn asked(args: &[String], mounts: &str) -> Result<(PathBuf, Vec<PathBuf>), Failu
     }
     Ok((socket, disks))
 }
+
+mod told;
 
 #[cfg(test)]
 mod tests;

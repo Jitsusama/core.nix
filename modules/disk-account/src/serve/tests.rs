@@ -17,6 +17,7 @@ use super::*;
 
 mod asked;
 mod looks;
+mod tells;
 
 /// A day's swap peaks, as the account's guard keeps them.
 const PEAKS: &str = r#"{"2026-12-10":{"used":1,"on_disk":1}}"#;
@@ -188,7 +189,7 @@ impl Served {
 }
 
 #[test]
-fn a_record_is_the_commands_answer_with_its_key_and_when_it_was_read() {
+fn a_record_is_what_the_command_answers_less_its_path_with_its_key_and_when_it_was_read() {
     let served = Served::disks(&[]);
     served.set(|set| set.used = None);
     let disk = served.root.path();
@@ -205,21 +206,40 @@ fn a_record_is_the_commands_answer_with_its_key_and_when_it_was_read() {
             .cloned()
             .collect()
     };
+    // Of a disk nothing was counted on, the command names one place,
+    // the disk's own path, which the record's key says. A field the
+    // command comes to answer fails here until `told` names how it's
+    // told, or this case names it as left out.
     let mut wanted = fields(&before);
-    wanted.extend(["key", "kind", "read_at"].map(str::to_owned));
+    assert!(
+        wanted.remove("path"),
+        "the command no longer says its disk's path"
+    );
+    wanted.extend(["key", "kind", "read_at", "budgets_unread"].map(str::to_owned));
     assert_eq!(
         fields(record),
         wanted,
-        "the record's fields aren't the command's and the daemon's three"
+        "the record's fields aren't the command's less its path, whether its budgets were \
+         read and the daemon's three"
     );
     // A build beside this one moves what the disk holds between two
     // reads, so a field is held to the command's where the command said
-    // it the same before and after.
+    // it the same before and after. A count's notes are told as how
+    // many they are.
+    let (before, after) = (
+        told::told(&before, &told::ACCOUNT),
+        told::told(&after, &told::ACCOUNT),
+    );
     for (name, said) in before.as_object().expect("an account is an object") {
         if after[name] == *said {
             assert_eq!(&record[name], said, "{name} isn't as the command says it");
         }
     }
+    assert_eq!(
+        (&record["size_bytes"], &record["count_notes"]),
+        (&before["size_bytes"], &json!(0)),
+        "the disk's size isn't the command's, or the notes of no count aren't none"
+    );
     assert_eq!(
         (&record["key"], &record["kind"], &record["read_at"]),
         (&json!(served.key()), &json!("disk-account"), &json!(100.0)),
@@ -235,7 +255,7 @@ fn a_record_is_the_commands_answer_with_its_key_and_when_it_was_read() {
 
 #[test]
 fn asks_in_a_burst_read_the_disk_once_a_second() {
-    let served = Served::saying(&[], &json!({"used": 1}));
+    let served = Served::saying(&[], &json!({"used_bytes": 1}));
     let asked_at = |now: f64| {
         served.at(now);
         served.listed();
@@ -266,7 +286,7 @@ fn asks_in_a_burst_read_the_disk_once_a_second() {
 // that waited are answered from it and not each by a read of its own.
 #[test]
 fn asks_that_waited_on_a_slow_read_are_answered_from_it() {
-    let served = Served::saying(&[], &json!({"used": 1}));
+    let served = Served::saying(&[], &json!({"used_bytes": 1}));
     // The read begins at 100 and ends at 103.
     served.set(|set| set.step = 3.0);
     served.listed();
@@ -290,7 +310,7 @@ fn asks_that_waited_on_a_slow_read_are_answered_from_it() {
 // of another, and each ask reads whole rather than none ever again.
 #[test]
 fn a_clock_that_says_no_time_has_each_ask_read_whole() {
-    let served = Served::saying(&[], &json!({"used": 1}));
+    let served = Served::saying(&[], &json!({"used_bytes": 1}));
     served.at(f64::NAN);
     let reads: Vec<usize> = (0..3)
         .map(|_| {
@@ -315,7 +335,7 @@ fn a_clock_that_says_no_time_has_each_ask_read_whole() {
 // that didn't move; health says when the last whole read was.
 #[test]
 fn a_disk_that_says_the_same_keeps_its_records_time_and_tells_no_watch() {
-    let served = Served::saying(&[], &json!({"used": 1}));
+    let served = Served::saying(&[], &json!({"used_bytes": 1}));
     let mut watching = served.client();
     watching.ask(&json!({"id": 7, "ask": "watch", "kind": "disk-account"}));
     std::fs::write(served.env.state.join("swap.json"), PEAKS).expect("the peaks are kept");
@@ -338,7 +358,7 @@ fn a_disk_that_says_the_same_keeps_its_records_time_and_tells_no_watch() {
         json!(100.0),
         "a record that says the same isn't dated as it was"
     );
-    served.set(|set| set.answer = Some(json!({"used": 2})));
+    served.set(|set| set.answer = Some(json!({"used_bytes": 2})));
     std::fs::write(served.env.state.join("swap.json"), "{}").expect("the peaks are kept");
     assert!(
         served.looked(300.0),
@@ -346,7 +366,7 @@ fn a_disk_that_says_the_same_keeps_its_records_time_and_tells_no_watch() {
     );
     let moved = watching.changed(&served.key());
     assert_eq!(
-        (&moved["used"], &moved["read_at"]),
+        (&moved["used_bytes"], &moved["read_at"]),
         (&json!(2), &json!(300.0)),
         "a record that moved wasn't told as read when it moved: {moved}"
     );
@@ -357,7 +377,7 @@ fn a_disk_that_says_the_same_keeps_its_records_time_and_tells_no_watch() {
 // left for as long as the read takes.
 #[test]
 fn health_answers_while_a_disk_is_being_read() {
-    let served = Served::saying(&[], &json!({"used": 1}));
+    let served = Served::saying(&[], &json!({"used_bytes": 1}));
     served.listed();
     let reading = locked(&served.holder.last);
     let (said, heard) = mpsc::channel();
@@ -462,7 +482,7 @@ fn a_disk_that_stops_answering_goes_from_a_watch_and_health_says_so() {
 // than leaving it unsaid until something does.
 #[test]
 fn a_disk_whose_whole_read_failed_is_read_again_at_the_next_look() {
-    let served = Served::saying(&[], &json!({"used": 1}));
+    let served = Served::saying(&[], &json!({"used_bytes": 1}));
     served.set(|set| set.fails = true);
     assert!(
         served.listed().is_empty(),

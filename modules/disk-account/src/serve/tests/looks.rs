@@ -43,7 +43,7 @@ fn a_kept_file_that_moved_is_read_at_the_next_look_and_told_to_a_watch() {
 
 #[test]
 fn each_file_the_account_reads_brings_a_whole_read_when_it_moves() {
-    let served = Served::saying(&[], &json!({"used": 1}));
+    let served = Served::saying(&[], &json!({"used_bytes": 1}));
     let kept = cli::account_kept_files(&served.env);
     served.listed();
     let mut now = 160.0;
@@ -104,7 +104,7 @@ fn each_file_the_account_reads_brings_a_whole_read_when_it_moves() {
 
 #[test]
 fn a_tenth_of_a_gib_on_a_disk_or_in_swap_brings_a_whole_read() {
-    let served = Served::saying(&[], &json!({"used": 1}));
+    let served = Served::saying(&[], &json!({"used_bytes": 1}));
     served.listed();
     let holding = |held: u64, now: f64| {
         served.set(|set| set.used = Some(held));
