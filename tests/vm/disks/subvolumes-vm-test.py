@@ -261,6 +261,12 @@ def test_a_waiter_that_held_nothing_a_minute_three_times_running_starts_the_move
 
 def test_a_second_run_leaves_a_subvolume_as_it_is(moved: BaseMachine) -> None:
     """A subvolume's root isn't copied again, and folders freed since move at the next run."""
+    # A copy kept past its three days stays too: the hour's own run removes it, not a move,
+    # so that run's timer, which the account's manager armed, is stopped, lest the hour turn
+    # before the copy is looked for.
+    spent = "moved.before-subvolume-20200101000000-1"
+    timer = "systemctl --user {} own-subvolumes-kept.timer"
+    as_account(moved, f"{timer.format('is-active')} && {timer.format('stop')} && mkdir {spent}")
     before = moved.succeed(f"ls -d {HOME}/moved.before-subvolume-*")
     as_account(moved, "chmod 600 unreadable/file")
     # The held folders' waiters would start the same moves as their holders stop.
@@ -275,6 +281,9 @@ def test_a_second_run_leaves_a_subvolume_as_it_is(moved: BaseMachine) -> None:
     assert inode(moved, f"{HOME}/unreadable") == "256"
     assert inode(moved, f"{HOME}/busy") == "256"
     assert moved.succeed(f"cat {HOME}/busy/file").strip() == "written"
+    # The hour's run, as its unit runs it, removes that copy and leaves the younger one.
+    as_account(moved, "systemctl --user start own-subvolumes-kept.service")
+    moved.succeed(f"test ! -e {HOME}/{spent} && ls -d {HOME}/moved.before-subvolume-*")
 
 
 def test_a_run_stopped_after_its_exchange_keeps_the_folder_as_it_was(moved: BaseMachine) -> None:

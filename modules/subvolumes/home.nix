@@ -92,12 +92,21 @@ let
       }
     ];
   units = lib.concatLists (lib.mapAttrsToList unitsFor cfg.folders);
-  # A move keeps the folder as it was for three days and removes it at a
-  # later run, which comes only as the account's manager next starts. On a
-  # machine that stays up none came, and four copies kept on 29 November
-  # still stood on 10 December, one of 8 GiB, so each day removes those
-  # past their three, moving nothing. Each folder is quoted, so a name
-  # with a space in it is one folder to systemd and stops no other's.
+  # A move keeps the folder as it was for three days, and a run of its
+  # own removes those past their three a little each hour, moving nothing.
+  # No move removes one, and none goes whole: a move runs as the account's
+  # manager starts and as a switch starts it again, and removing a folder
+  # of many small files makes the disk write many times what it frees. On
+  # 10 December a switch's moves removed four copies, one of 8 GiB, and
+  # the drive wrote 14.8 GiB in that minute, with the shell's restart 21 s
+  # wide where it took 3; a removal measured alone that day took 47 s
+  # over 563,000 files and wrote 15 GiB. So a run removes for two seconds
+  # at most, which at that removal's mean is about 24,000 files and
+  # 0.6 GiB written; no run of two seconds has been measured, and the
+  # disk writes what rm removed once rm has ended. The rest waits an hour. Each folder is quoted,
+  # so a name with a space in it is one folder to systemd and stops no
+  # other's.
+  seconds = 2;
   kept = lib.concatMapStringsSep " " (folder: ''"%h/${folder}"'') (lib.attrNames cfg.folders);
 in
 {
@@ -144,23 +153,29 @@ in
         Unit.Description = "Removes the folders kept beside their subvolumes past three days";
         Service = {
           Type = "oneshot";
-          ExecStart = "${lib.getExe ownSubvolumes} --kept ${kept}";
-          # It removes gigabytes from the home's tree, whose root's lock
-          # this module spares the folders Joel waits on, so it yields to
-          # everything else that runs or reads.
+          ExecStart = "${lib.getExe ownSubvolumes} --kept ${toString seconds} ${kept}";
+          # It removes from the home's tree, whose root's lock this module
+          # spares the folders Joel waits on, so it yields to everything
+          # else that runs or reads, and runs in the background's slice:
+          # with none named it would run beside his programs, in the apps'
+          # own.
           Nice = 19;
           IOSchedulingClass = "idle";
+          Slice = "background.slice";
+          # The run bounds itself by the day's clock, which can be set as
+          # it runs, so systemd ends one that has gone on a minute.
+          TimeoutStartSec = "1min";
         };
       };
     };
-    # Each day, before dawn, when little else writes in the home, and at
-    # the manager's next start for a day the machine was off.
+    # Each hour, so a machine up an hour of any day has a run, and a copy
+    # of half a million files is gone in about a day. An hour missed is
+    # never caught up, since the next comes; a laptop that wakes past the
+    # hour runs one as it wakes, which is why a run is short. The service
+    # is wanted by nothing, so only the timer starts it.
     systemd.user.timers.own-subvolumes-kept = lib.mkIf (cfg.folders != { }) {
-      Unit.Description = "Removes kept folders past three days, each day";
-      Timer = {
-        OnCalendar = "*-*-* 04:30:00";
-        Persistent = true;
-      };
+      Unit.Description = "Removes kept folders past three days, a little each hour";
+      Timer.OnCalendar = "hourly";
       Install.WantedBy = [ "timers.target" ];
     };
 
