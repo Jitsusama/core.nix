@@ -171,6 +171,14 @@ pub struct Hello {
     /// comes, and none is asked of it.
     #[serde(default)]
     pub unbegun: bool,
+    /// Whether it weighs an arrival the other end would ask, as it
+    /// would answer one, and starts nothing
+    /// ([`Frame::Weigh`](super::Frame::Weigh)), or refuses it saying
+    /// why; an end older than this skips the frame, as one it can't
+    /// read, so the asker would wait on an answer that never comes,
+    /// and none is asked of it.
+    #[serde(default)]
+    pub weighs: bool,
     /// Whether it hands its node a secret's value the other end's
     /// machine sends it ([`Frame::Secret`](super::Frame::Secret)),
     /// or refuses it saying why; an end older than this skips the
@@ -546,6 +554,7 @@ impl Membership for Realm {
             stood: true,
             stays: true,
             unbegun: true,
+            weighs: true,
             secrets: true,
             stops: true,
             hyphae: true,

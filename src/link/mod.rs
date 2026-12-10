@@ -104,6 +104,7 @@ pub(crate) mod usable;
 mod waiting;
 pub mod ways;
 mod ways_passed;
+mod weigh;
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -547,6 +548,19 @@ pub enum Frame {
         /// asking node kept it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         held: Option<String>,
+    },
+    /// Ask the other end whether it would let the arrival of a
+    /// carried session, as this end's machine would ask it
+    /// ([`Frame::Start`]), before that machine tells the session
+    /// anything: answered by [`Frame::Started`], with
+    /// [`crate::wire::Response::Weighed`] where it would, or why
+    /// not. An end that weighs one marks nothing, hands its node
+    /// nothing and starts nothing.
+    Weigh {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// The start the arrival would be asked by.
+        start: Box<Start>,
     },
     /// Hand the other end's node a secret's value the person
     /// released at this end's machine, with the one command he
@@ -2129,6 +2143,7 @@ async fn run_paced(
         last_words: last_words::LastWords::default(),
         its_node: ItsNode::Unheard,
         unbegun_refused: 0,
+        weigh_refused: 0,
         secret_refused: 0,
         ending: BTreeMap::new(),
         lived: HashSet::new(),
@@ -2645,6 +2660,7 @@ fn awaited(frame: &Frame) -> bool {
         | Frame::Stays { .. }
         | Frame::Stops { .. }
         | Frame::Unbegun { .. }
+        | Frame::Weigh { .. }
         | Frame::Secret { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
@@ -2864,6 +2880,7 @@ const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Stays { .. }
         | Frame::Stops { .. }
         | Frame::Unbegun { .. }
+        | Frame::Weigh { .. }
         | Frame::Secret { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
@@ -2972,6 +2989,7 @@ const fn asks(frame: &Frame) -> bool {
             | Frame::Stays { .. }
             | Frame::Stops { .. }
             | Frame::Unbegun { .. }
+            | Frame::Weigh { .. }
             | Frame::Secret { .. }
             | Frame::Take { .. }
             | Frame::Carry { .. }
@@ -4742,6 +4760,7 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
             said.unbegun,
             "say whether an arrival began no session there",
         ),
+        Asked::Weigh { .. } => (said.weighs, weigh::CANNOT),
         Asked::Take(take) | Asked::Passed(take) if take.kind == crate::take::Kind::Pi => {
             (said.takes && said.takes_pi, "be asked to take pi")
         }
@@ -5254,6 +5273,10 @@ struct End<S: Store> {
     /// ask after an arrival, each a bit, so each is said once while
     /// its link stands ([`Self::unbegun`]).
     unbegun_refused: u8,
+    /// How many arrivals weighed before their carries this end has
+    /// said in its log that it refused, so no more than a few are
+    /// said while its link stands ([`Self::weigh`]).
+    weigh_refused: u8,
     /// The reasons this end has said in its log that it refused a
     /// secret's value, each a bit, as those above
     /// ([`Self::secret`]).
@@ -7284,6 +7307,7 @@ impl<S: Store> End<S> {
             of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
             Frame::Stops { ask, act } => self.stops(ask, act),
             Frame::Unbegun { ask, session, held } => self.unbegun(ask, session, held),
+            Frame::Weigh { ask, start } => self.weigh(ask, &start),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
@@ -7748,7 +7772,9 @@ impl<S: Store> End<S> {
             // Judged as it's answered ([`Self::unbegun`]), by what
             // proved the link, and again by this machine's node: a
             // machine asks it of an arrival its own carry asked here.
-            | Frame::Unbegun { .. }
+            // And an arrival to weigh is judged as it's answered
+            // ([`Self::weigh`]), as the arrival itself would be.
+            | Frame::Unbegun { .. } | Frame::Weigh { .. }
             // Refused as it's answered ([`Self::secret`]): a worker
             // hands this machine no value, whatever proved its link.
             | Frame::Secret { .. }
@@ -8791,6 +8817,7 @@ impl<S: Store> End<S> {
             Asked::Stays { lift } => Frame::Stays { ask: id, lift },
             Asked::Stops(act) => Frame::Stops { ask: id, act },
             Asked::Unbegun { session, held } => unbegun::asks(id, session, held),
+            Asked::Weigh { start } => Frame::Weigh { ask: id, start },
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry {
@@ -11779,8 +11806,36 @@ impl<S: Store> End<S> {
     /// reached.
     fn answer_arrival(&self, ask: u64, start: Start) {
         let (room, here) = (&self.other, &self.here);
-        let let_by = if self.hears_a_proven_sibling() {
-            let asked = crate::carry::sibling_arrival(&start, room, here).map_err(Unlet::from);
+        match self.arrival_let_by(&start) {
+            Ok((arrival, marking)) => self.hand_on_marked(ask, start, arrival, marking),
+            Err(Unlet { told: why, kept }) => {
+                let besides = kept.map(|kept| format!(", and {kept}")).unwrap_or_default();
+                said!("carry: refused an arrival {room}, a sibling room, asked: {why}{besides}");
+                // Only to an end that reads the words: nothing was
+                // handed to this machine's node, so nothing started.
+                let opens = if self.said.seats {
+                    crate::wire::NOTHING_STARTED
+                } else {
+                    ""
+                };
+                let refused = Err(format!("{opens}{here} starts no arrival for {room}: {why}"));
+                // The link outlives this call, so its loop is there to send it.
+                let _ = self.answering.send((ask, refused));
+            }
+        }
+    }
+
+    /// Judges the arrival of a carried session `start` asks of this
+    /// end for the sibling room at its other end, as
+    /// [`Self::answer_arrival`] says, marking nothing and handing
+    /// nothing on: the arrival as the log names it, on whose word,
+    /// with the mark to make before it is handed on; or why it is
+    /// refused. Apart, so an arrival weighed before its carry
+    /// ([`Self::weigh`]) is judged by the very steps one asked is.
+    fn arrival_let_by(&self, start: &Start) -> Result<(String, Marking), Unlet> {
+        let (room, here) = (&self.other, &self.here);
+        if self.hears_a_proven_sibling() {
+            let asked = crate::carry::sibling_arrival(start, room, here).map_err(Unlet::from);
             asked.and_then(|asked| {
                 // Read only for a proven room's whole arrival, so one
                 // refused sooner costs no read of what was told.
@@ -11812,7 +11867,7 @@ impl<S: Store> End<S> {
                         (word, false)
                     }
                     Err(untold) if self.said.seats => {
-                        match self.let_as_a_seats_own(places, &start, &asked, taken_back) {
+                        match self.let_as_a_seats_own(places, start, &asked, taken_back) {
                             Ok(word) => (format!("{word}; {untold}"), true),
                             Err(Unseated::Said(why)) => {
                                 return Err(format!("{untold}, and {why}").into());
@@ -11839,23 +11894,6 @@ impl<S: Store> End<S> {
                 "nothing proved it is {room}, neither the key this link came in by nor this \
                  node's dial of a line of its SSH file"
             )))
-        };
-        match let_by {
-            Ok((arrival, marking)) => self.hand_on_marked(ask, start, arrival, marking),
-            Err(Unlet { told: why, kept }) => {
-                let besides = kept.map(|kept| format!(", and {kept}")).unwrap_or_default();
-                said!("carry: refused an arrival {room}, a sibling room, asked: {why}{besides}");
-                // Only to an end that reads the words: nothing was
-                // handed to this machine's node, so nothing started.
-                let opens = if self.said.seats {
-                    crate::wire::NOTHING_STARTED
-                } else {
-                    ""
-                };
-                let refused = Err(format!("{opens}{here} starts no arrival for {room}: {why}"));
-                // The link outlives this call, so its loop is there to send it.
-                let _ = self.answering.send((ask, refused));
-            }
         }
     }
 
@@ -30207,6 +30245,7 @@ mod tests {
             homes: true,
             lists: true,
             unbegun: true,
+            weighs: true,
             secrets: true,
             stops: true,
         };

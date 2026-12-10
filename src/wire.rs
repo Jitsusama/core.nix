@@ -689,6 +689,13 @@ pub enum Request {
         /// none.
         #[serde(default)]
         unbegun: bool,
+        /// Whether the link carries a node's ask whether the machine
+        /// it reaches would let an arrival, before the carry tells
+        /// its session anything ([`Response::Weighed`]), which one
+        /// older than that can't read; a link that doesn't say is
+        /// handed none.
+        #[serde(default)]
+        weighs: bool,
         /// Whether the link carries a node's ask that a stop's record
         /// be kept or dropped ([`Request::Stops`]), which one older
         /// than that can't read; a link that doesn't say is handed
@@ -2471,6 +2478,10 @@ pub enum Response {
     /// The asker isn't the session that holds what it asked to read,
     /// and why it can't be told to be.
     Unheld(String),
+    /// The arrival another machine asked to have weighed would be
+    /// let as it was asked, by all its end reads: nothing was
+    /// marked, handed on or started for it.
+    Weighed,
 }
 
 /// What a node has on the machines it links itself

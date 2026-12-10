@@ -354,6 +354,7 @@ fn said_nothing() -> Declared {
         pi_fences_itself: false,
         takes_carries: false,
         starts_carried: crate::declared::StartsCarried::No,
+        arrives_fenced: crate::declared::ArrivesFenced::No,
         kept: crate::declared::Kept::No,
         basin: None,
         kept_lively: None,

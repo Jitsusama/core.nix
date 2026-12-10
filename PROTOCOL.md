@@ -1234,6 +1234,10 @@ The lines are:
    or answers it that its machine takes the asker for no maker of
    its own; an end older than it would skip the frame, and its asker
    would wait on an answer that never comes, so it is asked none.
+   `weighs` says it answers whether an arrival would be let before
+   its carry (`Weigh`, below); an end older than it would skip the
+   frame, so it is asked none, and the carry that would ask it is
+   refused.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -3714,6 +3718,39 @@ The lines are:
     dialled carries one where it said `stops` as it connected. The
     answer is waited on as a steer's is, and never asked again by
     the link: whatever asked holds the stop, and asks again.
+30. `{"Weigh": {"ask", "start"}}`: say whether the arrival of a
+    carried session that `start` asks would be let at the other
+    end, before this end's machine tells that session anything,
+    answered by `Started` with `"Weighed"` where it would and
+    otherwise an error saying why, `HERE would start no arrival for
+    OTHER: WHY`. `start` is the start the carry asks once its
+    session has left (Carrying a Quest). The other end judges it as
+    it judges that arrival when it comes (`Start`, above): only for
+    a sibling room, both ends having said they declare themselves
+    workers, whose start opens as a carried session's arrival, and
+    then by what proved the link, the command word for word and
+    whose word lets it, a carry the end that made the machine told
+    of or that end's word that the asking room was given the quest.
+    Any other start is refused unweighed: `only the arrival of a
+    carried session is weighed, and only for a room beside this one
+    once both have said what they declare`. An end that weighs one
+    makes no mark of the quest's handover, hands its node nothing
+    and starts nothing, so a yes says nothing of the mark being
+    made when the arrival comes, of its node placing the start, or
+    of the launcher the start runs through; the last a room says of
+    itself (`arrives_fenced`, What a Machine Declares). Its log
+    says `carry: OTHER, a sibling room, asked whether an arrival
+    would be let here before its carry, and it would not: WHY` four
+    times while the link stands, the fourth ending `; no more of
+    these is said while this link stands`, and says nothing of one
+    it would let. An end sends it only to one saying `weighs`;
+    where the other end didn't say it, the ask is answered at the
+    asking end that its mycelium is too old to weigh an arrival
+    before its carry, and nothing crosses. A link the other machine
+    dialled carries one where it said `weighs` as it connected. The
+    answer is waited on ten seconds, and an ask whose link dropped
+    before it answered is not asked again: its asker refuses its
+    carry on anything but a yes.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -9620,6 +9657,31 @@ A room's session has no node socket to steer through, so its seat
 asks the same of its node's worker socket (`"CarryOwn"`, [The Worker
 Socket](#the-worker-socket)).
 
+Before a room's node keeps or tells a carry of a seat to a room
+beside it (a seat's own, one a program on its maker asks, or one it
+makes to ease itself), it asks that room, with the seat still
+running. First what the room declares: one that doesn't say
+`arrives_fenced` is carried no seat, `ADDRESS isn't carried to ROOM:
+ROOM, a room beside this one, doesn't say that its launcher makes an
+arrival a session (`arrives_fenced` in what it declares), so a seat
+carried there would end here and start nowhere`. The person's own
+carry between two rooms, which the leaving room's node carries on,
+is refused in the same words and asked nothing more: the machine
+that made both tells the room it goes to of that carry over another
+link, and an ask could come before that word. Then the room's end of
+the link between them, once (`Weigh`, A Link): on anything but
+`"Weighed"` within ten seconds the carry is refused, `ADDRESS isn't
+carried to ROOM, and still runs here: ROOM was asked first whether
+it would let its arrival, and didn't say it would: WHY`, WHY being
+the room's own words, that no link reaches it, or that its link is
+too old to carry the ask. It is asked once a carry and never again
+of itself. A yes foresees no launcher that starts and dies, no start
+the room's node then refuses to place and no mark that can't be
+made: those leave the seat ended with its arrival failed, which the
+node of the room it left mends by asking after the arrival
+(`Unbegun`). A carry from the machine that made a room, or from any
+machine that is no room, is asked neither.
+
 ### A Machine Easing Itself
 
 A node run with `--eases` looks each minute at what its machine would
@@ -10271,7 +10333,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -10536,7 +10598,9 @@ is asked to take, `passed` being `true` where the node proved the build
 and passes it on, `{"Stays": {"lift"?}}` for a mark that machine is
 asked to lay or lift, `{"Unbegun": {"session", "held"?}}` for an
 arrival that machine is asked after, `{"Stops": act}` for a stop's
-record that machine is asked to keep or drop, or `"Update"`, and the
+record that machine is asked to keep or drop, `{"Weigh": {"start"}}`
+for an arrival that machine is asked whether it would let, or
+`"Update"`, and the
 link writes back `{"ask", "reply"}` with the other end's reply. Beside a
 `Start` whose asker waits only so long the node writes `"within"` too,
 how many milliseconds more that asker waits as the line is written,
@@ -10602,6 +10666,9 @@ A link says `stops` as it connects too, since one older can't read a
 `Stops`, and to one that doesn't the node answers that ask itself,
 `too-old` with `<machine>'s link here is too old to carry a stop's
 record`.
+A link says `weighs` as it connects too, since one older can't read
+a `Weigh`, and to one that doesn't the node answers that ask itself
+as `<machine>'s link here is too old to carry an arrival to weigh`.
 A link says `beside` as it connects too: its end holds a take its
 node says was asked by name (`named`, which the node says of a take
 of `mycelium` it let by only for naming the machine asked among the
@@ -12081,6 +12148,14 @@ a lent machine that doesn't say so is refused (Carrying a Quest); a
 build before the word reads none and says none, and one of the
 person's own machines needs none. Said in any shape but `true`, it
 is read as not said, with all else the machine declares.
+Where true, `arrives_fenced` says the launcher a room declares for
+its fence makes a carry's arrival a session where a room beside asks
+it, as an agent's start in that fence, so whoever sets what the
+machine declares says it only together with a launcher that does. A
+room's node carries no seat to a room beside that doesn't say so
+(Carrying a Quest); a build before the word reads none and says
+none. Said in any shape but `true`, it is read as not said, with all
+else the machine declares.
 Where true, `kept` says a machine is never software's to drain or
 stop, as the machine a realm's builds are signed on, or one holding
 work no other machine can take: what weighs whether the machines that
