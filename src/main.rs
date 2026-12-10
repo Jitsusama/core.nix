@@ -6202,9 +6202,9 @@ fn keep_anothers(state: &Path, from: &str, socket: &Path, refused: &io::Error) {
 /// controls escaped ([`keep_refused`]), so the socket and the cause
 /// are compared escaped as the name is: compared as given, a name
 /// or a socket with a control in it would find no line of its own
-/// and keep one a dial. A line kept by a build before 10 December
-/// 2026 holds them as given, so such a one is kept once more in
-/// that line's hour.
+/// and keep one a dial. A line kept by a build before the one that
+/// escapes them holds them as given, so such a one is kept once
+/// more in that line's hour.
 fn told_lately(
     state: &Path,
     from: &str,

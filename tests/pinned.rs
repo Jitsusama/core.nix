@@ -1505,6 +1505,47 @@ fn each_word_kept_of_a_name_refused_twice_is_escaped_and_kept_once() {
     );
 }
 
+// Our councils' rows on the change that keeps every word of a
+// refusal escaped (000094 and 000096, four reviewers of each):
+// nothing failed where the line of a name refused kept its key's
+// own name as the key's line gave it. That line is a hand's, and
+// what it runs takes any name it gives. Here the key's own name
+// holds an escape character and runs past the most a line keeps
+// of a name, so its cut is held with its escape (our council
+// 000098, four reviewers), in letters of two bytes each, so a cut
+// by bytes fails it (000099, two): a plain name is refused by
+// it, then a second, then the first again.
+#[test]
+fn a_keys_own_name_is_kept_escaped_in_each_line_of_a_name_it_is_refused() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel_serving(home, &["--copies-link-in", "tern"]);
+    let long = format!("os\u{1b}prey{}", "é".repeat(250));
+    let words = ["ssh", "--from", long.as_str(), "--keeps-copies"];
+    for far in ["osprey", "skiff", "osprey"] {
+        let why = came_by(home, &words, far).expect_err("a far end no such line let in");
+        assert!(
+            why.contains(&format!("{far} said hello")) && why.contains("letter for letter"),
+            "each is refused the name, for what it said: {why}"
+        );
+    }
+    let kept = refusals(home, 2);
+    let key: Vec<_> = (kept.iter())
+        .map(|line| (&line["from"], &line["pinned"], &line["said"]))
+        .collect();
+    // Its first 200 characters, the escape character among them.
+    let cut = format!("os\\u{{1b}}prey{}", "é".repeat(193));
+    let by = (&json!(cut), &json!("copies"));
+    assert_eq!(
+        key,
+        [
+            (by.0, by.1, &json!("osprey")),
+            (by.0, by.1, &json!("skiff"))
+        ],
+        "each line names its key cut then escaped, a name said again keeping none: {kept:?}"
+    );
+}
+
 #[test]
 fn a_record_an_earlier_link_left_of_the_machine_that_dials_in_goes_as_the_node_starts() {
     let home = tempfile::tempdir().expect("the node's home");
