@@ -230,8 +230,8 @@ struct Held<'a> {
     /// When its presence says it was written, where it says a time
     /// that reads: its own word, which its harness sets as it
     /// writes the presence anew, at each start of its process and
-    /// each change of what it says, and which stands still while
-    /// it waits.
+    /// each change of what it says, and which may stand still
+    /// while it waits.
     written: Option<Timestamp>,
 }
 
@@ -262,7 +262,8 @@ impl<'a> Held<'a> {
     /// lent is matched in any case and a word of who leads one is
     /// found letter for letter. One in reach holds
     /// each name it lists whatever an ended one says, since a
-    /// session that waits writes no presence anew. Where its own
+    /// session that waits may write no presence anew, so an
+    /// older time of its own tells of nothing left. Where its own
     /// time does not read nothing is left, and an end that says
     /// none that reads is in no `ends`: a seat woken once for a
     /// name its leader left costs less than one left asleep on

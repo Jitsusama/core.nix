@@ -42,8 +42,8 @@ fn written(said: &mut Value, at: Option<&str>) {
 // one such name may be an address it left to a session that has
 // since ended. Only a session out of reach may have ended unseen,
 // so only such a one can have left a name. One in reach that
-// waits says nothing new, so the time its presence says stands
-// still, and a helper that listed its quest's address beside it
+// waits may say nothing new, so the time its presence says may
+// stand still, and a helper that listed its quest's address beside it
 // and ended later took nothing from it.
 #[tokio::test]
 async fn a_session_in_reach_that_waits_lends_each_name_though_one_that_ended_later_went_by_it() {
