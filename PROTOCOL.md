@@ -1403,7 +1403,33 @@ The lines are:
    record, else the system's name, so a link the other end starts with
    no `--machine` goes by the node's name. A name that isn't a mesh name
    (letters, digits, `-`, `_` and `@`), as a guest's `(none)` isn't, is
-   refused, saying to pass `--machine`.
+   refused, saying to pass `--machine`. An end that hears a hello
+   under a name that isn't one refuses the link as it hears it,
+   before anything says the name, having said its own hello and no
+   frame more. What refuses it says how many bytes the name was and
+   never the name: an end the node dialled says it in the node's
+   log, and a link that came in, a process of its own, says it to
+   the far end alone, once that end has gone or said more. Until 10
+   December 2026 such a name could be said by lines of a link's
+   opening, and fill a way's empty pin, before its claim refused
+   it.
+   A way that pinned no name pins none by it, nor by any hello
+   refused before its claim is taken, as one of another realm is;
+   so wherever this page says a way is held to the first name said
+   over it, that is the first said in a hello let past to its
+   claim. Where the node's dial was pinned to a name already, the
+   refusal is kept as why that name's link was refused, unless that
+   is the name the node dials the machine that keeps copies under,
+   whatever the case of its letters; of a link that came in and is
+   refused so, nothing is kept. Two ways ask the name ahead of its
+   shape and say the one given in what refuses it, its controls
+   escaped. The dial held to a file of keys, which reaches the
+   machine that keeps copies, says it whole and keeps that under
+   the name the node was told. A link let in by a key whose line
+   says its machine keeps copies, on a node told the name that
+   machine comes in under, says its first 200 characters to the far
+   end and keeps them as they were given, as said of
+   `refused-keys.jsonl` below.
 2. `{"Have": {"messages": [ids], "living": [sessions]}}`: the messages
    the end holds within the link's reach, all of them up to a most
    said below, and its machine's living
@@ -6047,9 +6073,10 @@ Three seams shape a link:
   is let go by the session ending, and the stub that waited then
   stands for it until its teller says the end too. A machine that
   dials this node, rather than being dialled by it, runs its own end
-  and is told none. The name it
-  first says hello as is the one it
-  is held to: a redial of the same place saying another is refused.
+  and is told none. Over a way that pins the first name said,
+  the name a machine first says in a hello let past to its claim
+  is the one it is held to: a redial of the same place saying
+  another is refused.
   A first name the node's store already knows, as a machine that
   said what it is, as one a session held there runs on or as one a
   stub says a session lives on, is refused with nothing kept where
