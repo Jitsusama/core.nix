@@ -419,14 +419,20 @@ fn a_derivation_keeps_what_it_built_only_where_nix_keeps_outputs() {
     let derivation = "/nix/store/tool.drv\nff\n2\n\n0\n";
     // Whichever of the two Nix describes first.
     for dump in [format!("{tool}{derivation}"), format!("{derivation}{tool}")] {
-        let kept = |outputs| {
+        let kept = |outputs, rooted| {
             let mut read = Dump::new(false).keeping_outputs(outputs);
             read.take(dump.as_bytes()).unwrap();
             let store = read.end().unwrap();
-            held(&store, &[root("/a/result", "tool.drv")], &[]).unrooted
+            held(&store, &[root("/a/result", rooted)], &[]).unrooted
         };
-        assert_eq!(kept(false), 5, "what it built is no root's");
-        assert_eq!(kept(true), 0, "what it built is kept with it");
+        assert_eq!(kept(false, "tool.drv"), 5, "what it built is no root's");
+        assert_eq!(kept(true, "tool.drv"), 0, "what it built is kept with it");
+        // Each setting is Nix's own: outputs kept keep no derivation.
+        assert_eq!(
+            kept(true, "tool"),
+            2,
+            "what was built kept its derivation where Nix keeps none"
+        );
     }
 }
 
