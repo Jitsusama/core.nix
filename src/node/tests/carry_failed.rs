@@ -20,15 +20,28 @@ pub(super) const QUEST: &str = "QEST-20261115-HARBOR";
 /// answers as, the session as the carry held it, and when the carry
 /// began.
 pub(super) fn carried_on(dir: &Path, by: &str) -> (Shared<Memory>, Session, jiff::Timestamp) {
+    carried_on_saying(dir, by, &json!({}))
+}
+
+/// As [`carried_on`], the carry's line saying `also` beside what a
+/// line kept before 10 December 2026 says.
+fn carried_on_saying(
+    dir: &Path,
+    by: &str,
+    also: &Value,
+) -> (Shared<Memory>, Session, jiff::Timestamp) {
     let mut skiff = forking_skiff(dir, &[("s-harbour", "HARBOR", "skiff")], By::Person);
     skiff.carries = dir.join("carries.jsonl");
     let scratch = dir.join("scratch");
     skiff.scratch = Some(scratch.clone());
     let began = jiff::Timestamp::now();
-    let carry = json!({"at": began.to_string(), "by": by, "session": "s-harbour",
-                       "address": "HARBOR", "quest": QUEST, "from": "skiff",
-                       "to": "tern", "why": "skiff is short of memory",
-                       "fence": "none"});
+    let mut carry = json!({"at": began.to_string(), "by": by, "session": "s-harbour",
+                           "address": "HARBOR", "quest": QUEST, "from": "skiff",
+                           "to": "tern", "why": "skiff is short of memory",
+                           "fence": "none"});
+    if let (Some(carry), Some(also)) = (carry.as_object_mut(), also.as_object()) {
+        carry.extend(also.clone());
+    }
     ordered::keep(&skiff.carries, &carry).expect("the carry is kept");
     // As a node keeps it: its own account's alone to write, whatever
     // this run's mask would leave open.
@@ -3971,4 +3984,182 @@ async fn a_start_asked_again_under_a_name_an_earlier_carry_left_unanswered_bring
         "the ask again in the wire's own words: {why}"
     );
     brings_none_back(&skiff, dir.path(), (&session, began), &why).await;
+}
+
+// 10 December 2026: a cell's own carry to a room beside failed
+// there, its node brought it back by itself six minutes on, and it
+// stood dark another six. The start named no folder, so its pi
+// opened in the account's home, and pi offers to fork a session
+// opened from another folder than the one it was made in: it stood
+// at that question where nobody saw it. So a carry's line keeps the
+// folder its session's presence says it runs in, as it is told.
+#[tokio::test]
+async fn a_carry_s_line_keeps_the_folder_its_session_ran_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let mut also = parked_off();
+    also["cwd"] = json!("/world/trees/harbour-lane");
+    let rooms = (
+        paid_room("skiff", &["remote", "big"]),
+        paid_room("tern", &["remote"]),
+    );
+    let (shared, _handover) = easing_a_room_beside(&socket, &also, rooms).await;
+    let _stops = Stops(shared.stopped.clone());
+    let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+    assert_eq!(acted["refused"], Value::Null, "the carry is made: {acted}");
+    let line = carry_kept(&socket);
+    assert_eq!(
+        line["folder"],
+        json!("/world/trees/harbour-lane"),
+        "its line keeps where it ran: {line}"
+    );
+}
+
+// The same day: the start that brings a session back names the
+// folder its carry's line keeps, a full path as it is and one under
+// home as one within it, so its pi opens where its session was
+// made and asks nothing. A line that keeps none, as one kept before
+// this was, names none, and nor does one that climbs out of where
+// it says it is.
+#[test]
+fn the_start_that_brings_a_session_back_names_the_folder_its_carry_s_line_keeps() {
+    let back_in = |also: Value| {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, _session, _began) = carried_on_saying(dir.path(), "HARBOR", &also);
+        skiff.back_start("s-harbour").folder
+    };
+    assert_eq!(
+        back_in(json!({})),
+        None,
+        "a line that keeps none names none"
+    );
+    assert_eq!(
+        back_in(json!({"folder": "/world/trees/harbour-lane"})),
+        Some(PathBuf::from("/world/trees/harbour-lane")),
+        "a full path as it is"
+    );
+    assert_eq!(
+        back_in(json!({"folder": "src/harbour"})),
+        Some(PathBuf::from("src/harbour")),
+        "one under home as one within it"
+    );
+    for climbing in [
+        json!("/world/trees/../../etc"),
+        json!("../harbour"),
+        json!(""),
+        json!(7),
+    ] {
+        assert_eq!(
+            back_in(json!({"folder": climbing})),
+            None,
+            "{climbing} names no folder"
+        );
+    }
+    // The newest carry of it from here is the one read: an older
+    // one's folder is where it ran a stay ago, another session's is
+    // not its own, and one from another machine is that machine's.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let also = json!({"folder": "/world/trees/older-lane"});
+    let (skiff, _session, began) = carried_on_saying(dir.path(), "HARBOR", &also);
+    let later = |seconds: i64, session: &str, from: &str, folder: &str| {
+        let at = began + jiff::SignedDuration::from_secs(seconds);
+        json!({"at": at.to_string(), "by": "HARBOR", "session": session,
+               "address": "HARBOR", "quest": QUEST, "from": from, "to": "tern",
+               "why": "skiff is short of memory", "fence": "none", "folder": folder})
+    };
+    for carry in [
+        later(1, "s-harbour", "skiff", "/world/trees/harbour-lane"),
+        later(2, "s-quay", "skiff", "/world/trees/quay-lane"),
+        later(3, "s-harbour", "wren", "/world/trees/wren-lane"),
+    ] {
+        ordered::keep(&skiff.carries, &carry).expect("the carry is kept");
+    }
+    assert_eq!(
+        skiff.back_start("s-harbour").folder,
+        Some(PathBuf::from("/world/trees/harbour-lane")),
+        "its newest carry from here says where"
+    );
+}
+
+// And where its node brings it back, its holder is told that
+// folder: the session's log is opened where the session was made.
+#[tokio::test]
+async fn a_session_is_brought_back_in_the_folder_its_carry_s_line_keeps() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let lane = dir.path().join("lane");
+    fs::create_dir_all(&lane).expect("the folder it ran in");
+    let also = json!({"folder": lane});
+    let (skiff, session, began) = carried_on_saying(dir.path(), "HARBOR", &also);
+    let why = "pi-carry failed: the snapshot was refused";
+    let failing = carry_fails(&skiff, (&session, began), "HARBOR", ("push", why));
+    tokio::pin!(failing);
+    let given = holder_given(dir.path(), &mut failing).await;
+    let held = given_after(&given, "--id").to_owned();
+    let mut let_go = LetGo::default();
+    let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
+    let_go.0.extend([holder, program]);
+    tokio::time::timeout(PATIENCE, failing)
+        .await
+        .expect("it ends once its start is held");
+    assert_eq!(
+        given_after(&given, "--folder"),
+        lane.to_str().expect("a path in words"),
+        "its holder begins it where it ran: {given:?}"
+    );
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "by pi's bare resume of it, as before: {given:?}"
+    );
+}
+
+// The folder may be gone by the return, a lane's removed since. Its
+// session is brought back all the same, at home as it was before a
+// line kept any folder, and the log says so once, naming the folder
+// and the session: where its pi then asks whether to fork it, the
+// seat standing dark is found by one grep.
+#[tokio::test]
+async fn a_session_whose_kept_folder_is_gone_is_brought_back_at_home_and_the_log_says_so() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let gone = dir.path().join("gone");
+    let also = json!({"folder": gone});
+    let (skiff, session, began) = carried_on_saying(dir.path(), "HARBOR", &also);
+    let before = crate::lines::said().len();
+    let why = "pi-carry failed: the snapshot was refused";
+    let failing = carry_fails(&skiff, (&session, began), "HARBOR", ("push", why));
+    tokio::pin!(failing);
+    let given = holder_given(dir.path(), &mut failing).await;
+    let held = given_after(&given, "--id").to_owned();
+    let mut let_go = LetGo::default();
+    let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
+    let_go.0.extend([holder, program]);
+    tokio::time::timeout(PATIENCE, failing)
+        .await
+        .expect("it ends once its start is held");
+    let home = std::env::home_dir().expect("a home");
+    assert_eq!(
+        Path::new(given_after(&given, "--folder")),
+        home,
+        "it begins at home, as before: {given:?}"
+    );
+    let logged = crate::lines::said();
+    let told: Vec<_> = logged[before..]
+        .iter()
+        .filter(|line| line.contains("has no folder"))
+        .collect();
+    let [told] = told.as_slice() else {
+        panic!("the log says so once: {:?}", &logged[before..]);
+    };
+    for words in [
+        format!("skiff has no folder {gone:?}"),
+        "which the carry's line of the session \"s-harbour\" keeps".to_owned(),
+        "so it is brought back at home".to_owned(),
+    ] {
+        assert!(told.contains(&words), "{words}: {told}");
+    }
+    assert_eq!(
+        said_to(&skiff, "HARBOR").len(),
+        1,
+        "and it is asked once, as any brought back"
+    );
 }

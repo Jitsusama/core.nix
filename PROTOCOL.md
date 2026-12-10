@@ -8426,6 +8426,20 @@ agent's in that fence, shown unfenced by nothing, whoever asked the
 carry, since the node fences no start of the person's own and
 starts an agent shown unfenced in no fence: it comes back no looser
 than it ran, and not at all where this machine can't run that fence.
+It begins in the folder the session ran in here, which the carry's
+line keeps as `folder` as its presence said it while it ran: a full
+path as it is, one under home as one within it, and none where the
+line keeps none or the name climbs with `..`. pi runs a session in
+the folder it was made in and asks, of one opened from another,
+whether to fork it; until 10 December 2026 the start named no
+folder, and a session brought back stood at that question in its
+account's home, seen by nobody and hearing nothing it was asked.
+Where the folder is gone by then, a lane's removed since, the
+session is still brought back, at home as before, and the node's
+log says so once, as `<machine> has no folder <folder>, which the
+carry's line of the session "<id>" keeps as where it ran, so it is
+brought back at home, where its agent may ask of nobody whether to
+fork it`: a seat standing dark there is found by that line.
 Where a hold here still names it, nothing is started and nothing
 tried again. A session
 back here is asked once, as a question from `mycelium@<machine>`,
@@ -9007,8 +9021,8 @@ holds against a fenced session only where the fence keeps it
 read-only. Beside the words above, the line keeps
 `carryFailedSteps`, which its session's presence said and the node
 cut to the steps it knows, and what the node itself judged, each
-said where it is read: `fence` and `ran`, and `held` and `starter`
-where the passages on those say each is kept.
+said where it is read: `fence`, `ran` and `folder`, and `held` and
+`starter` where the passages on those say each is kept.
 
 The steer says too, as `takes`, what the machine it goes to takes:
 the line that machine declares as `carry_takes` (The Socket), copied
