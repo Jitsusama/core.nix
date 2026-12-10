@@ -76,11 +76,13 @@
   unasked, his pick for the words typed standing over what they name, a Return that names
   no place waiting while the places are still on their way, as the reading of how they
   stand itself says they are, what becomes of it worked out apart from the line that
-  draws it: let go where the line is put away, his : open or its words, hearer or session
-  other than as he pressed, nothing begun and his words kept once its patience is out or
-  no place is to be had, and else asking him where or starting at the place found, the
-  foot saying of one let go on a line still up that what goes with his words changed, in
-  the words shipped; an in run while they're still coming and none is held saying they
+  draws it: let go by what he did himself where the line is put away, his : open, no start
+  typed any more or a register of his attached, whatever else moved with it, and by what
+  he didn't do where only its rows, hearer or session are other than as he pressed,
+  nothing begun and his words kept once its patience is out or no place is to be had, and
+  else asking him where or starting at the place found, those two functions giving
+  nothing for the foot to say of one he let go himself and, of one he didn't, that what
+  goes with his words changed, in the words shipped; an in run while they're still coming and none is held saying they
   aren't heard yet, which the foot takes off once they are; and the keys going back
   after the ask to the mode his Return came from; and a line that names a thing to start yet
   asks is the void's, the foot saying so and, where a colon typed after one of its words

@@ -391,7 +391,7 @@ Scope {
                 // the start first stood may have failed since.
                 console.info("talk line: a start typed here waits for the places to be heard");
                 whereKept = { text, sent, to: hears.to, at: session?.to ?? "", over: session,
-                    worked: worksAt(session) };
+                    worked: worksAt(session), own: JSON.stringify(registers) };
                 wherePatience.restart();
                 agents()?.askPlaces(true);
             } else if (start === null && Where.asks(startAhead, startPlaces)) {
@@ -493,10 +493,11 @@ Scope {
     property string whereFrom: "insert"
     // His Return on a start that waits for the places to be heard, his words still typed
     // (TalkWhere.js's waits): the line as he pressed, `{ text, sent, to, at, over,
-    // worked }`, the session under it by its address and whole, null while none waits.
-    // Once the places are heard, or aren't to be, it's taken up as it stood, to start,
-    // to ask him where or to say why not (takeUp); a line put away since, a letter
-    // changed or his : opened lets it go, since the Return was for the line as it stood.
+    // worked, own }`, the session under it by its address and whole and the registers
+    // he attached as one word, null while none waits. Once the places are heard, or
+    // aren't to be, it's taken up as it stood, to start, to ask him where or to say why
+    // not (takeUp); a line put away since, a letter changed or his : opened lets it go,
+    // since the Return was for the line as it stood.
     property var whereKept: null
     readonly property bool whereWaits: whereKept !== null
     // What becomes of the Return that waits, its patience run out (`late`) or not
@@ -515,14 +516,14 @@ Scope {
         const text = prompt.text.trim();
         const ahead = starts ? aheadFor(kept.over, kept.worked, kept.text) : null;
         const what = Where.becomes(kept, { up, commanding, ahead, places: startPlaces,
-                sent: Said.said(text, rows), to: hears?.to ?? "", at: session?.to ?? "" },
-            late === true);
+                sent: Said.said(text, rows), to: hears?.to ?? "", at: session?.to ?? "",
+                own: JSON.stringify(registers) }, late === true);
         if (what === Where.WAIT)
             return;
         whereKept = null;
         wherePatience.stop();
         console.info(`talk line: a start typed here waited for the places: ${what}`);
-        const became = Where.saidBecame(what, said, up);
+        const became = Where.saidBecame(what, said);
         if (became !== "")
             refused = became;
         else if (what === Where.ASK)
@@ -540,15 +541,13 @@ Scope {
         if (Where.heardSince(refused, said, startAhead))
             refused = "";
     }
-    // And as what goes with his words changes, or who'd hear them: the wait is for the
-    // line as he pressed, and left until the places came the foot went on saying it
-    // waits over a Return already lost (a council, 2026-12-10). A session come under
-    // the line changes what the foot goes by, which takes it up above.
+    // And as what goes with his words changes: the wait is for the line as he pressed,
+    // and left until the places came the foot went on saying it waits over a Return
+    // already lost (a council, 2026-12-10). A session come under the line changes what
+    // the foot goes by, which takes it up above, as does a thread he opens, which
+    // leaves no start to go by. Who hears them is read once as the line comes up
+    // (bringUp), when no Return waits, so there's nothing to take up as that changes.
     onRowsChanged: {
-        if (whereKept !== null)
-            Qt.callLater(root.takeUp);
-    }
-    onHearsChanged: {
         if (whereKept !== null)
             Qt.callLater(root.takeUp);
     }
