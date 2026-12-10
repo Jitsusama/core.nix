@@ -270,39 +270,80 @@ spent() {
 }
 
 # Removes the copies found, saying each, for `most` seconds in all, and
-# returns 1 where one couldn't be removed. Each has an even share of the
-# time left when its turn comes, so one that can't be removed, tried
-# again at every run, never takes the time of the rest; rm ended at its
-# share has removed a part, and a later run goes on from there. What rm
-# says of a file it can't remove is left for the journal.
+# returns 1 where one couldn't be removed. They take turns, each with an
+# even share of the time left when its turn comes, so one that can't be
+# removed, tried again at every run, never takes the time of the rest;
+# rm ended at its share has removed a part, and has another turn while
+# the run has time, so what one copy leaves of its share goes to the
+# rest. No turn is shorter than a tenth of a second, in which rm would
+# only start: with more copies than the time has such turns for, the
+# oldest have them. Where rm was ended having said it couldn't remove
+# something, the copy has failed, not waited: unsaid, it would read as a
+# part removed each hour for good. What rm says goes to the journal.
 shed() {
-  local old ends now rest limit status failed=0 turn=0 count=${#overdue[@]}
+  local old ends now last rest limit status said turn count fit failed=0
+  local least=100000
+  local -a waiting=("${overdue[@]}") again
+  local -A begun=()
   # In millionths of a second, as the shell's clock reads once its mark
   # is taken out, whichever mark the place writes.
-  ends=$((${EPOCHREALTIME//[!0-9]/} + most * 1000000))
-  for old in "${overdue[@]}"; do
-    now=${EPOCHREALTIME//[!0-9]/}
-    rest=$(((ends - now) / (count - turn)))
-    turn=$((turn + 1))
-    if [ "$rest" -le 0 ]; then
-      echo "$old, kept three days since the move, waits for a later run," \
-        "as this one has spent the $most s it may"
-      continue
+  now=${EPOCHREALTIME//[!0-9]/}
+  ends=$((now + most * 1000000))
+  while [ "${#waiting[@]}" -gt 0 ]; do
+    fit=$(((ends - now) / least))
+    if [ "$fit" -le 0 ]; then
+      break
     fi
-    printf -v limit '%d.%06d' $((rest / 1000000)) $((rest % 1000000))
-    status=0
-    timeout "$limit" rm -rf -- "$old" || status=$?
-    case $status in
-    0) echo "removed $old, kept three days since the move" ;;
-    124)
+    count=${#waiting[@]}
+    if [ "$count" -gt "$fit" ]; then
+      count=$fit
+    fi
+    again=()
+    turn=0
+    for old in "${waiting[@]}"; do
+      last=$now
+      now=${EPOCHREALTIME//[!0-9]/}
+      # The clock is the day's, which can be set: set back, it would
+      # hand what's left of the run that much more, so the run ends.
+      if [ "$now" -lt "$last" ]; then
+        ends=$now
+      fi
+      rest=0
+      if [ "$turn" -lt "$count" ]; then
+        rest=$(((ends - now) / (count - turn)))
+      fi
+      turn=$((turn + 1))
+      if [ "$rest" -lt "$least" ]; then
+        again+=("$old")
+        continue
+      fi
+      printf -v limit '%d.%06d' $((rest / 1000000)) $((rest % 1000000))
+      begun[$old]=1
+      status=0
+      said=$(timeout "$limit" rm -rf -- "$old" 2>&1) || status=$?
+      if [ "$status" = 124 ] && [ -z "$said" ]; then
+        again+=("$old")
+      elif [ "$status" = 0 ]; then
+        echo "removed $old, kept three days since the move"
+      else
+        if [ -n "$said" ]; then
+          printf '%s\n' "$said" >&2
+        fi
+        echo "✕ couldn't remove $old, kept three days since the move" >&2
+        failed=1
+      fi
+    done
+    waiting=("${again[@]}")
+    now=${EPOCHREALTIME//[!0-9]/}
+  done
+  for old in "${waiting[@]}"; do
+    if [ -n "${begun[$old]:-}" ]; then
       echo "removed what of $old, kept three days since the move, this run had" \
         "time for, and a later run removes the rest"
-      ;;
-    *)
-      echo "✕ couldn't remove $old, kept three days since the move" >&2
-      failed=1
-      ;;
-    esac
+    else
+      echo "$old, kept three days since the move, waits for a later run," \
+        "as this one has spent the $most s it may"
+    fi
   done
   return "$failed"
 }

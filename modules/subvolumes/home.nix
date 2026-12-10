@@ -101,8 +101,9 @@ let
   # the drive wrote 14.8 GiB in that minute, with the shell's restart 21 s
   # wide where it took 3; a removal measured alone that day took 47 s
   # over 563,000 files and wrote 15 GiB. So a run removes for two seconds
-  # at most, which there is about 24,000 files and 0.6 GiB written, fewer
-  # on a busy machine, and the rest waits an hour. Each folder is quoted,
+  # at most, which at that removal's mean is about 24,000 files and
+  # 0.6 GiB written; no run of two seconds has been measured, and the
+  # disk writes what rm removed once rm has ended. The rest waits an hour. Each folder is quoted,
   # so a name with a space in it is one folder to systemd and stops no
   # other's.
   seconds = 2;
@@ -161,6 +162,9 @@ in
           Nice = 19;
           IOSchedulingClass = "idle";
           Slice = "background.slice";
+          # The run bounds itself by the day's clock, which can be set as
+          # it runs, so systemd ends one that has gone on a minute.
+          TimeoutStartSec = "1min";
         };
       };
     };

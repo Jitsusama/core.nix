@@ -4,14 +4,16 @@
 # move stamped three days ago or more goes, a younger one and a name no
 # move gave stay, a link is passed by, a folder that's gone still has its
 # copies removed, one that can't be removed ends the run 1 after the
-# rest have gone, and a run spends no longer than it's told over every
-# copy of every folder, each with a share, a later run taking the rest,
-# oldest first. It needs no Btrfs, since removing one needs none; that a
+# rest have gone, and a run spends the time it's told and no longer over
+# every copy of every folder, each with a share and what another leaves
+# of its own, a later run taking the rest, oldest first. It runs the
+# script with errexit set, as its package does. It needs no Btrfs, since removing one needs none; that a
 # move keeps a copy under such a name is the VM test's to show
 # (tests/vm/disks/subvolumes.nix).
 set -euo pipefail
 
 script=$1
+standin=$2
 # Its real path, as the script names what it removes by.
 work=$(mktemp -d)
 work=$(realpath -- "$work")
@@ -36,7 +38,7 @@ most=60
 ahead=''
 kept() {
   status=0
-  said=$(PATH="$ahead$PATH" bash "$script" --kept "$most" "$@" 2>&1) || status=$?
+  said=$(PATH="$ahead$PATH" bash -e "$script" --kept "$most" "$@" 2>&1) || status=$?
 }
 
 # Three days is the line: an hour past it goes, an hour short of it stays.
@@ -93,33 +95,117 @@ chmod 700 "$stuck/held"
 [[ $said == *"couldn't remove $work/$stuck"* ]] || fail "it didn't name the copy left: $said"
 [ ! -e "$after" ] || fail "the copies after one that couldn't be removed stand"
 
-# A run spends no longer than it's told, over every copy of every folder
-# together. A removal that never ends stands in for rm, so only the
-# run's own bound ends it: each of four copies in two folders has its
-# share of one second, none is left to wait behind another, and the run
-# ends well, two seconds over at most where four seconds would be a
-# second for each.
-mkdir -p paced later slow
-printf '%s\n' '#!/bin/sh' 'exec sleep 60' >slow/rm
+# A link bearing a copy's name is no folder a move kept: it stays, and
+# so does what it points at.
+mkdir -p named pointed
+touch pointed/file
+bearing=$(stamped named 100)
+ln -s "$work/pointed" "$bearing"
+kept "$work/named"
+[ "$status" = 0 ] || fail "a link named as a copy ended the run $status: $said"
+[ -L "$bearing" ] || fail "a link named as a copy went"
+[ -e pointed/file ] || fail "what a link named as a copy points at went"
+
+# The cases below run a stand-in for rm that never ends, so only the
+# run's own bound ends it (never-ending-rm.sh, the script named second,
+# which says what it writes and what it does by a copy's name).
+mkdir -p slow
+printf '%s\n' "#!$BASH" "exec '$BASH' '$standin' \"\$@\"" >slow/rm
 chmod +x slow/rm
+export KEPT_TURNS=$work/slow/turns KEPT_LINGERS=$work/slow/lingers
+echo 0 >slow/lingers
+# Runs the script on the folders given with the stand-in for rm, told to
+# spend `most` seconds, and reads what the stand-in wrote: `spent`, the
+# thousandths of a second from its first turn's start to its last's end.
+paced() {
+  : >slow/turns
+  ahead="$work/slow:"
+  kept "$@"
+  ahead=''
+  local first last
+  first=$(awk '$1 == "began" { print $2; exit }' slow/turns)
+  last=$(awk '$1 == "ended" { at = $2 } END { print at }' slow/turns)
+  spent=$(((${last:-0} - ${first:-0}) / 1000))
+}
+# How many turns the stand-in began on the copy named.
+turns() {
+  awk -v copy="$work/$1" '$1 == "began" && $3 == copy { turns++ } END { print turns + 0 }' \
+    slow/turns
+}
+
+# A run spends the time it's told and no longer, over every copy of
+# every folder together, each with a share: four copies in two folders
+# share two seconds. A second for each copy, or two for each folder,
+# would be four; a tenth of the time would be a fifth of a second; and
+# with no shares only the first would have a turn. The last turn may be
+# lost to a busy builder, as it's the shortest, so three must be seen.
+mkdir -p paced later
 younger=$(stamped paced 100)
 older=$(stamped paced 200)
 first=$(stamped later 100)
 last=$(stamped later 200)
 mkdir "$younger" "$older" "$first" "$last"
-most=1
-ahead="$work/slow:"
-began=$SECONDS
-kept "$work/paced" "$work/later"
-took=$((SECONDS - began))
-ahead=''
+most=2
+paced "$work/paced" "$work/later"
 [ "$status" = 0 ] || fail "a run that ran out of time ended $status: $said"
-[ "$took" -le 3 ] || fail "a run told one second took $took over four copies"
+[ "$spent" -le 2750 ] || fail "a run told two seconds kept rm at it $spent ms over four copies"
+[ "$spent" -ge 1500 ] || fail "a run told two seconds kept rm at it only $spent ms"
+seen=0
 for copy in "$older" "$younger" "$last" "$first"; do
   [ -d "$copy" ] || fail "$copy went, though its removal never ended"
-  [[ $said == *"of $work/$copy, kept three days since the move, this run had time for"* ]] ||
-    fail "it didn't say $copy had its share and a later run goes on: $said"
+  held=$(turns "$copy")
+  if [ "$held" -gt 0 ]; then
+    seen=$((seen + 1))
+    [[ $said == *"of $work/$copy, kept three days since the move, this run had time for"* ]] ||
+      fail "it didn't say $copy had its share and a later run goes on: $said"
+  else
+    [[ $said == *"$work/$copy, kept three days since the move, waits for a later run"* ]] ||
+      fail "it didn't say $copy waits: $said"
+  fi
 done
+[ "$seen" -ge 3 ] || fail "only $seen of four copies had a turn in a run with time for each"
+
+# A removal that overruns its share leaves the next copy no turn: it's
+# said to wait, and no rm is started with no time to run in.
+echo 1.5 >slow/lingers
+most=1
+paced "$work/paced"
+echo 0 >slow/lingers
+[ "$status" = 0 ] || fail "a run whose first removal overran ended $status: $said"
+held=$(turns "$younger")
+[ "$held" = 0 ] || fail "a copy had a turn after the run's time was spent"
+[[ $said == *"$work/$younger, kept three days since the move, waits for a later run"* ]] ||
+  fail "it didn't say the copy left no time waits: $said"
+
+# What one copy leaves of its share goes to the rest: the first has half
+# of two seconds, the second fails at once, and the first has a second
+# turn with what's left, so one that can't be removed doesn't halve what
+# the hour removes of the one before it.
+mkdir -p given fails
+quick=$(stamped fails 100)
+long=$(stamped given 100)
+mkdir "$quick" "$long"
+most=2
+paced "$work/given" "$work/fails"
+[ "$status" = 1 ] || fail "a run with a copy rm couldn't remove ended $status: $said"
+[[ $said == *"rm: cannot remove '$work/$quick'"*"couldn't remove $work/$quick"* ]] ||
+  fail "it didn't say what rm said of the copy left: $said"
+held=$(turns "$long")
+[ "$held" -ge 2 ] || fail "the time a failed copy left wasn't given to the other"
+[ "$spent" -ge 1500 ] || fail "with one copy failed, rm was kept at the other only $spent ms"
+[ "$spent" -le 2750 ] || fail "with one copy failed, a run told two seconds took $spent ms"
+
+# A removal ended at its share after rm said it couldn't remove
+# something has failed, however much else of the copy went.
+mkdir -p partly
+part=$(stamped partly 100)
+mkdir "$part"
+most=1
+paced "$work/partly"
+[ "$status" = 1 ] || fail "a run ended while rm couldn't remove ended $status: $said"
+[[ $said == *"rm: cannot remove '$work/$part/held'"*"couldn't remove $work/$part"* ]] ||
+  fail "it didn't say rm couldn't remove a part: $said"
+
 # The next run, with time enough, removes them all, each folder's oldest
 # first, though the younger was made first.
 most=60
