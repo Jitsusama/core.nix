@@ -62,18 +62,32 @@ pub fn unopened(error: &io::Error) -> Option<String> {
     fault(error).then(|| format!("it wouldn't open: {error}"))
 }
 
+/// How many of the places a measure couldn't size whole its log's
+/// line names, each with why: the journal's line holds their count
+/// alone, so the log is where which holder is missing shows.
+const NAMED: usize = 3;
+
 /// What the guard's log says of a measure's places that weren't sized
-/// whole: how many, and the first with why; none where each was. A
-/// place is quoted, as a folder left out is, since any process of the
-/// account may name one.
+/// whole: how many, and the first `NAMED` each with why, in the order
+/// they were measured; none where each was. A place is quoted, as a
+/// folder left out is, since any process of the account may name one.
 #[must_use]
 pub fn left_short(short: &[(PathBuf, String)]) -> Option<String> {
-    let (place, why) = short.first()?;
+    if short.is_empty() {
+        return None;
+    }
+    let named = short.iter().take(NAMED);
+    let named: Vec<String> = named
+        .map(|(place, why)| format!("{}: {why}", crate::quoted(place)))
+        .collect();
+    let more = match short.len().saturating_sub(NAMED) {
+        0 => String::new(),
+        more => format!("; and {more} more"),
+    };
     Some(format!(
-        "the measure of what holds the disks couldn't size {} of its places whole; the \
-         first, {}: {why}",
+        "the measure of what holds the disks couldn't size {} of its places whole: {}{more}",
         short.len(),
-        crate::quoted(place)
+        named.join("; ")
     ))
 }
 
@@ -266,7 +280,8 @@ mod tests {
     use super::{
         COSTLY, LastWalk, SAID, SLOW, Unkept, costliest, keeps, left_short, short, unopened,
     };
-    use crate::anchor::Counted;
+    use crate::anchor::{Counted, Dir};
+    use crate::holders::{Asking, Clears, Kind, Owner, Place, Sized, measure};
     use crate::subvolume::Stamp;
     use std::ffi::OsStr;
     use std::io::{Error, ErrorKind};
@@ -300,19 +315,33 @@ mod tests {
             None,
             "a measure that sized each place whole"
         );
-        let places = [
+        let mut places = vec![
             (PathBuf::from("/home/a/Lib\nrary"), unlisted),
             (PathBuf::from("/home/a/src"), two),
         ];
         let line = left_short(&places).unwrap_or_default();
-        let first = "the first, \"/home/a/Lib\\nrary\": its own folder wouldn't list: ";
+        let first = "whole: \"/home/a/Lib\\nrary\": its own folder wouldn't list: ";
         assert!(
             line.contains("couldn't size 2 of its places whole")
                 && line.contains(first)
                 && line.contains("os error 4")
-                && !line.contains('\n'),
-            "the log's line doesn't count the places and say the first, on its line, \
+                && line.contains("; \"/home/a/src\": it left out 2 names")
+                && !line.contains('\n')
+                && !line.contains("more"),
+            "the log's line doesn't count the places and say each, on its line, \
              with why: {line:?}"
+        );
+        // Past a few, the rest are counted: a line names what is worth
+        // reading first, in the order the places were measured.
+        for late in ["third", "fourth", "fifth"] {
+            places.push((PathBuf::from(late), "it wouldn't open".to_owned()));
+        }
+        let line = left_short(&places).unwrap_or_default();
+        assert!(
+            line.contains("couldn't size 5 of its places whole")
+                && line.contains("\"third\": it wouldn't open; and 2 more")
+                && !line.contains("fourth"),
+            "the log's line doesn't name the first few and count the rest: {line:?}"
         );
         // A place gone since it was named, or since it was opened, holds
         // nothing, and one this account may not read is left out by every
@@ -412,6 +441,67 @@ mod tests {
             keeps(Err(Unkept::Unstamped), &Ok(7), &whole),
             Err(Unkept::Missed),
             "a fault is said before a stamp untold: it is the one to mend"
+        );
+    }
+
+    // Through `measure`, as only the crate may note what a walk left
+    // out: an interrupted call beneath a place, as a Mac's answered on
+    // 10 December, leaves the place its size, short by that folder.
+    #[test]
+    fn a_place_short_by_a_folder_keeps_its_size_and_is_kept_from_the_ledger() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = std::fs::canonicalize(dir.path()).unwrap();
+        let owner = Owner {
+            kind: Kind::Other,
+            name: "src".to_owned(),
+        };
+        let place = Place {
+            path: path.clone(),
+            owner,
+        };
+        let stamp = Stamp {
+            id: 258,
+            transaction: 40,
+            seconds: 1_796_688_000,
+            nanos: 0,
+        };
+        let size = |_: &Dir, counted: &mut Counted, _: &dyn Fn() -> bool| {
+            counted.miss(OsStr::new("Caches"), &Error::from_raw_os_error(libc::EINTR));
+            Ok(7)
+        };
+        let asking = Asking {
+            now: 0.0,
+            stamp: &|_, _| Ok(stamp),
+            stop: &|| false,
+            size: &size,
+            read: &|| None,
+            cleared: &Clears::new(),
+            rest: true,
+        };
+        let mut kept = Sized::default();
+        let measured = measure(vec![place.clone()], &mut kept, &asking)
+            .expect("a fault beneath a place cut the measure short");
+        assert_eq!(
+            measured.sized,
+            [(place, 7)],
+            "a place short by a folder isn't said at what its walk counted"
+        );
+        assert!(
+            matches!(measured.short.as_slice(), [(short, why)]
+                if *short == path && why.starts_with("it left out \"Caches\": ")),
+            "a place short by a folder isn't said so, its folder named: {:?}",
+            measured.short
+        );
+        measured.record(&path, 0.0).unwrap();
+        let entries = crate::ledger::load(&path);
+        assert!(
+            entries.len() == 1 && entries[0].sizes.is_empty(),
+            "the ledger keeps a size short by a folder, to read growth from: {entries:?}"
+        );
+        assert_eq!(
+            (kept.places.get(&path), kept.walks[&path].unkept),
+            (None, Some(Unkept::Missed)),
+            "a size short by a folder is kept by the stamp told, to be spared at"
         );
     }
 }

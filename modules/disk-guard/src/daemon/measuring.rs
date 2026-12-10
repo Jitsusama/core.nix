@@ -100,8 +100,9 @@ impl Handed {
         }
         // A ledger that won't write leaves the holders unsaid only in
         // how much they grew, and a guard started again without the
-        // day each rested size is of.
-        let grew = crate::ledger::record(&self.state, self.now, &whole.sized, &whole.rested);
+        // day each rested size is of. It keeps no size short by a
+        // folder: the holder says that size, and nothing of growth.
+        let grew = whole.record(&self.state, self.now);
         let grew = grew.unwrap_or_else(|error| {
             say!("disk-guard: keeping the ledger: {error}");
             crate::ledger::Grown::new()

@@ -3,7 +3,7 @@
 //! so, and the measure's `walk` line counts it.
 
 use super::holders::home;
-use super::holders_rest::{HOUR, THEN};
+use super::holders_rest::{HOUR, THEN, grow};
 use disk_guard::anchor::{Counted, Dir, NoSize};
 use disk_guard::holders::{self, Asking, Clears, Measured, Place, Sized, Unkept, places};
 use disk_guard::ledger;
@@ -111,12 +111,14 @@ fn a_place_a_fault_left_with_no_size_isnt_said_to_have_grown_once_it_is_sized() 
     let first = places(&config)[0].path.clone();
     let mut kept = Sized::default();
     let (short, _) = measured(places(&config), &mut kept, THEN, Some(libc::EINTR));
-    ledger::record(&state, THEN, &short.sized, &short.rested).unwrap();
+    short.record(&state, THEN).unwrap();
     let entries = ledger::load(&state);
     assert!(
         entries.len() == 1 && !entries[0].sizes.contains_key(&first),
         "the ledger kept a size for a place that had none: {entries:?}"
     );
+    // Another place grows meanwhile, so growth is told at all here.
+    grow(&root, "src/app/more", 64);
     let later = THEN + 2.0 * HOUR;
     let (whole, _) = measured(places(&config), &mut kept, later, None);
     let sized = whole.sized.iter().find(|(place, _)| place.path == first);
@@ -124,11 +126,51 @@ fn a_place_a_fault_left_with_no_size_isnt_said_to_have_grown_once_it_is_sized() 
         matches!(sized, Some((_, bytes)) if *bytes > 0) && whole.short.is_empty(),
         "the place wasn't sized once its folder listed: {whole:?}"
     );
-    let grown = ledger::record(&state, later, &whole.sized, &whole.rested).unwrap();
+    let grown = whole.record(&state, later).unwrap();
+    assert!(
+        grown.keys().any(|grew| grew.ends_with("src/app")),
+        "the place written to since isn't said to have grown: {grown:?}"
+    );
     assert_eq!(
         grown.get(&first),
         None,
         "a place not sized at the measure before is said to have grown by all it holds"
+    );
+}
+
+// A place that won't open for a fault is still there, for all the
+// fault says: it is given no size and said so, and what was kept of it
+// stands for the measure that next opens it, which would otherwise
+// walk whole a place it had rested or spared.
+#[test]
+fn a_place_that_wont_open_is_given_no_size_and_keeps_what_was_kept_of_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(dir.path()).unwrap();
+    let all = places(&home(&root));
+    let first = all[0].path.clone();
+    let mut kept = Sized::default();
+    measured(all.clone(), &mut kept, THEN, None);
+    let walk = kept.walks[&first].clone();
+    // A file where the folder was: its open answers that it is no
+    // folder, which is neither gone nor refused.
+    fs::rename(&first, root.join("aside")).unwrap();
+    fs::write(&first, b"").unwrap();
+    let (short, _) = measured(all.clone(), &mut kept, THEN + HOUR, None);
+    assert!(
+        short.sized.iter().all(|(place, _)| place.path != first),
+        "a place that wouldn't open was given a size: {short:?}"
+    );
+    let [(place, why)] = short.short.as_slice() else {
+        panic!("one place wasn't sized whole, not {:?}", short.short);
+    };
+    assert!(
+        *place == first && why.starts_with("it wouldn't open: "),
+        "the place that wouldn't open isn't said so: {place:?}: {why}"
+    );
+    assert_eq!(
+        kept.walks.get(&first),
+        Some(&walk),
+        "what its last walk cost was let go with a place still there"
     );
 }
 

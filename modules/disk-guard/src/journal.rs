@@ -182,7 +182,7 @@ pub enum Line {
         /// step, or where it was cut short.
         rested: Option<usize>,
         /// For `holders`, the places a fault left short or with no size,
-        /// where any were: the guard's log names the first with why.
+        /// where any were: the guard's log names the first few with why.
         short: Option<usize>,
         /// Whether a writers' hold beginning cut it short, as it does a
         /// measure of the holders, which begins again as the hold ends;

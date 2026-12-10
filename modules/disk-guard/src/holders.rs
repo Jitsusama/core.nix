@@ -287,7 +287,8 @@ pub struct Asking<'a> {
 /// short or with no size, with why (`walks::short`). A place left
 /// with no size is among `short` alone: the holders and the ledger
 /// take it as not sized, where a nought would read as all it holds
-/// having gone, and as all of it grown back at the next measure.
+/// having gone, and as all of it grown back at the next measure. One
+/// short by a folder is among `sized` too, at what its walk counted.
 #[derive(Debug, Default, PartialEq)]
 pub struct Measured {
     pub sized: Vec<(Place, u64)>,
@@ -295,6 +296,20 @@ pub struct Measured {
     pub rested: BTreeMap<PathBuf, f64>,
     pub costliest: Vec<(PathBuf, LastWalk)>,
     pub short: Vec<(PathBuf, String)>,
+}
+
+impl Measured {
+    /// Keeps this measure, taken at `at`, in the ledger of the state
+    /// folder `state`, and says how much each place grew, as
+    /// `ledger::record` does, by the places sized whole alone: a size
+    /// short by a folder a fault hid would read, once it is the oldest
+    /// of the day, as growth by that folder at each measure after.
+    pub fn record(&self, state: &Path, at: f64) -> std::io::Result<crate::ledger::Grown> {
+        let short = |path: &Path| self.short.iter().any(|(place, _)| place == path);
+        let whole = self.sized.iter().filter(|(place, _)| !short(&place.path));
+        let whole: Vec<(Place, u64)> = whole.cloned().collect();
+        crate::ledger::record(state, at, &whole, &self.rested)
+    }
 }
 
 /// Each place's size, as it takes the disk: its blocks, with hard links
@@ -324,10 +339,21 @@ pub fn measure(places: Vec<Place>, kept: &mut Sized, asking: &Asking) -> Option<
             Ok(dir) => dir,
             // A place gone, as most that won't open are, holds nothing.
             Err(error) => {
-                match walks::unopened(&error) {
-                    Some(why) => measured.short.push((place.path, why)),
-                    None => measured.sized.push((place, 0)),
-                }
+                let Some(why) = walks::unopened(&error) else {
+                    measured.sized.push((place, 0));
+                    continue;
+                };
+                // Still there, for all a fault says: what was kept of
+                // it stands, and the measure that next opens it reads
+                // its stamp and its folder again before sparing it.
+                let path = place.path;
+                sized.extend(kept.places.get(&path).map(|keep| (path.clone(), *keep)));
+                walks.extend(
+                    kept.walks
+                        .get(&path)
+                        .map(|last| (path.clone(), last.clone())),
+                );
+                measured.short.push((path, why));
                 continue;
             }
         };
