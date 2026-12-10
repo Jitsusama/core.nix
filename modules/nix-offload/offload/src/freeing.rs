@@ -173,21 +173,32 @@ mod tests {
     fn a_run_past_its_longest_is_ended_with_what_it_started() {
         let dir = tempfile::tempdir().expect("a folder");
         let pid = dir.path().join("pid");
+        // The file stands empty a while before it holds the number, as a
+        // shell under load leaves it between making it and writing it.
         let mut freeing = Freeing::of(&program(
             dir.path(),
-            &format!("sleep 600 & echo $! > '{}'; wait", pid.display()),
+            &format!(
+                "sleep 600 & : > '{0}'; sleep 0.3; echo $! > '{0}'; wait",
+                pid.display()
+            ),
         ));
         let began = Instant::now();
         freeing.tend("work", true, began);
-        let ending = Instant::now() + Duration::from_secs(5);
-        while !pid.exists() && Instant::now() < ending {
+        // Waited for until it holds a number, not until it is there; half
+        // a minute at the most, for a machine under load.
+        let said = || -> Result<i32, String> {
+            let said = fs::read_to_string(&pid).map_err(|error| format!("unread: {error}"))?;
+            said.trim()
+                .parse()
+                .map_err(|error| format!("{said:?} is no pid: {error}"))
+        };
+        let ending = Instant::now() + Duration::from_secs(30);
+        let mut child = said();
+        while child.is_err() && Instant::now() < ending {
             std::thread::sleep(Duration::from_millis(10));
+            child = said();
         }
-        let child: i32 = fs::read_to_string(&pid)
-            .expect("the run says what it started")
-            .trim()
-            .parse()
-            .expect("a pid");
+        let child = child.expect("the run says what it started within half a minute");
         freeing.tend(
             "work",
             true,

@@ -16,7 +16,7 @@ const UNWRITTEN: &str = "couldn't write down what was undone";
 /// What a whole undo asks: agents' timers started once, their work
 /// thawed once, and five things in all, agents' starts let go among
 /// them and the other machine asked twice: its node to keep the stop
-/// as resumed and, that node being from before the act, the run.
+/// as resumed and, that node taking no word of this machine's, the run.
 const WHOLE: [usize; 3] = [1, 1, 5];
 
 /// Whether `line` says a resume of this machine alone, its mark

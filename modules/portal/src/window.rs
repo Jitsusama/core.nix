@@ -603,6 +603,7 @@ impl<Out: Write> Window<Out> {
                         Does::Select(span) => self.selects(span, selecting),
                         Does::Yank => self.yanks()?,
                         Does::OtherEnd => self.joined.other_end(),
+                        Does::Object(object, times) => self.takes(object, times),
                         Does::Pick => self.picks(),
                         Does::Repick => self.picks_again(),
                         Does::Copy(count) => self.copies(count)?,
@@ -7869,13 +7870,132 @@ mod tests {
         // Nothing of it is left on the line: the counts are first again.
         assert_eq!(sides(&opened.rows()[7]), (" NOR", "W 1 needs you"));
         assert_eq!(lit(&opened), vec![], "ended, it's lit still");
-        // The keys that type are refused while one stands, so `viw`
-        // hands the cell no w; and the command line takes it away.
-        opened.type_in("viw");
-        assert_eq!(opened.window.modes.mode, Mode::Normal, "i gave the keys up");
-        assert!(opened.window.modes.selects().is_some(), "i ended it");
+        // Return, which gives the cell the keys, is refused while one
+        // stands; and the command line takes it away.
+        opened.type_in("v");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(
+            opened.window.modes.mode,
+            Mode::Normal,
+            "Return gave them up"
+        );
+        assert!(opened.window.modes.selects().is_some(), "Return ended it");
         opened.type_in(":");
         assert_eq!(lit(&opened), vec![], "it stands under the command line");
+    }
+
+    #[test]
+    fn viw_selects_the_word_under_the_cursor_and_types_the_cell_nothing() {
+        let mut opened = opened("printf 'on two  ab.cd  five\\nend'; sleep 30");
+        opened.until("five");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        // `viw` is in his hand: its i waits for the object's key, said
+        // as his editor says a key that waits, and the w goes to no
+        // cell.
+        opened.type_in("k0wvi");
+        let line = opened.rows().swap_remove(7);
+        assert!(
+            at_right(&line).starts_with("1 character \u{b7} i"),
+            "the i isn't said waiting: {line}"
+        );
+        opened.type_in("w");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "3 characters"));
+        assert_eq!(lit(&opened), [(3, 0), (4, 0), (5, 0)]);
+        assert_eq!(
+            opened.window.modes.mode,
+            Mode::Normal,
+            "the cell has the keys"
+        );
+        // A selection by lines is by letters once it takes a word,
+        // and a count before the i takes that many, the blanks
+        // between two words one of them.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        assert_eq!(sides(&opened.rows()[7]), (" V-L", "1 line"));
+        opened.type_in("3iw");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "7 characters"));
+        assert_eq!(
+            lit(&opened),
+            (3..10).map(|column| (column, 0)).collect::<Vec<_>>()
+        );
+        let before = opened.window.aside.len();
+        opened.type_in("y");
+        let wrote = String::from_utf8_lossy(&opened.window.aside[before..]).into_owned();
+        // "two  ab", as the clipboard is handed it.
+        assert!(
+            wrote.contains("\u{1b}]52;c;dHdvICBhYg==\u{1b}\\"),
+            "{wrote:?}"
+        );
+        // A key that names no object is said not to be here, both
+        // keys, and the selection stands.
+        opened.type_in("vis");
+        let line = opened.rows().swap_remove(7);
+        assert_eq!(at_left(&line), " VIS", "it ended");
+        assert!(line.contains("i s not here"), "{line}");
+    }
+
+    #[test]
+    fn vi_bracket_selects_what_the_brackets_hold_and_one_not_there_leaves_it_be() {
+        let mut opened = opened("printf 'run (a \"b\" c) now\\nend'; sleep 30");
+        opened.until("end");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        // From the b, what the round brackets hold, and then with
+        // them; the bracket is typed to no cell.
+        opened.type_in("k0fbvi(");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "7 characters"));
+        assert_eq!(
+            lit(&opened),
+            (5..12).map(|column| (column, 0)).collect::<Vec<_>>()
+        );
+        opened.type_in("ab");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "9 characters"));
+        assert_eq!(
+            opened.window.modes.mode,
+            Mode::Normal,
+            "the cell has the keys"
+        );
+        // A quote's are of its line, and take the quotes with a.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("0fbva\"");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "4 characters"));
+        assert_eq!(
+            lit(&opened),
+            (7..11).map(|column| (column, 0)).collect::<Vec<_>>()
+        );
+        // A selection by lines stays by lines where the screen holds
+        // no such bracket, and is by letters once it took one.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        opened.type_in("i[");
+        assert_eq!(sides(&opened.rows()[7]), (" V-L", "1 line"));
+        opened.type_in("i)");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "7 characters"));
+    }
+
+    #[test]
+    fn vip_selects_the_paragraph_by_lines_and_asked_too_many_leaves_it_be() {
+        let mut opened = opened("printf 'one\\ntwo\\n\\nthree\\nend'; sleep 30");
+        opened.until("end");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        // From the first line its paragraph is two lines, and the
+        // selection is by lines once it's taken; the p is typed to
+        // no cell.
+        opened.type_in("4kvip");
+        assert_eq!(sides(&opened.rows()[7]), (" V-L", "2 lines"));
+        assert_eq!(
+            opened.window.modes.mode,
+            Mode::Normal,
+            "the cell has the keys"
+        );
+        // Over two lines, `ap` goes on over the line that holds
+        // nothing and the paragraph after it.
+        opened.type_in("ap");
+        assert_eq!(sides(&opened.rows()[7]), (" V-L", "5 lines"));
+        // Asked more paragraphs than the screen holds, a selection
+        // stays what it was, by letters still.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("v9ap");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "1 character"));
     }
 
     #[test]

@@ -1040,21 +1040,24 @@ mod tests {
         assert_eq!(
             [
                 asking(json!({"kind": "question", "said": "Which?"})),
+                asking(json!({"kind": "action", "said": "Sign in"})),
                 asking(json!({"kind": "approval", "said": "May I push?"})),
                 asking(json!({"said": "Look?"})),
                 asking(json!({"kind": "secret-ask", "said": "a secret for gh"})),
                 asking(Value::Null),
             ],
             [
-                (false, Some("question".to_owned())),
+                (true, Some("question".to_owned())),
+                (false, Some("action".to_owned())),
                 (true, Some("approval".to_owned())),
                 (true, Some("want".to_owned())),
                 (false, Some("secret-ask".to_owned())),
                 (false, None),
             ],
-            "a question to its orchestrator isn't Joel's, yet the node counts it as needing him, \
-             so the row keeps it; a want naming no kind is still one; a secret asked for is \
-             kept as the question is, since the node counts any want it leads with; none is none"
+            "a question is Joel's though another orchestrates its session; an action he can't do \
+             now isn't, yet the node counts it as needing him, so the row keeps it; a want \
+             naming no kind is still one; a secret asked for is kept as the action is, since \
+             the node counts any want it leads with; none is none"
         );
     }
 

@@ -21,11 +21,16 @@
 # for while another is under way is told to try again, and one of a
 # disk that isn't Btrfs is refused before anything is kept. A balance
 # of data alone, and one of the trees alone, each restamps the tree a
-# count compares, and the count after reads each subvolume again. While
+# count compares, and the count after reads each subvolume again. A
+# count beside a balance paused has the disk commit the stamp its last
+# move left pending, before it takes it. Root may count a disk by a
+# link to a folder on it. While
 # a balance moves the disk, a count asked for is told to try again and
 # the guard's own says it waits for the balance, neither keeping
 # anything, and the disk is counted once it is still. The account's
-# guard keeps the day's most swap in use.
+# guard keeps the day's most swap in use. The budgets the machine holds
+# the account to are said beside the count by any account: the trees
+# within theirs, and the one tree past what each may hold by name.
 # Each turns on Btrfs's own trees, runs shared by reference and stamps,
 # so only a mounted Btrfs disk shows them. The tests are
 # disk-account-vm-test.py, which pytest runs inside the driver
@@ -71,6 +76,12 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     # count shows as the machine starts.
     jitsusama.disk-guard.settings.account = {
       hours = null;
+      # More than the work trees hold between them, and less than the
+      # largest of them holds alone.
+      budgets = {
+        classes."work trees" = "32MiB";
+        each."work trees" = "3MiB";
+      };
       classes = {
         # First by its name of every class, and a file: the guard
         # searches the disk through the folder it lies in. The class

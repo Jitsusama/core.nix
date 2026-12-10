@@ -26,11 +26,11 @@ target_compile_options(keytimes PRIVATE -Wall -Wextra -Wpedantic -Werror)
 target_link_libraries(keytimes PRIVATE Qt6::Gui Qt6::Qml)
 
 # What it says a press and a held key's repeat were pressed at, and when a
-# wall timer ends, run as the module is built (keytimes_test.cpp), and
-# never installed.
+# wall timer ends, run as the module is built (keytimes_test.cpp, and
+# walltimer_test.cpp's cases with it), and never installed.
 enable_testing()
 qt_add_executable(keytimes_test keytimes_test.cpp keytimes.h keytimes.cpp
-    walltimer.h walltimer.cpp)
+    walltimer.h walltimer.cpp walltimer_test.h walltimer_test.cpp)
 target_compile_options(keytimes_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
 target_link_libraries(keytimes_test PRIVATE Qt6::Gui Qt6::Qml)
 add_test(NAME keytimes_test COMMAND keytimes_test)

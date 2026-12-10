@@ -2362,6 +2362,40 @@ mod tests {
     }
 
     #[test]
+    fn a_question_from_one_another_orchestrates_is_served_as_joels() {
+        let mut inputs = inputs();
+        inputs
+            .sessions
+            .took(&json!({"changed": [{"key": "session:p",
+            "presence": {"addresses": ["P"], "session": "s-p", "orchestratedBy": "O",
+                "wants": {"kind": "question", "said": "which tide?",
+                    "since": "2026-11-13T05:00:00Z"}}}]}));
+        let shown = served(&inputs);
+        let want = shown
+            .get("want:agents:P")
+            .expect("its want is served, though O orchestrates it");
+        let lead = &shown
+            .get("row:agents-top:O")
+            .expect("its orchestrator's row")["row"];
+        assert_eq!(
+            (
+                &want["asked"],
+                &want["rings"],
+                &lead["held"]["anyWaitsOnJoel"]
+            ),
+            (&json!("which tide?"), &json!(true), &json!(true)),
+            "its question is asked of Joel and rings, and its orchestrator's row wears his mark \
+             for it"
+        );
+        let summary = summary_of(&shown);
+        let said = summary.as_str().unwrap_or_default();
+        assert!(
+            said.starts_with("1 needs you"),
+            "the summary counts the one its orchestrator leads as needing him: {said}"
+        );
+    }
+
+    #[test]
     fn a_session_parked_with_joels_want_open_counts_him_needed_in_the_summary() {
         let mut inputs = inputs();
         inputs

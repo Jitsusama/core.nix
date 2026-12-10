@@ -1616,7 +1616,21 @@ impl World for Real {
     fn elsewhere(&self, commit: &str) -> Vec<(String, String)> {
         crate::elsewhere::ran_at(&self.state, commit)
     }
+
+    fn sent_away(&self, check: &str) -> bool {
+        // The plan lists whole tests by name, so a narrowed one, which
+        // `build` never sends, is found in none.
+        crate::elsewhere::sends(&self.state, check)
+    }
 }
+
+/// From how many seconds on the naming of a test's derivation, asked
+/// so as to send the test to another machine, is said. It times the
+/// whole ask (`drv`): the evaluation and its way to a builder and
+/// back, whether or not it named one. A derivation kept from an
+/// earlier asking reads at once, so a line is said only where that
+/// ask is what the sending waited on.
+const SLOW_TO_NAME: u64 = 60;
 
 /// The runs this net has out on other machines, and has sent.
 static ELSEWHERE: crate::elsewhere::Counts = crate::elsewhere::Counts::new();
@@ -1662,7 +1676,17 @@ impl Real {
         let Some(quiet) = plan.quiet(check) else {
             return Sent::Here;
         };
-        let drv = match self.drv(commit, check) {
+        let began = Instant::now();
+        let named = self.drv(commit, check);
+        let took = began.elapsed().as_secs();
+        if took >= SLOW_TO_NAME {
+            say(&format!(
+                "naming {check} at {}'s derivation took {took} s, ahead of sending it to \
+                 another machine",
+                short(commit)
+            ));
+        }
+        let drv = match named {
             Ok(drv) => drv,
             Err(why) => {
                 say(&format!(

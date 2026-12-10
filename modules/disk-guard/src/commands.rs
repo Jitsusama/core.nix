@@ -57,7 +57,7 @@ const GRACE: Duration = Duration::from_millis(200);
 /// guard's own priority, and its timeout bounds it either way. Done in the
 /// child alone, since an account can't raise a thread back from idle.
 #[cfg(target_os = "linux")]
-pub(crate) fn idle() {
+pub fn idle() {
     const IOPRIO_WHO_PROCESS: libc::c_int = 1;
     const IOPRIO_CLASS_IDLE: libc::c_int = 3;
     const IOPRIO_CLASS_SHIFT: libc::c_int = 13;
@@ -72,6 +72,16 @@ pub(crate) fn idle() {
             IOPRIO_CLASS_IDLE << IOPRIO_CLASS_SHIFT,
         );
     }
+}
+
+/// Whether the calling thread is at idle priority for the processor, as
+/// `idle` leaves one.
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn at_idle() -> bool {
+    // SAFETY: it reads the calling thread's own policy and nothing else.
+    let policy = unsafe { libc::sched_getscheduler(0) };
+    policy & !libc::SCHED_RESET_ON_FORK == libc::SCHED_IDLE
 }
 
 /// Puts the calling process in the background band, where macOS throttles

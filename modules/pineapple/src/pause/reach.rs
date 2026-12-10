@@ -1,6 +1,8 @@
 //! What a stop reaches through mycelium, in each realm this machine joins:
 //! agents' starts here, the sessions each machine runs, and the other
-//! machines, each asked to take the stop or its resume by a script.
+//! machines, each asked to take the stop or its resume: by its own
+//! node first (src/pause/beyond.rs), and by a script run there where
+//! the node says the act isn't for its machine.
 
 use std::path::Path;
 
@@ -18,8 +20,9 @@ pub struct Reached {
     pub machine: String,
     /// The realm it was found in.
     pub realm: Option<String>,
-    /// Whether the stop was asked of it and may have run there, so its
-    /// resume has something to undo; false while it is yet to be asked.
+    /// Whether the stop was asked of it and may have landed there, run
+    /// or kept by its node, so its resume has something to undo; false
+    /// while it is yet to be asked.
     pub asked: bool,
 }
 

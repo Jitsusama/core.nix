@@ -11,6 +11,7 @@
 
 mod accounting;
 mod acts;
+mod budgets;
 #[cfg(target_os = "linux")]
 pub use acts::thaw_over;
 mod daemons;

@@ -610,12 +610,15 @@ fn a_count_whose_folder_goes_as_it_keeps_part_of_a_subvolume_fails_as_that_too()
     let mut huge = Disk::new();
     let many = (1 << 20) + 3;
     let runs: Vec<(u64, u64)> = (0..many).map(|index| (index * 2 * BLOCK, BLOCK)).collect();
-    huge.file(TREE_A, 257, TOP, "huge", &runs);
-    // Gone once the work tree's read is under way, so the first file of
-    // its runs, written with more to read, has nowhere to go.
+    // In the last subvolume listed: a count that took the failed write
+    // for a subvolume gone and read on would have none left whose own
+    // end said the same, and so would end otherwise.
+    huge.file(NESTED, 257, TOP, "huge", &runs);
+    // Gone once that subvolume's read is under way, so the first file
+    // of its runs, written with more to read, has nowhere to go.
     let taken = std::cell::Cell::new(false);
     let take = || {
-        if !taken.get() && huge.scans.borrow().contains(&TREE_A) {
+        if !taken.get() && huge.scans.borrow().contains(&NESTED) {
             fs::remove_dir_all(&folder).unwrap();
             taken.set(true);
         }
@@ -681,6 +684,46 @@ fn a_class_cut_short_as_a_subvolume_was_read_is_said_at_each_count_until_it_is_r
         "said no more once it is read whole"
     );
     assert_eq!(held(&third, 3, None), Held::default());
+}
+
+#[test]
+fn a_class_cut_short_between_two_reads_isnt_kept_with_the_subvolume_read_after() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut disk = Disk::new();
+    // The work trees take every name a count gives, so the second work
+    // tree, which a root lies in, is placed as its class alone before
+    // it is read or passed over.
+    let trees = u64::try_from(disk_guard::places::PLACES).unwrap();
+    for tree in 0..trees {
+        let name: &'static str = Box::leak(format!("tree-{tree}").into_boxed_str());
+        disk.file(HOME, 1000 + tree, TREES, name, &[(tree * 2 * BLOCK, BLOCK)]);
+    }
+    disk.folder(TREE_B, 400, TOP, "scratch");
+    let mut marks = Disk::marks();
+    let scratch = Mark {
+        class: 3,
+        each: false,
+    };
+    marks.insert((TREE_B, 400), scratch);
+    let count = |disk: &Disk| counted_by(disk, dir.path(), marks.clone(), 1).unwrap();
+    assert_eq!(count(&disk).unnamed, [2], "the work trees are cut short");
+    // Home is read again and spends the names again; the second work
+    // tree stands, so it is placed, cut short, and passed over; the
+    // subvolume after it changed, and is read.
+    disk.touch(HOME);
+    disk.touch(NESTED);
+    scanned(&disk);
+    assert_eq!(count(&disk).unnamed, [2], "as before");
+    assert_eq!(scanned(&disk), [HOME, NESTED], "the tree between stood");
+    // The trees go, so every name fits. Only home is read again: what
+    // the read after the tree kept is asked as it stands.
+    disk.files.get_mut(&HOME).unwrap().truncate(3);
+    disk.touch(HOME);
+    let third = count(&disk);
+    assert_eq!(
+        third.unnamed, [0u32; 0],
+        "the subvolume read after it kept nothing as cut short: none of its own was"
+    );
 }
 
 #[test]

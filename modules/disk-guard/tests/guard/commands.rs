@@ -42,6 +42,22 @@ fn policy(job: &Job) -> u32 {
 
 #[test]
 #[cfg(target_os = "linux")]
+fn a_thread_put_at_idle_priority_says_it_is_and_no_other_does_for_it() {
+    use disk_guard::commands::{at_idle, idle};
+    // A thread of its own, since none comes back from idle.
+    let lowered = std::thread::spawn(|| {
+        let before = at_idle();
+        idle();
+        (before, at_idle())
+    });
+    let (before, after) = lowered.join().unwrap();
+    assert!(after, "idle once it was put there");
+    // As the case's own thread is, whatever the build runs it at.
+    assert_eq!(before, at_idle(), "and a thread beside it is as it was");
+}
+
+#[test]
+#[cfg(target_os = "linux")]
 fn an_idle_command_runs_at_idle_priority_and_any_other_as_the_guard_does() {
     let mut job = job(&["cat", "/proc/self/stat"]);
     assert_eq!(policy(&job), guards_policy());

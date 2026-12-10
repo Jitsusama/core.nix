@@ -34,6 +34,7 @@ pub mod age;
 pub mod anchor;
 pub mod backing;
 pub mod band;
+pub mod budgets;
 pub mod caches;
 pub mod calls;
 pub mod clears;
@@ -76,6 +77,7 @@ pub mod host;
 pub mod hours;
 pub mod journal;
 pub mod keeps;
+pub mod least;
 pub mod ledger;
 #[cfg(target_os = "linux")]
 pub mod linux;

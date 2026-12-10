@@ -7,7 +7,15 @@
 // 2026-11-16). This one is a Qt timer on the monotonic clock, which ends
 // as soon as the event loop turns past its time. It goes once per start,
 // as the hold needs, with the restart() and stop() the hold calls on
-// QML's Timer, and no start() or running of its own.
+// QML's Timer. Told to `repeat`, it goes again each time it ends, as the
+// tick of the launcher's watch on an opening does: on QML's Timer that
+// tick came only as a frame swapped, so a frame that came late read as
+// the thread held, though it slept (21 of the 22 stalls that began 150 ms
+// or more into Joel's openings at 60 Hz on 2026-12-09 slept half or more
+// of their time). `running` and start() are as QML's Timer has them, which
+// the watch reads and calls, but for two things: `running` is read here
+// and never set, and one told to repeat with no interval ends at every
+// turn of the event loop until it's stopped.
 #pragma once
 
 #include <QObject>
@@ -18,6 +26,8 @@ class WallTimer : public QObject {
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(int interval READ interval WRITE setInterval NOTIFY intervalChanged)
+    Q_PROPERTY(bool repeat READ repeat WRITE setRepeat NOTIFY repeatChanged)
+    Q_PROPERTY(bool running READ running NOTIFY runningChanged)
 
 public:
     explicit WallTimer(QObject *parent = nullptr);
@@ -27,6 +37,16 @@ public:
     int interval() const;
     void setInterval(int interval);
 
+    // Whether it goes again each time it ends, until it's stopped.
+    bool repeat() const;
+    void setRepeat(bool repeat);
+
+    // Whether it's going: from a start until it's stopped, or until it ends
+    // where it doesn't repeat, said so before it says it ended.
+    bool running() const;
+
+    // Starts it where it isn't going; one going keeps the time it has.
+    Q_INVOKABLE void start();
     // Starts it from now, whether or not it was going.
     Q_INVOKABLE void restart();
     // Stops it, so it doesn't end until it's started again.
@@ -35,7 +55,13 @@ public:
 signals:
     void triggered();
     void intervalChanged();
+    void repeatChanged();
+    void runningChanged();
 
 private:
+    void ended();
+    void goes(bool now);
+
     QTimer timer;
+    bool going = false;
 };

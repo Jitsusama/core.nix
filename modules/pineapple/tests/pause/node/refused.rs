@@ -69,8 +69,7 @@ impl Grown {
         }
     }
 
-    /// What a look at `at` gave the room: each stop's name, the gift,
-    /// and whether it failed.
+    /// What a look at `at` gave, every machine's.
     fn look(&mut self, at: u64) -> Vec<Carried> {
         look(
             &mut self.carrier,
@@ -168,6 +167,7 @@ fn a_standing_stop_a_room_refuses_lets_the_resume_it_is_owed_through_in_the_same
     assert_eq!(
         kept_on(&grown.here, "room").map(|kept| kept["resumed"].is_null()),
         Some(false),
-        "so the room's node keeps the first stop as resumed, four minutes sooner"
+        "so the room's node keeps the first stop as resumed, with three of the four \
+         minutes its wait had grown to still to run"
     );
 }

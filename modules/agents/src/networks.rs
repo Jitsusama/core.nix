@@ -168,8 +168,9 @@ pub(crate) fn sessions(top: &[Value]) -> HashMap<String, &Value> {
 /// counts a cell by its own standing alone, any cell with a want as
 /// needing Joel. So a cell whose want Joel put off (top.rs's `putOff`)
 /// leaves needs-you for where it would stand wanting nothing, lighting
-/// nothing for its hour, as does one whose want is put to someone else
-/// (`wants` without `waitsOnJoel`), for where it stands; and a lead
+/// nothing for its hour, as does one whose want isn't his to answer now,
+/// an action he can't do yet or a secret asked for (`wants` without
+/// `waitsOnJoel`), for where it stands; and a lead
 /// wearing his mark for a session under it (`anyWaitsOnJoel`) counts
 /// once more, unless that session, or a marked lead under it, is a cell
 /// here, counted already, or the lead has a want of its own (top.rs's
@@ -843,10 +844,10 @@ mod tests {
     }
 
     #[test]
-    fn a_want_put_to_someone_else_leaves_needs_you_for_where_its_cell_stands() {
+    fn a_want_not_his_to_answer_leaves_needs_you_for_where_its_cell_stands() {
         let asking = |address: &str, state: &str| {
             let mut asking = session(address, state, "session");
-            asking["held"]["wants"] = json!("question");
+            asking["held"]["wants"] = json!("action");
             asking
         };
         let seen = |top: &[Value], names: &[&str], counts: Value| {
@@ -881,7 +882,7 @@ mod tests {
                 json!({"needs-you": 0, "stuck": 0, "moving": 0, "quiet": 0, "dormant": 1}),
                 json!({"needs-you": 1, "stuck": 0, "moving": 1, "quiet": 0, "dormant": 0}),
             ],
-            "a question to its orchestrator wears no mark of Joel's, so the network doesn't say \
+            "an action he can't do now wears no mark of Joel's, so the network doesn't say \
              it needs him; a lead asking so, marked for its member here, counts that one want once"
         );
     }
@@ -890,7 +891,7 @@ mod tests {
     fn a_marked_lead_with_a_want_of_its_own_counts_once_where_the_node_put_it() {
         let mut lead = session("KELP01", "working", "orchestration");
         lead["held"]["anyWaitsOnJoel"] = json!(true);
-        lead["held"]["wants"] = json!("question");
+        lead["held"]["wants"] = json!("action");
         let counts = json!({"needs-you": 1, "stuck": 0, "moving": 1, "quiet": 0, "dormant": 0});
         let team = record(
             "repo.world",
@@ -902,7 +903,7 @@ mod tests {
         let seen = as_marked(&team, &sessions(&[lead]));
         assert_eq!(
             seen["counts"], counts,
-            "the node counted its question to its orchestrator as needing Joel, so its mark for \
+            "the node counted its action, not his to do now, as needing Joel, so its mark for \
              one under it adds nothing and moving stays moving"
         );
     }

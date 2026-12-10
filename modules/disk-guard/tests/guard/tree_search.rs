@@ -5,7 +5,7 @@
 
 use disk_guard::tree_search::{
     EXTENT_DATA, INODE_EXTREF, INODE_REF, Item, Key, Lies, MOVES, ROOT_BACKREF, ROOT_ITEM, Root,
-    items,
+    commit_ended, items,
 };
 use std::ffi::OsString;
 
@@ -225,4 +225,18 @@ fn keys_order_by_object_then_type_then_offset_and_the_next_carries() {
     );
     assert_eq!(Key::MOST.next(), None, "nothing follows the last key");
     assert_eq!(Key::LEAST, key(0, 0, 0));
+}
+
+#[test]
+fn a_commit_a_read_only_disk_refuses_is_as_one_made_and_any_other_failure_is_said_as_its() {
+    let failed = |errno| Err(std::io::Error::from_raw_os_error(errno));
+    assert_eq!(commit_ended(Ok(())).ok(), Some(()), "a commit made");
+    // Nothing is pending on a disk the kernel has made read-only, so
+    // its stamp can't move under the count.
+    assert_eq!(commit_ended(failed(libc::EROFS)).ok(), Some(()));
+    let said = commit_ended(failed(libc::EIO)).unwrap_err().to_string();
+    assert!(
+        said.starts_with("committing the disk's trees before it is counted: "),
+        "said as the commit's: {said}"
+    );
 }

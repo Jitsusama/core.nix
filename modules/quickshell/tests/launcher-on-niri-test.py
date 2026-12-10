@@ -340,8 +340,11 @@ def test_a_word_said_for_a_key_goes_as_the_launcher_shuts(shell: Shell) -> None:
     shell.launcher_closed()
     shell.as_account(shell.ipc("toggle"))
     shell.launcher_ready()
+    # Only q's own word is asked after: a tell due at this opening is the foot's to say.
     again = shell.showing()["saying"]
-    assert again == [], f"the foot said {said} again as it next opened: {again}"
+    assert not any(word in again for word in said), (
+        f"the foot said {said} again as it next opened: {again}"
+    )
     shell.close_launcher()
 
 
@@ -7436,8 +7439,8 @@ def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
 ) -> None:
     """A step entered from a find that closes by itself off its row holds the next Return once.
 
-    Entered from Battery's find for "charge", which holds the Charge row beside it, and served
-    again renamed Cap with no stops, the Charge Limit's step is left back to that find, which
+    Entered from Battery's find for "charge", which holds the Charge row beside it, renamed Cap
+    and then served with no stops, the Charge Limit's step is left back to that find, which
     no longer finds it, so the selection stands on Charge, a row Joel never chose. The Return he
     pressed meaning the step that went holds, its foot saying why, rather than acting on Charge
     (Held.returnUnder). A Return past the key language's wait (300 ms) is no doubled press, so
@@ -7450,10 +7453,25 @@ def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
     # "charge limit", so the find settled on [Charge, Limit] with Limit selected, its own row,
     # and nothing held; renamed Charge Stop, the find for "limit" settled on no rows at all. For
     # "charge" renamed Cap, it settled on [Charge] alone, Charge selected, a Return next held.
-    told_past_the_last_key(machine, charge_limit("Cap", settable=False), LIMIT_STOPS)
+    # Renamed first, while it still holds its stops, and served with none only once the launcher
+    # shows the new name. The stand-in tells each of the shell's watches in a line of its own,
+    # and where a refresh fell between a line with only the stops gone and the line renaming
+    # it, the step left while its row still read Charge Limit: the find for "charge" took it on
+    # that name and kept it in place as it was renamed after, as a Play made a Pause is kept
+    # (Launcher.qml's steadied), and the case went red (6 of the net's 39 runs, 4 to 6 Dec).
+    # Named Cap before anything closes the step, the find can't hold it however the closing
+    # change is split, so it's told split the way that went red: the stops gone alone, which
+    # closes the step, and the row saying it can't be set only once it has left. With the rename
+    # left to that second line, this order held the renamed row when a lab copy ran it. The
+    # rename is told past the stepping Return, and what closes the step comes after the wait
+    # for it, so further past that key still.
+    told_past_the_last_key(machine, charge_limit("Cap", settable=True), [])
     try:
-        # The change may come as two: the leave lands on the step's own row, renamed Cap, and
-        # the find searches again after, taking it. The Return is judged as the rows then stand.
+        shell.launcher_until(lambda shown: shown["path"][-1:] == ["Cap"])
+        machine.told([], LIMIT_STOPS)
+        shell.launcher_until(lambda shown: len(shown["held"]) == depth - 1)
+        machine.told(charge_limit("Cap", settable=False), [])
+        # The Return is judged as the rows stand once the step has left.
         shell.launcher_until(
             lambda shown: len(shown["held"]) == depth - 1 and "Cap" not in shown["rows"]
         )
@@ -7463,17 +7481,17 @@ def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
         # Past language.toml's wait of 300 ms, so the next Return is no doubled press.
         time.sleep(1)
         again = pressed_return(shell)
-    except AssertionError as failed:
+    except (AssertionError, launcher_on_niri.ShowingError) as failed:
         message = f"{failed}\nthe launcher said: {launcher_said(shell, since)}"
-        raise AssertionError(message) from failed
+        raise type(failed)(message) from failed
     said = launcher_said(shell, since)
     shell.close_launcher()
     left = [line for line in said if LEFT_BY_ITSELF in line]
     assert len(left) == 1, f"the step never said once it closed by itself: {said}"
     rows = landed["rows"]
     assert "Cap" not in rows, f"the find still holds the renamed row: {rows}"
-    # "off its row" follows when the leave landed on the renamed row before the find took it.
-    assert "no key's act; a Return next holds" in left[0], f"{left[0]}, over {rows}"
+    # Landed off its row, so it holds wherever the selection stands, never only "off its row".
+    assert left[0].endswith("no key's act; a Return next holds"), f"{left[0]}, over {rows}"
     chose = (landed["selected"] or {}).get("name")
     assert chose == "Charge", f"the leave landed on {chose!r} of {rows}, not the row beside it"
     assert returned["act"] == "waited", f"the Return wasn't held: {returned}"

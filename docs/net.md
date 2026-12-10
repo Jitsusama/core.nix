@@ -708,7 +708,10 @@ pass or two slowed by busy builders. Until a test has three passes known to
 have built, it is read as every test was before 8 December: by its passes not
 known to have built nothing, leaving out any that took under a third of the
 longest of its newest fifty. A round begins its tests longest first by the same
-figure.
+figure, after those `elsewhere.json` sends to another machine, which it starts
+ahead of them all: such a test waits on that machine and on none of the net's
+builders. No more start at once for it, and a listed test that is built on the
+net's machine after all keeps the early place.
 
 Up to four such tests run at once, over the count a round runs at, and a round
 leaves no more than have a place there, the longest first of those new to it.
