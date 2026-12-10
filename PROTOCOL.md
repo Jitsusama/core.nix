@@ -11064,7 +11064,13 @@ line that is the end of what is typed; where it left keys handed on
 as typed, as a join that was killed does, it is the one byte 4, or
 the key spelt out as Ctrl+C is with 100 for 99 (on 9 December 2026
 a window that stayed after its join was killed passed Ctrl+D over
-and closed at nothing but Ctrl+C). It hears
+and closed at nothing but Ctrl+C). A join that is its hold's own
+program is sent no signal by its terminal, and a terminal an SSH
+that ended put back took Ctrl+C as its signal's key and handed
+nothing on: there the join has the terminal hand each key over as
+it is typed, none echoed and none taken for a signal's, and leaves
+it so, the next SSH setting it as it needs (10 December 2026, when
+Ctrl+C closed no such window). It hears
 keys from the
 moment the join has ended, dropping what was typed before, so
 Ctrl+C or Ctrl+D closes it in the 2 seconds before it says it stays
@@ -11197,25 +11203,33 @@ machine, is from `MACHINE` and stands `ordered`, `carrying` or
 from MACHINE. This window follows it once this machine's node lists
 it.` and `Ctrl+C or Ctrl+D closes this window.`, and watches the
 node, its window open. It hears those keys from before it says so,
-read as a window that stays reads them, since a holder's program is
-sent no signal by its terminal, and either ends it with 130. Once
+read as a window that stays reads them, the terminal handing each
+over as it is typed, since a holder's program is sent no signal by
+its terminal, and either ends it with 130; they are heard while the
+node is asked, too. Once
 the session is listed on another machine it is followed as a join
 that waits follows it, above. Once the node says it `ended` and not
 parked, the join says so as above and ends with the code `WORDS`
 ended with. The wait has an end: the records are asked again 30
 seconds on and as many seconds more as the join's process number
 sets, then after twice as long each time, ten minutes at the most,
-and last twenty minutes after the wait began. Once they say no carry
+and last twenty minutes after the wait began and as many seconds
+more as that number sets. Once they say no carry
 takes the session, as of one that failed or came back, the join says
 `No carry takes TITLE from MACHINE any more, so this window waits
-for it no more.`; where at twenty minutes one is still said to take
-it, `TITLE is still listed nowhere, so this window waits for it no
-more.`; and where the session is listed on another machine with
-words the join may not follow, the line above of that. It then says
+for it no more.`; where at that last ask none is said to have
+stopped taking it, `TITLE is still listed nowhere. This window still
+follows it once this machine's node lists it.`; and where the
+session is listed on another machine with words the join may not
+follow, the line above of that. It then says
 the line of the keys again and stays, joined nowhere, until one of
 them closes it, ending with 130, or its last window goes, ending
 with the code `WORDS` ended with: a window that closed itself left
-nothing to say which session it had been (9 December 2026). A node
+nothing to say which session it had been (9 December 2026). One
+that said the session is still listed nowhere watches the node on
+as it stays, asking nothing more, and follows the session whenever
+it is listed on another machine, since a carry may land later than
+the wait stood (10 December 2026). A node
 that says no records at an ask after the first is asked again as
 above. As its last window goes while it still waits, the join is
 handed back to its holder, to wait there as above, and its own

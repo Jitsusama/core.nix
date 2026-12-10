@@ -1542,9 +1542,78 @@ fn carried_no_more(name: &str, on: &str) -> String {
 
 /// What a window that waited on a carry of the session `name` says
 /// once it has waited as long as it does and the node lists the
-/// session nowhere yet.
+/// session nowhere yet, the carry still said to take it.
 fn listed_nowhere(name: &str) -> String {
-    format!("{name} is still listed nowhere, so this window waits for it no more.")
+    format!(
+        "{name} is still listed nowhere. This window still follows it once this machine's \
+         node lists it."
+    )
+}
+
+/// How a wait at a window that waits on a carry ended.
+enum Wait<T> {
+    /// The terminal this process reads hung up.
+    HungUp,
+    /// A key was heard.
+    Pressed(Key),
+    /// The last window on the hold went.
+    Closed,
+    /// What was waited for came.
+    Came(T),
+}
+
+/// Waits for `what` at the hold `windows` are on, until a key is
+/// `pressed`, the last window goes or this process's terminal hangs
+/// up, each read before `what` where they come together: what the
+/// person chose is not lost to what the node says.
+async fn heard_or<T>(
+    pressed: &mut oneshot::Receiver<Key>,
+    windows: &mut Windows,
+    what: impl Future<Output = T>,
+) -> Wait<T> {
+    tokio::select! {
+        biased;
+        () = terminal_hung_up() => Wait::HungUp,
+        key = pressed => Wait::Pressed(key.unwrap_or(Key::Gone)),
+        () = windows.turns(false) => Wait::Closed,
+        came = what => Wait::Came(came),
+    }
+}
+
+/// What `waited` came to; or what the command ends with where a
+/// key ([`closed_at`]) or a hang-up ([`HUNG_UP`]) ended a wait at a
+/// window whose join's words ended with `code`, none where the
+/// last window's going did.
+fn came<T>(waited: Wait<T>, code: i32) -> Result<T, Option<i32>> {
+    match waited {
+        Wait::Came(came) => Ok(came),
+        Wait::HungUp => Err(Some(HUNG_UP)),
+        Wait::Pressed(key) => Err(Some(closed_at(key, code))),
+        Wait::Closed => Err(None),
+    }
+}
+
+/// Has the terminal this process reads hand each key over as it is
+/// typed, echoing none and taking none for a signal's. A hold's own
+/// program is sent no signal by its terminal, and an SSH that ended
+/// has put that terminal back reading by the line and taking Ctrl+C
+/// as its signal's key: typed at a window that said Ctrl+C closes
+/// it, it reached nothing (our council 000131 of 10 December 2026).
+/// The terminal is left so: nothing else reads a hold's, and an SSH
+/// started there next sets it as it needs. Nothing is done where
+/// what is read is no terminal.
+fn keys_come_as_typed() {
+    use rustix::termios::{LocalModes, OptionalActions, SpecialCodeIndex, tcgetattr, tcsetattr};
+    let terminal = rustix::stdio::stdin();
+    let Ok(mut modes) = tcgetattr(terminal) else {
+        return;
+    };
+    modes
+        .local_modes
+        .remove(LocalModes::ICANON | LocalModes::ISIG | LocalModes::ECHO);
+    modes.special_codes[SpecialCodeIndex::VMIN] = 1;
+    modes.special_codes[SpecialCodeIndex::VTIME] = 0;
+    let _ = tcsetattr(terminal, OptionalActions::Now, &modes);
 }
 
 /// What a key heard at a window that waits on a carry, its join's
@@ -2202,26 +2271,33 @@ impl Over {
     /// ending as a parked program does, and a session the node says
     /// ended ends it with `code`. Ctrl+C and Ctrl+D end it with
     /// [`INTERRUPTED`]: a holder's program is sent no signal by its
-    /// terminal, so the keys are read ([`Joining::hears`]). The last
-    /// window going hands the join back to its holder, where it
-    /// waits and watches as it would have; its own terminal's
-    /// hang-up ends it with [`HUNG_UP`].
+    /// terminal, so the keys are read ([`Joining::hears`]), the
+    /// terminal handing each over as it is typed
+    /// ([`keys_come_as_typed`]). The last window going hands the
+    /// join back to its holder, where it waits and watches as it
+    /// would have; its own terminal's hang-up ends it with
+    /// [`HUNG_UP`]. Each is heard while the node is asked, too.
     ///
     /// The wait has an end. The node's carries are asked again
     /// after the join's wait and its spread, then after twice as
     /// long each time up to as long as a session is given to return,
-    /// and last when the wait has stood twice that long. Once the
-    /// node says no carry takes the session, as of one that failed
-    /// or came back, the window says so ([`carried_no_more`]); once
-    /// the wait has stood that long and a carry is still said to
-    /// take it, it says the session is listed nowhere
-    /// ([`listed_nowhere`]); and where the session moved and can't
-    /// be followed, why was said. It then says the keys again and
-    /// stays until one closes it, or its last window or its
-    /// terminal goes, so what it said can be read: a window that
-    /// closed itself left nothing to say which session it had been
-    /// (Joel, 9 December 2026). A window that so waited is not kept
-    /// to be joined again by Return, whatever `code` is.
+    /// and last when the wait has stood twice that long and the
+    /// spread more, so the windows one node's carries emptied
+    /// together ask it last over that long. Once the node says no
+    /// carry takes the session, as of one that failed or came back,
+    /// the window says so ([`carried_no_more`]); once the wait has
+    /// stood that long and none is said to have stopped taking it,
+    /// it says the session is listed nowhere ([`listed_nowhere`]);
+    /// and where the session moved and can't be followed, why was
+    /// said. It then says the keys again and stays until one closes
+    /// it, or its last window or its terminal goes, so what it said
+    /// can be read: a window that closed itself left nothing to say
+    /// which session it had been (Joel, 9 December 2026). One that
+    /// said the session is listed nowhere watches the node on as it
+    /// stays, at no ask's cost, and follows the session whenever it
+    /// is listed: a carry may land later than the wait stood. A
+    /// window that so waited is not kept to be joined again by
+    /// Return, whatever `code` is.
     async fn awaits_a_carry(
         &mut self,
         windows: &mut Windows,
@@ -2232,6 +2308,7 @@ impl Over {
         let (node, on, target) = (self.node.clone(), self.on.clone(), self.target.clone());
         // Heard from before anything is said, so a key typed at
         // what is said is never among what is put aside first.
+        keys_come_as_typed();
         let mut pressed = self.hears(Arc::new(AtomicBool::new(false)));
         self.reset();
         self.say(&carried_line(&saw.name, &on));
@@ -2239,19 +2316,23 @@ impl Over {
         self.closes.push(code);
         let again = self.watches_again + spread(self.watches_again);
         let waits = (again, self.returns_within);
-        let gives_up = tokio::time::Instant::now() + self.returns_within * 2;
+        let began = tokio::time::Instant::now();
+        let gives_up = began + self.returns_within * 2 + spread(self.watches_again);
         let mut wait = again;
-        let mut asks_at = (tokio::time::Instant::now() + wait).min(gives_up);
-        let over = loop {
-            let left = tokio::select! {
-                biased;
-                () = terminal_hung_up() => return HUNG_UP,
-                key = &mut pressed => return closed_at(key.unwrap_or(Key::Gone), code),
-                left = leaves(&node, &on, &target, seat, waits) => Some(left),
-                () = windows.turns(false) => {
-                    return if self.hands_back() { hold::holder::PARKED } else { code };
+        let mut asks_at = (began + wait).min(gives_up);
+        // What is said as the wait ends, and whether the node is
+        // watched on after it.
+        let (over, mut watches) = loop {
+            let left = async {
+                tokio::select! {
+                    biased;
+                    left = leaves(&node, &on, &target, seat, waits) => Some(left),
+                    () = tokio::time::sleep_until(asks_at) => None,
                 }
-                () = tokio::time::sleep_until(asks_at) => None,
+            };
+            let left = match came(heard_or(&mut pressed, windows, left).await, code) {
+                Ok(left) => left,
+                Err(ended) => return self.handed_back_or(ended, code),
             };
             match left {
                 Some(Leaves::Left(said)) => {
@@ -2264,16 +2345,22 @@ impl Over {
                     }
                     if moved.words.is_some() {
                         // Why it is not followed was said.
-                        break None;
+                        break (None, false);
                     }
                 }
                 None => {
                     let now = tokio::time::Instant::now();
-                    if matches!(carried(&node, &saw.id, &on).await, Carried::Nowhere) {
-                        break Some(carried_no_more(&saw.name, &on));
+                    let asked = carried(&node, &saw.id, &on);
+                    let asked = heard_or(&mut pressed, windows, asked).await;
+                    let takes = match came(asked, code) {
+                        Ok(takes) => takes,
+                        Err(ended) => return self.handed_back_or(ended, code),
+                    };
+                    if matches!(takes, Carried::Nowhere) {
+                        break (Some(carried_no_more(&saw.name, &on)), false);
                     }
                     if now >= gives_up {
-                        break Some(listed_nowhere(&saw.name));
+                        break (Some(listed_nowhere(&saw.name)), true);
                     }
                     wait = (wait * 2).min(self.returns_within);
                     asks_at = (now + wait).min(gives_up);
@@ -2284,11 +2371,45 @@ impl Over {
             self.say(&over);
         }
         self.say(ACTS[1]);
-        tokio::select! {
-            biased;
-            () = terminal_hung_up() => HUNG_UP,
-            key = &mut pressed => closed_at(key.unwrap_or(Key::Gone), code),
-            () = windows.turns(false) => code,
+        loop {
+            let left = async {
+                if watches {
+                    leaves(&node, &on, &target, seat, waits).await
+                } else {
+                    std::future::pending().await
+                }
+            };
+            let left = match came(heard_or(&mut pressed, windows, left).await, code) {
+                Ok(left) => left,
+                Err(ended) => return ended.unwrap_or(code),
+            };
+            match left {
+                Leaves::Left(said) => {
+                    self.say(&said);
+                    return code;
+                }
+                Leaves::Moved(moved, by) => {
+                    if self.follows(&moved, by) {
+                        return hold::holder::PARKED;
+                    }
+                    // Why it is not followed was said where it was.
+                    watches = moved.words.is_none();
+                }
+            }
+        }
+    }
+
+    /// What a wait at a window that still waits on a carry, its
+    /// join's words ended with `code`, ends the command with, the
+    /// wait `ended` so ([`came`]): where the last window went the
+    /// join is handed back to its holder ([`Self::hands_back`]),
+    /// ending as a parked program does, or ends with `code` where
+    /// it can't be.
+    fn handed_back_or(&mut self, ended: Option<i32>, code: i32) -> i32 {
+        match ended {
+            Some(ended) => ended,
+            None if self.hands_back() => hold::holder::PARKED,
+            None => code,
         }
     }
 
@@ -2464,6 +2585,11 @@ impl Joining for Over {
         // What was typed at a join that has ended was meant for the
         // program joined: a Ctrl+C among it closes no window.
         let terminal = rustix::stdio::stdin();
+        // A hold's own program is sent no signal by its terminal,
+        // so Ctrl+C is heard there only as a key.
+        if self.windows.is_some() {
+            keys_come_as_typed();
+        }
         let _ = rustix::termios::tcflush(terminal, rustix::termios::QueueSelector::IFlush);
         // A join may leave a terminal read by the character
         // answering only once several keys are typed, or with
