@@ -5295,7 +5295,7 @@ mod tests {
     }
 
     #[test]
-    fn the_realm_s_next_window_opens_with_the_buffers_the_last_kept_that_the_node_holds() {
+    fn the_realm_s_next_window_opens_with_the_buffers_the_last_kept_held_by_the_node_or_not() {
         let script = "echo ready; sleep 30";
         let (opens, state) = keeping("buffers", script, Came::Named);
         let kept = state.last("home").beside("buffers").expect("a file");
@@ -5326,20 +5326,83 @@ mod tests {
         runs(&mut opened, "bd 1");
         assert_eq!(read(), "MIRROR\n", "a buffer taken off is kept");
         drop(opened);
-        // A cell the node holds no more is no buffer of the next
-        // window's, which numbers those kept from one and lists the
-        // cell it opens on after them.
+        // A cell the node doesn't hold, as none of his is just after
+        // a reboot, is a buffer of the next window's still, as a
+        // buffer of his editor's leaves its list by `:bd` alone: the
+        // window numbers those kept from one, lists the cell it
+        // opens on after them, and says the one not held gone, with
+        // no mark of a buffer loaded.
         std::fs::write(&kept, "CLOSED\nMIRROR\n").expect("it's written");
         let mut opened = window_on(next(&state), (60, 14));
         opened.until("ready");
-        assert_eq!(read(), "MIRROR\nGATE01\n", "the list isn't kept anew");
+        assert_eq!(read(), "CLOSED\nMIRROR\nGATE01\n", "one not held is let go");
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
         runs(&mut opened, "ls");
-        assert!(lists(&opened, "Buffers", "2 of 2"), "{:?}", opened.rows());
+        assert!(lists(&opened, "Buffers", "3 of 3"), "{:?}", opened.rows());
         let gate = row_of(&opened, "Gate on a Room");
-        assert!(gate.contains("2 %a"), "{gate:?} isn't after those kept");
+        assert!(gate.contains("3 %a"), "{gate:?} isn't after those kept");
         let mirror = row_of(&opened, "The Mirror Builds");
-        assert!(mirror.contains("1 #h"), "{mirror:?} isn't numbered anew");
+        assert!(mirror.contains("2 #h"), "{mirror:?} isn't numbered anew");
+        let closed = row_of(&opened, "CLOSED");
+        assert!(closed.contains("1    gone"), "{closed:?} isn't said gone");
+        // It is found again once the node holds it, as a cell begun
+        // again after a boot is: under its name, a buffer hidden.
+        node_says(&mut opened, &[says("CLOSED", "shut Doors Open", "quiet")]);
+        opened.type_in("j");
+        let closed = row_of(&opened, "CLOSED");
+        assert!(closed.contains("1  h"), "{closed:?} isn't found again");
+        assert!(!closed.contains("gone"), "{closed:?} is said gone still");
+        runs(&mut opened, "b closed");
+        let asked = opened.asked();
+        assert!(asked.contains(&"join CLOSED".to_owned()), "{asked:?}");
+    }
+
+    #[test]
+    fn a_buffer_the_node_holds_no_cell_for_is_listed_gone_opens_nothing_and_goes_by_dd() {
+        let script = "echo ready; sleep 30";
+        let (opens, state) = keeping("buffers-gone", script, Came::Named);
+        let kept = state.last("home").beside("buffers").expect("a file");
+        let read = || std::fs::read_to_string(&kept).unwrap_or_default();
+        std::fs::create_dir_all(kept.parent().expect("a folder")).expect("it's made");
+        let before = "CLOSED\nSTALE1\nSPENT1\nENDED1\nMIRROR\n";
+        std::fs::write(&kept, before).expect("it's written");
+        let mut opened = window_on(opens, (60, 16));
+        opened.until("ready");
+        assert_eq!(
+            read(),
+            format!("{before}GATE01\n"),
+            "one not held is let go"
+        );
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        runs(&mut opened, "ls");
+        assert!(lists(&opened, "Buffers", "6 of 6"), "{:?}", opened.rows());
+        let _looked = opened.asked();
+        // On its row no session is watched, there being none, and
+        // Return opens nothing and asks the node nothing.
+        opened.type_in("gg");
+        assert_eq!(opened.asked(), ["look away"], "a cell not held was watched");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        notes(&opened, &["nothing to open: CLOSED is gone"]);
+        assert_eq!(opened.asked(), [""; 0], "a cell not held was asked for");
+        // By its address it is said gone as by its number, though a
+        // buffer the node holds is called by a name that holds it.
+        node_says(&mut opened, &[says("MIRROR", "the Closed Mirror", "quiet")]);
+        runs(&mut opened, "b closed");
+        notes(&opened, &["gone: CLOSED"]);
+        assert_eq!(opened.asked(), [""; 0], "another was opened for it");
+        // `dd` on its row takes it off for good, and says of no cell
+        // that it runs on; nor do rows that are each gone.
+        opened.type_in("dd");
+        notes(&opened, &["buffer 1 deleted"]);
+        assert_eq!(read(), "STALE1\nSPENT1\nENDED1\nMIRROR\nGATE01\n");
+        opened.type_in("2dd");
+        notes(&opened, &["2 buffers deleted"]);
+        assert_eq!(read(), "ENDED1\nMIRROR\nGATE01\n", "they are kept off");
+        // Of rows one of which the node holds, that one's runs on.
+        opened.type_in("2dd");
+        notes(&opened, &["2 buffers deleted", "their cells run on"]);
+        assert_eq!(read(), "GATE01\n", "they are kept off");
+        assert!(lists(&opened, "Buffers", "1 of 1"), "{:?}", opened.rows());
     }
 
     #[test]
