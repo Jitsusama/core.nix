@@ -1249,6 +1249,109 @@ fn a_room_holds_to_no_name_a_line_its_ways_file_names_with_no_way_kept() {
     );
 }
 
+// A name the file written from the ways gives was weighed once, as
+// its line was first dialled, and a line dialled with no name stayed
+// so though a way kept bore the name out a moment on: a room started
+// while the ways it kept were a day unsaid, whose maker says each
+// again as it links, held every such line to no name until its node
+// started again, where it held each at once before the names were
+// weighed (our council on the weighing, 000048: F1, F14, F21). The
+// name is weighed again as the ways kept change, upward only: it
+// holds from the moment a way kept bears it out.
+#[test]
+fn a_room_holds_to_its_name_a_line_its_ways_file_names_once_a_way_kept_bears_it_out() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[], &there);
+    made_by(home, "skiff");
+    named(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+    let ways = home.join("s").join("mycelium").join("ways");
+
+    log.says(
+        "names the machine mycelium@192.0.2.10 reaches wren, and no way is kept under that \
+         name: its line is dialled held to no name",
+    );
+    // Its link stands by the time its start is answered.
+    let _ = answered(home, "192.0.2.10");
+    kept_anew(&ways, "wren", "192.0.2.10");
+
+    log.says(
+        "wren is reached by a line of this node's SSH file that its file names so: it is held \
+         to that name from now",
+    );
+}
+
+// A record of which machine made this one that was kept on an end's
+// own first word names no maker for this, and the log said of a way
+// heard from the machine it names that it «is neither that machine
+// nor the one kept as having made this one», which sends whoever
+// reads it to look for another maker (our council, 000048: F3, F17,
+// F20; no test laid the mark: F2, F7, F15, F23).
+#[test]
+fn a_room_holds_to_no_name_a_line_named_by_a_maker_kept_on_its_own_first_word() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[("wren", "192.0.2.10")], &there);
+    made_by(home, "tern");
+    fs::write(home.join("s").join("mycelium").join("said-made-by"), "tern")
+        .expect("the mark of a first word is laid");
+    named(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+
+    log.says(
+        "names the machine mycelium@192.0.2.10 reaches wren, and the way kept under that name \
+         was heard from tern, which is kept as having made this one only on its own first \
+         word: its line is dialled held to no name",
+    );
+}
+
+// Which file is the one written from the ways is told by where it
+// lies, as the two folders are written, and nothing said which one
+// the node took so: a unit that spells the two apart has every name
+// that file gives held unweighed, and one that lays the maker's list
+// beside the ways has its names weighed, and either read as a room
+// that works (the security desk's row, and our council, 000048: F18,
+// F22). The node says it once, as it starts.
+#[test]
+fn a_room_says_which_file_of_ssh_links_it_takes_as_written_from_its_ways() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[("wren", "192.0.2.10")], &there);
+    made_by(home, "tern");
+    named(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+
+    let said = log.says("is taken as written from the ways this node holds");
+    assert!(
+        said.contains(&format!("the links file {}", home.join("lines").display())),
+        "it names another file: {said}"
+    );
+}
+
+// And where none lies beside the file the ways are written to.
+#[test]
+fn a_room_says_that_no_file_of_ssh_links_lies_beside_the_ways_it_writes() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[("wren", "192.0.2.10")], &there);
+    made_by(home, "tern");
+    named(home, &there);
+    let apart = home.join("apart");
+    fs::create_dir(&apart).expect("a folder apart");
+    let (_node, log) = Log::writing_ways(home, &apart.join("told"));
+
+    let said = log.says("none is taken as written from the ways this node holds");
+    assert!(
+        said.contains(&format!("{}", apart.join("told").display())),
+        "it names another file of ways: {said}"
+    );
+}
+
 /// Stands in for a provider's program, and for the room it reaches:
 /// asked for a link, it says the node's own hello back as skiff, a
 /// machine that releases none, and declares what the node's machine
