@@ -84,6 +84,7 @@ pub(super) fn woken(room: &Shared<Memory>) {
     room.store.start_here("01a1", own, true);
     room.read_sessions();
 }
+
 // A reviewers' row of 10 December 2026: a record of this machine
 // whose presence said `heldAs` was read whole by the lane in the
 // hold it named. Only a link writes that word, and on another
