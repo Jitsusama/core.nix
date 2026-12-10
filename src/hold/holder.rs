@@ -2254,6 +2254,7 @@ trait Again: Send + 'static {
 mod kept {
     use std::io;
     use std::os::fd::AsFd;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     use super::{Again, Size, on_end, size_of};
 
@@ -2263,6 +2264,9 @@ mod kept {
         /// The modes the end had as it was opened, none where they
         /// could not be read.
         modes: Option<rustix::termios::Termios>,
+        /// Whether a start was made on the end before, so the one
+        /// being made starts its program again.
+        started: AtomicBool,
     }
 
     impl ChildEnd {
@@ -2273,7 +2277,13 @@ mod kept {
             let (pty, pts) = pty_process::open().map_err(io::Error::other)?;
             pty.resize(size_of(size)).map_err(io::Error::other)?;
             let modes = rustix::termios::tcgetattr(&pts).ok();
-            Ok((pty, Self { pts, modes }, Never))
+            let started = AtomicBool::new(false);
+            let end = Self {
+                pts,
+                modes,
+                started,
+            };
+            Ok((pty, end, Never))
         }
 
         /// Starts `command` on the end at `size`, which the end, never
@@ -2285,28 +2295,37 @@ mod kept {
         /// 2026). What was typed and not read is kept, as it was
         /// before: a person types on while a program starts again.
         ///
-        /// Its echo alone is left off where the last program left it
-        /// off. A program that draws each key itself, ended and
-        /// started again as a session moved in place is, takes a
-        /// while to turn the echo off again, and a terminal set
-        /// echoing meanwhile showed every key typed in that while as
-        /// stray words in the person's window, which nothing draws
-        /// over. The cost: a program that reads by the line and sets
-        /// no modes of its own, started after one that left the echo
-        /// off, reads each line and shows none of it, as it did
-        /// before the modes were set at all.
+        /// Its echo alone is set off at every start after the first.
+        /// A program that draws each key itself, ended and started
+        /// again as a session moved in place is, takes a while to
+        /// turn the echo off again, and a terminal set echoing
+        /// meanwhile showed every key typed in that while as stray
+        /// words in the person's window, which nothing draws over.
+        /// What the last run left says nothing of it: the runtime
+        /// under a pi sets the modes it found at its own start again
+        /// as it exits, so one that drew its own keys throughout left
+        /// the echo on (a run of 10 December 2026), and until then
+        /// the echo was kept off only where it was left off. A start
+        /// after the first is most often the same hold's program
+        /// coming back, since a holder starts again only after an
+        /// end it starts again on ([`super::hold`]); but it runs the
+        /// command its program named, or one named for it, where
+        /// there is one, and that one starts with the echo off too.
+        /// The cost: a program that reads by the line and sets no
+        /// modes of its own, started after the first, a shell named
+        /// to run next among them, reads each line and shows none of
+        /// it. Where the modes couldn't be read as the terminal was
+        /// opened none is set at any start.
         pub(super) fn start(
             &self,
             command: tokio::process::Command,
             _size: Size,
         ) -> io::Result<tokio::process::Child> {
-            use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
+            use rustix::termios::{LocalModes, OptionalActions, tcsetattr};
+            let again = self.started.swap(true, Ordering::SeqCst);
             if let Some(opened) = &self.modes {
                 let mut modes = opened.clone();
-                // Unread, it is set echoing as it was opened.
-                let silent = tcgetattr(&self.pts)
-                    .is_ok_and(|now| !now.local_modes.contains(LocalModes::ECHO));
-                if silent {
+                if again {
                     modes
                         .local_modes
                         .remove(LocalModes::ECHO | LocalModes::ECHONL);
