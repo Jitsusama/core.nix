@@ -30467,6 +30467,8 @@ mod tests {
     mod woken_claims;
     // And an arrival that began no session, asked after and answered.
     mod unbegun;
+    // And a secret's value handed to a node.
+    mod secret;
     // And a machine no way in names any more.
     mod unnamed;
     // And the end of a hold whose record is longer than is read.
