@@ -598,3 +598,48 @@ async fn a_lane_hushed_while_a_word_of_here_shut_it_out_is_asked_anew_once_that_
         "as of any lane tern can't say of: {lane}"
     );
 }
+
+// Our council on that cure (000272, 10 December 2026): it began
+// again the clock of every going such a file hid, one already told
+// among them. A telling is kept a day and a loss is told within a
+// day of its going being known, so a going told under the file and
+// known anew once the file went outlasted its telling: tern was
+// asked again and the same loss told the same cell a second time.
+// A going passed on as ended while hid keeps the clock it has.
+#[tokio::test]
+async fn a_lane_told_while_a_word_of_here_shut_it_out_is_told_once_though_that_word_goes() {
+    const DAY: i64 = 24 * 60;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "p1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    gone_from_tern(&store, ("0p01", "LANE01"), "p1");
+    names_skiff(&store, ("0p01", "LANE01"));
+
+    let (skiff, (mut lines, mut writing)) = skiff_linked(dir.path(), &store, &terns_end()).await;
+    let asked = heard(&mut lines).await;
+    let ended = json!({"0p01": {"is": "ended", "since": "2026-12-10T07:00:00Z"}});
+    said(&mut writing, &answer(&asked, &ended)).await;
+    looks_until(&skiff, 1, || !told_lost(&store).is_empty()).await;
+    // A look under the file once the lane is told, as a node that
+    // runs makes many: the going is to stay out of those it hides.
+    looks_in(&skiff, 60);
+    assert!(
+        handed_nothing(&mut lines).await,
+        "told, it is asked of no more"
+    );
+
+    store.remove_presence("0p01", "skiff").expect("let go");
+    // The look that finds the file gone, one past a settle from it,
+    // one past the day the telling is kept, and one inside a day of
+    // the file's going.
+    for minutes in [120, 131, DAY + 10, DAY + 119] {
+        looks_in(&skiff, minutes);
+        assert!(
+            handed_nothing(&mut lines).await,
+            "{minutes} minutes on, tern is asked nothing more"
+        );
+    }
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "and its starter was told once: {told:?}");
+}

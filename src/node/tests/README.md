@@ -160,8 +160,8 @@ areas sharing one would hide one from a reader:
   can't say of, gives no answer of or can't be asked of is told as
   before, saying which, and never counted or worded as a loss. A
   lane whose id a presence naming this machine goes by is told on
-  `ended` alone, and one hushed so is asked anew once that presence
-  goes.
+  `ended` alone; one hushed so is asked anew once that presence
+  goes, and one told so is told no more then.
 - `starts_of.rs`: a room's starts stopped, resumed or listed from
   where the person works. The node there hands the ask to the link
   that reaches the room now, for the person alone; the room's node
