@@ -21,7 +21,9 @@
 # Where it can't judge, it fails saying why: a BASE that isn't HEAD's own,
 # a test attribute over no function it can name, a merge in the range, a
 # commit that won't revert cleanly, a tree that doesn't compile, a test
-# ignored or never named, or results of one name that disagree.
+# ignored or never named, or results of one name that disagree. A HEAD
+# that only takes main back, each commit git's own taking back of a
+# merge on BASE's line, adds no test of its own and is judged of none.
 #
 #   red-first.sh --reads COMMIT
 #
@@ -268,6 +270,54 @@ cargo=${RED_FIRST_CARGO:-cargo}
 if ! git merge-base --is-ancestor "${base}" "${head}"; then
   echo "Can't judge: BASE isn't an ancestor of HEAD, so the diff and the commits to revert disagree; rebase HEAD onto BASE."
   exit 2
+fi
+
+# A head that only takes main back owes this nothing: each commit of
+# it has one parent, says `This reverts commit` and a whole sha, that
+# sha a merge on BASE's own line that brought no taking back itself,
+# and holds the tree git makes taking that merge back to its first
+# parent over the commit's parent. It adds no test of its own: what
+# it lays down again stood on main and was judged where it landed.
+# The taking back of a merge that brought a taking back lays a change
+# down again, and that is a change, judged as any is. From 10 December 2026, when a test laid
+# over a cut one was first named, until the change after, the taking
+# back of a merge of that shape named the test it laid down again and
+# ended 2, as the taking back of a merge that cut a test whole always
+# had: the way back from a break waited on a check of tests it
+# doesn't add. A commit that says less, a merge taken back by hand, a
+# clash mended in it or anything else beside it is judged as any
+# change is; so is a head git can't be asked of.
+# It leaves `taking` set where the head is such a one, and empty at
+# the first thing that isn't so; a commit read alone is its own base
+# and takes nothing back.
+taking=""
+only_takes_back() {
+  local line revs rev said taken brought made tree
+  revs=$(git rev-list --parents "${base}..${head}") || return 0
+  [[ -n ${revs} ]] || return 0
+  line=$(git rev-list --first-parent --parents "${base}") || return 0
+  while read -r rev said; do
+    [[ ${said} =~ ^[0-9a-f]+$ ]] || return 0
+    said=$(git log -1 --format=%B "${rev}") || return 0
+    [[ ${said} =~ This\ reverts\ commit\ ([0-9a-f]{40})([^0-9a-f]|$) ]] || return 0
+    taken=${BASH_REMATCH[1]}
+    grep -qE "^${taken} [0-9a-f]+ [0-9a-f]+\$" <<< "${line}" || return 0
+    brought=$(git rev-list -E --grep='This reverts commit [0-9a-f]{4}' \
+      "${taken}^1..${taken}^2") || return 0
+    [[ -z ${brought} ]] || return 0
+    made=$(git merge-tree --write-tree --no-messages --merge-base="${taken}" \
+      "${rev}^" "${taken}^1" 2> /dev/null) || return 0
+    tree=$(git rev-parse --verify "${rev}^{tree}") || return 0
+    [[ ${made} == "${tree}" ]] || return 0
+  done <<< "${revs}"
+  taking=1
+}
+only_takes_back
+if [[ -n ${taking} ]]; then
+  echo "HEAD only takes back what main held: each of its commits is git's own taking back" \
+    "of a merge on BASE's line that brought no taking back, so it adds no test of its own" \
+    "and there's nothing to judge."
+  exit 0
 fi
 
 # A function added under an added test attribute, the added lines between
