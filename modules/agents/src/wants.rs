@@ -82,7 +82,7 @@ impl Wants {
         }
         // Only by an address of an address's shape, as an act is asked
         // (acts.rs): the long s reads as S in Unicode's capitals.
-        let address = match asked_by("not-now", said["address"].as_str()) {
+        let address = match asked_by("not-now", &said["address"]) {
             Ok(address) => address,
             Err(why) => return Some(Err(why)),
         };
@@ -394,7 +394,7 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
     // Only by an address of an address's shape, as an act is asked
     // (acts.rs): this is the steer that carries Joel's answer, and the
     // long s reads as S in Unicode's capitals.
-    let address = match asked_by("answer", said["address"].as_str()) {
+    let address = match asked_by("answer", &said["address"]) {
         Ok(address) => address,
         Err(why) => return Some(Err(why)),
     };
@@ -618,13 +618,28 @@ mod tests {
             matches!(held.put_off(&json!({"ask": "not-now"})), Some(Err(_))),
             "and one naming no session is refused"
         );
-        assert!(
-            matches!(
-                held.put_off(&json!({"ask": "not-now", "address": "\u{17f}kiff",
-                    "known": "SKIFF approval-1"})),
-                Some(Err(_))
-            ),
+        assert_eq!(
+            held.put_off(&json!({"ask": "not-now", "address": "\u{17f}kiff",
+                "known": "SKIFF approval-1"})),
+            Some(Err(
+                "not-now names \"\\u{17f}kiff\", which has no address's shape, so it's for no \
+                 session"
+                    .to_owned()
+            )),
             "as is one naming it by a long s, which only Unicode's capitals read as SKIFF"
+        );
+        let mut odd = served(&[asking(
+            "SKIFF",
+            "running",
+            &json!({"kind": "approval", "id": "approval-1"}),
+        )]);
+        odd[0]["address"] = json!("\u{17f}kiff");
+        held.hold(odd.iter());
+        assert_eq!(
+            held.put_off(&json!({"ask": "not-now", "address": "SKIFF",
+                "known": "SKIFF approval-1"})),
+            Some(Err("SKIFF wants nothing of Joel to put off".to_owned())),
+            "nor is a want held at a long s the one SKIFF is asked for"
         );
         assert_eq!(
             held.put_off(&json!({"ask": "answer"})),
@@ -918,17 +933,31 @@ mod tests {
             ),
             "a session asking nothing is refused"
         );
-        assert!(
-            matches!(
-                answer_of(
-                    &json!({"ask": "answer", "address": "\u{17f}kiff", "value": "high",
-                        "want": "question@2026-11-13T05:00:00.000Z"}),
-                    &wants,
-                    0
-                ),
-                Some(Err(_))
+        assert_eq!(
+            answer_of(
+                &json!({"ask": "answer", "address": "\u{17f}kiff", "value": "high",
+                    "want": "question@2026-11-13T05:00:00.000Z"}),
+                &wants,
+                0
             ),
+            Some(Err(
+                "answer names \"\\u{17f}kiff\", which has no address's shape, so it's for no \
+                 session"
+                    .to_owned()
+            )),
             "as is one asked by a long s, which only Unicode's capitals read as SKIFF"
+        );
+        let mut odd = skiff_asks();
+        odd[0]["address"] = json!("\u{17f}kiff");
+        assert_eq!(
+            answer_of(
+                &json!({"ask": "answer", "address": "SKIFF", "value": "high",
+                    "want": "question@2026-11-13T05:00:00.000Z"}),
+                &odd,
+                0
+            ),
+            Some(Err("SKIFF asks Joel nothing he can answer here".to_owned())),
+            "nor is a want served at a long s the one SKIFF is asked for"
         );
         assert_eq!(
             answer_of(
