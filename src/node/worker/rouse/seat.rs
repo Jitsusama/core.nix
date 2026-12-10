@@ -254,20 +254,23 @@ impl<'a> Held<'a> {
         }
     }
 
-    /// Whether it has left `name`, one it lists: it is out of
-    /// reach, so it may have ended unseen, and a session that
-    /// ended went by `name` and says a later time than its own,
-    /// so that one took the name up after it. One in reach holds
+    /// Whether it has left a name it lists: it is out of reach,
+    /// so it may have ended unseen, and a session that ended
+    /// went by a name `same` takes for that one and says a later
+    /// time than its own, so that one took the name up after it.
+    /// What is the same name is the caller's to say, since a name
+    /// lent is matched in any case and a word of who leads one is
+    /// found letter for letter. One in reach holds
     /// each name it lists whatever an ended one says, since a
     /// session that waits writes no presence anew. Where its own
     /// time does not read nothing is left, and an end that says
     /// none that reads is in no `ends`: a seat woken once for a
     /// name its leader left costs less than one left asleep on
     /// its leader's question.
-    fn left(&self, name: &str, ends: &Ends) -> bool {
+    fn left(&self, ends: &Ends, same: impl Fn(&str) -> bool) -> bool {
         let later = |own: Timestamp| {
             let took = |(at, names): &(Timestamp, Vec<String>)| {
-                *at > own && names.iter().any(|one| one.eq_ignore_ascii_case(name))
+                *at > own && names.iter().any(|one| same(one))
             };
             ends.iter().any(took)
         };
@@ -291,8 +294,11 @@ impl Leads {
 /// A park of this machine's that an earlier boot wrote is out of
 /// reach in both, until its session is begun again. And a session
 /// out of reach holds no name it left ([`Held::left`]): it lends
-/// none such, holds none for a seat that says it, and says nothing
-/// of who leads it.
+/// none such and holds none for a seat that says it, in whatever
+/// letters the one that ended listed it, and says nothing of who
+/// leads it where that one listed it letter for letter, since its
+/// word is found by those letters and that one's then stands
+/// under them.
 pub(super) fn read<'a>(
     sessions: impl Iterator<Item = &'a Session>,
     here: Here<'_>,
@@ -309,15 +315,14 @@ pub(super) fn read<'a>(
             names: one.session.orchestrated_by.as_deref().is_some_and(may_name),
             ended: ended(&one),
         };
-        let mut its: Vec<String> = (one.names.iter())
-            .filter(|name| !one.left(name, &ends))
-            .cloned()
-            .collect();
-        for led in &its {
+        let says = |name: &&String| !one.left(&ends, |took| took == name.as_str());
+        for led in one.names.iter().filter(says) {
             if said.get(led).is_none_or(|(kept, _)| rank >= *kept) {
                 said.insert(led.clone(), (rank, one.session.orchestrated_by.clone()));
             }
         }
+        let lends = |name: &&String| !one.left(&ends, |took| took.eq_ignore_ascii_case(name));
+        let mut its: Vec<String> = one.names.iter().filter(lends).cloned().collect();
         seats.extend(one.seat);
         if one.reach > Reach::Ended {
             its.push(one.session.id.clone());

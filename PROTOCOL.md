@@ -753,7 +753,9 @@ name a session in reach goes by, nor one it left: a name a session
 that ended went by, in any case, where that one's presence says a
 later `at` than its own, each read as a time. A name it left it
 holds for no seat that says it, and what it says of who leads it is
-not read. Only a session out of reach has left a name, since only it
+not read where the one that ended lists the name letter for letter,
+as news finds its sender: that one's word stands there in its place.
+Only a session out of reach has left a name, since only it
 may have ended unseen: one in reach holds each name it lists whatever
 an ended one says, since its `at` may stand still while it waits, so
 an older one tells of nothing left. Where
