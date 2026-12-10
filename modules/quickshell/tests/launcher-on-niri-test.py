@@ -7439,8 +7439,8 @@ def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
 ) -> None:
     """A step entered from a find that closes by itself off its row holds the next Return once.
 
-    Entered from Battery's find for "charge", which holds the Charge row beside it, and served
-    again renamed Cap with no stops, the Charge Limit's step is left back to that find, which
+    Entered from Battery's find for "charge", which holds the Charge row beside it, renamed Cap
+    and then served with no stops, the Charge Limit's step is left back to that find, which
     no longer finds it, so the selection stands on Charge, a row Joel never chose. The Return he
     pressed meaning the step that went holds, its foot saying why, rather than acting on Charge
     (Held.returnUnder). A Return past the key language's wait (300 ms) is no doubled press, so
@@ -7453,10 +7453,19 @@ def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
     # "charge limit", so the find settled on [Charge, Limit] with Limit selected, its own row,
     # and nothing held; renamed Charge Stop, the find for "limit" settled on no rows at all. For
     # "charge" renamed Cap, it settled on [Charge] alone, Charge selected, a Return next held.
-    told_past_the_last_key(machine, charge_limit("Cap", settable=False), LIMIT_STOPS)
+    # Renamed first, while it still holds its stops, and served with none only once the launcher
+    # shows the new name. The stand-in tells each of the shell's watches in a line of its own,
+    # and where a refresh fell between a line with only the stops gone and the line renaming
+    # it, the step left while its row still read Charge Limit: the find for "charge" took it on
+    # that name and kept it in place as it was renamed after, as a Play made a Pause is kept
+    # (Launcher.qml's steadied), and the case went red (6 of the net's 39 runs, 4 to 6 Dec).
+    # Named Cap before anything closes the step, the find can't hold it however the closing
+    # change is split.
+    told_past_the_last_key(machine, charge_limit("Cap", settable=True), [])
+    shell.launcher_until(lambda shown: shown["path"][-1] == "Cap")
+    machine.told(charge_limit("Cap", settable=False), LIMIT_STOPS)
     try:
-        # The change may come as two: the leave lands on the step's own row, renamed Cap, and
-        # the find searches again after, taking it. The Return is judged as the rows then stand.
+        # The Return is judged as the rows stand once the step has left.
         shell.launcher_until(
             lambda shown: len(shown["held"]) == depth - 1 and "Cap" not in shown["rows"]
         )
@@ -7475,8 +7484,8 @@ def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
     assert len(left) == 1, f"the step never said once it closed by itself: {said}"
     rows = landed["rows"]
     assert "Cap" not in rows, f"the find still holds the renamed row: {rows}"
-    # "off its row" follows when the leave landed on the renamed row before the find took it.
-    assert "no key's act; a Return next holds" in left[0], f"{left[0]}, over {rows}"
+    # Landed off its row, so it holds wherever the selection stands, never only "off its row".
+    assert left[0].endswith("no key's act; a Return next holds"), f"{left[0]}, over {rows}"
     chose = (landed["selected"] or {}).get("name")
     assert chose == "Charge", f"the leave landed on {chose!r} of {rows}, not the row beside it"
     assert returned["act"] == "waited", f"the Return wasn't held: {returned}"
