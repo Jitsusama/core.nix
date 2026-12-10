@@ -9658,8 +9658,9 @@ impl<S: Store> End<S> {
 
     /// Whether something held the other end to its name before it
     /// said one, so what it says as that machine's own word may be
-    /// read so, as the rule for a take's word has it
-    /// ([`Self::takes_no_word_because`]):
+    /// read so, its word of its own way among it
+    /// ([`ways::Passing::named_ahead`]), as the rule for a take's
+    /// word has it ([`Self::takes_no_word_because`]):
     ///
     /// - the key its link came in by, pinned to that name by a hand,
     ///   or from a way the machine that made this one passed on
@@ -11400,6 +11401,11 @@ impl<S: Store> End<S> {
         let Some(mut passing) = self.ways.take() else {
             return Ok(());
         };
+        // Those that waited are heard here, by what holds the far
+        // end to its name now, read only where some wait.
+        if passing.waits() {
+            passing.named_ahead(self.held_to_its_name_ahead());
+        }
         let (passing, says) = tokio::task::spawn_blocking(move || {
             let maker = ways::Maker::kept(made, places.as_ref());
             passing.hear(Vec::new(), ways::now(), &maker);
@@ -11457,6 +11463,10 @@ impl<S: Store> End<S> {
         let Some(mut passing) = self.ways.take() else {
             return Ok(());
         };
+        // What held the far end to its name is read as each frame
+        // is heard too: its own word of its way is kept only where
+        // something did.
+        passing.named_ahead(self.held_to_its_name_ahead());
         let passing = tokio::task::spawn_blocking(move || {
             // Which machine made this one is read as each frame is
             // heard: an end may have said so since the last.

@@ -126,6 +126,11 @@ pub struct Passing {
     other: String,
     /// Whether this machine made the other end's.
     made_it: bool,
+    /// Whether something held the other end to the name it goes by
+    /// before it said one, as its link's end last told
+    /// ([`Self::named_ahead`]): only then does its word of its own
+    /// way write a record anew or change the way held.
+    named_ahead: bool,
     /// Whether the link's log was told that ways are let go over it.
     let_go: bool,
     /// The way last said to the other end or heard from it for each
@@ -156,6 +161,7 @@ impl Passing {
             machine: machine.to_owned(),
             other: other.to_owned(),
             made_it,
+            named_ahead: false,
             let_go: false,
             told: BTreeMap::new(),
             read: None,
@@ -168,6 +174,15 @@ impl Passing {
     #[must_use]
     pub const fn made_it(&self) -> bool {
         self.made_it
+    }
+
+    /// Tells whether something held the other end to the name it
+    /// goes by before it said one, which its link's end knows and
+    /// says ahead of each hearing, of ways said or of ways that
+    /// waited, since what holds an end may be read anew while its
+    /// link stands. Until it is told so, none did.
+    pub const fn named_ahead(&mut self, held: bool) {
+        self.named_ahead = held;
     }
 
     /// Whether the link's log is yet to be told that ways are let go
@@ -465,7 +480,19 @@ impl Passing {
     /// way, as of `now`, when it was heard: under its own name,
     /// unless the record stands as its maker's
     /// ([`Self::stands_as_its_makers`]), which is left as it is. It
-    /// is noted as said over this link either way.
+    /// is noted as said over this link either way. Where nothing
+    /// held the other end to its name before it said one
+    /// ([`Self::named_ahead`]) that name is its hello's word and no
+    /// more, so its word writes no record anew and changes no way
+    /// held: it is kept only where the very way already stands as
+    /// its machine's own word or its maker's
+    /// ([`Self::stands_already`]), and else let go. A way kept as
+    /// heard from its own machine is one a maker says on to each
+    /// machine it made, which keeps it as its maker's word
+    /// ([`Self::say`]), so an end first to say a name, or let in by
+    /// a key from a way it passed on itself, had that name's way
+    /// said on as the maker's (the owner's ruling on our council
+    /// 000027, 10 December 2026).
     fn hear_its_own(&mut self, way: Way, now: Timestamp, maker: &Maker) -> Result<(), String> {
         let name = self.other.clone();
         self.told.insert(name.clone(), (way.clone(), now));
@@ -473,6 +500,13 @@ impl Passing {
             return Ok(());
         }
         let file = self.folder.join(&name);
+        if !self.named_ahead && !self.stands_already(&way, now, maker) {
+            return Err(format!(
+                "it is {name}'s own, and a machine's own word of its way, said over a link \
+                 nothing held to its name before it said one, keeps only the very way \
+                 already held as its own word or its maker's"
+            ));
+        }
         let heard = Heard {
             way,
             from: name.clone(),
@@ -525,6 +559,23 @@ impl Passing {
         })
     }
 
+    /// Whether `way`, the other end's own, is the very one held for
+    /// its machine as of `now`, as heard from that machine or from
+    /// `maker`, the machine that made this one: what the word of an
+    /// end nothing held to its name may still keep alive
+    /// ([`Self::hear_its_own`]). It then takes no name and changes
+    /// no way, so no two machines that kept each other by their own
+    /// word lapse for their maker's silence (the owner's order,
+    /// 81ea86fd, 10 December 2026). A way held as heard from any
+    /// other end is that end's word, and stands as it was heard.
+    fn stands_already(&self, way: &Way, now: Timestamp, maker: &Maker) -> bool {
+        let Ok(Some(held)) = kept(&self.folder.join(&self.other), &self.other, now) else {
+            return false;
+        };
+        let makers = matches!(maker, Maker::Another(made) if *made == held.from);
+        held.way == *way && (held.from == self.other || makers)
+    }
+
     /// Whether the other end's machine has said its own way over its own
     /// link with this machine, and that way stands as of `now`: the
     /// way kept for it was heard from it, or from `maker`, the
@@ -564,13 +615,15 @@ mod tests {
     }
 
     /// Kestrel's passing of the ways kept in `folder` over a link
-    /// with osprey, nothing said over it yet.
+    /// with osprey, one held to that name before it said one,
+    /// nothing said over it yet.
     fn with_osprey(folder: &std::path::Path) -> Passing {
         Passing {
             folder: folder.to_owned(),
             machine: "kestrel".to_owned(),
             other: "osprey".to_owned(),
             made_it: false,
+            named_ahead: true,
             let_go: false,
             told: BTreeMap::new(),
             read: None,
