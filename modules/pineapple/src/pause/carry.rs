@@ -586,19 +586,22 @@ impl Carrier {
         carried
     }
 
-    /// Takes the stop kept under `name` away from each machine it was
-    /// given to, since it is kept here no longer, and forgets each machine
-    /// it was taken from.
+    /// Ends the stop kept under `name` on each machine it was given to,
+    /// since it is kept here no longer, and forgets each machine that
+    /// took its end: a node keeps a bare copy that says it was resumed,
+    /// sent later than the last copy put for the stop, and a machine
+    /// that takes a run has the copy it was given taken away.
     fn take_away(&mut self, here: Here<'_>, runs: &mut dyn Runs, name: &str) -> Vec<Carried> {
         let note = self.given(here.state, name);
-        let mut sent = note.sent;
+        let mut sent = note.sent.saturating_add(1);
         let (mut kept, taking): (Vec<_>, Vec<_>) = note
             .machines
             .into_iter()
             .partition(|(target, _)| self.waits(&target.machine, here.at, Gift::Removal, name));
         let targets: Vec<Reached> = taking.iter().map(|(target, _)| target.clone()).collect();
         let takers = &mut self.takers;
-        let answers = node::give(here, runs, &targets, name, Act::Drop, takers, &mut sent);
+        let act = Act::End(here.host);
+        let answers = node::give(here, runs, &targets, name, act, takers, &mut sent);
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
         for ((target, holds), answer) in taking.into_iter().zip(answers) {

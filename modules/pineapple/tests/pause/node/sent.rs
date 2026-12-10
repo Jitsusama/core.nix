@@ -121,9 +121,10 @@ fn a_stop_heard_again_while_a_machine_is_owed_its_end_is_sent_later_than_its_las
     look(&mut carrier, &named, &state, 5_000, &mut here);
     let noted = json(&state.join(format!("carried/{NAME}.json")));
     assert_eq!(
-        (kept_on(&here, "room"), &noted["machines"][0]["machine"]),
-        (None, &json!("mac")),
-        "the room's node dropped its copy, and the Mac is still noted as holding its own"
+        (stands_as_sent(&here), &noted["machines"][0]["machine"]),
+        (Some((false, ahead + 1)), &json!("mac")),
+        "the room's node keeps its copy as resumed, sent after the one it held whatever \
+         the clock reads, and the Mac is still noted as holding its own"
     );
     keep(&state, NAME, &record);
 
@@ -131,9 +132,9 @@ fn a_stop_heard_again_while_a_machine_is_owed_its_end_is_sent_later_than_its_las
 
     assert_eq!(
         stands_as_sent(&here),
-        Some((true, ahead + 1)),
-        "heard again, the stop is put to the room as sent after the copy it was last \
-         given, not as the clock reads"
+        Some((true, ahead + 2)),
+        "heard again, the stop is put to the room as sent after the end it was last \
+         given, not as the clock reads, and stands over it"
     );
 }
 

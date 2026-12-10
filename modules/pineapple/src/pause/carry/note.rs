@@ -14,7 +14,9 @@
 //! stepped back between a lot's put and a restart inside the same give
 //! is the one way left to stamp a copy sooner than one put before it,
 //! the note holding the first lot's stamp until the give answers; and
-//! a note lost leaves the clock alone to order by.
+//! a note lost leaves the clock alone to order by, as does one
+//! forgotten once every machine took its stop's end, for a stop said
+//! again under that name.
 
 use std::fs;
 use std::io;

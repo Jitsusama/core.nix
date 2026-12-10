@@ -227,7 +227,7 @@ fn a_resume_goes_to_a_room_as_a_keep_of_the_stop_resumed_and_never_as_a_drop() {
 }
 
 #[test]
-fn a_stop_kept_here_no_longer_is_dropped_by_a_rooms_node() {
+fn a_stop_kept_here_no_longer_is_kept_as_resumed_by_a_rooms_node_and_never_dropped() {
     let state = scratch("node-gone");
     keep(&state, NAME, &heard("slack:C1:1.000000"));
     let named = naming(&["room"]);
@@ -248,9 +248,24 @@ fn a_stop_kept_here_no_longer_is_dropped_by_a_rooms_node() {
         "its end reaches each machine given it"
     );
     assert_eq!(
-        (kept_on(&here, "room"), runs_on(&here, "room")),
-        (None, 0),
-        "the room's node dropped it, and nothing was run there"
+        (
+            kept_on(&here, "room"),
+            asked_with(&here, "mycelium stops drop").len(),
+            runs_on(&here, "room"),
+        ),
+        (
+            Some(json!({
+                "id": NAME,
+                "resumed": {"at": 5_000, "by": "pineapple, which keeps it no longer on here"},
+                "sent": 5_000,
+                "carried_from": "here",
+            })),
+            0,
+            0
+        ),
+        "the room's node keeps a bare copy that says the stop was resumed, sent after \
+         the one it held, so a keep of the stop still on its way is refused whenever \
+         it lands; nothing is dropped or run there"
     );
     assert!(
         !state.join(format!("carried/{NAME}.json")).exists(),

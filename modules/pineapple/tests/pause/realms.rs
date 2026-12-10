@@ -12,7 +12,7 @@ use super::Machine;
 pub(super) const LINK_DOWN: &str = "the room's link";
 
 /// What mycelium answers an act on the stops another machine's node
-/// keeps, `asked` after `stops keep` or `stops drop`, by the machine
+/// keeps, `asked` after `stops keep`, by the machine
 /// named, as its client ends and what it says (mycelium's design of
 /// the act): `room` keeps a stops folder of its node's, which keeps
 /// each copy under its id and names where it came from, while its link
@@ -28,11 +28,17 @@ pub(super) fn stops(machine: &mut Machine, act: &str, asked: &[&str]) -> Result<
     let (["--", at, last] | ["--realm", _, "--", at, last]) = asked else {
         return ended(&format!("the fake can't read {asked:?}"), 1);
     };
+    if act != "keep" {
+        return ended(
+            &format!("the fake takes no {act}, which nothing here asks"),
+            1,
+        );
+    }
     match *at {
         "room" if machine.unreached == Some(LINK_DOWN) => {
             ended("unreached: no link reaches room now", 69)
         }
-        "room" if act == "keep" => {
+        "room" => {
             let mut copy: Value = serde_json::from_str(last).expect("a record as JSON");
             let id = copy["id"].as_str().expect("a copy names its id").to_owned();
             let key = ("room".to_owned(), id);
@@ -52,11 +58,6 @@ pub(super) fn stops(machine: &mut Machine, act: &str, asked: &[&str]) -> Result<
             copy["carried_from"] = Value::from("here");
             machine.kept.insert(key, copy);
             Ok("kept\n".to_owned())
-        }
-        "room" => {
-            let key = ("room".to_owned(), (*last).to_owned());
-            machine.kept.remove(&key);
-            Ok("dropped\n".to_owned())
         }
         "full" => ended("refused: full holds 256 stops already", 65),
         "slow" => ended("unknown: slow didn't answer within 30 s", 75),
