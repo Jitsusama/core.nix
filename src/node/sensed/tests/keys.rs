@@ -86,6 +86,23 @@ fn a_record_kept_under_another_key_unread_wakes_a_wait() {
 }
 
 #[test]
+fn a_record_kept_under_another_key_read_wakes_no_wait() {
+    let tray = tray();
+    tray.stand(&cells(&[("aaaaaa", cell("AAAAAA", &[TERN]))]), 1_000);
+    let seq = tray.seq();
+    read_by(&tray, "aaaaaa", 0);
+    read_by(&tray, "aaaaaa", seq);
+    let waits = tray.told.subscribe();
+
+    tray.stand(&cells(&[("aaaaaa#2", cell("AAAAAA", &[TERN]))]), 3_000);
+
+    assert!(
+        !waits.has_changed().expect("the tray stands"),
+        "one its cell read is no word to a cell that waits"
+    );
+}
+
+#[test]
 fn a_record_of_a_key_that_still_stands_or_of_another_sense_is_not_moved() {
     let tray = tray();
     tray.stand(&one(&[TERN]), 1_000);

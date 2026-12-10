@@ -80,7 +80,7 @@ a module of `tests.rs` that shares its helpers:
   each record whole at its count, a refusal too, so a wait hears no
   word and nothing stays by the key it left. The move rests under
   the new key, so a node started again takes it up as read, and
-  one never read wakes a wait. A second key of the same cell while
+  one never read wakes a wait, and one read wakes none. A second key of the same cell while
   the first still stands, or another sense under the same want's
   id, is newly taken.
 - `links.rs`: whose link makes a machine a room a node answers, on
