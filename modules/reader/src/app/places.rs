@@ -35,7 +35,12 @@ impl App {
             None if file == self.file => false,
             _ => return,
         };
-        let (page, ms, lines, title) = match set {
+        // His ask for the page's pictures that this set, or none, took:
+        // told here, as the page he asked of is still the one shown.
+        if crate::web::lapsed(&file) && !opens {
+            self.say(crate::web::LAPSED);
+        }
+        let (page, ms, lines, from) = match set {
             Ok(set) => set,
             Err(error) => {
                 eprintln!("reader: can't set {}: {error}", file.display());
@@ -85,7 +90,8 @@ impl App {
             since: Instant::now(),
             set_ms: ms,
             opens: opens.then_some(file),
-            title,
+            title: from.title,
+            source: from.words,
             edited,
         });
         self.ask_incoming();
@@ -254,6 +260,8 @@ impl App {
             );
         }
         self.words = Some(incoming.lines);
+        let shown = incoming.opens.as_deref().unwrap_or(&self.file);
+        crate::web::shows(shown, &incoming.source);
         // A jump back to another file puts the cursor back on its line.
         let landed = self
             .following

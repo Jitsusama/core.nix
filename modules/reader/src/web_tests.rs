@@ -4,8 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use super::{
-    COPY, LED, Page, WAITS, ask_of, asked, beneath, folder_named, folders_named_in, is_copy,
-    led_to, want,
+    COPY, LED, Page, WAITS, ask_of, ask_over, asked, beneath, folder_named, folders_named_in,
+    is_copy, lapsed, led_to, shows, want,
 };
 use crate::test_folder::TestFolder;
 
@@ -139,24 +139,27 @@ fn set_wanting(file: &Path, words: &str, src: &str) -> (Option<&'static str>, bo
 }
 
 #[test]
-fn his_ask_is_for_the_words_the_page_was_last_set_from_and_no_more() {
+fn his_ask_is_for_the_words_the_page_shows_and_no_more() {
     let page = others().join("QEST-4").join("README.md");
     let named = |what: &str| format!("https://reader.invalid/an-ask-of-{what}.png");
-    assert!(
-        !ask_of(&page),
-        "an ask of a page set from no words yet was taken"
-    );
     assert_eq!(
         set_wanting(&page, "one", &named("one")),
         (Some(WAITS), false),
         "a page others write, set with no ask"
     );
-    assert!(ask_of(&page), "his ask of the page as set was not taken");
+    // Set, it may still be drawing: only what shows is his to ask of.
+    assert!(
+        !ask_of(&page),
+        "an ask of a page set and not yet shown was taken"
+    );
+    shows(&page, "one");
+    assert!(ask_of(&page), "his ask of the page as shown was not taken");
     assert_eq!(
         set_wanting(&page, "one", &named("one")),
         (None, true),
         "the page set for his ask"
     );
+    assert!(!lapsed(&page), "an ask its next set took was said lapsed");
     // The one hole his ask was: a save after it fetched whatever its
     // writer had added, no key pressed.
     assert_eq!(
@@ -171,15 +174,21 @@ fn his_ask_is_for_the_words_the_page_was_last_set_from_and_no_more() {
     );
     // And the hole left after it: a save between his look and the set
     // his ask brought had that set fetch what he never saw, and an ask no
-    // set took waited for whatever a later save held.
+    // set took waited for whatever a later save held. The page shows
+    // "one" still, the set above not having taken the screen.
     assert!(ask_of(&page), "his second ask was not taken");
     assert_eq!(
-        set_wanting(&page, "one, added and more", &named("more")),
+        set_wanting(&page, "one and added", &named("drawing")),
         (Some(WAITS), false),
-        "a picture its writer added between his ask and the set it brought"
+        "a picture in words set and still drawing as he asked of the page shown"
     );
     assert_eq!(
-        set_wanting(&page, "one and added", &named("unseen")),
+        (lapsed(&page), lapsed(&page)),
+        (true, false),
+        "whether his ask, ended by a set of other words, is said lapsed, and once"
+    );
+    assert_eq!(
+        set_wanting(&page, "one", &named("unseen")),
         (Some(WAITS), false),
         "a later set of the words he asked of, his ask ended by the set between"
     );
@@ -231,6 +240,7 @@ fn a_page_is_judged_by_where_its_file_leads_and_asked_of_by_either_name() {
         (Some(WAITS), false),
         "the page set by its own name, with no ask"
     );
+    shows(&page, "# Theirs\n");
     assert!(
         ask_of(&own.join("link.md")),
         "his ask by a link to the page was not taken"
@@ -410,14 +420,47 @@ fn a_page_asks_for_a_picture_only_where_it_is_his_own_and_a_copy_never() {
             "a page by {by} and its picture: {page:?}"
         );
     }
-    // His ask of a copy is no ask: the page set after it asks for none.
+    // An ask of a copy fetches none, and ends at its next set as any does.
     let page = copy.join("look.md");
-    Page::set(&page, "words");
-    assert!(!ask_of(&page), "an ask of a copy was taken");
+    shows(&page, "words");
+    ask_of(&page);
     assert_eq!(
         set_wanting(&page, "words", &named("a-copy-asked-of")),
         (Some(COPY), false),
         "a copy set after he asked for its pictures"
+    );
+    assert!(!ask_over(&page), "an ask of a copy stood past its next set");
+}
+
+#[test]
+fn an_ask_no_set_took_ends_when_told_to_and_is_said_lapsed_once() {
+    let page = others().join("QEST-7").join("README.md");
+    let named = "https://reader.invalid/an-ask-ended.png";
+    assert_eq!(
+        (ask_over(&page), lapsed(&page)),
+        (false, false),
+        "whether a page never asked of had an ask ended, and one lapsed"
+    );
+    shows(&page, "words");
+    assert!(ask_of(&page), "his ask of the page as shown was not taken");
+    assert!(ask_over(&page), "his ask, standing, was not ended");
+    assert_eq!(
+        set_wanting(&page, "words", named),
+        (Some(WAITS), false),
+        "the words he asked of, set after his ask was ended"
+    );
+    assert_eq!(
+        (lapsed(&page), lapsed(&page)),
+        (true, false),
+        "whether the ask ended untaken is said lapsed, and once"
+    );
+    // A new ask starts over: one that lapsed before says nothing of it.
+    assert!(ask_of(&page), "his ask after one ended was not taken");
+    assert!(ask_over(&page), "his ask after one ended did not stand");
+    assert!(ask_of(&page), "his ask after two ended was not taken");
+    assert!(
+        !lapsed(&page),
+        "a lapse before his new ask was said after it"
     );
 }
 
@@ -429,8 +472,8 @@ fn his_ask_tries_again_a_picture_asked_for_before_and_a_save_does_not() {
         let sent = super::SENT.lock().expect("what was sent to be fetched");
         sent.iter().filter(|one| *one == named).count()
     };
-    Page::set(&page, "words");
-    assert!(ask_of(&page), "his ask of the page as set was not taken");
+    shows(&page, "words");
+    assert!(ask_of(&page), "his ask of the page as shown was not taken");
     Page::set(&page, "words").want(named);
     Page::set(&page, "words").want(named);
     assert_eq!(

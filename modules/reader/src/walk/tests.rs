@@ -295,6 +295,9 @@ fn a_page_others_write_shows_a_picture_beside_it_and_fetches_none_until_he_asks(
     let page = format!("![A plate](plate.svg)\n\n![A chart]({named})\n");
     let waiting = walked_in(&world, &page, Some(&theirs));
     let unasked = !crate::web::asked(named);
+    // The window says what shows; the walk must set from those very words
+    // for his ask of them to be taken.
+    crate::web::shows(&theirs.join(NOTES), &page);
     let taken = crate::web::ask_of(&theirs.join(NOTES));
     let asked = walked_in(&world, &page, Some(&theirs));
     // What its writer adds after his ask is no part of it.
@@ -313,7 +316,7 @@ fn a_page_others_write_shows_a_picture_beside_it_and_fetches_none_until_he_asks(
         "its picture on the web is a box saying how to ask for it: {waiting}"
     );
     assert!(unasked, "a page others write had {named} asked for unasked");
-    assert!(taken, "his ask of the page as walked was not taken");
+    assert!(taken, "his ask of the page as shown was not taken");
     assert!(
         asked.contains("#picture(\"A chart\")") && crate::web::asked(named),
         "once he asked, its picture on the web is asked for, its box saying only what it \

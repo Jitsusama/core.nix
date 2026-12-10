@@ -139,6 +139,10 @@ pub const WAITS: &str = "not fetched: others write in this page's folder; :pictu
 /// What it says where the page waits only since another's words led to it.
 pub const LED: &str = "not fetched: a page others wrote led to this one; :pictures fetches \
                        its pictures";
+/// What he is told where his ask ended with nothing asked for: the set it
+/// brought was of other words than the ones shown as he asked, or of none.
+pub const LAPSED: &str = "No picture asked for: the page is no longer as it was shown; \
+                          :pictures asks again";
 
 /// What a page's pictures may do, by where it lies: worked out once as
 /// the page is set, since it follows each name to where it leads, and
@@ -202,13 +206,12 @@ impl Page {
     }
 
     /// The page `file` is as it is set from `words`, which takes his ask
-    /// for its pictures where he made one of those words.
+    /// for its pictures where he made one of those words. An ask of a
+    /// page that asks for its own, or may ask for none, ends here as any
+    /// does, and `want` gives it nothing.
     pub fn set(file: &Path, words: &str) -> Self {
         let page = Self::of(file);
-        let asking = match page.file.as_deref() {
-            Some(led) if page.waits && !page.copy => set_from(led, words),
-            _ => false,
-        };
+        let asking = page.file.as_deref().is_some_and(|led| set_from(led, words));
         Self { asking, ..page }
     }
 
@@ -339,9 +342,12 @@ fn others_write(folder: &Path) -> bool {
 /// The pages he asked the pictures of (:pictures), each by where its file
 /// leads and with the words his ask was for, until it is next set.
 static ASKS: Mutex<Vec<(PathBuf, String)>> = Mutex::new(Vec::new());
-/// The words each waiting page was last set from, by where its file
+/// The words each page was set from as it shows, by where its file
 /// leads: what an ask of it is for.
-static SET_FROM: Mutex<Vec<(PathBuf, String)>> = Mutex::new(Vec::new());
+static SHOWN: Mutex<Vec<(PathBuf, String)>> = Mutex::new(Vec::new());
+/// The pages whose ask ended with nothing asked for, each by where its
+/// file leads, until he is told (`lapsed`).
+static LAPSED_OF: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 /// The pictures he asked for, each with the page that named it as it was
 /// set for his ask.
 static ASKED_FOR: Mutex<Vec<(PathBuf, String)>> = Mutex::new(Vec::new());
@@ -358,44 +364,91 @@ fn keep<T: PartialEq>(kept: &Mutex<Vec<T>>, one: T) {
     }
 }
 
-/// Takes his ask for the pictures named in the words the page `file` was
-/// last set from, in place of any earlier ask of it. False where it has
-/// been set from none yet, so there is nothing his ask could be for.
+/// Says the page `file` shows now, set from `words`. The window says it
+/// as a page takes the screen, since only it knows what shows: a page
+/// set since may still be drawing, from words he has not seen.
+pub fn shows(file: &Path, words: &str) {
+    let led = leads(file);
+    if let Ok(mut shown) = SHOWN.lock() {
+        shown.retain(|(of, _)| *of != led);
+        shown.push((led, words.to_string()));
+    }
+}
+
+/// Takes his ask for the pictures named in the words the page `file`
+/// was set from as it shows, in place of any earlier ask of it. False
+/// where none shows yet, so there is nothing his ask could be for.
 pub fn ask_of(file: &Path) -> bool {
     let led = leads(file);
-    let words = SET_FROM.lock().ok().and_then(|set| {
-        set.iter()
+    let words = SHOWN.lock().ok().and_then(|shown| {
+        shown
+            .iter()
             .find(|(of, _)| *of == led)
             .map(|(_, words)| words.clone())
     });
     let (Some(words), Ok(mut asks)) = (words, ASKS.lock()) else {
         return false;
     };
+    lapsed(file);
     asks.retain(|(of, _)| *of != led);
     asks.push((led, words));
     true
 }
 
-/// Notes the `words` the waiting page that leads to `led` is set from, and
-/// gives whether he asked for the pictures of those words. An ask of the
-/// page ends at this set either way: left to wait for a later one, it had
-/// a save fetch what its writer had added, no key pressed.
+/// Gives whether he asked for the pictures of the `words` the page that
+/// leads to `led` is set from. An ask of the page ends at this set either
+/// way: left to wait for a later one, it had a save fetch what its writer
+/// had added, no key pressed. One of other words is kept as lapsed, for
+/// him to be told.
 fn set_from(led: &Path, words: &str) -> bool {
-    let mut asked = false;
+    let (mut asked, mut other) = (false, false);
     if let Ok(mut asks) = ASKS.lock() {
         asks.retain(|(of, shown)| {
             if of != led {
                 return true;
             }
             asked |= shown == words;
+            other |= shown != words;
             false
         });
     }
-    if let Ok(mut set) = SET_FROM.lock() {
-        set.retain(|(of, _)| of != led);
-        set.push((led.to_path_buf(), words.to_string()));
+    if other && !asked {
+        keep(&LAPSED_OF, led.to_path_buf());
     }
     asked
+}
+
+/// Ends his ask of the page `file` where no set took it, as when the set
+/// it brought was of another file or read none, and keeps it as lapsed.
+/// Left standing, it was taken by whichever set of the page came next,
+/// no key pressed then. Gives whether one stood.
+pub fn ask_over(file: &Path) -> bool {
+    let led = leads(file);
+    let mut stood = false;
+    if let Ok(mut asks) = ASKS.lock() {
+        asks.retain(|(of, _)| {
+            stood |= *of == led;
+            *of != led
+        });
+    }
+    if stood {
+        keep(&LAPSED_OF, led);
+    }
+    stood
+}
+
+/// Whether an ask of the page `file` ended with nothing asked for since
+/// this was last asked, or since his last ask of it.
+pub fn lapsed(file: &Path) -> bool {
+    let led = leads(file);
+    let mut was = false;
+    if let Ok(mut kept) = LAPSED_OF.lock() {
+        kept.retain(|of| {
+            was |= *of == led;
+            *of != led
+        });
+    }
+    was
 }
 
 /// Says the page `from` led to `file`, by a link or a name in its words:
