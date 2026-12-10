@@ -2125,4 +2125,39 @@ mod tests {
             );
         }
     }
+
+    // A dial that reaches the weighing with no record of what its
+    // file names is a line of the file written from the ways all
+    // the same, and was left unmarked: the link over it read as a
+    // hand's, which a maker kept on an end's own first word still
+    // vouches for (the security desk's second fact on #2407,
+    // 92ab893a; our council on it, 000072: F22). No road makes such
+    // a dial today, each line being given its record before it is
+    // weighed, so this holds the weighing itself.
+    #[tokio::test]
+    async fn a_dial_no_record_names_is_marked_a_line_of_the_ways_file_as_it_is_weighed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut file = Followed::new(dir.path().join("ssh-file"));
+        file.from_ways = Some(Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().to_owned(),
+            state: dir.path().join("state"),
+        });
+        let ssh = Ssh {
+            destination: "mycelium@192.0.2.7".to_owned(),
+            options: Vec::new(),
+            command: "/bin/mycelium".to_owned(),
+            named: Some(Arc::default()),
+            held: None,
+            lined: None,
+        };
+
+        let ssh = file.weighed(ssh).await;
+
+        assert!(
+            ssh.lined.as_ref().is_some_and(Lined::of_ways),
+            "weighed with no record, it is marked a line of the file written from the ways"
+        );
+    }
 }
