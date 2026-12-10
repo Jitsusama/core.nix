@@ -192,7 +192,8 @@ onLinux {
           )
           (
             "Otherwise, and where node.rs is said to give a constant more than one value,"
-            + " or to spell an `i32` declaration in a line no status is read from, write"
+            + " or to spell an `i32` declaration in a line no status is read from, or a"
+            + " declaration's opening in a line that ends before any `=`, write"
             + " each status"
             + " there once, on a line of its own, as `const NAME: i32 = N;`, N a plain"
             + " number, or as a constant,"
@@ -202,7 +203,11 @@ onLinux {
             + " `const KEPT: &str = \"WORD\";`, WORD small"
             + " letters, digits and hyphens after a letter. A line said to hold a mark a"
             + " screen may not show is typed again whole, since it may read as written"
-            + " rightly already. Change what stop-endings.nix"
+            + " rightly already, as is `KEPT`'s line where it is said to have no value and"
+            + " reads rightly. A declaration of no status said to open in a line that ends"
+            + " before any `=` is written through its `=` on that line, no comment between;"
+            + " where the last words of a comment are all that is said, they are worded"
+            + " otherwise. Change what stop-endings.nix"
             + " reads, and add its case to stop-endings-cases.nix, only where rustfmt laid a"
             + " declaration out in a shape it doesn't read, as it folds a list that grew by a"
             + " declared name, and the declaration holds nothing else the reading wouldn't"

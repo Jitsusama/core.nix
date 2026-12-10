@@ -54,8 +54,10 @@
   written whole in a comment closed on its line, one under a name led by an underscore, raw in
   small letters or in a letter outside ASCII, one spaced as rustfmt would not leave it, parted
   from its keyword, its colon or a static's `mut` by a mark outside ASCII that Rust takes as a
-  blank, each such mark named, or sharing its line with another declaration, before it or
-  after, and any `/*` the reader holds, closed on its line or not, left open by a nested one,
-  opened with two stars or in a line comment; names that give the client's ending a status the
-  node ends any failure with are said; and a case whose change changes nothing says so
+  blank, each such mark named, one broken off before its `=`, after its keyword, its name, its
+  colon or its type, as rustfmt leaves one a line comment parts, or sharing its line with
+  another declaration, before it or after, and any `/*` the reader holds, closed on its line
+  or not, left open by a nested one, opened with two stars or in a line comment; names that
+  give the client's ending a status the node ends any failure with are said; and a case whose
+  change changes nothing says so
 ''

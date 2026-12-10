@@ -290,7 +290,9 @@ let
   # line of the reader that spells a constant or a static of `i32`s
   # and is read neither as one status nor, under a name the file
   # declares as no number, as names alone that it declares as numbers
-  # (`unseen` tells each shape); each line of the reader holding `/*`;
+  # (`unseen` tells each shape); each line of the reader that opens a
+  # declaration and ends before any `=` (`broken`); each line of the
+  # reader holding `/*`;
   # a keep with no status or two, or that doesn't end 0; a keep with
   # no word or two, the reader's word for one having no value or two,
   # or the two words parting; another way that ends 0 in the word the
@@ -425,7 +427,8 @@ let
       # ASCII that Rust parts words at, or on a line with another
       # declaration, before it or after, would be decided by and never
       # weighed. A line that opens as a line comment is none, which
-      # holds only where the reader holds no block comment (`spans`);
+      # holds only where the reader holds no block comment (`spans`)
+      # and no string that runs over lines, which nothing here weighs;
       # one that only ends in a comment spelling such a declaration,
       # or holds one whole in a comment closed on its line, is said,
       # where it isn't read as one: the line says what it spells, not
@@ -447,7 +450,8 @@ let
       # What parts a keyword from what follows it, or a name from its
       # colon: blanks, such marks or both.
       gap = "([[:space:]]|" + lib.concatMapStringsSep "|" mark marks + ")+";
-      typed = "${opens}(const|static(${gap}mut)?)${gap}${called}(${gap})?:${int}=";
+      keyword = "(const|static(${gap}mut)?)";
+      typed = "${opens}${keyword}${gap}${called}(${gap})?:${int}=";
       alone =
         line:
         let
@@ -457,29 +461,55 @@ let
         found != null
         && !(lib.elem (lib.elemAt found 2) declared)
         && lib.all (name: lib.elem name declared) (lib.splitString ", " (stated found));
+      # A line as it is written, with each such mark it holds named:
+      # a screen may show nothing where one stands. Said of the text,
+      # as the line is: in a comment or a string Rust reads the mark
+      # as what it is.
+      shown =
+        line:
+        let
+          held = lib.filter (number: lib.hasInfix (mark number) line) marks;
+        in
+        builtins.toJSON (bare line)
+        + lib.optionalString (held != [ ]) (
+          ", which holds "
+          + lib.concatMapStringsSep ", " (number: "U+${lib.toUpper number}") held
+          + ", that a screen may not show and Rust reads as a blank outside a comment"
+          + " or a string"
+        );
       unseen =
-        map
-          (
-            line:
-            let
-              held = lib.filter (number: lib.hasInfix (mark number) line) marks;
-            in
-            "${reader} spells an `i32` declaration in a line no status is read from: "
-            + builtins.toJSON (bare line)
-            # The line is said as it is written, so a mark in it is
-            # named: a screen may show nothing where one stands.
-            + lib.optionalString (held != [ ]) (
-              ", which holds "
-              + lib.concatMapStringsSep ", " (number: "U+${lib.toUpper number}") held
-              + ", that Rust reads as a blank and a screen may not show"
-            )
-          )
+        map (line: "${reader} spells an `i32` declaration in a line no status is read from: ${shown line}")
           (
             lib.filter (
               line:
               builtins.match "${typed}.*" line != null
               && builtins.match (constant "i32" number upper) line == null
               && !alone line
+            ) lines
+          );
+      # Each line of the reader that opens a declaration and ends,
+      # but for blanks and a line comment, before any `=`: at its
+      # keyword, its name, its colon or a type that holds `i32`. A
+      # declaration is read from one line, so one broken there, as
+      # rustfmt leaves one where a line comment stands between its
+      # words, would be decided by and never weighed: no line of it
+      # is `typed`. One whose type holds no `i32` is no status. Said
+      # of the text, as every line is: a comment that ends its line
+      # at `static` is said too. A keyword behind a `'`, a `*` or a
+      # letter is none: a lifetime, a pointer or a longer name.
+      before = "[[:space:]]*((([^/[:space:]]|/[^/]).*)?[^'*/[:alnum:]_])?";
+      trail = "(${gap})?(//.*)?";
+      begun = "${before}${keyword}(${gap}${called}((${gap})?:([^=/]*i32[^=/]*)?)?)?${trail}";
+      broken =
+        map
+          (
+            line:
+            "${reader} spells a declaration's opening in a line that ends before any `=`,"
+            + " where a declaration is read from one line: ${shown line}"
+          )
+          (
+            lib.filter (
+              line: builtins.match begun line != null && builtins.match "${typed}.*" line == null
             ) lines
           );
       # Each line of the reader holding `/*`. The reader is read a
@@ -609,6 +639,7 @@ let
           ++ client
           ++ unpaired
           ++ unseen
+          ++ broken
           ++ spans
           ++ [
             keep
