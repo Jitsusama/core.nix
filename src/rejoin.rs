@@ -5872,4 +5872,171 @@ mod tests {
             .collect();
         assert_eq!(asked, doubled, "told again as it doubled");
     }
+
+    /// Writes the record of the hold `win1` kept in `dir`, saying
+    /// `joined` terminals are joined to it, whole under another name
+    /// first as a holder writes it.
+    fn recorded_as(dir: &Path, joined: u32) {
+        let said = serde_json::json!({
+            "id": "win1",
+            "command": ["mycelium"],
+            "folder": dir,
+            "holder": 1,
+            "pid": 1,
+            "since": "2026-11-16T10:00:00Z",
+            "joined": joined,
+        });
+        let writing = dir.join(".win1.json");
+        std::fs::write(&writing, said.to_string()).expect("the record is written");
+        std::fs::rename(&writing, dir.join("win1.json")).expect("the record is named");
+    }
+
+    /// A stand-in node's one watch, taken a step at a time.
+    struct OneWatch {
+        /// Told once the watch was asked of it.
+        asked: mpsc::UnboundedReceiver<()>,
+        /// Tells it to go on.
+        goes: std::sync::mpsc::Sender<()>,
+        /// Its end of the watch, still open, once it went on.
+        went: std::sync::mpsc::Receiver<std::os::unix::net::UnixStream>,
+    }
+
+    /// A stand-in node at `dir`'s `work.sock` that takes one watch,
+    /// and once told to go on answers it and lists `listed` where
+    /// any, both in one write so that both lie in the socket at
+    /// once (a node writes its answer and then its listing), or
+    /// else says nothing.
+    fn node_of_one_watch(dir: &Path, listed: Option<String>) -> OneWatch {
+        use std::io::{BufRead as _, BufReader, Write as _};
+        let listens = std::os::unix::net::UnixListener::bind(dir.join("work.sock"));
+        let listens = listens.expect("a node's socket");
+        let (tells, asked) = mpsc::unbounded_channel();
+        let (goes, told) = std::sync::mpsc::channel();
+        let (hands, went) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let (watching, _) = listens.accept().expect("the watch arrives");
+            let mut ask = String::new();
+            let read = BufReader::new(&watching).read_line(&mut ask);
+            read.expect("the ask is read");
+            let _ = tells.send(());
+            let _ = told.recv();
+            if let Some(listed) = listed {
+                let answer = serde_json::json!({"Ok": "Watching"});
+                let answered = (&watching).write_all(format!("{answer}\n{listed}\n").as_bytes());
+                answered.expect("the watch is answered");
+            }
+            let _ = hands.send(watching);
+        });
+        OneWatch { asked, goes, went }
+    }
+
+    /// A join of `5e55` on skiff that is the program of the hold
+    /// `win1` kept in `dir`, its record judged its own already,
+    /// asking the node at `dir`'s `work.sock`; and what tells it
+    /// that its hold's files changed.
+    fn join_of_a_hold(dir: &Path) -> (Over, mpsc::UnboundedSender<()>) {
+        let (tell, changed) = mpsc::unbounded_channel();
+        let watching = crate::watching::watcher(|_: notify::Result<notify::Event>| {});
+        let windows = Windows {
+            dir: dir.to_owned(),
+            id: "win1".to_owned(),
+            parent: 1,
+            judged: true,
+            seat: None,
+            learning: None,
+            elsewhere: None,
+            gone: 0,
+            refused: None,
+            dropped: false,
+            changed,
+            _watching: watching.expect("a watcher"),
+        };
+        let over = Over {
+            words: Vec::new(),
+            node: dir.join("work.sock"),
+            on: "skiff".to_owned(),
+            target: Target::Held("5e55".to_owned()),
+            closes: Vec::new(),
+            windows: Some(windows),
+            watches_again: Waits::default().most,
+            returns_within: Waits::default().most,
+            reached: None,
+            takes: Takes::AtEachTry,
+            told: None,
+            unstarted: None,
+            account: rustix::process::geteuid().as_raw(),
+        };
+        (over, tell)
+    }
+
+    /// What the wait of `over` for a window ends with where, inside
+    /// one turn of the join and before it looks at either, its node
+    /// goes on with the watch it was asked and its hold's record
+    /// comes to say a window is open. The node is waited for on the
+    /// join's own thread, so the runtime looks at no socket between
+    /// the node's going on and the join's look at its record.
+    fn waits_as_its_window_opens(
+        over: &mut Over,
+        mut watch: OneWatch,
+        tell: &mpsc::UnboundedSender<()>,
+    ) -> Option<i32> {
+        use std::task::Poll;
+        let dir = over.node.parent().expect("the node's folder").to_owned();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime");
+        runtime.block_on(async {
+            let opens = async {
+                watch.asked.recv().await.expect("the node is asked");
+                watch.goes.send(()).expect("the node goes on");
+                let kept = watch.went.recv().expect("the node went on");
+                recorded_as(&dir, 1);
+                tell.send(()).expect("the join is told");
+                kept
+            };
+            let waits = over.waits_for_a_window();
+            tokio::pin!(opens, waits);
+            // The node's end of the watch, kept open to the end.
+            let mut kept = None;
+            let waited = std::future::poll_fn(|turn| {
+                if kept.is_none()
+                    && let Poll::Ready(end) = opens.as_mut().poll(turn)
+                {
+                    kept = Some(end);
+                }
+                waits.as_mut().poll(turn)
+            });
+            let within = Duration::from_secs(20);
+            let ended = tokio::time::timeout(within, waited).await;
+            let ended = ended.expect("the wait for a window ends");
+            assert!(kept.is_some(), "the node went on inside the join's turn");
+            ended
+        })
+    }
+
+    // A window found open is joined at once whatever its node has
+    // said: one that took the join's watch and has said nothing yet
+    // is not waited for, and the join goes on knowing no session,
+    // which the try that follows watches for.
+    #[test]
+    fn a_window_found_open_waits_for_no_node_that_has_said_nothing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        recorded_as(dir.path(), 0);
+        let watch = node_of_one_watch(dir.path(), None);
+        let (mut over, tell) = join_of_a_hold(dir.path());
+
+        let ended = waits_as_its_window_opens(&mut over, watch, &tell);
+
+        assert_eq!(ended, None, "the window is joined");
+        let seen = over
+            .windows
+            .as_ref()
+            .and_then(|windows| windows.seat.as_ref());
+        assert_eq!(seen, None, "no session was seen");
+        assert!(
+            !hold::named::seat(dir.path(), "win1").exists(),
+            "and none is kept"
+        );
+    }
 }
