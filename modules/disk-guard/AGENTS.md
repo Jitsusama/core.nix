@@ -1216,10 +1216,18 @@ or launchd, and [`home.nix`][2] the account's.
   site on the local sites' kit (modules/local-sites/AGENTS.md), fed by the
   disk-account daemon's `disk-account` records through `/feed/disk`, on a
   machine that sets `jitsusama.local-sites.diskAccount` to that daemon's
-  socket. A page can be read by any page and any process on the machine, so
-  the feed carries no path and no name of a folder, a root or a drive, and
-  the page shows sizes, the classes' own names and when: when the disk was
-  read and when its classes were counted, both on its face, so a count is
+  socket. The daemon lands apart from the page, as `modules/disk-account`:
+  until a machine runs it, the page says it isn't hearing the disk's
+  account. A feed can be read by any page and any process on the machine,
+  and it passes each field it declares whole, so keeping places off it is
+  the daemon's to do: it tells the account as `disk-guard account --json`
+  does, less every path, every class's roots and each folder's and root's
+  own name, with the count's notes as how many they are and unread budgets
+  as a yes or no, and the command says the rest in a terminal. The page
+  reads no field that would hold a place, and shows sizes, the names a
+  machine declares for its classes and kinds of root, the kernel's names
+  for its drives, and when: when the disk was read and when its classes
+  were counted, both on its face and said again each minute, so a count is
   never taken for now. It reads and never acts, and says nothing is cleared
   for being over a line.
 - **The count.** A file's size says what it holds once read, and on a
