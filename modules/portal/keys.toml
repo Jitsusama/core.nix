@@ -342,6 +342,46 @@ does = "To the bracket's other end; after a count, to that percent of the lines"
 act = "bracket"
 group = "moving/blocks"
 
+# The places the cursor jumped from, kept as his editor keeps its jump
+# list: a search that found something, an end or a line a count names,
+# a row of the view, a paragraph, a bracket's other end, a part of the
+# screen and a row of the outline each leave the place they went from.
+# Back through them and forward again, a count that many places; or
+# back to where the last jump was made from, which is a jump itself,
+# so twice it's there and back. A place is found again by its line's
+# count and what the line reads, however much the cell has said since.
+# With no such place the cursor stays and the line says why. A mark of
+# his own isn't here: after the first of these two keys only the same
+# key again is taken.
+[[key]]
+chord = "Ctrl+O"
+does = "Back through the places jumped from"
+act = "jump-back"
+group = "moving/jumps"
+
+[[key]]
+chord = "Ctrl+I"
+does = "Forward through the places jumped from"
+act = "jump-forward"
+group = "moving/jumps"
+
+[[key]]
+chord = "Tab"
+does = "Forward through the places jumped from"
+group = "moving/jumps"
+
+[[key]]
+chord = "' '"
+does = "Back to the line the last jump was made from"
+act = "last-jump"
+group = "moving/jumps"
+
+[[key]]
+chord = "` `"
+does = "Back to the place the last jump was made from"
+act = "last-jump"
+group = "moving/jumps"
+
 # To a row of the view, which stays where it is, as his editor's H, M
 # and L go: with its margin of four lines the first stops four rows
 # under the view's first and the last four over its last, but at an end

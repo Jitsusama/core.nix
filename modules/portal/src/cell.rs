@@ -36,6 +36,7 @@ use crossterm::style::Color;
 use crate::brackets;
 use crate::folds::{self, Folds, Hidden, Row};
 use crate::frame::{Caret, Frame, Held, Looks, Shape, Square, Style, Under};
+use crate::jumps::{self, Jumps};
 use crate::letters;
 #[cfg(test)]
 use crate::modes::Of;
@@ -47,6 +48,8 @@ use crate::select::{self, Picked};
 use crate::view::{self, Bare};
 use crate::watched::Watched;
 use crate::words::{self, Word};
+
+mod jumped;
 
 /// The lines a cell's screen keeps once they've scrolled off its top.
 const HISTORY: usize = 10_000;
@@ -139,6 +142,8 @@ pub struct Joined {
     bare: Bare,
     /// What `g v` goes by.
     selected: Mutex<Selected>,
+    /// The places the window's own cursor jumped from.
+    jumps: Mutex<Jumps>,
 }
 
 /// What `g v` goes by, as his editor's does by its last Visual area.
@@ -336,6 +341,7 @@ impl Joined {
             folds: Mutex::new(Folds::default()),
             bare: Bare::default(),
             selected: Mutex::new(Selected::default()),
+            jumps: Mutex::new(Jumps::default()),
         })
     }
 
@@ -465,6 +471,9 @@ impl Joined {
         if !upright && !blocks && !firsts {
             self.opens_over(&screen);
         }
+        // By paragraphs, and to a bracket's other, it's a jump.
+        let jumps = blocks || motion == Motion::Match;
+        let from = jumps.then(|| jumps::place(&screen));
         // The screen's parts are read once for however many lines are
         // asked, since reading them is reading every line it keeps.
         let breaks = self.breaks(&screen);
@@ -527,6 +536,9 @@ impl Joined {
         let hidden = self.hidden(&screen);
         view::bring_from(&mut screen, &hidden, &self.bare, back);
         select::follow(&mut screen);
+        if let Some(from) = from.filter(|_| screen.vi_mode_cursor.point != began) {
+            self.jumped(&screen, from);
+        }
         self.left(&mut screen, owed);
     }
 
@@ -1115,11 +1127,35 @@ impl Joined {
     /// as his editor's does, with whatever rows of nothing a key
     /// left under it.
     pub fn scroll(&self, by: Move) {
+        self.scrolls(by, true);
+    }
+
+    /// Takes the view and the window's own cursor to the cell's
+    /// newest as the keys go back to the cell: where G goes, but no
+    /// jump of his, as going to type in his editor's terminal is
+    /// none.
+    pub fn newest(&self) {
+        self.scrolls(Move::Bottom, false);
+    }
+
+    /// Scrolls as `scroll` says, and leaves the place gone from
+    /// where the key is a jump and `jump` says it's one of his.
+    fn scrolls(&self, by: Move, jump: bool) {
         let mut screen = self.screen.lock();
         let owed = self.hold(&mut screen, Instant::now());
         seat(&mut screen);
         self.moved.store(true, Ordering::Relaxed);
         let was = screen.vi_mode_cursor.point.line;
+        // To an end, a line a count names or a row of the view is a
+        // jump, as his editor's G, gg, H, M and L are; a percent past
+        // a hundred goes nowhere, and is none.
+        let jumps = jump
+            && match by {
+                Move::Top | Move::Bottom | Move::Line(_) | Move::Onto(..) => true,
+                Move::Percent(count) => view::hundredths(&screen, count).is_some(),
+                _ => false,
+            };
+        let from = jumps.then(|| jumps::place(&screen));
         // The cursor comes to the column a run of j and k wants, or
         // the one it's in, wherever a shorter line leaves it: his
         // editor keeps both through these keys.
@@ -1170,6 +1206,9 @@ impl Joined {
             settle(&mut screen, wanted, breaks);
         }
         select::follow(&mut screen);
+        if let Some(from) = from {
+            self.jumped(&screen, from);
+        }
         self.left(&mut screen, owed);
     }
 
@@ -1188,10 +1227,13 @@ impl Joined {
         let owed = self.hold(&mut screen, Instant::now());
         self.moved.store(true, Ordering::Relaxed);
         self.wanted.store(NOWHERE, Ordering::Relaxed);
+        seat(&mut screen);
+        let from = jumps::place(&screen);
         let back = screen.grid().display_offset();
         outline::go(&mut screen, row);
         self.settles(&mut screen, back);
         select::follow(&mut screen);
+        self.jumped(&screen, from);
         self.left(&mut screen, owed);
     }
 
@@ -1205,11 +1247,13 @@ impl Joined {
         self.moved.store(true, Ordering::Relaxed);
         self.wanted.store(NOWHERE, Ordering::Relaxed);
         seat(&mut screen);
+        let from = jumps::place(&screen);
         let row = outline::along(&screen, back, times);
         let back = screen.grid().display_offset();
         outline::go(&mut screen, row);
         self.settles(&mut screen, back);
         select::follow(&mut screen);
+        self.jumped(&screen, from);
         self.left(&mut screen, owed);
     }
 
@@ -1233,6 +1277,12 @@ impl Joined {
             self.wanted.store(NOWHERE, Ordering::Relaxed);
         }
         let from = seeking.from(&screen);
+        // A search that goes somewhere is a jump from where it
+        // began, which one being typed has taken the cursor from.
+        if matches!(seek, Seek::Keeps { .. }) {
+            seeking.drops(&mut screen);
+        }
+        let began = jumps::place(&screen);
         let found = match seek {
             Seek::Tries { said, back } => {
                 seeking.tries(&mut screen, said, *back, owed);
@@ -1280,6 +1330,7 @@ impl Joined {
         if matches!(found, Some(Found::At(_))) {
             self.opens_over(&screen);
             self.settles(&mut screen, from);
+            self.jumped(&screen, began);
         }
         // A search over a selection takes its end to what's found.
         select::follow(&mut screen);
@@ -1892,7 +1943,7 @@ mod tests {
     /// A screen with room for his editor's margin over and under a
     /// cursor, which one of six rows hasn't: there a cursor is kept
     /// in the middle row, whatever the key.
-    const TALL: Size = Size { rows: 12, ..SIZE };
+    pub(super) const TALL: Size = Size { rows: 12, ..SIZE };
 
     /// Joins a cell that is a shell running `script`, and waits until
     /// its screen shows `wanted` or it has gone.
@@ -1901,7 +1952,11 @@ mod tests {
     }
 
     /// The same on a screen of another size.
-    fn shown_in(script: &str, wanted: &str, size: Size) -> (Joined, Frame, Option<Caret>) {
+    pub(super) fn shown_in(
+        script: &str,
+        wanted: &str,
+        size: Size,
+    ) -> (Joined, Frame, Option<Caret>) {
         let (tell, told) = mpsc::channel();
         let words = ["sh".to_owned(), "-c".to_owned(), script.to_owned()];
         let joined = Joined::start(&words, size, move |event| {
@@ -2040,7 +2095,7 @@ mod tests {
     }
 
     /// The cursor the screen shows, and the words on its row.
-    fn stood(joined: &Joined) -> ((u16, u16), String) {
+    pub(super) fn stood(joined: &Joined) -> ((u16, u16), String) {
         let size = joined.size();
         let mut frame = Frame::new(size.columns, size.rows);
         let caret = joined.draw(&mut frame).expect("a cursor is shown");
@@ -2392,9 +2447,9 @@ mod tests {
 
     /// A cell that says sixty lines and `end`, and told to go on
     /// says twenty more and `more`.
-    const GOES_ON: &str = "stty -echo; lines() { i=$1; while [ $i -le $2 ]; do echo line $i; \
-                           i=$((i+1)); done; }; lines 1 60; printf end; read -r go; \
-                           lines 61 80; printf more; sleep 30";
+    pub(super) const GOES_ON: &str = "stty -echo; lines() { i=$1; while [ $i -le $2 ]; do echo \
+                                      line $i; i=$((i+1)); done; }; lines 1 60; printf end; \
+                                      read -r go; lines 61 80; printf more; sleep 30";
 
     #[test]
     fn g_v_finds_what_was_selected_on_the_lines_a_cell_that_went_on_took_up_the_screen() {
@@ -3386,7 +3441,7 @@ mod tests {
 
     /// Tells the cell to go on, and waits until its newest reads
     /// `word` on some row, wherever the view is.
-    fn told_until(joined: &Joined, word: &str) {
+    pub(super) fn told_until(joined: &Joined, word: &str) {
         joined.write(b"\n".to_vec());
         awaits(joined, "the cell never drew again", |joined| {
             joined.lines(1).iter().any(|line| line.trim_end() == word)
@@ -5454,7 +5509,7 @@ mod tests {
 
     /// A cell that draws those, joined with the keys the window's and
     /// its cursor on the first box.
-    fn on_the_first_box() -> Joined {
+    pub(super) fn on_the_first_box() -> Joined {
         let (joined, _, _) = shown(&format!("printf '{BOXED}'; sleep 30"), "$ last");
         joined.stand(true);
         joined.scroll(Move::Top);
@@ -5464,13 +5519,13 @@ mod tests {
     }
 
     /// What each row of the cell's screen reads now.
-    fn read(joined: &Joined) -> Vec<String> {
+    pub(super) fn read(joined: &Joined) -> Vec<String> {
         (0..SIZE.rows).map(|at| row(joined, at)).collect()
     }
 
     /// What the first run of boxes reads closed, as Vim says a closed
     /// fold, and each of its two boxes closed within it.
-    const CLOSED: &str = "+-- 3 lines: $ ran this";
+    pub(super) const CLOSED: &str = "+-- 3 lines: $ ran this";
     const FIRST: &str = "+--- 1 line: $ ran this";
     const SECOND: &str = "+--- 1 line: and this";
 
@@ -5489,7 +5544,7 @@ mod tests {
     }
 
     /// What the last box reads closed.
-    const LAST: &str = "+-- 1 line: $ last";
+    pub(super) const LAST: &str = "+-- 1 line: $ last";
 
     /// A cell that runs a script drawing those boxes, joined once it
     /// has drawn a word with the keys the window's and every fold
