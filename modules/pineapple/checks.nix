@@ -47,10 +47,11 @@ onLinux {
   # pineapple names that come to one status fail, whether or not its
   # constants followed them. A line of either match that no arm can be
   # read from fails too, a word that is no one plain word and a status
-  # led by a nought among them, as does a constant of the reader's that
-  # no status can be read from, one holding a name the reader doesn't
-  # declare as a number among them, so an ending or a status in a shape
-  # the reading doesn't know isn't passed unseen. An ending pineapple names
+  # led by a nought among them, as does a constant or a static of the
+  # reader's whose type spells `i32` that no status can be read from,
+  # one holding a name the reader doesn't declare as a number among
+  # them, so an ending, or a status so declared, in a shape the reading
+  # doesn't know isn't passed unseen. An ending pineapple names
   # that came to a status mycelium ends any failure with fails. The
   # same reading is shown on stand-ins for both places, which end in
   # statuses and a word of their own and are read only against each
@@ -164,7 +165,10 @@ onLinux {
       unseen = line: "${reader} holds a line no status can be read from: ${builtins.toJSON line}";
       # A blank no keyboard shows, which Rust parts words at.
       blank = builtins.fromJSON "\"\\u00a0\"";
-      absent = name: "${node} holds no `fn ${name}` in `impl Ended` that is one match on itself";
+      absent = {
+        status = "${node} holds no `fn status` in `impl Ended` that gives a `u8` and is one match on itself";
+        word = "${node} holds no `fn word` in `impl Ended` that is one match on itself";
+      };
       # Each case: what the reading gave, and every line it must give.
       cases = {
         "a change that changes nothing" = {
@@ -303,15 +307,15 @@ onLinux {
         };
         "a node whose status gives more than a byte" = {
           gave = stood "node" "pub const fn status(&self) -> u8 {" "pub const fn status(&self) -> u16 {";
-          must = [ (absent "status") ];
+          must = [ absent.status ];
         };
         "a node whose status opens with more than its match" = {
           gave = stood "node" "pub const fn status(&self) -> u8 {" "pub const fn status(&self) -> u8 { 0 *";
-          must = [ (absent "status") ];
+          must = [ absent.status ];
         };
         "a node giving its endings' status twice" = {
           gave = stood "node" "pub fn why(" "pub fn status(";
-          must = [ (absent "status") ];
+          must = [ absent.status ];
         };
         "a node saying an ending in no word" = {
           gave = stood "node" "Self::Dropped => \"let-go\"," "Self::Dropped => \"\",";
@@ -326,11 +330,11 @@ onLinux {
         };
         "a node whose status is made of more than its match gives" = {
           gave = stood "node" last "${last} + 1";
-          must = [ (absent "status") ];
+          must = [ absent.status ];
         };
         "a node whose status goes on after its match" = {
           gave = stood "node" last "${last}\n        .max(1)";
-          must = [ (absent "status") ];
+          must = [ absent.status ];
         };
         "a node ending two endings pineapple names with one status" = {
           gave = stood "node" "Self::Unasked { .. } => 14," "Self::Unasked { .. } => 13,";
@@ -374,13 +378,19 @@ onLinux {
         };
         "a node whose endings give their status elsewhere" = {
           gave = stood "node" "pub const fn status(" "pub const fn state(";
-          must = [ (absent "status") ];
+          must = [ absent.status ];
+        };
+        "a node whose word gives a string typed another way" = {
+          gave =
+            stood "node" "pub const fn word(&self) -> &'static str {"
+              "pub const fn word(&self) -> &str {";
+          must = [ ];
         };
         "a node whose word opens with no match" = {
           gave =
             stood "node" "match self {\n            Self::Kept => \"held\""
               "match ended {\n            Self::Kept => \"held\"";
-          must = [ (absent "word") ];
+          must = [ absent.word ];
         };
         "a node opening two such blocks" = {
           gave = stood "node" "impl Late {" "impl Ended {";
@@ -462,6 +472,20 @@ onLinux {
           gave = gaining "reader" "const UNREACHED: i32 = 11;" "const AWAY: i32 = UNREACHED;";
           must = [ ];
         };
+        "a reader declaring a status again as another's name" = {
+          gave = gaining "reader" "const UNREACHED: i32 = 11;" "const REFUSED: i32 = UNREACHED;";
+          must = [ (unseen "const REFUSED: i32 = UNREACHED;") ];
+        };
+        "a reader naming in a static a status it declares" = {
+          gave = gaining "reader" "const UNREACHED: i32 = 11;" "static AWAY: i32 = UNREACHED;";
+          must = [ (unseen "static AWAY: i32 = UNREACHED;") ];
+        };
+        "a reader whose list is folded after its bracket" = {
+          gave =
+            stood "reader" "const UNKEPT: [i32; 4] = [NO_FOLDER, TOO_OLD, UNREAD_HERE, NOT_ITS_MAKER];"
+              "const UNKEPT: [i32; 4] = [\n    NO_FOLDER,\n    TOO_OLD,\n    UNREAD_HERE,\n    NOT_ITS_MAKER,\n];";
+          must = [ (unseen "const UNKEPT: [i32; 4] = [") ];
+        };
         "a reader whose list is folded after its equals sign" = {
           gave =
             stood "reader" "const UNKEPT: [i32; 4] = [NO_FOLDER"
@@ -514,7 +538,10 @@ onLinux {
         + " cases say it by. Where a line was reshaped with nothing changed, or no arm or"
         + " status can be read from one, change what stop-endings.nix reads and add its case,"
         + " or leave the lock untaken where the line ends an ask in a way no reading should"
-        + " pass. Where an ending came to a status mycelium ends any failure with, the lock"
+        + " pass. Where the node's `fn status` came to give other than a `u8`, the lock is not"
+        + " to be taken as it is: a wider status ends as another, so what a status is read"
+        + " from has to change first. Where an ending came to a status mycelium ends any"
+        + " failure with, the lock"
         + " is not to be taken. Where the"
         + " node no longer has an ending a line says it gives no status for, take that"
         + " ending's constant and what reads it from node.rs, and its pair from `decided`;"

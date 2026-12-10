@@ -8,7 +8,10 @@
 #
 # It holds each declaration, not its use. That pineapple's reading
 # decides by its constants is its own cases' to hold
-# (src/pause/carry/node/tests.rs). That mycelium's program ends with
+# (src/pause/carry/node/tests.rs). And it sees a declaration of the
+# reader's only where its type spells `i32`: a status declared under
+# another name for that type, an alias or `c_int`, is seen no more
+# than a bare number where it decides. That mycelium's program ends with
 # `status` of how the ask ended, having printed `word` first, is as its
 # src/main.rs read at 346ed52c, and nothing here holds it. Nor is the
 # other thing that ends 64 held: the client ends so on words it can't
@@ -29,7 +32,9 @@
 # 346ed52c), and nothing else does. And a status is read only from a
 # function that gives a `u8`, as the program ends with what it gives
 # (`stop_ended` there): a wider type could hold 321, which a program
-# ends as 65.
+# ends as 65. What `word` gives its word as is not held: each arm must
+# be one plain word in quotes, which prints as that word whatever
+# string the function gives.
 #
 # Pineapple takes a keep by the first word of what was printed, not the
 # whole of it, parting words at any blank Unicode knows. So a word is
@@ -61,9 +66,10 @@ let
     "[[:space:]]*((Self::[A-Za-z0-9]+( [{] [.][.] [}])?( [|] )?)+) => ${gives},[[:space:]]*(//.*)?";
   # Where an arm's groups hold what it gives.
   gave = groups: lib.elemAt groups 4;
-  # A Rust constant's declaration, read the same way, at any depth and
-  # any visibility: its name, where `name` is a group, then what it
-  # holds, the last group. What follows its semicolon isn't read: the
+  # A Rust constant's declaration, read the same way, at any depth,
+  # behind no visibility, `pub`, or one in brackets whose path is small
+  # letters, colons and blanks: its name, where `name` is a group, then
+  # what it holds, the last group. What follows its semicolon isn't read: the
   # file is pineapple's own, laid out a declaration a line by the
   # rustfmt its checks hold it to.
   constant =
@@ -204,15 +210,17 @@ in
 {
   # Why the two files don't end an ask as one, a line for each thing that
   # falls short. Either file missing (given as null), the node's opening
-  # no one `impl Ended`, or that block's holding no `fn status` or no
-  # `fn word` that is one match on itself, is said alone.
+  # no one `impl Ended`, or that block's holding no `fn status` that
+  # gives a `u8` and is one match on itself, or no `fn word` that is one
+  # match on itself, is said alone.
   # Otherwise: a way pineapple decides by with no status or two, or a
   # status other than the constant paired with it holds; a constant not
   # declared or declared as two things; an `i32` constant the reader
   # declares that is paired with no way; a line of the reader that
-  # declares a constant or a static of `i32`s as neither one plain
-  # number nor names alone that the file declares as numbers, or
-  # that ends at its equals sign; a keep that doesn't end 0, or
+  # declares a static of `i32`s, or a constant of them that is neither
+  # one plain number nor, under a name the file declares as no number,
+  # names alone that it declares as numbers, a line that ends at its
+  # equals sign or its bracket among them; a keep that doesn't end 0, or
   # is said in another word than the reader takes it by; another way
   # that ends 0 in the word the reader takes a keep by; an unknown
   # ending with no status read; every way except a drop, be it a keep,
@@ -233,13 +241,24 @@ in
       ];
       body = ended files.node;
       lines = lib.splitString "\n" files.reader;
-      matches = lib.mapAttrs (name: type: matched name type body) {
-        status = "u8";
-        word = "&'static str";
+      # What each function must give, and how that is said where it
+      # falls short: a status as a byte (the file's header), a word as
+      # any type.
+      wanted = {
+        status = {
+          type = "u8";
+          gives = "gives a `u8` and ";
+        };
+        word = {
+          type = "[^{]+";
+          gives = "";
+        };
       };
-      absent = map (name: "${node} holds no `fn ${name}` in `impl Ended` that is one match on itself") (
-        lib.filter (name: matches.${name} == null) (lib.attrNames matches)
-      );
+      matches = lib.mapAttrs (name: want: matched name want.type body) wanted;
+      absent = map (
+        name:
+        "${node} holds no `fn ${name}` in `impl Ended` that ${wanted.${name}.gives}is one match on itself"
+      ) (lib.filter (name: matches.${name} == null) (lib.attrNames matches));
       statuses = given number matches.status;
       words = given quoted matches.word;
       strange = lib.concatLists (
@@ -279,20 +298,26 @@ in
         lib.filter (name: !(decided ? ${name})) declared
       );
       # Each line of the reader declaring a constant or a static whose
-      # type holds `i32` that is read as neither a status nor names
-      # alone, each a number this file declares, so weighed above: a
-      # status written another way than a plain number, behind a
-      # visibility not known, in a static, as a number among a list's
-      # names, under a name brought in from another file, or on the
-      # line after its equals sign, where rustfmt folds a long list,
-      # would be decided by and never weighed. A line comment is none.
+      # type holds `i32` that is read as neither a status nor a
+      # constant of names alone, each a number this file declares, so
+      # weighed above: a status written another way than a plain
+      # number, behind a visibility not known, in a static, which may
+      # be written to as the program runs, as a number among a list's
+      # names, under a name brought in from another file, as a name
+      # declared again for one the file declares as a number, which
+      # would then hold two, or in a list folded, after its bracket
+      # as rustfmt folds a long list or after its equals sign as it
+      # folds a long value, would be decided by and never weighed. A
+      # line comment is none.
       typed = "[^/]*(const|static( mut)?) [A-Z][A-Z0-9_]*: [^=]*i32[^=]* =";
       alone =
         line:
         let
-          found = builtins.match "${typed} [[]?([A-Z][A-Z0-9_, ]*)[]]?;.*" line;
+          found = builtins.match "[^/]*const ([A-Z][A-Z0-9_]*): [^=]*i32[^=]* = [[]?([A-Z][A-Z0-9_, ]*)[]]?;.*" line;
         in
-        found != null && lib.all (name: lib.elem name declared) (lib.splitString ", " (lib.last found));
+        found != null
+        && !(lib.elem (lib.head found) declared)
+        && lib.all (name: lib.elem name declared) (lib.splitString ", " (lib.last found));
       unseen =
         map (line: "${reader} holds a line no status can be read from: ${builtins.toJSON (bare line)}")
           (
