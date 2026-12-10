@@ -741,11 +741,21 @@ at home: a pivot reaching it, a question or hold to its own address,
 such an answer to a line it sent, or such word from a session it
 leads, on this room or another. A question to a named group wakes a
 parked seat on a room only from a session that leads it, by the
-seat's own presence; at home it wakes each member. That home and
-rooms differ here is a known difference, kept until a link marks a
+seat's own presence: its `orchestratedBy` says the line's sender, in
+any case, or another name, the id or an address, of one session held
+here that goes by both. A seat that says its leader anew is judged
+again for a question its node still keeps. At home such a question
+wakes each member. That home and rooms differ here is a known
+difference, kept until a link marks a
 worker's line: a seat on a room may ask a named group, a node can't
 say which line is such a seat's, and the count below paces a node's
-wakes and denies no sender. Until 10 December 2026 a node judged as
+wakes and denies no sender. Nor is the narrowing surer than a line's
+sender is: a seat of a room may send as an address no session living
+or parked holds here, an ended leader's among them, and a file laid on
+a room speaks as any session held on it, so a seat may ask as a
+leader so named or so held, and wake that leader's parked seats by
+one question to their group, which buys what a question to each
+one's own address does. Until 10 December 2026 a node judged as
 a worker's link does, and a seat parked on a room slept on its
 leader's pivot and on its leader's question to its group. A seat is
 woken where the node keeps its presence for a

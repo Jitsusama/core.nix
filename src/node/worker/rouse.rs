@@ -16,10 +16,12 @@
 //! question or hold to its own address, an answer to a question it
 //! asked, or a question answering a line it sent. A question to a
 //! named group it is in asks it only from the session its own
-//! presence says leads it, where at home it asks each member: a
-//! seat here may ask a group, and the count below paces wakes and
-//! denies no sender. That difference is known, and kept until a
-//! link marks a worker's line. The hold woken is the one the
+//! presence says leads it, by any name that session goes by
+//! ([`seat::Leads`]), where at home it asks each member: a seat
+//! here may ask a group, and the count below paces wakes and denies
+//! no sender. That difference is known, kept until a link marks a
+//! worker's line, and no surer than a line's sender is
+//! (`PROTOCOL.md`). The hold woken is the one the
 //! node's own mark names for that session
 //! ([`stands::kept_for`]), its wake file the one the node makes for
 //! that hold, so nothing a line or a presence says chooses the file
@@ -641,7 +643,7 @@ impl<S: Store> Shared<S> {
                 .filter(|session| session.machine == self.machine)
                 .map(Seat::of)
                 .collect();
-            let leaders = seat::leaders(inner.state.each_session());
+            let leaders = seat::Leads::of(inner.state.each_session());
             (judged, seats, leaders)
         };
         if let Some((began, whole)) = judged {
@@ -717,7 +719,7 @@ impl<S: Store> Shared<S> {
         &self,
         kept: &mut Kept,
         landed: &mut [Landed],
-        (seats, leaders): (&[Seat], &HashMap<String, String>),
+        (seats, leaders): (&[Seat], &seat::Leads),
         early: Option<Instant>,
     ) {
         let now = jiff::Timestamp::now();
@@ -740,13 +742,13 @@ impl<S: Store> Shared<S> {
                     Some(seat.goes_by(answered.get("from")?.as_str()?))
                 };
                 let named = line.to.iter().any(|to| seat.goes_by(to));
-                let asks = (line.asked_by.as_deref()).is_none_or(|from| seat.led_by(from));
+                let asks = (line.asked_by.as_deref()).is_none_or(|from| leaders.asks(seat, from));
                 let wide = line.wide && asks;
                 if !named && !wide && answers() != Some(true) {
                     continue;
                 }
                 let leader = (line.word_of.as_deref())
-                    .and_then(|from| leaders.get(from))
+                    .and_then(|from| leaders.leader_of(from))
                     .filter(|leader| named && seat.goes_by(leader));
                 // Most lines put to a seat are news of a session it
                 // doesn't lead, which gives no turn: no body is read.

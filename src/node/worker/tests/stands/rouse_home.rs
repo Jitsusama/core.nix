@@ -80,11 +80,13 @@ async fn wakes_none(shared: &Shared<Memory>, quiet: &[Value]) {
 // What gives no turn at home gives none on a room, though the line
 // goes to a group the seat is in or to every session: a question
 // or a hold to every session, a hold to its group, and news or a
-// finding to either.
+// finding to either. The seat says their sender leads it, so each
+// is judged as home judges it, and none kept out before that as a
+// question from a session that leads it not.
 #[tokio::test]
 async fn a_line_to_a_parked_seats_group_that_gives_no_turn_at_home_wakes_it_not() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = grouped_room(room.path()).await;
+    let (shared, _holdings) = led_room(room.path(), Some("7WRKR1")).await;
     let quiet = [
         line(1, "#all", "question"),
         line(2, "#all", "hold"),
@@ -100,10 +102,11 @@ async fn a_line_to_a_parked_seats_group_that_gives_no_turn_at_home_wakes_it_not(
 // A pivot or a question that reaches no group the seat is in wakes
 // none: one to another group, to a group below its own, to a group
 // whose name its own only opens with, and a pivot to another seat.
+// Their sender leads the seat here too.
 #[tokio::test]
 async fn a_pivot_or_question_to_a_group_a_parked_seat_is_not_in_wakes_it_not() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = grouped_room(room.path()).await;
+    let (shared, _holdings) = led_room(room.path(), Some("7WRKR1")).await;
     let quiet = [
         line(1, "#quest/other", "pivot"),
         line(2, "#quest/other", "question"),
@@ -116,11 +119,12 @@ async fn a_pivot_or_question_to_a_group_a_parked_seat_is_not_in_wakes_it_not() {
     wakes_none(&shared, &quiet).await;
 }
 
-// And none it sent itself, wherever it went.
+// And none it sent itself, wherever it went, though it says it
+// leads itself.
 #[tokio::test]
 async fn a_pivot_or_question_a_parked_seat_sent_itself_wakes_it_not() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = grouped_room(room.path()).await;
+    let (shared, _holdings) = led_room(room.path(), Some("3WRKR5")).await;
     let its_own = |after: i64, to: &str, intent: &str| {
         let mut said = line(after, to, intent);
         said["from"] = json!("3WRKR5");
@@ -268,4 +272,130 @@ async fn a_question_to_a_named_group_wakes_not_a_parked_seat_another_session_lea
     asked["from"] = json!("OTHER1");
     let asked = lands(&shared, &asked).await;
     assert_eq!(woken_for(&wake), Some(asked), "its leader's question");
+}
+
+// Our council on that narrowing (000117, 10 December 2026): a
+// question put to a group still wakes a parked seat its sender
+// leads not where it answers a line the seat sent, and no case
+// held that. One answering another session's line wakes none.
+#[tokio::test]
+async fn a_question_to_a_group_that_answers_a_parked_seats_own_line_wakes_it_whoever_asks() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = grouped_room(room.path()).await;
+    let (_, wake, _) = hold_of(&shared);
+    let mut its_own = line(1, "@OTHER1", "question");
+    its_own["from"] = json!("3WRKR5");
+    let mut anothers = line(2, "@OTHER1", "question");
+    anothers["from"] = json!("OTHER1");
+    let mut answers_another = line(3, ITS, "question");
+    answers_another["re"] = anothers["id"].clone();
+    wakes_none(&shared, &[its_own.clone(), anothers, answers_another]).await;
+    let mut answer = line(4, ITS, "question");
+    answer["re"] = its_own["id"].clone();
+    let answer = lands(&shared, &answer).await;
+    assert_eq!(
+        woken_for(&wake),
+        Some(answer),
+        "a question to its group answering a line it sent"
+    );
+}
+
+// The same council: the cheapest way round the narrowing is one
+// more address on the line. A question that names another seat
+// beside the group asks the seat named, and no parked seat of the
+// group its sender leads not.
+#[tokio::test]
+async fn a_question_that_names_another_seat_beside_a_group_wakes_not_a_seat_its_sender_leads_not() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = grouped_room(room.path()).await;
+    let (_, wake, _) = hold_of(&shared);
+    let mut beside = line(1, ITS, "question");
+    beside["to"] = json!(["@OTHER1", ITS]);
+    wakes_none(&shared, &[beside]).await;
+    let asked = lands(&shared, &line(2, "@3WRKR5", "question")).await;
+    assert_eq!(
+        woken_for(&wake),
+        Some(asked),
+        "a question to its own address"
+    );
+}
+
+/// Has session `id`, on tern, present as going by each of `names`,
+/// the first its address, and the node judge its sessions.
+fn goes_by_elsewhere(shared: &Shared<Memory>, id: &str, names: &[&str]) {
+    let mut said = presence(id, names[0]);
+    said["addresses"] = json!(names);
+    shared.store.start_elsewhere(id, "tern", said);
+    shared.read_sessions();
+}
+
+// A seat names its leader by one address, and a session goes by
+// more than one. The sender of a question leads a seat only where
+// one session goes by both its address and the one the seat names:
+// that another session goes by the name the seat says is no word
+// of the sender's.
+#[tokio::test]
+async fn a_question_to_a_named_group_wakes_not_a_seat_led_by_a_name_its_sender_goes_not_by() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = led_room(room.path(), Some("alt002")).await;
+    let (_, wake, _) = hold_of(&shared);
+    goes_by_elsewhere(&shared, "0a11", &["7WRKR1", "ALT001"]);
+    goes_by_elsewhere(&shared, "0b22", &["OTHER9", "ALT002"]);
+    wakes_none(
+        &shared,
+        &[line(1, ITS, "question"), line(2, ABOVE, "question")],
+    )
+    .await;
+    let mut asked = line(3, ITS, "question");
+    asked["from"] = json!("ALT002");
+    let asked = lands(&shared, &asked).await;
+    assert_eq!(woken_for(&wake), Some(asked), "its leader's question");
+}
+
+// The same council: who leads a seat is the seat's own word, and it
+// may say it after its leader's question landed: a presence
+// written before its harness knew who leads it, or a seat handed
+// to another. A line is judged against a seat once for what the
+// seat says of itself, and who it says leads it is part of that:
+// a seat that names its leader anew is judged again for a
+// question still kept here.
+#[tokio::test]
+async fn a_parked_seat_that_names_its_leader_after_the_question_landed_is_woken_for_it() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, holdings) = grouped_room(room.path()).await;
+    let (_, wake, _) = hold_of(&shared);
+    let asked = line(1, ITS, "question");
+    wakes_none(&shared, std::slice::from_ref(&asked)).await;
+    parks_led(&shared, &holdings, Some("7WRKR1")).await;
+    shared.read_sessions();
+    looked(&shared).await;
+    assert_eq!(
+        woken_for(&wake).as_deref(),
+        asked["id"].as_str(),
+        "its leader's question, landed before it said who leads it"
+    );
+}
+
+// And the session that leads a seat goes by more names than the
+// one the seat says: its id, and each address its presence lists,
+// while its lines say the first. A seat that names its leader by
+// another of them is led by it as much, and its leader's question
+// to the seat's group wakes it.
+#[tokio::test]
+async fn a_question_to_a_named_group_wakes_a_seat_that_names_its_leader_by_another_of_its_names() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, holdings) = led_room(room.path(), Some("alt002")).await;
+    let (_, wake, _) = hold_of(&shared);
+    goes_by_elsewhere(&shared, "0a11", &["7WRKR1", "ALT002"]);
+    let asked = lands(&shared, &line(1, ITS, "question")).await;
+    assert_eq!(
+        woken_for(&wake),
+        Some(asked),
+        "led by another of its leader's addresses"
+    );
+    fs::remove_file(&wake).expect("the wake is taken");
+    parks_led(&shared, &holdings, Some("0A11")).await;
+    shared.read_sessions();
+    let asked = lands(&shared, &line(2, ABOVE, "question")).await;
+    assert_eq!(woken_for(&wake), Some(asked), "led by its leader's id");
 }

@@ -69,10 +69,12 @@ helpers:
   first, and a line that landed before it parked as one after,
   unless it ran on long enough since to have taken it.
 - `rouse_home.rs`: that seat woken for what one at home is. A
-  pivot that reaches it and a question to a named group it is in
-  wake it; what gives no turn at home wakes none, nor a line to a
-  group it is not in, nor one it sent; and a pivot to every
-  session wakes six seats a minute and owes the rest.
+  pivot that reaches it wakes it, and so does a question to a
+  named group it is in where the seat says its sender leads it,
+  by any name that sender goes by and whenever the seat says so;
+  what gives no turn at home wakes none, nor a line to a group it
+  is not in, nor one it sent; and a pivot to every session wakes
+  six seats a minute and owes the rest.
 - `roused.rs`: what that node keeps toward it, and how far. What
   it settled, kept beside its holds for the node started after
   it, with a floor no line holds back for good; what a seat is
