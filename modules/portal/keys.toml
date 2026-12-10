@@ -1207,25 +1207,28 @@ group = "copying/letters"
 # Up to a mark, as his editor's y takes a motion to one: whole lines
 # by a quote, and by a backtick what's before the later of the two
 # places. Going to one is a jump from where he stood, under y too.
+# They sit with the keys to a letter of the line, each waiting for a
+# letter as those do, since the launcher's card for copying holds no
+# group more.
 [[key]]
 chord = "y '"
 does = "Copy whole lines to the line of the place named by the letter typed after it"
-group = "copying/marks"
+group = "copying/letters"
 
 [[key]]
 chord = "y `"
 does = "Copy up to the place named by the letter typed after it"
-group = "copying/marks"
+group = "copying/letters"
 
 [[key]]
 chord = "y ' '"
 does = "Copy whole lines to the line the last jump was made from"
-group = "copying/marks"
+group = "copying/letters"
 
 [[key]]
 chord = "y ` `"
 does = "Copy up to the place the last jump was made from"
-group = "copying/marks"
+group = "copying/letters"
 
 # What brackets hold, named as the selection's objects are.
 [[key]]
