@@ -5,7 +5,9 @@
 // `the-talk-line-says-what-became-of-its-words` check copies modules/quickshell/TalkStarts.js,
 // the launcher/Sprouting.js it reads a seed's lines by, the TalkLine.js the last cases read
 // it through, tests/lib/Expect.js and Agents' own words as words.json beside this file and
-// runs `qml -platform offscreen talk-starts.qml` after talk-thread.qml.
+// runs `qml -platform offscreen talk-starts.qml` after talk-thread.qml. Long because every
+// case reads his words against the same lists of places, zones and starts made, set up
+// once, and where a place is put and where a start then begins are told apart by them.
 import QtQuick
 import "Expect.js" as Expect
 import "TalkLine.js" as Said
@@ -43,6 +45,9 @@ QtObject {
             "start a cell to review this: is it right?",
             "start a cell now: red? it was green before",
             "please spin up a cloud cell to mend this: why is it red?",
+            // A colon on the thing sets the task off whatever marks stand after it:
+            // held to the marks that close round a word, a line pasted in bold asked.
+            "**start a cell:** why is the gate red?", "start a cell:- is it red?",
             // A mark past the third word after the thing, with more said after it, is
             // its task's, and a mark that is no question mark asks nothing.
             "start a cell to review this change? then merge it",
@@ -202,25 +207,85 @@ QtObject {
                 ["world", "world"]]);
         // Every word that may stand between is held, the comment's own among them:
         // with nine of them gone the cases stayed green (a council, 2026-12-10).
+        // Each is typed after "for", which puts no place further on, and before a
+        // zone that's none listed: typed after "in" before a listed one, the task's
+        // own reading answered where this one had gone (a council, 2026-12-10).
+        const leads = ["the", "my", "our", "this", "that", "a", "zone", "repo", "repository",
+            "folder", "directory", "checkout", "place"];
         Expect.same("each word for whose it is or what he calls it is passed over",
-            ["the", "my", "our", "this", "that", "a", "zone", "repo", "repository", "folder",
-                "directory", "checkout", "place"]
-                .map(lead => saidIn(`start a cell in ${lead} //system/reef`).place)
+            leads.map(lead => saidIn(`start a cell for ${lead} //tools/reef`).named)
                 .concat([saidIn("start a cell in my repo world").place,
                     saidIn("start a cell in The Zone //areas/shoal").place]),
-            Array(13).fill("//system/reef").concat(["world", "//areas/shoal"]));
-        // Only a listed repository leads to a //path: any other word before one is
-        // the task's, and its path with it. Read from any word, a file the task
-        // named was put as the place and the start refused (a council, 2026-12-10).
-        Expect.same("a word that's no listed repository leads to no path",
-            [saidIn("start a cell for mending //system/reef"),
+            Array(13).fill("//tools/reef").concat(["world", "//areas/shoal"]));
+        Expect.same("each such word is passed over further on, in the task, as well",
+            leads.map(lead => saidIn(`start a cell to look in ${lead} //system/reef`).place),
+            Array(13).fill("//system/reef"));
+        // A listed repository leads to its zone after any word that puts a place,
+        // however he capitalises it and however the list does.
+        const capital = text => Starts.placeSaid(text, [{ start: "Tidepool" },
+            { start: "//areas/reef" }], false, []);
+        Expect.same("a listed repository leads to its zone, whatever its capitals",
+            [saidIn("start a cell on tidepool //system/reef"),
+                saidIn("start a cell in the tidepool repo //system/reef now"),
+                saidIn("start a cell in World //system/reef"),
+                saidIn("start a cell in the World zone //system/scm/lagoon"),
+                saidIn("start a cell in World //system/reef/main.rs"),
+                capital("start a cell in tidepool //areas/reef"),
+                capital("start a cell in tidepool //areas/reef/main.rs"),
+                capital("start a cell in TIDEPOOL")].map(one => [one.place, one.named]),
+            [["//system/reef", "//system/reef"], ["//system/reef", "//system/reef"],
+                ["//system/reef", "//system/reef"],
+                ["//system/scm/lagoon", "//system/scm/lagoon"], ["", "//system/reef/main.rs"],
+                ["//areas/reef", "//areas/reef"], ["", "//areas/reef/main.rs"],
+                ["Tidepool", "Tidepool"]]);
+        // A word that's no listed repository leads only to a zone that's listed, one
+        // word on past what he calls it: any other path there is the task's. Read
+        // from any word, a file the task named was put as the place and the start
+        // refused; with no listed zone read there, one he named behind a repository
+        // mistyped started unsaid where the session works (councils, 2026-12-10).
+        Expect.same("a word that's no repository leads to a listed zone alone, one word on",
+            [saidIn("start a cell in the same zone //system/reef"),
+                saidIn("start a cell in wrold //system/reef"),
+                saidIn("start a cell in world's //system/reef"),
+                saidIn("start a cell in the harbour //system/reef"),
+                saidIn("start a cell in Joel's zone //areas/shoal"),
+                saidIn("start a cell for mending //system/reef"),
                 saidIn("start a cell in wrold //system/reef/main.rs"),
-                saidIn("start a cell on tidepool //system/reef"),
-                saidIn("start a cell in the tidepool repo //system/reef now")]
+                saidIn("start a cell for mending //areas/nowhere"),
+                saidIn("start a cell in wrold the gate //system/reef"),
+                saidIn("start a cell in wrold, //system/reef is red"),
+                saidIn("start a cell in wrold: //system/reef is red"),
+                saidIn("start a cell in wrold (//system/reef is red)")]
                 .map(one => [one.place, one.named]),
-            [["", ""], ["", ""], ["//system/reef", "//system/reef"],
-                ["//system/reef", "//system/reef"]]);
-        // A repository may be called what he calls any: it's still named.
+            Array(4).fill(["//system/reef", "//system/reef"])
+                .concat([["//areas/shoal", "//areas/shoal"], ["//system/reef", "//system/reef"]])
+                .concat(Array(6).fill(["", ""])));
+        // A mark after a repository ends the place there as a colon does, and a
+        // bracket sets the next word aside: read on past them, the file a task
+        // opened with was put as the place, and "(//system/reef is red)" the zone
+        // (a council, 2026-12-10). With nothing between, the path is put, so a zone
+        // mistyped after its repository is said and never passed by.
+        Expect.same("a mark after a repository ends the place; with none the path is put",
+            [saidIn("start a cell in core.nix, //system/reef/main.rs won't build"),
+                saidIn("start a cell in core.nix, //system/reef/main.rs won't build", true),
+                saidIn("start a cell in core.nix. //system/reef is red"),
+                saidIn("start a cell in core.nix; //system/reef is red"),
+                saidIn("start a cell in core.nix! //system/reef is red"),
+                saidIn("start a cell in core.nix (//system/reef is red)"),
+                saidIn("start a cell in core.nix [//system/reef]"),
+                saidIn("start a cell in (core.nix) //system/reef is red"),
+                saidIn("start a cell in core.nix : //system/reef is red"),
+                saidIn("start a cell in core.nix :) //system/reef is red"),
+                saidIn("start a cell in `core.nix` //system/reef"),
+                saidIn("start a cell in core.nix \"//system/reef\""),
+                saidIn("start a cell in core.nix //system/reef/main.rs won't build"),
+                saidIn("start a cell in world //areas/reef/BUILD is missing a dep")]
+                .map(one => [one.place, one.named]),
+            Array(10).fill(["core.nix", "core.nix"])
+                .concat([["//system/reef", "//system/reef"], ["//system/reef", "//system/reef"],
+                    ["", "//system/reef/main.rs"], ["", "//areas/reef/BUILD"]]));
+        // A repository may be called what he calls any: it's still named, with
+        // another such word after it or not, and only after "in".
         const called = text => Starts.placeSaid(text, [{ start: "checkout" },
             { start: "world" }, { start: "//areas/reef" }], false, []).place;
         Expect.same("a listed repository named as what he calls one is the place",
@@ -228,19 +293,36 @@ QtObject {
                 called("start a cell in checkout: mend it"),
                 called("start a cell in checkout world"),
                 called("start a cell in checkout //areas/reef"),
-                called("start a cell in the place to be")],
-            ["checkout", "checkout", "checkout", "world", "//areas/reef", ""]);
+                called("start a cell in the place to be"),
+                called("start a cell in the checkout repo"),
+                called("start a cell in the checkout repo to mend it"),
+                called("start a cell in this Checkout place: mend it"),
+                called("start a cell in the checkout repo mend //areas/reef"),
+                called("start a cell on checkout"), called("start a cell for the checkout repo")],
+            ["checkout", "checkout", "checkout", "world", "//areas/reef", "", "checkout",
+                "checkout", "checkout", "checkout", "", ""]);
         // A colon after the thing sets the task off, so a path it opens with is the
-        // task's.
+        // task's, whatever marks stand after the colon.
         Expect.same("a task set off by a colon after the thing puts no place right after it",
             [saidIn("start a cell: //system/reef/main.rs won't build"),
                 saidIn("start a cell: //system/reef is red"),
-                saidIn("START A CELL: //system/reef")].map(one => [one.place, one.named]),
-            [["", ""], ["", ""], ["", ""]]);
-        Expect.same("a zone the task itself puts after in is still the place",
+                saidIn("START A CELL: //system/reef"),
+                saidIn("**start a cell:** //system/reef/main.rs won't build"),
+                saidIn("start a cell:- //system/reef is red"),
+                saidIn("start a cell:* //system/reef")].map(one => [one.place, one.named]),
+            Array(6).fill(["", ""]));
+        // Only a colon between the word that puts it and the zone parts them, the
+        // line's first or not: weighed by the first alone, the second of these put
+        // the zone across its own colon (a council, 2026-12-10).
+        Expect.same("a zone the task itself puts after in is still the place, across no colon",
             [saidIn("Start a cell: in //system/reef the gate is red"),
-                saidIn("start a cell: mend the merge in //system/reef")].map(one => one.place),
-            ["//system/reef", "//system/reef"]);
+                saidIn("start a cell: mend the merge in //system/reef"),
+                saidIn("start a cell: note: mend the merge in //system/reef"),
+                saidIn("start a cell: the logs are in: //system/reef"),
+                saidIn("start a cell: look in the zone: //system/reef"),
+                saidIn("start a cell to look in the zone: //system/reef"),
+                saidIn("start a cell to look in : //system/reef")].map(one => one.place),
+            ["//system/reef", "//system/reef", "//system/reef", "", "", "", ""]);
         Expect.same("a line that starts nothing names no place at all",
             [saidIn("mend the merge in //system/reef"),
                 saidIn("what would start a cell in //system/reef do?")]
@@ -261,6 +343,16 @@ QtObject {
             [["core.nix", "core.nix"], ["core.nix", "core.nix"], ["world", "world"],
                 ["//areas/shoal", "//areas/shoal"], ["core.nix", "core.nix"], ["", ""],
                 ["", ""], ["", ""]]);
+        // A colon typed as a label, after the word that puts a place or what he
+        // calls it, sets the rest off too, with a task after it or none: the place
+        // is then the session's, which the foot says ahead of his Return.
+        Expect.same("a colon typed as a label before a place sets it off as the task",
+            [saidIn("start a cell in zone: //system/reef"),
+                saidIn("start a cell at: //system/reef"),
+                saidIn("start a cell in repo: world"),
+                saidIn("start a cell for the zone: //system/reef to mend the merge"),
+                saidIn("start a cell in the zone : //system/reef")]
+                .map(one => [one.place, one.named]), Array(5).fill(["", ""]));
         // Further on, in the task, only a listed zone right after "in" or "inside" is
         // the place: a path he mentions isn't where he said to start.
         Expect.same("in the task only a listed zone after in or inside names the place",
@@ -326,24 +418,29 @@ QtObject {
                 saidIn(`start a cell in //${"a".repeat(400)}/reef`).named.length,
                 saidIn(`start a cell in //${"a".repeat(400)}/reef`).named.slice(0, 1),
                 saidIn(`start a cell in //${"a".repeat(400)}/reef`).named.slice(-7),
-                saidIn(`start a cell in //${"a".repeat(57)}`).named.length,
-                saidIn(`start a cell in //${"a".repeat(58)}`).named.length,
+                saidIn(`start a cell in //${"a".repeat(58)}`).named,
+                saidIn(`start a cell in //${"a".repeat(59)}`).named,
                 saidIn("start a cell in //areas/re\u200bef").place],
-            ["//areas/re?ef", "//areas/?reef", "//areas/caf?", 60, "\u2026", "aa/reef", 59, 60,
-                ""]);
+            ["//areas/re?ef", "//areas/?reef", "//areas/caf?", 60, "\u2026", "aa/reef",
+                `//${"a".repeat(58)}`, `\u2026${"a".repeat(59)}`, ""]);
         // A zone the node lists is his to name whatever its letters; only the one
-        // offered as near his is held to plain ones, by whichever list it came.
+        // offered as near his is held to plain ones, by whichever list it came, and
+        // to one said whole: cut at its front, the zone offered named nothing, and
+        // typed back it started where the session works (a council, 2026-12-10).
+        const widest = `//${"c".repeat(53)}/tarn`;
         const odd = (text, wheres) => Starts.placeSaid(text, wheres, false,
-            ["//areas/caf\u00e9", "//two words/lagoon", `//${"b".repeat(400)}/shoal`]);
+            ["//areas/caf\u00e9", "//two words/lagoon", `//${"b".repeat(400)}/shoal`, widest,
+                `//${"d".repeat(54)}/mere`]);
         Expect.same("a listed zone past plain letters is named, and none unplain is offered near",
             [odd("start a cell in //areas/caf\u00e9", []).place,
                 odd("start a cell in //x/caf\u00e9", []).near,
                 odd("start a cell in //x/lagoon", []).near,
                 odd("start a cell in //x/lagoon", [{ start: "//un seen/lagoon" }]).near,
-                odd("start a cell in //x/shoal", []).near.length],
-            ["//areas/caf\u00e9", "", "", "", 60]);
+                odd("start a cell in //x/shoal", []).near, odd("start a cell in //x/mere", []).near,
+                odd("start a cell in //x/tarn", []).near, widest.length],
+            ["//areas/caf\u00e9", "", "", "", "", "", widest, 60]);
         // Both at their longest, the why the void is told still ends as it's worded.
-        const longest = odd(`start a cell in //${"a".repeat(400)}/shoal`, []);
+        const longest = odd(`start a cell in //${"a".repeat(400)}/tarn`, []);
         Expect.same("the longest named path and the longest near it fit the void's one line",
             Starts.told({ started: false, why: Starts.whyNowhere({ named: longest.named,
                 near: longest.near }, shippedSaid()) }, "x").slice(-21),
