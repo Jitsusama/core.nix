@@ -365,7 +365,7 @@ Scope {
         // opening and the next : let go resumed as the ask does (a council, 2026-12-10).
         commanding = false;
         whereAsked = false;
-        whereWaits = false;
+        whereKept = null;
         prompt.unlinked();
         up = false;
     }
@@ -374,7 +374,7 @@ Scope {
     // under them how the talk stands; in an open thread they go as its reply, which the
     // thread shows as they go. Nobody to hear it keeps the words on the line, as does a
     // thread the void hasn't written yet, which has no key to reply to.
-    function send(anyway) {
+    function send() {
         const text = prompt.text.trim();
         const replyTo = thread?.key ?? "";
         if (text === "" || hears === null || (thread !== null && replyTo === ""))
@@ -382,10 +382,17 @@ Scope {
         const sent = thread === null ? Said.said(text, rows)
             : Thread.replying(replyTo, Said.said(text, rows));
         if (starts) {
-            if (start === null && anyway !== true && Where.waits(startAhead)) {
+            if (start === null && Where.waits(startAhead)) {
+                // Kept as the line stood, the session under it and where that worked
+                // among it, so it's taken up for these words alone and at the place
+                // they'd have begun at as he pressed (TalkWhere.js's becomes). And the
+                // places are asked for, since the wait is for them and the ask made as
+                // the start first stood may have failed since.
                 console.info("talk line: a start typed here waits for the places to be heard");
-                whereWaits = true;
+                whereKept = { text, sent, to: hears.to, at: session?.to ?? "", over: session,
+                    worked: worksAt(session) };
                 wherePatience.restart();
+                agents()?.askPlaces(true);
             } else if (start === null && Where.asks(startAhead, startPlaces)) {
                 askWhere();
             } else {
@@ -469,30 +476,58 @@ Scope {
     // Return opened it from, which the keys go back to (TalkWhere.js's resumed).
     property bool whereAsked: false
     property string whereFrom: "insert"
-    // Whether his Return on a start waits for the places to be heard, his words still
-    // typed (TalkWhere.js's waits). Once they are, or aren't to be, the Return is taken up
-    // as it stood, to start, to ask him where or to say why not; a line put away since,
-    // or a letter changed, lets it go, since the Return was for the words as they stood.
-    property bool whereWaits: false
-    onStartAheadChanged: {
-        if (!whereWaits || Where.waits(startAhead))
+    // His Return on a start that waits for the places to be heard, his words still typed
+    // (TalkWhere.js's waits): the line as he pressed, `{ text, sent, to, at, over,
+    // worked }`, the session under it by its address and whole, null while none waits.
+    // Once the places are heard, or aren't to be, it's taken up as it stood, to start,
+    // to ask him where or to say why not (takeUp); a line put away since, a letter
+    // changed or his : opened lets it go, since the Return was for the line as it stood.
+    property var whereKept: null
+    readonly property bool whereWaits: whereKept !== null
+    // What becomes of the Return that waits, its patience run out (`late`) or not
+    // (TalkWhere.js's becomes), and it's done. The wait is let go only here, as it's
+    // taken up: let go as the places came and taken up a turn later, a line put away in
+    // between had his words said to the void, the line no longer holding a start. What
+    // the foot goes by is worked out for the words, the session and its place as kept,
+    // so a session come under the line since, or one that moved, picks no place for
+    // his Return. Begun nowhere, the foot says why: that the places weren't heard in
+    // time, or what it says of such a line before any Return (startsSaid).
+    function takeUp(late) {
+        const kept = whereKept;
+        if (kept === null)
             return;
-        whereWaits = false;
+        const text = prompt.text.trim();
+        const ahead = starts ? aheadFor(kept.over, kept.worked, kept.text) : null;
+        const what = Where.becomes(kept, { up, commanding, ahead, places: startPlaces,
+                sent: Said.said(text, rows), to: hears?.to ?? "", at: session?.to ?? "" },
+            late === true);
+        if (what === Where.WAIT)
+            return;
+        whereKept = null;
         wherePatience.stop();
-        if (startAhead !== null)
-            Qt.callLater(root.send);
+        console.info(`talk line: a start typed here waited for the places: ${what}`);
+        if (what === Where.LATE)
+            refused = said.startWhereLate ?? "";
+        else if (what === Where.ASK)
+            askWhere();
+        else if (what === Where.START)
+            begin(kept.text, kept.sent, { over: kept.over, worked: kept.worked, ahead });
     }
-    // The places may never be heard, so a Return waiting on them is begun anyway after as
-    // long as a start waits on what the cloud offers, and Agents says which didn't come.
+    // Taken up a turn after the places change, never as they do: Agents sets what it
+    // lists and that its ask is over one after the other, and read between the two a
+    // list just heard still counted as none.
+    onStartAheadChanged: {
+        if (whereKept !== null)
+            Qt.callLater(root.takeUp);
+    }
+    // The places may never be heard, so a Return waiting on them is let go after as long
+    // as a start waits on what the cloud offers, nothing begun and his words still typed:
+    // begun anyway, it waited as long again for the start to fail, his words gone from
+    // the line (a council, 2026-12-10).
     Timer {
         id: wherePatience
         interval: 40000
-        onTriggered: {
-            if (!root.whereWaits)
-                return;
-            root.whereWaits = false;
-            root.send(true);
-        }
+        onTriggered: root.takeUp(true)
     }
     // What the foot says over a line that begins a start: that Return starts it and
     // where, since the place is worked out and none of it typed, and said over a session
@@ -566,7 +601,7 @@ Scope {
     // the line's, starts anything (launcher/Sprouting.js's fromJoel). The void hears
     // nothing until it's known how the start went (started). A second start while one is
     // under way stays typed, its why on the foot, since Agents would refuse it as busy.
-    function begin(text, sent) {
+    function begin(text, sent, held) {
         if (start !== null) {
             refused = said.startBusy ?? "";
             return;
@@ -578,9 +613,11 @@ Scope {
         // link's offered words are read. The void is still told every row, as it was
         // sent them (a council, 2026-12-09).
         const seed = Said.said(text, Starts.seedRows(shownRows));
-        start = { to: hears, since, text, sent, seed, over: session,
-            worked: worksAt(session),
-            ahead: startAhead, asked: false, held: "", machine: "" };
+        // A Return that waited begins as it was kept (`held`, takeUp's): over the
+        // session under the line as he pressed and where that worked then.
+        start = { to: hears, since, text, sent, seed, over: held?.over ?? session,
+            worked: held ? held.worked : worksAt(session),
+            ahead: held?.ahead ?? startAhead, asked: false, held: "", machine: "" };
         saidHere = [Object.assign(Said.begun(hears.to, text, sent, since),
             { said: Starts.STARTING })].concat(saidHere);
         registers = [];
@@ -613,7 +650,7 @@ Scope {
             return;
         const place = Where.picked(startPlaces, named);
         if (place === "") {
-            refused = Where.unpicked(named, said);
+            refused = Where.unpicked(named, said, startAhead?.coming === true);
             return;
         }
         startPicked = place;
@@ -966,6 +1003,12 @@ Scope {
             putAway();
         else if (command === Where.COMMAND)
             placedBy(read.arg ?? "");
+        // What the : line couldn't read is said on the foot in its own words, as Vim
+        // says E492: let go with nothing said, an answer to where a start begins that
+        // named no command left him asked no longer and told nothing (a council,
+        // 2026-12-10).
+        else if ((read.error ?? "") !== "")
+            refused = read.error;
     }
 
     // A screen going takes the line's surface with it, and when it comes back Qt moves the
@@ -1147,7 +1190,7 @@ Scope {
                         onTextChanged: {
                             root.refused = "";
                             root.startPicked = "";
-                            root.whereWaits = false;
+                            root.whereKept = null;
                             root.picked = Thread.afterTyping(root.picked, root.opened !== null);
                             root.typed();
                         }
@@ -1155,6 +1198,10 @@ Scope {
                         // And as i or I types where it rests (Launcher.qml's talk says why).
                         onTypingNowChanged: root.typed()
                         onCommanded: range => {
+                            // His : is for something else, so a Return that waits is
+                            // let go: taken up over it, the ask wrote `in` over what
+                            // he'd typed there (a council, 2026-12-10).
+                            root.whereKept = null;
                             root.commanding = true;
                             commandLine.take(range, "");
                         }
