@@ -8195,6 +8195,41 @@ mod tests {
         assert_eq!(lit(&opened), vec![], "what the last copy lit is lit still");
     }
 
+    #[test]
+    fn y_and_a_motion_copies_what_the_key_crosses_and_capital_y_the_lines_selected() {
+        let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
+        opened.until("five");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("k0ll");
+        // The keys, what the clipboard is handed after them in OSC 52,
+        // where the cursor then stands and how many squares are lit:
+        // "ree ", "ree four", "th", and the last two lines whole.
+        let copies = [
+            ("yw", "cmVlIA==", (2, 1), 4),
+            ("Y", "cmVlIGZvdXI=", (2, 1), 8),
+            ("y0", "dGg=", (0, 1), 2),
+            ("llvjY", "dGhyZWUgZm91cgpmaXZlCg==", (0, 1), 11 + 5),
+        ];
+        for (keys, copied, stands, squares) in copies {
+            let before = opened.window.aside.len();
+            opened.type_in(keys);
+            let wrote = String::from_utf8_lossy(&opened.window.aside[before..]).into_owned();
+            let asked = format!("\u{1b}]52;c;{copied}\u{1b}\\");
+            assert!(wrote.contains(&asked), "{keys} wrote {wrote:?}");
+            let caret = opened.window.frame().caret.expect("a cursor is shown");
+            assert_eq!((caret.column, caret.row), stands, "after {keys}");
+            assert_eq!(lit(&opened).len(), squares, "lit after {keys}");
+            assert_eq!(sides(&opened.rows()[7]).0, " NOR", "the mode after {keys}");
+        }
+        // A motion with nowhere to go copies nothing, which is said.
+        opened.type_in("gg");
+        let before = opened.window.aside.len();
+        opened.type_in("yk");
+        let wrote = String::from_utf8_lossy(&opened.window.aside[before..]).into_owned();
+        assert!(!wrote.contains("\u{1b}]52;"), "y k wrote {wrote:?}");
+        assert_eq!(at_right(&opened.rows()[7]), "nothing there to yank");
+    }
+
     /// A window whose finder lists the mirror, the gate and the rooms,
     /// the keys the list's and the choice on its first row, the
     /// mirror's, with the row of the window that row is on.

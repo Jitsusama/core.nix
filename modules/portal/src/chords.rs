@@ -249,10 +249,11 @@ mod tests {
     const LETTER: &str = "x";
 
     /// The keys that press a chord: its own, and after one of Normal's
-    /// that waits for a letter of the line (modes/lettered.rs), a
-    /// letter, since the key alone does nothing yet.
+    /// that waits for a letter of the line (modes/lettered.rs), alone
+    /// or after a `y`, a letter, since the key alone does nothing yet.
     fn pressing(chord: &str, when: &str) -> Vec<Event> {
-        let waits = when.is_empty() && matches!(chord, "f" | "F" | "t" | "T");
+        let to = chord.strip_prefix("y ").unwrap_or(chord);
+        let waits = when.is_empty() && matches!(to, "f" | "F" | "t" | "T");
         let after = waits.then_some(LETTER);
         chord.split(' ').chain(after).map(one).collect()
     }
@@ -630,8 +631,8 @@ mod tests {
     /// the tests type after its key or the one Normal went to before,
     /// the act to a bracket's other end, one that takes a word or
     /// the code between backticks into a selection, or one that
-    /// copies a line or a paragraph `from` Normal; none for any
-    /// other act.
+    /// copies a line, a paragraph or to a paragraph's end `from`
+    /// Normal; none for any other act.
     fn meant_on_the_line(act: &str, from: &Mode) -> Option<Outcome> {
         let took = |around, of| Does::Object(Object { around, of }, 1);
         let (word, code) = (Of::Word(Word::Small), Of::Quote('`'));
@@ -642,6 +643,7 @@ mod tests {
         let went = match act {
             // In the finder's list it copies a row.
             "copy" if *from == Mode::Normal => Does::Yanks(Taken::Lines, 1),
+            "copy-to-paragraph-end" => Does::Yanks(Taken::By(Motion::ParagraphOn), 1),
             "copy-paragraph" => paragraph(false),
             "copy-a-paragraph" => paragraph(true),
             "in-word" => took(false, word),
@@ -919,14 +921,15 @@ mod tests {
     /// lists goes on from it.
     fn spends_a_key_that_ends_no_listed_chord(place: fn() -> Modes, when: &str, keys: usize) {
         let chords = chords();
-        let of = |keys: usize| -> Vec<&Vec<Event>> {
+        let of = |keys: usize| -> Vec<&[Event]> {
             let here = chords
                 .iter()
                 .filter(|listed| listed.when == when && listed.verb.is_none());
             // A key that waits for a letter is no pair: whatever is
-            // typed after it is its letter.
+            // typed after it is its letter, which is none of the
+            // chord's keys where one waits after a `y`.
             here.filter(|listed| listed.chord.split(' ').count() == keys)
-                .map(|listed| &listed.keys)
+                .map(|listed| &listed.keys[..keys])
                 .collect()
         };
         let (ends, longer) = (of(keys), of(keys + 1));
@@ -940,7 +943,7 @@ mod tests {
                 // key names.
                 let counts = ('1'..='9').any(|figure| last == key(KeyCode::Char(figure), NONE));
                 let on = if counts { begun } else { &all[..] };
-                if ends.contains(&&all) || longer.iter().any(|more| more.starts_with(on)) {
+                if ends.contains(&&all[..]) || longer.iter().any(|more| more.starts_with(on)) {
                     continue;
                 }
                 let mut modes = place();

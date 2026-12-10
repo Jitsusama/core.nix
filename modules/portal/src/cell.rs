@@ -913,7 +913,8 @@ impl Joined {
 
     /// What `y` takes from the window's own cursor, `times` over, as
     /// his clipboard takes it, with how much that is: whole lines,
-    /// or one of Vim's objects as his editor's operator takes it.
+    /// one of Vim's objects or what a motion crosses, as his
+    /// editor's operator takes it.
     /// It's held as a selection is, for the window to leave lit a
     /// moment, and the cursor goes where his editor's does once it
     /// has copied. Nothing where the screen holds nothing of it.
