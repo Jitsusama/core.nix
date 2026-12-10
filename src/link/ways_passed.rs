@@ -106,8 +106,9 @@ pub enum Maker {
     /// couldn't be looked for ([`Places::maker_said_first`]): a room
     /// beside this one may say that word before its maker does. It
     /// is the maker wherever [`Self::Another`] is, but that an end
-    /// nothing held to its name makes no way heard from it its own
-    /// ([`Passing::hear`]).
+    /// nothing held to its name makes no way heard from it its own,
+    /// and one the key of a way passed on let in passes no way on
+    /// by its word of that end's way ([`Passing::hear`]).
     OnItsWord(String),
     /// None any end has said, or this node keeps no record of one.
     Unknown,
@@ -762,10 +763,26 @@ impl Passing {
     /// Whether the other end's machine has said its own way over its own
     /// link with this machine, and that way stands as of `now`: the
     /// way kept for it was heard from it, or from `maker`, the
-    /// machine that made this one, and is the one it said over this
-    /// link ([`Self::stands_as_its_makers`]). Where the key that
-    /// let the end in was pinned from a way its line names the
-    /// passer of, and nothing else held it to its name
+    /// machine that made this one by a record laid as it was made,
+    /// and is the one it said over this link
+    /// ([`Self::stands_as_its_makers`]). A way heard from a maker
+    /// kept on an end's own first word ([`Maker::OnItsWord`])
+    /// vouches for no end that the key of a way passed on let in
+    /// ([`Self::let_in_by_a_way`]), unless something held it to
+    /// its name before it said a way ([`Self::named_ahead`]): a
+    /// room first to say that word passed a way on under another's
+    /// name, and the end its key let in, by saying that very way,
+    /// passed on ways under any name not held (our council 000054:
+    /// F11; the owner's ruling, bf130797, 10 December 2026). An end
+    /// no such key let in is reached by a hand's key or by this
+    /// machine's own dial, at a place whoever wrote its line chose,
+    /// whatever such a maker says of its way: cut too, it passed
+    /// nothing on for as long as that maker kept saying its way,
+    /// and a room that dials its siblings kept nothing they said
+    /// of others (our council 000062: F1, F8, F14, F19; the gate
+    /// of each wider cut, red by two cases of a dialled room).
+    /// Where the key that let the end in was pinned from a way its
+    /// line names the passer of, and nothing else held it to its name
     /// ([`Self::named_ahead`]), the way kept vouches for it only
     /// while it is the very way that key was pinned from
     /// ([`Self::pin`]): a link the key let in outlives the record,
@@ -786,11 +803,17 @@ impl Passing {
         if !self.named_ahead && !its_keys {
             return false;
         }
+        let by_a_ways_key = !self.named_ahead && !matches!(self.pinned, Pinned::ByNone);
         if held.from == self.other {
             return true;
         }
         let said = (self.told.get(&self.other)).is_some_and(|(way, _)| *way == held.way);
-        said && maker.another().is_some_and(|made| made == held.from)
+        let makers = match maker {
+            Maker::Another(made) => *made == held.from,
+            Maker::OnItsWord(made) => !by_a_ways_key && *made == held.from,
+            Maker::TheOther | Maker::Unknown | Maker::Unread(_) => false,
+        };
+        said && makers
     }
 }
 
