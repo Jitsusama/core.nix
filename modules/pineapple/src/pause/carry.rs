@@ -21,12 +21,17 @@
 //! in, as one a file stands in the place of. A folder that is gone
 //! holds no record, so each stop noted is kept no longer.
 //! The machines lacking a stop are given it sixteen at a time
-//! (src/pause/system.rs), so one that doesn't answer holds none of its
-//! lot up past their limit, and a later lot up by that limit at most. A
+//! (src/pause/system.rs): each lot's nodes are asked together, and
+//! then, together, the runs of those the act isn't for (`node.rs`).
+//! So one that doesn't answer holds its lot up by a limit for each of
+//! the two at most, and a later lot by as much; a machine that takes
+//! the run waits out the slowest node of its own lot first. A
 //! machine that couldn't take what it was given is tried again after a
-//! minute, never sooner, for every stop at once.
+//! minute, never sooner, for every stop at once; where the failure was
+//! one stop's alone, as below, only that stop waits.
 //!
-//! A resume or an end it couldn't take because the run never ran there
+//! A resume or an end it couldn't take because the run never ran there,
+//! or the act asked of its node never reached it (`node.rs`),
 //! waits twice as long each time it fails so again, up to an hour, until
 //! the machine takes something: so a machine out of reach costs a run an
 //! hour, however many resumes and ends it is owed, not a run a minute
@@ -47,15 +52,21 @@
 //! stop, which is the harm pineapple is for, where one that lacks a
 //! resume only stays stopped. So
 //! the stops that stand are given first in each look, since a machine is
-//! given nothing more in a look once it fails, and a stop's failures, a
-//! minute apart, don't grow the wait for a resume. Nothing is given within
-//! the minute after a failure of any kind, so a stop whose run was killed
+//! given nothing more in a look once it fails as a machine, and a stop's
+//! failures, a minute apart, don't grow the wait for a resume. Nothing is
+//! given within the minute after such a failure, so a stop whose run was killed
 //! here but may still land there is never followed by its own resume or
 //! end sooner than it would have been before. A run that couldn't start
 //! here holds only that stop back from each machine, for the minute,
 //! since nothing was sent and nothing can land: a stop whose record is
-//! too long to pass to `sh -c` fails so for every machine, and holding
-//! the machines would keep every later stop from them too. What a give
+//! too long to pass to `sh -c` fails so for every machine that takes
+//! the run, and holding the machines would keep every later stop from
+//! them too. A record a machine's node refused is held back the same
+//! way, alone: the node answered, of that record, and a refusal may
+//! last, as of a copy sent before the one it holds while the clock
+//! here is behind it. A node whose folder is full of stops that stand
+//! refuses each stop after them so, every one held alone and asked
+//! again each minute, until one of those it holds is resumed. What a give
 //! that landed couldn't note, as on a full disk, is kept in memory in
 //! the note's place and written at each look until it can be, so no
 //! machine that took a stop is given it again. Joel's row reads the
@@ -77,6 +88,11 @@
 //! connect error, its `run_once`, is returned as an error, not a code, in
 //! mycelium's src/main.rs at 9401d6adc), so an outage of this machine's
 //! own mycelium doesn't hold every machine back for an hour once it ends.
+//! A node's refusal, of a stop as of a resume or an end, shortens the
+//! shared wait to the minute too, the machine having answered, though
+//! it holds the machine back from nothing else.
+//! An act asked of a node is built to end 1 there too, by its owners'
+//! word on 10 Dec, never the 69 of one that reached no machine.
 //! This machine cut off from the others while its node runs is another
 //! matter: its node says each is nowhere, as it says of a room gone, so
 //! their resumes back off as if each were.
@@ -99,6 +115,9 @@
 //! A stop in shadow refuses nothing, so it isn't carried, and Joel's stop
 //! on everything reaches the other machines through its own steps, with
 //! its starts.
+//!
+//! A machine whose agents can't write its stops folder is given a stop
+//! by its own node, which each machine is asked first (`node.rs`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -112,10 +131,13 @@ use super::{Plan, Runs, quoted};
 
 mod kept;
 mod look;
+mod node;
 mod waits;
 
 use kept::{gone, kept_no_longer, live, stands};
 pub use look::Looking;
+use node::Act;
+pub use node::copy;
 pub use waits::WAITS;
 use waits::Waiting;
 
@@ -182,8 +204,9 @@ pub struct Carrier {
     /// isn't written again at each look.
     on_disk: BTreeMap<String, Waiting>,
     /// When each stop, by machine and name, last couldn't start here for
-    /// that machine, in milliseconds: it alone is held back from that
-    /// machine for the minute after. Kept in memory only, since a restart
+    /// that machine or was refused by its node, in milliseconds: it
+    /// alone is held back from that machine for the minute after. Kept
+    /// in memory only, since a restart
     /// trying each once more costs a run a machine.
     alone: BTreeMap<(String, String), u64>,
     /// What each machine holds of each stop whose note couldn't be
@@ -199,13 +222,17 @@ pub struct Carrier {
 }
 
 /// Why a machine couldn't take what it was given: said plainly, whether
-/// mycelium never ran it there at all, as on a machine out of reach,
-/// rather than failing here or once it began, and whether it couldn't
-/// even start here, so nothing was sent.
+/// mycelium never ran it there at all, or never put the act to its
+/// node, as on a machine out of reach,
+/// rather than failing here or once it began, and whether the failure
+/// is this stop's alone and not its machine's: it couldn't even start
+/// here, so nothing was sent, or the machine's node refused the record,
+/// which is said apart, since a node that refused did answer.
 struct Failed {
     why: String,
     never_ran: bool,
-    unsent: bool,
+    alone: bool,
+    refused: bool,
 }
 
 /// Where a look of the carrier stands: the plan, the state folder, this
@@ -259,9 +286,9 @@ impl Carrier {
             host,
             at,
         };
-        // The stops that stand go first, so a machine's one try a look,
-        // where a failure holds back the rest, goes to the gift whose
-        // lateness leaves agents running.
+        // The stops that stand go first, so where a failure holds a
+        // machine back from the rest of a look, its one try goes to the
+        // gift whose lateness leaves agents running.
         let mut stops = stops;
         stops.sort_by_key(|(_, record)| !stands(record));
         self.read_as_now(at);
@@ -284,7 +311,8 @@ impl Carrier {
     /// minute after it last failed anything for a standing stop, or for a
     /// resume or an end it has never failed there, and for one it has
     /// failed that minute or the shared wait, whichever ends later, and
-    /// at least a minute after the stop last couldn't start here for it;
+    /// at least a minute after the stop last couldn't start here for it
+    /// or was refused by its node;
     /// none once it has taken one, or before it ever failed.
     #[must_use]
     pub fn again_at(&self, machine: &str, gift: Gift, name: &str) -> Option<u64> {
@@ -296,7 +324,7 @@ impl Carrier {
             minute.max(waiting.backed_from.saturating_add(waiting.wait))
         });
         let alone = self
-            .unstarted_at(machine, name)
+            .alone_at(machine, name)
             .map(|failed_at| failed_at.saturating_add(AGAIN_MS));
         waits.max(alone)
     }
@@ -311,13 +339,14 @@ impl Carrier {
             .again
             .get(machine)
             .map(|waiting| waiting.failed_at)
-            .max(self.unstarted_at(machine, name))?;
+            .max(self.alone_at(machine, name))?;
         Some(until.saturating_sub(failed_at))
     }
 
-    /// When the stop kept under `name` last couldn't start here for
-    /// `machine`, in milliseconds; none where it never did.
-    fn unstarted_at(&self, machine: &str, name: &str) -> Option<u64> {
+    /// When the stop kept under `name` last failed alone for `machine`,
+    /// one that couldn't start here for it or that its node refused, in
+    /// milliseconds; none where it never did.
+    fn alone_at(&self, machine: &str, name: &str) -> Option<u64> {
         self.alone
             .get(&(machine.to_owned(), name.to_owned()))
             .copied()
@@ -326,7 +355,8 @@ impl Carrier {
     /// Whether `machine` couldn't take what it was given and is still
     /// waiting out how long it waits for `gift` of `name`. Every gift
     /// waits at least the minute after its last failure, so a machine
-    /// that failed in this look is given nothing more in it.
+    /// that failed in this look is given nothing more in it, but for a
+    /// failure that was one stop's alone, which holds back that stop.
     fn waits(&self, machine: &str, at: u64, gift: Gift, name: &str) -> bool {
         self.again_at(machine, gift, name)
             .is_some_and(|until| at < until)
@@ -390,13 +420,20 @@ impl Carrier {
     /// the give it was in answering at `at`. One that didn't waits a
     /// minute for a stop. For a resume or an end the machine's resumes and
     /// ends wait a minute too, from `at`, or, where the run never ran
-    /// there, twice as long as they waited last when this one had failed
-    /// before, and as long as they did when it hadn't, up to an hour; a
-    /// stop it couldn't take leaves the wait as it was, since a stop is
-    /// tried each minute and would double it sixty times an hour. One
+    /// there or the act never reached it, twice as long as they waited
+    /// last when this one had failed before, and as long as they did
+    /// when it hadn't, up to an hour; a stop its machine failed leaves
+    /// the wait as it was, since a stop is tried each minute and would
+    /// double it sixty times an hour. One
     /// that took anything is in reach, so it waits on nothing, and one
-    /// that couldn't start here holds back only this stop from it, for
-    /// the minute. `at` is never earlier than the look began, and
+    /// that couldn't start here, or that the machine's node refused,
+    /// holds back only this stop from it, for the minute; a refusal,
+    /// its node's own answer, shows the machine in reach besides, so
+    /// whatever was refused, a stop as much as a resume or an end, it
+    /// cuts a wait the machine's resumes and ends had grown back to the
+    /// minute, counted as before from when one of them last failed, so
+    /// one owed since longer goes at once. `at` is never
+    /// earlier than the look began, and
     /// [`Carrier::read_as_now`] leaves no stamp from an earlier look later
     /// than that, while a machine that failed earlier in this look waits
     /// out the minute from then, so it isn't tried again before the next
@@ -408,8 +445,13 @@ impl Carrier {
             self.again.remove(machine);
             return;
         };
-        if failed.unsent {
+        if failed.alone {
             self.hold_alone(machine, name, at);
+            if failed.refused
+                && let Some(waiting) = self.again.get_mut(machine)
+            {
+                waiting.wait = AGAIN_MS;
+            }
             return;
         }
         let waiting = self.held(machine, at);
@@ -474,7 +516,7 @@ impl Carrier {
                 holds != Some(record) && !self.waits(&target.machine, here.at, gift, name)
             })
             .collect();
-        let answers = give(here.plan, runs, &lacking, &script(name, record, here.host));
+        let answers = node::give(here, runs, &lacking, name, Act::Keep(record));
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
         let mut waiting = false;
@@ -527,7 +569,7 @@ impl Carrier {
             .into_iter()
             .partition(|(target, _)| self.waits(&target.machine, here.at, Gift::Removal, name));
         let targets: Vec<Reached> = taking.iter().map(|(target, _)| target.clone()).collect();
-        let answers = give(here.plan, runs, &targets, &taken_away(name));
+        let answers = node::give(here, runs, &targets, name, Act::Drop);
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
         for ((target, holds), answer) in taking.into_iter().zip(answers) {
@@ -610,43 +652,6 @@ pub fn taken_away(name: &str) -> String {
          sync \"$d\" >/dev/null 2>&1 </dev/null &\n",
         begun = reach::BEGUN,
     )
-}
-
-/// Asks mycelium to run `script` on each machine `at` names, sixteen at
-/// a time, so one out of reach holds the others up by a run's limit at
-/// most; answers each in the order named.
-fn give(plan: &Plan, runs: &mut dyn Runs, at: &[Reached], script: &str) -> Vec<Result<(), Failed>> {
-    if at.is_empty() {
-        return Vec::new();
-    }
-    let Some(mycelium) = &plan.mycelium else {
-        let unnamed = "this machine names no mycelium to reach it";
-        let failed = || Failed {
-            why: unnamed.to_owned(),
-            never_ran: false,
-            unsent: true,
-        };
-        return at.iter().map(|_| Err(failed())).collect();
-    };
-    let asked: Vec<Vec<String>> = at
-        .iter()
-        .map(|one| reach::run_there(&one.machine, one.realm.as_deref(), script.to_owned()))
-        .collect();
-    let each: Vec<(&Path, &[String])> = asked
-        .iter()
-        .map(|args| (mycelium.as_path(), args.as_slice()))
-        .collect();
-    let unstarted = super::unstarted(mycelium);
-    runs.run_all(&each)
-        .into_iter()
-        .map(|answer| {
-            answer.map(|_| ()).map_err(|why| Failed {
-                unsent: why.starts_with(&unstarted),
-                why: reach::without_begun(&why),
-                never_ran: reach::didnt_run(&why),
-            })
-        })
-        .collect()
 }
 
 /// When a give answered, as the clock reads once it has, but never before

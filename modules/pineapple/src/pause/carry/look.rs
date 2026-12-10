@@ -27,6 +27,9 @@ use super::{AGAIN_MOST_MS, Carried, Carrier, Gift};
 use crate::pause::tending::{TELL_AGAIN_MS, TELLS_AN_HOUR};
 use crate::pause::{Plan, Runs, one_line};
 
+/// What a journal line tells where a line of why a give failed broke.
+pub(super) const BROKE: &str = "; ";
+
 /// The carrier as the daemon holds it from one look to the next, with
 /// what the journal was last told.
 #[derive(Default)]
@@ -167,7 +170,7 @@ impl Unlisted {
         let failing: Vec<(String, String)> = listing
             .iter()
             .map(|why| {
-                let line = one_line(why, "; ");
+                let line = one_line(why, BROKE);
                 let what = line
                     .split_once(": ")
                     .map_or(line.as_str(), |(what, _)| what)
@@ -257,7 +260,7 @@ impl Told {
                 .retain(|(_, when)| at < when.saturating_add(TELL_AGAIN_MS));
             !telling.said.is_empty()
         });
-        let line = one_line(why, "; ");
+        let line = one_line(why, BROKE);
         let telling = self.last.entry(key).or_insert_with(|| Telling {
             gift: one.gift,
             said: Vec::new(),
@@ -287,13 +290,13 @@ fn carried_line(one: &Carried, wait: u64) -> String {
     match &one.failed {
         None => format!("gave {machine} {what} {name}"),
         Some(why) if one.machine.is_empty() => {
-            format!("<4>gave {what} {name}, but {}", one_line(why, "; "))
+            format!("<4>gave {what} {name}, but {}", one_line(why, BROKE))
         }
         Some(why) => format!(
             "<4>couldn't give {machine} {what} {name}, tried again in {}, told again \
              hourly while it fails the same way: {}",
             waited(wait),
-            one_line(why, "; ")
+            one_line(why, BROKE)
         ),
     }
 }

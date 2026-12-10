@@ -47,7 +47,7 @@ pub use cgroup::agents_cgroup;
 pub use last::{ends, here_first, last, unwritten};
 pub use reach::{TURN, script, session_ids, sessions};
 pub use stopping::{stop, stop_told};
-pub use system::{Runs, System, unstarted};
+pub use system::{AT_ONCE, Runs, System, unstarted};
 pub use tending::Tending;
 pub use told::{recorded, refused_again, said};
 pub use words::{LINE_MOST, SAID_MOST, named, one_line};
