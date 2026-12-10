@@ -20869,9 +20869,10 @@ which names no unit, want or count of theirs and carries no `want` or
 `seq`, so no reader takes it for a record or asks on past it. It is
 the same line whatever `after` is, so N moves only as a want first
 holds such a record or goes, as a table opens a unit beneath one to
-every cell or no longer does, or as a sense taken turns refused, and
-tells nothing of when one moved or how far the node has counted; where no want holds one, nothing is
-said. A session asking at the node's own
+every cell or no longer does, as a sense taken turns refused, or as
+its cell's records move under another session of the cell, and tells
+nothing of when one moved or how far the node has counted; where no
+want holds one, nothing is said. A session asking at the node's own
 socket that the node proves only by the name its process gives reads
 the same way and is told the same. A wait never ends for such a
 record, and reads once more as it ends, so it says how many it was
@@ -24533,9 +24534,9 @@ stood, and one its cell never read wakes a cell that waits to look.
 Where two sessions left hold one want of the same address, the first
 by their order is kept on and the other goes. So a session that says
 another cell's address, with the same want's id and sense, once that
-cell's session no longer stands, takes its records at their counts and
-as read; what it is shown is still judged at the read, and is what a
-new taking of that sense would show it. A record is read once
+cell's session no longer stands, takes its records at their counts,
+read as they were; what it is shown is still judged at the read, and
+is what a new taking of that sense would show it. A record is read once
 a read of its cell's own session has
 shown it and an ask of that session has come since by a count at or
 past the record's own, until it next moves: a reader asks for what
