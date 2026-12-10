@@ -11112,7 +11112,11 @@ harness's machine queue keeps its record there too. Off macOS, where
 neither is set, it is the temporary folder, `$TMPDIR` else `/tmp`: a
 command run with no login's runtime folder, as a unit's or root's hand
 is, looks for its node there and finds none, so it names the socket
-with `--socket` or is given the account's runtime folder.
+with `--socket` or is given the account's runtime folder. With no
+`$TMPDIR` named that folder is one every account of the machine
+shares, so what answers there may be another account's: `holds kept`
+asks nothing of such an end (A Held Session), and most other
+commands still ask whatever answers, which is known.
 
 On macOS the runtime folder was the account's temporary folder, `getconf
 DARWIN_USER_TEMP_DIR`, until a fenced command's `TMPDIR` hid it. For one
@@ -26583,7 +26587,9 @@ that order gives the folder it lay in the kept number again. What a
 node learned of a folder it keeps for as long as its process runs,
 so a folder taken away and made again meanwhile, by another account
 or on another filesystem, and one the node itself made again, keep
-the word they had until the node is started again. No real boot has
+the word they had until the node is started again, or until it
+holds the word of 1024 folders and is asked of one more, when every
+answered one is let go and asked afresh. No real boot has
 shown any of this yet. The log says it once, `the folder FOLDER of
 SESSION, which the boot before this one ended in the hold ID, was
 gone, so it is made again, empty, for SESSION to be begun in`, and
@@ -26744,8 +26750,18 @@ A session on a room reaches only its worker socket, which doesn't
 answer the ask, and is told so.
 It ends 0 with a line for each session told, and with none where
 nothing is kept or unkept; 69 where no node answers at the socket it
-looked for, which it names on stderr; and 1 for a refusal of the
-node's. A build from before the word reads `kept` as a hold's id and
+looked for, which it names on stderr; 77, with nothing asked, where
+what answers there runs as an account that is neither the asker's
+own nor root's, or as none the system says; and 1 for a refusal of
+the node's. Root alone asks a node of another account, and only at
+a place it chose, a socket named with `--socket` or one in a runtime
+folder it was given, never one looked for in the temporary folder:
+so a hand of root's asks as the node's own account, or names the
+place. Only an end of 0 says what is kept: a caller takes 69, 77
+and 1 each as not known, never as nothing kept. Until 10 December
+2026 a socket another account laid where a node's was looked for
+was asked and believed. A build from before the word reads `kept`
+as a hold's id and
 ends 1 saying `nothing is held as kept`, which says nothing of what
 is kept.
 
