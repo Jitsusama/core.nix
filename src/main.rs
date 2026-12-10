@@ -5667,24 +5667,29 @@ const REFUSED_TAIL: u64 = 64 * 1024;
 /// copies, as it refuses it: why is said to that far end alone, and
 /// only once it has gone or said more, so a line kept as the link
 /// ended would wait on the end it is about. The line says the name
-/// said and, as `from`, the machine the key that let the link in
-/// proved (`keyed`), none where no key did, since the name said is
-/// the one made out to be there and the key is who came. No more
-/// than one is kept in [`REFUSED_NAME_AGAIN`] for a name and a key
-/// ([`refused_lately`]).
+/// said and, of the key that let the link in (`keyed`), the machine
+/// its line names as `from` and how the line came by that name as
+/// `pinned` ([`Keyed::kept_as`]), none of either where no key did:
+/// the name said is the one made out to be there and the key is who
+/// came, on a hand's word or a way's. No more than one is kept in
+/// [`REFUSED_NAME_AGAIN`] for a name and a key so pinned
+/// ([`refused_lately`]). It runs on the link's own task before the
+/// refusal is answered, so it reads the end of one file and writes
+/// one line, and waits on nothing else.
 fn refused_names_kept(state: PathBuf, keyed: &Keyed) {
-    let key = match keyed {
-        Keyed::ByNone => None,
-        Keyed::ByAHand(far) | Keyed::FromAWay(far) | Keyed::KeepsCopies(far) => Some(far.clone()),
-    };
+    let key = keyed
+        .kept_as()
+        .map(|(far, pinned)| (far.to_owned(), pinned));
     link::copies::keep_refusals_by(move |said, why| {
         let now = jiff::Timestamp::now();
-        if refused_lately(&state, key.as_deref(), said, now) {
+        let key = key.as_ref().map(|(far, pinned)| (far.as_str(), *pinned));
+        if refused_lately(&state, key, said, now) {
             return;
         }
         let line = serde_json::json!({
             "at": now.to_string(),
-            "from": key,
+            "from": key.map(|key| key.0),
+            "pinned": key.map(|key| key.1),
             "asked": null,
             "said": said,
             "why": why,
@@ -5695,13 +5700,22 @@ fn refused_names_kept(state: PathBuf, keyed: &Keyed) {
 
 /// Whether `state`'s `refused-keys.jsonl` holds, in its last
 /// [`REFUSED_TAIL`] bytes, a line saying a far end let in by `key`
-/// that said hello as `said`, whatever the case of its letters, was
-/// refused the name of the machine that keeps copies less than
-/// [`REFUSED_NAME_AGAIN`] before `now`. A file that can't be read
-/// holds none, so the line is kept; and where other refusals fill
-/// that much of the file within the hour the line is kept again,
-/// which bounds it by what they write.
-fn refused_lately(state: &Path, key: Option<&str>, said: &str, now: jiff::Timestamp) -> bool {
+/// (the machine its line names, and how it was pinned) that said
+/// hello as `said`, whatever the case of its letters, was refused
+/// the name of the machine that keeps copies less than
+/// [`REFUSED_NAME_AGAIN`] before `now`, and not after it: a line
+/// dated ahead of now, by a clock set back or another's hand,
+/// would else hush the name until the clock passed it. A file that
+/// can't be read holds none, so the line is kept; and where other
+/// refusals fill that much of the file within the hour the line is
+/// kept again, which bounds it by what they write, each line of
+/// theirs being cut short of that much ([`keep_refused`]).
+fn refused_lately(
+    state: &Path,
+    key: Option<(&str, &str)>,
+    said: &str,
+    now: jiff::Timestamp,
+) -> bool {
     use std::io::{Read as _, Seek as _};
     let mut tail = Vec::new();
     let read = std::fs::File::open(state.join("refused-keys.jsonl")).and_then(|mut file| {
@@ -5719,8 +5733,9 @@ fn refused_lately(state: &Path, key: Option<&str>, said: &str, now: jiff::Timest
         let named = (kept["said"].as_str()).is_some_and(|kept| kept.eq_ignore_ascii_case(said));
         let at = (kept["at"].as_str()).and_then(|at| at.parse::<jiff::Timestamp>().ok());
         named
-            && kept["from"].as_str() == key
-            && at.is_some_and(|at| now.duration_since(at) < REFUSED_NAME_AGAIN)
+            && kept["from"].as_str() == key.map(|key| key.0)
+            && kept["pinned"].as_str() == key.map(|key| key.1)
+            && at.is_some_and(|at| at <= now && now.duration_since(at) < REFUSED_NAME_AGAIN)
     })
 }
 
@@ -5756,6 +5771,18 @@ enum Keyed {
 }
 
 impl Keyed {
+    /// The machine its line names and how the line came by that
+    /// name, as a refusal kept of its link says them (`from` and
+    /// `pinned`); none where no key let the link in.
+    fn kept_as(&self) -> Option<(&str, &'static str)> {
+        match self {
+            Self::ByNone => None,
+            Self::ByAHand(far) => Some((far, "hand")),
+            Self::FromAWay(far) => Some((far, "way")),
+            Self::KeepsCopies(far) => Some((far, "copies")),
+        }
+    }
+
     /// A key pinned to `far`, by a way where its line `says` so in
     /// any word at all or in none, so one that says it otherwise
     /// than it should is no hand's: a hand's line doesn't say it.
@@ -6464,14 +6491,27 @@ impl Raw {
     }
 }
 
+/// The most of what a key asked that a kept refusal holds, in
+/// characters, and the most of why, which may say what was asked
+/// again: a key asks whatever it likes, and a line longer than the
+/// end of the file a refused name's pacing reads would leave it
+/// nothing whole to read ([`refused_lately`]).
+const REFUSED_ASK_MOST: usize = 512;
+const REFUSED_WHY_MOST: usize = 2048;
+
 /// Keeps, in `state`'s `refused-keys.jsonl`, that `from`'s key asked
-/// `original` and was refused for `why`, a JSON line each.
+/// `original` and was refused for `why`, a JSON line each: what was
+/// asked to its first [`REFUSED_ASK_MOST`] characters beside its
+/// whole length (`asked_chars`), and why to its first
+/// [`REFUSED_WHY_MOST`].
 fn keep_refused(state: &Path, from: &str, original: Option<&str>, why: &str) {
+    let first = |words: &str, most| words.chars().take(most).collect::<String>();
     let line = serde_json::json!({
         "at": jiff::Timestamp::now().to_string(),
         "from": from,
-        "asked": original,
-        "why": why,
+        "asked": original.map(|asked| first(asked, REFUSED_ASK_MOST)),
+        "asked_chars": original.map(|asked| asked.chars().count()),
+        "why": first(why, REFUSED_WHY_MOST),
     });
     refusal_kept(state, &line);
 }
@@ -11297,6 +11337,182 @@ mod tests {
             named,
             [(true, None, None, false)],
             "the held dial names no machine, said or kept"
+        );
+    }
+
+    /// A folder for a machine's state whose file of refusals holds
+    /// `lines`, each a JSON line.
+    fn refusals_of(lines: &[serde_json::Value]) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut kept = String::new();
+        for line in lines {
+            kept.push_str(&line.to_string());
+            kept.push('\n');
+        }
+        std::fs::write(dir.path().join("refused-keys.jsonl"), kept).expect("refusals kept");
+        dir
+    }
+
+    /// The line kept of a far end that said hello as `said`, let in
+    /// by `key` (the machine its line names and how it was pinned),
+    /// and refused the name of the machine that keeps copies
+    /// `minutes` before `now`, or after it where less than none.
+    fn refused_name(
+        key: Option<(&str, &str)>,
+        said: &str,
+        (minutes, now): (i64, jiff::Timestamp),
+    ) -> serde_json::Value {
+        let at = now - jiff::SignedDuration::from_mins(minutes);
+        serde_json::json!({
+            "at": at.to_string(),
+            "from": key.map(|key| key.0),
+            "pinned": key.map(|key| key.1),
+            "asked": null,
+            "said": said,
+            "why": "refused the name",
+        })
+    }
+
+    /// Whether `state` holds a line that hushes one more of `said`
+    /// by `key` at `now` ([`super::refused_lately`]).
+    fn lately(
+        state: &tempfile::TempDir,
+        key: Option<(&str, &str)>,
+        said: &str,
+        now: jiff::Timestamp,
+    ) -> bool {
+        super::refused_lately(state.path(), key, said, now)
+    }
+
+    // The security seat's low row and our council's (000064) on the
+    // pacing of a refused name's lines: a line dated ahead of now, by
+    // a clock set back or a writer of the state folder, hushed that
+    // name and key until the clock passed it by an hour.
+    #[test]
+    fn a_refusal_dated_ahead_of_now_hushes_no_line_of_its_name() {
+        let now = jiff::Timestamp::now();
+        let state = refusals_of(&[refused_name(None, "tern", (-10, now))]);
+        assert!(
+            !lately(&state, None, "tern", now),
+            "a line ten minutes ahead of now is no line of the hour past"
+        );
+    }
+
+    // The same council: a key pinned from a way passed on is another
+    // machine's word for the name, and it shared its pacing with a
+    // key a hand pinned to that name, so one dial an hour by either
+    // kept the other's off the record.
+    #[test]
+    fn a_ways_key_and_a_hands_key_of_one_name_are_paced_apart() {
+        let now = jiff::Timestamp::now();
+        let by_a_way = Some(("osprey", "way"));
+        let state = refusals_of(&[refused_name(by_a_way, "tern", (5, now))]);
+        assert_eq!(
+            (
+                lately(&state, by_a_way, "tern", now),
+                lately(&state, Some(("osprey", "hand")), "tern", now)
+            ),
+            (true, false),
+            "the way's key is hushed by its own line, and the hand's key of that name is not"
+        );
+    }
+
+    // The security seat's row (10 December 2026): what a key asked
+    // was kept whole and unpaced, and said again in why, so one ask
+    // longer than the end of the file the pacing reads left it
+    // nothing whole to read.
+    #[test]
+    fn what_a_key_asked_and_why_are_kept_cut_short_beside_how_long_it_was() {
+        let state = refusals_of(&[]);
+        let (asked, why) = ("a".repeat(100_000), "w".repeat(100_000));
+        super::keep_refused(state.path(), "osprey", Some(&asked), &why);
+        let kept = std::fs::read_to_string(state.path().join("refused-keys.jsonl"))
+            .expect("the refusal is kept");
+        let line: serde_json::Value = serde_json::from_str(kept.trim_end()).expect("a JSON line");
+        let chars = |field: &str| line[field].as_str().map(|kept| kept.chars().count());
+        assert_eq!(
+            (chars("asked"), &line["asked_chars"], chars("why")),
+            (Some(512), &serde_json::json!(100_000), Some(2048)),
+            "its first 512 characters, its whole length, and why's first 2048"
+        );
+    }
+
+    // Our council (000064) and the tests' keeper: the test of the
+    // pacing over real links held no hour and no edge of it. Held
+    // here over a given time, before the change beside it.
+    #[test]
+    fn a_refused_name_is_hushed_for_the_hour_past_by_its_own_name_and_key_alone() {
+        let now = jiff::Timestamp::now();
+        let by_osprey = Some(("osprey", "hand"));
+        let hushed = |kept: serde_json::Value, key: Option<(&str, &str)>, said: &str| {
+            lately(&refusals_of(&[kept]), key, said, now)
+        };
+        assert!(
+            hushed(refused_name(None, "tern", (59, now)), None, "TERN"),
+            "a line of 59 minutes ago hushes its name, whatever the case of its letters"
+        );
+        assert!(
+            !hushed(refused_name(None, "tern", (61, now)), None, "tern"),
+            "one of 61 minutes ago hushes nothing"
+        );
+        assert!(
+            !hushed(refused_name(None, "tern", (5, now)), by_osprey, "tern"),
+            "a line by no key hushes none by a key"
+        );
+        assert!(
+            !hushed(refused_name(by_osprey, "tern", (5, now)), None, "tern"),
+            "nor a key's line one by no key"
+        );
+        assert!(
+            !hushed(refused_name(None, "wren", (5, now)), None, "tern"),
+            "nor a line of another name"
+        );
+        let mut undated = refused_name(None, "tern", (5, now));
+        undated["at"] = serde_json::json!("no time at all");
+        assert!(
+            !hushed(undated, None, "tern"),
+            "nor one whose time can't be read"
+        );
+        let a_keys_ask = serde_json::json!({
+            "at": now.to_string(),
+            "from": "osprey",
+            "asked": "tern",
+            "why": "tern",
+        });
+        assert!(
+            !hushed(a_keys_ask, by_osprey, "tern"),
+            "nor what that key asked and was refused, which is no refusal of the name"
+        );
+    }
+
+    // The same council: only the end of the file is read, so a line
+    // pushed out of it by what was kept since hushes no more, and a
+    // tail that opens in the middle of a line passes that line over.
+    #[test]
+    fn a_refused_name_is_hushed_by_a_line_in_the_end_of_the_file_alone() {
+        let now = jiff::Timestamp::now();
+        let ours = refused_name(None, "tern", (5, now));
+        let other = serde_json::json!({
+            "at": now.to_string(),
+            "from": "osprey",
+            "asked": "a".repeat(200),
+            "why": "another refusal",
+        });
+        let others = vec![other; 400];
+        let pushed_out = [std::slice::from_ref(&ours), &others[..]].concat();
+        let still_in = [&others[..], std::slice::from_ref(&ours)].concat();
+        assert!(
+            std::fs::metadata(refusals_of(&others).path().join("refused-keys.jsonl"))
+                .is_ok_and(|file| file.len() > super::REFUSED_TAIL),
+            "the others alone fill more than is read"
+        );
+        assert_eq!(
+            (
+                lately(&refusals_of(&pushed_out), None, "tern", now),
+                lately(&refusals_of(&still_in), None, "tern", now)
+            ),
+            (false, true),
+            "a line pushed out hushes nothing, and one at the end does past a torn first line"
         );
     }
 
