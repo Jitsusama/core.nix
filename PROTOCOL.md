@@ -4615,8 +4615,9 @@ Three seams shape a link:
   passes it over as a comment. It is read as the destination's line
   is first dialled, in the file that line is dialled for, so one
   added beside a line already dialled holds from the node's next
-  start. A line that passes to another file is named from then
-  as that file names it (below).
+  start, or once its line is dialled afresh (below). A line that
+  passes to another file is named from then as that file names
+  it (below).
   Whoever wrote the line so held its far end to that name
   before it said one: a far end that says it is heard as that
   machine's own node, as one at a place that is its name is
@@ -4631,8 +4632,9 @@ Three seams shape a link:
   were more of it written, is held to no name as it is first
   dialled, whatever else names it, said once in the log: the file
   may be a write caught part-way. Neither is said of a line
-  dialled already, which stays held as it was dialled for as
-  long as it is that file's.
+  dialled already for as long as it is that file's, and it
+  stays held as it was dialled; each is said, by the same
+  rules, of a line as another file takes it.
   A name once read stands for as long as its line stays that
   file's, whatever the file says after: a naming line taken out
   or changed moves no name. A line passed on to another file,
@@ -4645,14 +4647,21 @@ Three seams shape a link:
   waiting still on the name it opened waiting on, which the
   ways kept may yet bear out for it though the file that gave
   it has let the line go. One a way kept spoke against as it
-  opened is held, once none does, to the name its file gave as
-  it opened, whatever file has the line by then. The next link
+  opened is held, once none does, as it would have been had
+  none spoken, whatever file has the line by then: to the name
+  its file gave as it opened where the far end said that name
+  and, for a name the file written from the ways gave, a way
+  kept has borne it out by then; and else to none, or waiting
+  still on that name. The next link
   over the
   line is the first held as the new file has it, which the log
   says once as that link opens: the file, what it gives, and
-  what the file the line passed from gave. Nothing passes, and
-  nothing is said, where the file that takes a line gives what
-  the one before gave, by the same word. A
+  what the file the line passed from gave. Where the file that
+  takes a line gives what the one before gave, by the same
+  word, the line is named as it was and the next link says
+  nothing of the passing, though the line is the new file's
+  and the log says whose; no name from the file written from
+  the ways is not no name from another. A
   line taken out of every file and put back, once two reads have
   missed it, is dialled afresh and named as its file then says,
   as every line is when the node starts. A name holds its far
