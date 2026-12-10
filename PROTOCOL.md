@@ -26426,9 +26426,13 @@ a disk yet to be laid, whose place goes by another number or kind.
 Older kernels draw the number from one counter every mount shares,
 so it may differ a boot by the order of mounts, and there nothing is
 made. A folder one level below such a top is numbered in the order
-things are made there, so a folder that lay in it is made by nothing
-after a boot though a unit makes the one it lay in again. No real
-boot has shown any of this yet. The log says it once, `the folder FOLDER of
+things are made there, so a folder that lay in it is made only where
+that order gives the folder it lay in the kept number again. What a
+node learned of a folder it keeps for as long as its process runs,
+so a folder taken away and made again meanwhile, by another account
+or on another filesystem, and one the node itself made again, keep
+the word they had until the node is started again. No real boot has
+shown any of this yet. The log says it once, `the folder FOLDER of
 SESSION, which the boot before this one ended in the hold ID, was
 gone, so it is made again, empty, for SESSION to be begun in`, and
 the session, once begun, is told by a finding that its folder was
