@@ -372,3 +372,33 @@ async fn a_first_seat_moved_away_or_hosted_no_more_leaves_the_open_ends_the_page
     let after = told_once_named(&seat, &hosts).await;
     still_told(&seat, &after, "a conversation that says a host no more");
 }
+
+// The council on the change that said each open end of a first
+// seat (its round 000110, F8 and F21): the last of them, and how
+// long the page says it lasts, stood on no case. A presence a
+// program in a hold said under an id of its own making is the
+// hold's own where no seat stood there, at the hold's first look
+// or at any later one; and once it is, a session seated there
+// after it marks the hold by naming itself, the one the hold was
+// started for as any other.
+#[tokio::test]
+async fn a_session_seated_alone_where_no_seat_stood_is_its_holds_own_at_any_look() {
+    let (first, next) = two_looks();
+    let last = next + jiff::SignedDuration::from_mins(1);
+    let (made, later) = (minted(next, 1), minted(last, 2));
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = unseated(dir.path());
+    looked(&seat, &[], first);
+    assert_eq!(seat.seats.first_of("5e551011"), None, "no seat yet");
+    looked(&seat, &[(&made, false)], next);
+    let after = told_once_named(&seat, &made).await;
+    still_told(&seat, &after, "seated alone at the hold's second look");
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = unseated(dir.path());
+    looked(&seat, &[], first);
+    looked(&seat, &[(&made, false)], next);
+    looked(&seat, &[(&made, false), (&later, false)], last);
+    assert_eq!(told_once_named(&seat, &later).await, of_no_asker());
+}

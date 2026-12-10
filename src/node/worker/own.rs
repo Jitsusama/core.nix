@@ -286,15 +286,17 @@ fn resumes_its_own<S: Store>(shared: &Shared<S>, held: &Held, command: &[String]
 /// names no session at all, as a sprout's, whose pi makes its own
 /// id, it is the seat the node took first in that hold
 /// ([`seats::Seats::first_of`]). That still rests on a presence, so
-/// four ends of it stay open, each said in PROTOCOL.md. One costs a
-/// seat its asker: a seat named again before a look seated it marks
-/// its hold. Three leave a hold unmarked for a session it was not
-/// started for: where a hold's first seat was moved to another hold,
-/// the one seated next is first; a host's conversation seated first
-/// that says `hosted` no more is taken as a seat; and a presence a
-/// program in the hold said under an id of its own making, while
-/// the hold's own session is not seated there, is first, for the
-/// hold's whole life where its own is never seated.
+/// ends of it stay open, each said in PROTOCOL.md. One costs the
+/// session a hold was started for its asker: named again while it
+/// is not that hold's first seat, before a look seated it or where
+/// another was seated with it or before it, it marks its hold. The
+/// others leave a hold unmarked for a session it was not started
+/// for: a clock set back makes a later seat the first; where a
+/// hold's first seat was moved to another hold, the one seated next
+/// is first; a host's conversation seated first that says `hosted`
+/// no more is taken as a seat; and a presence a program in the hold
+/// said under an id of its own making, seated alone while no seat
+/// stood there, is first, at the hold's first look or any later.
 fn is_its_own<S: Store>(shared: &Shared<S>, held: &Held, session: &str) -> bool {
     if seats::names_none(&held.command) {
         shared.seats.first_of(&held.id).as_deref() == Some(session)
