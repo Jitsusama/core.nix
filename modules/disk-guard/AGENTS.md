@@ -1980,7 +1980,36 @@ or launchd, and [`home.nix`][2] the account's.
   begins stands down at the next folder, keeping what it sized, and
   begins again as the hold ends: on 8 December one read 20 GB in nine
   minutes at 70 MB a second, and would have read on through a call
-  begun under it. Its `walk` line says `cut_short`. A call holds as a
+  begun under it. Its `walk` line says `cut_short`. Only a stop cuts
+  a measure short: a walk told to stop ends with a word of its own
+  (`anchor::NoSize`) and never with an error's kind, since the kernel
+  answers a call it interrupted with the kind a stop once ended as.
+  Such a call beneath a walk leaves its folder out of the size, as any
+  fault does (`anchor::fault`: anything but a name gone or refused).
+  One at a place's own listing, or its open, leaves the place with no
+  size: it is among no holders and in no ledger entry until a measure
+  sizes it, since a nought kept for it would read as all it holds
+  having gone and, at the next measure, as all of it grown. What was
+  kept of a place that wouldn't open stands, so the measure that next
+  opens it may spare or rest it. A place short by a folder keeps its
+  size among the holders, and that measure's ledger entry keeps it
+  apart from the sizes whole (`short`, by `Measured::record`), so a
+  guard started again says it as this one does. Growth is read
+  neither up to a short size nor from one, since the folder hidden
+  would read as growth once it is counted: such a place says nothing
+  of growth until it is sized whole and the entry growth is read from
+  sized it whole too. The
+  guard's log says, once a measure, how many places weren't sized
+  whole and the first three with what each one's call answered, a
+  folder left out named by its path beneath the place; each name is
+  quoted, since any process of the account may write one. The
+  measure's `walk` line counts those places as `short`, where any
+  were, and the journal's text says them as not sized whole. On 10
+  December a
+  Mac's guard had taken an interrupted call for a hold 3,153 times,
+  each some six seconds into a measure, and finished none, so the
+  fullest disk had nothing said of what held it.
+  A call holds as a
   mark does: `calls_heard` names the folder of the accounts' runtime
   folders, `/run/user` on Linux by default, in each of which calls-heard
   (`modules/calls`, started by `modules/shaper`) keeps `on` or `off` in
@@ -2091,6 +2120,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/written.rs`          | what each disk was written each day, and its wear, kept 30 days |
 | `src/clears.rs`           | the folders Joel asked cleared now                       |
 | `src/anchor.rs`           | removal that never leaves its root                       |
+| `src/anchor/counted.rs`   | what a size walk counts once, and how it ends            |
 | `src/footprint.rs`        | what files take on a compressed disk, read as root       |
 | `src/accounting.rs`       | a disk's own lines and what holds its data, by class      |
 | `src/budgets.rs`          | what the account is held to, and how far past each it is  |

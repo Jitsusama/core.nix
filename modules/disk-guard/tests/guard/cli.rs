@@ -1041,6 +1041,17 @@ fn the_journal_says_which_walk_read_how_much_and_for_how_long() {
         out.contains(&format!("in {span}, 1183 spared")),
         "a walk that spared any should say how many: {out}"
     );
+    let short = walk.replace(r#""read""#, r#""spared":1183,"short":2,"read""#);
+    fs::write(
+        machine.env.state.join("journal.jsonl"),
+        format!("{short}\n"),
+    )
+    .unwrap();
+    let (_, out, _) = machine.run("journal");
+    assert!(
+        out.contains(&format!("in {span}, 1183 spared, 2 not sized whole")),
+        "a walk a fault left places short in should say how many: {out}"
+    );
     let cut = walk.replace(r#""read""#, r#""cut_short":true,"read""#);
     fs::write(machine.env.state.join("journal.jsonl"), format!("{cut}\n")).unwrap();
     let (_, out, _) = machine.run("journal");

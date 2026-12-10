@@ -6,7 +6,11 @@
   says it isn't heard yet, a served look settles only once it opened, and a
   look a session raised as its want is read back as a look leading to that session, keeping
   the count of its raising where its session says one, by which a look raised again alike
-  in every word reads as another, a room's file whose want carries its words read as a
+  in every word reads as another, a room's look of what nothing here opens that offers
+  choices read as a look leading to its session with its title, what happened, why and each
+  choice with what follows it, never one worded as a look that carries none, a gate's
+  approval with choices, one that also takes his words, nor one untitled,
+  a room's file whose want carries its words read as a
   look of a file with none of the room's to open, cut where the want says, kept with its
   choices, never one of no words, more than the harness sends or no title, its file here
   named by its id alone with all but plain characters as dashes, markdown read by the

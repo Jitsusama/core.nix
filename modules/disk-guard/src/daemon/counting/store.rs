@@ -156,6 +156,7 @@ fn read(asked: &Asked, state: &Path, stop: &AtomicBool, hears: Option<&Hears>) -
         read: None,
         spared: None,
         rested: None,
+        short: None,
         cut_short: kept.is_err(),
     };
     (line, stood_down)

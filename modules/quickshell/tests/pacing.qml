@@ -799,8 +799,15 @@ QtObject {
             "WallTimer { id: feltTicking interval: root.feltPace.every repeat: true"
                 + " onTriggered: root.feltTicked() }",
             "const spans = feltSpans.concat(Hearing.listen(false));",
-            "const held = Felt.heldApart(feltWatch, feltFrom); const heldBy = held === null ? \"\""
-                + " : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);",
+            "const turns = KeyTimes.heldTurns(feltFrom, now);"
+                + " const turned = (from, to) => Thread.turned(turns, from, to,"
+                + " (began, ended) => Pacing.stallSpent(spans, began, ended));",
+            "const held = Felt.heldApart(feltWatch, feltFrom); const heldRan = held === null ? \"\""
+                + " : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);"
+                + " const heldBy = heldRan === \"\" ? \"\""
+                + " : heldRan + turned(held.stallAt, held.stallAt + held.stall);",
+            "+ Thread.said(feltTicks.stall, feltTicks.stallThread, \"the stall\")"
+                + " + (stalled > 0 ? turned(stallAt, stallAt + feltTicks.stall) : \"\");",
             "console.info(\"launcher: \" + Felt.said(feltWatch, { from: feltFrom,"
                 + " chord: feltFromChord, now, up: cardUp,"
                 + " again: again === true, ranInto, heldBy, tail })); }"];
@@ -985,6 +992,32 @@ QtObject {
             "; its thread ran 15 ms of the stall, waited 9 for a CPU and slept 0");
         check(failures, "an opening that never stalled says nothing of it",
             Thread.said(0, { ran: 0, waited: 0 }, "the stall"), "");
+        // What the loop did across a stall, by the turns that held the thread (KeyTimes'
+        // heldTurns): a stall is a gap between two ticks, which one hold makes and so do
+        // several the tick was starved behind, and his openings of 10 Dec 2026 stalled 34
+        // ms a tick after waking their sources with nothing to say which.
+        const waking = (began, ended) => `waking ${Math.round(ended - began)}`;
+        check(failures, "a stall's turns are said as they ran, each cut to the stall, with what"
+            + " ran in the longest",
+            Thread.turned([[90, 109], [110, 127.4], [128, 140]], 100, 134, waking),
+            "; its loop held it in 3 turns of 9, 17, 6 ms, the longest running waking 17");
+        check(failures, "one turn that held a whole stall says no more of what ran in it",
+            Thread.turned([[95, 140]], 100, 134, waking), "; its loop held it in 1 turn of 34 ms");
+        check(failures, "turns outside a stall, and one under a millisecond inside it, aren't its",
+            Thread.turned([[10, 99], [133.6, 150], [134, 160]], 100, 134, waking), "");
+        check(failures, "a stall with no turn kept says nothing of them, nor one whose turns"
+            + " weren't read",
+            Thread.turned([], 100, 134, waking) + Thread.turned(undefined, 100, 134, waking), "");
+        check(failures, "past eight turns the rest are counted, and of two as long the first is"
+            + " the longest",
+            Thread.turned(Array.from({ length: 10 }, (_none, at) => [100 + at * 3, 102 + at * 3]),
+                100, 134, (began, ended) => `from ${began} to ${ended}`),
+            "; its loop held it in 10 turns of 2, 2, 2, 2, 2, 2, 2, 2 ms and 2 more, the longest"
+                + " running from 100 to 102");
+        check(failures, "where nothing is known of what ran in the longest, only the turns are"
+            + " said",
+            Thread.turned([[100, 110], [111, 131]], 100, 134, () => ""),
+            "; its loop held it in 2 turns of 10, 20 ms");
         check(failures, "a frame's drawing is said apart by its render thread's times",
             Thread.drawingApart({ syncing: 3, rendering: 117, heard: 1 }),
             " (3 syncing, 117 rendering, 1 before the shell heard it swapped)");

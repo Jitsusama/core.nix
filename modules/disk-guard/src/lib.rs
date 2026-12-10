@@ -12,7 +12,7 @@ macro_rules! say {
 
 /// Writes `line` to `to` as `say!` does, letting a failed write go: a
 /// line nobody could be told costs the guard nothing more.
-pub fn tell(to: &mut impl std::io::Write, line: std::fmt::Arguments<'_>) {
+pub fn tell(to: &mut (impl std::io::Write + ?Sized), line: std::fmt::Arguments<'_>) {
     let _ = writeln!(to, "{line}");
 }
 
