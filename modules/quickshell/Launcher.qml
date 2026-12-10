@@ -1948,31 +1948,34 @@ Scope {
             unheard ? "unheard" : moved === true);
     }
 
-    // Says a Go To's session is no longer here, in a notice's Go To's own words, opening the
-    // launcher on Agents to say it with Joel's first keys held back (Prompt.qml's linked), as
-    // one he didn't open himself; over a launcher in use it says nothing (inUse). goToCell's,
-    // which a link asks, and a session's own Go To made before it was heard, which runs once
-    // the launcher has shut, while he may be typing into the terminal he expected.
-    // As an act asked from outside runs, its walk is told why and nothing opens: the word
-    // waits for no opening then (tellOnOpen), so the launcher came up saying nothing.
-    // Whether it said so.
+    // Says a Go To's session is no longer here, in a notice's Go To's own words, and gives
+    // who heard it, by the one rule for an act that did nothing (heardNothing): shut, the
+    // launcher opens on Agents to say it with Joel's first keys held back (Prompt.qml's
+    // linked), as one he didn't open himself. goToCell's and carryTo's, which a link asks
+    // and which answer a launcher in use before they reach here (inUse), and a session's
+    // own Go To made before it was heard, which runs once the launcher has shut: a key he
+    // pressed himself, so over a launcher he has opened again by then the foot says it
+    // once and nothing he typed or selected moves, and over his talk line it waits for his
+    // next opening. Asking inUse itself, it threw his word away there, only the journal
+    // hearing (Y2YBTS's ruling, 2026-12-10 [fd69d5aa]). As an act asked from outside runs,
+    // its walk is told why and nothing opens: the word waits for no opening then
+    // (tellOnOpen), so the launcher came up saying nothing.
     function toldGone(moved) {
-        if (inUse())
-            return false;
         const gone = goneSaid(moved);
         toldThat(gone.gone, gone.why);
-        heardNothing(gone.why, gone.gone);
-        return true;
+        return heardNothing(gone.why, gone.gone);
     }
 
     // Decides who hears that an act did nothing, and says which. Its word
     // is told by its caller first (toldThat or tellOnOpen), which says it
     // on the foot where the launcher is open, under a walk too, as a
     // refusal's word is, and keeps it for the next opening where it
-    // isn't; this says nothing itself. The order is Reached.heard's, held
-    // there by its own rows: an act asked from outside has its walk told
-    // `why`, or `what` it was where no why is said, since a walk told
-    // nothing reads as done, and nothing stays or opens; a launcher up or
+    // isn't; this says nothing itself. The order and the word a walk is
+    // told are Reached.heard's, held there by its own rows: an act asked
+    // from outside has its walk told `why`, or `what` it was where no why
+    // is said, since a walk told nothing reads as done, and nothing stays
+    // or opens, and one with no word at all is said in the journal, by
+    // the act asked, never its words; a launcher up or
     // still opening stays, its foot saying it (stayUp, which the next
     // Return clears before its act, so one asked with no Return read
     // keeps nothing); over his talk line alone nothing opens and the word
@@ -1983,18 +1986,20 @@ Scope {
     // over his talk line was answered done for a look that opened nothing
     // (#9452's round; Y2YBTS's ruling, 2026-12-10 [1c1cdd1f]).
     function heardNothing(why, what) {
-        const word = [why, what].find(said => typeof said === "string" && said !== "") ?? "";
-        const by = Reached.heard({ walking, late: walkedLate, worded: word !== "", open,
-            opening, talk: talkLine.up });
-        if (by === "walk" || by === "late") {
-            walkRefused(word);
-        } else if (by === "stayed") {
+        const hears = Reached.heard({ walking, late: walkedLate, why, what, open, opening,
+            talk: talkLine.up });
+        if (hears.by === "walk" || hears.by === "late") {
+            walkRefused(hears.word);
+        } else if (hears.by === "unworded") {
+            console.warn(`launcher: ${walkAsked}, asked from outside, did nothing and had `
+                + "no word to tell its walk, which answers done");
+        } else if (hears.by === "stayed") {
             stayUp();
-        } else if (by === "opened") {
+        } else if (hears.by === "opened") {
             intoAgentsToTell();
             prompt.linked();
         }
-        return by;
+        return hears.by;
     }
 
     // Whether Joel has the launcher or the void's line up, which a mycelium: link, asking

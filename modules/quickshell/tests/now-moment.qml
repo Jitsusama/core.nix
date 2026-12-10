@@ -336,26 +336,26 @@ ShellRoot {
         }
         // Whether a talk line is up, whether an act walked from outside runs
         // once its walk has answered, and who heard that an act did nothing,
-        // by the rule Launcher.qml's heardNothing reads too (Reached.heard),
-        // each time it was asked: a walk told why, or what it was where no
-        // why is said; a launcher up or opening asked to stay; over a talk
-        // line alone, nobody; and shut, opened to say it (counted as hereTold).
+        // by the rule Launcher.qml's heardNothing reads too (Reached.heard,
+        // which picks the word a walk is told as well), each time it was
+        // asked: a walk told its word; a launcher up or opening asked to
+        // stay; over a talk line alone, nobody; and shut, opened to say it
+        // (counted as hereTold).
         property bool talkUp: false
         property bool walkedLate: false
         property var heard: []
 
         function heardNothing(why, what) {
-            const word = [why, what].find(said => typeof said === "string" && said !== "") ?? "";
-            const by = Reached.heard({ walking, late: walkedLate, worded: word !== "", open,
-                opening, talk: talkUp });
-            if (by === "walk" || by === "late")
-                walkRefused(word);
-            else if (by === "stayed")
+            const hears = Reached.heard({ walking, late: walkedLate, why, what, open, opening,
+                talk: talkUp });
+            if (hears.by === "walk" || hears.by === "late")
+                walkRefused(hears.word);
+            else if (hears.by === "stayed")
                 stayUp();
-            else if (by === "opened")
+            else if (hears.by === "opened")
                 hereTold += 1;
-            heard = heard.concat([by]);
-            return by;
+            heard = heard.concat([hears.by]);
+            return hears.by;
         }
         // Whether its words for a session gone say no why, as words edited
         // so might.
@@ -4841,14 +4841,14 @@ ShellRoot {
         // What opening `look` did over a launcher standing as `stands` names: whether it
         // opened, what the foot was told, what a walk was, how often the launcher was
         // asked to stay and to open, and who its one rule says heard.
-        const openedOver = (look, stands) => {
+        const openedOver = (look, stands, toldAlready) => {
             theLauncher.open = stands.includes("open");
             theLauncher.opening = stands.includes("opening");
             theLauncher.talkUp = stands.includes("talk");
             theLauncher.walking = stands.includes("walked");
             theLauncher.walkedLate = stands.includes("late");
             theLauncher.told = [];
-            theLauncher.walkTold = [];
+            theLauncher.walkTold = toldAlready === undefined ? [] : toldAlready;
             theLauncher.stayAsked = 0;
             theLauncher.hereTold = 0;
             theLauncher.heard = [];
@@ -4957,6 +4957,23 @@ ShellRoot {
         const toldLate = openedOver(farLook, ["walked"]);
         expect("a walk Agents told no why is told Now's",
             toldLate === did([], ["", notGone], 0, 0, ["walk"]), toldLate);
+        // What the walk was told before the going was asked is no word of
+        // this going's: read whole, an earlier refusal passed for Agents'
+        // and the walk was told nothing of the look (#9472's round).
+        Sessions.refuses = null;
+        const toldEarlier = openedOver(farLook, ["walked"], ["earlier"]);
+        expect("a walk told of another act before, and nothing by Agents, is told Now's why",
+            toldEarlier === did([], ["earlier", notGone], 0, 0, ["walk"]), toldEarlier);
+        Sessions.refuses = () => theLauncher.walkRefused("as Agents said");
+        const toldBoth = openedOver(farLook, ["walked"], ["earlier"]);
+        expect("and one Agents told then is told once more, by Agents alone",
+            toldBoth === did([], ["earlier", "as Agents said"], 0, 0, []), toldBoth);
+        // With no walk running the launcher holds no list of what one was
+        // told, and a press of his is heard as any other.
+        Sessions.refuses = null;
+        const noWalk = openedOver(farLook, [], null);
+        expect("a press with no walk's list to read opens the launcher to say why",
+            noWalk === did([], null, 0, 1, ["opened"]), noWalk);
         Sessions.refuses = null;
         Sessions.goes = true;
         Sessions.wentTo = null;

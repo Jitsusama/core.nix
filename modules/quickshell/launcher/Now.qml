@@ -1519,10 +1519,15 @@ Provider {
             // to say it, so the journal says whether it was up before the asking.
             // It tells a walk nothing where it holds its word back, as for a wake
             // refused at once, and a walk told nothing answers done: so one told
-            // no why as the going was asked is told Now's own.
+            // no why as the going was asked is told Now's own. Only a walk still
+            // waiting on its act is refused so: one that answered before the act
+            // ran (the launcher's walkedLate), as for a look's Go To and a filed
+            // look's Open, has read done, and the journal alone hears.
             const told = launcher?.walking === true
                 && (launcher.walkTold ?? []).slice(toldBefore).some(why => why !== "");
-            const heard = told ? "its walk, as Agents told it"
+            const toldTo = launcher?.walkedLate === true
+                ? "the journal alone, its walk answered already" : "its walk";
+            const heard = told ? `${toldTo}, as Agents told it`
                 : launcher?.heardNothing("", waitingSaid("notGoneTo", {}))
                     ?? "nobody, with no launcher";
             console.warn(`Now: look ${JSON.stringify(one.id)}'s session`

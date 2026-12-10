@@ -5,6 +5,7 @@
   cell link by its address wherever it says the cell runs, a cell's carry step by carryTo,
   whose source in the launcher, with what it asks of Agents, makes no call but those listed for
   reading rows, walking to them and saying why, and holds his first keys once it has walked,
+  its word for a session gone asking only the launcher's one rule who hears it,
   and new work a sprout link offers
   with its words decoded and its cell only as an address, each after a fixed word, on the
   machine it names through newWorkOn, and asks nothing for a link naming none of them, an
