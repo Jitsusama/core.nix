@@ -31407,6 +31407,8 @@ mod tests {
     mod lent;
     // And what a carry's own line lends its arrival.
     mod lent_line;
+    // And a machine made under the copies machine's name.
+    mod made_as_copies;
     // And who a link's end says asked for a quest.
     mod named;
     // And a presence that names the machine reading it, as listed.
