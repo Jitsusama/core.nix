@@ -195,6 +195,8 @@ mod tests {
             ("Page_Down", ..) => key(KeyCode::PageDown, held),
             ("Up", ..) => key(KeyCode::Up, held),
             ("Down", ..) => key(KeyCode::Down, held),
+            ("Left", ..) => key(KeyCode::Left, held),
+            ("Right", ..) => key(KeyCode::Right, held),
             ("F1", ..) => key(KeyCode::F(1), held),
             (_, Some(letter), None) if held.contains(CONTROL) => {
                 key(KeyCode::Char(letter.to_ascii_lowercase()), held)
@@ -1197,5 +1199,35 @@ mod tests {
     #[should_panic(expected = "the verb try isn't the leader and a letter: g x")]
     fn a_verb_the_leader_doesn_t_take_is_a_fault_of_the_build() {
         read("[[key]]\nchord = \"g x\"\ndoes = \"Try it\"\nverb = \"try\"\nsays = \"it\"\n");
+    }
+
+    /// Neovim's own word on which runs of keys with an arrow it takes
+    /// as the same run with the arrow's letter, each from the same
+    /// place of the same lines, by where the cursor rests, what was
+    /// yanked and how, and the marks set: a line is the run with the
+    /// arrow, the run with its letter, and `same` or `differs`.
+    const ARROWS: &str = include_str!("modes/arrows.neovim.txt");
+
+    #[test]
+    fn an_arrow_is_its_letter_exactly_where_neovim_takes_it_as_the_letter() {
+        let did = |run: &str| {
+            let mut modes = normal();
+            let keys: Vec<Event> = run.split(' ').map(one).collect();
+            (pressed(&mut modes, &keys), modes.mode)
+        };
+        let mut as_one = 0;
+        for line in ARROWS.lines() {
+            let said: Vec<&str> = line.split('\t').collect();
+            let [arrows, letters, answer] = said[..] else {
+                panic!("a line says two runs and an answer: {line}");
+            };
+            // Held with Ctrl, Neovim takes Up and Down as the bare
+            // arrows. The portal takes no arrow held with a key, as
+            // the key language holds every layer of his to.
+            let same = answer == "same" && !arrows.starts_with("Ctrl+");
+            assert_eq!(did(arrows) == did(letters), same, "{line}");
+            as_one += usize::from(same);
+        }
+        assert_eq!(as_one, 32, "the runs Neovim takes as one");
     }
 }
