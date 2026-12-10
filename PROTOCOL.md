@@ -755,8 +755,10 @@ later `at` than its own, each read as a time. A name it left it
 holds for no seat that says it, and what it says of who leads it is
 not read where the one that ended lists the name letter for letter,
 as news finds its sender: what is read there is then the word of
-those that ended, as below, an older one's that names a leader over
-a later one's that names none.
+whoever else lists those letters, ranked as below: one in reach,
+then another out of reach that has not left them, then those that
+ended, an older one's that names a leader over a later one's that
+names none.
 Only a session out of reach has left a name, since only it
 may have ended unseen: one in reach holds each name it lists whatever
 an ended one says, since its `at` may stand still while it waits, so
@@ -803,9 +805,12 @@ where the mesh's root and its folder of presences are that node's
 account's alone to write in: where another account may write in
 either, each far word is written whole and none is behind its file.
 A session held
-only as another node's stub says no `at` as a link keeps it, so it
-is read as having left none; one kept with a time, as a store from
-before links took it away may hold, is read by that time. A session that
+only as another node's stub says no `at` as a link keeps it, and
+with none it is read as no session at all: it goes by no name
+here, lends none and has left none. One that says an address and
+is kept with a time, as a store from before links took it away may
+hold, is read as a session of the machine that relayed it, by that
+time. A session that
 took a name up and ended on a machine in reach leaves no presence
 here, its link having said its end, so the name it took is lent
 again. A session out of reach that waited while one beside it
@@ -815,10 +820,11 @@ its own machine's clock: by a late one, or a clock that runs ahead,
 a session that ended takes from one out of reach the names it listed
 itself. A seat that says one of them is then lent none of that
 session's names, and news of one the ended one listed letter for
-letter is read by the word of those that ended, in place of that
-session's; news of one under letters no later end lists is read by
-that session's word still, so the case a sender's address is written
-in picks which of the two words is read. The other way, an ended one
+letter is read by the word of whoever else lists those letters,
+ranked as above, in place of that session's; news of one under
+letters no later end lists is read by that session's word still,
+so the case a sender's address is written in picks which of the
+two words is read. The other way, an ended one
 whose `at` runs behind, or one out of reach whose `at` runs ahead,
 leaves the name lent, and nothing holds an `at` to this node's clock.
 The words of two that ended are ordered by the same `at`s, above, and
@@ -826,7 +832,13 @@ where one's end was said from a machine since out of reach its `at`
 is a far one, read as the link last carried it: the `at` its
 presence said as it said the end, which a link sends within its ten
 seconds' pace, so the ten minutes reach this order only where a
-session writes its `at` anew after it says it ended. At
+session writes its `at` anew after it says it ended. A presence
+told to a worker as a stub (`Presence`, below) carries no `ended`
+field. The end of a session is told by an
+`Ended` frame of its own, whole or stub, at the pass that finds it
+no longer living; where the link drops before that pass, the
+hearer reads the session as out of reach, not ended, until a link
+with that machine says otherwise. At
 home a question to a named group wakes each member.
 That home and rooms differ here is a known
 difference, kept until a link marks a
@@ -2045,8 +2057,13 @@ The lines are:
    As any node does, it also tells by it a lane lost from one that
    went on, and how long an end it keeps may be a leaving for the
    machine that says the session; takes it as when a lane went idle
-   that says no other mark; and keeps it as when a session was last
-   heard. So it goes
+   that says no other mark; dates by it, at its first look, a going
+   from before that look, and tells of none it dates over a day
+   back; says a session elsewhere runs or is parked only where it
+   is no older than this machine's boot, where the machine says
+   when it booted; and keeps it as when a session was last heard.
+   Each of these takes the far machine's word for the time: nothing
+   holds it to this node's clock. So it goes
    from a worker to a sibling it links. To either, none reads what a
    session's `step`, `stepDetail`, `strip` or `code` says, the last
    since an install landing moves every session's at once; nor of
