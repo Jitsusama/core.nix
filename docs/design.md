@@ -1551,21 +1551,31 @@ works the same way everywhere.
   waits and the person with a clock is a to-do's. Its drawer's
   first screen holds what matters of it, never only its title (Joel,
   2026-11-07), as a glance of six facts at most (VKCF3Z, 2b03e43c):
-  Needs You For where it needs him, else Doing, its step alone ("edit
-  Drawer.qml"), since how it stands is its row's, and none where it has
-  no step; Last Turn; Spent Today, its councils and fleets on that
-  line; Context; then Its Sessions for an orchestration, or its Machine
-  where it isn't on this one, never Host, which is pi's host on a session
-  given back (VKCF3Z, b6631488). One with neither stops at four. What
+  Needs You For where it needs him, else Doing, what it says it does
+  now, else its step alone ("edit Drawer.qml"), since how it stands is
+  its row's, and none where it says neither; Waiting On, what it says
+  it waits on; its Last Landing with when, in its own words where it
+  has said them no earlier than the change landed, else the change, and
+  where it has landed nothing its Last Turn; Spent Today, its councils
+  and fleets on that line; Context; then Its Sessions for an
+  orchestration, or its Machine where it isn't on this one, never Host,
+  which is pi's host on a session given back (VKCF3Z, b6631488). One
+  with neither stops at five. Its own words are the three lines it pins
+  above its input, which the harness says into its presence, each said
+  with when and set as words under its name: Joel typed "where are we
+  at?" 453 times in 12,166 lines of his own while nothing here read
+  them, and a tool's name or a turn's seconds say how the machine ran,
+  not where the work stands (Y2YBTS, 2026-12-10, on TCX6YP's count). What
   its quest is about is the prose under them, with no name and without
   the title the drawer already says, drawn whole with its title, as a
   landing asking Joel something is, since z a opens the fold rather than
   reading on: at 47 to 282 letters it is prose, not a fact, and as a fact
   it wrapped past the first screen (VKCF3Z, a2101591, e3bb38e5); what
   runs past the card is its more line's. The rest is folded
-  under z a, in order: Model, Turns Today, Tokens, Cache, its Session,
-  Context Rebuilt, what it Hears, its Last Landing with when, its
-  Budget, its Quest, how that stands said only where it isn't active,
+  under z a, in order: its Last Turn where its landing took its place,
+  Model, Turns Today, Tokens, Cache, its Session, Context Rebuilt, what
+  it Hears, its Budget, its Quest, how that stands said only where it
+  isn't active,
   Its Own, and its Machine; one at the top, whose prose is what it
   stands for, folds what its quest is about last. A row's note says no title again either,
   and gives way at a whole word, never a letter and an ellipsis. Agents
@@ -1577,8 +1587,9 @@ works the same way everywhere.
   drawer's eyebrow always says it; typing a source's name finds its
   sessions; and an act its source can't do is absent, never dimmed.
   Its figures go by
-  OpenTelemetry's gen_ai names: Context ("142k of 200k") and Last Turn
-  in the glance, since they move as it works, and Model, Turns Today,
+  OpenTelemetry's gen_ai names: Context ("142k of 200k") in the glance,
+  and Last Turn where it has landed nothing, since they move as it
+  works, and Model, Turns Today,
   Tokens and Cache folded, today's only on the day the harness counts
   them; none is money, so sharing hides none.
   Context draws Meter's stroke of how full after its value, in warning
