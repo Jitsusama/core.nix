@@ -10,7 +10,9 @@
 //! the daemons in `daemons`, each changing for its own reason.
 
 mod accounting;
-pub use accounting::uncounted;
+pub use accounting::{
+    answer as account_answer, kept_files as account_kept_files, uncounted, used_at_a_glance,
+};
 mod acts;
 mod budgets;
 #[cfg(target_os = "linux")]
