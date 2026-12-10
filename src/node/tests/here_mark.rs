@@ -186,3 +186,26 @@ async fn a_file_that_flaps_is_said_seldom_and_its_last_word_always() {
          words of the machine: {said:?}"
     );
 }
+
+// A file written again with the word it held says nothing on a
+// link: nothing of the machine is rewritten where it is heard, and
+// the next keep says when it was last heard (eb50ded9, term 3).
+#[tokio::test]
+async fn a_file_written_again_with_the_word_it_held_says_nothing_on_a_link() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let file = marked(dir.path(), "here\n");
+    let (_node, mut tern) = skiff_marked_by(dir.path(), &file).await;
+    says_the_person_is(&mut tern, "here", PATIENCE).await;
+    // Whatever the link's opening has left to say is said by now.
+    let _ = said_of_the_person(&mut tern, Duration::from_millis(500)).await;
+    for _ in 0..3 {
+        fs::write(&file, "here\n").expect("the desktop writes its word again");
+        tokio::time::sleep(Duration::from_millis(40)).await;
+    }
+    let said = said_of_the_person(&mut tern, Duration::from_millis(2_500)).await;
+    assert_eq!(
+        said,
+        Vec::<Value>::new(),
+        "the word is the one last said, so the machine isn't said again"
+    );
+}
