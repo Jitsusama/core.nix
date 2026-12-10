@@ -22770,7 +22770,8 @@ impl<S: Store> Shared<S> {
     /// One started here whose program ends first says so at once.
     /// It answers the address that session was present as, off the
     /// watch that proved it, whatever address the start came with:
-    /// what opens the cell is said only once it can be opened.
+    /// what opens the cell is said only once it can be opened, and
+    /// only where it is one session's alone ([`Self::its_own`]).
     async fn proved(&self, mut started: Started, patience: Duration) -> Reply {
         let ended = hold::outcome::path(&self.held, &started.held);
         let here = started.machine == self.machine;
@@ -22797,11 +22798,37 @@ impl<S: Store> Shared<S> {
         };
         match present {
             Ok(address) => {
-                started.address = Some(address);
+                started.address = self.its_own(&started, address);
                 Ok(Response::Started(started))
             }
             Err(ended_first) => Err(self.never_present(&started, patience, ended_first).await),
         }
+    }
+
+    /// `address`, the one the watch showed a session of `started` as,
+    /// where the sessions listed show one alone in its hold, busy or
+    /// idle; none where they show more. A session's hold is laid from
+    /// its own presence's words, so a second presence can say it runs
+    /// in a hold another's start began, and which is the start's own
+    /// can't be told from what each says of itself. The person is told
+    /// to open what is answered here, so it is answered only where one
+    /// alone says it. One that says so alone, before the start's own is
+    /// present, is answered still: nothing here tells it from the
+    /// start's own.
+    fn its_own(&self, started: &Started, address: String) -> Option<String> {
+        let sessions = self.lock().state.sessions();
+        let shown = sessions.iter().filter(|one| shown_by(started)(one)).count();
+        if shown > 1 {
+            said!(
+                "{} on {} shows {shown} sessions, busy or idle, so the sprout that began it \
+                 is answered no address: which is its own can't be told from what each says \
+                 of itself",
+                started.held,
+                started.machine
+            );
+            return None;
+        }
+        Some(address)
     }
 
     /// Why no session of the start `started` was present within

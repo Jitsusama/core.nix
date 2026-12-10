@@ -16090,7 +16090,14 @@ started here, is answered an error saying which and what came of
 it. That `"Started"` says `address`, the address the session was
 present as, read off the watch that proved it and never one the
 start's own answer came with, so what opens a cell is said only
-once the cell can be opened. This build says `address` on a
+once the cell can be opened. Where the node lists more than one
+session in that hold, busy or idle, the answer says no address and
+the node's log says `<hold> on <machine> shows <n> sessions, busy
+or idle, so the sprout that began it is answered no address`: a
+session's hold is read from its own presence's words, so which of
+them is the start's can't be told. One that says so alone, before
+the start's own is present, is answered as the start's. This build
+says `address` on a
 sprout's answer alone: a `"Start"`'s, a lend's and a link's own
 say none, and a `"Started"` handed on from another machine's node
 is handed on as that node said it. Until 10 December 2026 no
@@ -16107,12 +16114,15 @@ says the machine, the folder and the words that join the hold, and
 last, before a `--join` takes the terminal, `it is present as
 ADDRESS; open it with: portal ADDRESS (inside the portal: :e
 ADDRESS)`. Where the answer says no address it says last that
-the node that answered is from before a sprout's answer says one.
-Where the address isn't letters and digits alone, at most 32, it
-says the address as it is and no words to type, since a session's
-presence is its own word and the line tells the person what to
-run. With `-o json` it prints the answer as the node said it,
-`address` among its keys where one was said. The worker socket's
+none is said: the node that answered is from before a sprout's
+answer says one, or lists more than one session in the hold, and
+the answer tells the two apart by nothing. Where the address isn't
+letters and digits alone, at most 32, it says the address and no
+words to type, since a session's presence is its own word and the
+line tells the person what to run; of one longer than 64
+characters it shows the first 64 and says how many bytes more
+there were. With `-o json` it prints the answer as the node said
+it, `address` among its keys where one was said. The worker socket's
 `Sprouted` says no address yet.
 
 `"Places"` lists where work can begin on this machine, judged on the
