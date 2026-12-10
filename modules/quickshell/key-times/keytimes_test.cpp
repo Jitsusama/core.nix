@@ -7,7 +7,10 @@
 // handed on. And how long the thread ran and waited for a
 // CPU, read while it spins alone and then beside another thread held to
 // the same CPU. And that a WallTimer ends on its time, once a start, from
-// its latest start, and not at all once stopped. And that the thread's
+// its latest start, and not at all once stopped; that one told to repeat
+// ends again and again from one start until it's stopped; that each says
+// whether it's going; and that a start while it's going keeps the time it
+// has. And that the thread's
 // major page faults are read, leaving out its minor ones. It exits 0
 // once all hold, and otherwise 1, saying which didn't.
 #include "keytimes.h"
@@ -678,13 +681,98 @@ bool endsOnceAndStops(WallTimer &timer) {
     return once && stopped;
 }
 
+// Told to repeat, it ends again and again from one start, with no frame
+// and nothing starting it again, until it's stopped; it says it's going
+// from its start until then, and tells that twice, as it starts and as
+// it stops. A start while it's going changes neither. The loop gives up
+// after REPEATS_WITHIN_MS only so a timer that never repeats fails rather
+// than hangs: no time is judged.
+constexpr int REPEATS = 3;
+constexpr int REPEATS_WITHIN_MS = 5000;
+
+bool repeatsUntilStopped(WallTimer &timer) {
+    QEventLoop loop;
+    int ends = 0;
+    int told = 0;
+    const auto heard = QObject::connect(&timer, &WallTimer::triggered, &loop, [&] {
+        if (++ends == REPEATS)
+            loop.quit();
+    });
+    const auto tells = QObject::connect(&timer, &WallTimer::runningChanged, [&told] { ++told; });
+    timer.setRepeat(true);
+    timer.start();
+    timer.start();
+    const bool began = timer.running();
+    QTimer::singleShot(REPEATS_WITHIN_MS, &loop, &QEventLoop::quit);
+    loop.exec();
+    const bool still = timer.running();
+    timer.stop();
+    const int atStop = ends;
+    turnFor(HELD_FOR_MS * 4);
+    QObject::disconnect(heard);
+    QObject::disconnect(tells);
+    const bool stopped = !timer.running();
+    timer.setRepeat(false);
+    char said[96];
+    std::snprintf(said, sizeof said, "it ended %d times, then %d more once stopped", atStop,
+                  ends - atStop);
+    const bool again = expectTimer("told to repeat ends again and again until stopped",
+                                   atStop >= REPEATS && ends == atStop, said);
+    std::snprintf(said, sizeof said, "going %d at its start, %d as it ended, %d stopped, told %d",
+                  began, still, !stopped, told);
+    const bool goes = expectTimer("told to repeat says it's going from its start until stopped",
+                                  began && still && stopped && told == 2, said);
+    return again && goes;
+}
+
+// One that goes once says it's going from its start and stopped once it has
+// ended.
+bool goesOnceThenStops(WallTimer &timer) {
+    timer.restart();
+    const bool began = timer.running();
+    turnFor(HELD_FOR_MS * 6);
+    return expectTimer("that goes once says it's going until it ends",
+                       began && !timer.running(),
+                       began ? "still going once ended" : "not going at its start");
+}
+
+// A start while it's going keeps the time it has: started at every turn
+// of the loop, it still ends, where one begun again each turn never
+// would. It gives up as repeatsUntilStopped does, judging no time.
+bool startKeepsItsTime(WallTimer &timer) {
+    QEventLoop loop;
+    QTimer everyTurn;
+    bool ended = false;
+    const auto again = QObject::connect(&everyTurn, &QTimer::timeout, [&] {
+        if (!ended)
+            timer.start();
+    });
+    const auto heard = QObject::connect(&timer, &WallTimer::triggered, &loop, [&] {
+        ended = true;
+        loop.quit();
+    });
+    timer.start();
+    everyTurn.start(0);
+    QTimer::singleShot(REPEATS_WITHIN_MS, &loop, &QEventLoop::quit);
+    loop.exec();
+    everyTurn.stop();
+    timer.stop();
+    QObject::disconnect(again);
+    QObject::disconnect(heard);
+    return expectTimer("started while it's going keeps the time it has", ended,
+                       "started at every turn, it never ended");
+}
+
 bool wallTimed() {
     WallTimer timer;
     timer.setInterval(HELD_FOR_MS);
     const bool onTime = endsOnTime(timer);
     const bool restarted = restartedEndsLater(timer);
     const bool once = endsOnceAndStops(timer);
-    return onTime && restarted && once;
+    const bool repeats = repeatsUntilStopped(timer);
+    const bool goesOnce = goesOnceThenStops(timer);
+    const bool keeps = startKeepsItsTime(timer);
+    return onTime && restarted && once && repeats && goesOnce && keeps;
 }
 
 } // namespace
