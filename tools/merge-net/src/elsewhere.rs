@@ -684,12 +684,14 @@ pub fn send(plan: &Plan, state: &Path, quiet: u64, asked: &Asked, log: &Path, wi
         }) => {
             // A note not written on names no machine in the round's line,
             // and its pass is never made again here; the line below still
-            // names the machine. The machine's line is the last, so a note
-            // read with it holds the other two.
+            // names the machine. The three lines go in one write, the
+            // machine's last, so a note read with it whole holds the
+            // other two.
+            let lines = format!("log {log}\nid {id}\nmachine {ran_on}\n");
             let _ = fs::OpenOptions::new()
                 .append(true)
                 .open(note(state, asked.commit, check))
-                .and_then(|mut note| writeln!(note, "log {log}\nid {id}\nmachine {ran_on}"));
+                .and_then(|mut note| note.write_all(lines.as_bytes()));
             (with.say)(&format!(
                 "{check} at {at} passed on {ran_on} as {tag}, in {waited} s, its derivation the \
                  net's own"

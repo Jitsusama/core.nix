@@ -1651,7 +1651,11 @@ pub fn sha256_of(file: &Path) -> Option<String> {
 const AGAIN_EVERY: Duration = Duration::from_secs(60);
 
 /// This machine, by its name and its own id: one made anew under its
-/// old name is another.
+/// old name is another. It is where the net's builds run only where
+/// the machine builds for itself, as a room does; a net whose builds
+/// go to a builder lent it holds that builder against the others
+/// under its own name, and is told of a builder made anew by its
+/// keeper alone.
 fn here() -> String {
     // What doesn't read is said as nothing, and a machine whose two
     // words both read as nothing is still held against each other one.
@@ -1675,10 +1679,24 @@ impl Real {
             let with = With {
                 here: &here,
                 run: &|commit, check, log| self.built(commit, check, &[], log, &|| !goes_on()),
+                excused: &|check, log| {
+                    // Main's list as last fetched, as a round reads it;
+                    // with none fetched nothing is excused.
+                    self.fetched().is_some_and(|newest| {
+                        let listed = self.listed_subtests(&newest, subtests::whole(check));
+                        let failing = subtests::failed_in(lines_of(log));
+                        crate::quarantine::excuses(&listed, &failing)
+                    })
+                },
+                leaving: &|| !goes_on(),
                 hash: &sha256_of,
                 say: &|what| crate::state::say_in(&self.state, what),
             };
-            look(&self.state, &mut known, &with);
+            // A net paused or held starts no build, this one neither; a
+            // run under way when the hold is laid ends as a round's does.
+            if self.held().is_none() {
+                look(&self.state, &mut known, &with);
+            }
             let rested = Instant::now();
             // Rested in short steps, so the net's end isn't kept waiting
             // for the rest of the minute; and parked, not asleep, since a

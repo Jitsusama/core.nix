@@ -746,9 +746,13 @@ another. The run is made beside the rounds and holds none. One that fails
 there is made once more: a pass then is said as a pass on a second run, and
 a second failure says the machines build apart, with the three logs' hashes,
 and takes `elsewhere.json` away, kept as `elsewhere.differs.json`, so nothing
-more is sent until its keeper lays it again. Each run's note under
+more is sent until its keeper lays it again. A run no builder took, or that
+never ended, is no failure: it is tried again later, three times at most. A
+failure only in subtests main lists as quarantined counts as a pass, as in a
+round, and a run that built nothing, its build in the store already, is said
+as no run made. A paused or held net starts none. Each run's note under
 `elsewhere/` keeps what became of its pass, and `again/` keeps the count, the
-machines held against each other and the logs of the runs made again.
+machines a pass was made again between and the logs of two runs that failed.
 
 A search with no room asks there, not in the round, whether main's
 newest head fixed its test. A switch leaves the net running, since stopping

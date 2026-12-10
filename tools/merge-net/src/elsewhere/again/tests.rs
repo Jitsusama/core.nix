@@ -15,13 +15,36 @@ fn name(nth: u64) -> String {
 /// Keep the note of the `nth` run as `send` leaves one that passed on
 /// `machine`, whose own id is `id`.
 fn pass_from(state: &Scratch, nth: u64, machine: &str, id: &str) {
+    pass_asked(state, nth, nth, machine, id);
+}
+
+/// Keep the note of the `nth` run, asked for at the second `asked`, as
+/// `send` leaves one that passed on `machine`, whose own id is `id`.
+fn pass_asked(state: &Scratch, nth: u64, asked: u64, machine: &str, id: &str) {
     let notes = state.root.join(NOTES);
     fs::create_dir_all(&notes).expect("the notes' folder");
     fs::write(
         notes.join(name(nth)),
-        format!("asked {nth}\nlog far-{nth}\nid {id}\nmachine {machine}\n"),
+        format!("asked {asked}\nlog far-{nth}\nid {id}\nmachine {machine}\n"),
     )
     .expect("a run's note");
+}
+
+/// Whether the log of the `nth` run's `try`th run made here is kept.
+fn log_kept(state: &Scratch, nth: u64, run: u8) -> bool {
+    let log = format!("{}.{run}.log", name(nth));
+    state.root.join(KEPT).join(log).exists()
+}
+
+/// How the runs a look makes fare beside their exits.
+#[derive(Clone, Copy, Default)]
+struct Fares {
+    /// A failed run failed only in subtests main lists as quarantined.
+    excused: bool,
+    /// The net is leaving.
+    leaving: bool,
+    /// A run's log shows nothing built.
+    unbuilt: bool,
 }
 
 /// What the note of the `nth` run says of its pass.
@@ -35,12 +58,12 @@ fn again_of(state: &Scratch, nth: u64) -> Vec<String> {
 }
 
 /// One look under `state` from the machine `here`, by a net that knows
-/// `known`, where the runs made end as `exits` say in turn: the runs
-/// made, each by its check, its commit and its log's name, and what was
-/// said.
-fn looked_from(
+/// `known`, where the runs made end as `exits` say in turn and fare as
+/// `fares` says: the runs made, each by its check, its commit and its
+/// log's name, and what was said.
+fn looked_as(
     state: &Scratch,
-    here: &str,
+    (here, fares): (&str, Fares),
     known: &mut BTreeSet<String>,
     exits: &[Option<i32>],
 ) -> (Vec<String>, Vec<String>) {
@@ -52,6 +75,12 @@ fn looked_from(
         &With {
             here,
             run: &|commit, check, log| {
+                let built = if fares.unbuilt {
+                    ""
+                } else {
+                    "building '/nix/store/x.drv'...\n"
+                };
+                fs::write(log, built).expect("a run's log");
                 let log = log.file_name().expect("a log's name").to_string_lossy();
                 ran.borrow_mut().push(format!("{check} {commit} {log}"));
                 exits
@@ -59,11 +88,24 @@ fn looked_from(
                     .pop_front()
                     .expect("a run nobody expected")
             },
-            hash: &|log| Some(format!("hash-of-{}", log.extension()?.to_str()?)),
+            excused: &|_, _| fares.excused,
+            leaving: &|| fares.leaving,
+            hash: &|log| Some(format!("hash-of-{}", log.file_name()?.to_str()?)),
             say: &|line| lines.borrow_mut().push(line.to_owned()),
         },
     );
     (ran.into_inner(), lines.into_inner())
+}
+
+/// One look as `looked_as` makes it, its runs faring as a run a
+/// builder took and built for does.
+fn looked_from(
+    state: &Scratch,
+    here: &str,
+    known: &mut BTreeSet<String>,
+    exits: &[Option<i32>],
+) -> (Vec<String>, Vec<String>) {
+    looked_as(state, (here, Fares::default()), known, exits)
 }
 
 /// One look from `HERE` by a net just started.
@@ -113,6 +155,26 @@ fn a_machines_first_pass_is_made_again_and_then_each_tenth() {
     assert!(
         ran[0].contains(&name(11)) && says(&lines, "the 10th counted since one was made again"),
         "the tenth pass made again wasn't the newest, or why wasn't said: {ran:?} {lines:?}"
+    );
+
+    // The count starts again from there: nine more, and then the tenth.
+    for nth in 12..=20 {
+        pass_from(&state, nth, FAR, "aaaa");
+    }
+    let (ran, _) = looked(&state, &[]);
+    assert!(
+        ran.is_empty(),
+        "the count didn't start again after a tenth: {ran:?}"
+    );
+    pass_from(&state, 21, FAR, "aaaa");
+    let (ran, _) = looked(&state, &[Some(0)]);
+    assert!(
+        ran.len() == 1 && ran[0].contains(&name(21)),
+        "the tenth pass after a tenth wasn't made again: {ran:?}"
+    );
+    assert!(
+        !log_kept(&state, 21, 1),
+        "the log of a run that passed here was kept"
     );
 
     // A net that starts later reads what the notes keep, and makes none
@@ -176,13 +238,20 @@ fn two_failures_here_take_the_plan_away_and_say_the_three_logs() {
     fs::write(state.root.join(PLAN), "{}").expect("a plan");
     pass_from(&state, 1, FAR, "aaaa");
     let (_, lines) = looked(&state, &[Some(1), Some(2)]);
+    let logs = format!("hash-of-{0}.1.log and hash-of-{0}.2.log", name(1));
     assert!(
         says(
             &lines,
-            "(its log far-1) failed here twice, with exits 1 and 2 (logs hash-of-log and \
-             hash-of-log), so THE MACHINES BUILD APART: elsewhere.json is taken away"
+            &format!(
+                "(its log far-1) failed here twice, with exits 1 and 2 (logs {logs}), so THE \
+                 MACHINES BUILD APART: elsewhere.json is taken away"
+            )
         ),
-        "two failures here weren't said with the three logs: {lines:?}"
+        "two failures here weren't said with the three logs, each its own: {lines:?}"
+    );
+    assert!(
+        log_kept(&state, 1, 1) && log_kept(&state, 1, 2),
+        "the logs of two runs that failed here weren't kept to be read"
     );
     assert!(
         !state.root.join(PLAN).exists() && state.root.join(TAKEN).exists(),
@@ -198,6 +267,104 @@ fn two_failures_here_take_the_plan_away_and_say_the_three_logs() {
     assert!(
         ran.is_empty(),
         "a pass that differed was made again: {ran:?}"
+    );
+
+    // Once the plan is laid again, that machine's next pass is its
+    // first: the two aren't held as alike. With no plan left to take,
+    // two more failures say so.
+    pass_from(&state, 2, FAR, "aaaa");
+    let (ran, lines) = looked(&state, &[Some(1), Some(1)]);
+    assert!(
+        ran.len() == 2 && says(&lines, "the first from far-one"),
+        "a machine that built apart was held as alike: {ran:?} {lines:?}"
+    );
+    assert!(
+        says(&lines, "elsewhere.json was gone already") && !says(&lines, "COULDN'T"),
+        "a plan already gone was said as one that couldn't be taken away: {lines:?}"
+    );
+}
+
+#[test]
+fn a_run_no_builder_took_is_no_failure() {
+    let state = Scratch::named("again-untaken");
+    fs::write(state.root.join(PLAN), "{}").expect("a plan");
+    pass_from(&state, 1, FAR, "aaaa");
+    let mut known = BTreeSet::new();
+    // No builder took the first; the next failed, and none answered its
+    // second run.
+    for exits in [&[Some(75)][..], &[Some(1), Some(69)]] {
+        let (_, lines) = looked_from(&state, HERE, &mut known, exits);
+        assert!(
+            says(&lines, "it stays owed") && !says(&lines, "APART"),
+            "a run no builder took was read as the test failing here: {lines:?}"
+        );
+    }
+    assert!(
+        state.root.join(PLAN).exists() && !log_kept(&state, 1, 1),
+        "runs no builder took cost the plan, or left a log behind"
+    );
+    let (_, lines) = looked_from(&state, HERE, &mut known, &[Some(0)]);
+    assert!(
+        says(&lines, "passed here too"),
+        "a pass after runs no builder took wasn't said: {lines:?}"
+    );
+}
+
+#[test]
+fn a_failure_in_quarantined_subtests_alone_counts_as_a_pass() {
+    let state = Scratch::named("again-excused");
+    fs::write(state.root.join(PLAN), "{}").expect("a plan");
+    pass_from(&state, 1, FAR, "aaaa");
+    let excused = Fares {
+        excused: true,
+        ..Fares::default()
+    };
+    let (ran, lines) = looked_as(&state, (HERE, excused), &mut BTreeSet::new(), &[Some(1)]);
+    assert!(
+        ran.len() == 1 && says(&lines, "only in subtests main lists as quarantined"),
+        "a failure main's list excuses was made once more, or not said: {ran:?} {lines:?}"
+    );
+    assert_eq!(
+        again_of(&state, 1).last().map(String::as_str),
+        Some("passed but for quarantined subtests"),
+        "the note doesn't keep that the pass was one but for quarantined subtests"
+    );
+}
+
+#[test]
+fn a_run_that_built_nothing_is_said_as_no_run() {
+    let state = Scratch::named("again-unbuilt");
+    pass_from(&state, 1, FAR, "aaaa");
+    let unbuilt = Fares {
+        unbuilt: true,
+        ..Fares::default()
+    };
+    let (_, lines) = looked_as(&state, (HERE, unbuilt), &mut BTreeSet::new(), &[Some(0)]);
+    assert!(
+        says(&lines, "with nothing built") && !says(&lines, "passed here too"),
+        "a run that built nothing was said as a pass made here: {lines:?}"
+    );
+}
+
+#[test]
+fn a_run_the_leaving_net_stopped_is_no_try() {
+    let state = Scratch::named("again-leaving");
+    pass_from(&state, 1, FAR, "aaaa");
+    let leaving = Fares {
+        leaving: true,
+        ..Fares::default()
+    };
+    let (_, lines) = looked_as(&state, (HERE, leaving), &mut BTreeSet::new(), &[None]);
+    assert!(
+        !says(&lines, "try 1") && !again_of(&state, 1).contains(&"tried".to_owned()),
+        "a run the leaving net stopped was kept as a try: {lines:?}"
+    );
+    // The net that follows makes it again, as the first it still is.
+    let (ran, _) = looked(&state, &[Some(0)]);
+    assert_eq!(
+        ran.len(),
+        1,
+        "a run the leaving net stopped wasn't made again"
     );
 }
 
@@ -236,6 +403,14 @@ fn a_run_that_never_ends_stays_owed_for_three_tries() {
         Some("given up"),
         "the note doesn't keep that the pass was given up"
     );
+
+    // No run of it ended here, so its machine isn't held as alike yet.
+    pass_from(&state, 2, FAR, "aaaa");
+    let (ran, lines) = looked_from(&state, HERE, &mut known, &[Some(0)]);
+    assert!(
+        ran.len() == 1 && says(&lines, "the first from far-one"),
+        "a machine whose first pass was given up was held as alike: {ran:?} {lines:?}"
+    );
 }
 
 #[test]
@@ -269,12 +444,13 @@ fn only_a_pass_this_build_counted_is_looked_at() {
 #[test]
 fn passes_are_counted_oldest_first() {
     let state = Scratch::named("again-order");
-    for nth in [3, 1, 2] {
-        pass_from(&state, nth, FAR, "aaaa");
+    // Asked for in the order their names don't sort in.
+    for (nth, asked) in [(1, 30), (2, 10), (3, 20)] {
+        pass_asked(&state, nth, asked, FAR, "aaaa");
     }
     let (ran, _) = looked(&state, &[Some(0)]);
     assert!(
-        ran.len() == 1 && ran[0].contains(&name(1)),
-        "the pass made again wasn't the oldest: {ran:?}"
+        ran.len() == 1 && ran[0].contains(&name(2)),
+        "the pass made again wasn't the one asked for first: {ran:?}"
     );
 }
