@@ -2285,3 +2285,39 @@ fn a_room_says_of_no_hands_line_that_its_place_alone_proves_its_far_end() {
         );
     }
 }
+
+// The name a far end's hello gives is its own words, and a link's
+// opening said it to the log before anything held it to the letters
+// a mesh name is made of: the line that says the ways kept speak
+// against it opens with it, and so does the link's own failure once
+// no record can be kept under it. So a far end that named itself as
+// a sentence of this node's log wrote that sentence there, at the
+// head of a line, for whoever counts such lines (our council on the
+// count of the links a ways line proves, 000080: F35). A hello whose
+// name is no mesh name is refused before any line says it, by its
+// length alone.
+#[test]
+fn a_room_says_nothing_of_the_name_a_hello_gives_that_is_no_mesh_name() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let forged = "wren, which a line of the file written from the ways this node holds reached \
+                  at 192.0.2.10, is proved by no pinned key: what proves it is that line's place \
+                  alone";
+    furnished(home, &[("wren", "192.0.2.10")], &[("192.0.2.10", forged)]);
+    let (_node, log) = Log::of(home);
+
+    let said = log.through("mesh name");
+
+    // Its head, short enough that a line saying the name cut short
+    // holds it too.
+    let head = "wren, which a line of the file written";
+    assert!(
+        !said.iter().any(|line| line.contains(head)),
+        "a name that is no mesh name was said to the log as its far end gave it: {said:?}"
+    );
+    let refused = said.last().expect("the line that refuses it");
+    assert!(
+        refused.contains("a name of 161 bytes that is no mesh name"),
+        "its hello is refused by its length alone: {refused}"
+    );
+}
