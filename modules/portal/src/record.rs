@@ -21,10 +21,11 @@
 //! record's first, which is the talk the cell's screen shows.
 //!
 //! What he typed is his own alone, as the search across cells tells
-//! it (`wrote::own`): what the harness, the machine or a peer said in
-//! his place is no line yet, nor is what the model thought or what a
-//! tool printed, by the megabyte. Each line is one printable line,
-//! shown as text and never acted on.
+//! it (`wrote::own`): what a peer, a job or the harness said to the
+//! session in his place is a line of another kind, one for each, and
+//! only where pi shows it on the cell's screen. What the model
+//! thought and what a tool printed are no line, by the megabyte.
+//! Each line is one printable line, shown as text and never acted on.
 
 use std::collections::HashMap;
 use std::io;
@@ -48,6 +49,9 @@ pub enum Kind {
     Model,
     /// A tool the model called: its name, and what it was called with.
     Tool,
+    /// Something said to the session that Joel didn't type: a peer's
+    /// message, a job's report, the harness's word.
+    Heard,
 }
 
 /// One line of the page.
@@ -239,16 +243,16 @@ fn before(by: &HashMap<String, PathBuf>, path: &Path) -> Vec<PathBuf> {
     logs
 }
 
-/// The lines an entry holds: none unless it is something typed or
-/// something the model said.
+/// The lines an entry holds: none unless it is something said to
+/// the session or something its model said.
 fn held(entry: &Value) -> Vec<(Kind, String)> {
     let message = &entry["message"];
-    match message["role"]
-        .as_str()
-        .filter(|_| entry["type"] == "message")
-    {
-        Some("user") => typed(&message["content"]),
-        Some("assistant") => answered(&message["content"]),
+    match (entry["type"].as_str(), message["role"].as_str()) {
+        (Some("message"), Some("user")) => typed(&message["content"]),
+        (Some("message"), Some("assistant")) => answered(&message["content"]),
+        // What an extension said to the model is on his screen only
+        // where it says so: the rest is the model's alone to read.
+        (Some("custom_message"), _) if entry["display"] == true => heard(&text(&entry["content"])),
         _ => Vec::new(),
     }
 }
@@ -277,20 +281,42 @@ fn parts(content: &Value) -> Vec<Part<'_>> {
     }
 }
 
-/// The lines of something typed to a session, where it is Joel's
-/// own: none for what was said in his place, and a skill's page pi
-/// put where he asked for it by name is the line he typed.
-fn typed(content: &Value) -> Vec<(Kind, String)> {
+/// The text a message holds, its parts each from a line of its own.
+fn text(content: &Value) -> String {
     let texts = parts(content).into_iter().filter_map(|part| match part {
         Part::Text(text) => Some(text),
         Part::Call(_) => None,
     });
-    let text = texts.collect::<Vec<&str>>().join("\n");
+    texts.collect::<Vec<&str>>().join("\n")
+}
+
+/// The lines of something typed to a session: Joel's own where it
+/// is, a skill's page pi put where he asked for it by name being the
+/// line he typed, and else what was said in his place.
+fn typed(content: &Value) -> Vec<(Kind, String)> {
+    let text = text(content);
     if !wrote::own(&text) {
-        return Vec::new();
+        return heard(&text);
     }
     let text = wrote::skill_typed(&text).unwrap_or(text);
     said(Kind::Person, &text)
+}
+
+/// What another said to a session as one line, cut as a call is: a
+/// peer's message is a wall of words, a job's report what a command
+/// printed, and its start says which. None for one that says nothing.
+fn heard(text: &str) -> Vec<(Kind, String)> {
+    let line = one(text);
+    let line = (!line.is_empty()).then_some((Kind::Heard, line));
+    line.into_iter().collect()
+}
+
+/// Words as one line of the page, cut at a word: each run of spaces
+/// and line ends in them is one space.
+fn one(words: &str) -> String {
+    // No more words than squares are read of a wall of them.
+    let words: Vec<&str> = words.split_whitespace().take(CALL).collect();
+    cut(&words.join(" "), CALL)
 }
 
 /// The lines of a turn of the model's: what it wrote and each tool it
@@ -321,7 +347,7 @@ fn called(call: &Value) -> String {
     let given = call["arguments"].as_object().into_iter().flatten();
     let given = given.filter_map(|(_, value)| value.as_str());
     let line: Vec<&str> = std::iter::once(name).chain(given).collect();
-    cut(&line.join(" "), CALL)
+    one(&line.join(" "))
 }
 
 #[cfg(test)]
@@ -545,11 +571,48 @@ mod tests {
             pictured,
         ];
         let read = [
+            "Heard e1: [Automated message, no human input: carry on]",
+            "Heard e2: [XL4N3E is asking from outside this window] which op?",
             "Person e3: [Joel is asking from outside this window] which key?",
             "Person e4: /skill:prose-standard mind this as you write",
             "Person e5: And look at this",
         ];
         assert_eq!(page(&entries), read, "what was typed to a session");
+    }
+
+    #[test]
+    fn what_another_said_to_a_session_is_one_line_where_pi_shows_it() {
+        let told = |id: &str, display: bool, content: Value| {
+            json!({"type": "custom_message", "id": id, "customType": "mesh",
+                "display": display, "content": content})
+        };
+        let report = "[Automated message, no human input: work is reporting.]\n\n[j1] exited 0";
+        let wall = "A peer's long word of what it found. ".repeat(40);
+        let entries = [
+            typed("e1", report),
+            told(
+                "e2",
+                true,
+                json!("Mesh message [c8fa49b9] (fyi) from PUR3W9:\n\nYour room waits."),
+            ),
+            told("e3", true, json!([{"type": "text", "text": wall}])),
+            // What pi tells the model alone is on no screen of his.
+            told("e4", false, json!("[Quest workflow context] Now: loaded")),
+            told("e5", true, json!("  \n")),
+        ];
+        let read = page(&entries);
+        let short = [
+            "Heard e1: [Automated message, no human input: work is reporting.] [j1] exited 0",
+            "Heard e2: Mesh message [c8fa49b9] (fyi) from PUR3W9: Your room waits.",
+        ];
+        assert_eq!(read[..2], short, "each thing said is one line");
+        let long = read[2].strip_prefix("Heard e3: ").expect("a wall's line");
+        assert!(long.chars().count() <= CALL, "a wall is cut: {long}");
+        assert!(
+            long.ends_with('\u{2026}'),
+            "a cut wall says it goes on: {long}"
+        );
+        assert_eq!(read.len(), 3, "what pi doesn't show, and what says nothing");
     }
 
     #[test]
