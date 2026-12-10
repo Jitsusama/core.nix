@@ -10532,7 +10532,10 @@ impl<S: Store> Shared<S> {
     /// for as long as the node runs: what the record says of it moves
     /// with no other change to wake it. It watches from the moment it
     /// is made, not from when it first runs, so a word a link says in
-    /// between is judged too.
+    /// between is judged too. A word said before it is made is the
+    /// watch's first value and wakes nothing, but no session is judged
+    /// before it is made: [`run`] makes it before the first judgement,
+    /// which it waits for and which reads every twice held then.
     fn judge_on_twice(self) -> impl Future<Output = ()> {
         let mut moved = self.asks.twice_moved();
         async move {
