@@ -739,7 +739,13 @@ pub fn disk(
     fs::set_permissions(&account, fs::Permissions::from_mode(0o700))?;
     let lock = fs::File::create(folder.join(LOCK))?;
     // Held until this returns; the kernel lets it go however that is.
-    rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive)?;
+    // One another count holds is said as that, since a file a writer
+    // holds a lease on refuses its open with the same error.
+    let locked = rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive);
+    locked.map_err(|held| match held {
+        rustix::io::Errno::WOULDBLOCK => said::under_way(),
+        other => other.into(),
+    })?;
     // Any folder of the disk serves a search, so a root that is a
     // file is searched through the folder it was found in. It is held
     // to the file's disk besides: one on another disk would have that
