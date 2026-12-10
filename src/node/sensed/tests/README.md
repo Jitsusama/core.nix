@@ -75,6 +75,10 @@ a module of `tests.rs` that shares its helpers:
   something moves, which it is then told. Once its asker hangs up,
   what it asked of lapses, and one nothing moved for is told so
   within the hour.
+- `keys.rs`: a cell whose senses come to be kept under another key
+  from one gathering to the next. A second key of the same cell
+  while the first still stands, or another sense under the same
+  want's id, is newly taken.
 - `links.rs`: whose link makes a machine a room a node answers, on
   the helpers of `rooms.rs`. A machine only a link another process
   carries reaches is told and kept nothing. A room a link the node
