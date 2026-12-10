@@ -8,6 +8,6 @@
 # behind it; nothing checks that none is.
 #
 # usage: portal
-trap 'kill "$!"' TERM
+trap 'kill "$!" 2> /dev/null; exit' TERM
 sleep 600 &
 wait

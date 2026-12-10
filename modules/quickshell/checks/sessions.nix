@@ -363,7 +363,7 @@ in
       ran=0
       timeout 60 ${qs} -p shell.qml 2>&1 | tee said.log || ran=$?
       kill "$PORTAL_PID" "$PORTAL_LIKE_PID"
-      [ "$ran" = 0 ]
+      [ "$ran" = 0 ] || { echo "the shell's run ended $ran"; exit 1; }
       ${lib.getExe pkgs.bash} ${../tests/sessions-heard.sh} said.log
       KEPT=put timeout 30 ${qs} -p sessions-kept.qml 2>&1 | tee put.log
       [ "$(grep -c 'dropped operation' put.log)" = 0 ]

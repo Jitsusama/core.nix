@@ -93,21 +93,15 @@ function disbelieved(said, comm, portals) {
         why: `isn't believed, pid ${said.pid} running ${running}, no portal` };
 }
 
-// Why a window the launcher opened as a portal's is read for no file: the
-// sessions' terminal's pid isn't known, so no window can be told as its.
-function unread() {
-    return { kind: "unread", why: "isn't read, the sessions' terminal's pid not being known" };
-}
-
 // How many lines the journal is given of one portal's file while the shell
 // runs: a file rewritten wrongly and rightly in turn is said that often
-// and no more.
+// and no more, the last saying until when.
 const TOLD_MOST = 8;
 
 // What is kept of one file's lines to the journal (`kept`, or undefined
 // for none yet) once it is disbelieved for a reason of `kind`, and what
 // its line ends with (`says`), null for no line: each kind is said once
-// until the file's line is next believed, whatever pid or name its words
+// until the file is next read believed or empty, whatever pid or name its words
 // carry, so two reasons taking turns are two lines and not one an ask; and
 // the last line the file is given says it is the last.
 function told(kept, kind) {
@@ -117,11 +111,12 @@ function told(kept, kind) {
     }
     const lines = was.lines + 1;
     return { kept: { kinds: was.kinds.concat([kind]), lines },
-        says: lines === TOLD_MOST ? "; no more is said of this file" : "" };
+        says: lines === TOLD_MOST
+            ? "; no more is said of this file until the shell starts again" : "" };
 }
 
-// What is kept of a file's lines once its line is believed: its count, so
-// a reason that comes back after is said again.
+// What is kept of a file's lines once it is read believed or empty: its
+// count, so a reason that comes back after is said again.
 function believed(kept) {
     return { kinds: [], lines: kept.lines };
 }

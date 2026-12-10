@@ -39,9 +39,10 @@
   named portal by its whole name, a portal that wrote none and one whose file isn't there
   showing none, and never by the sessions' kitty's pid, nor for a window whose pid niri
   doesn't say, nor for a window named as a portal's that the sessions' kitty didn't draw or
-  while that kitty's pid isn't known, that pid's file read again at the ask and the window
-  said unread where it still says none, a file that says something and isn't believed said by
-  its own name once for each kind of reason until its line is believed again, eight lines a
-  file at most, a program's name said plainly less its line end, and one asked with no cell
-  read reading it itself
+  while that kitty's pid isn't known, that pid's file read for the ask alone and none taken
+  as the one windows are judged by, a window opened as a portal's said unread once where the
+  file still says none, a file that says something and isn't believed said by its own name
+  once for each kind of reason until it is read believed or empty, eight lines a file at
+  most and the eighth saying so, a program's name said plainly less its line end, and one
+  asked with no cell read reading it itself
 ''
