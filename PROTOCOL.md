@@ -11637,14 +11637,22 @@ that ended put back took Ctrl+C as its signal's key and handed
 nothing on: there the join has the terminal hand each key over as
 it is typed, none echoed and none taken for a signal's (10 December
 2026, when Ctrl+C closed no such window), and puts it back as it
-was, what was typed and not read dropped, as each try begins and
-as the command ends, by whichever end it comes to itself: left
+was as the command began, what was typed and not read dropped, as
+each try begins and as the command ends, by whichever end it
+comes to itself: left
 so, a Ctrl+C typed
 between tries was kept for the next SSH and reached the far
 session, and the far terminal began with the same modes; and a
 holder starts a join that ended as a program that quit unasked
 does again on the same terminal, in a process that set nothing
-and so put nothing back. A join ended by a signal it does not
+and so put nothing back. What the terminal had is read once, as
+the command begins, and it is set from that to hand keys over as
+typed: read as keys were first heard, after an SSH that died
+putting nothing back, as one that is killed does, it was that
+SSH's own modes that were kept and put back, and the words run
+again started on a terminal that read no line. A put-back the
+terminal refused is made again as the next try begins or as the
+command ends. A join ended by a signal it does not
 take, or by a panic, puts nothing back itself. Where its hold
 ends with it, as after a panic, the terminal ends too; where its
 holder starts a program on that terminal again, as after a join
