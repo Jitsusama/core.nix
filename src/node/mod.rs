@@ -31532,6 +31532,8 @@ mod tests {
     // And a seat's own carry under the person's stop of agents'
     // starts.
     mod seat_stopped;
+    // And an orchestrator's ordered carry under that stop.
+    mod ordered_stopped;
     // And the room beside asked before a seat is told its carry.
     mod weighed;
     // And the sessions held here that a far machine's link says live
