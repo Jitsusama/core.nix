@@ -1320,6 +1320,48 @@ fn a_room_holds_to_its_name_a_line_its_ways_file_names_once_its_maker_says_that_
     );
 }
 
+// A name borne out after its link opened was held by whom its way was
+// heard from alone, where a link's opening also asks whether the way
+// kept under the name is at the address its line reached. A sibling
+// that passed on a way under another's name at its own address, let
+// it lapse, and said that name over the line written from it was held
+// to the name once the true way came, at another address, from the
+// maker (our council on the weighing again, 000050: F1, F17, F20, and
+// the security desk's read of it). A name is borne out only where the
+// ways kept leave its line the address it reached, and the log says
+// why one still waits.
+#[test]
+fn a_room_holds_to_no_name_a_line_whose_name_a_way_at_another_address_bears_out() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[], &there);
+    made_by(home, "skiff");
+    named(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+    let ways = home.join("s").join("mycelium").join("ways");
+
+    log.says(
+        "names the machine mycelium@192.0.2.10 reaches wren, and no way is kept under that \
+         name: its line is dialled held to no name",
+    );
+    // Its link stands by the time its start is answered.
+    let _ = answered(home, "192.0.2.10");
+    kept_anew(&ways, "wren", "192.0.2.11");
+
+    let said = log.through(
+        "wren, which a line of the SSH file reached at 192.0.2.10, is held to no name still, \
+         though the file written from the ways this node holds names it so: the way kept for \
+         it is at 192.0.2.11",
+    );
+    assert!(
+        !said
+            .iter()
+            .any(|line| line.contains("held to that name from now")),
+        "a way at another address held the line's far end to the name: {said:?}"
+    );
+}
+
 // A record of which machine made this one that was kept on an end's
 // own first word names no maker for this, and the log said of a way
 // heard from the machine it names that it «is neither that machine
