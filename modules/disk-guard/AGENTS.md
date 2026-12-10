@@ -1208,6 +1208,20 @@ or launchd, and [`home.nix`][2] the account's.
   bytes only it holds and those it shares, and what no class has counted
   as a line of its own, never left out. Anyone may ask, and asking walks
   nothing: the classes are as the machine's guard last counted them.
+- **The page.** The same account is one page Joel opens, at
+  `http://sites.localhost:8484/disk/` (`site/`): the disk drawn as a ship's
+  hold in section, each class a crate to scale under his load line, then
+  every class as a row against what it may hold, what the drives were
+  written and how worn they are, and what keeps the store. It is a live
+  site on the local sites' kit (modules/local-sites/AGENTS.md), fed by the
+  disk-account daemon's `disk-account` records through `/feed/disk`, on a
+  machine that sets `jitsusama.local-sites.diskAccount` to that daemon's
+  socket. A page can be read by any page and any process on the machine, so
+  the feed carries no path and no name of a folder, a root or a drive, and
+  the page shows sizes, the classes' own names and when: when the disk was
+  read and when its classes were counted, both on its face, so a count is
+  never taken for now. It reads and never acts, and says nothing is cleared
+  for being over a line.
 - **The count.** A file's size says what it holds once read, and on a
   compressed disk that copies by reference it's several times what the
   file takes. What a thing takes is the runs of the disk its files name,
@@ -2136,6 +2150,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/dial.rs`             | dialling a bus no longer than a call waits               |
 | `src/words.rs`            | the sentences the status file carries for the desktop     |
 | `src/cli.rs`, `cli/`      | the command line: reads, acts and the two daemons        |
+| `site/`                   | the disk's live page: the account as a hold and a manifest |
 | `tests/guard/`            | the scenarios, one file per module                       |
 | `tests/*.sh`              | the check of `merged-on-github.sh`, over a stand-in gh   |
 
