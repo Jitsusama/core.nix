@@ -20,6 +20,12 @@
 # and taken to have moved its most, so its fullness is gone over while
 # it gives more room, as each was before steps were counted.
 #
+# A metadata step's count is of the system chunks it balanced too,
+# which btrfs balances under the metadata's filter: where they are
+# emptier than the step's fullness one of the count is taken as theirs,
+# so a step that moved its most of metadata chunks and theirs is known
+# from one that ran out a chunk short.
+#
 # A metadata chunk emptied by deletes stays a metadata chunk too, and the
 # room it holds empty is counted as used, by df as by anything that asks
 # the disk how full it is: on 9 December a laptop that had held builds of
@@ -52,6 +58,23 @@
 # and failing for it marked the unit failed every such night for nothing
 # it could mend. Metadata chunks packed as far as their last step goes
 # end well the same way.
+#
+# A night that ends with under a fifth of the room wanted in no chunk,
+# as it last read it, ends as it otherwise would and says the room and
+# the fifth, at error priority where a journal hears it, since a disk
+# that short fails writes as full while df shows room. It keeps them,
+# with the second the night ended, in the file short of the folder its
+# unit names, whole or not at all and before it says them, for whoever
+# reads the machine's disk: a night that ends with the fifth or more
+# removes it, and a start that read no room, as one outside the hours,
+# leaves it. On the disk, since the word must outlast a restart: the
+# night makes the folder as it first keeps a word (nixos.nix says why
+# systemd isn't asked to), and where the disk takes no new file it
+# says so. It doesn't end failed for being short: a switch that finds
+# any unit failed as it ends exits 4, which an update takes for its
+# own switch failing and goes back from, so a failed night would undo
+# every switch until a better one; and the failed mark is gone at the
+# unit's next start, by day as by night, with the disk as short.
 #
 # It balances only while nobody is at the machine: on 10 December a
 # night's packing, thirteen minutes of it, held a browser's drawing up
@@ -90,8 +113,14 @@
 # CHUNKS_GIVEN_BACK_RUNTIME names the folder of the accounts' runtime
 # folders, /run/user unless its check says another, and
 # RUNTIME_DIRECTORY the folder a step's words are kept in, as its unit
-# sets it, /run by hand. Its help and failures take the shape every
-# command of ours does (docs/commands.md), by hand.
+# sets it, /run by hand, and CHUNKS_GIVEN_BACK_STATE the folder the
+# word of a night that ended short is kept in, as its unit names it,
+# and none by hand. Its help and failures take the shape every command
+# of ours does (docs/commands.md), by hand.
+#
+# Long because it is one script, which its unit runs whole, and a third
+# of its lines are the reasons for what it does, said beside the lines
+# they explain.
 set -euo pipefail
 
 case "${1:-}" in
@@ -146,17 +175,57 @@ runtime=${CHUNKS_GIVEN_BACK_RUNTIME:-/run/user}
 # one with: left to run, it would yield to nobody. Only a step bash
 # still holds as running is signalled, never a number it has let go.
 # A night that met a folder it couldn't look in ends failed and says
-# so, however it ended otherwise. All in the trap's own words, since
-# a function a trap names is one shellcheck takes for never called.
+# so, however it ended otherwise. One that ends with under the floor
+# in no chunk, by its last reading, keeps the word and then says so,
+# and one that ends with the floor or more forgets it; neither changes
+# how the night ends, nor can what the trap says, and one that read no
+# room does neither. A line opens with a priority only where standard
+# error is the journal's own stream, as JOURNAL_STREAM names it by
+# device and inode: a night run by hand from a unit's terminal inherits
+# the name and not the stream. All in the trap's own words, since a
+# function a trap names is taken by shellcheck for one never called.
+gib=$((1024 * 1024 * 1024))
 heard=""
 unseen=0
 unseen_said="an account's folder couldn't be looked in for a mark, so the night"
 unseen_said+=" ends failed: its unit must see every account's folder"
+floor=""
+free=""
+ended=0
+lost=""
+state=${CHUNKS_GIVEN_BACK_STATE:-}
+priority=""
+stream=$(stat -Lc %d:%i "/proc/$$/fd/2" 2>/dev/null || true)
+if [ -n "$stream" ] && [ "$stream" = "${JOURNAL_STREAM:-}" ]; then
+  priority="<3>"
+fi
 trap 'kill -TERM %% 2>/dev/null || true
   rm -f "$heard"
-  say_under
+  say_under || true
+  if [ -n "$floor" ] && [ -n "$free" ] && [ "$free" -lt "$floor" ]; then
+    if [ -n "$state" ]; then
+      ended=$(date +%s) || ended=0
+      [[ $ended =~ ^[0-9]+$ ]] || ended=0
+      if ! {
+        mkdir -p "$state" &&
+          printf "{\"ended\":%s,\"free\":%s,\"floor\":%s}\n" "$ended" "$free" "$floor" \
+            >"$state/short.new" && mv -fT "$state/short.new" "$state/short"
+      } 2>/dev/null; then
+        rm -f "$state/short.new" 2>/dev/null || true
+        lost="${priority}that couldn'\''t be kept in $state/short, so only these words hold it"
+      fi
+    fi
+    echo "$priority$((free / gib)).$((free * 10 / gib % 10)) GiB was in no chunk" \
+      "when the night last read it, under the $((floor / gib)).$((floor * 10 / gib % 10)) GiB" \
+      "that can'\''t wait: the disk is short of room in no chunk" >&2 || true
+    [ -z "$lost" ] || echo "$lost" >&2 || true
+  elif [ -n "$floor" ] && [ -n "$free" ] && [ -n "$state" ]; then
+    rm -f "$state/short" 2>/dev/null ||
+      echo "${priority}the word of an earlier night couldn'\''t be removed from" \
+        "$state/short" >&2 || true
+  fi
   if [ "$unseen" -eq 1 ]; then
-    echo "$unseen_said" >&2
+    echo "$unseen_said" >&2 || true
     exit 1
   fi' EXIT
 
@@ -206,17 +275,32 @@ usage() {
 # Reads into held and filled the bytes the metadata chunks take and the
 # bytes of metadata in them, one copy's, from the line of Btrfs's usage
 # that opens with their profile, as "Metadata,DUP: Size:1, Used:1 (..)".
+# Into beside_held and beside_filled it reads the same of the system
+# chunks, which a metadata step balances too, and nothing where Btrfs
+# says none.
 read_metadata() {
   local said
   said=$(btrfs filesystem usage -b "$mount" | awk '
     { sub(/^[ \t]+/, "") }
-    !found && index($0, "Metadata,") == 1 {
+    index($0, "Metadata,") == 1 || index($0, "System,") == 1 {
+      kind = $0; sub(/,.*/, "", kind)
       size = $0; sub(/.*Size:/, "", size); sub(/,.*/, "", size)
       used = $0; sub(/.*Used:/, "", used); sub(/ .*/, "", used)
-      print size, used; found = 1
+      if (size == "") size = "none"
+      if (used == "") used = "none"
+      if (!(kind in said)) said[kind] = size " " used
+    }
+    END {
+      if (!("Metadata" in said)) said["Metadata"] = "none none"
+      if (!("System" in said)) said["System"] = "none none"
+      print said["Metadata"], said["System"]
     }
   ')
-  read -r held filled <<<"$said" || true
+  read -r held filled beside_held beside_filled <<<"$said" || true
+  if ! [[ ${beside_held:-} =~ ^[0-9]+$ && ${beside_filled:-} =~ ^[0-9]+$ ]]; then
+    beside_held=""
+    beside_filled=""
+  fi
   if ! [[ ${held:-} =~ ^[0-9]+$ && ${filled:-} =~ ^[0-9]+$ ]]; then
     echo "btrfs filesystem usage -b $mount gave no metadata chunks' size and" \
       "use in bytes, so they aren't packed" >&2
@@ -371,9 +455,18 @@ await_turn() {
 uncounted=0
 balance_step() {
   local kind=$1 full=$2 onward=$3 most=$4 yields=$5
-  local filter=-dusage said status=0 running step yielded=0
+  local filter=-dusage said status=0 running step yielded=0 beside=0 count
   if [ "$kind" = metadata ]; then
     filter=-musage
+    # btrfs balances the system chunks under the metadata's filter, each
+    # kind to the limit, and counts both in what it says it moved. With
+    # the system chunks emptier than the step's fullness taken together,
+    # one of them at the least is, and is moved: so one of the count is
+    # no metadata chunk. Where Btrfs says nothing of them, or they are
+    # as full, none is taken off, and a step is at worst run once more.
+    if [ -n "$beside_held" ] && [ $((beside_filled * 100)) -lt $((beside_held * full)) ]; then
+      beside=1
+    fi
   fi
   spent=0
   did=""
@@ -423,14 +516,16 @@ balance_step() {
   fi
   if [ "$status" -eq 0 ]; then
     # One that finished as someone came finished all the same.
-    # A metadata step may say more than its most: btrfs balances the
-    # system chunks under the metadata's filter, each kind to the limit.
     went=finished
     most_said="gave no count of the chunks it moved"
     if [[ $said =~ had\ to\ relocate\ ([0-9]+)\ out\ of ]]; then
+      count=${BASH_REMATCH[1]}
       most_said="moved as many as it might"
-      did="moved ${BASH_REMATCH[1]} of them"
-      if [ "${BASH_REMATCH[1]}" -lt "$most" ]; then
+      did="moved $count of them"
+      if [ "$kind" = metadata ]; then
+        did="moved $count chunks, counting any of the system's"
+      fi
+      if [ $((count - beside)) -lt "$most" ]; then
         spent=1
       fi
     else
@@ -470,8 +565,6 @@ balance_step() {
   fi
 }
 
-gib=$((1024 * 1024 * 1024))
-
 # Packs the metadata chunks while they hold empty more than half of what's
 # in them, and more than 8 GiB, and ends the night: well once a quarter
 # of it, 4 GiB at least, is empty, the chunks left are 70% full or 06:00
@@ -480,7 +573,7 @@ gib=$((1024 * 1024 * 1024))
 # than is wanted once they have gone, or under the floor with them
 # still there, which data chunks don't wait under.
 pack_metadata() {
-  local empty spare keep full onward again before ran=0 last=finished
+  local empty spare keep full onward again before reread ran=0 last=finished
   read_metadata
   empty=$((held - filled))
   spare=$((filled / 2))
@@ -518,8 +611,10 @@ pack_metadata() {
       fi
       # A wait may be hours of someone's writes: packing goes on only
       # with enough still in no chunk, and else data chunks are balanced.
+      # Read apart: a reading btrfs doesn't give leaves the room as last read.
       if [ "$waited" -eq 1 ]; then
-        free=$(usage "Device unallocated")
+        reread=$(usage "Device unallocated")
+        free=$reread
         if [ "$free" -lt "$want" ]; then
           return
         fi

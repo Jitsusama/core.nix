@@ -20,6 +20,21 @@
 # each case's disk holds (disk, metadata, someone, hold), runs the
 # script (give) and says what it expects of the run.
 
+# Root writes and looks where the mode says nobody may, so a night
+# with nowhere to keep a step's words, one whose word of a short night
+# the disk won't take and one with a folder it can't look in for a
+# mark can't be tried as root, and those cases are all that hold what
+# such a night does: the check fails there and says why, where passing
+# them over left a green nothing had earned.
+account=$(id -u)
+if [ "$account" -eq 0 ]; then
+  echo "this check is an account's to run: root writes and looks where the mode says" \
+    "nobody may, so a night with nowhere to keep a step's words or the word of a" \
+    "short night, and one with a folder it can't look in for a mark, can't be tried" \
+    "as root" >&2
+  exit 1
+fi
+
 given=$1
 work=$(mktemp -d)
 mkdir "$work/bin"
@@ -48,6 +63,10 @@ if [ "\$*" = "filesystem usage -b /" ]; then
     printf '\nMetadata,DUP: Size:%s, Used:%s (50.00%%)\n' \
       "\$(cat "$work/held")" "\$(cat "$work/filled")"
   fi
+  if [ -s "$work/system" ]; then
+    read -r size used <"$work/system"
+    printf '\nSystem,DUP: Size:%s, Used:%s (0.20%%)\n' "\$size" "\$used"
+  fi
   exit 0
 fi
 if [ "\$#" -ne 4 ] || [ "\$1 \$2" != "balance start" ] || [ "\$4" != / ] \
@@ -64,19 +83,26 @@ fi
 # named m and its fullness, takes it off what the metadata chunks hold.
 # The chunks a step may move at the most are noted, and it says, as
 # btrfs does, how many it moved: one, unless its line says another
-# number, "most", for as many as it may, "over", for one more than
-# that, as a metadata step that moved a system chunk too says, or
-# "unsaid", for none said.
+# number, "most", for as many as it may, or "unsaid", for none said.
+# A metadata step moves a system chunk beside those, and counts it in
+# what it says, where the system chunks are emptier than its fullness.
 filter=\${3%,limit=*}
 most=\${3##*,limit=}
 echo "\$most" >>"$work/limits"
 step=\${filter#-dusage=}
 room="$work/free"
 sign=1
+beside=0
 if [[ \$filter == -musage=* ]]; then
   step=m\${filter#-musage=}
   room="$work/held"
   sign=-1
+  if [ -s "$work/system" ]; then
+    read -r size used <"$work/system"
+    if [ \$((used * 100)) -lt \$((size * \${step#m})) ]; then
+      beside=1
+    fi
+  fi
 fi
 echo "\$step" >>"$work/steps"
 if [ -e "$work/step-garbles" ]; then
@@ -105,9 +131,8 @@ felled() {
 said() {
   case "\${moves:-1}" in
   unsaid) ;;
-  most) echo "Done, had to relocate \$most out of 900 chunks" ;;
-  over) echo "Done, had to relocate \$((most + 1)) out of 900 chunks" ;;
-  *) echo "Done, had to relocate \${moves:-1} out of 900 chunks" ;;
+  most) echo "Done, had to relocate \$((most + beside)) out of 900 chunks" ;;
+  *) echo "Done, had to relocate \$((\${moves:-1} + beside)) out of 900 chunks" ;;
   esac
 }
 # Runs until a signal ends the step, which it notes, giving the bytes
@@ -310,6 +335,17 @@ case "\$*" in
   echo "\$h:\$m:\$s \$((day + 10#\$h * 3600 + 10#\$m * 60 + 10#\$s))"
   ;;
 "-d 06:00 +%s") echo \$((day + 21600 + \$(cat "$work/shift"))) ;;
+"+%s")
+  if [ -s "$work/clockless" ]; then
+    cat "$work/clockless"
+    exit 0
+  fi
+  if [ -e "$work/clockless" ]; then
+    exit 1
+  fi
+  IFS=: read -r h m s <"$work/clock"
+  echo "\$((day + 10#\$h * 3600 + 10#\$m * 60 + 10#\$s))"
+  ;;
 *)
   echo "the stand-in for date was asked: \$*" >&2
   exit 99
@@ -320,6 +356,17 @@ EOF
 # The step is run in timeout's place, so the script's signal reaches
 # the step itself, but where a case asks for the real timeout: the
 # signal then passes through it as it does on a machine.
+# The machine's own stat, but for a night whose standard error can't
+# be looked at, which a file named streamless says.
+looks=$(command -v stat)
+cat >"$work/bin/stat" <<EOF
+#!$BASH
+if [ -e "$work/streamless" ]; then
+  exit 1
+fi
+exec "$looks" "\$@"
+EOF
+
 cat >"$work/bin/timeout" <<EOF
 #!$BASH
 if [ "\$1" != --kill-after=60 ] || ! [[ \$2 =~ ^[0-9]+$ ]] || [ "\$3" != btrfs ]; then
@@ -334,6 +381,7 @@ shift 2
 exec "\$@"
 EOF
 chmod +x "$work/bin/btrfs" "$work/bin/date" "$work/bin/timeout" "$work/bin/sleep"
+chmod +x "$work/bin/stat"
 
 # A disk of SIZE GiB with FREE GiB in no chunk, whose steps give what
 # each line of the rest says: a step's fullness, then GiB, "fails",
@@ -345,14 +393,22 @@ chmod +x "$work/bin/btrfs" "$work/bin/date" "$work/bin/timeout" "$work/bin/sleep
 # ended, with nobody there) or "stays+" and GiB (given after half a
 # second, unless a signal ends it), and the clock after it, if the step
 # moves it. GiB may be followed by "x" and the chunks the step says it
-# moved: a number, "most" for as many as it may, "over" for one more,
-# or "unsaid" for a step that says none; one, left out. A step named on several lines
+# moved: a number, "most" for as many as it may, or "unsaid" for a
+# step that says none; one, left out. A step named on several lines
 # takes them a run each, and the last from then on. Its metadata
-# chunks take
-# 10 GiB and hold 8, which nothing packs, until metadata says otherwise.
+# chunks take 10 GiB and hold 8, which nothing packs, until metadata
+# says otherwise, and its system chunks take 8 MiB and hold 16 KiB,
+# until system says otherwise.
 # Nobody is at the machine, whose one account has no mark up, until
-# someone or hold says otherwise.
+# someone or hold says otherwise. The folder its unit names for the
+# word of a short night is gone, for the night to make, unless KEPT
+# says the word of the night before stays in it.
 disk() {
+  if [ -z "${KEPT:-}" ]; then
+    chmod -R u+w "$work/state" 2>/dev/null || true
+    rm -rf "$work/state"
+  fi
+  rm -f "$work/clockless" "$work/streamless"
   rm -f "$work/garbled" "$work/no-metadata" "$work/hold" "$work/outlived"
   rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes"
   rm -f "$work/overrun" "$work/misplaced" "$work/garbles" "$work/took"
@@ -364,6 +420,7 @@ disk() {
   echo $(($1 * gib)) >"$work/size"
   echo $(($2 * gib)) >"$work/free"
   metadata 10 8
+  system 8388608 16384
   shift 2
   : >"$work/steps"
   : >"$work/gives"
@@ -416,6 +473,16 @@ metadata() {
   echo $(($2 * gib)) >"$work/filled"
 }
 
+# The disk's system chunks take HELD bytes and hold FILLED, or Btrfs
+# says nothing of them where HELD is "unsaid".
+system() {
+  if [ "$1" = unsaid ]; then
+    : >"$work/system"
+  else
+    echo "$1 $2" >"$work/system"
+  fi
+}
+
 # The script as a machine's unit runs it, with the folder a step's
 # words are kept in a folder of the check's own, and another where a
 # temporary file falls on a machine's disk.
@@ -444,11 +511,28 @@ $work/tmp:" ]; then
 
 # Runs the script at CLOCK (03:00:00 unless given), on a night whose
 # 06:00 is SHIFT seconds off the clock face's, and notes how it ended.
+# It runs with the folder its unit names for the word of a short
+# night, or by hand with none named where STATELESS says so. What it
+# says goes to no journal, and it is told of none, unless JOURNAL says
+# otherwise: "own" names its standard error as the journal's stream,
+# by device and inode as systemd does, and anything else is given as
+# the name of a stream that isn't its own, as a night run by hand from
+# a unit's terminal inherits one.
 give() {
-  local status=0
+  local status=0 journal=(-u JOURNAL_STREAM) folder=(-u CHUNKS_GIVEN_BACK_STATE) stream
+  : >"$work/err"
+  if [ "${JOURNAL:-}" = own ]; then
+    stream=$(stat -c %d:%i "$work/err")
+    journal=("JOURNAL_STREAM=$stream")
+  elif [ -n "${JOURNAL:-}" ]; then
+    journal=("JOURNAL_STREAM=$JOURNAL")
+  fi
+  if [ -z "${STATELESS:-}" ]; then
+    folder=("CHUNKS_GIVEN_BACK_STATE=$work/state")
+  fi
   echo "${CLOCK:-03:00:00}" >"$work/clock"
   echo "${SHIFT:-0}" >"$work/shift"
-  "${as_given[@]}" >"$work/out" 2>"$work/err" || status=$?
+  env "${journal[@]}" "${folder[@]}" "${as_given[@]}" >"$work/out" 2>"$work/err" || status=$?
   echo "$status" >"$work/status"
   expect_nothing_kept
   if [ -e "$work/overrun" ]; then
@@ -464,6 +548,23 @@ expect() {
   status=$(cat "$work/status")
   if [ "$steps" != "$1" ] || [ "$status" != "$2" ]; then
     echo "$3, but the steps run were '$steps' and it ended $status, not '$1' and $2"
+    cat "$work/err"
+    exit 1
+  fi
+}
+
+# The word a night that ended short keeps in the folder its unit
+# names, or nothing where none is kept, and no other file beside it.
+expect_kept() {
+  local kept="" beside=""
+  if [ -f "$work/state/short" ]; then
+    kept=$(cat "$work/state/short")
+  fi
+  if [ -d "$work/state" ]; then
+    beside=$(ls -A "$work/state")
+  fi
+  if [ "$kept" != "$1" ] || [ "${beside:-short}" != short ]; then
+    echo "$2, but the folder held '$beside' and its word was '$kept', not '$1'"
     cat "$work/err"
     exit 1
   fi

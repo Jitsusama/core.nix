@@ -127,49 +127,59 @@ chmod 555 "$work/kept"
 give
 expect "" 0 "a night with nothing to balance needs nowhere to keep a step's words"
 
-# Root writes and looks where the mode says nobody may, so the next two
-# are an account's to run.
-account=$(id -u)
-if [ "$account" -ne 0 ]; then
-  disk 950 0 "0 50"
-  chmod 555 "$work/kept"
-  give
-  expect "" 1 "a night with nowhere to keep a step's words balances nothing and fails"
-  expect_said "what a step says can't be kept under $work/kept, so nothing is balanced" \
-    "a night with nowhere to keep a step's words says so"
+# The next two cases are an account's to try and not root's, which
+# writes and looks where the mode says nobody may: the stand-ins refuse
+# root for them.
+disk 950 0 "0 50"
+chmod 555 "$work/kept"
+give
+expect "" 1 "a night with nowhere to keep a step's words balances nothing and fails"
+expect_said "what a step says can't be kept under $work/kept, so nothing is balanced" \
+  "a night with nowhere to keep a step's words says so"
 
-  # An account's folder that can't be looked in may hold a mark. It
-  # stays so all night: the stand-in for sleep can take no mark from it.
-  # The night ends failed, since its unit is set up wrongly.
-  disk 950 20 "0 30"
-  echo 100000 >"$work/stays"
-  chmod 000 "$work/run/1000"
-  CLOCK=05:59:00 give
-  chmod 700 "$work/run/1000"
-  expect "" 1 "a folder that can't be looked in for a mark is taken for someone there"
-  expect_said_once "$work/run/1000/ can't be looked in for a mark, so someone is taken to be" \
-    "a folder that can't be looked in for a mark is said once"
-  expect_said "someone was taken to be at the machine until 06:00 with 20 GiB in no chunk" \
-    "a night that couldn't look in a folder says whom it waited for as taken to be there"
-  expect_said_once "so the night ends failed: its unit must see every account's folder" \
-    "a night that couldn't look in a folder says why it ends failed"
+# An account's folder that can't be looked in may hold a mark. It
+# stays so all night: the stand-in for sleep can take no mark from it.
+# The night ends failed, since its unit is set up wrongly.
+disk 950 20 "0 30"
+echo 100000 >"$work/stays"
+chmod 000 "$work/run/1000"
+CLOCK=05:59:00 give
+chmod 700 "$work/run/1000"
+expect "" 1 "a folder that can't be looked in for a mark is taken for someone there"
+expect_said_once "$work/run/1000/ can't be looked in for a mark, so someone is taken to be" \
+  "a folder that can't be looked in for a mark is said once"
+expect_said "someone was taken to be at the machine until 06:00 with 20 GiB in no chunk" \
+  "a night that couldn't look in a folder says whom it waited for as taken to be there"
+expect_said_once "so the night ends failed: its unit must see every account's folder" \
+  "a night that couldn't look in a folder says why it ends failed"
 
-  # So does one that fails by itself, which says both: under the floor
-  # its steps run with whoever is taken to be there, and none finishes.
-  disk 950 5 "0 fails" "5 fails" "10 fails" "20 fails" "30 fails" "40 fails" "50 fails"
-  chmod 000 "$work/run/1000"
-  give
-  chmod 700 "$work/run/1000"
-  expect "0 5 10 20 30 40 50 " 1 "a night that couldn't look in a folder and failed fails"
-  expect_said "no balance step finished" \
-    "a night that couldn't look in a folder and failed says its own failure"
-  expect_said_once "so the night ends failed: its unit must see every account's folder" \
-    "a night that couldn't look in a folder and failed says the folder too"
-else
-  echo "run as root, which writes and looks where the mode says nobody may, so two" \
-    "cases are passed over: nowhere to keep a step's words, and a folder that can't" \
-    "be looked in for a mark" >&2
-fi
+# So does one that fails by itself, which says both: under the floor
+# its steps run with whoever is taken to be there, and none finishes.
+disk 950 5 "0 fails" "5 fails" "10 fails" "20 fails" "30 fails" "40 fails" "50 fails"
+chmod 000 "$work/run/1000"
+give
+chmod 700 "$work/run/1000"
+expect "0 5 10 20 30 40 50 " 1 "a night that couldn't look in a folder and failed fails"
+expect_said "no balance step finished" \
+  "a night that couldn't look in a folder and failed says its own failure"
+expect_said_once "so the night ends failed: its unit must see every account's folder" \
+  "a night that couldn't look in a folder and failed says the folder too"
+
+# One left under the floor that would have ended well ends failed for
+# the folder alone, by the trap's own exit, having said and kept the
+# room it last read all the same.
+disk 950 9 "0 0xmost"
+echo 100000 >"$work/stays"
+chmod 000 "$work/run/1000"
+give
+chmod 700 "$work/run/1000"
+expect "0 5 10 20 30 40 50 " 1 "a night that couldn't look in a folder, left under the floor, fails"
+expect_unsaid "no balance step finished" \
+  "a night that couldn't look in a folder, left under the floor, failed for the folder alone"
+expect_said_once "9.0 GiB was in no chunk when the night last read it, under the 10.0 GiB" \
+  "a night that couldn't look in a folder, left under the floor, says the room it last read"
+expect_kept '{"ended":864010870,"free":9663676416,"floor":10737418240}' \
+  "a night that couldn't look in a folder, left under the floor, keeps the room it last read"
 
 disk 950 0 "0 1" "5 1" "10 1" "20 1" "30 1" "40 1" "50 ends"
 CLOCK=05:30:00 give
@@ -453,9 +463,7 @@ expect_said "50 GiB is in no chunk now, after chunks up to 0% full" \
 
 # Under the real timeout, the program the signal passes through: the
 # step dies of the signal and timeout of the same after it, as on a
-# machine, and bash says nothing of its own of a job that did: the
-# last line here watches the bash the check runs under, which a newer
-# one may answer otherwise, and nothing the script does.
+# machine.
 disk 950 20 "0 30"
 hold 2
 : >"$work/real-timeout"
@@ -464,7 +472,6 @@ expect "0 0 " 0 "a step under the real timeout is ended as someone comes, and ru
 expect_ended "0 " "the script's signal reaches a step through timeout"
 expect_said "balancing data chunks up to 0% full was ended as someone came to the machine" \
   "a step ended through timeout says so"
-expect_unsaid "Terminated" "a step ended through timeout leaves no line of bash's own"
 
 # The script ended with a step under way, as a hand at its terminal
 # ends it. Both waits ask twenty times a second, a minute at most: the
@@ -472,7 +479,8 @@ expect_unsaid "Terminated" "a step ended through timeout leaves no line of bash'
 disk 950 0 "0 lasts"
 echo 03:00:00 >"$work/clock"
 echo 0 >"$work/shift"
-"${as_given[@]}" >"$work/out" 2>"$work/err" &
+env -u JOURNAL_STREAM CHUNKS_GIVEN_BACK_STATE="$work/state" "${as_given[@]}" \
+  >"$work/out" 2>"$work/err" &
 script=$!
 tries=0
 until [ -e "$work/begun" ]; do
@@ -484,7 +492,8 @@ until [ -e "$work/begun" ]; do
   "$real_sleep" 0.05
 done
 kill -TERM "$script"
-wait "$script" || true
+status=0
+wait "$script" || status=$?
 tries=0
 until [ -s "$work/ended" ] || [ "$tries" -gt 1200 ]; do
   tries=$((tries + 1))
@@ -492,6 +501,17 @@ until [ -s "$work/ended" ] || [ "$tries" -gt 1200 ]; do
 done
 expect_ended "0 " "a script ended with a step under way ends the step"
 expect_nothing_kept
+# It ends by the signal still, under the floor as it is here, having
+# said and kept the room it last read.
+if [ "$status" -ne 143 ]; then
+  echo "a script ended by a signal under the floor ended $status, not by the signal (143)"
+  cat "$work/err"
+  exit 1
+fi
+expect_said_once "0.0 GiB was in no chunk when the night last read it, under the 10.0 GiB" \
+  "a script ended by a signal under the floor says the room it last read"
+expect_kept '{"ended":864010800,"free":0,"floor":10737418240}' \
+  "a script ended by a signal under the floor keeps the room it last read"
 
 disk 950 20 "0 comes+1 05:59:00" "5 30"
 give
@@ -598,17 +618,37 @@ expect_said "so chunks as full may be left for the next night" \
 expect_unsaid "needs files gone" \
   "a half-full step that moved its most for no room says nothing of files"
 
-# A metadata step that moved a system chunk too says one more than its
-# most, and is gone over again as one that says its most is.
-disk 950 50 "m10 8xmost" "m10 8xover" "m10 2x1" "m25 3"
+# A metadata step moves the system chunks too, where they are emptier
+# than its fullness, and counts them in what it says: one of the count
+# is taken as theirs. So a step that says one more than its most moved
+# its most of metadata chunks and is gone over again, and one that says
+# its most ran out a chunk short and is passed for the next fullness.
+disk 950 50 "m10 8xmost" "m10 8x3" "m25 5"
 metadata 48 22
 give
-expect "m10 m10 m10 m25 " 0 "a metadata fullness is gone over again while its step moves its most"
-expect_limits "4 4 4 4 " "a metadata step moves four chunks at the most"
-expect_said "balancing metadata chunks up to 10% full moved 4 of them, leaving 18 GiB empty" \
-  "a metadata step says the chunks it moved and what it left empty"
-expect_said "balancing metadata chunks up to 10% full moved 5 of them, leaving 10 GiB empty" \
-  "a metadata step that moved a system chunk too says what btrfs counted"
+expect "m10 m10 m25 " 0 "a metadata step that says its most with a system chunk among them ran out"
+expect_limits "4 4 4 " "a metadata step moves four chunks at the most"
+expect_said "up to 10% full moved 5 chunks, counting any of the system's, leaving 18 GiB empty" \
+  "a metadata step says the chunks btrfs counted and what it left empty"
+expect_said "up to 10% full moved 4 chunks, counting any of the system's, leaving 10 GiB empty" \
+  "a metadata step a chunk short of its most says what btrfs counted"
+
+# System chunks as full as the step's fullness aren't balanced by it,
+# nor counted: a step that says its most then moved its most of metadata
+# chunks, and is gone over again. So where they are just as full as the
+# fullness, which btrfs balances only chunks under, and where Btrfs
+# says nothing of them, when a step is at worst gone over once more.
+for beside in "8388608 4194304" "100 10" unsaid; do
+  disk 950 50 "m10 8xmost" "m10 8x3" "m25 5"
+  metadata 48 22
+  read -r beside_held beside_filled <<<"$beside" || true
+  system "$beside_held" "$beside_filled"
+  give
+  expect "m10 m10 m25 " 0 \
+    "a metadata step that says its most with no system chunk moved ($beside) didn't run out"
+  expect_said "up to 10% full moved 4 chunks, counting any of the system's, leaving 18 GiB empty" \
+    "a metadata step with no system chunk moved ($beside) says the chunks btrfs counted"
+done
 
 disk 950 50 "m10 1" "m70 0xmost"
 metadata 48 22
