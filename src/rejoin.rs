@@ -5020,4 +5020,261 @@ mod tests {
             );
         }
     }
+
+    /// Where a node that says `records` leads the session 0e50 from
+    /// skiff, read through the ask a join makes of a node of its
+    /// own under `dir`, and the account that answered.
+    async fn led(dir: &Path, name: &str, records: Value) -> (Option<String>, Option<u32>) {
+        let at = dir.join(name);
+        std::fs::create_dir(&at).expect("a folder of its own");
+        let node = carries_said(&at, &records);
+        match carried(&node, "0e50", "skiff").await {
+            Carried::Taken { to, by } => (to, by),
+            Carried::Nowhere => panic!("{name}: no carry takes it from skiff"),
+            Carried::Unheard => panic!("{name}: its node was never heard"),
+        }
+    }
+
+    /// Five times a carry is ordered at, each later than the last.
+    const ORDERED: [&str; 5] = [
+        "2026-11-16T09:00:00Z",
+        "2026-11-16T09:20:00Z",
+        "2026-11-16T09:40:00Z",
+        "2026-11-16T09:50:00Z",
+        "2026-11-16T09:55:00Z",
+    ];
+
+    // Where a session's carries lead it had no case of its own: the
+    // windows that follow or stay each take seconds, and read only
+    // whether one moved (3FF1KI and our council 000139 of 10 December
+    // 2026). Each history here is one a carry takes the session by,
+    // read through the ask a join makes, which says too which
+    // account answered.
+    #[tokio::test]
+    async fn a_sessions_carries_lead_it_from_the_machine_joined_to_where_the_last_is_to() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let [first, second, third, fourth, _] = ORDERED;
+        let mut undated = carry(first, "skiff", "kestrel", "stuck");
+        undated.as_object_mut().expect("a record").remove("at");
+        let histories = [
+            (
+                "once",
+                serde_json::json!([carry(first, "skiff", "kestrel", "carrying")]),
+                "kestrel",
+            ),
+            (
+                "onward",
+                serde_json::json!([
+                    carry(first, "skiff", "kestrel", "stuck"),
+                    carry(second, "kestrel", "tern", "arrived"),
+                ]),
+                "tern",
+            ),
+            // A node lists its carries by the machine that ordered
+            // each, never by when: they are put in order here.
+            (
+                "newest-first",
+                serde_json::json!([
+                    carry(second, "kestrel", "tern", "arrived"),
+                    carry(first, "skiff", "kestrel", "stuck"),
+                ]),
+                "tern",
+            ),
+            // The newest from the machine joined begins them: one
+            // that failed before it led nowhere.
+            (
+                "again",
+                serde_json::json!([
+                    carry(first, "skiff", "kestrel", "failed"),
+                    carry(second, "skiff", "tern", "carrying"),
+                ]),
+                "tern",
+            ),
+            // Away from kestrel, back to it and away again.
+            (
+                "round",
+                serde_json::json!([
+                    carry(first, "skiff", "kestrel", "stuck"),
+                    carry(second, "kestrel", "tern", "stuck"),
+                    carry(third, "tern", "kestrel", "stuck"),
+                    carry(fourth, "kestrel", "osprey", "arrived"),
+                ]),
+                "osprey",
+            ),
+            // One that says no time counts as the oldest, wherever
+            // it is listed.
+            (
+                "undated-first",
+                serde_json::json!([carry(second, "kestrel", "tern", "arrived"), undated]),
+                "tern",
+            ),
+        ];
+        let this = rustix::process::geteuid().as_raw();
+        for (name, records, leads) in histories {
+            let (to, by) = led(dir.path(), name, records).await;
+            assert_eq!(to.as_deref(), Some(leads), "{name}: where they lead");
+            assert_eq!(by, Some(this), "{name}: answered as this account");
+        }
+    }
+
+    // A carry that those from the machine joined don't lead to, or
+    // lead past, leads the session no further: one between two
+    // other machines; one ordered later from a machine the carries
+    // say the session went on from, as a seat left there that says
+    // its id orders (our council 000140 of 10 December 2026); one
+    // from where the session was led, ordered before it was led
+    // there (3FF1KI), or saying no time, which counts as before;
+    // one that says no machine it is to. Of two from one machine
+    // that each led on, the older takes it (our council 000142).
+    #[tokio::test]
+    async fn a_carry_a_sessions_own_lead_past_leads_it_no_further() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let [first, second, third, fourth, fifth] = ORDERED;
+        let mut unsaid = carry(second, "kestrel", "tern", "stuck");
+        unsaid.as_object_mut().expect("a record").remove("to");
+        let mut undated = carry(second, "kestrel", "tern", "stuck");
+        undated.as_object_mut().expect("a record").remove("at");
+        let histories = [
+            (
+                "beside",
+                serde_json::json!([
+                    carry(first, "skiff", "kestrel", "stuck"),
+                    carry(second, "osprey", "wren", "arrived"),
+                ]),
+                "kestrel",
+            ),
+            (
+                "behind-it",
+                serde_json::json!([
+                    carry(first, "skiff", "kestrel", "stuck"),
+                    carry(second, "kestrel", "tern", "stuck"),
+                    carry(third, "tern", "osprey", "stuck"),
+                    carry(fourth, "kestrel", "wren", "arrived"),
+                ]),
+                "osprey",
+            ),
+            (
+                "older-from-there",
+                serde_json::json!([
+                    carry(first, "kestrel", "tern", "stuck"),
+                    carry(second, "skiff", "kestrel", "carrying"),
+                ]),
+                "kestrel",
+            ),
+            (
+                "undated-from-there",
+                serde_json::json!([carry(first, "skiff", "kestrel", "carrying"), undated]),
+                "kestrel",
+            ),
+            (
+                "unsaid",
+                serde_json::json!([
+                    carry(first, "skiff", "kestrel", "stuck"),
+                    unsaid,
+                    carry(third, "kestrel", "tern", "arrived"),
+                ]),
+                "tern",
+            ),
+            (
+                "two-led-on",
+                serde_json::json!([
+                    carry(first, "skiff", "kestrel", "stuck"),
+                    carry(second, "kestrel", "tern", "stuck"),
+                    carry(third, "tern", "osprey", "stuck"),
+                    carry(fourth, "kestrel", "wren", "stuck"),
+                    carry(fifth, "wren", "tern", "arrived"),
+                ]),
+                "osprey",
+            ),
+        ];
+        for (name, records, leads) in histories {
+            let (to, _) = led(dir.path(), name, records).await;
+            assert_eq!(to.as_deref(), Some(leads), "{name}: where they lead");
+        }
+    }
+
+    // Carries lead a session nowhere from the machine joined where
+    // none is from it, where its own was refused, where the newest
+    // from it says no machine it is to, and where they end on it
+    // again: there and back, whatever is ordered later from the
+    // machine it came back from (our council 000140).
+    #[tokio::test]
+    async fn carries_that_end_on_the_machine_joined_or_never_left_it_lead_nowhere() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let [first, second, third, ..] = ORDERED;
+        let mut unsaid = carry(second, "skiff", "kestrel", "stuck");
+        unsaid.as_object_mut().expect("a record").remove("to");
+        let histories = [
+            (
+                "begins-unsaid",
+                serde_json::json!([
+                    carry(first, "skiff", "kestrel", "stuck"),
+                    unsaid,
+                    carry(third, "osprey", "wren", "arrived"),
+                ]),
+            ),
+            (
+                "elsewhere",
+                serde_json::json!([carry(first, "osprey", "kestrel", "arrived")]),
+            ),
+            (
+                "refused",
+                serde_json::json!([
+                    carry(first, "skiff", "kestrel", "refused"),
+                    carry(second, "osprey", "kestrel", "arrived"),
+                ]),
+            ),
+            (
+                "back",
+                serde_json::json!([
+                    carry(first, "skiff", "kestrel", "stuck"),
+                    carry(second, "kestrel", "skiff", "stuck"),
+                    carry(third, "osprey", "wren", "arrived"),
+                ]),
+            ),
+            (
+                "back-and-behind-it",
+                serde_json::json!([
+                    carry(first, "skiff", "kestrel", "stuck"),
+                    carry(second, "kestrel", "skiff", "stuck"),
+                    carry(third, "kestrel", "wren", "arrived"),
+                ]),
+            ),
+        ];
+        for (name, records) in histories {
+            let (to, _) = led(dir.path(), name, records).await;
+            assert_eq!(to, None, "{name}: they lead nowhere");
+        }
+    }
+
+    // A window is moved at once only on the word of the join's own
+    // account, and nothing failed with that taken out (KP0L6A and our
+    // council 000139 of 10 December 2026). No test can answer as
+    // another account, so what is read of an answer is held here.
+    #[test]
+    fn carries_lead_a_window_only_where_its_own_account_said_them() {
+        let taken = |to: Option<&str>, by| Carried::Taken {
+            to: to.map(str::to_owned),
+            by,
+        };
+        assert!(taken(Some("kestrel"), Some(7)).leads_to("kestrel", 7));
+        assert!(
+            !taken(Some("kestrel"), Some(8)).leads_to("kestrel", 7),
+            "another account's word"
+        );
+        assert!(
+            !taken(Some("kestrel"), None).leads_to("kestrel", 7),
+            "no account said"
+        );
+        assert!(
+            !taken(Some("tern"), Some(7)).leads_to("kestrel", 7),
+            "they lead elsewhere"
+        );
+        assert!(
+            !taken(None, Some(7)).leads_to("kestrel", 7),
+            "they lead nowhere"
+        );
+        assert!(!Carried::Nowhere.leads_to("kestrel", 7), "none takes it");
+        assert!(!Carried::Unheard.leads_to("kestrel", 7), "none was heard");
+    }
 }
