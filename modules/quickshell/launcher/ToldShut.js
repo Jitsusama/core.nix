@@ -150,20 +150,6 @@ function besides(state, saying, showing, tells) {
     return tells.reduce((all, one) => waiting(all, one), stood);
 }
 
-// What waits for the next opening once a kept card is shut before it filled
-// in, given what it said as it was drawn, `state`, the foot's words
-// `saying`, whether it's `showing` them, and what waits, `kept`: the tells
-// it said wait again as they were told, older first, so each lapses a
-// quarter hour on as any does; or null where the foot says none of them.
-// Left in the foot, they met whatever opened next, however late
-// (#8006's round).
-function shutUnfilled(state, saying, showing, kept) {
-    if (!showing || saying !== state.said || state.tells.length === 0) {
-        return null;
-    }
-    return kept.reduce((all, one) => waiting(all, one), state.tells);
-}
-
 // The tells the foot says still as the launcher shuts, given the tell said
 // outright while it was open, `outright` (tell's, null for none), what the
 // opening said, `state` ({tells, said}), and the foot's words `saying`:
@@ -194,7 +180,11 @@ function saidStill({ outright, state }, saying) {
 // then stood on the next opening (a council, 2026-12-10). One a key let go,
 // or another word took the place of, was read or is gone, and isn't said
 // again; nor is where a page's words came from, which shut, the line no
-// longer holds.
+// longer holds. A kept card shut before it filled in goes by the same rule
+// (Launcher.qml's unopened): what it said as it was drawn stayed in the foot
+// to meet whatever opened next (#8006's round), and by a rule of its own,
+// so did any other word said while it was up, where a page's words came
+// from waiting beside the tells (a council, 2026-12-10).
 function shutSaid({ outright, state, offered }, saying, showing, kept) {
     const still = showing
         ? saidStill({ outright, state }, saying).filter(one => one.told !== offered) : [];
@@ -207,26 +197,18 @@ function shutSaid({ outright, state, offered }, saying, showing, kept) {
 // key comes to let a word go, so one said then, as an answer heard after its
 // Return shut the launcher, stood on whichever opening came next, however
 // late (a council, 2026-12-10): it waits as a tell does, about the mark its
-// words open with, and lapses as any tell does.
-function saidShut(kept, up, given, at) {
+// words open with, and lapses as any tell does. Not one said while an act
+// `walked` from outside runs, which waits for no opening, `kept` given as it
+// stood: a notice would let any program put one on his screen, and a walk
+// could say one again each quarter hour so it never lapsed, one for each
+// session it named, as an answer to what a session asks, refused the walk,
+// said its why (a council, 2026-12-10). The walk's own answer says why it
+// wasn't done, and the journal.
+function saidShut(kept, { up, walked }, given, at) {
     if (up || given.keys.length === 0) {
         return null;
     }
-    return waiting(kept, tell(given.keys, given.loose, null, at));
-}
-
-// What the foot says once a row is clicked: null where it's `showing` no
-// word, so nothing changes, else `offered`, the foot a page's offer said,
-// which stays while its line is held, or no words where no offer stands. A
-// click on a row is his answer to what the foot says as a key is, and no
-// key moved for it: a refusal he read and then clicked past stood until the
-// shutting, and waited again for the next opening as one unread (a council,
-// 2026-12-10).
-function clickedSays(showing, offered) {
-    if (!showing) {
-        return null;
-    }
-    return offered ?? [];
+    return walked ? kept : waiting(kept, tell(given.keys, given.loose, null, at));
 }
 
 // Whether the foot, saying `saying`, says the tell whose words are `told`
