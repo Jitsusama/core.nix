@@ -108,9 +108,10 @@ QtObject {
 
         // What becomes of a Return that waited: the line as he pressed, and as it
         // stands when the places are heard or its patience is out.
-        const kept = { sent: "start a cell to mend the reef", to: "void", at: "s-1" };
+        const kept = { sent: "start a cell to mend the reef", to: "void", at: "s-1",
+            own: "[]" };
         const line = more => Object.assign({ up: true, commanding: false, ahead: coming,
-            places, sent: kept.sent, to: kept.to, at: kept.at }, more);
+            places, sent: kept.sent, to: kept.to, at: kept.at, own: kept.own }, more);
         const becomes = (more, late) => Where.becomes(kept, line(more), late);
         Expect.same("with no Return waiting nothing becomes of one",
             [Where.becomes(null, line({}), false), Where.becomes(undefined, line({}), true)],
@@ -128,38 +129,64 @@ QtObject {
                 becomes({ ahead: unlisted }, false), becomes({ ahead: heard, places: [] }, true)],
             [Where.NOWHERE, Where.NOWHERE, Where.NOWHERE, Where.NOWHERE]);
         // Each over places heard, which would ask him, and over a patience run out.
-        const moved = [{ up: false }, { commanding: true }, { ahead: null },
-            { sent: `${kept.sent}s` }, { to: "other" }, { at: "s-2" }, { at: "" }];
-        Expect.same("it's let go where the line isn't as he pressed it: put away, his : open,"
-            + " no start typed, or other words, hearer or session",
+        const attached = "[{\"name\":\"+\"}]";
+        const himself = [{ up: false }, { commanding: true }, { ahead: null },
+            { own: attached },
+            { own: attached, sent: `${kept.sent}\n\nAttached:\n- clipboard: x` },
+            { ahead: null, sent: "start a cell to mend the reef\n\nIn thread: t" },
+            { up: false, at: "s-2" }, { commanding: true, to: "other" }];
+        Expect.same("it's let go by what he did himself where the line isn't as he pressed"
+            + " it: put away, his : open, no start typed as a thread opens, or a register"
+            + " attached, whatever else moved with it",
+            [himself.map(more => becomes(Object.assign({ ahead: heard }, more), false)),
+                himself.map(more => becomes(more, true))],
+            [himself.map(() => Where.DROP), himself.map(() => Where.DROP)]);
+        const moved = [{ sent: `${kept.sent}s` }, { to: "other" }, { at: "s-2" }, { at: "" },
+            { sent: "other", at: "s-2" }];
+        Expect.same("and by what he didn't do where only what goes with his words changed:"
+            + " other rows, hearer or session",
             [moved.map(more => becomes(Object.assign({ ahead: heard }, more), false)),
                 moved.map(more => becomes(more, true))],
-            [moved.map(() => Where.DROP), moved.map(() => Where.DROP)]);
+            [moved.map(() => Where.MOVED), moved.map(() => Where.MOVED)]);
+        Expect.same("a Return kept with no word of his registers reads as one with none",
+            [Where.becomes({ sent: kept.sent, to: kept.to, at: kept.at },
+                line({ ahead: found, own: undefined }), false),
+                Where.becomes({ sent: kept.sent, to: kept.to, at: kept.at },
+                    line({ ahead: found, own: "" }), false),
+                Where.becomes({ sent: kept.sent, to: kept.to, at: kept.at },
+                    line({ ahead: found, own: attached }), false)],
+            [Where.START, Where.START, Where.DROP]);
         Expect.same("and a line said over no session is as he pressed it while none comes under",
             Where.becomes(Object.assign({}, kept, { at: "" }), line({ ahead: found, at: "" }),
                 false), Where.START);
         Expect.same("and one pressed over no session is let go as one comes under the line",
             [Where.becomes(Object.assign({}, kept, { at: "" }), line({ ahead: found }), false),
                 Where.becomes(Object.assign({}, kept, { at: "" }), line({}), false)],
-            [Where.DROP, Where.DROP]);
+            [Where.MOVED, Where.MOVED]);
         Expect.same("a line changed under a wait still coming and not late lets it go too",
-            moved.map(more => becomes(more, false)), moved.map(() => Where.DROP));
+            [himself.map(more => becomes(more, false)),
+                moved.map(more => becomes(more, false))],
+            [himself.map(() => Where.DROP), moved.map(() => Where.MOVED)]);
         const became = { startWhereLate: "not heard in time", startWhereMoved: "changed" };
         Expect.same("the foot says a Return began nothing for places unheard in time, and"
-            + " over a line still up for what changed with his words",
-            [Where.saidBecame(Where.LATE, became, true), Where.saidBecame(Where.LATE, became,
-                false), Where.saidBecame(Where.DROP, became, true)],
-            ["not heard in time", "not heard in time", "changed"]);
-        Expect.same("and nothing of one let go on a line put away, nor of one that began,"
-            + " asked, waits on or says why as before any Return, nor in no words",
-            [Where.saidBecame(Where.DROP, became, false), Where.saidBecame(Where.DROP, became),
-                Where.saidBecame(Where.START, became, true),
-                Where.saidBecame(Where.ASK, became, true),
-                Where.saidBecame(Where.WAIT, became, true),
-                Where.saidBecame(Where.NOWHERE, became, true),
-                Where.saidBecame(Where.NONE, became, true),
-                Where.saidBecame(Where.DROP, null, true), Where.saidBecame(Where.LATE, {}, true)],
-            ["", "", "", "", "", "", "", "", ""]);
+            + " for what changed with his words with nothing he did",
+            [Where.saidBecame(Where.LATE, became), Where.saidBecame(Where.MOVED, became)],
+            ["not heard in time", "changed"]);
+        Expect.same("and nothing of one he let go himself, nor of one that began, asked,"
+            + " waits on or says why as before any Return, nor in no words",
+            [Where.saidBecame(Where.DROP, became), Where.saidBecame(Where.START, became),
+                Where.saidBecame(Where.ASK, became), Where.saidBecame(Where.WAIT, became),
+                Where.saidBecame(Where.NOWHERE, became), Where.saidBecame(Where.NONE, became),
+                Where.saidBecame(Where.MOVED, null), Where.saidBecame(Where.LATE, {})],
+            ["", "", "", "", "", "", "", ""]);
+        // The two ends of the line as it wires them: what becomes of a Return goes
+        // straight to what the foot says of it, so each change of his own is silent
+        // and each he didn't make is said, whichever else moved with it.
+        Expect.same("over his own change the foot says nothing, over another's it says so",
+            [himself.map(more => Where.saidBecame(becomes(Object.assign({ ahead: heard },
+                more), false), became)), moved.map(more => Where.saidBecame(becomes(
+                Object.assign({ ahead: heard }, more), false), became))],
+            [himself.map(() => ""), moved.map(() => "changed")]);
         Expect.same("an ask is let go in the mode his Return opened it from, his : in normal",
             [Where.resumed(true, "insert"), Where.resumed(true, "normal"),
                 Where.resumed(false, "insert"), Where.resumed(false, "normal"),
@@ -229,8 +256,8 @@ QtObject {
         // (a council, 2026-12-10).
         const shipped = Beside.json(Qt.resolvedUrl("words.json")).things
             .find(one => one.id === "agents:line")?.said ?? {};
-        const whereSaid = [Where.saidBecame(Where.LATE, shipped, true),
-            Where.saidBecame(Where.DROP, shipped, true), Where.unpicked("reef", shipped, true),
+        const whereSaid = [Where.saidBecame(Where.LATE, shipped),
+            Where.saidBecame(Where.MOVED, shipped), Where.unpicked("reef", shipped, true),
             Where.unpicked("reef", shipped, false), Where.unpicked("", shipped, false),
             String(shipped.startWhereWaits ?? ""), String(shipped.startWhereAsked ?? "")];
         Expect.same("the words shipped say each end of a Return that asked or waited, each"

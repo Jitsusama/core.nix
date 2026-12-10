@@ -65,6 +65,7 @@ function waits(ahead) {
 // tests/talk-where.qml holds each to its case (a council, 2026-12-10).
 const NONE = "none";
 const DROP = "drop";
+const MOVED = "moved";
 const WAIT = "wait";
 const LATE = "late";
 const NOWHERE = "nowhere";
@@ -74,18 +75,27 @@ const START = "start";
 // What becomes of the Return that waits (`kept`, null for none) as the line
 // stands `now`, its patience run out or not (`late`). `kept` is the line as
 // he pressed: his words with what went with them as the void would be told
-// them (`sent`), whom they'd be told (`to`) and the address of the session
-// they were said over (`at`, "" for none), and `now` the same three with
+// them (`sent`), whom they'd be told (`to`), the address of the session
+// they were said over (`at`, "" for none) and what he attached to them
+// himself (`own`, his registers as one word), and `now` the same four with
 // whether the line is `up`, whether its : line is open (`commanding`), what
 // the foot goes by for the words kept (`ahead`, TalkStarts.js's aheadOf,
 // null where they begin no start now) and the `places` to pick among
 // (listed's).
 //
-// It's let go (DROP) where the line isn't as he pressed it: put away, his
-// words or what goes with them changed, another hearer or session under
-// it, or the : line open, which he opened to do something else; kept as a
-// bare flag it was taken up whatever the line held by then, over a : line
-// he'd typed in and for a session that came under the line after his press.
+// It's let go where the line isn't as he pressed it; kept as a bare flag
+// it was taken up whatever the line held by then, over a : line he'd typed
+// in and for a session that came under the line after his press. Let go
+// by what he did himself (DROP), nothing is said of it, since he knows:
+// the line put away, its : open, which he opened to do something else, a
+// thread opened over it, so his words begin no start, or a register he
+// attached or took off. Let go by what he didn't do (MOVED), the foot
+// says so: what goes with his words changed with none of those, a window
+// retitled or a session come under the line, or another hearer. Told
+// apart here because both were one DROP the line said its word over, so
+// opening a thread or attaching the clipboard over a Return that waited
+// put "what goes with your words changed" on the foot in the alert's
+// colour, over a change he had just made (a council, 2026-12-10).
 // It waits on (WAIT) while the places are coming; its patience out, nothing
 // is begun and his words stay (LATE), where it was begun anyway and waited
 // as long again for a start that could only fail. Heard, it asks him where
@@ -99,10 +109,13 @@ function becomes(kept, now, late) {
         return NONE;
     }
     const ahead = now?.ahead ?? null;
-    const stands = now?.up === true && now.commanding !== true && ahead !== null
-        && now.sent === kept.sent && now.to === kept.to && now.at === kept.at;
-    if (!stands) {
+    const his = now?.up === true && now.commanding !== true && ahead !== null
+        && String(now.own ?? "") === String(kept.own ?? "");
+    if (!his) {
         return DROP;
+    }
+    if (now.sent !== kept.sent || now.to !== kept.to || now.at !== kept.at) {
+        return MOVED;
     }
     if (waits(ahead)) {
         return late === true ? LATE : WAIT;
@@ -115,18 +128,16 @@ function becomes(kept, now, late) {
 
 // What the foot says of a Return that waited and began nothing (`what`,
 // becomes'), in `words` (the line's own), "" where it began, asked, waits
-// on or says why as it does before any Return: that the places weren't
-// heard in time (LATE), or that what goes with his words changed as it
-// waited (DROP), said only while the line is `up`. A line he put away,
-// typed on or opened a : over lets its wait go itself, so a DROP met here
-// is one he didn't make, rows that came by themselves or another session
-// under the line: let go with nothing said, his Return was gone and the
-// foot went on saying it waits (a council, 2026-12-10).
-function saidBecame(what, words, up) {
+// on, was let go by what he did himself or says why as it does before any
+// Return: that the places weren't heard in time (LATE), or that what goes
+// with his words changed as it waited with nothing he did (MOVED): let go
+// with nothing said, his Return was gone and the foot went on saying it
+// waits (a council, 2026-12-10).
+function saidBecame(what, words) {
     if (what === LATE) {
         return String(words?.startWhereLate ?? "");
     }
-    return what === DROP && up === true ? String(words?.startWhereMoved ?? "") : "";
+    return what === MOVED ? String(words?.startWhereMoved ?? "") : "";
 }
 
 // Whether the places are still to be heard by an `in` that picked nothing:
