@@ -30862,6 +30862,8 @@ mod tests {
     mod unbegun;
     // And a secret's value handed to a node.
     mod secret;
+    // And the holds a node keeps word of past a boot.
+    mod comes_back;
     // And a machine no way in names any more.
     mod unnamed;
     // And the end of a hold whose record is longer than is read.

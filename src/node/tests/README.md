@@ -624,3 +624,8 @@ areas sharing one would hide one from a reader:
   link says live there. The node's record of each names those
   machines, least first, and what a link said goes with it, as where
   another link takes its place.
+- `comes_back.rs`: the holds a node keeps word of where a boot
+  can't take it. A line for each hold one session stands in, with no
+  word of its command but those that choose its model; taken away as
+  the hold ends by an ask or its session is carried, and two minutes
+  after any other end; one of an earlier boot left as it stands.
