@@ -805,6 +805,16 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// dial that says the name is refused by it.
     fn copies_named(&self) -> Option<String>;
 
+    /// The name this store's node is told the machine that keeps
+    /// copies of the quests shared with this machine says in its
+    /// hello, where that machine dials this one and is let in by a
+    /// key whose line says it keeps copies; none where it is told
+    /// of no such machine. It is held as [`Store::copies_named`]
+    /// is, for its process, and kept nowhere. A far end that says
+    /// the name is let in by such a link alone, and no record of
+    /// its machine is kept.
+    fn copies_dials_in(&self) -> Option<String>;
+
     /// The machines the way in `way` reached, each by the name it said
     /// first over it, the one said last coming last, as
     /// [`Store::keep_named_over`] kept them past the node that heard

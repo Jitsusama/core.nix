@@ -131,6 +131,9 @@ struct Held {
     links_refused: BTreeMap<String, String>,
     /// The name the node is told the machine that keeps copies says.
     copies_named: Option<String>,
+    /// The name the node is told that machine says where it dials
+    /// this one.
+    copies_dials_in: Option<String>,
     /// The machines each way in reached, by the names first said over
     /// it, the one said last coming last.
     named_over: BTreeMap<String, Vec<String>>,
@@ -571,6 +574,13 @@ impl Memory {
     /// as it is opened.
     pub fn tell_copies(&self, name: Option<&str>) {
         self.held().copies_named = name.map(str::to_owned);
+    }
+
+    /// Tells this store `name` is what the machine that keeps copies
+    /// says where it dials this one, or that there is none, as a
+    /// store over folders is told as it is opened.
+    pub fn tell_copies_dial_in(&self, name: Option<&str>) {
+        self.held().copies_dials_in = name.map(str::to_owned);
     }
 
     /// Has every write of a machine's record fail, or work again, as
@@ -1210,6 +1220,10 @@ impl Store for Memory {
 
     fn copies_named(&self) -> Option<String> {
         self.held().copies_named.clone()
+    }
+
+    fn copies_dials_in(&self) -> Option<String> {
+        self.held().copies_dials_in.clone()
     }
 
     fn reached_over(&self, way: &str) -> io::Result<Vec<String>> {

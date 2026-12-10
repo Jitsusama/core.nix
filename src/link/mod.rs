@@ -1827,7 +1827,18 @@ async fn run_paced(
     if let Some(held) = &keeps_copies {
         earlier_record_taken_away(&store, held);
     }
+    // The machine this node is told keeps copies and dials it, let
+    // in by a key whose line says so, has no record kept: by the
+    // node's start line and the key's line both, and never by this
+    // link's word alone.
+    let record = copies::dials_in_as(&store, membership.keeps_copies(), &other.machine);
+    if record == copies::Record::LeftOut {
+        copies::record_left_taken_away(&store, &other.machine);
+    }
     let began = let_in(&store, &other.machine, (lent, name_pinned))?;
+    if record == copies::Record::LeftOut {
+        said!("{}", copies::kept_out_said(&other.machine));
+    }
     if let Some(held) = &keeps_copies {
         let said = keeps_copies_said(&other.machine, reached.as_deref(), held);
         said!("{said}");
@@ -1980,6 +1991,7 @@ async fn run_paced(
         heard_declared: declared_heard::DeclaredHeard::default(),
         build_said: build_said::BuildSaid::default(),
         unsaid,
+        record,
         homed: Homed::new(
             sharing,
             Here::opening(starting.is_some(), other.releases),
@@ -4418,7 +4430,9 @@ impl From<bool> for Greeting<'_> {
 /// name ahead of that ([`told_keeps_copies`]), so nothing is kept or
 /// moved under a name only such a far end said, and the far end of
 /// any other way is refused that machine's name there too
-/// ([`copies::its_own_dial_alone`]), with nothing kept of it.
+/// ([`copies::its_own_way_alone`]), with nothing kept of it; where
+/// the node is told that machine dials it, the name is let in by a
+/// key whose line says so and by no other way.
 async fn greet(
     writing: &mut Counted<impl AsyncWrite + Unpin>,
     frames: &mut mpsc::UnboundedReceiver<io::Result<Frame>>,
@@ -4448,7 +4462,8 @@ async fn greet(
     let other = hello(frames, within).await?;
     match copies {
         Some((held, address)) => told_keeps_copies(store, held, address, &other.machine)?,
-        None => copies::its_own_dial_alone(store, &other.machine).map_err(refusal)?,
+        None => copies::its_own_way_alone(store, &other.machine, membership.keeps_copies())
+            .map_err(refusal)?,
     }
     if let Err(why) = membership.admit(&other) {
         if let Err(error) = store.refuse_link(&other.machine, &why) {
@@ -5353,6 +5368,12 @@ struct End<S: Store> {
     /// does the link's end where it comes first, left or dropped
     /// ([`Drop`]), whether or not its node had the time to answer.
     unsaid: store::Revived,
+    /// Whether a record is kept of the other machine. None is of
+    /// the one this node is told keeps copies and dials it, let in
+    /// by a key whose line says so, though all else crosses this
+    /// link as any machine's ([`copies::dials_in_as`]). Read where
+    /// what it says of its machine would be put, and nowhere else.
+    record: copies::Record,
     /// Whether this end carries quests with the other now.
     homed: Homed,
     /// What this end goes by in telling its own sessions' words whole
@@ -12459,7 +12480,13 @@ impl<S: Store> End<S> {
             Some(stubs::More::Links(all)) => said.links = all,
             Some(stubs::More::Else) | None => {}
         }
-        let put = self.store.put_machine(&said);
+        // A machine this node is told keeps copies and dials it
+        // has what it says heard as any machine's and put nowhere
+        // ([`copies::dials_in_as`]).
+        let put = match self.record {
+            copies::Record::LeftOut => Ok(()),
+            copies::Record::Kept => self.store.put_machine(&said),
+        };
         self.linked.kept = put.is_ok().then(|| stubs::Written::of(&said));
         self.kept(&said.name, put);
         relinked
@@ -16787,6 +16814,7 @@ fn begins(command: &[String]) -> String {
 mod tests {
     // The tests past this file's, by area, a file each.
     mod copies_alone;
+    mod copies_in;
     mod copies_named;
     mod here_mark;
     mod node_away;

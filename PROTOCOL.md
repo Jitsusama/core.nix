@@ -3767,6 +3767,47 @@ Three seams shape a link:
   kept as a JSON line in `refused-keys.jsonl` in mycelium's folder:
   what was asked to its first 512 characters, beside its whole
   length as `asked_chars`, and why to its first 2048.
+  A node that such a machine dials may be told its name, alone, in
+  `--copies-link-in NAME`, given once: the name that machine says
+  in its hello, held to the letters and the length that
+  `--ssh-keeps-copies` holds its own to, or the start line is
+  refused. Then a far end that says NAME, letter for letter, is
+  let in only by a link that came in by a key whose line, a
+  hand's and not a way's, says NAME keeps copies; over any other
+  way, and in other letters, it is refused as a node that dials
+  that machine refuses it, and the refusal is kept as there. A
+  far end let in by such a line that says another name is refused
+  too, so a line that gives the word to another name makes no
+  plain link of it. On that one link no record of NAME is kept:
+  what it says of its machine is heard and put nowhere, so
+  placement and carries, which go by the records a store holds,
+  find no machine of that name, and no word that lists machines
+  lists it. All else crosses that link as any machine's. A record
+  an earlier link left of NAME is taken away as the node starts
+  and as the link is let in, said once each: `the record an
+  earlier link left of NAME is taken away`. As the link is let in
+  the log says `NAME is linked as the machine this node is told
+  keeps copies of the quests shared with this machine, let in by
+  a key whose line says so: no record of it is kept`. Both words
+  are needed, the node's start line and the key's line. The
+  link's word alone is the word of whoever starts that end and
+  leaves nothing out: a node given no such name links that
+  machine as any other, its record kept as ready, as a build
+  before this one does, and as a node started again without the
+  word does from then on. So the start line and the file of keys
+  are to be the node's account's or root's alone to write:
+  whoever writes either says which machine that is. A node given
+  `--ssh-keeps-copies` too goes by that word, says once that the
+  other is not taken, and starts; one given its own name takes no
+  such word and says so. The node says the name to a link that
+  comes in as `copies_in`, beside `copies`
+  ([The Socket](#the-socket)); beside a node of a build before
+  this one, which says none, such a link goes by none. A link
+  that came in before its node was started with the word is told
+  nothing of it, and keeps what that machine says as ready until
+  it ends: where a node first takes the word, that machine's link
+  to it is ended once. Nothing the machine that dials reads rests
+  on `copies_in`.
   One of a node's own `--ssh` destinations may be named as the machine
   that keeps copies of the quests this node shares, with the name that
   machine says in its hello and the one file the key it answers SSH
@@ -9975,7 +10016,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Takes": {"starts", "ordered", "proven"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
 | `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "model"}}` | `{"Started": {"machine", "held", "folder", "attach"}}`, as for `"Start"`, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
-| `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies"}}`, the folders the node was started with, and the name it is told the machine that keeps copies says |
+| `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process and for a machine a link it keeps in that process reaches, at once as yet |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
@@ -14477,7 +14518,11 @@ the name it is told the machine that keeps copies of the quests it
 shares says in its hello (A Link), by which a link that comes in
 refuses a far end of any other way that says it; left out by a
 node told of no such machine, and by one from a build before it
-said so, which an asker reads alike. A folder the node was told
+said so, which an asker reads alike; and `copies_in`, the name
+it is told that machine says where the machine dials this node
+(A Link), by which a link that comes in lets that name in by a key
+whose line says so and keeps no record of it, left out as `copies`
+is. A folder the node was told
 from where it stands is said from
 the root, as the node reads it, with no link followed, since its
 asker stands elsewhere; one that can't be, or whose name isn't UTF-8,
