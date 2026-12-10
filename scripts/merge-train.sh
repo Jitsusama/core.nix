@@ -87,6 +87,19 @@
 # the twelve landings between 08:49 and 09:14 UTC that day were made
 # so, each telling its writer to build at main what could no longer
 # keep it from main.
+# While cargo type-checks, land reads the remote's main every five
+# seconds, by one reader that lives no longer than the landing and
+# leaves nothing standing, and where main is another commit than the
+# tip holds it stops cargo at once, with all cargo started, and lays
+# the heads once more. Until the change after 10 December 2026's
+# sixth the check ran to its end and its push was lost, a minute to
+# three a round: with a merge every three or four minutes one landing
+# lost four rounds in ten minutes and ended with nothing landed. A
+# read that fails, or never answers, stops nothing: cargo runs to its
+# end and the push says whether main moved. The tip is laid afresh
+# each time, and a file that is byte for byte what the tree laid last
+# held keeps the date it had there, so cargo checks again what main
+# gained and what it had not ended when stopped, and no more.
 # Where a head no longer merges, or
 # the pass is too old, land names the tip made again to build the
 # checks at and land. Until 7 December 2026 every tip main moved under
@@ -102,6 +115,17 @@
 # one raising a list that only shrinks, land says no build would change
 # that, and names no tip to build at. A push that fails with main
 # unreadable after it leaves the landing unknown, and land says so.
+#
+# Heads are laid again so for as long as a pass carries, thirty
+# minutes from the landing's start, which MERGE_TRAIN_LASTS, a number
+# of seconds below that, shortens and never lengthens. Only a push
+# main refused is counted against a landing, each having cost a whole
+# check: the fourth ends it with nothing landed, told to land again.
+# Until the change after 10 December 2026's sixth every round was
+# counted, though it never reached a push. This does not land a
+# checkout whose type-check outlasts every gap between two merges: no
+# push of its is reached, and after thirty minutes land says nothing
+# landed. Its writer says so to who keeps the merge rules, raw.
 # Main is
 # fetched as refs/heads/main, the branch by its whole name: by its short
 # name a tag the remote names main is taken for it, and the branch is
@@ -384,9 +408,9 @@ last_train=""
 # Set while a landing lays a passed tip's heads again, where a train
 # found already pushed has no checks of its own to count.
 laying_again=""
-# How many times more a landing laid a passed tip's heads because main
-# moved again while the tip made again was judged or pushed.
-laid_more=0
+# How many pushes a landing lost to a main that moved under the tip
+# pushed, each after whatever check that tip owed had run to its end.
+lost_pushes=0
 # How many tips a landing made of the passed tip, which is one fewer
 # than it was laid where the tip named held main when it was read.
 made_again=0
@@ -542,22 +566,42 @@ riders_of() {
 }
 
 # Main moved again under `tip`, the passed tip `passed_at` made again,
-# while it was judged or pushed: its heads are laid onto main once
-# more, three times at most in one landing, so a main that never rests
-# ends it, told to land again rather than to build what passed.
+# while it was judged, type-checked or pushed: its heads are laid onto
+# main once more. A round that ended in a push main refused, which
+# `$3` says, cost the landing a whole check and is counted: three at
+# most in one landing, so a main that never rests ends it, told to
+# land again rather than to build what passed. A round that ended
+# before its push, the gate having found main moved, or the landing
+# itself as it waited its turn or as cargo checked, cost no whole
+# check and is not counted: until the change after 10 December 2026's
+# sixth each was, and a landing main moved under four times in ten
+# minutes ended there, its writer sent back to land again. Counted or
+# not, no heads are laid again once the landing has lasted as long as
+# a pass carries, `lasts_at_most` seconds: the gate would refuse the
+# pass by then, and nothing here goes round with no end.
 lay_once_more() {
-  local passed_at=$1 tip=$2
-  if ((laid_more >= 3)); then
-    # The tips made, not the times laid: until the change after
-    # 7 December 2026 a tip that held main when read was counted among
-    # those made of it.
+  local passed_at=$1 tip=$2 pushed=${3:-}
+  if ((SECONDS >= lasts_at_most)); then
     echo "merge-train: main has moved under ${passed_at:0:12} and under each" \
-      "of the ${made_again} tips made of it here, ${tip:0:12} the last, so" \
-      "nothing landed. Its pass still carries while it is fresh: land" \
-      "${passed_at} again." >&2
+      "of the ${made_again} tips made of it here, ${tip:0:12} the last, for" \
+      "${SECONDS} seconds, as long as a pass carries or as it was told to go" \
+      "on, so nothing landed: land ${passed_at} again, and where the gate" \
+      "says its pass is too old, make the train again." >&2
     exit 1
   fi
-  laid_more=$((laid_more + 1))
+  if [[ -n ${pushed} ]]; then
+    if ((lost_pushes >= 3)); then
+      # The tips made, not the times laid: until the change after
+      # 7 December 2026 a tip that held main when read was counted among
+      # those made of it.
+      echo "merge-train: main has moved under ${passed_at:0:12} and under each" \
+        "of the ${made_again} tips made of it here, ${tip:0:12} the last, so" \
+        "nothing landed. Its pass still carries while it is fresh: land" \
+        "${passed_at} again." >&2
+      exit 1
+    fi
+    lost_pushes=$((lost_pushes + 1))
+  fi
   # A tip that passed as it is says so of itself in the landing's own
   # words, as any tip main moved under does.
   if [[ ${passed_at} != "${tip}" ]]; then
@@ -635,6 +679,25 @@ waits_at_most=1800
 if [[ ${MERGE_TRAIN_WAITS:-} =~ ^[0-9]+$ ]] && ((MERGE_TRAIN_WAITS < waits_at_most)); then
   waits_at_most=${MERGE_TRAIN_WAITS}
 fi
+# How long a landing goes on laying its heads again, in seconds: as
+# long as a pass carries. `MERGE_TRAIN_LASTS`, a number of seconds
+# below that, shortens it and never lengthens it.
+lasts_at_most=1800
+if [[ ${MERGE_TRAIN_LASTS:-} =~ ^[0-9]+$ ]] && ((MERGE_TRAIN_LASTS < lasts_at_most)); then
+  lasts_at_most=${MERGE_TRAIN_LASTS}
+fi
+# How often a landing reads main while cargo type-checks its tip, in
+# seconds. It is the one look by time here: `looks` below, begun as
+# cargo is asked and ended as cargo ends or is stopped, and by itself
+# within one look of the landing's own end, however that ended, and
+# at the latest once it has looked for as long as a landing lasts.
+# Nothing of it stands once the landing is gone.
+looks_every=5
+# The process group cargo runs in while it type-checks, and the one
+# `looks` runs in: each a group of its own, so that stopping it ends
+# all it started. Empty where none runs.
+checking=""
+looking=""
 begins() {
   local line="" words=()
   began=""
@@ -743,8 +806,87 @@ holds_check() {
   done
   trap lets_go EXIT
 }
+# Ends the process group `$1`, all of it: asked to end, and where any
+# of it still lives five seconds on, killed. A group already gone is
+# left as it is.
+stops() {
+  local group=$1 tries=0
+  kill -TERM -- "-${group}" 2> /dev/null || return 0
+  while kill -0 -- "-${group}" 2> /dev/null && ((tries < 100)); do
+    tries=$((tries + 1))
+    ((tries != 50)) || kill -KILL -- "-${group}" 2> /dev/null || :
+    sleep 0.1 2> /dev/null || sleep 1
+  done
+  wait "${group}" 2> /dev/null || :
+}
+# Reads main each `looks_every` seconds while cargo type-checks a tip
+# that holds main at `$1`, and says in merge-train-check/moved where
+# the remote's main is another commit. A read that fails, or answers
+# with no commit, says nothing: main is not taken for moved on it,
+# cargo runs on, and the push says whether main moved. It alone asks
+# the remote while cargo checks, and the landing reads only what it
+# says there, so a read that never answers holds no landing. It stops
+# looking once the landing is gone or has lasted as long as one may;
+# the landing ends it sooner, as cargo ends.
+looks() {
+  local held=$1 line="" looked=0
+  while kill -0 "$$" 2> /dev/null && ((looked * looks_every < lasts_at_most)); do
+    sleep "${looks_every}"
+    looked=$((looked + 1))
+    line=$(git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=30 \
+      ls-remote origin refs/heads/main 2> /dev/null) || continue
+    line=${line%%[[:space:]]*}
+    [[ ${line} =~ ^[0-9a-f]{40,64}$ ]] || continue
+    [[ ${line} == "${held}" ]] || : > "${checks_laid}/moved"
+  done
+}
+# Ends a landing whose tip `$2`, the passed tip `$1` made again,
+# couldn't be laid in `$3`.
+unlaid() {
+  echo "merge-train: ${2:0:12}, which is ${1:0:12} made again," \
+    "couldn't be laid in $3 to be type-checked, so nothing landed:" \
+    "git or tar says why above. Build the checks at ${2:0:12}, pushed" \
+    "as train/${2:0:12}, then land that." >&2
+  exit 1
+}
+# Lays `tip`, the passed tip `passed_at` made again, afresh in `tree`,
+# so no file of a tip laid before it is checked with it, each file
+# dated as it is laid, since git keeps no dates and cargo builds by
+# them; then a file that is byte for byte what the tree laid last
+# held in its place is given the date it had there, and that tree is
+# taken away. Until the change after 10 December 2026's sixth every
+# file was dated as laid, so cargo checked each tip made again from
+# its first line of our own code, whatever main had gained. The bytes
+# are compared, never a record of what was laid: a file changed by
+# hand there since is dated as laid. It ends the landing where the
+# tip can't be laid.
+lays() {
+  local passed_at=$1 tip=$2 tree=$3 new="$3.new" list="$3.files" file="" was=""
+  rm -rf "${new}" || unlaid "${passed_at}" "${tip}" "${tree}"
+  mkdir -p "${new}" || unlaid "${passed_at}" "${tip}" "${tree}"
+  git archive "${tip}" | tar -xm -C "${new}" ||
+    unlaid "${passed_at}" "${tip}" "${tree}"
+  if [[ -d ${tree} ]]; then
+    find "${new}" -type f -print0 > "${list}" ||
+      unlaid "${passed_at}" "${tip}" "${tree}"
+    while IFS= read -r -d '' file; do
+      was="${tree}/${file#"${new}/"}"
+      [[ -f ${was} && ! -L ${was} ]] || continue
+      cmp -s "${was}" "${file}" || continue
+      touch -r "${was}" "${file}" || unlaid "${passed_at}" "${tip}" "${tree}"
+    done < "${list}"
+    rm -f "${list}"
+  fi
+  rm -rf "${tree}" || unlaid "${passed_at}" "${tip}" "${tree}"
+  mv "${new}" "${tree}" || unlaid "${passed_at}" "${tip}" "${tree}"
+}
 lets_go() {
   local by=""
+  [[ -z ${checking} ]] || stops "${checking}"
+  [[ -z ${looking} ]] || stops "${looking}"
+  checking=""
+  looking=""
+  rm -f "${checks_laid}/moved" 2> /dev/null || :
   by=$(readlink "${checks_laid}/held" 2> /dev/null) || by=""
   [[ ${by} != "${holds_as}" ]] || rm -f "${checks_laid}/held"
   trap - EXIT
@@ -780,6 +922,7 @@ lets_go() {
 main_moved=""
 type_checks() {
   local passed_at=$1 tip=$2 tree="${checks_laid}/tree" said="" ended=0 first place
+  local heard="${checks_laid}/said" held=""
   main_moved=""
   holds_check
   if [[ -n ${waited_turn} ]] && git fetch -q --no-tags origin "${main_fetched}" &&
@@ -791,19 +934,31 @@ type_checks() {
   echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again, is" \
     "type-checked before it lands, and cargo says nothing until it ends:" \
     "up to five minutes where no build is kept here yet, fewer where one is." >&2
-  rm -rf "${tree}"
-  mkdir -p "${tree}" "${checks_laid}/target"
-  if ! git archive "${tip}" | tar -xm -C "${tree}"; then
-    echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again," \
-      "couldn't be laid in ${tree} to be type-checked, so nothing landed:" \
-      "git or tar says why above. Build the checks at ${tip:0:12}, pushed" \
-      "as train/${tip:0:12}, then land that." >&2
-    exit 1
-  fi
-  said=$(cd "${tree}" && CARGO_TARGET_DIR="${checks_laid}/target" CARGO_TERM_COLOR=never \
-    nix develop "path:${tree}" -c cargo check --color never --locked --all-targets \
-    2>&1 < /dev/null) ||
-    ended=$?
+  mkdir -p "${checks_laid}/target"
+  lays "${passed_at}" "${tip}" "${tree}"
+  held=$(git rev-parse "${main_ref}")
+  rm -f "${checks_laid}/moved"
+  set -m
+  (cd "${tree}" && CARGO_TARGET_DIR="${checks_laid}/target" CARGO_TERM_COLOR=never \
+    exec nix develop "path:${tree}" -c cargo check --color never --locked --all-targets \
+    > "${heard}" 2>&1 < /dev/null) &
+  checking=$!
+  looks "${held}" &
+  looking=$!
+  set +m
+  while kill -0 "${checking}" 2> /dev/null; do
+    if [[ -e ${checks_laid}/moved ]]; then
+      lets_go
+      echo "merge-train: main moved under ${tip:0:12} as it was type-checked," \
+        "so cargo was stopped, with all it had started." >&2
+      main_moved=1
+      return 0
+    fi
+    sleep 0.2 2> /dev/null || sleep 1
+  done
+  wait "${checking}" 2> /dev/null || ended=$?
+  checking=""
+  said=$(< "${heard}") || said=""
   lets_go
   ((ended)) || return 0
   if grep -q '^error: could not compile' <<< "${said}"; then
@@ -1012,7 +1167,7 @@ land_train() {
     now=$(git rev-parse "${main_ref}")
     if [[ ${now} != "${tip}" ]]; then
       if ! git merge-base --is-ancestor "${now}" "${tip}"; then
-        lay_once_more "${passed_at:-${tip}}" "${tip}"
+        lay_once_more "${passed_at:-${tip}}" "${tip}" pushed
         return
       fi
       echo "merge-train: ${tip:0:12} couldn't be pushed as main, though main" \

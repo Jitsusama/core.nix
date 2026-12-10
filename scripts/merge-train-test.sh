@@ -30,7 +30,13 @@ source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 # had said by then in ${work}/heard-as-asked where its words go to
 # ${work}/heard; where ${work}/retake stands it gives the folder to
 # the holder that file names, as a landing does that took this one
-# for gone; then it passes, or where
+# for gone; where ${work}/old-mark stands it lists in
+# ${work}/kept-dates each file laid for it that is dated no later
+# than that mark; where ${work}/lingers stands it takes that file
+# away, starts a process of its own, names itself and that process
+# in ${work}/lingering, and goes on only once ${work}/lingers-ends
+# stands or a minute has gone, saying in ${work}/lingered-out that
+# it ended by itself; then it passes, or where
 # ${work}/checks stands ends as that file's first line says, saying
 # the rest.
 mkdir "${work}/checker"
@@ -49,6 +55,21 @@ echo "\$* in \${PWD} kept \${CARGO_TARGET_DIR:-nowhere} given \${given}" \\
 readlink "\${PWD%/tree}/held" > "${work}/held-by" 2> /dev/null || : > "${work}/held-by"
 [[ ! -e "${work}/heard" ]] || cp "${work}/heard" "${work}/heard-as-asked"
 [[ ! -e "${work}/retake" ]] || ln -sfn "\$(< "${work}/retake")" "\${PWD%/tree}/held"
+if [[ -e "${work}/old-mark" ]]; then
+  find . -type f ! -newer "${work}/old-mark" | sort | tr '\n' ' ' > "${work}/kept-dates"
+fi
+if [[ -e "${work}/lingers" ]]; then
+  rm -f "${work}/lingers"
+  sleep 300 &
+  echo "\$\$ \$!" > "${work}/lingering"
+  tries=0
+  until [[ -e "${work}/lingers-ends" ]] || ((tries >= 600)); do
+    sleep 0.1
+    tries=\$((tries + 1))
+  done
+  kill "\$!" 2> /dev/null || :
+  : > "${work}/lingered-out"
+fi
 [[ -e "${work}/checks" ]] || exit 0
 read -r ends < "${work}/checks"
 sed 1d "${work}/checks" >&2
@@ -1039,7 +1060,8 @@ west=${landed}
 # main on by a commit of its own before it judges, the first time it is
 # asked, or each time where MOVES_ALWAYS is set; and once after it has
 # judged, whatever it said, where MOVES_AFTER names a file not yet
-# there. It moves main from the clone of another's MOVES_FROM names, as
+# there, or each time after it has judged where MOVES_AFTER_ALWAYS is
+# set. It moves main from the clone of another's MOVES_FROM names, as
 # a peer's landing does, so the checkout the train runs in learns of it
 # only by fetching: moved from that checkout, its own push would tell
 # it, and a train that never fetched again would pass. Where GATE_ENDS
@@ -1070,7 +1092,9 @@ if [[ -n ${MOVES_ALWAYS:-} || ! -e ${MOVES_ONCE} ]]; then
 fi
 code=0
 bash "${RACE_GATE}" "$@" || code=$?
-if [[ -n ${MOVES_AFTER:-} && ! -e ${MOVES_AFTER} ]]; then
+if [[ -n ${MOVES_AFTER_ALWAYS:-} ]]; then
+  move
+elif [[ -n ${MOVES_AFTER:-} && ! -e ${MOVES_AFTER} ]]; then
   : > "${MOVES_AFTER}"
   move
 fi
@@ -1361,14 +1385,18 @@ if ! git merge-base --is-ancestor "${landed}" "${named:-none}" 2> /dev/null; the
     "${said}" >&2
   failed=1
 fi
-# A main that moves every time ends the laying after three more, told
-# to land the passed tip again, never to build what already passed.
+# A main that moves every time a tip made again is pushed ends the
+# laying after three more, told to land the passed tip again, never
+# to build what already passed. Main moves here once the gate has
+# said yes, so each push is lost: until the change after 10 December
+# 2026's sixth the three were reached as well by a main that moved
+# before the gate judged, which costs a landing no check.
 ever=$(adds "${landed}" ever)
 rode goes "riding ${ever:0:12}" "a train is made on the main that never rests" make "${ever}"
 restless=$(made)
 pass "${restless}"
 moves "${landed}" > /dev/null
-MOVES_ALWAYS=1 rode refuses "land ${restless} again" \
+MOVES_AFTER_ALWAYS=1 MERGE_TRAIN_LASTS=120 rode refuses "land ${restless} again" \
   "a train main keeps moving under stops being laid again, and is told to land again" \
   land "${restless}"
 if [[ ${said} == *"build the checks there"* ]]; then
@@ -1396,7 +1424,7 @@ rode goes "riding ${resting:0:12}" "a train is made on the main that moves at ea
   make "${resting}"
 unresting=$(made)
 pass "${unresting}"
-MOVES_ALWAYS=1 rode refuses "land ${unresting} again" \
+MOVES_AFTER_ALWAYS=1 MERGE_TRAIN_LASTS=120 rode refuses "land ${unresting} again" \
   "a tip that held main, under a main that never rests, is told to land again" \
   land "${unresting}"
 if [[ ${said} == *"build the checks there"* ]]; then
@@ -1414,6 +1442,40 @@ fi
 # until the change after 7 December 2026 it was told of four made.
 if [[ ${said} != *"under each of the 3 tips made of it here"* ]]; then
   echo "FAIL and it counts the three tips made of it, not itself: ${said}" >&2
+  failed=1
+fi
+git fetch -q origin main
+west=$(git rev-parse refs/remotes/origin/main)
+# A round that ends before its push costs a landing no check, and is
+# counted against it no more: a main that moves before the gate judges
+# each tip made again is laid onto for as long as a pass carries, or
+# as MERGE_TRAIN_LASTS says in seconds where that is less, and only
+# then is the landing told to land again. Until the change after 10
+# December 2026's sixth three such rounds ended it, and a main that
+# took four merges in ten minutes sent a writer back to land again.
+hasty=$(adds "${west}" hasty)
+rode goes "riding ${hasty:0:12}" "a train is made on the main that moves before each judging" \
+  make "${hasty}"
+hurried=$(made)
+pass "${hurried}"
+moves "${west}" > /dev/null
+MOVES_ALWAYS=1 MERGE_TRAIN_LASTS=6 rode refuses "land ${hurried} again" \
+  "a train main moves under before each judging is laid again for as long as it was told" \
+  land "${hurried}"
+if [[ ${said} != *"as long as a pass carries or as it was told to go on"* ]]; then
+  echo "FAIL and it says it went on as long as a pass carries or as it was" \
+    "told: ${said}" >&2
+  failed=1
+fi
+if [[ ${said} == *"build the checks there"* ]]; then
+  echo "FAIL a train main only moved under isn't told to build its checks" \
+    "again: ${said}" >&2
+  failed=1
+fi
+laid_again=$(grep -c "main moved again under" <<< "${said}") || laid_again=0
+if ((laid_again < 4)); then
+  echo "FAIL no round that ended before its push is counted against it: it" \
+    "was laid again ${laid_again} times in six seconds and no more: ${said}" >&2
   failed=1
 fi
 git fetch -q origin main
@@ -2668,6 +2730,290 @@ if [[ -e ${work}/ps-asked ]]; then
   echo "FAIL no landing that waits, takes over or can't asks a ps: ps was asked" >&2
   failed=1
 fi
+
+# A tip made again is laid afresh, and a file that is byte for byte
+# what the tree laid last held in its place keeps the date it had
+# there, so cargo checks again only what the merges under the tip
+# changed and what leans on that: until the change after 10 December
+# 2026's sixth every file was dated as it was laid, and a landing
+# main moved under with no file of cargo's changed had every target
+# checked again. A file that changed, or that the tree laid last
+# lacked, is dated as it is laid.
+# A head off `$1` adding a file named `$2` in the folder `more`, said
+# as its commit, and `moved_under` with such a head: the root of this
+# tree holds near the forty entries the counts let a folder hold.
+adds_more() {
+  git checkout -q -b "$2" "$1"
+  mkdir -p more
+  echo "$2" > "more/$2"
+  git add "more/$2"
+  git commit -q -m "$2"
+  git rev-parse HEAD
+}
+moved_under_more() {
+  local at head why=$2
+  at=$(git ls-remote origin refs/heads/main | cut -f 1)
+  head=$(adds_more "${at}" "$1")
+  rode goes "riding ${head:0:12}" "a train is made that ${why}" make "${head}"
+  under=$(made)
+  pass "${under}"
+  moves "${at}" > /dev/null
+}
+moved_under_more date-kept "is laid where the next landing will find it"
+rode goes "which type-checked its every target" \
+  "a landing made again lays its tip where the next will find it" land "${under}"
+find "${laid}/tree" -type f -exec touch -t 202001010000 {} +
+touch -t 202001020000 "${work}/old-mark"
+at=$(git ls-remote origin refs/heads/main | cut -f 1)
+next=$(adds_more "${at}" date-next)
+rode goes "riding ${next:0:12}" "a train is made of a file the tree laid last lacks" \
+  make "${next}"
+under=$(made)
+pass "${under}"
+git checkout -q -B mover "${at}"
+echo changed >> more/date-kept
+git add more/date-kept
+commit "changed date-kept past ${at:0:12}" > /dev/null
+git push -q origin HEAD:main
+rode goes "which type-checked its every target" \
+  "a landing made again is laid over the tree the last one laid" land "${under}"
+kept=""
+[[ ! -e ${work}/kept-dates ]] || kept=" $(< "${work}/kept-dates")"
+rm -f "${work}/old-mark" "${work}/kept-dates"
+if [[ ${kept} != *" ./scripts/merge-gate.sh "* ]]; then
+  echo "FAIL a file a tip made again holds byte for byte as the tree laid" \
+    "last did keeps the date it had there, scripts/merge-gate.sh among" \
+    "them: those dated as they were:${kept}" >&2
+  failed=1
+fi
+for other in ./more/date-kept ./more/date-next ./said; do
+  if [[ ${kept} == *" ${other} "* ]]; then
+    echo "FAIL a file that changed, or that the tree laid last lacked, is" \
+      "dated as it is laid, ${other} among them: those dated as they" \
+      "were:${kept}" >&2
+    failed=1
+  fi
+done
+was_asked=$(sed -n '$p' "${work}/checked")
+if [[ ${was_asked} != "${asks}"* ]]; then
+  echo "FAIL and no file there is dated later than cargo was asked: ${was_asked}" >&2
+  failed=1
+fi
+
+# A landing reads main as cargo type-checks its tip, and where main
+# has moved under the tip it stops cargo, with all cargo started, and
+# lays its heads once more: until the change after 10 December 2026's
+# sixth the check ran to its end on a tip that could no longer land,
+# the push was refused, and only then was the tip made again, a whole
+# check late. `lingers_next` has the stand-in cargo wait when it is
+# next asked, and `until_lingering` waits until it does, or until the
+# landing has ended, or a minute has gone.
+lingers_next() {
+  rm -f "${work}/lingering" "${work}/lingers-ends" "${work}/lingered-out"
+  rm -f "${work}/look-asked" "${work}/looking"
+  : > "${work}/lingers"
+}
+until_lingering() {
+  local tries=0
+  until [[ -s ${work}/lingering || -e ${work}/landed ]] || ((tries >= 600)); do
+    sleep 0.1
+    tries=$((tries + 1))
+  done
+}
+moved_under_more check-stopped "main will move under as it is type-checked"
+lingers_next
+heard_anew
+before=$(checked)
+(
+  until_lingering
+  peer_moves > "${work}/peer-moved"
+) &
+lands_heard "${under}"
+asked=$(checked)
+if ((landing != 0)) || [[ ${said} != *"as it was type-checked, so cargo was stopped"* ||
+  ${said} != *"which type-checked its every target"* ]]; then
+  echo "FAIL a landing main moves under as its tip is type-checked stops" \
+    "cargo, lays its heads once more and lands: it ended ${landing}," \
+    "saying: ${said}" >&2
+  failed=1
+fi
+if [[ -e ${work}/lingered-out ]]; then
+  echo "FAIL cargo is stopped once main has moved, not waited for: it ended" \
+    "by itself" >&2
+  failed=1
+fi
+if ((asked != before + 2)); then
+  echo "FAIL and cargo is asked again, once, of the tip made on the main" \
+    "that moved: it was asked $((asked - before)) times" >&2
+  failed=1
+fi
+started=""
+[[ ! -s ${work}/lingering ]] || started=$(< "${work}/lingering")
+for one in ${started}; do
+  if kill -0 "${one}" 2> /dev/null; then
+    echo "FAIL stopping cargo ends all it had started: process ${one} of" \
+      "${started} lives" >&2
+    kill "${one}" 2> /dev/null || :
+    failed=1
+  fi
+done
+if [[ -z ${started} ]]; then
+  echo "FAIL the stand-in cargo was asked and waited: it named no process" >&2
+  failed=1
+fi
+git fetch -q origin main
+landed=$(git rev-parse refs/remotes/origin/main)
+under_it=$(git rev-parse "${landed}^1")
+if [[ ${under_it} != "$(< "${work}/peer-moved")" ]]; then
+  echo "FAIL and it lands on the main that moved under its check: ${said}" >&2
+  failed=1
+fi
+unheld "a landing whose check was stopped"
+
+# Where main rests as cargo checks, the landing reads it, finds it
+# where the tip holds it, lets cargo end by itself and pushes. The
+# git here says in ${work}/look-asked that main was read by
+# `ls-remote`, and reads it.
+mkdir "${work}/look-seen"
+printf '#!%s\n' "${BASH}" > "${work}/look-seen/git"
+cat >> "${work}/look-seen/git" << LOOK
+asked=""
+for word in "\$@"; do
+  [[ \${word} != ls-remote ]] || asked=1
+done
+if [[ -n \${asked} && \${!#} == refs/heads/main ]]; then
+  : > "${work}/look-asked"
+fi
+exec "${real_git}" "\$@"
+LOOK
+chmod +x "${work}/look-seen/git"
+moved_under_more check-ended "main rests as it is type-checked"
+lingers_next
+heard_anew
+before=$(checked)
+(
+  until_lingering
+  sleep 7
+  : > "${work}/lingers-ends"
+) &
+PATH="${work}/look-seen:${PATH}" lands_heard "${under}"
+asked=$(checked)
+if [[ ! -e ${work}/look-asked ]]; then
+  echo "FAIL a landing reads main as cargo type-checks its tip, where" \
+    "main rests too: main was not asked after" >&2
+  failed=1
+fi
+if ((landing != 0 || asked != before + 1)) || [[ ! -e ${work}/lingered-out ||
+  ${said} == *"cargo was stopped"* || ${said} == *"main moved again under"* ||
+  ${said} != *"which type-checked its every target"* ]]; then
+  echo "FAIL a check main rests under ends by itself and its tip is" \
+    "pushed: it ended ${landing}, cargo asked $((asked - before)) times," \
+    "saying: ${said}" >&2
+  failed=1
+fi
+unheld "a landing whose check ended with main at rest"
+
+# A read of main that fails says nothing of main: the check runs on
+# to its end and the push decides, as before this landing read main
+# at all. The git here can't read main by `ls-remote`, as with a
+# remote out of reach, and says in ${work}/look-asked that it was
+# asked to.
+mkdir "${work}/no-look"
+printf '#!%s\n' "${BASH}" > "${work}/no-look/git"
+cat >> "${work}/no-look/git" << LOOK
+asked=""
+for word in "\$@"; do
+  [[ \${word} != ls-remote ]] || asked=1
+done
+if [[ -n \${asked} && \${!#} == refs/heads/main ]]; then
+  : > "${work}/look-asked"
+  echo "fatal: unable to access the remote" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+LOOK
+chmod +x "${work}/no-look/git"
+moved_under_more look-failed "main will move under as it is type-checked, unseen"
+lingers_next
+heard_anew
+before=$(checked)
+(
+  until_lingering
+  peer_moves > /dev/null
+  sleep 7
+  : > "${work}/lingers-ends"
+) &
+PATH="${work}/no-look:${PATH}" lands_heard "${under}"
+asked=$(checked)
+if [[ ! -e ${work}/look-asked ]]; then
+  echo "FAIL a landing reads main as cargo type-checks its tip: main was" \
+    "not asked after" >&2
+  failed=1
+fi
+if ((landing != 0)) || [[ ${said} == *"cargo was stopped"* || ! -e ${work}/lingered-out ||
+  ${said} != *"main moved again under"* ]]; then
+  echo "FAIL a read of main that fails stops no check: cargo ends by" \
+    "itself, the push is refused and the heads are laid once more: it" \
+    "ended ${landing}, saying: ${said}" >&2
+  failed=1
+fi
+if ((asked != before + 2)); then
+  echo "FAIL and cargo is asked of each tip, twice in all: it was asked" \
+    "$((asked - before)) times" >&2
+  failed=1
+fi
+unheld "a landing that couldn't read main as it checked"
+
+# Nor does a read of main that never answers hold the landing: cargo
+# having ended, the read is ended with it and the tip is pushed. The
+# git here names its process in ${work}/looking and then waits five
+# minutes where it is asked to read main by `ls-remote`.
+mkdir "${work}/look-hung"
+printf '#!%s\n' "${BASH}" > "${work}/look-hung/git"
+cat >> "${work}/look-hung/git" << LOOK
+asked=""
+for word in "\$@"; do
+  [[ \${word} != ls-remote ]] || asked=1
+done
+if [[ -n \${asked} && \${!#} == refs/heads/main ]]; then
+  echo "\$\$" > "${work}/looking"
+  exec sleep 300
+fi
+exec "${real_git}" "\$@"
+LOOK
+chmod +x "${work}/look-hung/git"
+moved_under_more look-hung "main rests as it is type-checked, its read unanswered"
+lingers_next
+heard_anew
+before=$(checked)
+began=${SECONDS}
+(
+  until_lingering
+  sleep 7
+  : > "${work}/lingers-ends"
+) &
+PATH="${work}/look-hung:${PATH}" lands_heard "${under}"
+asked=$(checked)
+reader=""
+[[ ! -s ${work}/looking ]] || reader=$(< "${work}/looking")
+if [[ -z ${reader} ]]; then
+  echo "FAIL a landing reads main as cargo type-checks its tip: main was" \
+    "not asked after" >&2
+  failed=1
+elif kill -0 "${reader}" 2> /dev/null; then
+  echo "FAIL a read of main still unanswered as cargo ends is ended with" \
+    "it: process ${reader} lives" >&2
+  kill "${reader}" 2> /dev/null || :
+  failed=1
+fi
+if ((landing != 0 || asked != before + 1 || SECONDS - began >= 60)) ||
+  [[ ${said} == *"cargo was stopped"* || ${said} != *"which type-checked its every target"* ]]; then
+  echo "FAIL a read of main that never answers holds no landing: it" \
+    "ended ${landing} after $((SECONDS - began)) seconds, cargo asked" \
+    "$((asked - before)) times, saying: ${said}" >&2
+  failed=1
+fi
+unheld "a landing whose read of main never answered"
 
 # Last, since every train after it would be dated ahead too: a main
 # whose clock is ahead dates the merge made onto it as itself,
