@@ -269,7 +269,8 @@ areas sharing one would hide one from a reader:
   shares none of itself and a name that is no quest's id, in words
   that hold none of what the seat said; where what its maker said
   can't be read the look carries nothing, and the log is told once
-  each time the fault comes.
+  each time the fault comes. Its look passes over a room beside that
+  doesn't declare that its launcher makes an arrival a session.
 - `runs_beside.rs`: a run a room beside asks of a machine that keeps
   which one made it. It is taken on the word of its link's end alone,
   where no person works too, strictly fenced, begun in the scratch of
@@ -630,7 +631,8 @@ areas sharing one would hide one from a reader:
   declare `arrives_fenced`, asks that room's end of their link once
   whether it would let the arrival, and on a no, a silence, no link
   or a link too old refuses the carry with the seat still running,
-  told nothing and nothing kept.
+  told nothing and nothing kept. A carry to ease the room that its
+  own disk refuses asks that room nothing.
 - `doubled.rs`: a quest more than one living session works on at
   once. Each of their cells and forages names the others' ids, one
   ended or parked is none of them, and the purpose is served on one
