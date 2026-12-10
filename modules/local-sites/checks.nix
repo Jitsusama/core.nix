@@ -24,13 +24,16 @@ let
   # (live-checks.nix) hand their servers, and what forage's feed passes is
   # what forage-feed-passes-what-its-page-reads holds to the page, on every
   # system. Each call of bareNixos evaluates a whole system, so every check
-  # here and there shares this one.
+  # here and there shares this one. It says where a disk-account daemon's
+  # socket is, as docs/daemons.md places a daemon's, so the disk's page is
+  # mounted here and heads-are-the-kits sees it.
   inRealm = account (bareNixos [
     self.nixosModules.workstation
     {
       home-manager.users.someone = {
         imports = [ self.homeModules.local-sites ];
         jitsusama.mycelium.realm = "harbour";
+        jitsusama.local-sites.diskAccount = "daemons/disk-account.sock";
       };
     }
   ]);
@@ -136,6 +139,25 @@ import ./ask-checks.nix args
       light = {
         background = "white";
         program = "black";
+      };
+    };
+  };
+
+  # The disk's page typechecks on the kit and builds, its tests passing
+  # (modules/disk-guard/site/tests), on the same plain looks.
+  disk-site-holds = sites.localSite {
+    name = "disk";
+    src = ../disk-guard/site;
+    webKit = pkgs.emptyDirectory;
+    tint = "voice";
+    looks = {
+      dark = {
+        background = "black";
+        voice = "white";
+      };
+      light = {
+        background = "white";
+        voice = "black";
       };
     };
   };

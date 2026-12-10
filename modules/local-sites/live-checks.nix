@@ -217,6 +217,35 @@ onLinux {
       FORAGE_SITE = "${forage}";
       NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
     } "${../mycelium/forage/tests}/forage-reads-live-test.py";
+  # The disk's page, built on the theme's own web kit as a machine builds it,
+  # read in headless Chromium through the server beside a stand-in
+  # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):
+  # live with the disk's sentence and every class listed the largest first,
+  # the disk's use moving as the daemon reads it and a class as it's counted
+  # while the reader's row keeps its place, its fold and the keys, no disk
+  # drawn once its record goes, broken while the daemon is away with the
+  # account kept and live once it's back, stale once the server goes, a
+  # daemon never reached said unheard with no disk drawn, a path and a
+  # folder's name the daemon tells never reaching the page, a class's words
+  # drawn as words, its keys and a tap on those its head shows, a second disk
+  # as a place to go, within its budget, and the web-design skill's page
+  # checks passing at two widths in both looks with nothing logged. The feed
+  # is the one disk.nix declares for a machine that says where the daemon's
+  # socket is, so a field the declaration drops or lets through fails here.
+  # Chromium builds only on Linux.
+  disk-site-reads-live =
+    let
+      page = sites.localSite {
+        name = "disk";
+        src = ../disk-guard/site;
+        inherit webKit;
+        tint = "voice";
+      };
+    in
+    readsLive "disk-site-reads-live" {
+      DISK_SITE = "${page}";
+      DISK_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.disk.kinds;
+    } "${../disk-guard/site/tests}/disk-reads-live-test.py";
   # Code, built on the theme's own web kit as a machine builds it, read in
   # headless Chromium through the server beside a stand-in repos daemon and a
   # stand-in node (modules/repos/site/tests/code-reads-live-test.py): live
