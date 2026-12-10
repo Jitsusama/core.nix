@@ -1195,9 +1195,11 @@ or launchd, and [`home.nix`][2] the account's.
   into, which a check holds. The
   folders are where core's modules keep them, so a machine that moves
   one, or has declared one as a class of its own, replaces core's class
-  by its name or sets it to null: of two classes on one root one counts
-  nothing, and a root that isn't there marks nothing. A machine adds its
-  own classes beside them.
+  by its name or sets it to null: of two classes on one root one would
+  count nothing, so the guard's own check of its config refuses the
+  pair as the machine is built, naming both and the mend. A root that
+  isn't there marks nothing. A machine adds its own classes beside
+  them.
   Changing any, or a root a program removes and makes again, as clearing
   a package store does, rereads every subvolume a root lies in once. Swap
   files are a class though none declares them, since the kernel lists
@@ -1224,8 +1226,11 @@ or launchd, and [`home.nix`][2] the account's.
   lies in is read again when the classes change or it comes to lie in
   another place. A subvolume deleted while a count runs is left out of
   it; the count's own files taken from under it fail it instead. A root
-  two classes declare counts as the later by name alone, which the
-  account says, and no class is named nothing or `in no class`. A root
+  two classes declare by one path is refused with the config. One they
+  reach by two paths, as through a mount of the folder elsewhere, is
+  known only once it is looked at, and counts as the later class by
+  name alone, which the account says. No class is named nothing or
+  `in no class`. A root
   is declared by its real path: one that is a link, or
   reached through one, is taken as no root and the account says so,
   since whoever owns a folder on the way could aim it anywhere. A kernel

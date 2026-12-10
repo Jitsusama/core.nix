@@ -102,7 +102,7 @@ def laid_out(machine: BaseMachine) -> BaseMachine:
         " && head -c 3M /dev/urandom > scratch/quest-1/deep/out"
         " && head -c 1M /dev/urandom > notes"
         " && mkdir -p .local/state/kept && head -c 1M /dev/urandom > .local/state/kept/file"
-        " && head -c 1M /dev/urandom > lone && ln lone lone-again"
+        " && head -c 1M /dev/urandom > lone && ln lone lone-again && ln lone lone-too"
         " && mkdir linked-to && head -c 1M /dev/urandom > linked-to/file"
         " && ln -s linked-to linked && mkdir scratch/quest-2"
         f" && for n in $(seq {SMALL_FILES}); do"
@@ -170,6 +170,7 @@ def test_each_tree_and_quest_is_counted_in_what_only_it_holds_and_what_it_shares
     assert held(said, "through a link")["own_bytes"] == 0, said
     linked = "/home/joel/linked is reached through a link"
     assert any(linked in note for note in said["count_notes"]), said
+    # Two classes reach the file, each by a name of its own, which only a look at it shows.
     assert held(said, "A file twice")["own_bytes"] == 0, said
     twice = "/home/joel/lone is the root of more than one class"
     assert any(twice in note for note in said["count_notes"]), said
