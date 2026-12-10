@@ -1504,11 +1504,43 @@ struct Refusal {
 /// carry may still be under way ([`asked_and_lost`]); or when it
 /// refuses, in the node's own words.
 pub fn asked_back(socket: &Path, quest: &str, to: &str) -> Result<Value, String> {
+    asked_of_its_node(socket, (quest, to), None)
+}
+
+/// Asks the node at `socket` to have the one seat of `quest` carried
+/// to the room `to` by the room it runs on, for the reason `why`, as
+/// a program on the machine that made both rooms asks it over the
+/// daemon interface ([`crate::daemon`]): [`asked_back`]'s ask said
+/// with `why`. The node asks that room once and answers what its
+/// node answered; the carry is that room's node's once its seat is
+/// told, so ending this wait doesn't stop it.
+///
+/// # Errors
+///
+/// As [`asked_back`] says.
+pub fn asked_for_a_reason(
+    socket: &Path,
+    (quest, to): (&str, &str),
+    why: &str,
+) -> Result<Value, String> {
+    asked_of_its_node(socket, (quest, to), Some(why))
+}
+
+/// What the node at `socket` answers a carry of `quest` to `to`
+/// asked over the daemon interface, with `why` where one is given.
+fn asked_of_its_node(
+    socket: &Path,
+    (quest, to): (&str, &str),
+    why: Option<&str>,
+) -> Result<Value, String> {
     use std::io::{BufRead, BufReader, Write};
     let at = socket.display();
     let mut node = std::os::unix::net::UnixStream::connect(socket)
         .map_err(|error| format!("no node answers at {at}: {error}"))?;
-    let carry = serde_json::json!({"id": 1, "ask": "carry", "quest": quest, "to": to});
+    let mut carry = serde_json::json!({"id": 1, "ask": "carry", "quest": quest, "to": to});
+    if let Some(why) = why {
+        carry["why"] = why.into();
+    }
     for ask in [serde_json::json!({"id": 0, "ask": "hello"}), carry] {
         writeln!(node, "{ask}")
             .map_err(|error| format!("the node at {at} wasn't asked the carry: {error}"))?;

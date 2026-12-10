@@ -4219,6 +4219,15 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             if why.is_none() && to == membership.machine {
                 return carry_home(&socket, &quest, &to).map(|()| ExitCode::SUCCESS);
             }
+            // A quest whose sessions run on another machine has no
+            // step to run here: said with a reason and not of itself,
+            // its carry is asked of this machine's node, which asks
+            // the room its seat runs on.
+            if let (Some(why), false) = (why.as_deref(), itself)
+                && runs_elsewhere(&socket, &quest, &membership.machine)
+            {
+                return carry_for_a_reason(&socket, (&quest, &to), why).map(|()| ExitCode::SUCCESS);
+            }
             let carrying = (quest.as_str(), membership.machine.as_str(), to.as_str());
             let session = std::env::var("PI_SESSION_ID").ok();
             let asked = match (why.as_deref(), itself) {
@@ -8090,6 +8099,44 @@ fn carry_home(socket: &Path, quest: &str, here: &str) -> io::Result<()> {
         ),
     }))?;
     match carry::through::asked_back(socket, quest, here) {
+        Ok(carried) => print_line(&carried),
+        Err(why) => {
+            print_line(&serde_json::json!({"step": "find", "state": "failed", "said": why}))?;
+            Err(io::Error::other(why))
+        }
+    }
+}
+
+/// Whether the node at `socket` says every session of `quest` that
+/// runs or is parked is on one machine, and that one isn't `here`. A
+/// node that can't be asked, a quest nothing runs and one split
+/// across machines are all no: the carry's own steps then say why.
+fn runs_elsewhere(socket: &Path, quest: &str, here: &str) -> bool {
+    let sessions = Client::connect(socket).and_then(|mut client| client.ask(&Request::Sessions));
+    let Ok(Ok(Response::Sessions(sessions))) = sessions else {
+        return false;
+    };
+    carry::runs_on(&sessions, quest).is_ok_and(|from| from != here)
+}
+
+/// Asks this machine's node at `socket` to have the one seat of
+/// `quest` carried to the room `to` by the room it runs on, for the
+/// reason `why` ([`mycelium::carry::through::asked_for_a_reason`]):
+/// what a program on the machine that made both rooms types, and
+/// from the person's own login the person's carry. A JSON line on
+/// standard output says so first, and that the carry is a node's,
+/// which ending this command doesn't stop. The last
+/// is the node's answer, or a `find` line that failed with why.
+fn carry_for_a_reason(socket: &Path, (quest, to): (&str, &str), why: &str) -> io::Result<()> {
+    print_line(&serde_json::json!({
+        "step": "find",
+        "state": "doing",
+        "said": format!(
+            "asking this machine's node to have {quest} carried to {to} from the machine \
+             its sessions run on; a node carries it, so ending this command doesn't stop it"
+        ),
+    }))?;
+    match carry::through::asked_for_a_reason(socket, (quest, to), why) {
         Ok(carried) => print_line(&carried),
         Err(why) => {
             print_line(&serde_json::json!({"step": "find", "state": "failed", "said": why}))?;
