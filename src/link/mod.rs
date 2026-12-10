@@ -2166,7 +2166,13 @@ async fn run_paced(
             lent || releases,
             name_pinned,
         ),
-        ways: ways_of(starting.as_ref(), membership, &other, releases),
+        ways: ways_of(
+            starting.as_ref(),
+            membership,
+            &other,
+            releases,
+            lined.as_ref().is_some_and(dial::Lined::of_ways),
+        ),
         unheld,
         awaited,
         housed: if matches!(
@@ -3973,12 +3979,16 @@ enum Lending {
 /// passed on the way that pinned the key the other end came in by,
 /// where its line names one ([`ways::Passing::let_in_by_a_way`]),
 /// and that a way's key let it in where the line names none
-/// ([`ways::Passing::let_in_by_a_way_naming_none`]).
+/// ([`ways::Passing::let_in_by_a_way_naming_none`]). So is it told
+/// where this node's own dial reached the other end
+/// `by_a_ways_line`, a line of the file written from the ways it
+/// holds ([`ways::Passing::dialled_by_a_ways_line`]).
 fn ways_of(
     starting: Option<&Starting>,
     membership: &impl Membership,
     other: &Hello,
     releases: bool,
+    by_a_ways_line: bool,
 ) -> Option<Box<ways::Passing>> {
     let here = membership.hello();
     let dialled = matches!(
@@ -4000,6 +4010,9 @@ fn ways_of(
         None if membership.pinned() == membership::Pinned::FromAWay => {
             passing.let_in_by_a_way_naming_none();
         }
+        // And the place a line of the file written from the ways
+        // dials is a way's word too, whatever names it.
+        None if by_a_ways_line => passing.dialled_by_a_ways_line(),
         None => {}
     }
     Some(Box::new(passing))

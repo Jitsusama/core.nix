@@ -3490,8 +3490,10 @@ The lines are:
     a machine whose own way is held as its own word, which is why it
     says that first, a way held as its maker's word counting so only
     once its machine has said the same way over this very link,
-    and, for an end let in by a key pinned from a way passed on
-    that nothing else held to its name, only where the record of
+    and, for an end let in by a key pinned from a way passed on,
+    or reached by this node's own dial of a line of the file
+    written from the ways it holds, that nothing else held to
+    its name, only where the record of
     that maker was laid as this machine was made: a way heard
     from a maker kept on an end's first word counts so for no
     such end, so on a machine that keeps its maker so it passes
