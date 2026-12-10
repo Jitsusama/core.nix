@@ -197,7 +197,13 @@ impl<Out: Write> Window<Out> {
         if his && stayed && self.opening.is_none() && self.coming_up() {
             self.ask_to_open(cell, By::Back);
         } else {
-            let up = format!("{} is up", cut(&cell.name, NAMED));
+            // A cell may say no name: its address is what it goes by.
+            let name = if cell.name.is_empty() {
+                &address
+            } else {
+                &cell.name
+            };
+            let up = format!("{} is up", cut(name, NAMED));
             let number = self.buffers.number(&address).unwrap_or_default();
             self.notes(&[&up, &format!(":b {number} opens it")]);
         }
@@ -498,7 +504,9 @@ impl<Out: Write> Window<Out> {
     /// no cell. None where nothing is known of it but its address.
     /// One that may only be yet to come up is remembered as wanted
     /// and said so, by its address where that is all that's known:
-    /// the window opens it once the node holds it.
+    /// the window opens it once the node holds it. Since it
+    /// remembers, it is for a key of his that asks for the buffer
+    /// and never for drawing a row.
     pub(in crate::window) fn no_cell(&mut self, address: &str) -> Option<[String; 2]> {
         if self.coming_up() && self.buffers.number(address).is_some() {
             let from = self.cell.address.clone();

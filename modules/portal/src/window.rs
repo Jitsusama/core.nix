@@ -4745,7 +4745,11 @@ mod tests {
             &opened,
             &["The Mirror Builds isn't up yet", "opens when it is"],
         );
+        // So is one pressed while the keys are the cell's, which
+        // only gives Normal back.
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("i");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
         let wanted = opened.window.buffers.wanted();
         assert_eq!(wanted, Some(("MIRROR", "GATE01")), "the cell's Escape");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);

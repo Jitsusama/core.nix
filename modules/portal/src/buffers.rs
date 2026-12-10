@@ -28,9 +28,10 @@
 //! node silent or just back, is remembered as wanted, with the cell
 //! he asked from, so the window opens it once the node holds it
 //! rather than refuse him what a minute would bring (Joel,
-//! 2026-12-10, after a restart: "i could not load the buffers with
-//! them at all, i got an error"). One buffer is wanted at a time,
-//! the last asked for, and no file keeps it: it is this window's.
+//! 2026-12-10, after a restart: "from the portal I could not load
+//! the buffers with them at all, i got an error"). One buffer is
+//! wanted at a time, the last asked for, and no file keeps it: it
+//! is this window's.
 //!
 //! The list outlives the window: it's kept in a file of the realm's
 //! under the state folder, written at each cell opened or taken off,
