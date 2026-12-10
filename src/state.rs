@@ -735,4 +735,54 @@ mod tests {
             "skiff's a alone, where kestrel's a was given, then tern's b"
         );
     }
+
+    #[test]
+    fn the_held_last_one_of_three_claimants_alone_is_told_in_the_first_ones_place() {
+        // A test lead's row of 10 December 2026: with the one held
+        // given last of three, after one that isn't, it still takes
+        // the first one's place, and nothing else is told beside.
+        let mut state = State::default();
+        let skiff = claimant("a", "skiff", Standing::Busy);
+        let tern = claimant("b", "tern", Standing::Busy);
+        let told = state.set_sessions(vec![
+            claimant("a", "kestrel", Standing::Ended),
+            tern.clone(),
+            claimant("a", "wren", Standing::Ended),
+            skiff.clone(),
+        ]);
+        let changed = |session: Session| Event::SessionChanged {
+            session: Box::new(session),
+        };
+        assert_eq!(
+            told,
+            [changed(skiff), changed(tern)],
+            "skiff's a alone, where kestrel's a was given, then tern's b"
+        );
+    }
+
+    #[test]
+    fn the_claimant_held_here_is_told_where_the_first_of_its_id_was_given() {
+        // A test lead's row of 10 December 2026: where both live and
+        // the one held is held for being here, it too takes the place
+        // its first claimant had in the order given.
+        let mut state = State::default();
+        let skiff = claimant("a", "skiff", Standing::Busy);
+        let tern = claimant("b", "tern", Standing::Busy);
+        let told = state.set_sessions_here(
+            "skiff",
+            vec![
+                claimant("a", "kestrel", Standing::Busy),
+                tern.clone(),
+                skiff.clone(),
+            ],
+        );
+        let changed = |session: Session| Event::SessionChanged {
+            session: Box::new(session),
+        };
+        assert_eq!(
+            told,
+            [changed(skiff), changed(tern)],
+            "skiff's a, held here, where kestrel's a was given, then tern's b"
+        );
+    }
 }
