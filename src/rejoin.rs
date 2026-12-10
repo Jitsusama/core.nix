@@ -902,9 +902,12 @@ impl Windows {
         self.learning = Some(Learning { of, task });
     }
 
-    /// Lets go the watch [`Self::learns`] made, where it still
-    /// stands or is to be made again: a join that waits for a window
-    /// watches the node itself, and keeps what it sees. The task is
+    /// Lets go the watch [`Self::learns`] made, or what it made to
+    /// write a seat again, where it still stands or is to be made
+    /// again: a join that waits for a window watches the node
+    /// itself, and keeps what it sees, and a try that begins
+    /// knowing another session than the one a task is to write has
+    /// one made for that ([`Self::learns`]). The task is
     /// ended where it next waits, and what it keeps it keeps without
     /// waiting, so on the one thread a join runs on it writes
     /// nothing once this has answered.
@@ -1326,7 +1329,10 @@ async fn watched(
 /// Told a session a watch came to see, by a join that keeps
 /// nothing as it is heard ([`watched`]): one that waits for a
 /// window keeps what it saw as a window opens, and one that waits
-/// on a carry keeps nothing, the try after knowing what it saw.
+/// on a carry keeps what it saw nowhere. No try follows a wait on
+/// a carry, the join ending with it, so another session seen in
+/// the hold then is known to the join started next only once its
+/// own watch hears the node list it.
 fn keeps_none_yet(_: &Seat) {}
 
 /// What one watch keeps of the hold it watches.
@@ -2565,9 +2571,13 @@ impl Over {
     /// (KP0L6A's row of 10 December 2026). One that can't be
     /// written then is written by the try that follows, after its
     /// wait ([`Windows::learns`]). A task still to write the
-    /// session this try began with is let go as another is heard:
-    /// it slept on, and woke to write its older session over the
-    /// one just kept (our council 000153).
+    /// session this try began with is let go as another is heard,
+    /// before that one is written and whether or not the write
+    /// lands: it slept on, and woke to write its older session
+    /// over the one just kept (our council 000153). So where the
+    /// write of the one heard fails, it is not written again in
+    /// this try; a further session heard is written as it is
+    /// heard.
     /// Where the join knows no session and none is kept, the watch
     /// that learns one stands already ([`Windows::learns`]), and
     /// this one begins once that has kept what it listed and ended,

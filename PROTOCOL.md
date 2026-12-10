@@ -12393,11 +12393,14 @@ as it waited for a window or one the watch of its try before heard
 while its words ran, is written again after the same wait and seconds
 more, and so on while a window stays on the hold, of the id the join
 has in hand: the node is asked nothing for it. What is still to write
-one session is let go as the watch of a try keeps another, and where
-a try begins knowing another, which is then the one written: left
-standing it wrote its older session over the one just kept, or wrote
-it once the seat could be written while nothing wrote the newer (our
-council 000153). Until it
+one session is let go as the watch of a try hears another in the
+hold, before that one is written and whether or not the write lands,
+and where a try begins knowing another, which is then the one written:
+left standing it wrote its older session over the one just kept, or
+wrote it once the seat could be written while nothing wrote the newer
+(our council 000153). Where the write of the one heard fails, it is
+not written again in that try, though a further session the watch
+hears is written as it is heard. Until it
 is written the join started next knows the session kept before it,
 or none, as below. Nothing is said of a watch that ended or a seat
 unwritten: what shows it is the window opened next joining the
