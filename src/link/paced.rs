@@ -17,9 +17,11 @@
 //! too in telling a lane lost from one that went on, in how long an
 //! end it keeps may be a leaving, and as when a lane went idle that
 //! says no other mark; it dates by it, at its first look, a going
-//! from before that look, and tells of none it dates over a day
-//! back; it says a session elsewhere runs or is parked only where
-//! that is no older than this machine's boot; and it dates and
+//! from before that look, tells of none it dates over a day back,
+//! and of one it dates ahead of its own clock only once that clock
+//! is ten minutes past the date; it says a session elsewhere runs
+//! or is parked only where its `at` is no older than this machine's
+//! boot, where the machine says when it booted; and it dates and
 //! orders the node's records and health's count of presences left
 //! saying they run, which no launcher reads. Each takes the far
 //! machine's word for the time. So does a worker's link to a
