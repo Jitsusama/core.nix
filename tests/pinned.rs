@@ -1450,6 +1450,61 @@ fn a_name_refused_by_the_key_for_copies_is_kept_with_its_controls_escaped() {
     );
 }
 
+// The owner's row of 10 December 2026 on the change that keeps every
+// word of a refusal escaped: that the line kept of a name refused
+// holds why escaped was the word of the one who wrote it alone,
+// since what keeps the line writes why as it is handed. And our
+// council's rows on the case above (000093): it said a name with
+// one control, once. Here a name that turns the way the line reads
+// is refused, then another, then the first again, and each line
+// kept is read beside what its link said as it ended.
+#[test]
+fn each_word_kept_of_a_name_refused_twice_is_escaped_and_kept_once() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel_serving(home, &["--copies-link-in", "tern"]);
+    let words = ["ssh", "--from", "osprey", "--keeps-copies"];
+    let fars = [
+        ("os\u{202e}prey", "os\\u{202e}prey said hello"),
+        ("os\u{1b}prey", "os\\u{1b}prey said hello"),
+        ("os\u{202e}prey", "os\\u{202e}prey said hello"),
+    ];
+    for (far, opens) in fars {
+        let why = came_by(home, &words, far).expect_err("a far end no such line let in");
+        assert!(
+            why.contains(opens) && why.contains("letter for letter"),
+            "each is refused the name, in words that say the one it gave escaped: {why}"
+        );
+    }
+    let kept = refusals(home, 2);
+    let key: Vec<_> = (kept.iter())
+        .map(|line| (&line["from"], &line["pinned"], &line["said"]))
+        .collect();
+    let osprey = (&json!("osprey"), &json!("copies"));
+    assert_eq!(
+        key,
+        [
+            (osprey.0, osprey.1, &json!("os\\u{202e}prey")),
+            (osprey.0, osprey.1, &json!("os\\u{1b}prey")),
+        ],
+        "a name said again in the hour keeps no second line, and each is kept escaped: {kept:?}"
+    );
+    let as_it_came = |c: char| c.is_control() || c == '\u{202e}';
+    let whys: Vec<_> = (kept.iter())
+        .map(|line| line["why"].as_str().unwrap_or("\u{202e}"))
+        .collect();
+    assert!(
+        !whys.iter().any(|why| why.contains(as_it_came)),
+        "and why holds no letter of those as it came: {kept:?}"
+    );
+    assert!(
+        whys.iter()
+            .zip(fars)
+            .all(|(why, (_, opens))| why.starts_with(opens)),
+        "opening with each name as what refused it said it: {kept:?}"
+    );
+}
+
 #[test]
 fn a_record_an_earlier_link_left_of_the_machine_that_dials_in_goes_as_the_node_starts() {
     let home = tempfile::tempdir().expect("the node's home");
