@@ -264,3 +264,104 @@ fn nothing_is_lent_of_a_booking_for_nobody_known() {
         );
     }
 }
+
+// Our council's round on these pins (10 December 2026) found none
+// where the asker's own bookings take a machine still booked for
+// the line's address: there the guard decides the kind handed
+// back, at a look as at the placing, and a guard that yielded to a
+// line that lends would say the room is booked for no start of an
+// asker who takes it.
+#[tokio::test]
+async fn a_room_the_lines_address_booked_is_still_an_agent_askers_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
+    let _stops = Stops(shared.stopped.clone());
+    keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
+    let (start, by) = harbours_arrival_weighed(&shared);
+    assert_eq!(by.carried, Some(harbours_line()), "the line is read");
+    let socket = dir.path().join("skiff").join("work.sock");
+    fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+    let an_agents = Admits::Asker("DOCK".to_owned());
+    assert_eq!(
+        shared.admits_ahead(&start, &by, an_agents.clone()),
+        an_agents,
+        "a look leaves DOCK its own, which take HARBOR's room for agents"
+    );
+    assert_eq!(
+        shared.admits_arriving(&start, &by, an_agents.clone()),
+        an_agents,
+        "as the placing does"
+    );
+    let said = crate::lines::said();
+    assert!(!says_of_the_line(&said), "and nothing is said: {said:?}");
+}
+
+// The same round: a line is read of a machine nobody booked too, so
+// one first booked since, for another, is said to lend nothing
+// though it was never the line's address's.
+#[tokio::test]
+async fn a_machine_first_booked_since_the_line_was_read_is_said_to_lend_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _tern) = carrying_to_tern(dir.path(), None).await;
+    let _stops = Stops(shared.stopped.clone());
+    keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
+    let (start, by) = harbours_arrival_weighed(&shared);
+    assert_eq!(
+        by.carried,
+        Some(harbours_line()),
+        "the line is read of a machine nobody booked"
+    );
+    tern_booked_anew_for(&shared, "QUAY");
+    assert_eq!(
+        shared.admits_ahead(&start, &by, the_persons()),
+        the_persons(),
+        "a look is lent nothing on tern, QUAY's by then"
+    );
+    assert_eq!(
+        shared.admits_arriving(&start, &by, the_persons()),
+        the_persons(),
+        "nor is the placing"
+    );
+    let said = crate::lines::said();
+    assert_eq!(
+        said.iter()
+            .filter(
+                |line| line.contains("is lent no booking: tern is booked for another than HARBOR")
+            )
+            .count(),
+        1,
+        "which says so once: {said:?}"
+    );
+}
+
+// And what keeps a line that says the person, or nobody known, from
+// the machines booked so is how its address is read: either word,
+// whatever its case, is no address, so no line is read of it. What
+// is lent has no arm of its own for the person, so a line that read
+// as the person's would open the person's machines to an agent.
+#[tokio::test]
+async fn a_line_naming_the_person_or_nobody_known_lends_no_machine_booked_so() {
+    for told in [made::PERSON, made::UNKNOWN] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _tern) = carrying_to_tern(dir.path(), Some(told)).await;
+        let _stops = Stops(shared.stopped.clone());
+        keeps_harbours_carry_saying(&shared, &[("by", "person"), ("address", told)]);
+        let (start, by) = harbours_arrival_weighed(&shared);
+        assert_eq!(by.carried, None, "no line is read that says {told:?}");
+        let an_agents = Admits::Asker("DOCK".to_owned());
+        for admits in [
+            shared.admits_ahead(&start, &by, an_agents.clone()),
+            shared.admits_arriving(&start, &by, an_agents.clone()),
+        ] {
+            assert_eq!(
+                admits, an_agents,
+                "a line saying {told:?} lends nothing on a machine booked for {told:?}"
+            );
+        }
+        let said = crate::lines::said();
+        assert!(
+            !said.iter().any(|line| line.contains("may be placed as")),
+            "and the log says none placed by it: {said:?}"
+        );
+    }
+}
