@@ -115,6 +115,7 @@ pub mod recall_bounds {
 mod dial_turn;
 mod rested;
 mod rests;
+mod rooms_stopped;
 mod stood;
 pub use network::{Holding, Standing, records as network_records};
 mod run_beside;
@@ -3217,6 +3218,9 @@ where
     let sensing = tokio::spawn(shared.clone().gather_senses());
     let indexing = tokio::spawn(shared.clone().index_hyphae());
     let judging_twice = tokio::spawn(shared.clone().judge_on_twice());
+    // Before a link takes a room's asks, so one that links while the
+    // person's stop of agents' starts stands is stopped as it links.
+    shared.rooms_watched();
     let easing = eases.map(|eases| tokio::spawn(shared.clone().ease(eases, eases_onto)));
     let resting = rests.map(|pace| tokio::spawn(shared.clone().rest_links(pace)));
     // Only where it serves workers, whose sessions reach the mesh's
@@ -3385,6 +3389,7 @@ where
     sensing.abort();
     indexing.abort();
     judging_twice.abort();
+    shared.rooms.unwatched();
     // Neither the easing, the resting of links, the keeping of
     // receptors nor the tidying of messages outlives the node.
     for task in [&easing, &resting, &keeping_receptors, &tidying]
@@ -6768,6 +6773,9 @@ struct Shared<S> {
     runs: Arc<run::Given>,
     /// Each session it started or refused to, beside its runs.
     starts: Arc<starts::Starts>,
+    /// The rooms the person's stop of agents' starts, said here,
+    /// reaches, and whose word each one's starts stand by.
+    rooms: Arc<rooms_stopped::Rooms>,
     /// Told when a start's book line may name a session, its title, owner,
     /// starter and maker with it, so the node's loop has the sessions
     /// judged again, apart from it.
@@ -10197,6 +10205,9 @@ impl<S: Store> Shared<S> {
         }));
         let forages: forage::Held = Arc::new(Mutex::new(forage::Shelf::with_waits(waiting)));
         let starts = Arc::new(starts::Starts::at(starts::beside(&runs.journal)));
+        let rooms = Arc::new(rooms_stopped::Rooms::at(
+            starts::beside(&runs.journal).with_file_name("starts.stopped.rooms"),
+        ));
         let idle_told = Arc::new(idle_told_beside(&runs.journal, &hello.realm));
         let lost_told = lost_told_beside(&runs.journal, &hello.realm);
         let ends = runs
@@ -10265,6 +10276,7 @@ impl<S: Store> Shared<S> {
             letting_go: Arc::default(),
             kept_failed: Arc::default(),
             starts,
+            rooms,
             rejudge: Arc::default(),
             onces: Arc::default(),
             runs: Arc::new(runs),
@@ -19282,6 +19294,8 @@ impl<S: Store> Shared<S> {
 
     /// Stops, resumes or lists agents' starts, where the person's own
     /// login asks: a list too, since it names the person's own folders.
+    /// A stop and a resume done here go on to each room a link here
+    /// reaches ([`Self::rooms_reached`]), and answer before any does.
     async fn starts_asked(&self, act: crate::wire::StartsAct) -> Reply {
         use crate::wire::StartsAct;
         let (client, processes) = (self.client, self.processes.clone());
@@ -19296,6 +19310,13 @@ impl<S: Store> Shared<S> {
             StartsAct::List => Ok(()),
         }
         .map_err(|error| format!("the starts' stop couldn't be changed: {error}"))?;
+        // Done here, so said to each room a link reaches, waiting for
+        // none: the person is answered how this node's starts stand.
+        match act {
+            StartsAct::Stop => self.rooms_reached(true),
+            StartsAct::Resume => self.rooms_reached(false),
+            StartsAct::List => {}
+        }
         let newest = self
             .starts
             .newest(STARTS_LISTED)
