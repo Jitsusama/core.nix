@@ -15,10 +15,10 @@
 # folder or the subvolume, never nothing, wherever a run stops; a half-made
 # copy is cleared by the next run. The folder as it was is kept beside it,
 # dated, for three days by its name's stamp, then removed, since it holds
-# the data a second time once the two part ways: by a later run, or by the
-# day's own run with --kept, since a move runs only as the account's
-# manager starts, and on a machine that stays up none came: four copies
-# kept on 29 November still stood on 10 December, one of 8 GiB.
+# the data a second time once the two part ways: by the day's own run
+# with --kept and by no move, since a move runs as the account's manager
+# starts, where removing a folder of many small files holds up a login or
+# a switch (home.nix says what one cost).
 #
 # A folder left because a process held it is moved once that process
 # quits: the run starts its folder's waiter, named with --waiter, which
@@ -264,8 +264,9 @@ spent() {
   }
 }
 
-# Clears what a run stopped partway left, and the copies kept past three
-# days. An account removes a subvolume's root by emptying it, as rm does.
+# Clears what a run stopped partway left. An account removes a
+# subvolume's root by emptying it, as rm does. The copies kept past three
+# days stay for the day's own run.
 tidy() {
   local folder=$1 new old root
   new=$(making "$folder")
@@ -288,7 +289,6 @@ tidy() {
     fi
     rm -rf -- "$new"
   fi
-  spent "$folder"
 }
 
 # Says which file under `$1` changed since the stamp `$2`, or nothing. A

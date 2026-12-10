@@ -22,8 +22,9 @@ onLinux {
   '';
 
   # An account with folders named removes their kept copies each day by a
-  # timer, since a move, which removed them before, runs only as the
-  # account's manager starts.
+  # timer, in the background's slice, and never as the account's manager
+  # starts: a move runs then, and a removal beside a login or a switch
+  # holds both up.
   kept-folders-are-removed-each-day =
     let
       # The one account of a workstation naming these folders beside its own.
@@ -47,14 +48,15 @@ onLinux {
       folders = lib.attrNames home.jitsusama.subvolumes.folders;
     in
     holds "kept-folders-are-removed-each-day"
-      "An account's kept folders aren't removed each day before dawn, or on the day after one the machine was off, by a run that yields to all else, names every folder moved, each quoted, and moves none; or an account moving no folder has that run."
+      "An account's kept folders aren't removed each day before dawn, and not as the account's manager starts, by a run in the background's slice that yields to all else, names every folder moved, each quoted, and moves none; or an account moving no folder has that run."
       (
         timer.Timer.OnCalendar == "*-*-* 04:30:00"
-        && timer.Timer.Persistent
+        && !(timer.Timer.Persistent or false)
         && timer.Install.WantedBy == [ "timers.target" ]
         && service.Type == "oneshot"
         && service.Nice == 19
         && service.IOSchedulingClass == "idle"
+        && service.Slice == "background.slice"
         && lib.hasInfix " --kept " asked
         && lib.elem "some folder" folders
         && lib.all (folder: lib.hasInfix " \"%h/${folder}\"" asked) folders

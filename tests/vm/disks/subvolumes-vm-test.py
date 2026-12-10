@@ -261,6 +261,8 @@ def test_a_waiter_that_held_nothing_a_minute_three_times_running_starts_the_move
 
 def test_a_second_run_leaves_a_subvolume_as_it_is(moved: BaseMachine) -> None:
     """A subvolume's root isn't copied again, and folders freed since move at the next run."""
+    # A copy kept past its three days stays too: the day's own run removes it, not a move.
+    as_account(moved, "mkdir moved.before-subvolume-20200101000000-1")
     before = moved.succeed(f"ls -d {HOME}/moved.before-subvolume-*")
     as_account(moved, "chmod 600 unreadable/file")
     # The held folders' waiters would start the same moves as their holders stop.

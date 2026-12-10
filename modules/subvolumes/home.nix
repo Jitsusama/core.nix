@@ -92,12 +92,15 @@ let
       }
     ];
   units = lib.concatLists (lib.mapAttrsToList unitsFor cfg.folders);
-  # A move keeps the folder as it was for three days and removes it at a
-  # later run, which comes only as the account's manager next starts. On a
-  # machine that stays up none came, and four copies kept on 29 November
-  # still stood on 10 December, one of 8 GiB, so each day removes those
-  # past their three, moving nothing. Each folder is quoted, so a name
-  # with a space in it is one folder to systemd and stops no other's.
+  # A move keeps the folder as it was for three days, and each day's own
+  # run removes those past their three, moving nothing. No move removes
+  # one: a move runs as the account's manager starts and as a switch
+  # starts it again, and removing a folder of many small files makes the
+  # disk write many times what it frees. On 10 December a switch's moves
+  # removed four copies, one of 8 GiB, and the drive wrote 14.8 GiB in
+  # that minute, with the shell's restart 21 s wide where it took 3. Each
+  # folder is quoted, so a name with a space in it is one folder to
+  # systemd and stops no other's.
   kept = lib.concatMapStringsSep " " (folder: ''"%h/${folder}"'') (lib.attrNames cfg.folders);
 in
 {
@@ -147,19 +150,22 @@ in
           ExecStart = "${lib.getExe ownSubvolumes} --kept ${kept}";
           # It removes gigabytes from the home's tree, whose root's lock
           # this module spares the folders Joel waits on, so it yields to
-          # everything else that runs or reads.
+          # everything else that runs or reads, and runs in the background's
+          # slice: with none named it would run beside his programs, in the
+          # apps' own.
           Nice = 19;
           IOSchedulingClass = "idle";
+          Slice = "background.slice";
         };
       };
     };
-    # Each day, before dawn, when little else writes in the home, and at
-    # the manager's next start for a day the machine was off.
+    # Each day, before dawn, when little else writes in the home. A day
+    # the machine was off waits for the next, since a run caught up as the
+    # manager starts would remove them under a login or a switch.
     systemd.user.timers.own-subvolumes-kept = lib.mkIf (cfg.folders != { }) {
       Unit.Description = "Removes kept folders past three days, each day";
       Timer = {
         OnCalendar = "*-*-* 04:30:00";
-        Persistent = true;
       };
       Install.WantedBy = [ "timers.target" ];
     };
