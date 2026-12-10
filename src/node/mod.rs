@@ -9781,8 +9781,9 @@ struct WeighedBy {
     counts: Counts,
     /// Where it is the arrival of a carry this node kept, the
     /// session that carry is of and the address its line names, which
-    /// the machine the start names stood booked for, or stood booked
-    /// for nobody, as it was read ([`Shared::carried_as`]).
+    /// the machine the start names stood booked for, or wasn't booked
+    /// at all, as it was read ([`Shared::carried_as`]): one booked
+    /// with no asker told yields none.
     carried: Option<(String, String)>,
 }
 
@@ -22751,9 +22752,10 @@ impl<S: Store> Shared<S> {
     /// such carry was kept. It is lent only where its asker's own
     /// bookings don't take that machine as this reads it, and what is
     /// lent then stands in the asker's place, not beside it: a
-    /// machine made a room for agents between this reading and the
-    /// weighing takes no start by it, though an agent that asks it
-    /// would by then take that room itself.
+    /// machine another's make booked, and agent-rooms named, between
+    /// this reading and the weighing takes no start by it, though an
+    /// agent that asks it would by then take that room itself. One
+    /// still booked for the line's address is taken, a room or not.
     /// It places the start alone: a machine stopped or to be made is
     /// still started and made for who asks.
     ///
@@ -22834,8 +22836,8 @@ impl<S: Store> Shared<S> {
     /// node kept to the one machine it names
     /// ([`Self::carries_arriving`], within [`ARRIVES_PLACED_WITHIN`]),
     /// the session it arrives of and the address that carry's line
-    /// names, where that machine stands booked for it, or for nobody
-    /// at all, as this is read; whether it is booked for it is asked
+    /// names, where that machine stands booked for it, or isn't
+    /// booked at all, as this is read; whether it is booked for it is asked
     /// as the address is lent ([`Self::lent`]), so a machine first
     /// booked since, for another, is said to lend nothing though it
     /// was never that address's. The person's own only where the person asks
