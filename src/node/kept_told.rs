@@ -92,6 +92,17 @@ fn unkept(hold: &hold::Held, session: String, seat: Option<&Session>) -> KeptHol
     }
 }
 
+/// Whether `word`, read from a hold's command, is an id by its
+/// shape: letters, digits and `. _ -`, at most as many as an ask
+/// names a session by.
+///
+/// What it gives: a starter's sentence written after `--session`
+/// is told to nobody as a session's id.
+fn shaped(word: &str) -> bool {
+    (1..=crate::wire::Secret::SESSION_MOST).contains(&word.len())
+        && (word.bytes()).all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
+}
+
 impl<S: Store> Shared<S> {
     /// Each session this node keeps a line of and how it stands now
     /// ([`KeptHold`]), in the order their holds began, and after
@@ -140,15 +151,24 @@ impl<S: Store> Shared<S> {
 
     /// What is told of each hold among `lying` that `kept` holds no
     /// line of this boot for and that holds a session `said` tells
-    /// nothing of: each session of this machine that stands in it,
-    /// or, where none does, the one its command resumes
-    /// ([`hold::turn::resumed`]). A hold that holds no session is
-    /// told by nothing. A hold begun within the minute is told so
-    /// until the next look keeps its line.
+    /// nothing of: first each session of this machine that stands
+    /// in one, and only then, for a hold none stands in, the one
+    /// its command resumes ([`hold::turn::resumed`]) where that is
+    /// an id by its shape ([`shaped`]) and nothing told it yet. A
+    /// hold that holds no session is told by nothing. A hold begun
+    /// within the minute is told so until the next look keeps its
+    /// line.
+    ///
+    /// A command is its starter's own words. Read in the holds'
+    /// order, as until a security reader's row of 10 December 2026,
+    /// a hold nobody stood in that named a session standing in a
+    /// later hold took that session's one telling, with its own id
+    /// and folder.
     ///
     /// What it gives: the sessions a boot would NOT bring back are
     /// said by the node, where a hand listed them by reading every
-    /// hold against every line.
+    /// hold against every line, and the hold said for a session that
+    /// stands in one is that one, whatever another's command names.
     fn holds_unkept_told(
         &self,
         lying: &[hold::Held],
@@ -156,25 +176,31 @@ impl<S: Store> Shared<S> {
         said: &[KeptHold],
     ) -> Vec<KeptHold> {
         let sessions = self.lock().state.sessions();
+        let here = |one: &&Session| one.machine == self.machine && stands(one);
         let mut told: Vec<KeptHold> = Vec::new();
+        let mut empty: Vec<&hold::Held> = Vec::new();
         for hold in lying.iter().filter(|hold| !kept.contains(&hold.id)) {
-            let seats: Vec<&Session> = (sessions.iter())
-                .filter(|one| one.machine == self.machine && stands(one))
-                .filter(|one| one.held.as_deref() == Some(hold.id.as_str()))
-                .collect();
-            let held: Vec<(String, Option<&Session>)> = if seats.is_empty() {
-                let resumed = hold::turn::resumed(&hold.command);
-                resumed.into_iter().map(|session| (session, None)).collect()
-            } else {
-                (seats.iter())
-                    .map(|one| (easing::id(one).to_owned(), Some(*one)))
-                    .collect()
-            };
-            for (session, seat) in held {
-                let tells = |one: &KeptHold| one.session == session;
-                if !said.iter().any(tells) && !told.iter().any(tells) {
-                    told.push(unkept(hold, session, seat));
+            let seats = (sessions.iter())
+                .filter(here)
+                .filter(|one| one.held.as_deref() == Some(hold.id.as_str()));
+            let mut seated = false;
+            for seat in seats {
+                seated = true;
+                let tells = |one: &KeptHold| one.session == easing::id(seat);
+                if !said.iter().chain(&told).any(tells) {
+                    told.push(unkept(hold, easing::id(seat).to_owned(), Some(seat)));
                 }
+            }
+            if !seated {
+                empty.push(hold);
+            }
+        }
+        for hold in empty {
+            let named = hold::turn::resumed(&hold.command).filter(|id| shaped(id));
+            if let Some(session) = named
+                && !said.iter().chain(&told).any(|one| one.session == session)
+            {
+                told.push(unkept(hold, session, None));
             }
         }
         told
