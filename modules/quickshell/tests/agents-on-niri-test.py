@@ -2615,6 +2615,8 @@ def test_a_tell_shut_on_waits_again_where_no_key_let_it_go(shell: Shell) -> None
     restore = json.loads(kept)
     restore["sessions"].append({**EBB_TIDE, "cwd": str(EBB_FOLDER)})
     gone = "~/trees/ebb-tide is gone"
+    # What an earlier case left waiting is said with it and waits again beside it.
+    wait = shell.showing()["toldWaiting"] + 1
     try:
         EBB_FOLDER.mkdir(parents=True, exist_ok=True)
         RESTORE.write_text(json.dumps(restore))
@@ -2625,7 +2627,7 @@ def test_a_tell_shut_on_waits_again_where_no_key_let_it_go(shell: Shell) -> None
         for _ in range(2):
             shell.launcher_until(lambda shown: shown["open"] and gone in foot(shown))
             shell.as_account(shell.ipc("toggle"))
-            shell.launcher_until(lambda shown: not shown["open"] and shown["toldWaiting"] == 1)
+            shell.launcher_until(lambda shown: not shown["open"] and shown["toldWaiting"] == wait)
             shell.as_account(shell.ipc("toggle"))
             shell.launcher_ready()
         shell.launcher_until(lambda shown: gone in foot(shown))
@@ -2880,6 +2882,38 @@ def test_a_links_new_work_says_whom_it_names_while_joel_checks_its_words(shell: 
     shell.launcher_until(lambda shown: shown["open"] and shown["asking"])
     assert not told(shell.showing()), shell.showing()
     shell.close_launcher()
+
+
+def test_where_a_links_words_came_from_never_waits_for_the_next_opening(shell: Shell) -> None:
+    """A link's offer shut on with no key leaves nothing waiting, its line held or left.
+
+    Where a page's words came from is about the line it offered, so shut on, it's never said
+    on the next opening as a tell unread is. Known only while the offer stood, one whose line
+    a place's chord left with no key waited again (a council, 2026-12-10).
+    """
+    before = shell.showing()["toldWaiting"]
+
+    def whence(shown: Json) -> bool:
+        return "saying it's from Listening Quest" in foot(shown)
+
+    try:
+        for left in (False, True):
+            asked = shell.ipc("newWork", shlex.quote("words:tidy the rows"), "from:LISTEN")
+            did = cast("Json", json.loads(shell.as_account(asked)))
+            assert did["done"], did
+            shell.launcher_until(lambda shown: shown["open"] and shown["asking"] and whence(shown))
+            if left:
+                shell.as_account(shell.ipc("collection", "on"))
+                shell.launcher_until(lambda shown: not shown["asking"] and whence(shown))
+            shell.as_account(shell.ipc("toggle"))
+            shell.launcher_until(lambda shown: not shown["open"])
+            waiting = shell.showing()["toldWaiting"]
+            assert waiting == before, (
+                f"where a link's words came from waits for the next opening, its line "
+                f"{'left' if left else 'held'}: {waiting} wait where {before} did"
+            )
+    finally:
+        shell.close_launcher()
 
 
 def typed_after_a_link(
