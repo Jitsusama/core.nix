@@ -261,3 +261,39 @@ fn holds_kept_where_no_node_answers_ends_by_a_code_of_its_own_and_names_the_sock
     );
     assert!(out.is_empty(), "and prints no line: {out}");
 }
+
+// A command told no login's runtime folder and a temporary folder of
+// its own looks for its node in that folder, as a fenced command and
+// each case here does: where no node answers there it ends as its
+// node not answering (69) and names the socket it looked at.
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn holds_kept_told_a_temporary_folder_alone_looks_for_its_node_there() {
+    let home = home();
+    let home = home.path();
+    let temporary = home.join("t");
+    fs::create_dir(&temporary).expect("a temporary folder of its own");
+
+    let told = mycelium(home, &["holds", "kept"])
+        .env_remove("MYCELIUM_HELD")
+        .env_remove("MYCELIUM_REALM")
+        .env_remove("XDG_RUNTIME_DIR")
+        .env("TMPDIR", &temporary)
+        .output()
+        .expect("holds kept runs");
+    let (out, err) = (
+        String::from_utf8_lossy(&told.stdout),
+        String::from_utf8_lossy(&told.stderr),
+    );
+    assert_eq!(
+        told.status.code(),
+        Some(69),
+        "it ends as its node not answering: {err}"
+    );
+    let socket = temporary.join("mycelium").join("work.sock");
+    assert!(
+        err.contains(&format!("no node answers at {}", socket.display())),
+        "and names the socket it looked at, in that folder: {err}"
+    );
+    assert!(out.is_empty(), "and prints no line: {out}");
+}

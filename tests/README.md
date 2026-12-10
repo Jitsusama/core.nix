@@ -101,7 +101,8 @@ reader.
   whose disk isn't there made nowhere, the node starting all the
   same; the flag's folder kept over the one its unit said; and
   `holds kept` printing a line a session kept, and ending by a code
-  of its own where no node answers
+  of its own where no node answers, in its runtime folder or in a
+  temporary folder of its own where it was given no other
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
 - `hours.rs`: `balance --hours` saying, from the readings `--follow`

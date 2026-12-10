@@ -4429,7 +4429,15 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             Tree::Machines(_) | Tree::Machine(..) => reads,
             _ => &socket,
         };
-        let ended = in_tree(through, &realm, asked);
+        let ended = match asked {
+            // What answers is judged before it is asked what its node
+            // keeps, and a place root chose is root's own trust.
+            Tree::HoldsKept => {
+                let placed = named.is_some() || place::login_runtime().is_some();
+                kept_told(through, placed)
+            }
+            asked => in_tree(through, &realm, asked),
+        };
         if let Err(error) = &ended {
             say_unasked(error, unasked.as_deref());
         }
@@ -4805,7 +4813,9 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             Some(one) => print_line(&one),
             None => Err(not_held(&held, &id)),
         },
-        Tree::HoldsKept => return kept_told(socket),
+        // Asked ahead of this where the socket's choosing is known
+        // ([`run`]); one that came here is held to the judgement.
+        Tree::HoldsKept => return kept_told(socket, false),
         Tree::Hold {
             folder,
             detached,
@@ -10761,14 +10771,14 @@ const KEPT_ROOMED: &str = "which holds a node keeps is the node's to say, and th
                            reaches only the worker socket its node named to it, which answers \
                            no such ask: ask it as the node's own account, or of the room's hand";
 
-/// Prints each session the node at `socket` keeps a line of, to come
-/// back after a boot, and how it stands ([`Request::HoldsKept`]): a
-/// line of JSON each, and nothing where it keeps none. A node started
+/// Prints each session the node `node` reached keeps a line of, to
+/// come back after a boot, and how it stands ([`Request::HoldsKept`]):
+/// a line of JSON each, and nothing where it keeps none. A node started
 /// before it took the word refuses it as no request, said with what
 /// to do; that and every other refusal fails, so a pipe reads no
 /// refusal as nothing being kept.
-fn print_kept(socket: &Path) -> io::Result<()> {
-    match Client::connect(socket)?.ask(&Request::HoldsKept)? {
+fn print_kept(node: &mut Client) -> io::Result<()> {
+    match node.ask(&Request::HoldsKept)? {
         Ok(Response::HoldsKept(kept)) => kept.iter().try_for_each(print_line),
         Ok(_) => Err(io::Error::other(
             "the node answered something other than which holds it keeps",
@@ -10783,24 +10793,60 @@ fn print_kept(socket: &Path) -> io::Result<()> {
     }
 }
 
+/// Whether what answers an ask of which holds a node keeps is asked
+/// it, by the account the system says the far end runs as (`by`,
+/// [`Client::answered_by`]) and the asker's own (`this`): the one
+/// judgement of whose words are read ([`judged`]), with two ends let
+/// by it. Root's answers any account's ask. And root asks whatever
+/// answers where it chose (`placed`: a socket named, or a runtime
+/// folder given, which is its account's alone to serve in), since a
+/// place root chose is root's own trust; a socket it only looked for
+/// in the temporary folder is held to the judgement like any other.
+///
+/// What it gives: a socket another account laid where a node's was
+/// looked for is asked nothing, so its word that nothing is kept is
+/// never read as a node's.
+fn kept_asked_of(by: io::Result<u32>, this: u32, placed: bool) -> io::Result<()> {
+    match by {
+        Ok(0) => Ok(()),
+        Ok(_) if this == 0 && placed => Ok(()),
+        by => judged(by, this),
+    }
+}
+
 /// Prints which holds the node at `socket` keeps ([`print_kept`]),
-/// ending by a code of its own, with why on stderr, where no node
-/// answers there: what is needed isn't answering
-/// ([`Exit::Unavailable`]), where a refusal of the node's ends as a
-/// run that failed and nothing kept ends well with no line.
+/// ending by a code of its own, with why on stderr, where it isn't
+/// asked: where no node answers there, as what is needed not
+/// answering ([`Exit::Unavailable`]); and where what answers there
+/// runs as another account than the asker may ask
+/// ([`kept_asked_of`], `placed` as there), as refused
+/// ([`Exit::Refused`]), with nothing asked of it. A refusal of the
+/// node's ends as a run that failed, and nothing kept ends well with
+/// no line.
 ///
 /// What it gives: a hand, a unit or an agent that asks before it
 /// starts a session tells a machine with no node, or a socket looked
-/// for in the wrong folder, from a node that said no, by the code
-/// alone. Until 10 December 2026 each ended 1.
-fn kept_told(socket: &Path) -> io::Result<ExitCode> {
-    match print_kept(socket) {
+/// for in the wrong folder, from a socket that isn't its node's and
+/// from a node that said no, by the code alone; only an end of 0
+/// says what is kept. Until 10 December 2026 each ended 1, and a
+/// socket of another account's was asked and believed.
+fn kept_told(socket: &Path, placed: bool) -> io::Result<ExitCode> {
+    let mut node = match Client::connect(socket) {
         Err(error) if error.to_string().starts_with("no node answers at") => {
             tell!("mycelium: {error}");
-            Ok(ExitCode::from(Exit::Unavailable.code()))
+            return Ok(ExitCode::from(Exit::Unavailable.code()));
         }
-        printed => printed.map(|()| ExitCode::SUCCESS),
+        node => node?,
+    };
+    let this = rustix::process::geteuid().as_raw();
+    if let Err(error) = kept_asked_of(node.answered_by(), this, placed) {
+        tell!(
+            "mycelium: which holds the node at {} keeps isn't known: {error}",
+            socket.display()
+        );
+        return Ok(ExitCode::from(Exit::Refused.code()));
     }
+    print_kept(&mut node).map(|()| ExitCode::SUCCESS)
 }
 
 fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
