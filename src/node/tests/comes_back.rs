@@ -453,3 +453,119 @@ async fn a_line_whose_hold_still_lies_is_not_taken_by_another_hold_saying_its_se
     );
     assert!(line(dir.path(), "g2").is_some(), "and the newer stays");
 }
+
+/// Skiff's node over `dir`, told to keep the lines of its holds in
+/// `folder` and not in its state.
+fn keeping_in(dir: &Path, store: &Memory, folder: &Path) -> Shared<Memory> {
+    let mut skiff = keeping(dir, store);
+    skiff.holds_kept = Some(folder.to_owned());
+    skiff
+}
+
+/// A kept disk under `dir`, and the folder on it a node is told.
+fn kept_disk(dir: &Path) -> (PathBuf, PathBuf) {
+    let disk = dir.join("kept-disk");
+    fs::create_dir(&disk).expect("the kept disk");
+    let named = disk.join("holds");
+    (disk, named)
+}
+
+// A room's node keeps its state on a disk an image swap replaces. A
+// node told a folder keeps each line there and none in its state,
+// and a node started later takes the folder as it stands: it reads
+// the line back and keeps another beside it.
+#[tokio::test]
+async fn a_node_told_a_folder_keeps_each_line_there_and_a_later_node_reads_it_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_, named) = kept_disk(dir.path());
+    let store = Memory::default();
+    let skiff = keeping_in(dir.path(), &store, &named);
+    holds(dir.path(), "k1", &json!({}));
+    stands_in(&store, dir.path(), ("0e51", "LANE01"), "k1", &json!({}));
+    looks(&skiff);
+
+    let kept = fs::read(named.join("k1.json")).expect("its line lies in the folder named");
+    let kept: Value = serde_json::from_slice(&kept).expect("a line reads");
+    assert_eq!(kept["session"], json!("0e51"), "its session: {kept}");
+    let open = fs::metadata(&named)
+        .expect("the folder")
+        .permissions()
+        .mode()
+        & 0o077;
+    assert_eq!(open, 0, "the folder is made for its account alone");
+    assert_eq!(
+        line(dir.path(), "k1"),
+        None,
+        "and none is kept in its state"
+    );
+
+    let later = keeping_in(dir.path(), &store, &named);
+    let read = later.kept_holds().lines().expect("the folder lists");
+    let read: Vec<&str> = read.iter().map(|line| line.id.as_str()).collect();
+    assert_eq!(read, ["k1"], "a node started later reads the line back");
+    holds(dir.path(), "k2", &json!({}));
+    stands_in(&store, dir.path(), ("0e52", "LANE02"), "k2", &json!({}));
+    looks(&later);
+    assert!(
+        named.join("k1.json").exists() && named.join("k2.json").exists(),
+        "and keeps another beside it in the folder that was there"
+    );
+}
+
+// The folder named lies where another account may write beside it.
+// One that gives a group a bit, a link to a folder, or a file there
+// may hold lines the node never wrote: it reads none from it and
+// writes none, in it or in its state, and keeps its lines there
+// again once the folder is its account's alone.
+#[tokio::test]
+async fn a_named_folder_that_is_not_its_accounts_alone_is_neither_read_nor_written() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (disk, named) = kept_disk(dir.path());
+    let store = Memory::default();
+    let skiff = keeping_in(dir.path(), &store, &named);
+    holds(dir.path(), "k1", &json!({}));
+    stands_in(&store, dir.path(), ("0e51", "LANE01"), "k1", &json!({}));
+    looks(&skiff);
+    assert!(named.join("k1.json").exists(), "a line is kept while it is");
+
+    fs::set_permissions(&named, fs::Permissions::from_mode(0o750)).expect("opened to a group");
+    holds(dir.path(), "k3", &json!({}));
+    stands_in(&store, dir.path(), ("0e53", "LANE03"), "k3", &json!({}));
+    looks(&skiff);
+    assert!(
+        skiff.kept_holds().lines().is_err(),
+        "a folder open to a group is not read"
+    );
+    assert!(
+        !named.join("k3.json").exists(),
+        "and no line is written in it"
+    );
+    assert_eq!(line(dir.path(), "k3"), None, "nor in its state");
+
+    fs::set_permissions(&named, fs::Permissions::from_mode(0o700)).expect("shut again");
+    let real = disk.join("elsewhere");
+    fs::rename(&named, &real).expect("moved away");
+    std::os::unix::fs::symlink(&real, &named).expect("a link in its place");
+    looks(&skiff);
+    assert!(
+        skiff.kept_holds().lines().is_err(),
+        "a link to a folder is not read"
+    );
+    assert!(!real.join("k3.json").exists(), "nor written through");
+
+    fs::remove_file(&named).expect("the link goes");
+    fs::write(&named, "").expect("a file in its place");
+    looks(&skiff);
+    assert!(
+        skiff.kept_holds().lines().is_err(),
+        "a file there is not read"
+    );
+
+    fs::remove_file(&named).expect("the file goes");
+    fs::rename(&real, &named).expect("moved back");
+    looks(&skiff);
+    assert!(
+        named.join("k3.json").exists(),
+        "once it is its account's alone the line is kept there"
+    );
+}
