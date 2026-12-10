@@ -3,7 +3,9 @@
 //! for that name, so a line written from a way another machine passed on
 //! proves no more than that way says, for as long as the ways kept say
 //! it. And a home's dial of a room by its provider's program, which is
-//! no such line and is held to no way.
+//! no such line and is held to no way. And what a file of SSH links
+//! says of the machine a line of it reaches, on a line of its own:
+//! the name its far end is held to before it says one.
 //!
 //! Long because each test starts a node of its own and plays the far
 //! ends of its lines, over one stand-in and one set of helpers they
@@ -281,6 +283,34 @@ fn started(home: &Path) -> Running {
             .spawn()
             .expect("the node starts"),
     )
+}
+
+/// Has the file of SSH links in `home`, once [`furnished`], name the
+/// machine its line to each address of `there` reaches as the name
+/// beside it, each on a line of its own that opens with `#`, which a
+/// node that reads no such line passes over.
+fn named(home: &Path, there: &[(&str, &str)]) {
+    let lines = home.join("lines");
+    let mut said = fs::read_to_string(&lines).expect("the file of SSH links is read");
+    for (address, name) in there {
+        said.push_str(&format!("# mycelium@{address} is named {name}\n"));
+    }
+    fs::write(lines, said).expect("the file of SSH links names them");
+}
+
+/// Has the stand-in at each address of `there` say the way of the
+/// machine beside it, at that address, as its own word, once it is
+/// answered ([`told`]).
+fn saying_its_own(home: &Path, there: &[(&str, &str)]) {
+    let at = now().to_string();
+    for (address, name) in there {
+        let says = json!({"Ways": {"ways": [{"way": way(name, address), "at": at}]}});
+        fs::write(
+            home.join("bin").join(format!("own-{address}")),
+            format!("{says}\n"),
+        )
+        .expect("the way it says");
+    }
 }
 
 /// Kestrel's node as it is started in `home`, once [`furnished`], to
@@ -829,6 +859,78 @@ fn a_room_keeps_the_way_a_far_end_last_said_of_a_machine_while_unheld() {
     );
 }
 
+// A line of a room's SSH file pins the first name said over it and
+// nothing before it, so nothing held its far end to the name it
+// said, and its word of its own way writes no record there (#2285).
+// A room dials every sibling by such a line, so the half of each
+// pair that dials learned no sibling's way from that sibling. The
+// file may now say which machine a line reaches, on a line of its
+// own that opens with `#`: whoever wrote the line held its far end
+// to that name before it said one, as a place that is the name
+// does (the owner's seat, 448f2113, 10 December 2026). One its file
+// names nothing for is held to none, as before.
+#[test]
+fn a_room_keeps_as_its_own_word_the_way_of_a_line_its_file_names_as_it_says() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren"), ("192.0.2.11", "osprey")];
+    furnished(home, &[], &there);
+    named(home, &[("192.0.2.10", "wren")]);
+    saying_its_own(home, &there);
+    let _node = started(home);
+    let ways = home.join("s").join("mycelium").join("ways");
+
+    for (address, _) in there {
+        told(home, address);
+    }
+    let own = fs::read_to_string(ways.join("wren")).unwrap_or_default();
+    assert!(
+        own.starts_with("# heard from wren at ") && own.contains("wren 192.0.2.10 "),
+        "the far end of a line its file names as it says has its own word of its way let go: \
+         {own:?}"
+    );
+    assert!(
+        !ways.join("osprey").exists(),
+        "the far end of a line its file names nothing for is taken at its word of its way"
+    );
+}
+
+// The name a file gives is its writer's word of one machine. A far
+// end that says another name than its line's is not that machine,
+// and two names for one line are no word at all: either is held to
+// no name before its hello, as a line its file names nothing for,
+// and the log says which.
+#[test]
+fn a_room_holds_to_no_name_a_line_its_file_names_otherwise_or_twice() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.12", "gull"), ("192.0.2.13", "plover")];
+    furnished(home, &[], &there);
+    named(
+        home,
+        &[
+            ("192.0.2.12", "heron"),
+            ("192.0.2.13", "plover"),
+            ("192.0.2.13", "dunlin"),
+        ],
+    );
+    saying_its_own(home, &there);
+    let (_node, log) = Log::of(home);
+    let ways = home.join("s").join("mycelium").join("ways");
+
+    log.says("gives the machine mycelium@192.0.2.13 reaches more than one name, dunlin, plover");
+    log.says("gull is reached by a line of this node's SSH file that its file names heron");
+    for (address, _) in there {
+        told(home, address);
+    }
+    for name in ["gull", "heron", "plover", "dunlin"] {
+        assert!(
+            !ways.join(name).exists(),
+            "a way is kept under {name}, which nothing held a far end to"
+        );
+    }
+}
+
 /// Stands in for a provider's program, and for the room it reaches:
 /// asked for a link, it says the node's own hello back as skiff, a
 /// machine that releases none, and declares what the node's machine
@@ -1019,6 +1121,50 @@ fn a_room_asks_how_a_take_went_of_no_line_of_its_ssh_file_whatever_way_it_keeps(
             "{machine} was asked how its take went all the same"
         );
     }
+}
+
+// What a room is asked of how its take went is read as its
+// machine's own word, so it is asked only where something held it
+// to its name before it said one. The file of SSH links that names
+// the machine a line reaches does: so a room asks it of the far end
+// of a line its file names as it says, and of none it names
+// otherwise.
+#[test]
+fn a_room_asks_how_a_take_went_of_a_line_its_file_names_as_it_says() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren"), ("192.0.2.12", "gull")];
+    furnished(home, &[], &there);
+    named(home, &[("192.0.2.10", "wren"), ("192.0.2.12", "heron")]);
+    let bin = home.join("bin");
+    fs::write(bin.join("stands"), STANDS).expect("what each answers");
+    let _node = started(home);
+    for (address, _) in there {
+        answered(home, address);
+    }
+
+    let (ended, printed, failed) = stood(home, "wren");
+    assert!(
+        ended,
+        "the far end of a line its file names as it says isn't asked how its take went: {failed}"
+    );
+    assert_eq!(
+        printed,
+        format!("{}\n", STANDS.replace("kestrel", "wren")),
+        "what that room answered isn't what is printed"
+    );
+    let (ended, printed, failed) = stood(home, "gull");
+    assert!(
+        !ended
+            && printed.is_empty()
+            && failed.contains("which pins the first name said over it and nothing before it"),
+        "one that says another name than its line's is taken at its word (ended well: {ended}, \
+         printed {printed:?}, said {failed:?})"
+    );
+    assert!(
+        !bin.join("stood-192.0.2.12").exists(),
+        "gull was asked how its take went all the same"
+    );
 }
 
 /// Stands in for a provider's program, and for the machine at the
