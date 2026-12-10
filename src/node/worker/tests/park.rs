@@ -425,6 +425,60 @@ async fn a_naming_of_more_than_its_holds_own_session_leaves_it_told_of_no_asker(
     }
 }
 
+// The owner's ruling of 9 December 2026, on the desk's read: a room
+// seat's own restart is a naming, so the first one took from its
+// hold who asked its start, for good, and every seat started again
+// by the harness lost what it reads to know it may post. A naming
+// that is pi's bare word, `--session`, the session the node itself
+// seated in that hold, and each flag of its model at most once,
+// begins no other program: its hold is told who asked as before,
+// and stays unmarked.
+#[tokio::test]
+async fn a_seat_that_names_its_own_session_again_is_still_told_who_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut seat = room(dir.path(), Some("\"fence\""));
+    booked(&seat, vouched(), "skiff", "5e551011");
+    seated(&mut seat, "01a1", false);
+    let before = told(&seat).await;
+    assert_eq!(
+        before["Ok"]["StartedOwn"]["asked"]["from"],
+        json!("kestrel"),
+        "its first program is told who asked: {before}"
+    );
+    let bare = json!(["pi", "--session", "01a1"]);
+    let with_its_model = json!([
+        "pi",
+        "--session",
+        "01a1",
+        "--model",
+        "opus-5",
+        "--models",
+        "opus-*,sonnet-5",
+        "--provider",
+        "anthropic",
+        "--thinking",
+        "high",
+    ]);
+    for command in [bare, with_its_model] {
+        let naming = json!({"AgainOwn": {"command": command, "at_once": true}});
+        let (_, named) = asked(client_with(&seat, &Holdings::default()), naming.clone()).await;
+        assert_eq!(
+            named,
+            json!({"Ok": {"Named": {"held": "5e551011"}}}),
+            "its own session is named again: {naming}"
+        );
+        assert_eq!(
+            told(&seat).await,
+            before,
+            "and its hold is told who asked, as before: {naming}"
+        );
+    }
+    assert!(
+        !seat.is_marked("5e551011"),
+        "nor is the hold marked as one that named another program"
+    );
+}
+
 // The council on this change, twice: the seats mark a hold once it
 // and its agent fence are found for a naming, before the command is
 // judged as pi's or anything is written, and no ask unmarks it. So
