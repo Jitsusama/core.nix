@@ -473,6 +473,36 @@ async fn of_two_saying_a_booked_holds_id_from_other_machines_the_order_holds() {
     );
 }
 
+// Its twin, a test lead's row of 10 December 2026: the sayer that
+// declares is on tern, after skiff, and the one that declares none is
+// on kestrel. Neither is the one the book started, so skiff's OAR001
+// keeps the purpose. A book that counted for tern's would hand it to
+// OAR003, and one that counted for kestrel's to OAR002.
+#[tokio::test]
+async fn of_two_saying_a_booked_holds_id_from_other_machines_this_one_keeps_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store) = skiff_declaring(dir.path());
+    far_rowing(
+        &store,
+        ("s-oar2", "OAR002"),
+        ("kestrel", "5e552022"),
+        &json!({}),
+    );
+    far_rowing(
+        &store,
+        ("s-oar3", "OAR003"),
+        ("tern", "5e552022"),
+        &json!({"subjects": ["harbour:oars"]}),
+    );
+    booked(&shared, &json!({"Agent": "fence"}), ("wren", "5e552022"));
+    shared.read_sessions();
+    assert_eq!(
+        oar1_says(&shared),
+        (Some(json!(PURPOSE)), None, json!(["s-oar2", "s-oar3"])),
+        "neither kestrel's nor tern's is wren's, so skiff's declarer keeps it"
+    );
+}
+
 // The same row: a start the book keeps as the person's names no
 // starter, so it books nothing, and the order before the book holds.
 // The point is that it is counted toward KESTRL all the same
