@@ -3765,8 +3765,13 @@ Three seams shape a link:
   admits only NAME, since the key proved it, and refuses an end saying
   it is another; anything else asked is refused, said to the asker, and
   kept as a JSON line in `refused-keys.jsonl` in mycelium's folder:
-  what was asked to its first 512 characters, beside its whole
-  length as `asked_chars`, and why to its first 2048.
+  the name its line gives as `from`, to its first 200 characters;
+  what was asked to its first 512, beside its whole length as
+  `asked_chars`; and why, whole where it is no longer than 2048
+  characters and else what opens it and what ends it, 2048 in
+  all with ` [cut] ` between, beside its whole length as
+  `why_chars`. A refusal says what was asked at one end of why
+  and the reason at the other, so both ends are kept.
   A node that such a machine dials may be told its name, alone, in
   `--copies-link-in NAME`, given once: the name that machine says
   in its hello, held to the letters and the length that
@@ -23599,8 +23604,8 @@ key's line names (`--state`): an end's first word writes the
 record in the folder its line names, so read there, a line could
 name a folder that names its own key the maker's. Such a key is
 refused and the refusal kept in that folder's `refused-keys.jsonl`
-as any a key is refused, with why whole, the mend of a first
-word's record among it; that needn't be the file a key's other
+as any a key is refused, with why as any is kept, the mend of a
+first word's record among it; that needn't be the file a key's other
 refusals are kept in, which is in the folder its line names or
 its login's own. The key
 itself is told one sentence, that ROOM opens a session for its

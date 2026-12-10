@@ -5732,9 +5732,8 @@ const REFUSED_TAIL: u64 = 64 * 1024;
 /// refusal is answered, so it reads the end of one file and writes
 /// one line, and waits on nothing else.
 fn refused_names_kept(state: PathBuf, keyed: &Keyed) {
-    let key = keyed
-        .kept_as()
-        .map(|(far, pinned)| (far.to_owned(), pinned));
+    let first = |far: &str| far.chars().take(REFUSED_FROM_MOST).collect::<String>();
+    let key = keyed.kept_as().map(|(far, pinned)| (first(far), pinned));
     link::copies::keep_refusals_by(move |said, why| {
         let now = jiff::Timestamp::now();
         let key = key.as_ref().map(|(far, pinned)| (far.as_str(), *pinned));
@@ -6119,7 +6118,8 @@ enum Unopened {
         /// nor of what is held where.
         said: String,
         /// What is kept of it among the keys refused, for the person
-        /// of this machine: the whole of why.
+        /// of this machine: all of why, cut as any kept refusal's is
+        /// ([`keep_refused`]).
         kept: String,
     },
     /// The maker's key asked for what isn't there to open now.
@@ -6547,26 +6547,53 @@ impl Raw {
 }
 
 /// The most of what a key asked that a kept refusal holds, in
-/// characters, and the most of why, which may say what was asked
-/// again: a key asks whatever it likes, and a line longer than the
-/// end of the file a refused name's pacing reads would leave it
-/// nothing whole to read ([`refused_lately`]).
+/// characters, the most of why, which may say what was asked
+/// again, and the most of the name the key's line gives: a key
+/// asks whatever it likes, a line a way passed on names whatever
+/// that way said, and a line longer than the end of the file a
+/// refused name's pacing reads would leave it nothing whole to
+/// read ([`refused_lately`]).
 const REFUSED_ASK_MOST: usize = 512;
 const REFUSED_WHY_MOST: usize = 2048;
+const REFUSED_FROM_MOST: usize = 200;
+
+/// What stands between the two ends kept of words cut in their
+/// middle ([`both_ends`]).
+const CUT: &str = " [cut] ";
+
+/// `words` whole where they are no longer than `most` characters,
+/// and else what opens them and what ends them, `most` characters
+/// in all with [`CUT`] between. A refusal says what was asked at
+/// one end of why and the reason at the other, in whichever order
+/// its sentence has them, so neither end is the one to lose.
+fn both_ends(words: &str, most: usize) -> String {
+    let all = words.chars().count();
+    if all <= most {
+        return words.to_owned();
+    }
+    let kept = most.saturating_sub(CUT.chars().count());
+    let (opens, ends) = (kept - kept / 2, kept / 2);
+    let head: String = words.chars().take(opens).collect();
+    let tail: String = words.chars().skip(all - ends).collect();
+    format!("{head}{CUT}{tail}")
+}
 
 /// Keeps, in `state`'s `refused-keys.jsonl`, that `from`'s key asked
-/// `original` and was refused for `why`, a JSON line each: what was
-/// asked to its first [`REFUSED_ASK_MOST`] characters beside its
-/// whole length (`asked_chars`), and why to its first
-/// [`REFUSED_WHY_MOST`].
+/// `original` and was refused for `why`, a JSON line each: the name
+/// to its first [`REFUSED_FROM_MOST`] characters, what was asked to
+/// its first [`REFUSED_ASK_MOST`] beside its whole length
+/// (`asked_chars`), and why whole or by its two ends
+/// ([`both_ends`]), [`REFUSED_WHY_MOST`] at most, beside its whole
+/// length (`why_chars`).
 fn keep_refused(state: &Path, from: &str, original: Option<&str>, why: &str) {
     let first = |words: &str, most| words.chars().take(most).collect::<String>();
     let line = serde_json::json!({
         "at": jiff::Timestamp::now().to_string(),
-        "from": from,
+        "from": first(from, REFUSED_FROM_MOST),
         "asked": original.map(|asked| first(asked, REFUSED_ASK_MOST)),
         "asked_chars": original.map(|asked| asked.chars().count()),
-        "why": first(why, REFUSED_WHY_MOST),
+        "why": both_ends(why, REFUSED_WHY_MOST),
+        "why_chars": why.chars().count(),
     });
     refusal_kept(state, &line);
 }
