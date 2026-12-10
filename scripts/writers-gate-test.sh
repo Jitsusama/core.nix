@@ -78,6 +78,7 @@ echo "$*" >> "${STUB}/cargo"
 stands=$(git rev-parse HEAD 2> /dev/null) || stands=nowhere
 left=$(git status --short 2> /dev/null | grep -c .) || left=0
 echo "${stands} left=${left} $*" >> "${STUB}/cargo-at"
+echo "${CARGO_TARGET_DIR:-none} $*" >> "${STUB}/cargo-kept"
 ordered() {
   local code=0
   [[ ! -f ${STUB}/rc-$1 ]] || code=$(< "${STUB}/rc-$1")
@@ -321,8 +322,6 @@ ran_at() {
   tests_elsewhere=$(grep -c -v "^$1 left=0 " <<< "${lines}") || tests_elsewhere=0
   [[ -n ${lines} ]] || tests_elsewhere=0
 }
-# Whether every test and the count ran at the commit named, six
-# askings of cargo in all.
 # Where a run in the checkout named keeps its tip's checkout, under
 # the target folder named: `tip-` and a short sum of where the run's
 # checkout lies, as git says it.
@@ -332,6 +331,23 @@ kept_for() {
   named=$(printf '%s' "${top}" | sha256sum)
   echo "$2/gate/tip-${named:0:12}"
 }
+# Whether each of cargo's five test askings kept its build under the
+# folder named, and none anywhere else.
+built_under() {
+  local kept elsewhere lines=""
+  [[ ! -f ${STUB}/cargo-kept ]] || lines=$(grep -E ' test ' "${STUB}/cargo-kept") || lines=
+  kept=$(grep -c . <<< "${lines}") || kept=0
+  elsewhere=$(grep -c -v -E "^$1/(lib|rest) " <<< "${lines}") || elsewhere=0
+  [[ -n ${lines} ]] || elsewhere=0
+  if [[ "${kept} ${elsewhere}" != "5 0" ]]; then
+    echo "FAIL $2: cargo was asked ${kept} times for a test," \
+      "${elsewhere} of them built anywhere but under ${1}" >&2
+    cut -c1-160 "${STUB}/cargo-kept" >&2
+    failed=1
+  fi
+}
+# Whether every test and the count ran at the commit named, six
+# askings of cargo in all.
 tests_at() {
   ran_at "$1"
   if [[ "${tests_ran} ${tests_elsewhere}" != "6 0" ]]; then
@@ -616,7 +632,16 @@ check 0 has "${log}" "tests: programs 5 of 5 listed, passed 12, failed 0" \
   "a test program main gained since the head was cut is run at the tip and counted"
 check 0 has "${log}" "the tests run at the tip ${more_tip}, the head as it lands on main" \
   "and the log says where the tests ran"
+check 0 has "${log}" "the tip holds main as far as ${more:0:12}, 1 behind main as fetched" \
+  "and how far the tip holds main, with what main as fetched gained since"
 tests_at "${more_tip}" "with a tip every test and the count of programs run in the tip's tree"
+# Cargo takes a build as fresh where no source file is newer than it,
+# whichever tree it was built of: the tip's tests keep their builds
+# in folders of the tip's checkout's own, where the head's tree and
+# another checkout's tip build nothing.
+first_kept=$(kept_for "${work}/run" "${work}/target")
+built_under "${first_kept}.built" \
+  "with a tip the tests are built in folders of the tip's checkout's own"
 lints=$(grep -c "^${plain} left=[0-9]* \(fmt --check\|clippy \)" "${STUB}/cargo-at") || lints=0
 if [[ ${lints} != 2 ]]; then
   echo "FAIL with a tip the format check and clippy still read the head: ${lints} of 2 did" >&2
@@ -635,6 +660,7 @@ mkdir -p "${kept_tip}/src" "${kept_tip}/tests"
 echo 'pub fn stray() {}' >> "${kept_tip}/src/lib.rs"
 echo '#[test] fn stray() {}' > "${kept_tip}/tests/stray.rs"
 echo "what git is told to pass over" > "${kept_tip}/stray.kept"
+git init -q "${kept_tip}/nested"
 dated=$(stat -c %y "${kept_tip}/Cargo.toml" 2> /dev/null) || dated="no file"
 orders
 mac_fetched
@@ -645,6 +671,10 @@ check 0 has "${log}" "tests: programs 4 of 4 listed, passed 10, failed 0" \
 tests_at "${tip}" "a second run in the folder moves the kept checkout to its tip and clears it"
 if [[ -e ${kept_tip}/stray.kept ]]; then
   echo "FAIL a file git passes over, left by an earlier run, is gone from the kept checkout" >&2
+  failed=1
+fi
+if [[ -e ${kept_tip}/nested ]]; then
+  echo "FAIL a repository of its own, left inside by an earlier run, is gone as well" >&2
   failed=1
 fi
 dated_now=$(stat -c %y "${kept_tip}/Cargo.toml" 2> /dev/null) || dated_now="none"
@@ -667,6 +697,7 @@ ran "${work}/later-origin" "${plain}"
 check 0 has "${log}" "no tip is named, so the tests run at the head ${plain:0:12}: what main gained since ${main:0:12} is not run against it, and a run with no tip lands nothing" \
   "with no tip the log says the tests are the head's and what that leaves unrun"
 tests_at "${plain}" "with no tip every test and the count run at the head"
+built_under "${work}/target/gate" "with no tip the tests are built where the head's always were"
 # A tip that doesn't hold the head ends the run before a step, and so
 # does one that can't be had: nothing is built or tested at either.
 orders
@@ -675,12 +706,14 @@ check 1 has "${log}" "TIP IS RED: the tip ${tip:0:12} doesn't hold the head ${sh
   "a tip that doesn't hold the head is refused"
 check 1 lacks "${asked}" "mycelium" "and nothing is built at it"
 check 1 lacks "${cargos}" "test" "nor any test run"
+check 1 lacks "${cargos}" "fmt" "nor a lint before it"
 orders
 gone=0123456789abcdef0123456789abcdef01234567
 ran "${work}/origin" "${plain}" "${gone}"
 check 1 has "${log}" "the tip ${gone} can't be had from origin, so nothing is run at it" \
   "a tip that can't be had ends the run"
 check 1 lacks "${asked}" "mycelium" "with nothing built at it"
+check 1 lacks "${cargos}" "fmt" "and no lint run before it ends"
 check 1 lacks "${log}" "Not a valid object name" "and the log holds no word of git's own asking after it"
 said_rc=$(< "${work}/out/rc")
 if [[ ${said_rc} != rc=no-tip ]]; then
@@ -692,7 +725,11 @@ fi
 # its links to what git holds would be written: git asked in that
 # folder answers for the run's checkout, and moving or clearing that
 # would take the head from under the lints. The tip is laid in a
-# checkout made there anew and the run's own stays at the head.
+# checkout made there anew and the run's own stays at the head. The
+# folder is named as the run's checkout sees it, `target`: the tests,
+# which run in the tip's checkout, keep their builds beside that
+# checkout all the same, not in a `target` inside it that the next
+# run's clearing would remove.
 orders
 mac_fetched
 shell_says
@@ -703,11 +740,13 @@ target=${work}/run/target
 inside=$(kept_for "${work}/run" "${target}")
 mkdir -p "${inside}/.git/objects/info"
 echo "an earlier run's" > "${inside}/left"
+target=target
 attempt "${plain}" "${more_tip}"
 target=${work}/target
 check 0 has "${log}" "tests: programs 5 of 5 listed, passed 12, failed 0" \
   "a plain folder inside the run's checkout is made the tip's checkout anew"
 tests_at "${more_tip}" "and every test and the count run at the tip there"
+built_under "${inside}.built" "and a target folder named from the checkout keeps them beside the tip's"
 stood=$(git -C "${work}/run" rev-parse HEAD)
 if [[ ${stood} != "${plain}" || ! -d ${work}/run/target/gate ]]; then
   echo "FAIL the run's own checkout stays at the head with its folders: ${stood}" >&2
@@ -756,6 +795,9 @@ WRITERS_GATE_OUT="${work}/out2" CARGO_TARGET_DIR="${target}" \
 cd "${work}"
 exec {others}>&-
 tests_at "${more_tip}" "a run in another checkout on the same target folder tests at its own tip"
+second_kept=$(kept_for "${work}/run2" "${work}/target")
+built_under "${second_kept}.built" \
+  "and builds its tests in folders of its own, not the first one's"
 stands=$(git -C "${kept_tip}" rev-parse HEAD 2> /dev/null) || stands="no checkout"
 other=$(kept_for "${work}/run2" "${work}/target")
 if [[ "${code} ${stands}" != "0 ${tip}" || ${other} == "${kept_tip}" ]]; then
