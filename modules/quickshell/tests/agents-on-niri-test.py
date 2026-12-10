@@ -57,7 +57,7 @@ import launcher_on_niri
 import pytest
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator, Mapping
+    from collections.abc import Callable, Collection, Iterator, Mapping
 
     from launcher_on_niri import Json, Shell
 
@@ -3538,19 +3538,26 @@ def steers(address: str) -> set[Path]:
     return set(inbox.glob("*.json"))
 
 
-def heard_since(shell: Shell, taken: int, what: str) -> None:
-    """Wait until the shell has sorted its sessions again since it had taken `taken`.
+def wanting_since(shell: Shell, address: str) -> str | None:
+    """Give since when the shell holds the session at `address` wanting him, None if not."""
+    asked = f"qs -p {shell.folder} ipc call pi wanting {address}"
+    return cast("str | None", json.loads(shell.as_account(asked)))
 
-    A case that lays sessions wanting looks reads the count first and waits here before it
-    opens the launcher: the node tells a watch no more than once a second, so its sessions
-    came in the one telling that took the case before's as many, To Read's count stood as
-    it was, and For You, stepped into before that telling, listed that case's looks for
-    as long as nothing else moved (five gates and a round of the net's on 10 December,
-    the wait for a case's rows running out).
+
+def heard_wanting(shell: Shell, addresses: Collection[str], since: str) -> None:
+    """Wait until the shell holds each session of `addresses` wanting him since `since`.
+
+    A case that lays sessions wanting looks waits here before it opens the launcher: the
+    node tells a watch no more than once a second, so its sessions came in the one telling
+    that took the case before's as many, To Read's count stood as it was, and For You,
+    stepped into before that telling, listed that case's looks for as long as nothing else
+    moved (five gates and a round of the net's on 10 December, the wait for a case's rows
+    running out). It asks the shell for each session's own want: a count of its sortings
+    moved on any telling, one of the case before's going alone among them (#9481's round).
     """
     deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
-    while sortings_taken(shell) == taken:
-        assert time.monotonic() < deadline, f"the shell never heard {what}"
+    while late := [one for one in addresses if wanting_since(shell, one) != since]:
+        assert time.monotonic() < deadline, f"the shell never heard {late} wanting since {since}"
         time.sleep(launcher_on_niri.POLL)
 
 
@@ -3562,10 +3569,10 @@ def showings_laid(
     Gives where the first's copy and the second's go, in the shell's runtime folder. A
     case after another's gives `shown` of its own, each session's address and its look's
     title, so a row it waits for is one it laid. It returns once the shell has heard them
-    (heard_since).
+    (heard_wanting), and takes them away again where it never does, as its callers lay
+    before the try that would.
     """
     shown = shown or {"SHOWER": "First Showing", "SHOWN2": "Second Showing"}
-    taken = sortings_taken(shell)
     since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     for address, title in shown.items():
         look = {"kind": "file", "title": title, "target": "/home/room/notes.txt", "text": words}
@@ -3582,7 +3589,11 @@ def showings_laid(
     first, second = (
         runtime / f"quickshell-look-want-{address}-approval-{stamp}.txt" for address in shown
     )
-    heard_since(shell, taken, f"the sessions of {shown}")
+    try:
+        heard_wanting(shell, shown, since)
+    except AssertionError:
+        showings_gone(shell, first, second)
+        raise
     return first, second
 
 
@@ -3696,22 +3707,54 @@ def test_a_selection_whose_other_look_cant_be_written_keeps_the_launcher_too(
     a_selections_stay_holds(shell, shown, "SHOWN6")
 
 
-def plain_look_laid(title: str) -> Path:
-    """Lay a look no want raised and that asks nothing, which opens once the launcher is gone."""
+def test_return_over_two_looks_that_wait_for_the_launcher_to_go_opens_each(
+    shell: Shell,
+) -> None:
+    """Return over a selection of two looks no want raised opens each, the launcher gone.
+
+    A row that waits for the launcher to be gone was kept as the one row waiting, so the
+    second of a selection's took the first's place: one opened, where the foot had said
+    two did (#9481's round).
+    """
+    targets = {"Plain First": "/etc/hostname", "Plain Second": "/etc/hosts"}
+    looks = [plain_look_laid(title, target) for title, target in targets.items()]
+    before = opened_before()
+    try:
+        returned_over(shell, list(targets))
+        shell.launcher_closed()
+        opened = opened_all(before, len(targets))
+        assert sorted(opened) == sorted(targets.values()), (
+            f"two looks run once the launcher was gone opened {opened}, not {targets}"
+        )
+    finally:
+        for look in looks:
+            look.unlink(missing_ok=True)
+        shell.close_launcher()
+
+
+def plain_look_laid(title: str, target: str = "/etc/hostname") -> Path:
+    """Lay a look no want raised and that asks nothing, which opens once the launcher is gone.
+
+    Its id is its title's, so two laid together are two looks.
+    """
     looks = STATE / "pi/agentic-harness.pi/looks"
     looks.mkdir(parents=True, exist_ok=True)
-    look = looks / "plain.json"
+    named = title.lower().replace(" ", "-")
+    look = looks / f"{named}.json"
     # It came just now, since one three days old goes quiet (launcher/Looks.js).
     came = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    said = {"v": 1, "id": "plain", "title": title, "target": "/etc/hostname", "kind": "file"}
+    said = {"v": 1, "id": named, "title": title, "target": target, "kind": "file"}
     # It asks nothing, said as the harness says it, so it lies in To Read (Looks.js).
     said.update({"state": "waiting", "at": came, "address": "LISTEN", "asks": False})
     launcher_on_niri.laid_whole(look, json.dumps(said))
     return look
 
 
-def returned_over(shell: Shell, titles: list[str]) -> None:
-    """Press Return over a selection of To Read's rows `titles`, which lie together there."""
+def returned_over(shell: Shell, titles: list[str]) -> list[str]:
+    """Press Return over a selection of To Read's rows `titles`, which lie together there.
+
+    Gives them as they lay there, first to last, read before the press.
+    """
     if shell.showing()["held"][-1:] != ["To Read"]:
         in_for_you(shell)
         shell.launcher_until(lambda shown: "To Read" in shown["rows"])
@@ -3728,6 +3771,15 @@ def returned_over(shell: Shell, titles: list[str]) -> None:
     shell.launcher_until(lambda shown: shown["mode"] == "visual")
     shell.down_to(ends[-1])
     shell.send_key("ret")
+    return ends
+
+
+def opened_among(before: list[str], wanted: str) -> None:
+    """Wait until `wanted` is among the links asked to be opened since `before` was read."""
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while wanted not in (opened := opened_before()[len(before) :]):
+        assert time.monotonic() < deadline, f"{wanted} was never asked to open, only {opened}"
+        time.sleep(launcher_on_niri.POLL)
 
 
 def opened_all(before: list[str], count: int) -> list[str]:
@@ -3747,7 +3799,10 @@ def a_selections_stay_holds(
     A look `plain` lies among them where named: raised by no want, it runs once the launcher
     is gone, and shut it outright on the why (#9462's round). The rows that go open and
     nothing more, the look that opened nothing is answered nothing, the keys are never let
-    go, and the stay is that Return's alone: with the copy writable, the next closes.
+    go, and the stay is that Return's alone: with the copy writable, Return over its row
+    closes and opens it. That Return is over the one row, which is sure to be listed still,
+    and the wait is for its copy among what opened: over the rows still listed, read once
+    as they were leaving, a count of openings was met by another's (#9481's round).
     """
     titles = list(shown.values())
     copies = showings_laid(shell, "The same words, twice.\n", shown)
@@ -3759,7 +3814,11 @@ def a_selections_stay_holds(
     told = steers(unwritten)
     before, mark = opened_before(), shell.mark()
     try:
-        returned_over(shell, [*titles, *([plain] if plain else [])])
+        lain = returned_over(shell, [*titles, *([plain] if plain else [])])
+        # As laid, so the look that stays runs first in one case and last in the
+        # other: only For You's tie-break held that, and neither case said it.
+        lying = [title for title in lain if title in titles]
+        assert lying == titles, f"the looks lay {lying}, not as laid, {titles}"
         opened = opened_all(before, len(wanted))
         stays_up_saying(shell, UNWRITTEN)
         opened = opened_before()[len(before) :]
@@ -3772,11 +3831,9 @@ def a_selections_stay_holds(
         let_go = [said for said in shell.said_since(mark)[0] if said == "let go of the keys"]
         assert not let_go, f"a Return that kept the launcher let go of the keys: {let_go}"
         blocked.rmdir()
-        left = [title for title in titles if title in shell.showing()["rows"]]
-        returned_over(shell, left)
+        returned_over(shell, [shown[unwritten]])
         shell.launcher_closed()
-        after = opened_all(before, len(wanted) + 1)
-        assert str(blocked) in after, f"the Return after a stay opened {after}, never {blocked}"
+        opened_among(before, str(blocked))
     finally:
         if look is not None:
             look.unlink(missing_ok=True)
@@ -3871,7 +3928,6 @@ def test_return_on_a_look_whose_session_cant_be_gone_to_keeps_the_launcher(shell
     and a look that opened nothing isn't answered as seen.
     """
     since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-    taken = sortings_taken(shell)
     for address, title in (("ROOMER", "Room Terminal"), ("ROOMR2", "Other Terminal")):
         wants = {
             "kind": "approval",
@@ -3886,7 +3942,7 @@ def test_return_on_a_look_whose_session_cant_be_gone_to_keeps_the_launcher(shell
         lay(address, f"{title} Quest", {"state": "listening", "busy": False, "wants": wants})
     steered = steers("ROOMER")
     try:
-        heard_since(shell, taken, "the two sessions showing their terminals")
+        heard_wanting(shell, ("ROOMER", "ROOMR2"), since)
         in_for_you(shell)
         shell.launcher_until(lambda shown: "To Read" in shown["rows"])
         shell.down_to("To Read")

@@ -28,11 +28,13 @@ const AHEAD: f64 = 3600.0;
 /// bytes; a larger one is nothing it wrote, and holds by its name alone.
 const READ: u64 = 64 * 1024;
 
-/// How long what a marker held is held past the marker's going, in
-/// seconds: a session woken clears its own marker as it starts, and its
-/// record names its new process only a moment later, so between the two
-/// nothing else says it goes on. The reading after the one that held it
-/// holds it however long after, since a survey may walk for longer.
+/// How long what a marker held is held past the first reading that
+/// finds the marker gone, in seconds: a session woken clears its own
+/// marker as it starts, and its record names its new process only a
+/// moment later, so between the two nothing else says it goes on.
+/// Counted from the reading that missed it and not from the last that
+/// held it, since a survey may walk for an hour between the two, and a
+/// step reads the markers for its look and again for each survey.
 const LINGERS: f64 = 300.0;
 
 /// The sessions parked now and the quests they had loaded, as the
@@ -79,14 +81,32 @@ pub fn read(parked: &Path, quests: &Path, (booted, now): (f64, f64), awake: &Awa
             return found;
         }
     };
-    for path in entries.filter_map(Result::ok).map(|entry| entry.path()) {
+    for entry in entries {
+        // A listing that fails part way told of fewer markers than there
+        // are, which the folder is counted for.
+        let Ok(entry) = entry else {
+            found.untold.push(parked.to_path_buf());
+            break;
+        };
+        let path = entry.path();
         if path.extension().is_none_or(|extension| extension != "json") {
             continue;
         }
-        // One gone since it was listed is a session woken, which its
-        // record or its host's roster now says.
-        let Ok(metadata) = fs::symlink_metadata(&path) else {
-            continue;
+        let metadata = match fs::symlink_metadata(&path) {
+            Ok(metadata) => metadata,
+            // One gone since it was listed is a session woken, which
+            // what the readings before held says for five minutes more.
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            // One listed that can't be looked at still holds the session
+            // it is named for, since whether it's a file of this boot
+            // and this week went unread, and is counted.
+            Err(_) => {
+                if let Some(session) = path.file_stem().and_then(|name| name.to_str()) {
+                    found.sessions.insert(session.to_owned());
+                }
+                found.untold.push(path);
+                continue;
+            }
         };
         let written = metadata
             .modified()
@@ -176,45 +196,52 @@ pub fn read_each(config: &Config, clock: (f64, f64), awake: &Awake) -> BTreeMap<
         .collect()
 }
 
-/// When a reading last held a name, in monotonic seconds, and which
-/// reading that was, counted from the guard's first.
-type Seen = (f64, u64);
+/// When a reading first found a name's marker gone, in monotonic
+/// seconds, and nothing while a marker holds it.
+type Missed = Option<f64>;
 
 /// What markers held lately, by its source and its name, against when a
-/// reading last held it.
+/// reading first missed it.
 #[derive(Debug, Default)]
 pub struct Lingering {
-    readings: u64,
-    sessions: HashMap<(String, String), Seen>,
-    quests: HashMap<(String, String), Seen>,
+    sessions: HashMap<(String, String), Missed>,
+    quests: HashMap<(String, String), Missed>,
 }
 
 impl Lingering {
     /// Notes what `read` holds at `now`, in monotonic seconds, and adds
-    /// to it what a reading held within the last five minutes: a daemon
-    /// reads the markers each minute, so what one held stays held until
-    /// its session's record can say it runs. What the reading before
-    /// this one held is added however long ago that was: a survey may
-    /// walk past the five minutes, and the look after it is the first
-    /// that could miss a session woken under it. Kept in memory alone:
-    /// a guard that starts reads what the markers say then.
+    /// to it what a marker held until a reading within the last five
+    /// minutes first found it gone: a daemon reads the markers each
+    /// minute, so what one held stays held until its session's record
+    /// can say it runs. The five minutes count from the first reading
+    /// that missed the marker, however long after the last that held
+    /// it: a survey may walk for an hour, and the readings of the step
+    /// after it, its look and each of its surveys, are the first that
+    /// could miss a session woken under it. One at an earlier second
+    /// than that first holds too, since a clock set back says nothing of
+    /// five minutes gone. A marker whose week ended lingers as one gone
+    /// does. Kept in memory alone: a guard that starts reads what the
+    /// markers say then.
     pub fn hold(&mut self, read: &mut BTreeMap<String, Parks>, now: f64) {
-        self.readings += 1;
-        let reading = self.readings;
         for (source, parks) in read.iter() {
             for session in &parks.sessions {
                 let name = (source.clone(), session.clone());
-                self.sessions.insert(name, (now, reading));
+                self.sessions.insert(name, None);
             }
             for quest in &parks.quests {
                 let name = (source.clone(), quest.clone());
-                self.quests.insert(name, (now, reading));
+                self.quests.insert(name, None);
             }
         }
-        let lately =
-            |(seen, held): &Seen| held + 1 >= reading || (0.0..=LINGERS).contains(&(now - seen));
-        self.sessions.retain(|_, seen| lately(seen));
-        self.quests.retain(|_, seen| lately(seen));
+        let read_now = |source: &str| read.get(source);
+        self.sessions.retain(|(source, session), missed| {
+            let held = read_now(source).is_some_and(|parks| parks.sessions.contains(session));
+            held || now - *missed.get_or_insert(now) <= LINGERS
+        });
+        self.quests.retain(|(source, quest), missed| {
+            let held = read_now(source).is_some_and(|parks| parks.quests.contains(quest));
+            held || now - *missed.get_or_insert(now) <= LINGERS
+        });
         for (source, session) in self.sessions.keys() {
             if let Some(parks) = read.get_mut(source) {
                 parks.sessions.insert(session.clone());
@@ -225,5 +252,57 @@ impl Lingering {
                 parks.quests.insert(quest.clone());
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::says;
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+    use std::time::Duration;
+
+    // `read` passes over a link and a pipe before it opens one, so what
+    // `says` refuses is one swapped in between the two: a link to a whole
+    // marker says nothing, and a pipe nobody writes to says nothing at
+    // once, where an open that waited would hold the guard's step for
+    // good. The pipe is read on a thread of its own, which a writer lets
+    // go where it did wait.
+    #[test]
+    fn a_marker_swapped_for_a_link_or_a_pipe_says_nothing_and_is_never_waited_on() {
+        let home = tempfile::tempdir().unwrap();
+        let whole = home.path().join("whole.json");
+        std::fs::write(&whole, r#"{"quest":"QEST-20200101-HELDAA"}"#).unwrap();
+        assert!(
+            says(&whole).is_some_and(|said| said["quest"] == "QEST-20200101-HELDAA"),
+            "a whole marker said nothing"
+        );
+        let link = home.path().join("link.json");
+        std::os::unix::fs::symlink(&whole, &link).unwrap();
+        assert_eq!(says(&link), None, "a marker was read through a link");
+        let pipe = home.path().join("pipe.json");
+        let name = CString::new(pipe.as_os_str().as_bytes()).unwrap();
+        assert_eq!(
+            unsafe { libc::mkfifo(name.as_ptr(), 0o600) },
+            0,
+            "no pipe could be made"
+        );
+        let (said, heard) = std::sync::mpsc::channel();
+        let read = pipe.clone();
+        let reader = std::thread::spawn(move || said.send(says(&read)));
+        let idle = Duration::from_secs(5);
+        let timed = test_pace::Timed::start();
+        let told = heard.recv_timeout(timed.allowed(idle));
+        if told.is_err() {
+            // Opened to write, which ends the reader's wait.
+            drop(std::fs::OpenOptions::new().write(true).open(&pipe));
+        }
+        reader.join().unwrap().unwrap();
+        assert_eq!(
+            told,
+            Ok(None),
+            "a pipe named as a marker was waited on or read: {}",
+            timed.said(idle)
+        );
     }
 }

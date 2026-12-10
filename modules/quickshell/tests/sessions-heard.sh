@@ -42,10 +42,12 @@ woken="sessions: s-DOZER4 was handed over to open no window, but it's parked her
 heard "one parked here handed over to open none" 1 "${woken}woken as it is, its window with it"
 heard "a hand-over's word to open none left, for the one above and no other" 1 \
   "was handed over to open no window, but"
-heard "the want bell held while his desktop marks him away" 1 \
+heard "the want bell held each time his desktop marks him away" 2 \
   "sessions: held the want bell for LIVE01 (a want), since his desktop marks him away"
-heard "the want bell rung, as first heard and once he's marked here again" 2 \
+heard "the want bell rung, as first heard and each time he's marked here again" 3 \
   "sessions: rang the want bell for LIVE01 (a want)"
+heard "the want bell rung for a call held until he's back, him marked here, its kind said" 2 \
+  "sessions: rang the want bell for LIVE01 (approval)"
 
 if [ "$off" != 0 ]; then
   echo "what the shell said:"
