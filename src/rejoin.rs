@@ -6014,21 +6014,33 @@ mod tests {
         mut watch: OneWatch,
         tell: &mpsc::UnboundedSender<()>,
     ) -> Option<i32> {
-        use std::task::Poll;
         let dir = over.node.parent().expect("the node's folder").to_owned();
+        let opens = async move {
+            watch.asked.recv().await.expect("the node is asked");
+            watch.goes.send(()).expect("the node goes on");
+            let kept = watch.went.recv().expect("the node went on");
+            recorded_as(&dir, 1);
+            tell.send(()).expect("the join is told");
+            kept
+        };
+        waits_beside(over, opens)
+    }
+
+    /// What the wait of `over` for a window ends with, on a runtime
+    /// of one thread as a join's is, where `beside` is turned before
+    /// the join each time the two are, until it ends with a node's
+    /// end of the watch, which is kept open to the end.
+    fn waits_beside(
+        over: &mut Over,
+        beside: impl Future<Output = std::os::unix::net::UnixStream>,
+    ) -> Option<i32> {
+        use std::task::Poll;
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .expect("a runtime");
         runtime.block_on(async {
-            let opens = async {
-                watch.asked.recv().await.expect("the node is asked");
-                watch.goes.send(()).expect("the node goes on");
-                let kept = watch.went.recv().expect("the node went on");
-                recorded_as(&dir, 1);
-                tell.send(()).expect("the join is told");
-                kept
-            };
+            let opens = beside;
             let waits = over.waits_for_a_window();
             tokio::pin!(opens, waits);
             // The node's end of the watch, kept open to the end.
@@ -6044,14 +6056,14 @@ mod tests {
             let within = Duration::from_secs(20);
             let ended = tokio::time::timeout(within, waited).await;
             let ended = ended.expect("the wait for a window ends");
-            assert!(kept.is_some(), "the node went on inside the join's turn");
+            assert!(kept.is_some(), "the join waited until its node had gone on");
             ended
         })
     }
 
-    // A window found open is joined at once whatever its node has
-    // said: one that took the join's watch and has said nothing yet
-    // is not waited for, and the join goes on knowing no session,
+    // A window found open waits for no word its node has not said
+    // yet: one that took the join's watch and has said nothing is
+    // not waited for, and the join goes on knowing no session,
     // which the try that follows watches for.
     #[test]
     fn a_window_found_open_waits_for_no_node_that_has_said_nothing() {
@@ -6146,6 +6158,67 @@ mod tests {
         assert!(
             !hold::named::seat(dir.path(), "win1").exists(),
             "and no session is kept"
+        );
+    }
+
+    // What the last read as a window is found open may end the
+    // watch by is a move falling due too: the node had listed the
+    // session in its hold and then on kestrel, with no words that
+    // join it there, and the time such a listing stands before it
+    // is taken for a move ran out inside the turn the window opened
+    // in. The join takes the move as due, keeping the machine it
+    // can't follow to so that is said once, and joins the window as
+    // it would have a turn earlier; the line it says is not held
+    // here. Without that last read the move is not heard before the
+    // window is joined. The join is turned after
+    // what goes on beside it: it has read all its node said by the
+    // second turn after that was written, and it looks at its record
+    // before the runtime has looked at its clock, which is stopped
+    // and moved by hand, so the case waits out no time.
+    #[test]
+    fn a_window_found_open_is_joined_where_a_move_fell_due_that_cant_be_followed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        recorded_as(dir.path(), 0);
+        let there = serde_json::json!({"SessionsChanged": {"sessions": [{
+            "id": "0e50",
+            "address": "HARBOR",
+            "machine": "kestrel",
+            "title": "Harbour work",
+            "groups": [],
+            "state": "idle",
+            "held": "ke57",
+            "at": "2026-11-16T10:05:00Z",
+        }]}});
+        let listed = format!("{}\n{there}", listing_it_as("idle"));
+        let mut watch = node_of_one_watch(dir.path(), Some(listed));
+        let (mut over, tell) = join_of_a_hold(dir.path());
+        // A listing elsewhere stands five seconds before it is a move.
+        over.returns_within = Duration::from_secs(5) * FOLLOWED_AFTER_PART;
+        let (record, tell) = (dir.path().to_owned(), &tell);
+        let opens = async move {
+            watch.asked.recv().await.expect("the node is asked");
+            watch.goes.send(()).expect("the node goes on");
+            let kept = watch.went.recv().expect("the node went on");
+            tokio::task::yield_now().await;
+            tokio::task::yield_now().await;
+            recorded_as(&record, 1);
+            tell.send(()).expect("the join is told");
+            tokio::time::pause();
+            tokio::time::advance(Duration::from_millis(5001)).await;
+            kept
+        };
+
+        let ended = waits_beside(&mut over, opens);
+
+        assert_eq!(ended, None, "the window is joined");
+        let seen = over
+            .windows
+            .as_ref()
+            .and_then(|windows| windows.seat.as_ref());
+        assert_eq!(
+            seen.map(|seat| (seat.id.as_str(), seat.unreached.as_deref())),
+            Some(("0e50", Some("kestrel"))),
+            "the move was taken as due, to a machine it can't follow to"
         );
     }
 }
