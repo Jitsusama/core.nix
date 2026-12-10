@@ -665,8 +665,12 @@ impl Passing {
     /// over a link nothing held to its name, is let go
     /// ([`Self::hear_its_own`]). Where the very way is held as
     /// heard from `maker`, one kept on an end's own first word,
-    /// the words say that the mark is why, what becomes of the way
-    /// and what mends it: the words any other gets say such a word
+    /// the words say that the mark is why, what becomes of the way,
+    /// what mends it and whose hand does, which is no session's on
+    /// this machine: taking the mark away is the one act that makes
+    /// such a maker read as laid (the security desk's read of
+    /// these words, 10 December 2026). The words any other gets say
+    /// such a word
     /// keeps the very way held as its maker's, which read false
     /// beside a way held as heard from the machine the record
     /// names (our council on the first-word maker, 000052: F2,
@@ -683,8 +687,10 @@ impl Passing {
                  having made this one only on its own first word, or by a record whose mark \
                  of that can't be looked for: a machine's own word takes no way heard from \
                  such a maker, so it stands as {made} said it and lapses a day after {made} \
-                 last did; a hand that knows {made} made {here} removes the mark \
-                 `said-made-by` beside `made-by` in {here}'s state, with the node stopped"
+                 last did; where the provider's own record says {made} made {here}, the \
+                 mark `said-made-by` beside `made-by` in {here}'s state is removed, with the \
+                 node stopped, by the person or by whoever made {here}, and by no session \
+                 on {here}"
             );
         }
         format!(
