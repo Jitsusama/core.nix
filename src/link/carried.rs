@@ -123,8 +123,8 @@ pub(super) struct Node {
     /// ended with none there; none while a node holds the asks or
     /// has just refused them.
     pub(super) away: Option<tokio::time::Instant>,
-    /// Whether the log was told the node went away, and not yet that
-    /// one answers again ([`from_node`]).
+    /// Whether the log was told the node went away, or that none
+    /// answers yet, and not since that one answers ([`from_node`]).
     told_away: bool,
 }
 
@@ -1017,7 +1017,11 @@ impl Drop for Carrying {
 /// dialled it, which otherwise reads nothing of a node that started
 /// again under a link that stands. A node back by the asking after
 /// the one that found none, [`ASKED_AGAIN_AFTER`] on, is said nothing
-/// of, as one that never went.
+/// of, as one that never went. A link no node has answered yet is
+/// told of in words of its own, that none answers it yet and then
+/// that one does: its node didn't go and come back, and the machine
+/// that dialled reads these lines to tell a node started again from
+/// one that was never there (our council 000060: F2, F9, F12).
 pub(super) fn from_node(
     node: PathBuf,
     (machine, copies): (&str, bool),
@@ -1055,18 +1059,9 @@ pub(super) fn from_node(
                 });
                 // Away at the asking before this one too: said once
                 // for each going, and never of a node back by the
-                // next asking. Whatever waits on the node is told
-                // nothing by it.
-                let told = taken.1.borrow().told_away;
-                if !noticed && !told {
-                    said!(
-                        "mycelium: this link carries its node's asks of {machine}, and its \
-                         node went away"
-                    );
-                    taken.1.send_if_modified(|node| {
-                        node.told_away = true;
-                        false
-                    });
+                // next asking.
+                if !noticed {
+                    node_away_still(&taken.1, &machine);
                 }
             }
             if let Err(error) = carried {
@@ -1108,21 +1103,53 @@ fn carries(machine: &str, copies: bool) -> Request {
     }
 }
 
+/// Tells the log, where it wasn't told since a node last answered,
+/// that the node this link asks for `machine` is away
+/// ([`from_node`]): that it went away, or, of a link no node has
+/// answered yet, that none answers it, since a link begun while
+/// its node was down saw none go. Whatever waits on the node is
+/// told nothing by it.
+fn node_away_still(taken: &watch::Sender<Node>, machine: &str) {
+    let was = *taken.borrow();
+    if was.told_away {
+        return;
+    }
+    if was.answered == 0 {
+        said!(
+            "mycelium: this link carries its node's asks of {machine}, and no node answers \
+             it yet"
+        );
+    } else {
+        said!("mycelium: this link carries its node's asks of {machine}, and its node went away");
+    }
+    taken.send_if_modified(|node| {
+        node.told_away = true;
+        false
+    });
+}
+
 /// Counts in `taken` that a node answered this link's asking of what
 /// it asks of `machine`, and tells the log first that one answers
-/// again, with how long none did, where it was told the node went
-/// away ([`from_node`]): whatever reads the count reads a log that
-/// already holds the line.
+/// again, or of the first to answer that one does, with how long
+/// none did, where it was told none was there ([`node_away_still`]):
+/// whatever reads the count reads a log that already holds the line.
 fn node_answered(taken: &watch::Sender<Node>, machine: &str) {
     let was = *taken.borrow();
     if was.told_away
         && let Some(since) = was.away
     {
-        said!(
-            "mycelium: this link carries its node's asks of {machine}, and its node answers \
-             again, after {} ms",
-            since.elapsed().as_millis()
-        );
+        let ms = since.elapsed().as_millis();
+        if was.answered == 0 {
+            said!(
+                "mycelium: this link carries its node's asks of {machine}, and a node answers \
+                 it, after {ms} ms"
+            );
+        } else {
+            said!(
+                "mycelium: this link carries its node's asks of {machine}, and its node \
+                 answers again, after {ms} ms"
+            );
+        }
     }
     taken.send_modify(|node| {
         node.answered += 1;
