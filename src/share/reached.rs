@@ -1016,6 +1016,105 @@ mod tests {
         assert!(reached.held, "held once that README is: {reached:?}");
     }
 
+    /// An end this machine's node holds as no worker, having heard
+    /// nothing it declares of itself: withheld the quests above, and
+    /// served none kept at a gift.
+    struct Undeclared<W: Watching>(W);
+
+    impl<W: Watching> Watching for Undeclared<W> {
+        fn linked(&mut self, machine: &str) -> Option<bool> {
+            self.0.linked(machine)
+        }
+
+        fn withholds_above(&mut self, _machine: &str) -> bool {
+            true
+        }
+
+        fn worker(&mut self, _machine: &str) -> bool {
+            false
+        }
+
+        fn waited(&self) -> Duration {
+            self.0.waited()
+        }
+
+        fn pause(&mut self) {
+            self.0.pause();
+        }
+    }
+
+    // The link serves a kept quest only while this machine shares
+    // it, so a wait counts the README of none it shares no longer.
+    #[test]
+    fn a_wait_for_a_seat_counts_no_readme_of_a_quest_above_shared_here_no_longer() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = places(dir.path());
+        let parent = "QEST-20261013-4UHC5Q";
+        put(
+            places.record(parent).join("README.md"),
+            "---\nparent: null\n---\n# Above\n",
+        );
+        put(
+            places.record(QUEST).join("README.md"),
+            &format!("---\nparent: {parent}\n---\n# Child\n"),
+        );
+        places.offer(QUEST, &[]).expect("shared");
+        places.give_a_seat("skiff", QUEST).expect("a seat given");
+        places.ledgers().stop(parent).expect("shared no longer");
+        says_skiff_holds(
+            &places,
+            holds_here(&places, QUEST, "kestrel").expect("read"),
+        );
+        let mut worker = Clock {
+            worker: true,
+            ..clock(true)
+        };
+        let within = Duration::from_secs(3);
+        let reached =
+            reach(&places, QUEST, ("kestrel", "skiff"), within, &mut worker).expect("waited");
+        assert!(
+            reached.held,
+            "held by the quest's own files, the README above served no longer: {reached:?}"
+        );
+    }
+
+    // The link serves the READMEs kept at a gift to a worker alone, so
+    // a wait for an end it holds as none counts none of them.
+    #[test]
+    fn a_wait_for_a_seat_no_link_holds_as_a_worker_counts_no_readme_above() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = places(dir.path());
+        let parent = "QEST-20261013-4UHC5Q";
+        put(
+            places.record(parent).join("README.md"),
+            "---\nparent: null\n---\n# Above\n",
+        );
+        put(
+            places.record(QUEST).join("README.md"),
+            &format!("---\nparent: {parent}\n---\n# Child\n"),
+        );
+        places.offer(QUEST, &[]).expect("shared");
+        places.give_a_seat("skiff", QUEST).expect("a seat given");
+        says_skiff_holds(
+            &places,
+            holds_here(&places, QUEST, "kestrel").expect("read"),
+        );
+        let mut undeclared = Undeclared(clock(true));
+        let within = Duration::from_secs(3);
+        let reached = reach(
+            &places,
+            QUEST,
+            ("kestrel", "skiff"),
+            within,
+            &mut undeclared,
+        )
+        .expect("waited");
+        assert!(
+            reached.held,
+            "held by the quest's own files, no README above waited for: {reached:?}"
+        );
+    }
+
     /// A clock that moves on `step` at each pause, with a link to skiff
     /// or not, to a worker or not, doing `between` at each pause, while
     /// the link drops for the times in `down`.
