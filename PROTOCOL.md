@@ -27029,7 +27029,8 @@ opened and judged as a line's write opens it. The node alone writes
 and reads it, and reads a tree from nowhere else: a holder never
 touches it, a session is told nothing of it, and it goes at the
 look that finds its hold lying here no longer, ten minutes or more
-after it was written. Until 10 December 2026 it lay beside the
+after it was written, or at once where its holder never held.
+Until 10 December 2026 it lay beside the
 hold, where on a machine whose sessions write files of their own
 in the holds folder a fenced command of the node's account could
 lay one for any hold, which a boot then believed. Where it can't be
@@ -27058,15 +27059,39 @@ again as any refusal that may pass. No ask names a tree: the name
 rides only the start the node asks of itself. A carry takes nothing
 of the file and its arrival is begun as before, and `holds kept`
 says nothing of a tree. What the cut makes of a name whose tree is
-gone is the declared program's own. Known: a start is answered as
+gone is the declared program's own. A start is answered as
 started once its holder holds, so where the cut then fails its
-words run no command, the line reads as begun and nothing asks it
-again that boot. The node can't see the cut fail; the first look
-ten minutes or more after such a start that finds its session not
-here says once `SESSION, begun again at WHEN in the tree NAME cut
-for ZONE, isn't here ten minutes on: its command runs only once
-that tree is entered, so where it couldn't be cut nothing ran. It
-isn't asked again before this machine next boots`.
+words run no command and end their hold, and the line reads as
+begun. The node can't see the cut fail, so the first look ten
+minutes or more after such a start that finds its session not
+running here reads what this machine's presence of it says. Where
+each was last written before that start and no hold here resumes
+the session, its command never ran: the line is marked as a
+refusal that may pass, why `its tree NAME wasn't entered: ten
+minutes after it was begun again it isn't here, no hold here
+resumes it and its presence here was last written before that, so
+its command never ran`, with one wait more than it was so marked
+before (`"uncut"` on the line counts them, since a begin between
+two marks keeps no count), and is asked again as any such refusal
+is: a minute after the first mark, doubling to sixteen, so by the
+same kept name each 11, 12, 14, 18 and then 26 minutes or more
+while the boot lasts. `holds kept` tells it as waiting with that
+why, and the log says it once for a session and a tree while the
+node runs, in the words of a refusal that may pass. Where a
+presence of it here was written at or after that start, it ran,
+and nothing is marked or said, whatever became of it since: a
+session its person ended is begun by no look. Where no presence of
+it is here, or a time can't be read, the look says once `SESSION,
+begun again at WHEN in the tree NAME cut for ZONE, isn't here ten
+minutes on, and no presence of it here says whether it ran since:
+its command runs only once that tree is entered, so where it
+couldn't be cut nothing ran. It isn't asked again before this
+machine next boots`. Both times are this machine's clock, written
+by two programs: a clock set back between a session's last word
+and the look reads one that ran as not run, and it is asked again,
+which resumes it. Until 10 December 2026 the look read no presence,
+asked nothing again, and said that nothing ran of any such session
+that later ended.
 
 A line whose session was carried from here since its hold began,
 runs here or stands on another machine, or whose address another

@@ -858,8 +858,11 @@ areas sharing one would hide one from a reader:
   whose name or zone no node gives, or that another account could
   write, begins nowhere, as does one whose machine cuts no tree now,
   which is asked again; a line marked as begun with no tree begins in
-  its folder within no cut; and a session begun in a tree that isn't
-  here ten minutes on is said once.
+  its folder within no cut. A session begun in a tree that isn't
+  here ten minutes on is asked again where its presence was written
+  before that begin and no hold here resumes it, is neither marked
+  nor said where one was written since, and is said once, and not
+  asked, where no presence of it is here.
 - `begun_later.rs`: a return that can't be begun at a boot's first
   look. A machine marked to take no new seat begins it all the same;
   one whose room says a session would lack a thing begins none,

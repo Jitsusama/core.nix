@@ -753,6 +753,34 @@ up owing eighteen starts at once.
    line waits, one more reading of the machine's declaration and its
    room's record a look; for a line whose session ran in a fence,
    one read of the person's stop a look.
+7. A TREE THAT WASN'T ENTERED IS ASKED AGAIN, ON ITEM 5's WAIT. A
+   session that ran in a tree its machine cut is begun again within
+   that cut, and its start is answered once its holder holds: where
+   the cut then fails nothing runs, and the line reads as begun
+   (`src/node/tree_again.rs`). The first look ten minutes or more
+   after that start marks the line as item 5 marks a refusal, with
+   one wait more than it was so marked before, only on word that
+   the session never ran: this machine's presence of it was last
+   written before the start, it doesn't run here, and no hold here
+   resumes it. NO NEW CLOCK: the mark is made by the minute's look
+   that keeps the lines and the ask by item 1's look, so ONE SESSION
+   COSTS ONE ASK each 11, 12, 14, 18 and then 26 minutes or more:
+   the ten minutes, then item 5's wait. WHAT ONE MORE ASK COSTS: one
+   start judged and held by this node, one run of the machine's cut
+   program by the kept name, and ten minutes on one reading of the
+   holds. THE HERD: such lines are begun by item 1's look with every
+   other, three a minute, none while memory is short or the
+   person's stop holds; a line is marked only once no hold resumes
+   its session, so it has one cut in flight at the most, and the
+   lines whose cut keeps failing come round again each 26 minutes
+   or more. NOTHING OF THE NODE'S BOUNDS HOW LONG ONE CUT RUNS: that
+   is the declared program's own, as is what a failed cut leaves
+   behind; the node's words write nothing. WHAT ENDS IT: the
+   session running here; a presence of it written since a begin,
+   which says it ran; a hold here that resumes it, while it lies; a
+   refusal for its line or its folder (item 3); and the boot's end.
+   No count ends it. Where no presence of the session is here the
+   look can't tell, says so once and asks nothing.
 
 Red cases, in `src/node/tests/begins_again.rs`: three lines make
 three starts, in order, and none at the next look; four lines begin
@@ -764,4 +792,9 @@ begun on a machine marked to take no new seat; one held back for
 what its room lacks marks no line and is begun at the look after the
 room lacks nothing; thirty held back are begun three a look; and one
 no machine takes now is asked again at the pace its line keeps, and
-at once when what the machine declares changes.
+at once when what the machine declares changes. In
+`src/node/tests/tree_again.rs`: a session whose tree wasn't entered
+is left as begun while a hold here resumes it, marked once none
+does, told as waiting and asked again at the look that finds its
+wait over; and one whose presence was written since its begin is
+neither marked nor said.
