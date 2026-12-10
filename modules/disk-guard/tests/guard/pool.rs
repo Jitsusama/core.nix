@@ -396,10 +396,61 @@ fn a_path_is_searched_through_itself_where_a_folder_and_the_folder_it_was_found_
 
 #[test]
 #[cfg(target_os = "linux")]
+fn a_disk_is_read_only_by_its_own_options_and_not_by_the_mounts_it_is_reached_through() {
+    use disk_guard::linux::{filesystem_read_only, held_read_only};
+    // A writable disk, a read-only view of it as a Nix store is mounted,
+    // a disk read-only itself, a mount point with a space in it, a disk
+    // the kernel made read-only under a mount still writable, and a
+    // subvolume whose name ends as the option would.
+    let mountinfo = "\
+        29 1 0:27 /@ / rw,relatime shared:1 - btrfs /dev/mapper/system rw,compress=zstd:1\n\
+        61 29 0:27 /@nix/store /nix/store ro,relatime shared:9 - btrfs /dev/mapper/system rw,ssd\n\
+        88 29 7:1 / /mnt/read-only ro,relatime - btrfs /dev/loop1 ro,discard=async\n\
+        90 29 7:2 / /mnt/a\\040-\\040b rw - ext4 /dev/loop2 rw,errors=remount-ro\n\
+        92 29 7:3 / /mnt/aborted rw,relatime - btrfs /dev/loop3 ro,ssd\n\
+        94 29 0:27 /a,ro /mnt/named rw - btrfs /dev/mapper/system rw,subvolid=260,subvol=/a,ro\n";
+    let asked = |mount: u64| filesystem_read_only(mountinfo, mount);
+    assert_eq!(asked(29), Some(false), "a disk that can be written");
+    assert_eq!(
+        asked(61),
+        Some(false),
+        "the same disk through a read-only mount"
+    );
+    assert_eq!(asked(88), Some(true), "a disk read-only itself");
+    assert_eq!(
+        asked(90),
+        Some(false),
+        "an option that only holds `ro`, past a spaced name"
+    );
+    assert_eq!(asked(92), Some(true), "a disk made read-only, mounted rw");
+    assert_eq!(asked(94), Some(false), "a name that ends in the option");
+    assert_eq!(asked(2), None, "a mount with no line");
+    assert_eq!(
+        filesystem_read_only("29 1 0:27 / / rw", 29),
+        None,
+        "a line cut short"
+    );
+    // The folder cases are made in is written to, so its disk isn't.
+    let made = tempfile::tempdir().unwrap();
+    let flags = rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::DIRECTORY;
+    let held = rustix::fs::open(made.path(), flags, rustix::fs::Mode::empty()).unwrap();
+    assert!(!held_read_only(&held), "a folder a case just made");
+}
+
+#[test]
+#[cfg(target_os = "linux")]
 fn a_disk_held_by_its_real_path_is_the_one_its_sysfs_folder_names() {
     use disk_guard::linux::{btrfs_sysfs, held_disk};
     let (_made, at) = linked();
     fs::write(at.join("real/below/file"), "").unwrap();
+    if btrfs_sysfs(&at).unwrap().is_none() {
+        // Said as its neighbours say it: the VM test counts every disk
+        // through this, a file root among them.
+        eprintln!(
+            "held only to answer none: {} has no Btrfs sysfs folder",
+            at.display()
+        );
+    }
     for plain in ["real/below", "real/below/", "real/below/file"] {
         let path = at.join(plain);
         let held = held_disk(&path).unwrap();
