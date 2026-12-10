@@ -70,10 +70,11 @@ pub struct Connection {
     pub booked: Option<String>,
     /// The name the file of SSH links this way's line was read from
     /// gives the machine it reaches ([`Ssh::lined`]), known before
-    /// any link said it; none for any other way. The name itself is
-    /// carried, as `booked` is, and it is no booking: nothing a make
-    /// is lent or carried back by reads it.
-    pub lined: Option<String>,
+    /// any link said it, and whether it holds yet ([`Lined`]); none
+    /// for any other way. The name itself is carried, as `booked`
+    /// is, and it is no booking: nothing a make is lent or carried
+    /// back by reads it.
+    pub lined: Option<Lined>,
     /// What names the way in past its node ([`Dial::lasting`]), where it
     /// pins a name: the first said over it is kept by this in the store,
     /// so a node started again knows the machine before any link says it.
@@ -199,9 +200,61 @@ pub struct Ssh {
     /// machine it reaches, on a line of its own beside it
     /// (`# DESTINATION is named NAME`), as it stood when the line was
     /// first dialled: the word of whoever wrote the line, known
-    /// before any link says a name. None for a line its file names
-    /// nothing for, or by two names, and for any other way.
-    pub lined: Option<String>,
+    /// before any link says a name, and whether it holds yet
+    /// ([`Lined`]). None for a line its file names nothing for, or
+    /// by two names, and for any other way.
+    pub lined: Option<Lined>,
+}
+
+/// The name a file of SSH links gives the machine one of its lines
+/// reaches, and whether it holds that line's far end yet. One a
+/// file that lies apart from the ways its node writes gives holds
+/// from the first: it is its writer's word. One the file written
+/// from those ways gives holds only once a way kept bears it out,
+/// and where none did as its line was first dialled it waits for
+/// one: each link over the line weighs it again as it opens and as
+/// the ways kept change, upward only, so a name that holds is never
+/// let go. It reads as the name it carries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lined {
+    /// The name.
+    name: String,
+    /// Whether a way kept must bear it out before it holds.
+    waits: bool,
+}
+
+impl Lined {
+    /// `name`, which holds from the first.
+    #[must_use]
+    pub fn held(name: String) -> Self {
+        Self { name, waits: false }
+    }
+
+    /// `name`, which waits for a way kept to bear it out.
+    #[must_use]
+    pub fn awaiting(name: String) -> Self {
+        Self { name, waits: true }
+    }
+
+    /// The name, where it holds from the first.
+    #[must_use]
+    pub fn holds(&self) -> Option<&str> {
+        (!self.waits).then_some(self.name.as_str())
+    }
+
+    /// The name, where it waits for a way kept to bear it out.
+    #[must_use]
+    pub fn awaits(&self) -> Option<&str> {
+        self.waits.then_some(self.name.as_str())
+    }
+}
+
+impl std::ops::Deref for Lined {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        &self.name
+    }
 }
 
 /// What holds a dial over SSH to the keys in one file: the mark of

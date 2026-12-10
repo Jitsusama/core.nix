@@ -1864,7 +1864,23 @@ async fn run_paced(
     // What the dial says of it where no way kept speaks against it:
     // a line's far end that its file names as it said was held to
     // that name by whoever wrote the line.
-    let once_held = named_by_its_line(dialled, lined.as_deref(), &other.machine);
+    let held_now = lined.as_ref().and_then(dial::Lined::holds);
+    let mut once_held = named_by_its_line(dialled, held_now, &other.machine);
+    // A name the file written from the ways gives, which no way kept
+    // bore out as its line was first dialled, is weighed again here
+    // and as the ways kept change after ([`End::bear_out`]): where
+    // one bears it out by now the far end is held to it before its
+    // hello, as one whose name held from the first.
+    let mut awaited = None;
+    if once_held == Dialled::Line {
+        awaited = reached::Awaited::of(lined.as_ref(), &other.machine, shares.as_ref());
+    }
+    if let Some(waits) = awaited.as_mut()
+        && waits.holds_now(true).await
+    {
+        once_held = Dialled::Named;
+        awaited = None;
+    }
     let mut dialled = once_held;
     // Whether the ways kept leave the far end the machine it said: one
     // they speak against is no sibling proven, and no way it says is
@@ -2123,6 +2139,7 @@ async fn run_paced(
         ),
         ways: ways_of(starting.as_ref(), membership, &other, releases),
         unheld,
+        awaited,
         housed: if matches!(
             starting
                 .as_ref()
@@ -5226,6 +5243,12 @@ struct End<S: Store> {
     /// they no longer do ([`Self::judge_again`]). While it stands the
     /// end is no sibling proven and no way crosses the link.
     unheld: Option<reached::Unheld>,
+    /// The name the file written from the ways this node holds
+    /// gives the line that reached the other end, which it said,
+    /// where no way kept has borne it out yet ([`Self::bear_out`]).
+    /// While it stands the end is the far end of a line its file
+    /// names nothing for.
+    awaited: Option<reached::Awaited>,
     /// The gates this machine answers for the workers it names, which
     /// are the one start a worker may ask of it ([`crate::gate`]).
     gates: Option<Arc<Gates>>,
@@ -11450,6 +11473,37 @@ impl<S: Store> End<S> {
         (self.exchange.as_ref()).is_some_and(Exchange::made_by_the_other)
     }
 
+    /// Weighs again the name the file written from the ways this
+    /// node holds gives the line that reached the other end, where
+    /// no way kept bore it out as the line was first dialled or as
+    /// the link opened ([`reached::Awaited`]). Once one does, the
+    /// far end is held to that name as if from the first, which the
+    /// log says where no way kept speaks against it, and else once
+    /// none does ([`Self::judge_again`]). A room started while its
+    /// ways were a day unsaid held such a line to no name until its
+    /// node started again, though its maker said each way again as
+    /// it linked (our council 000048: F1, F14, F21). It is only
+    /// ever weighed upward: one held is never weighed again.
+    async fn bear_out(&mut self) {
+        let Some(awaited) = self.awaited.as_mut() else {
+            return;
+        };
+        if !awaited.holds_now(false).await {
+            return;
+        }
+        self.awaited = None;
+        self.once_held = Dialled::Named;
+        if self.unheld.is_some() {
+            return;
+        }
+        self.dialled = Dialled::Named;
+        said!(
+            "{} is reached by a line of this node's SSH file that its file names so: it is \
+             held to that name from now",
+            self.other
+        );
+    }
+
     /// Judges again the far end of a line of this node's SSH file
     /// that the ways kept spoke against as the link opened, since
     /// nothing it says over the link can mend them: a room given an
@@ -11462,6 +11516,7 @@ impl<S: Store> End<S> {
     /// held is never judged again: a way passed on since proves
     /// nothing against the machine a line already reached.
     async fn judge_again(&mut self) {
+        self.bear_out().await;
         let Some(unheld) = self.unheld.as_mut() else {
             return;
         };

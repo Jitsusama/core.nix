@@ -4453,15 +4453,21 @@ Three seams shape a link:
   machine passed on is no word of which machine a line reaches.
   A node holds such a file to that. A file of SSH links lying in
   the folder of the file the node writes its ways to (`--ways`)
-  is the one written from them, and a name it gives a line holds
-  only where, as the line is first dialled, a way is kept under
-  that name as heard from the named machine itself, or from the
-  machine kept as having made this one by a record laid as it
-  was made, not one kept on an end's first word. Any other name
-  there is dialled held to no name, as an unended one is, and
-  the log says so each time such a line is dialled, with why.
-  The ways are read then and at no read after, as the name is.
-  A file lying elsewhere names as its writer says. Or a
+  is the one written from them, which the log says once as the
+  node starts, or that none lies there. A name it gives a line
+  holds only once a way is kept under that name as heard from
+  the named machine itself, or from the machine kept as having
+  made this one by a record laid as it was made, not one kept
+  on an end's first word. Where none is as the line is first
+  dialled, the line is dialled held to no name, as an unended
+  one is, and the log says so each time such a line is dialled,
+  with why. Such a name waits: each link over the line weighs
+  it again as it opens and as the ways kept change, and holds
+  its far end to the name from the moment a way kept bears it
+  out, said in the log as a name that holds as a link opens is.
+  It is only ever weighed upward: a name that holds is never let
+  go while its line stays dialled. A file lying elsewhere names
+  as its writer says. Or a
   provider's program
   (`--via PROGRAM:PLACE`, or a line of `--vias-file PATH`, which the
   node reads again every 30 seconds and dials each line it hasn't

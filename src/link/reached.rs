@@ -18,8 +18,11 @@ use std::time::{Duration, SystemTime};
 
 use jiff::Timestamp;
 
+use super::dial::Lined;
+use super::discovery::unvouched;
 use super::ways::{self, Heard, Unkept};
 use super::ways_passed::SETTLES_IN;
+use crate::share::exchange::Places;
 use crate::store::folders::safe;
 
 /// How long a far end the ways spoke against goes without being
@@ -169,6 +172,83 @@ impl Unheld {
             self.judged = tokio::time::Instant::now();
         }
         judged
+    }
+}
+
+/// The name the file of SSH links written from the ways this node
+/// holds gives the machine a line reaches, which that machine said
+/// over this node's dial of the line, where no way kept bore it out
+/// as the line was first dialled ([`Lined::awaiting`]). It is
+/// weighed again as the link opens and as the ways kept change, by
+/// the rule it was first weighed by ([`unvouched`]), and only ever
+/// upward: once a way kept bears it out the far end is held to it,
+/// and nothing weighs it after.
+pub(super) struct Awaited {
+    /// The name.
+    name: String,
+    /// Where this machine keeps the record of which machine made it.
+    places: Places,
+    /// When the folder of ways had last changed, as it was last
+    /// weighed.
+    changed: Option<SystemTime>,
+    /// Whether that was within [`SETTLES_IN`] of its weighing, or
+    /// ahead of the clock, so it is weighed at the next look
+    /// whatever the folder's time says, as one unheld is judged
+    /// ([`Unheld`]).
+    unsettled: bool,
+    /// When it was last weighed.
+    weighed: tokio::time::Instant,
+}
+
+impl Awaited {
+    /// The name `lined` carries, where it waits for a way kept to
+    /// bear it out and is the name `said`, the one the far end said
+    /// it is; none where it holds already, where the far end said
+    /// another, which no way kept can bear out, or where this
+    /// machine's node shares nothing, which keeps no record of
+    /// which machine made it at `places`.
+    pub(super) fn of(lined: Option<&Lined>, said: &str, places: Option<&Places>) -> Option<Self> {
+        let name = lined.and_then(Lined::awaits).filter(|name| *name == said)?;
+        Some(Self {
+            name: name.to_owned(),
+            places: places?.clone(),
+            changed: None,
+            unsettled: false,
+            weighed: tokio::time::Instant::now(),
+        })
+    }
+
+    /// Whether a way kept now bears the name out, read again only
+    /// where `due`, where the folder of ways changed since it was
+    /// last weighed or had changed that very moment, or where
+    /// [`JUDGED_AGAIN`] went by: a way's time, and the record of
+    /// which machine made this one, change nothing in that folder.
+    /// Read on a thread of its own, as the ways are wherever they
+    /// are read; one that can't be read bears nothing out.
+    pub(super) async fn holds_now(&mut self, due: bool) -> bool {
+        let Some(folder) = ways::KEPT_IN.get() else {
+            return false;
+        };
+        let due = due || self.unsettled || self.weighed.elapsed() >= JUDGED_AGAIN;
+        let (name, places, last) = (self.name.clone(), self.places.clone(), self.changed);
+        let now = ways::now();
+        let read = tokio::task::spawn_blocking(move || {
+            // Before the ways are read, so a change as they are read
+            // is one since.
+            let changed = fs::metadata(folder)
+                .and_then(|folder| folder.modified())
+                .ok();
+            let borne = (due || changed != last).then(|| unvouched(&places, &name, now).is_none());
+            (changed, borne)
+        });
+        let Ok((changed, Some(borne))) = read.await else {
+            return false;
+        };
+        self.changed = changed;
+        self.unsettled = changed
+            .is_some_and(|changed| !(changed.elapsed()).is_ok_and(|since| since >= SETTLES_IN));
+        self.weighed = tokio::time::Instant::now();
+        borne
     }
 }
 

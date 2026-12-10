@@ -15,7 +15,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 use tokio::sync::{mpsc, watch};
 
-use super::dial::{Dial, Program, Ssh, Way};
+use super::dial::{Dial, Lined, Program, Ssh, Way};
 use super::ways::{self, Unkept};
 use crate::share::exchange::Places;
 use crate::store::folders::safe;
@@ -223,10 +223,11 @@ pub struct SshFile {
 /// written from the ways the node holds, among them ways a room
 /// beside it passed on. The second lies in the folder of the file
 /// the node writes those ways to, and is told apart by that alone.
-/// A name it gives a line holds that line's far end only where, as
-/// the line is first dialled, a way is kept under the name as heard
-/// from the machine that made this one, by a record laid as this
-/// machine was made, or from the named machine itself: a name
+/// A name it gives a line holds that line's far end only once a
+/// way is kept under the name as heard from the machine that made
+/// this one, by a record laid as this machine was made, or from
+/// the named machine itself, weighed as the line is first dialled
+/// and, where none is by then, by each link over it after: a name
 /// written beneath a way a sibling passed on is that sibling's
 /// word, and would have the far end taken as the machine named on
 /// it (the owner's bar on images whose script names a sibling's
@@ -382,6 +383,43 @@ impl Reading {
         (file.parent() == from.written.parent()).then(|| from.places.clone())
     }
 
+    /// Says on the log, the once, as `files` are first followed,
+    /// which of them is taken as written from the ways the node
+    /// holds, or that none is, where the node writes its ways
+    /// anywhere: which one is told by where it lies, as the two
+    /// folders are written, so a unit that spells them apart has
+    /// every name that file gives unweighed, and one that lays
+    /// another file beside the ways has its names weighed, and
+    /// neither showed until a line was held to no name, or wasn't
+    /// (the security desk's row; our council 000048: F18, F22).
+    fn says_what_it_weighs(&self, files: &[Followed]) {
+        let Self::Ssh {
+            from_ways: Some(from),
+            ..
+        } = self
+        else {
+            return;
+        };
+        let written = from.written.display();
+        let mut weighed = false;
+        for file in files.iter().filter(|file| file.from_ways.is_some()) {
+            weighed = true;
+            said!(
+                "the links file {} lies in the folder of {written}, the file this node writes \
+                 the ways it holds to, so it is taken as written from the ways this node \
+                 holds: a name it gives a line holds only once a way kept bears it out",
+                file.file.display()
+            );
+        }
+        if !weighed {
+            said!(
+                "no links file lies in the folder of {written}, the file this node writes the \
+                 ways it holds to, so none is taken as written from the ways this node holds: \
+                 each names its lines as its writer says"
+            );
+        }
+    }
+
     /// How `line` is known: as the way it dials describes it, where it is
     /// one.
     fn described(&self, line: &str) -> Option<String> {
@@ -412,6 +450,7 @@ fn follow(
         for file in &mut files {
             file.from_ways = reading.weighs(&file.file);
         }
+        reading.says_what_it_weighs(&files);
         let mut each = tokio::time::interval(every);
         loop {
             tokio::select! {
@@ -653,22 +692,30 @@ impl Followed {
             return ssh;
         }
         Ssh {
-            lined: names.into_iter().next(),
+            lined: names.into_iter().next().map(Lined::held),
             ..ssh
         }
     }
 
     /// `ssh`, the dial of a line of this file as [`Self::lined`]
-    /// names it, held to no name where this is the file written
+    /// names it, held to no name yet where this is the file written
     /// from the ways the node holds and no way kept bears the name
     /// out ([`unvouched`]), which the log says, each time such a
-    /// line is dialled, with why. The ways are read as the line is
-    /// first dialled and at no read after, as its name is: a line
-    /// dialled with no name stays so though the way kept changes,
-    /// until it is taken out of its files and put back. Read on a
-    /// thread of its own, as the file is.
+    /// line is dialled, with why. The name then waits
+    /// ([`Lined::awaiting`]): each link over the line weighs it
+    /// again, as it opens and as the ways kept change, and holds
+    /// its far end to the name from the moment a way kept bears it
+    /// out, so a room started while its ways were a day unsaid has
+    /// its names back as its maker says each again (our council
+    /// 000048: F1, F14, F21). It is only ever weighed upward: a
+    /// name that held as its line was first dialled holds for as
+    /// long as the line stays dialled. Read on a thread of its own,
+    /// as the file is.
     async fn weighed(&mut self, ssh: Ssh) -> Ssh {
-        let (Some(places), Some(name)) = (self.from_ways.clone(), ssh.lined.clone()) else {
+        let name = (ssh.lined.as_ref())
+            .and_then(Lined::holds)
+            .map(str::to_owned);
+        let (Some(places), Some(name)) = (self.from_ways.clone(), name) else {
             return ssh;
         };
         let named = name.clone();
@@ -681,12 +728,14 @@ impl Followed {
         said!(
             "the links file {}, written from the ways this node holds, names the machine {} \
              reaches {name}, and {why}: its line is dialled held to no name, as one it names \
-             nothing for, until it is taken out of its files for two reads and put back, or \
-             the node starts again",
+             nothing for, until a way kept bears that name out",
             self.file.display(),
             ssh.destination
         );
-        Ssh { lined: None, ..ssh }
+        Ssh {
+            lined: Some(Lined::awaiting(name)),
+            ..ssh
+        }
     }
 }
 
@@ -699,8 +748,11 @@ impl Followed {
 /// made this machine names no maker for this, as it names none
 /// for whose word of a sibling is believed. A way heard from any
 /// other machine is that machine's word of the name, and no way
-/// kept is no word at all.
-fn unvouched(places: &Places, name: &str, now: Timestamp) -> Option<String> {
+/// kept is no word at all. The record is read before its mark is
+/// looked for: the mark is laid first, so a record a first word
+/// lays between the two is never read as laid with the machine
+/// (our council 000048: F16).
+pub(super) fn unvouched(places: &Places, name: &str, now: Timestamp) -> Option<String> {
     let Some(folder) = ways::KEPT_IN.get() else {
         return Some("this node keeps no ways".to_owned());
     };
@@ -719,15 +771,34 @@ fn unvouched(places: &Places, name: &str, now: Timestamp) -> Option<String> {
     if heard.from == name {
         return None;
     }
-    let laid = matches!(places.maker_said_first(), Ok(false));
-    let maker = places.maker().ok().flatten().filter(|_| laid);
-    (maker.as_deref() != Some(heard.from.as_str())).then(|| {
-        format!(
-            "the way kept under that name was heard from {}, which is neither that machine \
-             nor the one kept as having made this one",
-            heard.from
-        )
-    })
+    let from = heard.from;
+    let maker = match places.maker() {
+        Ok(maker) => maker,
+        Err(error) => {
+            return Some(format!(
+                "the way kept under that name was heard from {from}, which is not that \
+                 machine, and the record of which machine made this one couldn't be read \
+                 ({error})"
+            ));
+        }
+    };
+    if maker.as_deref() != Some(from.as_str()) {
+        return Some(format!(
+            "the way kept under that name was heard from {from}, which is neither that \
+             machine nor the one kept as having made this one"
+        ));
+    }
+    match places.maker_said_first() {
+        Ok(false) => None,
+        Ok(true) => Some(format!(
+            "the way kept under that name was heard from {from}, which is kept as having \
+             made this one only on its own first word"
+        )),
+        Err(error) => Some(format!(
+            "the way kept under that name was heard from {from}, which is kept as having \
+             made this one, and whether on its own first word couldn't be read ({error})"
+        )),
+    }
 }
 
 /// The names `said`, what a file of SSH links says, gives the machine
