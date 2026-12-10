@@ -3923,8 +3923,8 @@ mod tests {
             .await;
         window.sees("set 42").await;
         runs_anew(&dir, &mut changes, held.pid).await;
-        let modes =
-            "case \"$(stty -a)\" in *-icanon*|*-isig*|*\"-echo \"*) m=typed;; *) m=lined;; esac";
+        let modes = "case \"$(stty -a)\" in *-icanon*|*-isig*|*\"-echo \"*) m=typed;; \
+                     *icanon*) m=lined;; *) m=unread;; esac";
         window
             .types(&format!("{modes}; echo modes $m $((3 + 4))\r"))
             .await;
@@ -3934,6 +3934,25 @@ mod tests {
             "the second start reads by the line, echoing, as the first did: {:?}",
             window.seen
         );
+    }
+
+    // The modes are set before a start by a set that drops nothing
+    // typed and not yet read, since a person types on while a
+    // program starts again, and no case held that: a set that
+    // drops what was typed passed every one (our council 000137
+    // of 10 December 2026). A line typed behind the one that ends
+    // the first run waits in the terminal, and the program started
+    // again reads it.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn what_was_typed_as_a_program_ended_is_read_by_the_one_started_again() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, _holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window.types("kill -USR2 $$\recho kept $((5 + 6))\r").await;
+        runs_anew(&dir, &mut changes, held.pid).await;
+        window.sees("kept 11").await;
     }
 
     #[tokio::test]
