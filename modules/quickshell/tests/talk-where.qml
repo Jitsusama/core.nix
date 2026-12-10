@@ -4,10 +4,11 @@
 // of his picks, what a start goes by once he has, and what becomes of a Return that
 // waited for the places. The
 // `the-talk-line-says-what-became-of-its-words` check copies modules/quickshell/TalkWhere.js,
-// TalkStarts.js, whose own reading of how the places stand the waiting is held to, and
-// tests/lib/Expect.js beside this file and runs `qml -platform offscreen
-// talk-where.qml` after talk-over.qml.
+// TalkStarts.js, whose own reading of how the places stand the waiting is held to,
+// tests/lib/Expect.js, tests/lib/Beside.js and Agents' own words as words.json beside
+// this file and runs `qml -platform offscreen talk-where.qml` after talk-over.qml.
 import QtQuick
+import "Beside.js" as Beside
 import "Expect.js" as Expect
 import "TalkStarts.js" as Starts
 import "TalkWhere.js" as Where
@@ -137,6 +138,28 @@ QtObject {
         Expect.same("and a line said over no session is as he pressed it while none comes under",
             Where.becomes(Object.assign({}, kept, { at: "" }), line({ ahead: found, at: "" }),
                 false), Where.START);
+        Expect.same("and one pressed over no session is let go as one comes under the line",
+            [Where.becomes(Object.assign({}, kept, { at: "" }), line({ ahead: found }), false),
+                Where.becomes(Object.assign({}, kept, { at: "" }), line({}), false)],
+            [Where.DROP, Where.DROP]);
+        Expect.same("a line changed under a wait still coming and not late lets it go too",
+            moved.map(more => becomes(more, false)), moved.map(() => Where.DROP));
+        const became = { startWhereLate: "not heard in time", startWhereMoved: "changed" };
+        Expect.same("the foot says a Return began nothing for places unheard in time, and"
+            + " over a line still up for what changed with his words",
+            [Where.saidBecame(Where.LATE, became, true), Where.saidBecame(Where.LATE, became,
+                false), Where.saidBecame(Where.DROP, became, true)],
+            ["not heard in time", "not heard in time", "changed"]);
+        Expect.same("and nothing of one let go on a line put away, nor of one that began,"
+            + " asked, waits on or says why as before any Return, nor in no words",
+            [Where.saidBecame(Where.DROP, became, false), Where.saidBecame(Where.DROP, became),
+                Where.saidBecame(Where.START, became, true),
+                Where.saidBecame(Where.ASK, became, true),
+                Where.saidBecame(Where.WAIT, became, true),
+                Where.saidBecame(Where.NOWHERE, became, true),
+                Where.saidBecame(Where.NONE, became, true),
+                Where.saidBecame(Where.DROP, null, true), Where.saidBecame(Where.LATE, {}, true)],
+            ["", "", "", "", "", "", "", "", ""]);
         Expect.same("an ask is let go in the mode his Return opened it from, his : in normal",
             [Where.resumed(true, "insert"), Where.resumed(true, "normal"),
                 Where.resumed(false, "insert"), Where.resumed(false, "normal"),
@@ -178,6 +201,43 @@ QtObject {
                 Where.unpicked("reef", words, undefined)],
             ["not heard yet", "not heard yet", "", "reef names no one place",
                 "reef names no one place"]);
+        const asking = stood("", { places: 5, asking: true });
+        Expect.same("the places are unheard by an in only while coming with none held",
+            [Where.unheard(coming, []), Where.unheard(unasked, null),
+                Where.unheard(coming, undefined), Where.unheard(asking, places),
+                Where.unheard(heard, []), Where.unheard(failed, []), Where.unheard(null, [])],
+            [true, true, true, false, false, false, false]);
+        const tells = { startWhereUnheard: "not heard yet", startWhereLate: "not in time" };
+        Expect.same("what the foot says of places unheard goes once they're no longer coming",
+            [Where.heardSince("not heard yet", tells, heard),
+                Where.heardSince("not in time", tells, failed),
+                Where.heardSince("not in time", tells, empty)], [true, true, true]);
+        Expect.same("and stays while they are, with no start typed, and where it says"
+            + " something else or nothing",
+            [Where.heardSince("not heard yet", tells, coming),
+                Where.heardSince("not in time", tells, asking),
+                Where.heardSince("not heard yet", tells, null),
+                Where.heardSince("not heard yet", tells, undefined),
+                Where.heardSince("one start at a time", tells, heard),
+                Where.heardSince("", tells, heard), Where.heardSince(undefined, {}, heard),
+                Where.heardSince("", { startWhereUnheard: "", startWhereLate: "" }, heard),
+                Where.heardSince("x", null, heard)],
+            [false, false, false, false, false, false, false, false, false]);
+        // What the line says of where a start begins, as Agents' own words, which the
+        // check copies beside this file as words.json, hold it: held to a made-up table
+        // alone, a key mistyped in the words shipped said nothing on the foot and passed
+        // (a council, 2026-12-10).
+        const shipped = Beside.json(Qt.resolvedUrl("words.json")).things
+            .find(one => one.id === "agents:line")?.said ?? {};
+        const whereSaid = [Where.saidBecame(Where.LATE, shipped, true),
+            Where.saidBecame(Where.DROP, shipped, true), Where.unpicked("reef", shipped, true),
+            Where.unpicked("reef", shipped, false), Where.unpicked("", shipped, false),
+            String(shipped.startWhereWaits ?? ""), String(shipped.startWhereAsked ?? "")];
+        Expect.same("the words shipped say each end of a Return that asked or waited, each"
+            + " apart, and the place an in named that picked none",
+            [whereSaid.map(one => one !== ""), new Set(whereSaid).size,
+                whereSaid[3].includes("reef")],
+            [whereSaid.map(() => true), whereSaid.length, true]);
         Expect.same("an in that picked nothing says what it was given, as he typed it",
             [Where.unpicked(" reef ", words), Where.unpicked("$&", words),
                 Where.unpicked("", words), Where.unpicked(undefined, words),

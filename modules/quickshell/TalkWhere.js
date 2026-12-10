@@ -113,6 +113,41 @@ function becomes(kept, now, late) {
     return String(ahead.place ?? "") === "" ? NOWHERE : START;
 }
 
+// What the foot says of a Return that waited and began nothing (`what`,
+// becomes'), in `words` (the line's own), "" where it began, asked, waits
+// on or says why as it does before any Return: that the places weren't
+// heard in time (LATE), or that what goes with his words changed as it
+// waited (DROP), said only while the line is `up`. A line he put away,
+// typed on or opened a : over lets its wait go itself, so a DROP met here
+// is one he didn't make, rows that came by themselves or another session
+// under the line: let go with nothing said, his Return was gone and the
+// foot went on saying it waits (a council, 2026-12-10).
+function saidBecame(what, words, up) {
+    if (what === LATE) {
+        return String(words?.startWhereLate ?? "");
+    }
+    return what === DROP && up === true ? String(words?.startWhereMoved ?? "") : "";
+}
+
+// Whether the places are still to be heard by an `in` that picked nothing:
+// they're coming (`ahead`, aheadOf's) and none of `places` (listed's) is
+// held. Read by coming alone, an ask out again over a list already heard
+// and offered under the line said they weren't heard yet (a council,
+// 2026-12-10).
+function unheard(ahead, places) {
+    return ahead?.coming === true && !(Array.isArray(places) && places.length > 0);
+}
+
+// Whether what the foot says (`refused`) is that the places aren't heard,
+// yet or in time, and they no longer are coming (`ahead`): it's taken off
+// then, where it stood over a list heard since until his next key (a
+// council, 2026-12-10).
+function heardSince(refused, words, ahead) {
+    const told = String(refused ?? "");
+    return told !== "" && ahead !== null && ahead !== undefined && ahead.coming !== true
+        && (told === words?.startWhereUnheard || told === words?.startWhereLate);
+}
+
 // The mode the keys go back to as the : line is let go or run: the one his
 // Return opened it from (`from`) where it was `asked` where a start begins,
 // since a Return in normal asks too and was left in insert (a council,
@@ -204,8 +239,8 @@ function placed(at, { picked: now, last }, places) {
 }
 
 // What the foot says of an `in` that picked nothing, in `words` (the line's
-// own): that the places aren't heard yet where they're still `coming` (what
-// the foot goes by says so, aheadOf's), since said then as naming no place
+// own): that the places aren't heard yet where they're still `coming` and
+// none is held (unheard), since said then as naming no place
 // listed, a place he named rightly read as wrong (a council, 2026-12-10);
 // else that `said` names no one place listed, or that none was picked where
 // nothing was said.
