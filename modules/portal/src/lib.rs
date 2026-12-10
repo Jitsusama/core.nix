@@ -29,6 +29,7 @@
 //! - `quests`: the quests those cells work on, as the finder lists them.
 //! - `outline`: the parts a cell's screen falls into, as Vim's `gO` lists.
 //! - `reach`: what the window asks the node of a cell while it's open.
+//! - `record`: a session's own record, read into the lines of a page.
 //! - `seek`: what Vim's search finds on a cell's screen, and lights.
 //! - `seen`: the turn he last saw of each cell, by which one has changed.
 //! - `select`: what Vim's `v` and `V` select on a cell's screen.
@@ -71,6 +72,7 @@ pub mod reach;
 #[cfg(test)]
 mod read_back;
 pub mod receptors;
+pub mod record;
 pub mod seek;
 pub mod seen;
 pub mod select;
