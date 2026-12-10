@@ -857,7 +857,7 @@ enum Action {
     /// command does (1). It dials no room and asks none again. A
     /// room hears it only from the machine that made it, over a
     /// link its key proved.
-    #[command(after_help = "Examples:\n  mycelium starts stop\n  mycelium starts stop tern")]
+    #[command(after_help = "Example:\n  mycelium starts stop")]
     Starts {
         /// What to do.
         #[arg(value_enum, default_value = "list")]
@@ -11478,6 +11478,7 @@ fn starts_of(socket: &Path, machine: String, act: StartsAct) -> io::Result<ExitC
     Ok(ExitCode::from(ended.status()))
 }
 
+/// The most of a record `mycelium stops keep` reads from its input:
 /// past the most a room keeps of one, so one too long is read far
 /// enough to be refused for its length, and no further.
 const STOP_READ_AT_MOST: u64 = 2 * mycelium::stop_kept::Record::MOST_BYTES as u64;
