@@ -31511,6 +31511,8 @@ mod tests {
     mod begins_again;
     // And a return that can't be begun at the boot's first look.
     mod begun_later;
+    // And a folder a boot took, made again for its session.
+    mod made_again;
     // And a machine no way in names any more.
     mod unnamed;
     // And the end of a hold whose record is longer than is read.

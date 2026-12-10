@@ -1,0 +1,91 @@
+//! A folder a boot took, made again for the session that ran in it:
+//! where its line says the folder it lay in is the place it was, on
+//! the same device and this node's own account's, the folder is made
+//! again, empty, its session is begun in it and told so; and where
+//! nothing says so, or the folder it lay in is another account's, on
+//! another device or reached through a link, nothing is made and its
+//! start is refused as it was. The lines are laid as JSON, as a node
+//! of any build keeps them, on the rig of the sessions begun again.
+
+use super::begins_again::{asked, booted, left_by_a_boot};
+use super::*;
+
+/// What a line keeps of where a folder lying in `lay_in` stood: the
+/// device `lay_in` is on and this account, which owns what a test
+/// makes.
+fn stood_in(lay_in: &Path) -> Value {
+    let found = fs::metadata(lay_in).expect("the folder it lies in");
+    json!({"under": found.dev(), "owner": found.uid()})
+}
+
+/// Whether the session of the line `id`, left by a boot in skiff's
+/// `dir` saying `more`, is refused for want of `folder` at the look
+/// made now, and nothing is made there.
+async fn refused_unmade(skiff: &Shared<Memory>, dir: &Path, id: &str, more: &Value) -> bool {
+    let folder = PathBuf::from(more["folder"].as_str().expect("a folder"));
+    let (session, address) = (format!("s-{id}"), format!("LANE{}", &id[1..]));
+    left_by_a_boot(skiff, dir, id, (&session, &address), more);
+    skiff.settle_carries();
+    let again = asked(dir, id).await;
+    let why = again["why"].as_str().expect("why nothing began is kept");
+    start::lacks_folder(why, "skiff", &folder) && fs::symlink_metadata(&folder).is_err()
+}
+
+// A folder that is gone may be gone because the disk it was on is
+// laid later in the boot than the node's first look: made then, it
+// would lie under where that disk is laid, and its session would
+// stand where nothing it wrote is seen. So a gone folder is made by
+// nothing unless its line says where it stood and that still holds;
+// each of these is refused for want of its folder, as every gone
+// folder was before 10 December 2026.
+#[tokio::test]
+async fn a_gone_folder_is_made_by_nothing_where_its_place_is_not_vouched_for() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir.path().canonicalize().expect("its whole path");
+    let skiff = booted(&dir);
+    let here = stood_in(&dir);
+    let gone = |name: &str, stood: Value| {
+        let folder = dir.join(name);
+        json!({"ran": "none", "folder": folder, "cwd": folder, "stood": stood})
+    };
+
+    let unsaid = gone("unsaid", Value::Null);
+    assert!(
+        refused_unmade(&skiff, &dir, "p01", &unsaid).await,
+        "a line that keeps no word of where its folder stood"
+    );
+    let mut elsewhere = here.clone();
+    elsewhere["under"] = json!(here["under"].as_u64().expect("a device") + 1);
+    assert!(
+        refused_unmade(&skiff, &dir, "p02", &gone("moved", elsewhere)).await,
+        "the folder it lay in is on another device than its line kept"
+    );
+    let mut anothers = here.clone();
+    anothers["owner"] = json!(here["owner"].as_u64().expect("an account") + 1);
+    assert!(
+        refused_unmade(&skiff, &dir, "p03", &gone("theirs", anothers)).await,
+        "it was another account's"
+    );
+    let quay = dir.join("quay");
+    fs::create_dir(&quay).expect("a folder");
+    std::os::unix::fs::symlink(&quay, dir.join("lane")).expect("a link to it");
+    let linked = gone("lane/sunk", stood_in(&quay));
+    assert!(
+        refused_unmade(&skiff, &dir, "p04", &linked).await,
+        "the folder it lay in is reached through a link"
+    );
+    assert!(
+        fs::read_dir(&quay).expect("it is read").next().is_none(),
+        "and nothing is made past the link"
+    );
+    let deep = dir.join("hull");
+    let within = json!({"ran": "none", "folder": deep, "cwd": deep.join("deck"),
+                        "stood": here});
+    left_by_a_boot(&skiff, &dir, "p05", ("s-p05", "LANE05"), &within);
+    skiff.settle_carries();
+    let again = asked(&dir, "p05").await;
+    assert!(
+        again["why"].is_string() && fs::symlink_metadata(&deep).is_err(),
+        "its session ran in a folder within it, which nothing would make: {again}"
+    );
+}
