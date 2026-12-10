@@ -20,7 +20,7 @@ use crate::store::memory::Memory;
 
 /// The group session 05f6 says it is in, the one above it, and one
 /// below it.
-const ITS: &str = "#quest/kp0l6a/3ff1ki";
+pub(super) const ITS: &str = "#quest/kp0l6a/3ff1ki";
 const ABOVE: &str = "#quest/kp0l6a";
 const BELOW: &str = "#quest/kp0l6a/3ff1ki/below";
 
@@ -52,7 +52,10 @@ async fn parks_grouped(shared: &Shared<Memory>, holdings: &Holdings) {
 /// Skiff as a room whose session 05f6 parked, in [`ITS`] and led as
 /// [`parks_led`] has it say, and is kept by its node, as the node's
 /// last judgement of its sessions read.
-async fn led_room(dir: &std::path::Path, leader: Option<&str>) -> (Shared<Memory>, Holdings) {
+pub(super) async fn led_room(
+    dir: &std::path::Path,
+    leader: Option<&str>,
+) -> (Shared<Memory>, Holdings) {
     let shared = reads::room(dir, None);
     let holdings = Holdings::default();
     parks_led(&shared, &holdings, leader).await;
@@ -62,13 +65,13 @@ async fn led_room(dir: &std::path::Path, leader: Option<&str>) -> (Shared<Memory
 
 /// Such a room whose session 05f6 says of no session that it leads
 /// it.
-async fn grouped_room(dir: &std::path::Path) -> (Shared<Memory>, Holdings) {
+pub(super) async fn grouped_room(dir: &std::path::Path) -> (Shared<Memory>, Holdings) {
     led_room(dir, None).await
 }
 
 /// Lands each of `quiet` on the room, and holds that none woke
 /// session 05f6.
-async fn wakes_none(shared: &Shared<Memory>, quiet: &[Value]) {
+pub(super) async fn wakes_none(shared: &Shared<Memory>, quiet: &[Value]) {
     let (_, wake, _) = hold_of(shared);
     for said in quiet {
         lands(shared, said).await;
@@ -346,7 +349,7 @@ async fn a_question_that_names_another_seat_beside_a_group_wakes_not_a_seat_its_
 
 /// Has session `id`, on tern, present as going by each of `names`,
 /// the first its address, and the node judge its sessions.
-fn goes_by_elsewhere(shared: &Shared<Memory>, id: &str, names: &[&str]) {
+pub(super) fn goes_by_elsewhere(shared: &Shared<Memory>, id: &str, names: &[&str]) {
     let mut said = presence(id, names[0]);
     said["addresses"] = json!(names);
     shared.store.start_elsewhere(id, "tern", said);
