@@ -55,9 +55,11 @@
 //! the node marks a hold as it finds it for such an ask, before
 //! anything of the naming is written ([`Seats::name`]), and no
 //! command of a marked hold seats a session: what was seated there
-//! before stays, and nothing is moved there. A naming of a session
-//! seated in that hold already, and nothing more, marks none: it
-//! is that seat started again in place, and moves nothing. A node whose seats
+//! before stays, and nothing is moved there. A naming of the hold's
+//! own session again, and nothing more, marks none: the session its
+//! command names ([`names`]), or where that names none the seat
+//! taken first there ([`Seats::first_of`]). It is that session
+//! started again in place, and moves nothing. A node whose seats
 //! can't be read knows of no mark, so it takes no hold's command as
 //! its starter's word and marks each hold it sees.
 //!
@@ -286,15 +288,31 @@ pub fn begun(id: &str) -> Option<jiff::Timestamp> {
 /// ([`crate::carry::arrives`]).
 #[must_use]
 pub fn names(command: &[String], session: &str) -> bool {
+    named_by(command).contains(&session)
+}
+
+/// Whether `command` names no session at all as the one it starts
+/// ([`names`]): a sprout's, whose pi makes its own id, names none.
+#[must_use]
+pub fn names_none(command: &[String]) -> bool {
+    named_by(command).is_empty()
+}
+
+/// Every session `command` names as the one it starts, each as
+/// [`names`] reads it, and none that is no word at all.
+fn named_by(command: &[String]) -> Vec<&str> {
     let after = command
         .windows(2)
-        .any(|pair| NAMING.contains(&pair[0].as_str()) && pair[1] == session);
-    let joined = command.iter().any(|word| {
-        word.split_once('=')
-            .is_some_and(|(flag, named)| NAMING.contains(&flag) && named == session)
+        .filter(|pair| NAMING.contains(&pair[0].as_str()))
+        .map(|pair| pair[1].as_str());
+    let joined = command.iter().filter_map(|word| {
+        let (flag, named) = word.split_once('=')?;
+        NAMING.contains(&flag).then_some(named)
     });
-    let arrives = crate::carry::arrives(command).is_some_and(|one| one.session == session);
-    !session.is_empty() && (after || joined || arrives)
+    let arrives = crate::carry::arrives(command).map(|one| one.session);
+    (after.chain(joined).chain(arrives))
+        .filter(|named| !named.is_empty())
+        .collect()
 }
 
 impl Seats {
@@ -629,6 +647,26 @@ impl Seats {
         let kept = self.lock();
         let its = (kept.seats.values()).filter(|seat| seat.hold == hold && !seat.hosted);
         its.map(|seat| seat.session.clone()).collect()
+    }
+
+    /// The session whose seat `hold` was first, where the node took
+    /// it alone: the one seated there before every other still
+    /// seated there, at a look that seated no other there, and no
+    /// conversation a host runs. None where a look first seated two
+    /// there, since which of them the hold was started for is
+    /// nobody's to tell, and none of a hold with no seat. It rests
+    /// on what presences said: a seat is taken of one, and what a
+    /// seat says of a host is its presence's word at the last look.
+    #[must_use]
+    pub fn first_of(&self, hold: &str) -> Option<String> {
+        let kept = self.lock();
+        let mut its: Vec<&Seat> = (kept.seats.values())
+            .filter(|seat| seat.hold == hold)
+            .collect();
+        its.sort_by_key(|seat| seat.since);
+        let first = its.first()?;
+        let alone = its.get(1).is_none_or(|next| next.since != first.since);
+        (alone && !first.hosted).then(|| first.session.clone())
     }
 
     fn write(&self) -> io::Result<()> {

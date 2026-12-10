@@ -17673,19 +17673,33 @@ leaves `asked` out of a marked hold whatever became of the naming
 after: refused as no command of pi's, written, or taken back
 (`UnnameOwn`), since which of them began another session is not the
 node's to tell. One naming marks nothing: the hold's own session
-again and nothing more, word for word `pi`, `--session`, the bare id
-of a session the node itself seated in that hold (the `end` kind,
-The Daemon Interface), then each of `--model`, `--models`,
-`--provider` and `--thinking` at most once, each with one word. It
-is what a room's seat names as its harness starts it again, and
-until 9 December 2026 it marked the hold as any naming did, so
-every seat started again so was told of no asker for good. The
-session is held to the node's own seating,
-never to what a presence says, since a held program says a presence
-of any id it likes, and a conversation a host runs there is no seat
-of the hold's. Any other word, order or shape marks as before: a
-flag said twice, another seat's session, one the node never seated
-there. The holder starts what was named in its own environment, as
+again and nothing more, word for word `pi`, `--session`, that
+session's bare id, then each of `--model`, `--models`, `--provider`
+and `--thinking` at most once, each with one word. It is what a
+room's seat names as its harness starts it again, and until
+9 December 2026 it marked the hold as any naming did, so every seat
+started again so was told of no asker for good. A hold's own
+session is the one the command its holder keeps names, after
+`--session` or `--session-id` or as the session a carry's arrival
+brings, whether the node seated it yet or not: that command is its
+starter's word while the hold is unmarked, and a naming that marked
+nothing leaves it naming the same session. No presence, seat or
+look is asked there, since a seat is taken of a presence and a held
+program says a presence of any id it likes. Only where that command
+names no session at all, as a sprout's does, whose pi makes its own
+id, the hold's own session is the seat the node took first in that
+hold (the `end` kind, The Daemon Interface): the one seated there
+before every other still seated there, at a look that seated no
+other there, and no conversation a host runs. That one rests on a
+presence still, and three ends of it stay open, which a sprout's
+command naming its session too would close. A seat so started and
+named again before a look seated it, as within its first minute,
+marks its hold. Where a hold's first seat was moved to another
+hold, whose command names it, the one seated next is first. And a
+host's conversation seated first that later says `hosted` no more
+is taken as a seat. Any other word, order or shape marks as before:
+a flag said twice, another hold's session, one seated there after
+the first. The holder starts what was named in its own environment, as
 it started the hold's first program: the person's environment as
 the service manager of the holder's account says it and the holder's
 own search path, never the asker's, so the bare `pi` is found as
@@ -20126,9 +20140,11 @@ after `--session` or `--session-id`, or as the session a carry's
 arrival brings. A command a hold's own program named for it seats
 none: the node marks a hold as its program asks to name one, and
 where the seats it kept can't be read it takes no hold's command so.
-A naming of a session seated in that hold already, and nothing more,
-as a seat does to be started again in place, marks none and moves
-no seat (`StartedOwn`, The Worker Socket). A session a living hold's command
+A naming of the hold's own session again, and nothing more, as a
+seat does to be started again in place, marks none and moves no
+seat: the session its command names, or where that names none the
+seat taken first there (`StartedOwn`, The Worker Socket). A session
+a living hold's command
 names, whose seat is another hold, is not ended by its seat's end
 while that hold lives, unless it is kept as having left, something
 says it went on, or another machine says anything of it. A turn asked

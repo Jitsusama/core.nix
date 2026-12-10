@@ -414,6 +414,12 @@ async fn a_naming_of_more_than_its_holds_own_session_leaves_it_told_of_no_asker(
         if let Some((session, hosted)) = seat_of {
             seated(&mut seat, session, hosted);
         }
+        let before = told(&seat).await;
+        assert_eq!(
+            before["Ok"]["StartedOwn"]["asked"]["from"],
+            json!("kestrel"),
+            "{which}: told who asked until it is named: {before}"
+        );
         let naming = json!({"AgainOwn": {"command": command}});
         let (_, answer) = asked(client_with(&seat, &Holdings::default()), naming).await;
         let no_pis = answer["Err"]
@@ -431,10 +437,11 @@ async fn a_naming_of_more_than_its_holds_own_session_leaves_it_told_of_no_asker(
 // seat's own restart is a naming, so the first one took from its
 // hold who asked its start, for good, and every seat started again
 // by the harness lost what it reads to know it may post. A naming
-// that is pi's bare word, `--session`, the session the node itself
-// seated in that hold, and each flag of its model at most once,
-// begins no other program: its hold is told who asked as before,
-// and stays unmarked.
+// that is pi's bare word, `--session`, the hold's own session, and
+// each flag of its model at most once, begins no other program: its
+// hold is told who asked as before, and stays unmarked. Here that
+// session is the seat taken first in a hold whose command names
+// none; `park/its_own.rs` holds which session a hold's own is.
 #[tokio::test]
 async fn a_seat_that_names_its_own_session_again_is_still_told_who_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
