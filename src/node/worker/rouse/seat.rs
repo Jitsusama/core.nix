@@ -298,8 +298,10 @@ impl Leads {
 /// none such and holds none for a seat that says it, in whatever
 /// letters the one that ended listed it, and says nothing of who
 /// leads it where that one listed it letter for letter, since its
-/// word is found by those letters and that one's then stands
-/// under them.
+/// word is found by those letters. What stands under them then is
+/// the word of those that ended, ranked as any two are ([`Rank`]):
+/// an older one's that names a leader over that one's where it
+/// names none.
 pub(super) fn read<'a>(
     sessions: impl Iterator<Item = &'a Session>,
     here: Here<'_>,
