@@ -32,14 +32,25 @@ pub struct Run {
 }
 
 /// When the tree's last commit was made, in seconds since 1970, or none,
-/// with why said, where git can't say.
+/// with why said, where git can't say. Git is asked for no signature's
+/// words: where `log.showSignature` is set it puts gpg's lines before
+/// the time of a signed commit, which is every commit here.
 pub fn committed(root: &str) -> Option<u64> {
-    let asked = crate::run("git", &["-C", root, "log", "-1", "--format=%ct"]);
-    match asked.map(|at| at.parse::<u64>()) {
-        Ok(Ok(at)) => Some(at),
-        Ok(Err(why)) => {
-            eprintln!("changed-checks: git gave the last commit no time: {why}");
-            None
+    let asked = [
+        "-C",
+        root,
+        "log",
+        "-1",
+        "--no-show-signature",
+        "--format=%ct",
+    ];
+    match crate::run("git", &asked) {
+        Ok(said) => {
+            let at = said.parse().ok();
+            if at.is_none() {
+                eprintln!("changed-checks: git gave the last commit no time, but {said:?}");
+            }
+            at
         }
         Err(why) => {
             eprintln!("changed-checks: couldn't ask when the last commit was made: {why}");
@@ -98,7 +109,10 @@ impl Run {
     /// Note when the tree's last commit was made, where git said, so the
     /// line and the log say how old it was when the run began: on 10
     /// December no seat kept a count of the stretch from a head's last
-    /// commit to its gate's start, which this is on every machine.
+    /// commit to its gate's start. The run begins once it has its turn,
+    /// so a wait for another run's is in the age and not in what the run
+    /// took. A figure to read: nothing decides by it, as it is what the
+    /// commit's maker and two clocks say.
     pub fn aged(&mut self, committed: Option<u64>) {
         self.aged = committed.map(|at| self.at.saturating_sub(at));
     }
@@ -322,6 +336,18 @@ mod tests {
             "{said}"
         );
         assert_eq!(run.line()["aged"], json!(1134));
+        // The line every gate says has its phases, and what two sides held.
+        run.phase("tree", Duration::from_secs(586));
+        let aside = run.aside();
+        run.beside(aside, 61 << 30);
+        let said = run.said();
+        assert!(
+            said.contains(": the tree 586.0 s; the base went beside the tree, ")
+                && said.ends_with(
+                    " GiB at their most; the tree's last commit was 1134 s old when the run began"
+                ),
+            "{said}"
+        );
         // A commit dated after the run began, by a clock set back, is no
         // age below nothing.
         run.aged(Some(1_796_900_060));

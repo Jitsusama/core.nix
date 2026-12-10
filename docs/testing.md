@@ -136,9 +136,14 @@ took, and what the two sides held and how long the tree waited for its
 base where they went side by side, so these
 times are read from the runs rather than measured once. The line and the
 run's closing words also say how many seconds old the tree's last commit
-was when the run began, `aged`, which is the wait from a head's last
-commit to its gate's start; a second run of one head says a larger
-figure, and a merge of main taken in begins it again.
+was when the run began, `aged`: for a gate at a committed head, the wait
+from its last commit to the gate's work. The run begins once it has its
+turn, so a wait for another run on the machine is in the age and not in
+what the run took. Every kind of run says it, so a second run of one
+head says a larger figure, a merge of main taken in begins it again, and
+a tree sent to a builder with changes not committed says the age of the
+commit made to send it, a few seconds. It is a figure to read, as true
+as the commit's date and two clocks, and nothing decides by it.
 
 Wherever nix-offload can send it, the whole run leaves the machine, since
 each evaluation holds gigabytes and several cores beside the person's
