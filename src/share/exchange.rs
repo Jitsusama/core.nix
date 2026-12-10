@@ -24566,6 +24566,267 @@ mod tests {
         assert_eq!(said.len(), 1, "named again, it is said no more: {said:?}");
     }
 
+    /// A journey file a seat on tern would write of [`QUEST`].
+    const WRITTEN_ON_TERN: &str = "record/attachments/journey/2026-12-08-from-tern.md";
+
+    /// `text` as a worker says it holds it under `version`.
+    fn said_at(text: &[u8], version: Version) -> State {
+        State {
+            hash: Some(content(text).hash),
+            version,
+        }
+    }
+
+    /// What the sessions of a quest were told since this was last read.
+    fn told_since(near: &mut Exchange) -> Vec<String> {
+        (near.findings().into_iter())
+            .map(|draft| draft.text)
+            .collect()
+    }
+
+    // On 7 December 2026 the mark that gave a room its seat's quest
+    // to write was written again empty, and for three days the seat
+    // there journalled into a record that never came home: the log
+    // said of it only what it says of every room that reads a quest,
+    // so nobody was told, and the cell moved on 10 December landed
+    // with the record as it stood on the 7th.
+    #[test]
+    fn a_reader_that_says_a_change_of_its_own_has_the_quests_sessions_told_once() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger read");
+        let ours = ledger.state_of(README);
+        assert!(ours.hash.is_some(), "skiff's look found its README");
+        near.findings();
+        let before = crate::lines::said().len();
+
+        // Skiff's own copy, as tern took it, is nothing tern wrote.
+        let taken = BTreeMap::from([(README.to_owned(), ours.clone())]);
+        let asks = near
+            .hear(holds_of_it(taken))
+            .expect("what it took is heard");
+        assert!(asks.is_empty(), "nothing is asked of a reader: {asks:?}");
+        assert!(
+            told_since(&mut near).is_empty(),
+            "holding skiff's copy as it is, it wrote nothing, so nobody is told"
+        );
+
+        let readme = b"# Given\nand more, on tern\n";
+        let changed = said_at(readme, ours.version.changed_on("tern"));
+        let made = said_at(b"a line\n", Version::default().changed_on("tern"));
+        let says = BTreeMap::from([
+            (README.to_owned(), changed.clone()),
+            (WRITTEN_ON_TERN.to_owned(), made.clone()),
+            // Its harness log, which no worker writes home, isn't counted.
+            ("record/harness.log".to_owned(), made.clone()),
+        ]);
+        let asks = near
+            .hear(holds_of_it(says))
+            .expect("what it wrote is heard");
+        assert!(asks.is_empty(), "still nothing is asked of it: {asks:?}");
+        let told = told_since(&mut near);
+        assert_eq!(told.len(), 1, "the quest's sessions are told: {told:?}");
+        assert!(
+            told[0].contains("tern")
+                && told[0].contains(QUEST)
+                && told[0].contains("only to read")
+                && told[0].contains("at least 2 of the files")
+                && told[0].contains("own word")
+                && told[0].contains("changes nothing")
+                && told[0].contains("owner's to say")
+                && told[0].contains("--seat"),
+            "who says it wrote how many files of which quest, whose word that is and whose \
+             the mark is to change, and what gives a seat: {told:?}"
+        );
+        assert!(
+            !told[0].contains("journey") && !told[0].contains("README"),
+            "and no file's name, which is the worker's word: {told:?}"
+        );
+        let logged = || said_since(before, "says it changed at least");
+        assert_eq!(logged().len(), 1, "and the log says it: {:?}", logged());
+        assert!(
+            !logged()[0].contains("journey") && !logged()[0].contains("README"),
+            "by no file's name either: {:?}",
+            logged()
+        );
+
+        // Another change, said as a seat's next line would be.
+        let more = said_at(b"a line\nand one more\n", made.version.changed_on("tern"));
+        let says = BTreeMap::from([(WRITTEN_ON_TERN.to_owned(), more)]);
+        near.hear(holds_of_it(says))
+            .expect("its next change is heard");
+        assert!(
+            told_since(&mut near).is_empty() && logged().len() == 1,
+            "on the same link nobody is told again, nor the log"
+        );
+
+        let sent = Say::File {
+            quest: QUEST.to_owned(),
+            file: README.to_owned(),
+            state: changed,
+            body: Some(STANDARD.encode(readme)),
+            mode: None,
+        };
+        near.hear(sent).expect("the file it sends is heard");
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some("# Given\n"),
+            "and a file it then sends is no more taken than before"
+        );
+    }
+
+    // The mark of 7 December was written empty under a link that
+    // stood, over one that gave the quest to write: what was told on
+    // that link before the worker wrote the quest says nothing of
+    // what it writes once the writing is taken back again.
+    #[test]
+    fn a_reader_given_the_quest_to_write_and_then_only_to_read_again_is_told_of_anew() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        near.findings();
+        let made = said_at(b"a line\n", Version::default().changed_on("tern"));
+        let says = || holds_of_it(BTreeMap::from([(WRITTEN_ON_TERN.to_owned(), made.clone())]));
+        near.hear(says()).expect("what it wrote is heard");
+        assert_eq!(told_since(&mut near).len(), 1, "a reader, it is told of");
+
+        skiff
+            .places
+            .give_a_seat("tern", QUEST)
+            .expect("given a seat");
+        let asks = near.hear(says()).expect("what it wrote is heard");
+        assert!(
+            matches!(asks.as_slice(), [Say::Want { file, .. }] if file == WRITTEN_ON_TERN),
+            "given a seat, what it wrote is asked for: {asks:?}"
+        );
+        assert!(told_since(&mut near).is_empty(), "and nobody is told");
+
+        skiff
+            .places
+            .give("tern", QUEST)
+            .expect("only to read again");
+        near.hear(says()).expect("what it wrote is heard");
+        let told = told_since(&mut near);
+        assert_eq!(told.len(), 1, "its writing taken back, it is told of anew");
+        assert!(
+            told[0].contains("at least 1 of the files"),
+            "by what that one Holds named: {told:?}"
+        );
+
+        // A seat given and taken back with no word of tern's between,
+        // as a seat that sits idle has none: the link's look finds it.
+        skiff
+            .places
+            .give_a_seat("tern", QUEST)
+            .expect("given a seat again");
+        near.look().expect("the link looks");
+        skiff
+            .places
+            .give("tern", QUEST)
+            .expect("only to read once more");
+        near.findings();
+        near.hear(says()).expect("what it wrote is heard");
+        assert_eq!(
+            told_since(&mut near).len(),
+            1,
+            "found given a seat at a look, and that taken back, it is told of anew"
+        );
+
+        // The gift taken back whole, found so at a look, and the quest
+        // then given only to read again.
+        skiff
+            .places
+            .take_back("tern", QUEST)
+            .expect("taken back whole");
+        near.look().expect("the link looks");
+        skiff
+            .places
+            .give("tern", QUEST)
+            .expect("only to read again");
+        near.findings();
+        near.hear(says()).expect("what it wrote is heard");
+        assert_eq!(
+            told_since(&mut near).len(),
+            1,
+            "found given it no longer at a look, and given it again, it is told of anew"
+        );
+    }
+
+    // Our council on the telling (000011): where another held this
+    // machine's gifts, nobody was told and the log said nothing of
+    // why, though the worker may say that file no more.
+    #[test]
+    fn a_reader_is_told_of_at_its_next_word_where_the_gifts_were_anothers_to_hold() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        near.findings();
+        let before = crate::lines::said().len();
+        let made = said_at(b"a line\n", Version::default().changed_on("tern"));
+        let says = || holds_of_it(BTreeMap::from([(WRITTEN_ON_TERN.to_owned(), made.clone())]));
+
+        gifts_wait_here(Duration::from_millis(50));
+        let held = skiff
+            .places
+            .holds_gifts()
+            .expect("held, as a person's word holds them");
+        near.hear(says()).expect("what it wrote is heard");
+        near.hear(says()).expect("and heard again");
+        assert!(
+            told_since(&mut near).is_empty(),
+            "its mark not read holding the gifts, nobody is told"
+        );
+        let unread = || said_since(before, "so nobody is told at this word of it");
+        assert_eq!(unread().len(), 1, "the log says why, once: {:?}", unread());
+
+        drop(held);
+        near.hear(says())
+            .expect("what it wrote is heard a third time");
+        assert!(
+            told_since(&mut near).is_empty(),
+            "the gifts are tried again only after the link's next look"
+        );
+        near.look().expect("the link looks");
+        near.findings();
+        near.hear(says()).expect("what it wrote is heard once more");
+        assert_eq!(
+            told_since(&mut near).len(),
+            1,
+            "the gifts free, its next word of the file after a look tells"
+        );
+        assert_eq!(unread().len(), 1, "and the log said it once on the link");
+    }
+
+    // Our council on the telling (000012): a worker that writes this
+    // machine's older bytes over the newer copy it took says a change
+    // of its own, as it would were it given the quest to write.
+    #[test]
+    fn a_reader_that_wrote_older_bytes_over_this_machines_newer_copy_is_told_of() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger read");
+        let older = ledger.state_of(README);
+        let held = BTreeMap::from([(README.to_owned(), older.clone())]);
+        near.hear(holds_of_it(held)).expect("what it took is heard");
+        skiff.write("README.md", "# Given, and changed on skiff\n");
+        holds_said(&mut near);
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger read");
+        let newer = ledger.state_of(README);
+        assert!(newer.hash != older.hash, "skiff's look found its change");
+        near.findings();
+
+        // The older bytes, under a version that follows skiff's newer.
+        let over = State {
+            hash: older.hash.clone(),
+            version: newer.version.changed_on("tern"),
+        };
+        let says = BTreeMap::from([(README.to_owned(), over)]);
+        near.hear(holds_of_it(says)).expect("its copy is heard");
+        assert_eq!(
+            told_since(&mut near).len(),
+            1,
+            "written on skiff's newer copy, the older bytes are tern's own change"
+        );
+    }
+
     /// Has `near` hear the other end name `quests` as those it shares.
     fn named_shared(near: &mut Exchange, quests: &[&str]) {
         near.hear(Say::Shares {
