@@ -1,0 +1,254 @@
+//! A room's node easing its machine. It serves no quests' record, as
+//! a room's node is started serving none, and keeps the machine that
+//! made it: so its look tells who orchestrates by its own record of
+//! claims and its lanes' words alone, and says so on each line, and
+//! its carry takes a seat's quest as the seat itself says it, where
+//! the seat's hold is the node's own word, as a carry a program asks
+//! of that seat does. Until 10 December 2026 such a node's look chose
+//! nobody, and its carry refused before any seat was told.
+
+use super::super::worker::Holdings;
+use super::super::worker::tests::reads::client_with;
+use super::super::worker::tests::{Client, presence};
+use super::carries_itself::{skiff_room, skiff_seated, told_its_seat};
+use super::seated::QUEST;
+use super::*;
+
+/// What a room's look says it told who orchestrates by.
+const BY_CLAIMS: &str =
+    "this node's own claims and its lanes' words alone, as it serves no quests' record";
+
+/// Why a look lands a session it judges in no fence nowhere.
+const NO_FENCE: &str = "8WRKR2: \"the session doesn't say which fence it runs in, so where it \
+                        lands can't be judged\"";
+
+/// Skiff as a room ([`skiff_room`]), over its processor, its one seat
+/// present and saying of itself what a look may choose a session by:
+/// its window out of the person's focus for half an hour, nothing
+/// the person wrote in it, and each background run it keeps marked.
+/// The seat's connection is kept open, as its pi keeps it.
+async fn skiff_over_with_a_seat_to_choose(
+    dir: &Path,
+    store: &Memory,
+) -> (Shared<Memory>, Holdings, Client) {
+    let room = skiff_room(dir, store);
+    let holdings = Holdings::default();
+    let left = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(30);
+    let (seats, kept) = (room.clone(), holdings.clone());
+    let seat = tokio::task::spawn_blocking(move || {
+        let mut seat = client_with(&seats, &kept);
+        let mut says = presence("01b2", "7WRKR1");
+        says["fence"] = json!("none");
+        says["screen"] = json!({"focused": false, "since": left.to_string()});
+        says["driven"] = json!(false);
+        says["leases"] = json!({"background": true});
+        let said = seat.ask(&json!({"Presence": {"presence": says}}));
+        assert_eq!(
+            said,
+            json!({"Ok": "Present"}),
+            "its node keeps its presence"
+        );
+        seat
+    })
+    .await
+    .expect("it presents");
+    room.read_sessions();
+    over_its_processor(&dir.join("work.sock"));
+    (room, holdings, seat)
+}
+
+/// Has a machine a look's helper says has room declare what a room
+/// beside skiff does, as [`skiff_room`] keeps tern: what skiff
+/// itself declares in `dir`, that it takes carries and that a
+/// carried session starts there.
+fn as_a_room_beside(dir: &Path) -> impl Fn(&mut facts::Machine) {
+    let said = crate::declared::read(&dir.join("declared.json")).expect("it declares");
+    let mut said = serde_json::to_value(said).expect("written");
+    said["starts_carried"] = json!(true);
+    said["takes_carries"] = json!(true);
+    let declared: crate::declared::Declared = serde_json::from_value(said).expect("read again");
+    move |one| one.declared = Some(declared.clone())
+}
+
+#[tokio::test]
+async fn a_rooms_look_chooses_its_seat_telling_who_orchestrates_by_its_claims() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (room, _holdings, _seat) = skiff_over_with_a_seat_to_choose(dir.path(), &store).await;
+    let line = last_look_beside(&room, &[], as_a_room_beside(dir.path())).await;
+    assert_eq!(
+        (&line["choice"], &line["session"], &line["to"]),
+        (&json!("carry"), &json!("01b2"), &json!("tern")),
+        "a room's look chooses its seat for the room beside with room: {line}"
+    );
+    assert_eq!(
+        (&line["orchestrators_by"], &line["orchestrators_unknown"]),
+        (&json!(BY_CLAIMS), &Value::Null),
+        "and says what it told who orchestrates by, in no doubt of it: {line}"
+    );
+}
+
+// The cost of that rule is said on the page: a seat only the quests'
+// record at home names as orchestrating is carried as any seat. One
+// that claimed a quest to this node is kept here by its claim.
+#[tokio::test]
+async fn a_rooms_look_keeps_a_seat_that_claimed_to_orchestrate_a_quest() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (mut room, _holdings, _seat) = skiff_over_with_a_seat_to_choose(dir.path(), &store).await;
+    room.orchestrations = dir.path().join("orchestrations.json");
+    let record = chain::Orchestrations {
+        sessions: [(
+            "01b2".to_owned(),
+            chain::Claim {
+                address: "7WRKR1".to_owned(),
+                heads: "QEST-20261007-QUAY".to_owned(),
+                quests: ["QEST-20261120-DOCK".to_owned()].into(),
+                at: jiff::Timestamp::now(),
+            },
+        )]
+        .into(),
+    };
+    record
+        .keep(&room.orchestrations)
+        .expect("its claim is kept");
+    let line = last_look_beside(&room, &[], as_a_room_beside(dir.path())).await;
+    assert_eq!(
+        (&line["choice"], &line["why"]),
+        (
+            &json!("nothing"),
+            &json!("7WRKR1 orchestrates other sessions")
+        ),
+        "a seat that claimed a quest here stays, the look saying why: {line}"
+    );
+    assert_eq!(
+        line["orchestrators_by"],
+        json!(BY_CLAIMS),
+        "told by its claims, as the line says: {line}"
+    );
+}
+
+// A carry takes a room's seat only where its hold is the node's own
+// word, so the look gives no fence to a session that said its
+// presence some other way, and it lands nowhere.
+#[tokio::test]
+async fn a_rooms_look_chooses_no_session_whose_hold_is_not_its_nodes_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_room(dir.path(), &store);
+    let now = jiff::Timestamp::now();
+    let left = now - jiff::SignedDuration::from_mins(30);
+    let says = json!({
+        "session": "01b3", "addresses": ["8WRKR2"], "groups": [], "busy": false,
+        "state": "listening", "quest": QUEST, "fence": "none", "driven": false,
+        "screen": {"focused": false, "since": left.to_string()},
+        "leases": {"background": true}, "at": now.to_string(),
+    });
+    store.start_here("01b3", says, true);
+    room.read_sessions();
+    over_its_processor(&dir.path().join("work.sock"));
+    let line = last_look_beside(&room, &[], as_a_room_beside(dir.path())).await;
+    assert_eq!(
+        (&line["choice"], &line["why"], &line["orchestrators_by"]),
+        (&json!("nothing"), &json!(NO_FENCE), &json!(BY_CLAIMS)),
+        "one in no hold its node started is judged in no fence: {line}"
+    );
+}
+
+#[tokio::test]
+async fn a_rooms_node_carries_its_seat_by_the_quest_the_seat_says_it_runs() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let chosen = easing::Chosen {
+        session: "01b2".to_owned(),
+        to: "tern".to_owned(),
+        why: "skiff over at load 0.86 while tern has room".to_owned(),
+    };
+    let eased = match room.carry_to_ease_or(&chosen, None).await {
+        Ok(eased) => eased,
+        Err(unmade) => panic!("a room's node carries its seat: {}", String::from(unmade)),
+    };
+    assert_eq!(
+        (eased.quest.as_str(), eased.whole, eased.fence),
+        (QUEST, false, Some(crate::declared::Kind::Fence)),
+        "by the quest its seat says, none of the quest's own trees riding, in the \
+         fence its node started the seat's hold in"
+    );
+    let steers = told_its_seat(dir.path());
+    let [steer] = steers.as_slice() else {
+        panic!("its seat is told once: {steers:?}");
+    };
+    assert_eq!(
+        (&steer["act"], &steer["to"], &steer["why"], &steer["by"]),
+        (
+            &json!("ordered-carry"),
+            &json!("tern"),
+            &json!(chosen.why),
+            &json!("node@skiff")
+        ),
+        "told as a carry its own node ordered: {steer}"
+    );
+    let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("the carry is kept");
+    let first = kept.lines().next().expect("the carry's own line");
+    let line: Value = serde_json::from_str(first).expect("a JSON line");
+    assert_eq!(
+        (
+            &line["by"],
+            &line["session"],
+            &line["quest"],
+            &line["to"],
+            &line["source"]
+        ),
+        (
+            &json!("node@skiff"),
+            &json!("01b2"),
+            &json!(QUEST),
+            &json!("tern"),
+            &json!(easing::SOURCE)
+        ),
+        "kept as its node's own, made to ease its machine: {line}"
+    );
+}
+
+// What a room is told by is the name of the machine that made it.
+// A node that keeps none and serves no quests' record is one set up
+// short: its look tells nobody as orchestrating and its carry
+// refuses, both as they did.
+#[tokio::test]
+async fn a_node_no_machine_made_that_serves_no_record_eases_nobody() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (room, _holdings, _seat) = skiff_over_with_a_seat_to_choose(dir.path(), &store).await;
+    let made_by = dir.path().join("places").join("state").join("made-by");
+    fs::remove_file(made_by).expect("the name of its maker is taken away");
+    let line = last_look_beside(&room, &[], as_a_room_beside(dir.path())).await;
+    assert_eq!(
+        (
+            &line["choice"],
+            &line["orchestrators_unknown"],
+            &line["orchestrators_by"]
+        ),
+        (
+            &json!("nothing"),
+            &json!("this node serves no quests' record"),
+            &Value::Null
+        ),
+        "its look can't tell who orchestrates, and says why: {line}"
+    );
+    let chosen = easing::Chosen {
+        session: "01b2".to_owned(),
+        to: "tern".to_owned(),
+        why: "skiff over at load 0.86 while tern has room".to_owned(),
+    };
+    assert_eq!(
+        room.carry_to_ease(&chosen, None).await,
+        Err("this node serves no quests' record, so 7WRKR1 isn't carried".to_owned()),
+        "and its carry refuses before its seat is told"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()),
+        Vec::<Value>::new(),
+        "which is told nothing"
+    );
+}
