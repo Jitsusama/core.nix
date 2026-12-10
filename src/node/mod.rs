@@ -31965,6 +31965,8 @@ mod tests {
     mod lent_line;
     // And a machine made under the copies machine's name.
     mod made_as_copies;
+    // And one such whose time was up as the node started.
+    mod copies_ended;
     // And who a link's end says asked for a quest.
     mod named;
     // And a presence that names the machine reading it, as listed.
