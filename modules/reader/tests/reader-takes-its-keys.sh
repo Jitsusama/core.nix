@@ -981,6 +981,30 @@ logged "$asking" $((asks + 1))
 logged "$unread" 1
 mv theirs/words.away theirs/words.md
 
+# An ask still standing as another file is opened ends there, and he is
+# told so then. The page's file is a pipe held open with nothing written,
+# so whatever set the reloader is on reads it and waits: the ask can't
+# be taken before the other file is asked for, however slow the keys.
+# The file put back and the pipe let go, the set ends and the other
+# file opens.
+left='^said: No picture asked for: another page was opened first$'
+mv theirs/words.md theirs/words.away
+mkfifo theirs/words.md
+exec 8<> theirs/words.md
+asks=$(how_many "$asking")
+seconds=$(how_many '^opened: (.*/)?second.md, ')
+press ':pic'
+press -k Return
+logged "$asking" $((asks + 1))
+press ':e second.md'
+press -k Return
+logged "$left" 1
+mv theirs/words.away theirs/words.md
+exec 8>&-
+logged '^opened: (.*/)?second.md, ' $((seconds + 1))
+said_left=$(how_many '^said: No picture asked for on the page left')
+((said_left == 0)) || fail "an ask that stood as he left was said ended by a set"
+
 # :q closes it.
 press ':q'
 press -k Return
