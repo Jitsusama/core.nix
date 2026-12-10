@@ -13,6 +13,7 @@
 // tests/talk-starts.qml holds it to its cases in Qt's own engine.
 .pragma library
 .import "launcher/Sprouting.js" as Sprouting
+.import "TalkAsks.js" as Asks
 .import "TalkPuts.js" as Puts
 
 // The act a start typed on the line is asked as, among Start New Work's, so how it
@@ -57,58 +58,6 @@ const ROUND = /^[^a-z0-9]+|[^a-z0-9]+$/gu;
 // What parts one word from the next.
 const BETWEEN = /\s+/u;
 
-// What rounds a word's end.
-const ENDS = /[^a-z0-9]+$/u;
-
-// How many words after the thing a line starts may still be only how it
-// begins, as "now" and "or not yet": a mark on a fourth asks about its task.
-const AFTER = 3;
-
-// A line of so few words in all is only how it begins, however they fall.
-const SHORT = 6;
-
-// Whether a word as typed ends with `mark` among what rounds it.
-function endsBy(typed, mark) {
-    const end = String(typed ?? "").match(ENDS) ?? [""];
-    return end[0].includes(mark);
-}
-
-// Whether a word as typed ends by asking, whatever else rounds it: "cell?",
-// "cell?!" and a mark standing alone.
-function asking(typed) {
-    return endsBy(typed, "?");
-}
-
-// His words `typed` with each mark standing alone joined to the word before
-// it, so "start a cell or not yet ?" asks as "yet?" does.
-function joined(typed) {
-    const said = [];
-    for (const word of typed) {
-        if (said.length > 0 && word.replace(ROUND, "") === "") {
-            said[said.length - 1] += word;
-        } else {
-            said.push(word);
-        }
-    }
-    return said;
-}
-
-// Whether a line whose thing to start is its word `at` asks rather than tells:
-// the thing asks, or a word after it does that's still how the line begins,
-// one of the AFTER next or any in a line of SHORT words, whatever leads the
-// thing: counted from the line's first word, "please spin up a cloud cell or
-// not yet?" started a paid cell, and so did "start a cell now? or wait", read
-// at its last word alone (a council, 2026-12-10). What a colon sets off is the
-// task (TalkPuts.js's endsAt), and a task that asks is still a start, as is
-// one that asks further on. A question that starts a paid cell costs more than
-// a short task the void is asked to start, so where a line may ask, it asks.
-function asks(typed, at) {
-    const said = joined(typed);
-    const reach = said.length <= SHORT ? said.length : at + AFTER;
-    return asking(said[at])
-        || said.slice(at + 1, Math.min(Puts.endsAt(said, at), reach) + 1).some(asking);
-}
-
 // Where the thing a line starts stands among its words `typed`, lower-cased
 // as typed, or -1 for a line that starts none: its first word, or its second
 // after a polite one, is a verb that starts, and the first word after it that
@@ -128,12 +77,12 @@ function thingIn(typed) {
 }
 
 // Whether `text` begins a start: it names a thing to start (thingIn) and
-// isn't asked as a question ("start a cell? or wait", `asks`). Only how it
-// begins is read, never what it goes on to say.
+// isn't asked as a question ("start a cell? or wait", TalkAsks.js). Only how
+// it begins and where its marks stand are read, never what its words mean.
 function begins(text) {
     const typed = String(text ?? "").trim().toLowerCase().split(BETWEEN);
     const thing = thingIn(typed);
-    return thing >= 0 && !asks(typed, thing);
+    return thing >= 0 && !Asks.asks(typed, thing);
 }
 
 // Whether `folder` is `under` or inside it.

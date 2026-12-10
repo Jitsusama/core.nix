@@ -611,6 +611,7 @@
       cp ${../tests/talk-over.qml} talk-over.qml
       ${copied [
         "SessionTalks.js"
+        "TalkAsks.js"
         "TalkLine.js"
         "TalkOver.js"
         "TalkPuts.js"

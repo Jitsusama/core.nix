@@ -120,6 +120,7 @@
   ];
   "SpendWatch.qml" = [ "SpendWatch.js" ];
   "StatusLine.qml" = [ "Bands.js" ];
+  "TalkAsks.js" = [ "TalkPuts.js" ];
   "TalkLine.js" = [
     "TalkHeld.js"
     "TalkNotes.js"
@@ -127,6 +128,7 @@
   ];
   "TalkOver.js" = [ "launcher/Sprouting.js" ];
   "TalkStarts.js" = [
+    "TalkAsks.js"
     "TalkPuts.js"
     "launcher/Sprouting.js"
   ];
