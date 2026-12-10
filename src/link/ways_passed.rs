@@ -813,9 +813,12 @@ impl Passing {
     /// room first to say that word passed a way on under another's
     /// name, and the end its key let in, by saying that very way,
     /// passed on ways under any name not held (our council 000054:
-    /// F11; the owner's ruling, bf130797, 10 December 2026). An end
-    /// no such key let in is reached by a hand's key or by this
-    /// machine's own dial, at a place whoever wrote its line chose,
+    /// F11; the owner's ruling, bf130797, 10 December 2026). So it
+    /// is for an end this machine's own dial reached by a line of
+    /// the file written from the ways it holds, at a place a way
+    /// kept gave ([`Self::dialled_by_a_ways_line`]). Any other end
+    /// is reached by a hand's key or by this machine's own dial of
+    /// a hand's line, at a place whoever wrote that line chose,
     /// whatever such a maker says of its way: cut too, it passed
     /// nothing on for as long as that maker kept saying its way,
     /// and a room that dials its siblings kept nothing they said

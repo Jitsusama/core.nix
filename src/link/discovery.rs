@@ -787,7 +787,11 @@ impl Followed {
     /// (our council on the first weighing, 000053: F1, F8, F11).
     /// A line that file names nothing for is marked its line all
     /// the same ([`Lined::unnamed_of_ways`]): the place it dials is
-    /// one a way kept gave, whatever names it.
+    /// one a way kept gave, whatever names it. So is a dial that
+    /// comes with no record of what its file names, which none
+    /// does today: left unmarked, the link over it read as a
+    /// hand's (the security desk's second fact on the dial of a
+    /// ways line, 92ab893a; our council on it, 000072: F22).
     /// Read on a thread of its own, as the file is.
     async fn weighed(&mut self, ssh: Ssh) -> Ssh {
         let Some(places) = self.from_ways.clone() else {
@@ -798,7 +802,7 @@ impl Followed {
             .map(str::to_owned);
         let Some(name) = name else {
             return Ssh {
-                lined: (ssh.lined.as_ref()).map(|_| Lined::unnamed_of_ways()),
+                lined: Some(Lined::unnamed_of_ways()),
                 ..ssh
             };
         };
