@@ -2,6 +2,10 @@
 //! the end of its link with a machine that asks whether the arrival
 //! its carry asked here began none, and what the node that carried a
 //! session on does once the machine it went to answers that none did.
+//!
+//! Long because each bound of the asking (how many a look, how long,
+//! how often, what is logged) stands up two nodes and the link's ends
+//! between them, and each is held from both sides of its edge.
 
 use tokio::io::{BufReader, Lines};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
