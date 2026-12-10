@@ -1077,8 +1077,92 @@ mod tests {
         let held = kept(&dir.path().join("osprey"), "osprey", now);
         assert_eq!(
             held.ok().flatten().map(|held| held.at),
-            Some(now),
-            "and its day runs from its machine's own word of it"
+            Some(said),
+            "and its time is the maker's still, which a room's own word doesn't move"
+        );
+    }
+
+    /// Kestrel's passing of the ways kept in `folder` over a link
+    /// with `other`, nothing said over it yet.
+    fn linked_with(folder: &std::path::Path, other: &str) -> Passing {
+        Passing {
+            other: other.to_owned(),
+            ..with_osprey(folder)
+        }
+    }
+
+    /// When the way kept for `name` in `folder` was said, as of `now`.
+    fn dated(folder: &std::path::Path, name: &str, now: Timestamp) -> Timestamp {
+        let held = kept(&folder.join(name), name, now);
+        held.ok().flatten().expect("a way is kept").at
+    }
+
+    // The security desk's read of that change (d637e20a), the same
+    // day, ruled by the owner's seat (3af5169c): each time a room
+    // said its own way the record stayed the maker's as of now, so
+    // the maker's name never aged while the room talked, though the
+    // maker may have let the room go. The maker says a way on again
+    // each hour its machine says it to the maker, so its name stands
+    // three hours past its last word and no longer; past that the
+    // room's own word takes the record, so the way never lapses for
+    // the maker's silence.
+    #[test]
+    fn the_makers_word_of_a_way_stands_three_hours_and_then_its_machines_own_takes_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let maker = Maker::Another("heron".to_owned());
+        let turns = now - SignedDuration::from_hours(3);
+        let just_under = turns + SignedDuration::from_secs(1);
+        holds(dir.path(), "osprey", "heron", just_under);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says("osprey", now)], now, &maker);
+        assert_eq!(
+            (
+                passer(dir.path(), "osprey", now).0,
+                dated(dir.path(), "osprey", now)
+            ),
+            ("heron".to_owned(), just_under),
+            "a second under three hours, the record is the maker's, name and time"
+        );
+        holds(dir.path(), "osprey", "heron", turns);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says("osprey", now)], now, &maker);
+        assert_eq!(
+            (
+                passer(dir.path(), "osprey", now).0,
+                dated(dir.path(), "osprey", now)
+            ),
+            ("osprey".to_owned(), now),
+            "at three hours its machine's own word takes it, as of now"
+        );
+    }
+
+    // And so that the name comes back when the maker does: the
+    // maker is the one end trusted for that name, so its word of the
+    // very way held as the machine's own takes the record back, at
+    // the time the maker says.
+    #[test]
+    fn the_makers_word_of_the_very_way_held_as_its_machines_own_takes_the_record_back() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        holds(
+            dir.path(),
+            "osprey",
+            "osprey",
+            now - SignedDuration::from_mins(10),
+        );
+        let said = now - SignedDuration::from_mins(40);
+        let mut passing = linked_with(dir.path(), "heron");
+        passing.hear(vec![says("osprey", said)], now, &Maker::TheOther);
+        assert_eq!(
+            passer(dir.path(), "osprey", now),
+            ("heron".to_owned(), way("osprey")),
+            "the way is kept as heard from the maker"
+        );
+        assert_eq!(
+            dated(dir.path(), "osprey", now),
+            said,
+            "at the time the maker says, though its machine's own word was later"
         );
     }
 
