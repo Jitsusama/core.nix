@@ -462,6 +462,7 @@ pub(super) const fn crosses(frame: &Frame, side: Side, way: Way) -> bool {
         | Frame::Stops { .. }
         | Frame::Unbegun { .. }
         | Frame::Weigh { .. }
+        | Frame::Stands { .. }
         | Frame::Secret { .. }
         | Frame::Take { .. }
         | Frame::Carry { .. }

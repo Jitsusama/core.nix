@@ -75,6 +75,12 @@
 //! relayed it never kept. A lane is listed by its held id and its
 //! title where its session can't be found.
 //!
+//! Before a lane held elsewhere is told, the node of its machine is
+//! asked how its session stands there, where a link reaches it
+//! ([`super::confirmed`]): a session it says runs, is parked or was
+//! carried on is told to nobody, and what it said of any other is
+//! told with the lane ([`Lost::there`]).
+//!
 //! What a cell is told of its lanes, and how many a notice lists, is
 //! [`super::finding`]'s.
 
@@ -86,6 +92,7 @@ use serde_json::Value;
 use crate::hold::outcome::Outcome;
 use crate::link::stubs::RELAYED_FROM;
 use crate::node::ended::CARRIED_WITHIN;
+use crate::node::ended::confirmed::{Confirming, There};
 use crate::node::ended::goings::{Goings, Noticed};
 pub use crate::node::ended::relayed::{Relayed, relayed_in};
 use crate::node::idle::{Stretch, Told};
@@ -130,6 +137,9 @@ pub struct Telling {
     /// The holds elsewhere whose end it relayed, and when it first
     /// kept them.
     relayed: Relayed,
+    /// What the nodes of other machines said of the lanes held on
+    /// them, each asked before its lane is told.
+    pub(super) there: Confirming,
 }
 
 /// A session last seen running in a hold here.
@@ -152,6 +162,7 @@ impl Telling {
             noticed: Mutex::default(),
             goings: Mutex::default(),
             relayed,
+            there: Confirming::default(),
         }
     }
 
@@ -447,6 +458,11 @@ pub struct Lost {
     /// How it ended, in words that follow "it"; none for a lane
     /// elsewhere, whose machine keeps that.
     pub how: Option<String>,
+    /// What the node of its machine said of its session, asked how
+    /// it stands there before this is told
+    /// ([`super::confirmed`]); none for a lane here, and for one
+    /// whose machine no link reached to ask.
+    pub there: Option<There>,
 }
 
 impl Lost {
@@ -586,6 +602,7 @@ pub fn here(
                 booked,
                 at,
                 how: Some(outcome.how()),
+                there: None,
             })
         })
         .collect()
@@ -667,6 +684,7 @@ pub fn elsewhere(
                 booked,
                 at,
                 how: None,
+                there: None,
             })
         })
         .collect()

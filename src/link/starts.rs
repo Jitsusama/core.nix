@@ -220,6 +220,8 @@ pub(super) enum Asked {
     /// Say whether the arrival `start` asks would be let there as
     /// it is asked, marking, handing on and starting nothing.
     Weigh { start: Box<Start> },
+    /// Say how each of `sessions` stands there, by its id.
+    Stands { sessions: Vec<String> },
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node
@@ -884,6 +886,24 @@ impl Asks {
             start: Box::new(start),
         };
         self.send(machine, asked, Some(WEIGHED_WITHIN)).await
+    }
+
+    /// Asks `machine`, through the link reaching it, how each of
+    /// `sessions` stands there, by its id
+    /// ([`Frame::Stands`](super::Frame::Stands)), waiting
+    /// [`ANSWERED_WITHIN`] for its answer: [`Response::Stands`], its
+    /// node's own reading, or why that can't be said. Asked once: it
+    /// is made of no second link where the first dropped it, since
+    /// its asker tells a silence as one and asks of a lane no second
+    /// time.
+    ///
+    /// # Errors
+    ///
+    /// When `machine` answered nothing, and whether it was asked
+    /// first.
+    pub async fn stands(&self, machine: &str, sessions: Vec<String>) -> Result<Reply, Unsent> {
+        let asked = Asked::Stands { sessions };
+        self.send(machine, asked, Some(ANSWERED_WITHIN)).await
     }
 
     /// Asks `machine` to take the signed build `take` names, through the
@@ -2051,6 +2071,30 @@ pub(super) async fn stops(
         },
     };
     Ok(Response::Stops(Answered { machine, ended }))
+}
+
+/// Hands the other end's ask how each of `sessions` stands here to
+/// this machine's node at `node`, as any asker at its socket asks
+/// it, and answers what the node says. A node that couldn't be
+/// reached, or went before it answered, is said so: neither says
+/// how a session stands.
+pub(super) async fn stands(node: PathBuf, sessions: Vec<String>) -> Reply {
+    let asked = tokio::task::spawn_blocking(move || {
+        let mut client = Client::connect(&node)?;
+        client.ask(&Request::Stands(sessions))
+    })
+    .await;
+    match asked {
+        Ok(Ok(reply)) => reply,
+        Ok(Err(error)) => Err(format!(
+            "its node couldn't be asked, or went before it answered, so nothing is known of \
+             how the sessions stand: {error}"
+        )),
+        Err(error) => Err(format!(
+            "the ask of its node stopped, so nothing is known of how the sessions stand: \
+             {error}"
+        )),
+    }
 }
 
 /// Hands the ask of the machine `from`, whether the arrival of

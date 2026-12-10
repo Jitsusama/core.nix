@@ -70,6 +70,19 @@ pub enum Stands {
 impl Stands {
     /// The most ids one ask names.
     pub const MOST: usize = 256;
+
+    /// The longest id an ask over a link may name, in bytes; a
+    /// session's id is 36.
+    pub const ID_MOST: usize = 128;
+
+    /// Whether an ask that names `sessions` names no more than those
+    /// bounds: what an end of a link holds the other end's ask to
+    /// before its node is handed it, since the other end chooses
+    /// what it names and a node says what it is handed.
+    #[must_use]
+    pub fn named_within(sessions: &[String]) -> bool {
+        sessions.len() <= Self::MOST && sessions.iter().all(|id| id.len() <= Self::ID_MOST)
+    }
 }
 
 /// How it is said in a terminal, after its session's id; what the
@@ -696,6 +709,12 @@ pub enum Request {
         /// handed none.
         #[serde(default)]
         weighs: bool,
+        /// Whether the link carries a node's ask how sessions stand
+        /// on the machine it reaches ([`Request::Stands`]), which
+        /// one older than that can't read; a link that doesn't say
+        /// is handed none.
+        #[serde(default)]
+        stands: bool,
         /// Whether the link carries a node's ask that a stop's record
         /// be kept or dropped ([`Request::Stops`]), which one older
         /// than that can't read; a link that doesn't say is handed

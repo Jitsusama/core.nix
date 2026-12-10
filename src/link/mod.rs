@@ -89,6 +89,7 @@ pub mod share_pace;
 pub mod shown;
 #[cfg(test)]
 mod stand_in;
+pub(crate) mod stands;
 mod started;
 pub mod starts;
 pub mod steers;
@@ -561,6 +562,20 @@ pub enum Frame {
         ask: u64,
         /// The start the arrival would be asked by.
         start: Box<Start>,
+    },
+    /// Ask the other end how each of `sessions` stands on its
+    /// machine, by its id, as its node says it of any asked at its
+    /// socket ([`crate::wire::Request::Stands`]): answered by
+    /// [`Frame::Started`] with [`crate::wire::Response::Stands`]. It
+    /// changes nothing there. An end hands it to its node only
+    /// where something proved which machine the other end is, and
+    /// where it names no more than a node answers of
+    /// ([`crate::wire::Stands::named_within`]).
+    Stands {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// The sessions asked of, each by its id.
+        sessions: Vec<String>,
     },
     /// Hand the other end's node a secret's value the person
     /// released at this end's machine, with the one command he
@@ -2165,6 +2180,7 @@ async fn run_paced(
         its_node: ItsNode::Unheard,
         unbegun_refused: 0,
         weigh_refused: 0,
+        stands_refused: 0,
         secret_refused: 0,
         ending: BTreeMap::new(),
         lived: HashSet::new(),
@@ -2682,6 +2698,7 @@ fn awaited(frame: &Frame) -> bool {
         | Frame::Stops { .. }
         | Frame::Unbegun { .. }
         | Frame::Weigh { .. }
+        | Frame::Stands { .. }
         | Frame::Secret { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
@@ -2902,6 +2919,7 @@ const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Stops { .. }
         | Frame::Unbegun { .. }
         | Frame::Weigh { .. }
+        | Frame::Stands { .. }
         | Frame::Secret { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
@@ -3011,6 +3029,7 @@ const fn asks(frame: &Frame) -> bool {
             | Frame::Stops { .. }
             | Frame::Unbegun { .. }
             | Frame::Weigh { .. }
+            | Frame::Stands { .. }
             | Frame::Secret { .. }
             | Frame::Take { .. }
             | Frame::Carry { .. }
@@ -4815,6 +4834,7 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
             "say whether an arrival began no session there",
         ),
         Asked::Weigh { .. } => (said.weighs, weigh::CANNOT),
+        Asked::Stands { .. } => (said.stands, stands::CANNOT),
         Asked::Take(take) | Asked::Passed(take) if take.kind == crate::take::Kind::Pi => {
             (said.takes && said.takes_pi, "be asked to take pi")
         }
@@ -5339,6 +5359,10 @@ struct End<S: Store> {
     /// said in its log that it refused, so no more than a few are
     /// said while its link stands ([`Self::weigh`]).
     weigh_refused: u8,
+    /// The reasons this end has said in its log that it refused an
+    /// ask how sessions stand, each a bit, so each is said once
+    /// while its link stands ([`Self::stands`]).
+    stands_refused: u8,
     /// The reasons this end has said in its log that it refused a
     /// secret's value, each a bit, as those above
     /// ([`Self::secret`]).
@@ -7369,7 +7393,7 @@ impl<S: Store> End<S> {
             of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
             Frame::Stops { ask, act } => self.stops(ask, act),
             Frame::Unbegun { ask, session, held } => self.unbegun(ask, session, held),
-            Frame::Weigh { ask, start } => self.weigh(ask, &start),
+            ask @ (Frame::Weigh { .. } | Frame::Stands { .. }) => self.answered_as_judged(ask),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
@@ -7844,6 +7868,10 @@ impl<S: Store> End<S> {
             // And an arrival to weigh is judged as it's answered
             // ([`Self::weigh`]), as the arrival itself would be.
             | Frame::Unbegun { .. } | Frame::Weigh { .. }
+            // Judged as it's answered ([`Self::stands`]), by what
+            // proved the link: how a session stands here is said to
+            // a machine that is the one it says.
+            | Frame::Stands { .. }
             // Refused as it's answered ([`Self::secret`]): a worker
             // hands this machine no value, whatever proved its link.
             | Frame::Secret { .. }
@@ -8888,6 +8916,7 @@ impl<S: Store> End<S> {
             Asked::Stops(act) => Frame::Stops { ask: id, act },
             Asked::Unbegun { session, held } => unbegun::asks(id, session, held),
             Asked::Weigh { start } => Frame::Weigh { ask: id, start },
+            Asked::Stands { sessions } => stands::asks(id, sessions),
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry {
@@ -30376,6 +30405,7 @@ mod tests {
             lists: true,
             unbegun: true,
             weighs: true,
+            stands: true,
             secrets: true,
             stops: true,
         };

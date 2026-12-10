@@ -177,6 +177,9 @@ enum Carried {
     Weigh {
         start: Box<Start>,
     },
+    Stands {
+        sessions: Vec<String>,
+    },
     Stops(crate::stop_kept::Act),
     Carry {
         quest: String,
@@ -235,6 +238,7 @@ impl Carried {
             Asked::Stays { lift } => Self::Stays { lift },
             Asked::Unbegun { session, held } => Self::Unbegun { session, held },
             Asked::Weigh { start } => Self::Weigh { start },
+            Asked::Stands { sessions } => Self::Stands { sessions },
             Asked::Stops(act) => Self::Stops(act),
             Asked::Carry {
                 quest,
@@ -301,6 +305,7 @@ impl Carried {
             Self::Stays { lift } => Asked::Stays { lift },
             Self::Unbegun { session, held } => Asked::Unbegun { session, held },
             Self::Weigh { start } => Asked::Weigh { start },
+            Self::Stands { sessions } => Asked::Stands { sessions },
             Self::Stops(act) => Asked::Stops(act),
             Self::Carry {
                 quest,
@@ -412,6 +417,8 @@ pub enum Newer {
     /// An arrival to weigh before its carry tells a session
     /// anything.
     Weighs,
+    /// An ask how sessions stand on the machine it reaches.
+    Stands,
     /// An ask that a stop's record be kept or dropped.
     Stops,
 }
@@ -454,6 +461,7 @@ impl Carries {
             copies,
             unbegun,
             weighs,
+            stands,
             stops,
         } = request
         else {
@@ -473,6 +481,7 @@ impl Carries {
             (Newer::Copies, *copies),
             (Newer::Unbegun, *unbegun),
             (Newer::Weighs, *weighs),
+            (Newer::Stands, *stands),
             (Newer::Stops, *stops),
         ]);
         Some((machine, said))
@@ -505,6 +514,7 @@ impl Carries {
             Carried::Stays { .. } => (Newer::Stays, "a brake's word"),
             Carried::Unbegun { .. } => (Newer::Unbegun, "an ask whether an arrival began"),
             Carried::Weigh { .. } => (Newer::Weighs, "an arrival to weigh"),
+            Carried::Stands { .. } => (Newer::Stands, super::stands::AN_OLDER_LINK_CARRIES_NO),
             Carried::Stops(_) => (Newer::Stops, crate::stop_kept::AN_OLDER_LINK_CARRIES_NO),
             // Each named, so a kind added later says here whether a
             // link older than it is handed one.
@@ -1057,6 +1067,7 @@ fn carries(machine: &str, copies: bool) -> Request {
         copies,
         unbegun: true,
         weighs: true,
+        stands: true,
         stops: true,
     }
 }
@@ -2055,6 +2066,7 @@ mod tests {
             copies: false,
             unbegun: true,
             weighs: true,
+            stands: true,
             stops: true,
         })
         .expect("a carry is said")
@@ -2880,6 +2892,7 @@ mod tests {
             copies: false,
             unbegun: true,
             weighs: true,
+            stands: true,
             stops: true,
         })
         .expect("a carry is said");
@@ -3367,6 +3380,7 @@ mod tests {
             copies: false,
             unbegun: true,
             weighs: true,
+            stands: true,
             stops: true,
         })
         .expect("a carry is said");
