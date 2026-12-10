@@ -20862,12 +20862,15 @@ the node stamped with that hold's wake and that goes by the address
 asked. Which session a hold runs is that hold's own word, as is the
 address its presence goes by, so it reads its own
 records of units the table opens to every cell, and of senses refused,
-and none of a unit open to some fences only. Where any record of its
-own it isn't shown so moved past `after`, the answer ends with one
-line more, `{"held_back": N, "why"}`, saying how many and why, which
-names no unit, want or count of theirs and carries no `want` or `seq`,
-so no reader takes it for a record or asks on past it; where none
-moved past `after`, nothing is said. A session asking at the node's own
+and none of a unit open to some fences only. Where any want of its
+own holds a record it isn't shown, the answer ends with one line
+more, `{"held_back": N, "why"}`, saying how many such wants and why,
+which names no unit, want or count of theirs and carries no `want` or
+`seq`, so no reader takes it for a record or asks on past it. It is
+the same line whatever `after` is, so N moves only as a want first
+holds such a record or goes, and tells nothing of when one moved or
+how far the node has counted; where no want holds one, nothing is
+said. A session asking at the node's own
 socket that the node proves only by the name its process gives reads
 the same way and is told the same. A wait never ends for such a
 record, and reads once more as it ends, so it says how many it was

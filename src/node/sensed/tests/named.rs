@@ -108,15 +108,33 @@ fn a_reader_proved_only_by_name_is_told_how_many_of_its_records_are_held_back() 
             .is_some_and(|why| why.contains("only by the name")),
         "and why: {said}"
     );
-    let past = named[0]["seq"].as_u64().expect("a count").max(2);
-    assert!(
-        read(Proof::Named, past).is_empty(),
-        "past every record of its own, none is held back and nothing is said"
+    // HBZALA's read of 10 December 2026: a count of what moved past
+    // the count it asks after tells, asked again and again, the
+    // minute each record held back moved, and past the node's count
+    // how far the node has counted. So it is told of each want of its
+    // own held back, wherever it asks after; past the node's count it
+    // reads from none, and is shown its record again before it.
+    let shown = named[0]["seq"].as_u64().expect("a count");
+    for after in [shown, tray.seq(), tray.seq() + 1_000] {
+        assert_eq!(
+            read(Proof::Named, after).last(),
+            Some(said),
+            "after {after} it is told the same line of the same want held back, so \
+             the count says nothing of when its record moved or how far the node counts"
+        );
+    }
+    assert_eq!(
+        read(Proof::Named, tray.seq()),
+        std::slice::from_ref(said),
+        "and at the node's count, that line alone"
     );
     let alone = read(Proof::Alone, 0);
-    assert!(
-        alone.iter().all(|line| line.get("held_back").is_none()),
-        "one proved alone is shown each and told of nothing held back: {alone:?}"
+    assert_eq!(
+        alone
+            .iter()
+            .map(|line| line["want"].clone())
+            .collect::<Vec<_>>(),
+        [json!("sense@1"), json!("sense@2")],
+        "one proved alone is shown both its records and told of nothing held back"
     );
-    assert_eq!(alone.len(), 2, "both its records");
 }

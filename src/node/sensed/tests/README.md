@@ -88,7 +88,10 @@ a module of `tests.rs` that shares its helpers:
 - `named.rs`: a session told only by the name its process gives. It
   reads the senses of the session it names that every cell may: none
   taken until the node has read its table, then those of a unit open
-  to every cell, and each one refused.
+  to every cell, and each one refused. It is told after them how
+  many wants of its own hold records it isn't shown, and why, in a
+  line with no count, the same wherever it asks after; one proved
+  alone is shown each and told nothing of the kind.
 - `passed.rs`: what an answer that passes over a record says of
   it, on the helpers of `unread.rs` and `again.rs`. A count given by
   an answer made for an asker only named is no word that the cell's
@@ -200,3 +203,9 @@ a module of `tests.rs` that shares its helpers:
   may not be shown, standing or set aside, it neither confirms it
   nor leaves it unread, so its cell's own reader asking on after
   it has what it was shown. What a read marks is yet to rest.
+- `waits.rs`: what a wait answers a reader proved only by the name
+  its process gives, as it ends. One woken by nothing, as the node's
+  reading its table wakes none, reads once more as it ends and is
+  shown what the table opened. One kept from each record that moved
+  ends on none of them, at its time, with the line of how many it is
+  kept from alone.
