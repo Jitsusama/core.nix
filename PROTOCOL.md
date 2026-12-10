@@ -10994,8 +10994,11 @@ Once that says the session `ended` and not parked it says `TITLE has
 ended.` and exits 0. Once it lists the session no more, having listed
 it, and has not listed it again for ten minutes, it asks the node's
 daemon interface for its `carry` records, given 5 seconds. Where the
-newest of that session from `MACHINE` stands `ordered`, `carrying` or
-`arrived`, or the node says no records in that time, as one that
+newest carry of that session, from whichever machine, is from
+`MACHINE` and stands `ordered`, `carrying` or `arrived` (one from
+another machine that came after, as the carry that brought it back,
+says none takes it from `MACHINE`; 10 December 2026), or the node
+says no records in that time, as one that
 refuses the ask does, it waits ten minutes more and asks again;
 otherwise it says `TITLE is listed on MACHINE no more, so it is
 taken to have ended.` and exits 0. A node
@@ -11059,22 +11062,37 @@ then ended its hold and closed its window on a session that ran on.
 Where `WORDS` end otherwise than with 255 or with 130, a join that
 is its hold's own asks the node's daemon interface once for its
 `carry` records, given 5 seconds, before it ends or stays as above.
-Where the newest of the session it saw from `MACHINE` stands
-`ordered`, `carrying` or `arrived`, it puts the terminal back, says
-`TITLE is being carried from MACHINE. This window follows it once
-this machine's node lists it.` and watches the node, its window
-open. Once the session is listed on another machine it is followed
-as a join that waits follows it, above. Once the node says it
-`ended` and not parked, or lists it there with words the join may
-not follow, the join says so as above and ends with the code `WORDS`
-ended with. The records are asked again every ten minutes, and once
-they say no carry takes it the join says `TITLE is listed on MACHINE
-no more, so it is taken to have ended.` and ends the same; a node
-that says no records then is waited on. As its last window goes the
-join is handed back to its holder, to wait there as above, and its
-own terminal's hang-up ends it with 129. A node that says no records
-at the first ask, or a carry it has not heard of by then, leaves the
-join ending as it did.
+Where the newest carry of the session it saw, from whichever
+machine, is from `MACHINE` and stands `ordered`, `carrying` or
+`arrived`, it puts the terminal back, says `TITLE is being carried
+from MACHINE. This window follows it once this machine's node lists
+it.` and `Ctrl+C or Ctrl+D closes this window.`, and watches the
+node, its window open. It hears those keys from before it says so,
+read as a window that stays reads them, since a holder's program is
+sent no signal by its terminal, and either ends it with 130. Once
+the session is listed on another machine it is followed as a join
+that waits follows it, above. Once the node says it `ended` and not
+parked, the join says so as above and ends with the code `WORDS`
+ended with. The wait has an end: the records are asked again 30
+seconds on and as many seconds more as the join's process number
+sets, then after twice as long each time, ten minutes at the most,
+and last twenty minutes after the wait began. Once they say no carry
+takes the session, as of one that failed or came back, the join says
+`No carry takes TITLE from MACHINE any more, so this window waits
+for it no more.`; where at twenty minutes one is still said to take
+it, `TITLE is still listed nowhere, so this window waits for it no
+more.`; and where the session is listed on another machine with
+words the join may not follow, the line above of that. It then says
+the line of the keys again and stays, joined nowhere, until one of
+them closes it, ending with 130, or its last window goes, ending
+with the code `WORDS` ended with: a window that closed itself left
+nothing to say which session it had been (9 December 2026). A node
+that says no records at an ask after the first is asked again as
+above. As its last window goes while it still waits, the join is
+handed back to its holder, to wait there as above, and its own
+terminal's hang-up ends it with 129 throughout. A node that says no
+records at the first ask, or a carry it has not heard of by then,
+leaves the join ending as it did.
 
 The id outlives the join, which ends each
 time the last window on its hold goes: it is kept beside the hold's
