@@ -410,3 +410,149 @@ async fn a_return_waits_while_its_rooms_record_cannot_be_read() {
         "the look that reads its record begins it"
     );
 }
+
+/// Has skiff look again and again, as a node does, and never ends.
+async fn looks_on(skiff: &Shared<Memory>) -> std::convert::Infallible {
+    loop {
+        skiff.settle_carries();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// Waits until the log was told `told` since its line `before`.
+async fn told_since(before: usize, told: &str) {
+    tokio::time::timeout(PATIENCE, async {
+        while said_since(before, told) == 0 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the log is told");
+}
+
+// A session that ran in a fence is begun as an agent's start, which
+// the person's stop of agents' starts refuses. Until 10 December
+// 2026 that refusal ended its return for the boot, though a stop is
+// lifted. While the stop stands its line is passed over and marked
+// in nothing, the log saying why once, and a session that ran in no
+// fence is begun beside it, since that is the person's own start.
+// The look after starts are resumed begins the fenced one.
+#[tokio::test]
+async fn a_fenced_return_waits_out_the_persons_stop_of_agents_starts() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    skiff.starts.stop().expect("agents' starts are stopped");
+    let before = crate::lines::said().len();
+    let fenced = json!({});
+    left_by_a_boot(&skiff, dir.path(), "p1", ("s-fenced", "FENC01"), &fenced);
+    for _ in 0..2 {
+        assert!(
+            looks_and_begins_none(&skiff, dir.path()).await,
+            "none is begun while the person's stop stands"
+        );
+    }
+    assert!(
+        line(dir.path(), "p1").is_some_and(|line| line["again"].is_null()),
+        "and its line is as it was, to be asked at a later look"
+    );
+    let stopped = "that ran in a fence is begun again at this look, since the person stopped \
+                   agents starting sessions";
+    assert_eq!(said_since(before, stopped), 1, "said once");
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "p2", ("s-open", "OPEN01"), &none);
+    skiff.settle_carries();
+    let (given, _held) = begun(dir.path(), 1).await;
+    assert_eq!(
+        given_after(&given[0], "--session"),
+        "s-open",
+        "one that ran in no fence is the person's own start, which no stop holds"
+    );
+    skiff.starts.resume().expect("agents' starts are resumed");
+    // It looks as a node does, again and again: a look made while
+    // the one that began the other is still ending begins nothing.
+    let (given, _let_go) = tokio::select! {
+        begun = begun(dir.path(), 1) => begun,
+        never = looks_on(&skiff) => match never {},
+    };
+    assert_eq!(
+        given_after(&given[0], "--session"),
+        "s-fenced",
+        "the look after starts are resumed begins it"
+    );
+}
+
+// A start this node couldn't make, here since the program that holds
+// a session isn't there to run, was kept as a refusal for the whole
+// boot, though a later ask may well find it there. Only a refusal
+// for the folder its line names lasts so. This one is asked again at
+// the pace its line keeps, and begun once its holder is back.
+#[tokio::test]
+async fn a_return_this_node_could_not_start_is_asked_again_while_the_boot_lasts() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let (holder, away) = (dir.path().join("holder"), dir.path().join("holder.away"));
+    fs::rename(&holder, &away).expect("its holder is taken away");
+    let before = crate::lines::said().len();
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "k1", ("s-unheld", "UNHL01"), &none);
+
+    skiff.settle_carries();
+    let again = asked(dir.path(), "k1").await;
+    let why = again["why"].as_str().expect("why nothing began is kept");
+    assert!(
+        !why.starts_with("nowhere"),
+        "the refusal is this node's own and not placement's: {why}"
+    );
+    assert_eq!(again["waits"], json!(1), "it waits to be asked: {why}");
+    let waiting = format!(
+        "s-unheld, which the boot before this one ended in the hold k1, isn't begun again \
+         yet, and is asked again while this boot lasts: {why}"
+    );
+    assert_eq!(said_since(before, &waiting), 1, "said once for the cause");
+    fs::rename(&away, &holder).expect("its holder is back");
+    asked_ago(dir.path(), "k1", 61);
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    assert_eq!(
+        given_after(&given[0], "--session"),
+        "s-unheld",
+        "the look after its wait begins it"
+    );
+}
+
+// A waiting line whose mark couldn't be written was asked no more by
+// that run of the node, so a disk refusing one write cost a session
+// its return. The node paces such a line from its own memory: it is
+// not asked while its wait lasts, and it is begun at the look that
+// finds what the machine declares changed.
+#[tokio::test]
+async fn a_waiting_return_whose_line_cannot_be_kept_is_paced_from_memory() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    declares(&skiff, |said| said.sessions_at_most = Some(0));
+    let before = crate::lines::said().len();
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "n1", ("s-unmarked", "UNMK01"), &none);
+    // What a line is written under first, there as a folder that
+    // holds a file: it can't be removed as a file is, so no line of
+    // this hold can be kept.
+    let writing = dir.path().join("comes-back").join(".n1.new");
+    fs::create_dir(&writing).expect("a folder in its way");
+    fs::write(writing.join("kept"), "").expect("which isn't empty");
+    let unkept = "that s-unmarked was asked to begin again can't be kept on its line";
+
+    skiff.settle_carries();
+    told_since(before, unkept).await;
+    assert!(
+        looks_and_begins_none(&skiff, dir.path()).await && said_since(before, unkept) == 1,
+        "the next look asks nothing of it: its wait isn't over"
+    );
+    declares(&skiff, |said| said.sessions_at_most = None);
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    assert_eq!(
+        given_after(&given[0], "--session"),
+        "s-unmarked",
+        "the look that finds what the machine declares changed begins it"
+    );
+}
