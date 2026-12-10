@@ -1362,6 +1362,33 @@ fn a_room_holds_to_no_name_a_line_whose_name_a_way_at_another_address_bears_out(
     );
 }
 
+// A name was first weighed, as its line is dialled, by whom the way
+// kept under it was heard from alone. A file whose line was written
+// from a way since moved, so that the way kept under the name is at
+// another address by its maker's word, held the far end of the old
+// line to the name before its hello: the ways kept spoke against it
+// for as long as that way stood, and once it lapsed nothing did, so
+// whatever answers at the old address was held to the name with no
+// way kept under it at all (our council on the address a name is
+// borne out at, 000051: F1). A name is first weighed as it is weighed
+// after: only a way kept at the address its line reaches bears it
+// out.
+#[test]
+fn a_room_holds_to_no_name_a_line_its_ways_file_names_while_the_way_kept_is_elsewhere() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[("wren", "192.0.2.11")], &there);
+    made_by(home, "tern");
+    named(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+
+    log.says(
+        "names the machine mycelium@192.0.2.10 reaches wren, and the way kept for it is at \
+         192.0.2.11: its line is dialled held to no name",
+    );
+}
+
 // A record of which machine made this one that was kept on an end's
 // own first word names no maker for this, and the log said of a way
 // heard from the machine it names that it «is neither that machine
