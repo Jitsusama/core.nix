@@ -48,8 +48,9 @@ onLinux {
   # constants followed them. A line of either match that no arm can be
   # read from fails too, a word that is no one plain word and a status
   # led by a nought among them, as does a constant of the reader's that
-  # no status can be read from, so an ending or a status in a shape the
-  # reading doesn't know isn't passed unseen. An ending pineapple names
+  # no status can be read from, one holding a name the reader doesn't
+  # declare as a number among them, so an ending or a status in a shape
+  # the reading doesn't know isn't passed unseen. An ending pineapple names
   # that came to a status mycelium ends any failure with fails. The
   # same reading is shown on stand-ins for both places, which end in
   # statuses and a word of their own and are read only against each
@@ -274,6 +275,36 @@ onLinux {
             )
           ];
         };
+        "a node whose status stands for every ending left" = {
+          gave = gaining "node" "Self::NoFolder => 16," "_ => 13,";
+          must = [ (unreadable "status" "_ => 13,") ];
+        };
+        "a node whose refusal is bound to a name" = {
+          gave = stood "node" refused "ended @ Self::Refused { .. } => 13,";
+          must = [
+            "${node} gives no status for Refused"
+            (unreadable "status" "ended @ Self::Refused { .. } => 13,")
+          ];
+        };
+        "a node whose refusal gives a name for its status" = {
+          gave = stood "node" refused "Self::Refused { .. } => REFUSED,";
+          must = [
+            "${node} gives no status for Refused"
+            (unreadable "status" "Self::Refused { .. } => REFUSED,")
+          ];
+        };
+        "a node saying an ending in a word that opens with a capital" = {
+          gave = stood "node" "Self::Dropped => \"let-go\"," "Self::Dropped => \"Held\",";
+          must = [ (unreadable "word" "Self::Dropped => \"Held\",") ];
+        };
+        "a node saying an ending in a word that opens with a digit" = {
+          gave = stood "node" "Self::Dropped => \"let-go\"," "Self::Dropped => \"2nd\",";
+          must = [ (unreadable "word" "Self::Dropped => \"2nd\",") ];
+        };
+        "a node whose status gives more than a byte" = {
+          gave = stood "node" "pub const fn status(&self) -> u8 {" "pub const fn status(&self) -> u16 {";
+          must = [ (absent "status") ];
+        };
         "a node whose status opens with more than its match" = {
           gave = stood "node" "pub const fn status(&self) -> u8 {" "pub const fn status(&self) -> u8 { 0 *";
           must = [ (absent "status") ];
@@ -305,6 +336,20 @@ onLinux {
           gave = stood "node" "Self::Unasked { .. } => 14," "Self::Unasked { .. } => 13,";
           must = [
             "${reader} holds UNREAD_HERE as 14 where the node ends Unasked with 13"
+            "${node} ends Unasked with 13, which pineapple reads as REFUSED"
+          ];
+        };
+        "a node ending two endings pineapple names with one status, a constant with it" = {
+          gave = shorts {
+            node =
+              builtins.replaceStrings [ "Self::Unasked { .. } => 14," ] [ "Self::Unasked { .. } => 13," ]
+                agreeing.node;
+            reader =
+              builtins.replaceStrings [ "const UNREAD_HERE: i32 = 14;" ] [ "const UNREAD_HERE: i32 = 13;" ]
+                agreeing.reader;
+          };
+          must = [
+            "${node} ends Refused with 13, which pineapple reads as UNREAD_HERE"
             "${node} ends Unasked with 13, which pineapple reads as REFUSED"
           ];
         };
@@ -402,6 +447,30 @@ onLinux {
           must = [
             (unseen "const UNKEPT: [i32; 4] = [NO_FOLDER, TOO_OLD, UNREAD_HERE, NOT_ITS_MAKER, 12];")
           ];
+        };
+        "a reader holding a status by a name it doesn't declare" = {
+          gave = stood "reader" "NOT_ITS_MAKER];" "NOT_ITS_MAKER, ELSEWHERE];";
+          must = [
+            (unseen "const UNKEPT: [i32; 4] = [NO_FOLDER, TOO_OLD, UNREAD_HERE, NOT_ITS_MAKER, ELSEWHERE];")
+          ];
+        };
+        "a reader holding a status as a name it doesn't declare" = {
+          gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG: i32 = ELSEWHERE;";
+          must = [ (unseen "const E2BIG: i32 = ELSEWHERE;") ];
+        };
+        "a reader naming a status it declares a second way" = {
+          gave = gaining "reader" "const UNREACHED: i32 = 11;" "const AWAY: i32 = UNREACHED;";
+          must = [ ];
+        };
+        "a reader whose list is folded after its equals sign" = {
+          gave =
+            stood "reader" "const UNKEPT: [i32; 4] = [NO_FOLDER"
+              "const UNKEPT: [i32; 4] =\n    [NO_FOLDER";
+          must = [ (unseen "const UNKEPT: [i32; 4] =") ];
+        };
+        "a reader holding a status in a static" = {
+          gave = gaining "reader" "const UNREACHED: i32 = 11;" "static E2BIG: i32 = 19;";
+          must = [ (unseen "static E2BIG: i32 = 19;") ];
         };
         "a reader that takes a keep by another word" = {
           gave = stood "reader" "const KEPT: &str = \"held\";" "const KEPT: &'static str = \"had\";";

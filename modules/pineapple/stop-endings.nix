@@ -24,7 +24,12 @@
 # can't reach this machine's own node (src/pause/carry.rs), and 101,
 # Rust's own for a panic. A way pineapple names that ended with one of
 # those would have every such failure read as that way, so none may
-# (`beyond`).
+# (`beyond`). 255 is not among them: the client ends `run` with it
+# where its command couldn't run (`DIDNT_RUN` in its src/main.rs at
+# 346ed52c), and nothing else does. And a status is read only from a
+# function that gives a `u8`, as the program ends with what it gives
+# (`stop_ended` there): a wider type could hold 321, which a program
+# ends as 65.
 #
 # Pineapple takes a keep by the first word of what was printed, not the
 # whole of it, parting words at any blank Unicode knows. So a word is
@@ -32,7 +37,9 @@
 # hyphens after a letter: "kept later" would be taken as a keep and
 # equal no "kept", so a line saying an ending in anything else is said
 # as one no arm can be read from, and a reader's word so written as
-# not declared.
+# not declared. That is narrower than the reason asks, a capital or a
+# leading digit misreading nothing, and is kept so: a word in a shape
+# no node has said is one for a person to look at.
 { lib }:
 let
   # What the two files are called where one falls short.
@@ -96,21 +103,23 @@ let
   # A line without the blanks it opens with.
   bare = line: lib.head (builtins.match "[[:space:]]*(.*)" line);
 
-  # The lines of the match that `fn name` among the block's `lines`
-  # is: those after its `match self {`, which must be the line after
+  # The lines of the match that `fn name`, giving a `type`, among the
+  # block's `lines` is: those after its `match self {`, which must be
+  # the line after
   # the function's own, up to the first that closes a brace. Null
   # where the block holds no such function or more than one, as under
   # two conditions of the build, where its line holds more than the
-  # function's opening, where it opens otherwise, or where the match
+  # function's opening, where it gives another type, where it opens
+  # otherwise, or where the match
   # isn't the whole of it: the line that closes the match and the one
   # after, the function's own close, must each hold a brace and
   # nothing more, so nothing is made of what the match gave before
   # the function gives it, at either end.
   matched =
-    name: lines:
+    name: type: lines:
     let
       named = lib.filter (line: builtins.match ".*fn ${name}\\(.*" line != null) lines;
-      opening = "[[:space:]]*(pub(\\([a-z: ]+\\))? )?(const )?fn ${name}\\(&self\\) -> [^{]+ [{]";
+      opening = "[[:space:]]*(pub(\\([a-z: ]+\\))? )?(const )?fn ${name}\\(&self\\) -> ${type} [{]";
       at = lib.lists.findFirstIndex (line: builtins.match opening line != null) null lines;
       rest = lib.drop (at + 1) lines;
       inside = lib.tail rest;
@@ -201,8 +210,9 @@ in
   # status other than the constant paired with it holds; a constant not
   # declared or declared as two things; an `i32` constant the reader
   # declares that is paired with no way; a line of the reader that
-  # declares a constant of `i32`s as neither one plain number nor
-  # names alone; a keep that doesn't end 0, or
+  # declares a constant or a static of `i32`s as neither one plain
+  # number nor names alone that the file declares as numbers, or
+  # that ends at its equals sign; a keep that doesn't end 0, or
   # is said in another word than the reader takes it by; another way
   # that ends 0 in the word the reader takes a keep by; an unknown
   # ending with no status read; every way except a drop, be it a keep,
@@ -223,7 +233,10 @@ in
       ];
       body = ended files.node;
       lines = lib.splitString "\n" files.reader;
-      matches = lib.genAttrs [ "status" "word" ] (name: matched name body);
+      matches = lib.mapAttrs (name: type: matched name type body) {
+        status = "u8";
+        word = "&'static str";
+      };
       absent = map (name: "${node} holds no `fn ${name}` in `impl Ended` that is one match on itself") (
         lib.filter (name: matches.${name} == null) (lib.attrNames matches)
       );
@@ -265,13 +278,21 @@ in
       unpaired = map (name: "${reader} holds ${name}, a status stop-endings.nix pairs with no ending") (
         lib.filter (name: !(decided ? ${name})) declared
       );
-      # Each line of the reader declaring a constant whose type holds
-      # `i32` that is read as neither a status nor names alone: a
+      # Each line of the reader declaring a constant or a static whose
+      # type holds `i32` that is read as neither a status nor names
+      # alone, each a number this file declares, so weighed above: a
       # status written another way than a plain number, behind a
-      # visibility not known, or as a number among a list's names
+      # visibility not known, in a static, as a number among a list's
+      # names, under a name brought in from another file, or on the
+      # line after its equals sign, where rustfmt folds a long list,
       # would be decided by and never weighed. A line comment is none.
-      typed = "[^/]*const [A-Z][A-Z0-9_]*: [^=]*i32[^=]* = ";
-      names = "[[]?[A-Z][A-Z0-9_]*(, [A-Z][A-Z0-9_]*)*[]]?";
+      typed = "[^/]*(const|static( mut)?) [A-Z][A-Z0-9_]*: [^=]*i32[^=]* =";
+      alone =
+        line:
+        let
+          found = builtins.match "${typed} [[]?([A-Z][A-Z0-9_, ]*)[]]?;.*" line;
+        in
+        found != null && lib.all (name: lib.elem name declared) (lib.splitString ", " (lib.last found));
       unseen =
         map (line: "${reader} holds a line no status can be read from: ${builtins.toJSON (bare line)}")
           (
@@ -279,7 +300,7 @@ in
               line:
               builtins.match "${typed}.*" line != null
               && builtins.match (constant "i32" number "[A-Z][A-Z0-9_]*") line == null
-              && builtins.match "${typed}${names};.*" line == null
+              && !alone line
             ) lines
           );
       kept = ends "Kept";
