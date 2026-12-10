@@ -90,16 +90,20 @@ impl<S: Store> End<S> {
     /// - the place this node's own dial by a provider's program
     ///   went to, where that place is the name ([`Dialled::Placed`]):
     ///   whoever told this node of the place wrote the name, and the
-    ///   provider carried the link to it.
+    ///   provider carried the link to it;
+    /// - the name this node's file of SSH links gives the machine a
+    ///   line of it reaches, where the far end of its dial of that
+    ///   line said that name ([`Dialled::Named`]): whoever wrote the
+    ///   line wrote the name, and SSH carried the link to the host
+    ///   key told beside it.
     ///
-    /// A line and a program pin the first name said over them and
-    /// nothing before it, a line afresh at each start of its node,
-    /// so neither holds a far end to more than its own hello. Nor
-    /// does a way kept under the name at the address a line dialled:
-    /// a line's far end says its own way over that very link, and
-    /// it is kept as said, so it would hold itself (council 000162,
-    /// 7 December 2026). A line is asked nothing until a way's
-    /// origin is kept apart from the word of the machine it names.
+    /// A line its file names nothing for and a program pin the first
+    /// name said over them and nothing before it, a line afresh at
+    /// each start of its node, so neither holds a far end to more
+    /// than its own hello. Nor does a way kept under the name at the
+    /// address a line dialled: it may be the far end's own word,
+    /// kept before anything held that end to the name (council
+    /// 000162, 7 December 2026).
     pub(super) fn takes_no_word_because(&self) -> Option<String> {
         let (here, other) = (&self.here, &self.other);
         let from_a_way = self.pinned == Pinned::FromAWay;
@@ -115,7 +119,7 @@ impl<S: Store> End<S> {
             format!("{other} dialled {here}, and no key pinned to that name let its link in")
         } else {
             match self.dialled {
-                Dialled::Placed => return None,
+                Dialled::Placed | Dialled::Named => return None,
                 Dialled::Program => format!(
                     "{here}'s node dials it by a provider's program, at a place that isn't \
                      named {other}"

@@ -32219,6 +32219,7 @@ mod tests {
             keeps_copies: None,
             named: None,
             booked: None,
+            lined: None,
             way: None,
             reached: None,
             hello_within: Some(link::dial::HELLO_WITHIN),

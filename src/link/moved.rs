@@ -328,6 +328,7 @@ mod tests {
             keeps_copies: None,
             named: named.then(|| Arc::new(OnceLock::from("wren".to_owned()))),
             booked: None,
+            lined: None,
             way: Some("provider wren".to_owned()),
             reached: None,
             hello_within: None,

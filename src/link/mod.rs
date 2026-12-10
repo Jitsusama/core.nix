@@ -1758,6 +1758,7 @@ async fn run_paced(
         keeps_copies,
         named,
         booked,
+        lined,
         way,
         reached,
         hello_within,
@@ -1844,13 +1845,18 @@ async fn run_paced(
     // fills, or none, held the far end to nothing ahead. A pin that
     // did has held this hello to the name, or turned it away above.
     let name_booked = booked.is_some() && pinned_ahead == booked;
-    let mut dialled = dialled_over(named.as_deref(), way.as_deref(), releases, &other.machine);
+    let dialled = dialled_over(named.as_deref(), way.as_deref(), releases, &other.machine);
+    // What the dial says of it where no way kept speaks against it:
+    // a line's far end that its file names as it said was held to
+    // that name by whoever wrote the line.
+    let once_held = named_by_its_line(dialled, lined.as_deref(), &other.machine);
+    let mut dialled = once_held;
     // Whether the ways kept leave the far end the machine it said: one
     // they speak against is no sibling proven, and no way it says is
     // kept, since its own word of its way would prove it next time.
     // It is judged again as the ways kept change ([`End::judge_again`]).
     let mut unheld = None;
-    if dialled == Dialled::Line {
+    if matches!(dialled, Dialled::Line | Dialled::Named) {
         unheld = reached::Unheld::found(&other.machine, reached.as_deref()).await;
     }
     if unheld.is_some() {
@@ -2008,6 +2014,7 @@ async fn run_paced(
         pinned: membership.pinned(),
         passer: membership.passed_on_by().map(str::to_owned),
         dialled,
+        once_held,
         said_maker: None,
         worker,
         shows: membership.hello().shows && other.shows && !releases && !other.releases && !worker,
@@ -4095,6 +4102,15 @@ enum Dialled {
     /// one way's; where it keeps neither, the line is its writer's
     /// word alone.
     Line,
+    /// That it is the machine a line of this node's SSH file reaches,
+    /// and the file that line was read from names the machine there
+    /// as it said itself ([`named_by_its_line`]): whoever wrote the
+    /// line held its far end to that name before it said one, as a
+    /// place that is the name does ([`Self::Placed`]), and SSH
+    /// carried the link to the host key told beside it. It is a
+    /// sibling proven as any line's far end is ([`Self::Line`]), and
+    /// held to the ways kept alike.
+    Named,
 }
 
 /// Whether a link has taken a line its worker's own node said under
@@ -4269,6 +4285,30 @@ fn dialled_over(
         (true, Some(_), _) => Dialled::Program,
         _ => Dialled::Unpinned,
     }
+}
+
+/// What this node's dial of a line of its SSH file says of its far
+/// end, which said it is `said`, where the file that line was read
+/// from names the machine it reaches `lined` ([`Connection::lined`]):
+/// [`Dialled::Named`] where the two are one name, since whoever wrote
+/// the line held the far end to it before it said one. One that says
+/// another name is that file's machine by nobody's word: it is held
+/// to neither name, as the far end of a line its file names nothing
+/// for, which the log says. Any other dial is left as `dialled` has
+/// it.
+fn named_by_its_line(dialled: Dialled, lined: Option<&str>, said: &str) -> Dialled {
+    let Some(lined) = lined.filter(|_| dialled == Dialled::Line) else {
+        return dialled;
+    };
+    if lined == said {
+        return Dialled::Named;
+    }
+    said!(
+        "{said} is reached by a line of this node's SSH file that its file names {lined}: it \
+         is held to neither name before its hello, as the far end of a line its file names \
+         nothing for"
+    );
+    dialled
 }
 
 /// Why the known name `said` is another machine's to a way in that
@@ -5062,6 +5102,10 @@ struct End<S: Store> {
     /// What this node's own dial says of the other end, where it
     /// dialled it ([`Self::hears_a_proven_sibling`]).
     dialled: Dialled,
+    /// What that dial says of it where no way kept speaks against
+    /// it: `dialled` as it stood before one did, which it is again
+    /// once none does ([`Self::judge_again`]).
+    once_held: Dialled,
     /// The machine the other end last said made it
     /// ([`Machine::made_by`]), as its node reads that for itself: none
     /// until it says its machine over this link, and none again once
@@ -9648,12 +9692,12 @@ impl<S: Store> End<S> {
     /// Whether the other end's name is more than its hello's word:
     /// the key its link came in by proved it ([`Self::proven`]), or it
     /// is the machine this node's own dial of a line of its SSH file
-    /// reached ([`Dialled::Line`]). What a sibling's start is let in
-    /// by ([`Self::hears_a_proven_sibling`]) and what a machine beside
-    /// is answered a quest by ([`stands_beside`]), each judging for
-    /// itself who is a sibling.
+    /// reached ([`Dialled::Line`], [`Dialled::Named`]). What a
+    /// sibling's start is let in by ([`Self::hears_a_proven_sibling`])
+    /// and what a machine beside is answered a quest by
+    /// ([`stands_beside`]), each judging for itself who is a sibling.
     const fn proved(&self) -> bool {
-        self.proven || matches!(self.dialled, Dialled::Line)
+        self.proven || matches!(self.dialled, Dialled::Line | Dialled::Named)
     }
 
     /// Whether something held the other end to its name before it
@@ -9671,20 +9715,26 @@ impl<S: Store> End<S> {
     ///   make of its booked under that name
     ///   ([`Connection::booked`]), as the machine that made a room
     ///   reaches it, or at a place that is the name
-    ///   ([`Dialled::Placed`]).
+    ///   ([`Dialled::Placed`]);
+    /// - this node's own dial of a line of its SSH file, where the
+    ///   file names the machine that line reaches as it said itself
+    ///   ([`Dialled::Named`]): whoever wrote the line wrote the name
+    ///   (the owner's seat, 448f2113, 10 December 2026).
     ///
-    /// A line of the SSH file and a program's way no make booked pin
-    /// the first name said over them and nothing before it, so over
-    /// either the far end's own hello chose the name (our council on
-    /// a node's own voice, 000015, 10 December 2026). It proves no
-    /// sibling and lets in nothing the far end asks.
+    /// A line its file names nothing for, or otherwise, and a
+    /// program's way no make booked pin the first name said over
+    /// them and nothing before it, so over either the far end's own
+    /// hello chose the name (our council on a node's own voice,
+    /// 000015, 10 December 2026). It proves no sibling and lets in
+    /// nothing the far end asks.
     fn held_to_its_name_ahead(&self) -> bool {
         if self.proven {
             return self.pinned == membership::Pinned::ByAHand
                 || self.its_maker_passed_its_way_on();
         }
         self.carrying_back.booked
-            || (self.housed == Housed::InItsNode && self.dialled == Dialled::Placed)
+            || (self.housed == Housed::InItsNode
+                && matches!(self.dialled, Dialled::Placed | Dialled::Named))
     }
 
     /// Whether the way the other end's key was pinned from is one
@@ -11370,7 +11420,7 @@ impl<S: Store> End<S> {
         };
         if unheld.holds_now().await {
             self.unheld = None;
-            self.dialled = Dialled::Line;
+            self.dialled = self.once_held;
         }
     }
 
@@ -17498,6 +17548,7 @@ mod tests {
             hello_within: Some(dial::HELLO_WITHIN),
             named: None,
             booked: None,
+            lined: None,
             way: None,
             reached: None,
         }

@@ -3299,12 +3299,15 @@ The lines are:
     held the far end to its name before it said one: the key its
     link came in by, pinned to that name by a hand or from a way
     the machine that made this one passed on, or this node's own
-    dial of a machine a make of its booked under that name, or at
-    a place that is the name. It then replaces what is held for
-    it, and is kept as heard from it now. Over any other link the
-    name is the far end's hello's and no more, the first said over
-    a line or a program's way, or one a sibling's word pinned a
-    key to. Its word of that name's way then writes no record
+    dial of a machine a make of its booked under that name, at a
+    place that is the name, or by a line of its SSH file that the
+    file names as the far end says itself (Discovery). It then
+    replaces what is held for it, and is kept as heard from it
+    now. Over any other link the name is the far end's hello's
+    and no more, the first said over a line its file names
+    nothing for or a program's way, or one a sibling's word
+    pinned a key to. Its word of that name's way then writes no
+    record
     anew and changes no way held: it is kept, as heard from that
     machine now, only where the very way is already held as heard
     from that machine or from the machine `made-by` keeps, so no
@@ -3641,10 +3644,13 @@ The lines are:
     pinned it to that name; or the
     place the asking machine's node dialled by a provider's program,
     where that place is the name the far end says, as the machine
-    that keeps the rooms reaches each. A line of the SSH file and a
-    program pin the first name said over them, so neither dial is
-    enough: a way kept under the name at the address a line dialled
-    is none either, since a line's far end says its own way, and a
+    that keeps the rooms reaches each; or a line of that node's
+    SSH file, where the file names the machine the line reaches
+    and the far end says that name. A line its file names nothing
+    for and a program pin the first name said over them, so
+    neither dial is enough: a way kept under the name at the
+    address a line dialled is none either, since it may be the
+    far end's own word, and a
     machine that node made and booked under a name is asked only
     where its place is that name too. That node's own `--ssh` pins
     no name. Nor is a key pinned from a way passed on to the asking
@@ -3652,7 +3658,8 @@ The lines are:
     it on, and a room beside may be the first to say one under a
     name no machine holds, so a link let in by a line that says
     `MYCELIUM_FROM_A_WAY` ([A Link](#a-link)) is asked nothing. Of
-    two rooms, then, the one that dialled asks the other nothing,
+    two rooms, then, the one that dialled asks the other only
+    where its file names the line it dialled,
     and the one it dialled asks it where a hand pinned its key; the
     machine that keeps the rooms asks each.
     Of an end nothing held so the asker hears `HERE takes
@@ -4328,7 +4335,21 @@ Three seams shape a link:
   SSH could read it as a flag of its own. A line's machine is held to
   the name its link first says, as a vias line's is, so it leaves the
   realm when its line is taken out, and an end saying another name
-  over that line is refused. Or a provider's program
+  over that line is refused. A file may say which machine a line of
+  it reaches, on a line of its own, `# DESTINATION is named NAME`:
+  `#`, then those four words and no more, the destination letter
+  for letter as its own line has it. A node that reads no such line
+  passes it over as a comment. It is read as the destination's line
+  is first dialled, in the file that line is dialled for, so one
+  added beside a line already dialled holds from the node's next
+  start. Whoever wrote the line so held its far end to that name
+  before it said one: a far end that says it is heard as that
+  machine's own node, as one at a place that is its name is
+  ([A Link](#a-link)). One that says another name is held to
+  neither, which the log says as its link opens, and links on as
+  the far end of a line its file names nothing for. Two such lines
+  that give one destination different names give it none, said
+  once in the log. Or a provider's program
   (`--via PROGRAM:PLACE`, or a line of `--vias-file PATH`, which the
   node reads again every 30 seconds and dials each line it hasn't
   dialled yet, so a machine added there links without the node

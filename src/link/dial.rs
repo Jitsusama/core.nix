@@ -68,6 +68,12 @@ pub struct Connection {
     /// name itself is carried, never a mark beside `named`, which a
     /// first hello fills alike.
     pub booked: Option<String>,
+    /// The name the file of SSH links this way's line was read from
+    /// gives the machine it reaches ([`Ssh::lined`]), known before
+    /// any link said it; none for any other way. The name itself is
+    /// carried, as `booked` is, and it is no booking: nothing a make
+    /// is lent or carried back by reads it.
+    pub lined: Option<String>,
     /// What names the way in past its node ([`Dial::lasting`]), where it
     /// pins a name: the first said over it is kept by this in the store,
     /// so a node started again knows the machine before any link says it.
@@ -189,6 +195,13 @@ pub struct Ssh {
     /// of the machine that keeps copies of the quests this machine
     /// shares ([`Held`]). None for any other.
     pub held: Option<Held>,
+    /// The name the file this way's line was read from gives the
+    /// machine it reaches, on a line of its own beside it
+    /// (`# DESTINATION is named NAME`), as it stood when the line was
+    /// first dialled: the word of whoever wrote the line, known
+    /// before any link says a name. None for a line its file names
+    /// nothing for, or by two names, and for any other way.
+    pub lined: Option<String>,
 }
 
 /// What holds a dial over SSH to the keys in one file: the mark of
@@ -904,6 +917,7 @@ fn carried(mut command: tokio::process::Command, from: String) -> io::Result<Con
         keeps_copies: None,
         named: None,
         booked: None,
+        lined: None,
         way: None,
         reached: None,
         hello_within: Some(HELLO_WITHIN),
@@ -927,6 +941,7 @@ impl Ssh {
             worker: self.held.is_some(),
             keeps_copies: self.held.clone(),
             named: self.named.clone(),
+            lined: self.lined.clone(),
             reached: Some(self.address().to_owned()),
             ..connection
         })
@@ -1041,6 +1056,7 @@ mod tests {
             command: "mycelium".to_owned(),
             named: None,
             held: None,
+            lined: None,
         };
 
         let connection = ssh.spawn_through(&stand_in, "work").expect("ssh starts");
@@ -1082,6 +1098,7 @@ mod tests {
             command: "mycelium".to_owned(),
             named: Some(Arc::default()),
             held: None,
+            lined: None,
         };
         assert_eq!(ssh.machine(), None, "no name before a link says one");
 
@@ -1110,6 +1127,7 @@ mod tests {
             command: "mycelium".to_owned(),
             named,
             held: None,
+            lined: None,
         };
         let program = Program::parse("reach:place-1").expect("a program and a place");
         assert!(
@@ -1217,6 +1235,7 @@ mod tests {
             command: "mycelium".to_owned(),
             named: None,
             held: None,
+            lined: None,
         };
         assert_eq!(
             ssh.there(&[
@@ -1579,6 +1598,7 @@ mod tests {
             hello_within: None,
             named: None,
             booked: None,
+            lined: None,
             way: None,
             reached: None,
         };
@@ -1749,6 +1769,7 @@ mod tests {
                 command: "mycelium".to_owned(),
                 named: None,
                 held,
+                lined: None,
             };
             let connection = ssh.spawn_through(&stand_in, "work").expect("ssh starts");
             connection.worker
@@ -1797,6 +1818,7 @@ mod tests {
             command: "mycelium".to_owned(),
             named: None,
             held: None,
+            lined: None,
         });
         assert!(ssh.release().await.is_none(), "SSH releases nothing");
     }

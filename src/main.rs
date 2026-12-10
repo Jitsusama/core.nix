@@ -2103,6 +2103,7 @@ impl Node {
             command: self.remote_command.clone(),
             named: None,
             held: self.held(destination),
+            lined: None,
         });
         over_ssh
             .map(Way::Ssh)
@@ -6352,6 +6353,7 @@ fn serve_link(
             keeps_copies: None,
             named: None,
             booked: None,
+            lined: None,
             way: None,
             reached: None,
             hello_within: Some(link::dial::HELLO_WITHIN),
@@ -10617,6 +10619,7 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
             command: "mycelium".to_owned(),
             named: None,
             held: None,
+            lined: None,
         };
         ssh.there(&joins)
     } else {
@@ -14997,6 +15000,7 @@ mod tests {
                 command: "/run/current-system/sw/bin/mycelium".to_owned(),
                 named: None,
                 held: None,
+                lined: None,
             }
         }
 
@@ -15019,6 +15023,7 @@ mod tests {
                 command: "mycelium".to_owned(),
                 named: None,
                 held: None,
+                lined: None,
             };
             let ospreys = to_osprey.joins("osprey", &hold::start::attach_here("work", "33333333"));
             Stands {
@@ -15373,6 +15378,7 @@ mod tests {
                 command: "mycelium".to_owned(),
                 named: None,
                 held: None,
+                lined: None,
             }
         }
 
@@ -15594,6 +15600,7 @@ mod tests {
                 command: "mycelium".to_owned(),
                 named: None,
                 held: None,
+                lined: None,
             };
             let stood = |held: &str, joins| Stands {
                 sessions: vec![session("s-tern", "tern", Some(held), joins)],
