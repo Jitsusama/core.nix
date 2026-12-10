@@ -1896,4 +1896,106 @@ mod tests {
             "and no word heard is kept over it"
         );
     }
+
+    // Our council 000035 on #2298 (F1, F10, F16, F22): a link reads
+    // the ways kept too, and its lines may go to the log of another
+    // machine, the one that dialled it. Its read took such a file
+    // away and said so there, the file's path with it, and the
+    // node's own log then said nothing of it.
+    #[test]
+    fn a_links_read_lets_no_file_go_that_holds_no_way_and_says_nothing_of_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let later = now + SignedDuration::from_hours(25);
+        lies(dir.path(), "osprey", b"");
+        lies(dir.path(), "tern", b"no way\n");
+        let mut refused = BTreeMap::new();
+        let held = held_in(dir.path(), None, later, &mut refused);
+        assert!(
+            held.expect("the folder lists").is_empty(),
+            "neither is a way held"
+        );
+        assert!(
+            dir.path().join("osprey").exists(),
+            "one of no bytes is left"
+        );
+        assert!(dir.path().join("tern").exists(), "and one no way, a day on");
+        let said = crate::lines::said();
+        assert!(
+            !said.iter().any(|line| line.contains("let go")),
+            "and nothing is said: {said:?}"
+        );
+        assert_eq!(refused, BTreeMap::new(), "here or to its caller");
+    }
+
+    // The same council (F1, F6): where no node keeps the ways, a
+    // link's read was all that took such a file away. With that
+    // gone, bytes that are no way must lapse to a word heard as a
+    // file of no bytes does, a day after they were written.
+    #[test]
+    fn a_word_heard_is_kept_over_bytes_that_are_no_way_a_day_after_they_were_written() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let later = now + SignedDuration::from_hours(25);
+        lies(dir.path(), "osprey", b"no way\n");
+        let mut passing = linked_with(dir.path(), "heron");
+        passing.hear(vec![says("osprey", now)], now, &Maker::TheOther);
+        assert!(
+            kept(&dir.path().join("osprey"), "osprey", now).is_err(),
+            "within its day it holds its name"
+        );
+        let mut passing = linked_with(dir.path(), "heron");
+        passing.hear(vec![says("osprey", later)], later, &Maker::TheOther);
+        assert_eq!(
+            passer(dir.path(), "osprey", later),
+            ("heron".to_owned(), way("osprey")),
+            "a day on, the way is kept as heard from the maker"
+        );
+    }
+
+    // The same council (F3, F18, F23): bytes that are no text, or
+    // more than a way's file holds, are no way either, and stood
+    // for good.
+    #[test]
+    fn bytes_that_are_no_text_or_too_many_lapse_a_day_after_they_were_written() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let later = now + SignedDuration::from_hours(25);
+        let most = usize::try_from(MOST_SAID).expect("a count of bytes");
+        lies(dir.path(), "osprey", &[0xff, 0xfe, 0xfd]);
+        lies(dir.path(), "tern", "x".repeat(most + 1).as_bytes());
+        let mut refused = BTreeMap::new();
+        let held = held_in(dir.path(), Some("kestrel"), now, &mut refused);
+        assert!(held.expect("the folder lists").is_empty(), "no way held");
+        assert_eq!(refused.len(), 2, "each is passed over within its day");
+        let mut refused = BTreeMap::new();
+        let held = held_in(dir.path(), Some("kestrel"), later, &mut refused);
+        assert!(held.expect("the folder lists").is_empty(), "nor a day on");
+        assert!(!dir.path().join("osprey").exists(), "no text goes");
+        assert!(!dir.path().join("tern").exists(), "and too many bytes");
+        assert_eq!(refused, BTreeMap::new(), "and neither is passed over");
+    }
+
+    // The same council (F13, F24): a file the node couldn't take
+    // away went unsaid, and then out of what the node says at all,
+    // while it still held its name.
+    #[test]
+    fn a_file_of_no_bytes_that_cannot_be_removed_is_said_for_as_long_as_it_stands() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let file = dir.path().join("osprey");
+        lies(dir.path(), "osprey", b"");
+        let unwritable = Unwritable::new(dir.path());
+        let mut refused = BTreeMap::new();
+        let held = held_in(dir.path(), Some("kestrel"), now, &mut refused);
+        drop(unwritable);
+        assert!(held.expect("the folder lists").is_empty(), "no way held");
+        assert!(file.exists(), "it stands");
+        assert!(
+            refused
+                .get(&file)
+                .is_some_and(|said| said.contains("holds no bytes and can't be let go: ")),
+            "and the node is given what to say of it: {refused:?}"
+        );
+    }
 }

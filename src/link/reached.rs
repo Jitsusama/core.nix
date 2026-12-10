@@ -253,4 +253,25 @@ mod tests {
             "it is none kept"
         );
     }
+
+    // The same council (F1, F6): bytes that are no way spoke
+    // against a dial of their name until a read took the file away,
+    // which a link's no longer does.
+    #[test]
+    fn bytes_that_are_no_way_speak_against_no_dial_a_day_after_they_were_written() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = ways::now();
+        let later = now + jiff::SignedDuration::from_hours(25);
+        lies(dir.path(), "osprey", b"no way\n");
+        let within = kept_in(dir.path(), "osprey", Some("192.0.2.7"), now);
+        assert!(
+            within.is_some_and(|why| why.starts_with("the way kept for it can't be taken: ")),
+            "within its day it speaks against the dial"
+        );
+        assert_eq!(
+            kept_in(dir.path(), "osprey", Some("192.0.2.7"), later),
+            None,
+            "and a day on it is none kept"
+        );
+    }
 }
