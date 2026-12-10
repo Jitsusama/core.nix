@@ -11,24 +11,54 @@
 //! machines it writes the record, refuses agents' starts and leaves
 //! the marks its resume reads (src/pause/stop.sh), which only the
 //! press's steps ask and undo. So a machine whose node says the act
-//! isn't for it, or that a mycelium from before the act stands
-//! before, is asked no run: it is noted as holding nothing and asked
-//! nothing more of that stop while this daemon runs. One of Joel's
+//! isn't for it is asked no run: it is noted as holding nothing and
+//! asked nothing more of that stop while this daemon runs. One of Joel's
 //! own that the press didn't reach is stopped by nothing here, as
 //! before, until a resume and a new stop.
 //!
-//! Each machine the press's record names as asked is left to the
-//! press, and to its resume (src/pause/undoing.rs), so no machine is
-//! asked the stop by both. One the record names as not asked, the
-//! press having reached no node of it, is given the stop here; the
-//! press's resume is tried there once all the same, and the node
-//! orders the two roads' copies by when each says it was sent. So the
-//! carrier stamps none sooner than the press's record says its latest
-//! was, which each try of the resume notes back: a resume by either
-//! road follows whatever the other put before it. Before the press has
-//! noted its machines, or where it couldn't, the carrier asks each
-//! machine's node too, and a node asked by both keeps the same record
-//! twice.
+//! Each machine the press's record names as holding the stop
+//! (`held`, src/pause/beyond.rs) is left to the press, and to its
+//! resume (src/pause/undoing.rs). Every other is given the stop here:
+//! one the press reached no node of, one whose answer never came, so
+//! that the ask may or may not have landed, and each machine of a
+//! press cut off before it noted who answered, or that couldn't note
+//! it. The record's `asked` isn't read for this: it says a resume is
+//! owed, which is true of a machine that may hold nothing. The press's
+//! resume is tried at such a machine all the same, and the node orders
+//! the two roads' copies by when each says it was sent. So the carrier
+//! stamps none sooner than the press's record says its latest was,
+//! which each try of the resume notes back: a resume by either road
+//! follows whatever the other put before it, and a node asked by both
+//! keeps the same record twice.
+//!
+//! An answer that the act isn't for the machine leaves it out for good
+//! only where the machine itself said so, of what it is from ask to
+//! ask: it keeps no stops folder, or takes no word of this machine's.
+//! Where the mycelium here read no act, or something on the way is
+//! from before it, nothing lasting is said of the machine, so that is
+//! a failure like any other: told, noted, and tried again a minute on,
+//! whether it was the stop, its resume or its end that was asked.
+//!
+//! A stop on everything pressed on another of Joel's machines is kept
+//! here by that press's run, with no pause's record beside it. It is
+//! carried from here as well, to every machine listed: a room takes
+//! the act only from the machine that made it, so each room this
+//! machine made is stopped by this road and no other, and every other
+//! machine answers once that the act isn't for it. Its resume goes the
+//! same way, once the press's run has resumed the record here. A
+//! machine out of reach from here is named here as lacking the stop,
+//! whatever the pressing machine knows of it.
+//!
+//! What it costs: while a stop on everything stands, each look lists
+//! who runs sessions, one `mycelium sessions` a realm every five
+//! seconds, as a heard stop standing already costs; before this a
+//! stop on everything alone asked nothing. And a room given the stop
+//! by this road is resumed by this road alone, so by a carrier that
+//! runs and knows this road: with the daemon down its resume waits for
+//! it, and a pineapple from before this, put back while a note of such
+//! a stop is kept, leaves the room's copy standing until
+//! `mycelium [--realm REALM] stops drop -- MACHINE ID` ends it by
+//! hand.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -36,6 +66,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use super::super::beyond::HELD;
 use super::super::reach::{self, Reached};
 use super::super::{AT_ONCE, PAUSED, Runs, unstarted};
 use super::node::{self, Act, Answer};
@@ -45,6 +76,11 @@ use super::{Carrier, Failed, Here};
 /// How the ids Joel's stop on everything goes by begin
 /// (src/pause/mod.rs).
 const STOP_ALL: &str = "stop-all-";
+
+/// What is told of an answer that the act isn't for a machine which
+/// says nothing lasting of it and came with no words of whose it was.
+const UNSAID: &str = "the act wasn't put to its node, by an answer that says nothing lasting \
+                      of the machine";
 
 /// Whether the stop kept under `name` is one of Joel's on everything.
 pub(super) fn is(name: &str) -> bool {
@@ -66,17 +102,12 @@ fn pressed(state: &Path, name: &str) -> Option<Value> {
     serde_json::from_str(&kept).ok()
 }
 
-/// The machines the press of the stop kept under `name` holds as
-/// asked, so that the stop and its resume there are the press's.
+/// The machines the press of the stop kept under `name` names as
+/// holding it, so that the stop and its resume there are the press's.
 fn left_to_press(state: &Path, name: &str) -> BTreeSet<String> {
     let pressed = pressed(state, name).unwrap_or_default();
-    pressed["machines"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Reached::from_kept)
-        .filter(|one| one.asked)
-        .map(|one| one.machine)
+    let held = pressed[HELD].as_array().into_iter().flatten();
+    held.filter_map(|one| one.as_str().map(str::to_owned))
         .collect()
 }
 
@@ -90,7 +121,10 @@ pub(super) fn floor(state: &Path, name: &str) -> u64 {
 /// Asks the node of each machine `at` names, through `mycelium`, for
 /// `act` on the stop on everything kept under `name`, [`AT_ONCE`] at a
 /// time, and runs nothing: answers, in the order named, whether each
-/// kept the copy, false where the act isn't for the machine. The
+/// kept the copy, false where the machine itself said the act isn't
+/// for it; an answer so that says nothing lasting of the machine
+/// ([`Answer::Unkept`]) is a failure of this stop alone that sent
+/// nothing, as where the client here couldn't start. The
 /// first lot's copies say they were sent at `sent`, which whoever asks
 /// noted before, and each lot's after it as the clock reads then and
 /// no sooner, as a heard stop's do (`node.rs`); `sent` is left as the
@@ -116,7 +150,13 @@ fn give(
         let read = node::all(runs, mycelium, &acts).into_iter().map(|answer| {
             match node::read(answer, &unstarted) {
                 Answer::Done => Ok(true),
-                Answer::Unkept(..) => Ok(false),
+                Answer::Unkept(_, true) => Ok(false),
+                Answer::Unkept(said, false) => Err(Failed {
+                    why: said.unwrap_or_else(|| UNSAID.to_owned()),
+                    never_ran: false,
+                    alone: true,
+                    refused: false,
+                }),
                 Answer::Failed(failed) => Err(failed),
             }
         });
@@ -173,11 +213,14 @@ impl Carrier {
 
     /// Leaves `machine` out of what is noted in `note` of Joel's stop
     /// on everything kept under `name`, and asks it nothing more of
-    /// it: its node answered that the act isn't for it, so it holds
-    /// nothing of the stop and takes none by a run.
+    /// it: the machine itself answered that the act isn't for it, as
+    /// one made anew under a name that held a copy does, so it holds
+    /// nothing of the stop and takes none by a run. It answered, so it
+    /// waits on nothing either.
     pub(super) fn left_out(&mut self, note: &mut Note, machine: &str, name: &str) {
         note.machines
             .retain(|(reached, _)| reached.machine != machine);
         self.unasked.insert((machine.to_owned(), name.to_owned()));
+        self.again.remove(machine);
     }
 }

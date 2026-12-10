@@ -483,16 +483,15 @@ impl Carrier {
     /// last when this one had failed before, and as long as they did
     /// when it hadn't, up to an hour; a stop its machine failed leaves
     /// the wait as it was, since a stop is tried each minute and would
-    /// double it sixty times an hour. One
-    /// that took anything is in reach, so it waits on nothing, and one
-    /// that couldn't start here, or that the machine's node refused,
-    /// holds back only this stop from it, for the minute; a refusal,
-    /// its node's own answer, shows the machine in reach besides, so
-    /// whatever was refused, a stop as much as a resume or an end, it
-    /// cuts a wait the machine's resumes and ends had grown back to the
-    /// minute, counted as before from when one of them last failed, so
-    /// one owed since longer goes at once. `at` is never
-    /// earlier than the look began, and
+    /// double it sixty times an hour. One that took anything is in
+    /// reach, so it waits on nothing, and one that couldn't start here,
+    /// or that the machine's node refused, holds back only this stop
+    /// from it, for the minute; a refusal, its node's own answer, shows
+    /// the machine in reach besides, so whatever was refused, a stop as
+    /// much as a resume or an end, it cuts a wait the machine's resumes
+    /// and ends had grown back to the minute, counted as before from
+    /// when one of them last failed, so one owed since longer goes at
+    /// once. `at` is never earlier than the look began, and
     /// [`Carrier::read_as_now`] leaves no stamp from an earlier look later
     /// than that, while a machine that failed earlier in this look waits
     /// out the minute from then, so it isn't tried again before the next
@@ -679,6 +678,7 @@ impl Carrier {
             let failed = match answer {
                 Ok(true) => None,
                 Ok(false) => {
+                    self.again.remove(&target.machine);
                     unsaid = true;
                     continue;
                 }

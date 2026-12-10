@@ -672,8 +672,8 @@ fn lock_file(state: &Path) -> io::Result<File> {
 /// stops (src/pause/carry/every.rs),
 /// and a stop said again is answered only as standing already, which
 /// the failure says since that answer exits clean; where it never was,
-/// no look knows of the stop, and nothing here says one stands, so it
-/// can be said again.
+/// no look but the carrier's knows of the stop, and nothing here says
+/// one stands, so it can be said again.
 fn stood(error: &io::Error, noted: bool) -> io::Error {
     let after = if noted {
         "each look freezes agents' work once it can write that down and, from a minute \
@@ -683,7 +683,8 @@ fn stood(error: &io::Error, noted: bool) -> io::Error {
          that is told only that this one stands"
     } else {
         "no look freezes agents' work or refuses their starts for it, and no other \
-         machine was asked to stop: a stop said again does all of that once it can be \
+         machine was asked to stop, though one whose own node keeps its stops is given \
+         this one while it stands: a stop said again does all of that once it can be \
          written, and pineapple resume all ends each"
     };
     io::Error::new(

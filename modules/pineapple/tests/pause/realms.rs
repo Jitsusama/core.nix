@@ -15,6 +15,10 @@ pub(super) const LINK_DOWN: &str = "the room's link";
 /// handed and its answer lost on the way back.
 pub(super) const ANSWER_LOST: &str = "the room's answer";
 
+/// What [`Machine::unreached`] holds while no link reaches any machine
+/// whose node is asked to keep a stop.
+pub(super) const NO_LINKS: &str = "every link";
+
 /// The fields a node keeps of a stop, and of when it was resumed
 /// (mycelium's `src/stop_kept.rs` at 72485992), which needs none but
 /// its id. Its client refuses a record holding any other before any
@@ -66,6 +70,9 @@ pub(super) fn stops(machine: &mut Machine, act: &str, asked: &[&str]) -> Result<
         "a node keeps no field {stray:?} of a stop, which {at} was asked to keep"
     );
     match *at {
+        any if machine.unreached == Some(NO_LINKS) => {
+            ended(&format!("unreached: no link reaches {any} now"), 69)
+        }
         "room" if machine.unreached == Some(LINK_DOWN) => {
             ended("unreached: no link reaches room now", 69)
         }

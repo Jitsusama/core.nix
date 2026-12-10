@@ -17,6 +17,15 @@ use super::system::{Runs, unstarted};
 use super::words::{both, couldnt};
 use super::{Plan, Took, file_of};
 
+/// Where a stop's record names each machine that answered that it
+/// holds the stop, by a keep of its node's or a run: the carrier leaves
+/// those to the press, and gives the stop itself to every other whose
+/// own node keeps its stops (src/pause/carry/every.rs). `asked` beside
+/// a machine says less, only that its resume is owed: it is true before
+/// the machine is asked, and after an ask that failed where it may
+/// have landed.
+pub(super) const HELD: &str = "held";
+
 /// Asks what the stop `said` on `host` asks beyond it, keeping each in
 /// `paused` with `keep` before it is asked, and answers how each other
 /// machine took it. What couldn't be asked or kept is said in `failed`,
@@ -68,6 +77,7 @@ pub(super) fn asked(
     }
     let mut took = Vec::new();
     let mut kept = Vec::new();
+    let mut held = Vec::new();
     // Each run is stamped as it is sent, and no sooner than the stop's
     // own moment, which its resume's comes after.
     let since_ms = paused["at"].as_u64().unwrap_or_default();
@@ -88,14 +98,20 @@ pub(super) fn asked(
             }
             .kept(),
         );
+        if one.recorded {
+            held.push(machine.machine.clone());
+        }
         took.push(one);
     }
     if asked.is_empty() {
         return took;
     }
     paused["machines"] = json!(kept);
+    paused[HELD] = json!(held);
     // The stop is done by now, so failing to note this keeps the record
-    // above, where every machine is resumed until it can be.
+    // above, where every machine is resumed until it can be and none
+    // is named as holding the stop, so the carrier gives it to each
+    // whose own node keeps its stops.
     if let Err(why) = keep(paused) {
         failed.push(format!(
             "couldn't note which machines it reached, so each is resumed until it can be: {why}"
