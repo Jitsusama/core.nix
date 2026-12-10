@@ -14,10 +14,11 @@ use super::super::worker::Holdings;
 use super::super::worker::tests::reads::client_with;
 use super::super::worker::tests::{Client, presence};
 use super::carried_beside::{as_its_links_end, tells_its_seat};
-use super::carries_itself::{listed, skiff_room, skiff_seated};
+use super::carries_itself::{listed, skiff_room};
 use super::carry_failed::{carried_on, carry_fails};
 use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
 use super::makers::{BESIDE, Keeps, MAKER, a_room, declaring_none, relayed_as};
+use super::weighed::skiff_seated;
 use super::*;
 
 /// The quest the sessions these tests carry are in.

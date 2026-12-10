@@ -136,6 +136,7 @@ pub use tie::{
 };
 mod turns;
 mod unbegun;
+mod weighed;
 mod worker;
 pub use worker::Worker;
 
@@ -16152,6 +16153,11 @@ impl<S: Store> Shared<S> {
         // line is this carry's.
         let began = jiff::Timestamp::now();
         let beside = self.carries_beside(&steer, &sessions).await;
+        // Its seat would end here with nothing to start it there, so
+        // the person is told now, with the seat told nothing.
+        if let Some(beside) = &beside {
+            self.arrives_beside(&beside.to, &steer.address)?;
+        }
         let claimed = beside.as_ref().map(CarriedBeside::claimed);
         self.keep_persons_carry(&steer, &sessions, claimed)?;
         self.steer_here(&steer, &sessions)?;
@@ -21085,8 +21091,19 @@ impl<S: Store> Shared<S> {
         // Three steps, and a refusal says which it fell at: judged,
         // with nothing written; kept, where a failed write may have
         // left its line; and told, its record standing.
+        let word = |of: &serde_json::Value, word: &str| {
+            let said = of.get(word).and_then(serde_json::Value::as_str);
+            said.unwrap_or_default().to_owned()
+        };
+        let (quest, to, why) = (word(&extra, "quest"), word(said, "to"), word(said, "why"));
+        let by = by_for_whom.0;
         let (steer, told, kept) = self
             .carry_judged_from_here(target, address, said, by_for_whom, extra)
+            .await?;
+        // Judged here, the room it goes to is asked, where it is one
+        // beside this: last, so only a carry this node would make
+        // costs an ask, and before anything is kept or told.
+        self.weighed_there(target, address, (&quest, &to), (by, &why))
             .await?;
         let fence = kept.get("fence").cloned();
         let fence = fence.and_then(|kind| serde_json::from_value(kind).ok());
@@ -30884,6 +30901,8 @@ mod tests {
     mod worded;
     // And what a session told to carry is told its machine takes.
     mod takes_said;
+    // And the room beside asked before a seat is told its carry.
+    mod weighed;
     // And the sessions held here that a far machine's link says live
     // there.
     mod twice_held;
@@ -66670,6 +66689,7 @@ exec sleep 30 >/dev/null 2>&1
                     trees: None,
                     carry_takes: None,
                     starts_carried: crate::declared::StartsCarried::No,
+                    arrives_fenced: crate::declared::ArrivesFenced::No,
                 }),
                 ..facts::measure("kestrel", &facts::Sources::nowhere())
             })
@@ -75513,6 +75533,7 @@ esac
                     trees: None,
                     carry_takes: None,
                     starts_carried: crate::declared::StartsCarried::No,
+                    arrives_fenced: crate::declared::ArrivesFenced::No,
                 }),
                 ..facts::measure("wren", &facts::Sources::nowhere())
             })

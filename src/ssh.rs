@@ -350,6 +350,7 @@ mod tests {
             "Stays",
             "Stops",
             "Unbegun",
+            "Weigh",
             "Secret",
             "Take",
             "Carry",

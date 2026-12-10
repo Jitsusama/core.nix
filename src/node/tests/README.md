@@ -614,6 +614,12 @@ areas sharing one would hide one from a reader:
   it goes to takes. The steer says that machine's own line, as its
   record declares it, and "unsaid" where it declares none, whatever
   whoever asked the carry said of it.
+- `weighed.rs`: the room beside asked before a seat is told its
+  carry. A room's node carries no seat to a room beside that doesn't
+  declare `arrives_fenced`, asks that room's end of their link once
+  whether it would let the arrival, and on a no, a silence, no link
+  or a link too old refuses the carry with the seat still running,
+  told nothing and nothing kept.
 - `doubled.rs`: a quest more than one living session works on at
   once. Each of their cells and forages names the others' ids, one
   ended or parked is none of them, and the purpose is served on one

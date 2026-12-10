@@ -22,7 +22,8 @@ const PIECE: usize = 1 << 16;
 
 /// Declares, beside `socket`, a room as its image does: paid for,
 /// cutting a tree for a start's zone, with an agent fence beside the
-/// strict one that opens no forge and no secret.
+/// strict one that opens no forge and no secret, whose launcher
+/// makes an arrival a session.
 pub(super) fn declares_a_room(socket: &Path) {
     declares_runs(socket, true);
     let declared = socket.with_file_name("declared.json");
@@ -32,6 +33,9 @@ pub(super) fn declares_a_room(socket: &Path) {
     said.trees = Some(crate::declared::Trees {
         cut: socket.with_file_name("cut"),
     });
+    // Said by its word, as a node from before the word would read it.
+    let mut said = serde_json::to_value(&said).expect("it is JSON");
+    said["arrives_fenced"] = json!(true);
     fs::write(&declared, serde_json::to_vec(&said).expect("it is JSON"))
         .expect("what it declares is written");
 }

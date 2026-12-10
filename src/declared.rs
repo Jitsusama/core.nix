@@ -100,6 +100,47 @@ impl<'de> Deserialize<'de> for StartsCarried {
     }
 }
 
+/// Whether the launcher a room declares for its fence makes a
+/// carry's arrival a session where a room beside asks it. Said as
+/// `true`; nothing is said of one where it doesn't.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ArrivesFenced {
+    /// It doesn't, as on one that says nothing of it.
+    #[default]
+    No,
+    /// It does.
+    Yes,
+}
+
+impl ArrivesFenced {
+    /// Whether it doesn't, as on one that says nothing of it, so
+    /// nothing is said of it.
+    #[must_use]
+    pub fn is_none(&self) -> bool {
+        *self == Self::No
+    }
+}
+
+impl Serialize for ArrivesFenced {
+    fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_bool(*self == Self::Yes)
+    }
+}
+
+/// Said in no shape but `true`: a word this build doesn't read, as a
+/// later build may write, says none, since read as said it is a seat
+/// carried to where it ends and starts nowhere; and all else the
+/// machine declares is still read.
+impl<'de> Deserialize<'de> for ArrivesFenced {
+    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
+        let said = serde_json::Value::deserialize(said)?;
+        Ok(match said {
+            serde_json::Value::Bool(true) => Self::Yes,
+            _ => Self::No,
+        })
+    }
+}
+
 /// What a machine's configuration says of it. Tests alone have a
 /// default, declaring nothing at all: no reach, no taints, no fence,
 /// which as a real machine's word would read as looser ground.
@@ -181,6 +222,16 @@ pub struct Declared {
     /// ran and start nowhere.
     #[serde(default, skip_serializing_if = "StartsCarried::is_none")]
     pub starts_carried: StartsCarried,
+    /// Whether the launcher it declares for a fence makes a carry's
+    /// arrival a session where a room beside asks it, as an agent's
+    /// start in that fence: said by whoever sets what the machine
+    /// declares, only together with a launcher that does. A room
+    /// saying nothing is carried no seat from a room beside, since
+    /// one whose launcher ran the arrival as any fenced command
+    /// ended its session where it ran and started none (10 December
+    /// 2026).
+    #[serde(default, skip_serializing_if = "ArrivesFenced::is_none")]
+    pub arrives_fenced: ArrivesFenced,
     /// Whether it is kept: never software's to drain or stop, as the
     /// machine a realm's builds are signed on, or one holding work no
     /// other machine can take.
@@ -2252,6 +2303,7 @@ mod tests {
                 pi_fences_itself: false,
                 takes_carries: false,
                 starts_carried: StartsCarried::No,
+                arrives_fenced: ArrivesFenced::No,
                 kept: Kept::No,
                 reach: vec!["home".to_owned(), "internet".to_owned()],
                 probes: BTreeMap::new(),
@@ -2843,6 +2895,7 @@ mod tests {
             pi_fences_itself: false,
             takes_carries: false,
             starts_carried: StartsCarried::No,
+            arrives_fenced: ArrivesFenced::No,
             kept: Kept::No,
             reach: vec!["home".to_owned(), "internet".to_owned()],
             probes: BTreeMap::new(),

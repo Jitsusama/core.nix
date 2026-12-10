@@ -36,6 +36,12 @@ use crate::wire::{
 /// answered.
 const ANSWERED_WITHIN: Duration = Duration::from_secs(30);
 
+/// How long an arrival weighed before its carry has to be answered:
+/// the other end answers from what it keeps, handing its node
+/// nothing, and the session whose carry waits on it still runs, so
+/// a silence this long refuses the carry and costs nothing else.
+const WEIGHED_WITHIN: Duration = Duration::from_secs(10);
+
 /// How long a quest asked of another machine has to be answered, from
 /// when this machine's node asks: the 25 seconds the answering end
 /// gives its node, and the crossing of the two answers it may hold to
@@ -211,6 +217,9 @@ pub(super) enum Asked {
         session: String,
         held: Option<String>,
     },
+    /// Say whether the arrival `start` asks would be let there as
+    /// it is asked, marking, handing on and starting nothing.
+    Weigh { start: Box<Start> },
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node
@@ -856,6 +865,25 @@ impl Asks {
             held: held.map(str::to_owned),
         };
         self.send(machine, asked, Some(ANSWERED_WITHIN)).await
+    }
+
+    /// Asks `machine`, through the link reaching it, whether it would
+    /// let the arrival `start` asks as it is asked
+    /// ([`Frame::Weigh`](super::Frame::Weigh)), waiting [`WEIGHED_WITHIN`]
+    /// for its answer: [`Response::Weighed`] where it would, or why
+    /// not in its own words. Asked once: it is made of no second link
+    /// where the first dropped it, since its asker refuses its carry
+    /// on anything but a yes and asks afresh when the carry is.
+    ///
+    /// # Errors
+    ///
+    /// When `machine` answered nothing, and whether it was asked
+    /// first.
+    pub async fn weigh(&self, machine: &str, start: Start) -> Result<Reply, Unsent> {
+        let asked = Asked::Weigh {
+            start: Box::new(start),
+        };
+        self.send(machine, asked, Some(WEIGHED_WITHIN)).await
     }
 
     /// Asks `machine` to take the signed build `take` names, through the
