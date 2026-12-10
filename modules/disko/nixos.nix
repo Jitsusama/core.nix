@@ -17,15 +17,7 @@
 }:
 let
   cfg = config.jitsusama.disk;
-  swapFileGrows = pkgs.writeShellApplication {
-    name = "swap-file-grows";
-    runtimeInputs = [
-      pkgs.btrfs-progs
-      pkgs.coreutils
-      pkgs.gnugrep
-    ];
-    text = builtins.readFile ./swap-file-grows.sh;
-  };
+  swapFileSized = pkgs.callPackage ./swap-file-sized.nix { };
   chunksGivenBack = pkgs.writeShellApplication {
     name = "chunks-given-back";
     runtimeInputs = [
@@ -152,7 +144,16 @@ in
     swapSize = lib.mkOption {
       type = lib.types.str;
       example = "64G";
-      description = "The size of the swap file, at least the memory's, so the machine can hibernate.";
+      description = ''
+        The size of the swap file, at least the memory's, so the machine can
+        hibernate: what programs hold that doesn't fit in the image is swapped
+        first and the image is written beside it, so the file has to hold a
+        memory full of programs and whatever is swapped already. A machine
+        that changes it has its file made this size as it next starts: bigger
+        where the disk has room for it, and smaller where the size is still
+        at least the memory's. A smaller size than that cuts nothing: the
+        file stays as it was and the unit that sizes it fails, saying so.
+      '';
     };
     installKey = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
@@ -214,13 +215,14 @@ in
   config.environment.systemPackages = [ cryptsetup ];
 
   # disko makes the swap file only when it installs, so a machine whose
-  # swapSize grew since grows its file as it next starts, before anything
-  # swaps to it (swap-file-grows.sh says when it won't). Never on a switch,
-  # since the file is in use then. Swap starts before local-fs.target, so
-  # this does too, without the default dependencies that would order it
-  # after basic.target and make a loop systemd breaks by dropping jobs.
-  config.systemd.services.swap-file-grows = {
-    description = "Grow the swap file to ${cfg.swapSize}";
+  # swapSize changed since has its file made that size as it next starts,
+  # grown or cut down, before anything swaps to it (swap-file-sized.sh says
+  # when it won't). Never on a switch, since the file is in use then. Swap
+  # starts before local-fs.target, so this does too, without the default
+  # dependencies that would order it after basic.target and make a loop
+  # systemd breaks by dropping jobs.
+  config.systemd.services.swap-file-sized = {
+    description = "Make the swap file ${cfg.swapSize}";
     wantedBy = [ "swap-swapfile.swap" ];
     before = [
       "swap-swapfile.swap"
@@ -234,7 +236,7 @@ in
     restartIfChanged = false;
     serviceConfig = {
       Type = "oneshot";
-      ExecStart = "${swapFileGrows}/bin/swap-file-grows /swap/swapfile ${cfg.swapSize}";
+      ExecStart = "${swapFileSized}/bin/swap-file-sized /swap/swapfile ${cfg.swapSize}";
     };
   };
 

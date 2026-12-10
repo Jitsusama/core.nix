@@ -201,6 +201,10 @@
 # a real pipe shows it refused as neither a file nor a folder; and the
 # read-only mount, the file from another disk and the read-only disk are
 # a subtest each, so a red names the one that failed,
+# then by 89 that day for a swap file cut down where it stands: only the
+# kernel says whether a file whose header was written for less and whose
+# end was cut off is one it swaps to, and only a real Btrfs gives back
+# the room cut off and makes the file a start grows,
 # and duplicated lines lowered that day to the 10762 counted, below the
 # figure they were held at.
 # `held` is the most each may count, and `setOn` the day it was set, so a
@@ -219,7 +223,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47261;
+    vm-test-lines = 47350;
   };
   setOn = {
     duplicated-lines = "2026-12-10";
