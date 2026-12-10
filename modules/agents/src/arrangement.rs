@@ -169,15 +169,9 @@ pub fn now<'a>(
                     .contains(one.address())
                     .then(|| (id.to_owned(), unplaced()));
             };
-            let addresses = one.presence()?.get("addresses").and_then(Value::as_array);
-            let leads = addresses.map_or_else(
-                || leaders.contains(&one.address().to_uppercase()),
-                |all| {
-                    all.iter()
-                        .filter_map(Value::as_str)
-                        .any(|address| leaders.contains(&address.to_uppercase()))
-                },
-            );
+            let leads = one
+                .addresses()
+                .any(|address| leaders.contains(&address.to_uppercase()));
             let Some(mut place) = desk.at(window, Map::new()) else {
                 return Some((id.to_owned(), unplaced()));
             };
