@@ -65,6 +65,7 @@ use crate::{unanswered, words};
 use turns::{Asked, Turns};
 
 mod arrival;
+mod asked_carry;
 mod asker;
 pub use asker::Processes;
 mod cell;
@@ -14588,6 +14589,7 @@ impl<S: Store> Shared<S> {
                 Err("a turn to dial is asked of a node at its own socket alone".to_owned())
             }
             Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
+            Request::CarryAsked(_) => Err("an asked carry is answered by `carry_asked`".to_owned()),
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
@@ -19321,13 +19323,16 @@ impl<S: Store> Shared<S> {
     }
 
     /// How who ordered a carry, `by`, is said to a cell that didn't:
-    /// this machine's node by what it ordered it for, since its own
-    /// name is no address, the person as the person, and any other
-    /// escaped, as the record holds it.
+    /// this machine's node as its node, since its own name is no
+    /// address, the person as the person, and any other escaped, as
+    /// the record holds it. It says no more of what the node carried
+    /// for: it carries to ease its machine, and at the asking of a
+    /// program on the machine that made it ([`Self::carry_asked`]),
+    /// and the carry's own line says which.
     fn ordered_said(&self, by: Option<&str>) -> String {
         match by {
             Some(by) if by == ease::by(&self.machine) => {
-                format!("{}'s node to ease that machine", self.machine)
+                format!("{}'s node", self.machine)
             }
             Some(crate::carry::BY_THE_PERSON) => "the person".to_owned(),
             by => by.unwrap_or_default().escape_debug().to_string(),
@@ -28643,6 +28648,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Update { machine }) => shared.update(&machine).await.into(),
         Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
+        Ok(Request::CarryAsked(asked)) => shared.carry_asked(asked).await.into(),
         Ok(Request::Take {
             machine,
             kind,
@@ -30184,6 +30190,8 @@ mod tests {
     mod carries_itself;
     // And one the person asks of a room's seat, for the room beside.
     mod carried_beside;
+    // And one a program on the room's maker asks of that seat.
+    mod asked_carry;
     // And what a node does of a carry it carried on that failed.
     mod carry_failed;
     // And the build a node says it runs.

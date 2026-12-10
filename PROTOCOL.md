@@ -2543,8 +2543,9 @@ The lines are:
     that wait ends is kept ten minutes more. The asking node's log
     says so as it first keeps a machine so, and not again while
     the machine answers so within ten minutes of each wait's end.
-16. `{"Carry": {"ask", "quest", "to", "checked"}}`: carry `quest`'s
-    sessions off the other end's machine to machine `to`, for the
+16. `{"Carry": {"ask", "quest", "to", "checked", "asked"?}}`: carry
+    `quest`'s sessions off the other end's machine to machine `to`,
+    for the
     person, answered by `Started` with `Carried`. `checked` says this
     end's node saw the person's own login ask, and is left out when
     false. The other end takes it only if its membership proved which
@@ -2638,6 +2639,21 @@ The lines are:
     an agent on a room starts nothing on the machine that made it,
     and this lets only what the person asked there. No time limits
     the answer, since a carry waits minutes for its sessions to end.
+    Said with `asked`, `{"unit", "why"}`, it is no person's carry:
+    a program on this end's machine asks it, by the unit it runs
+    in, for the reason it gives, and `checked` is left out. The
+    other end takes one only where its membership proved which
+    machine asked by a key a hand pinned and its record names
+    that machine as the one that made its own (`made-by`); one
+    said with `checked` too is refused whole, since no node both
+    saw the person ask and asks for a program. It runs no step of
+    such a carry: it hands its own node one `CarryAsked` (The
+    Socket), naming this end's machine as `from`, and answers what
+    that node answers, `Started` with `Carried` once the seat is
+    told, or why it wasn't. An end from before the word drops it,
+    and so refuses the carry as one nobody saw the person ask.
+    This build's node sends none: the word is read, and what asks
+    it is to come.
 17. `{"Carries": {"carries": [carry]}}`: the carries the sending end's
     node ordered or settled within the last day, newest first, after
     its Machine and again whenever they change, so the person sees each
@@ -4734,7 +4750,8 @@ Three seams shape a link:
   Where the asking room's end said `seats` in its hello, an arrival
   no such carry was told for is let on another word of that maker,
   as a seat's own: one a cell on that room ordered carried, or
-  one that room's node carried to ease its machine. It names who
+  one that room's node carried, to ease its machine or at the
+  asking of a program on the machine that made it. It names who
   ordered it: either a cell, by a cell's address, letters and
   digits, 32 at most, and never as `person`; or that room's own
   node, by `node@` and that room's name, letter for letter as
@@ -9701,7 +9718,12 @@ began, each carry its own lines in `eases` say it made, or would have,
 within the day, but one a line says it refused with `kept` false,
 and each carry the record of carries keeps `by`
 `node@<machine>` and `from` here, a session in both counted once.
-Only a node run with `--eases-carry` writes such a carry. Its own
+A node run with `--eases-carry` writes such a carry, and so does a
+room's node that carries its seat at the asking of a program on
+the machine that made it (`CarryAsked`, The Socket), whose line
+says `askedBy` beside: that one counts here as the node's own
+does, and starts the five minutes and pins its session as one
+does below. Its own
 lines are read from each day's file from yesterday's on, a name
 that isn't a day's passed over, and a line it can't read, torn
 by a stop part way, counting for none; a line kept after a torn one
@@ -9834,6 +9856,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Stood": {"machine"}}` | `{"Stood": stood}`, how the take of the build `machine` runs went, as its own node says it (below) |
 | `{"DialTurn": {"machine", "within"?}}` | `{"DialTurn": turn}`, below |
 | `{"Stays": {"machine", "lift"?, "from"?}}` | `{"Stays": {"machine", "stands"?}}`, what stands as the mark that keeps `machine` on its build once it was laid or lifted, in the mark's own words, and no `stands` where none does |
+| `{"CarryAsked": {"quest", "to", "from", "unit", "why"}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed"}}`, `step` `handed`, once the one seat of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries it on; or refused with the seat told nothing (below) |
 | `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "vouched"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
@@ -14394,6 +14417,64 @@ and answers a JSON line a step, each with its `step`: `fetching`,
 the ending whole. A switch may restart the node or its link before the
 ending comes back, and then the ask fails, saying so; the machine's
 `updated` fact says how it ended.
+
+`"CarryAsked"` asks that the one seat of `quest` standing on this
+machine be carried to `to`, a room beside it, for a program on the
+machine that made this one: the unit `unit` on `from`, for the
+reason `why`. This machine's own end of its link with that machine
+says it (A Link, `Carry` said with `asked`), and the node believes
+it as it believes `"Stays"` below: of an asker that hands on its
+maker's word, and only where it reads `from` for itself as the
+machine that made it. Any other asker is refused in words that
+name nothing it chose, and nothing is read of the seat. Of such
+an asker the log says at most what the node read of the machine
+it named, where the node takes the asker to hand on a link's word
+and doesn't read that machine as the one that made it: once for
+each reason it holds, of which it holds 256 before it forgets
+them all.
+
+The unit's name is 128 bytes at most. The reason the seat is told
+and the carry kept by is `asked by UNIT on FROM: WHY`, held whole
+to what a room beside takes of a seat's own arrival's reason (A
+Link): 1024 bytes at most, with no control character, no line or
+paragraph separator and no format character. A blank `why` or
+`unit` is refused with one that doesn't hold, and the log says
+nothing of either. The node then refuses, with
+the seat told nothing: while the person's stop of agents' starts
+stands or can't be told; a quest of which no session stands here,
+or more than one; a seat it holds in another quest; a machine
+whose sessions run as its node's own account; a seat in no hold
+this node's own word names, or in one it doesn't say it started
+looser than strict; and a `to` that the machine that made this one
+didn't say was given the quest (`siblings/<machine>/<quest>/given`),
+which that machine and this one never are; a quest a person took
+back from `to` on this machine and gave there by hand no more
+since, or stopped sharing here, or of which that can't be told,
+since a carry's share step would give it again; and a `to` this
+node counts as holding the most sessions it holds.
+
+Otherwise the node tells the seat an ordered carry by
+`node@<machine>`, its own name, which a room beside takes of the
+room that asks it a seat's arrival: never by the person, and
+never by the unit, which is no cell's address and orders nothing.
+It keeps the carry so, with the reason, the fence it judges the
+seat to run in, never looser than the one it started the seat's
+hold in, and a word of its own, `askedBy`, `{"machine", "unit"}`,
+then carries it on as it carries on a
+seat's own carry: it waits for the seat's done file, shares the
+quest and asks the seat's start of `to`, as an agent in the agent
+fence, charged to the seat. It answers
+`{"Carried": {"step": "handed", "state": "done", "machine": TO,
+"sessions": [], "handed": [ADDRESS]}}` as soon as the seat is
+told, not once it has arrived. Its log says
+`ADDRESS is told the carry of QUEST to TO that UNIT on FROM asks,
+and this node carries it on`, or `the carry of QUEST to TO that
+UNIT on FROM asks isn't made: WHY`. How the carry ended is told to
+no orderer, the node's own name being no address: a failure is
+kept beside its line, and the cell that line names as having
+started the seat is told of one that left it closed, as a carry
+`ordered by MACHINE's node`. No run between two rooms has shown
+it end to end.
 
 `"Stays"` asks that the mark that keeps `machine` on the build it
 runs be laid, or lifted where `lift` is `true`: the file

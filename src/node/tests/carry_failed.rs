@@ -1638,7 +1638,7 @@ async fn a_session_left_closed_by_a_carry_its_node_made_has_its_orchestrator_tol
         panic!("its orchestrator is told once: {said:?}");
     };
     let words = "The carry of HARBOR (QEST-20261115-HARBOR, which you orchestrate) to tern, \
-                 ordered by skiff's node to ease that machine, failed at its start step";
+                 ordered by skiff's node, failed at its start step";
     assert!(told.text.contains(words), "{words}: {}", told.text);
 }
 
@@ -2332,7 +2332,7 @@ async fn a_look_that_finds_nothing_to_do_here_says_the_session_may_rest_closed()
     let words = format!(
         "This machine's node was stopped before it told of a carry it kept as failed at \
          {said}, and tells of it now that it runs again. The carry of HARBOR ({QUEST}, which \
-         you orchestrate) to tern, ordered by skiff's node to ease that machine, failed at \
+         you orchestrate) to tern, ordered by skiff's node, failed at \
          its push step, and this machine's node carries it no further: it failed. HARBOR may \
          rest closed here, on skiff: `mycelium sessions` shows where it runs."
     );

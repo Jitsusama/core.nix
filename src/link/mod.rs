@@ -540,7 +540,8 @@ pub enum Frame {
         onward: crate::take::Onward,
     },
     /// Carry a quest's sessions off the other end's machine, as the
-    /// person asked on this one.
+    /// person asked on this one; or, said with `asked`, its one seat
+    /// there to a room beside it, as a program on this one asks.
     Carry {
         /// Which ask, so its answer finds it.
         ask: u64,
@@ -549,9 +550,17 @@ pub enum Frame {
         /// The machine it goes to.
         to: String,
         /// Whether this end's node saw the person's own login ask, which
-        /// the other end carries nothing without.
+        /// the other end carries nothing without, unless `asked` says
+        /// who asks in the person's place.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         checked: bool,
+        /// Who on this end's machine asks it where the person didn't,
+        /// and why ([`crate::wire::ByAProgram`]): left out of the
+        /// person's carry, and never said with `checked`. An end
+        /// from before the word drops it, and so refuses the carry
+        /// as one nobody saw the person ask.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        asked: Option<crate::wire::ByAProgram>,
     },
     /// End a session held on the other end's machine for good, as this
     /// end's node judged who asked.
@@ -6973,7 +6982,8 @@ impl<S: Store> End<S> {
                 quest,
                 to,
                 checked,
-            } => self.carry(ask, (quest, to), checked),
+                asked,
+            } => self.carry(ask, (quest, to), checked, asked),
             Frame::End { ask, held, by } => self.end(ask, held, &by),
             Frame::Follow { talks } => {
                 if let Some(following) = self.following.as_mut() {
@@ -8354,6 +8364,7 @@ impl<S: Store> End<S> {
                 quest,
                 to,
                 checked,
+                asked: None,
             },
             Asked::End { held, by } => Frame::End { ask: id, held, by },
             Asked::Hypha {
@@ -11391,7 +11402,8 @@ impl<S: Store> End<S> {
     /// that made this machine told of no carry for, or why none does.
     /// It is such an arrival by what it says
     /// ([`crate::carry::seats_own_arrival`]): ordered by a cell, or
-    /// carried by that room's own node to ease its machine, and
+    /// carried by that room's own node, to ease its machine or at
+    /// the asking of a program on the machine that made it, and
     /// never marked the person's carry, so this machine's node starts
     /// it as an agent's, in its agent fence or stricter. And the
     /// machine kept as having made this one said that room was given
@@ -11785,7 +11797,20 @@ impl<S: Store> End<S> {
     /// a key proved to say it made this machine is kept, a room
     /// beside this one as readily as its maker, which writing the
     /// record as the machine is made closes.
-    fn carry(&self, ask: u64, (quest, to): (String, String), checked: bool) {
+    ///
+    /// One that says who `asked` it in the person's place is no
+    /// person's carry, and is handed to this machine's node whole
+    /// ([`Self::carry_asked`]).
+    fn carry(
+        &self,
+        ask: u64,
+        (quest, to): (String, String),
+        checked: bool,
+        asked: Option<crate::wire::ByAProgram>,
+    ) {
+        if let Some(asked) = asked {
+            return self.carry_asked(ask, (quest, to), checked, asked);
+        }
         let answering = self.answering.clone();
         let hands = if !self.proven {
             Err(format!(
@@ -11835,6 +11860,86 @@ impl<S: Store> End<S> {
         let here = self.here.clone();
         tokio::spawn(async move {
             let reply = starts::carry(node, places, here, (quest, to, vouched)).await;
+            // A link that dropped meanwhile has nobody to answer.
+            let _ = answering.send((ask, reply));
+        });
+    }
+
+    /// Hands this machine's node the carry of `quest`'s one seat here
+    /// to `to` that a program on the other end's machine `asked`,
+    /// away from the link's own work: one ask
+    /// ([`crate::wire::Request::CarryAsked`]) naming the other end
+    /// as the machine that asks, which the node judges for itself
+    /// and answers once its seat is told or refused. This end runs
+    /// no step of such a carry. What it gives: a program on the
+    /// machine that made the rooms moves a seat between two of them
+    /// with nothing of the person's hand.
+    ///
+    /// Taken only from the machine kept as the one that made this
+    /// one, over a link a key a hand pinned proved
+    /// ([`Self::vouches_for_its_maker`]), with that test's window,
+    /// and never said with `checked`: no node both saw the person
+    /// ask and asks for a program, so one that says both is refused
+    /// whole, not carried as either. A sibling room and any other
+    /// worker is refused the frame before this, as it is refused the
+    /// person's carry. Each refusal is answered before the node is
+    /// asked anything.
+    fn carry_asked(
+        &self,
+        ask: u64,
+        (quest, to): (String, String),
+        checked: bool,
+        asked: crate::wire::ByAProgram,
+    ) {
+        let answering = self.answering.clone();
+        let (here, other) = (&self.here, &self.other);
+        let refused = if !self.proven {
+            Some(format!(
+                "{here} carries a session only when asked over a link its key proved, which \
+                 this one isn't"
+            ))
+        } else if checked {
+            Some(format!(
+                "{other} said both that it saw the person ask and that a program of its own \
+                 asks, so {here} carries none of {quest}'s sessions for it"
+            ))
+        } else if !self.vouches_for_its_maker() {
+            Some(format!(
+                "{here} carries a seat at a program's asking only for the machine that made \
+                 it, over a link a key a hand pinned proved, and it doesn't read {other} as \
+                 that over this link"
+            ))
+        } else {
+            None
+        };
+        let said = format!("carry {quest} to {to}");
+        let node = match (refused, self.node.clone()) {
+            (None, Some(node)) => Ok(node),
+            (None, None) => Err(format!("{here} carries no sessions over this link")),
+            (Some(why), _) => Err(why),
+        };
+        let node = match node {
+            Ok(node) => node,
+            Err(why) => {
+                let outcome = format!(", for a program there, refused: {why}");
+                said!("{}", asked_said(other, here, &said, &outcome));
+                // The link outlives this call, so its loop is there to send it.
+                let _ = answering.send((ask, Err(why)));
+                return;
+            }
+        };
+        let outcome = ", for a program there, handed to its node as asked by the machine that \
+                       made it";
+        said!("{}", asked_said(other, here, &said, outcome));
+        let carry = crate::wire::CarryAsked {
+            quest,
+            to,
+            from: other.clone(),
+            unit: asked.unit,
+            why: asked.why,
+        };
+        tokio::spawn(async move {
+            let reply = starts::carry_asked(node, carry).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
@@ -16889,6 +16994,7 @@ mod tests {
             quest: "QEST-20261126-SKIFF1".to_owned(),
             to: "dory".to_owned(),
             checked: true,
+            asked: None,
         };
         let tern = facts::measure("tern", &facts::Sources::nowhere());
         let facts = |cores: u32| {
@@ -18052,6 +18158,7 @@ mod tests {
             quest: "QEST-20261126-SKIFF1".to_owned(),
             to: "dory".to_owned(),
             checked: true,
+            asked: None,
         };
         for kept in [
             start_of(1),
@@ -18175,6 +18282,7 @@ mod tests {
                 quest: "QEST-20261126-SKIFF1".to_owned(),
                 to: "dory".to_owned(),
                 checked: true,
+                asked: None,
             },
             run_for(3, Some("QEST-20261126-SKIFF1")),
             run_for(4, None),
@@ -29550,6 +29658,7 @@ mod tests {
                 quest: "QEST-20261115-HARBOR".to_owned(),
                 to: "kestrel".to_owned(),
                 checked,
+                asked: None,
             };
             send(&mut Counted::new(&mut far_writing, 0), &carry)
                 .await
@@ -29763,6 +29872,7 @@ mod tests {
             quest: "QEST-20261115-HARBOR".to_owned(),
             to: "wren".to_owned(),
             checked: carrier != Carrier::Unchecked,
+            asked: None,
         };
         says(&mut far_writing, &[carry]).await;
         let reply = started_for(&mut lines, &[1]).await.remove(&1);
@@ -29819,6 +29929,7 @@ mod tests {
             quest: "QEST-20261115-HARBOR".to_owned(),
             to: to.to_owned(),
             checked: true,
+            asked: None,
         };
         says(&mut far_writing, &[carry]).await;
         let reply = started_for(&mut lines, &[1]).await.remove(&1);
@@ -29826,6 +29937,100 @@ mod tests {
             .expect("answered")
             .expect_err("no carry here ends well");
         (why, std::iter::from_fn(|| heard.try_recv().ok()).collect())
+    }
+
+    /// What skiff, a room kestrel made, answers `carrier`'s ask that
+    /// it carry a quest's seat to wren for a program on `carrier`'s
+    /// machine, said with the person's mark where `checked`, and
+    /// each ask its node was put from that ask on. The frame is read
+    /// from its words, as an end reads one, so an end from before
+    /// the word reads the carry without it. The node refuses each
+    /// ([`refusing_node`]).
+    async fn programs_carry_asked_of_skiff(
+        carrier: Carrier,
+        checked: bool,
+    ) -> (String, Vec<String>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let starting = steering(&kept);
+        let mut heard = refusing_node(&starting.node);
+        let (mut lines, mut far_writing) = skiff_opened_by(carrier, &kept, starting).await;
+        let carry: Frame = serde_json::from_value(json!({"Carry": {
+            "ask": 1, "quest": "QEST-20261115-HARBOR", "to": "wren", "checked": checked,
+            "asked": {"unit": "mover.service", "why": "wren has more room"},
+        }}))
+        .expect("a carry's frame");
+        says(&mut far_writing, &[carry]).await;
+        let reply = started_for(&mut lines, &[1]).await.remove(&1);
+        let why = reply
+            .expect("answered")
+            .expect_err("no carry here ends well");
+        (why, std::iter::from_fn(|| heard.try_recv().ok()).collect())
+    }
+
+    // The owner's order of 9 December 2026: a program on the machine
+    // that made a room may ask that room's seat carried to a room
+    // beside, with nothing of the person's hand. Until then a room's
+    // end took a carry only where the asking node said it saw the
+    // person ask. The asking end says which unit asks and why, never
+    // that the person asked, and the room's end hands that to its own
+    // node as one ask, naming the machine its key proved: it runs no
+    // step of the carry itself.
+    #[tokio::test]
+    async fn a_carry_a_program_on_its_maker_asks_is_handed_to_the_rooms_node_as_one_ask() {
+        let (why, asked) = programs_carry_asked_of_skiff(Carrier::Maker, false).await;
+        assert_eq!(
+            asked,
+            [
+                "{\"CarryAsked\":{\"quest\":\"QEST-20261115-HARBOR\",\"to\":\"wren\",\
+              \"from\":\"kestrel\",\"unit\":\"mover.service\",\"why\":\"wren has more room\"}}"
+            ],
+            "its node is asked once, told which machine's program asks and why"
+        );
+        assert_eq!(
+            why, "it answers none",
+            "and the far end hears what that node answered"
+        );
+    }
+
+    // What that word opens to nobody else. Said with the person's
+    // mark it is refused whole: no node both saw the person ask and
+    // asks for a program. And it is taken only from the machine kept
+    // as having made this one, over a link a key a hand pinned
+    // proved. Each is refused before the room's node is asked
+    // anything, so no seat is told.
+    #[tokio::test]
+    async fn a_programs_carry_is_taken_from_its_maker_alone_and_never_with_the_persons_mark() {
+        let (why, asked) = programs_carry_asked_of_skiff(Carrier::Maker, true).await;
+        assert_eq!(
+            (why.as_str(), asked.len()),
+            (
+                "kestrel said both that it saw the person ask and that a program of its own \
+                 asks, so skiff carries none of QEST-20261115-HARBOR's sessions for it",
+                0
+            ),
+            "said both ways it is refused, its node asked nothing: {asked:?}"
+        );
+        let others = [
+            Carrier::Peer,
+            Carrier::Another,
+            Carrier::Unread,
+            Carrier::WayPinned,
+        ];
+        for carrier in others {
+            let (why, asked) = programs_carry_asked_of_skiff(carrier, false).await;
+            assert!(
+                why.contains("only for the machine that made it") && asked.is_empty(),
+                "{carrier:?} is refused as no maker of skiff's, its node asked nothing: {why}, \
+                 {asked:?}"
+            );
+        }
+        let (why, asked) = programs_carry_asked_of_skiff(Carrier::Line, false).await;
+        assert!(
+            why.contains("only when asked over a link its key proved") && asked.is_empty(),
+            "the far end of a line skiff dialled is refused as before: {why}, {asked:?}"
+        );
     }
 
     // A carry asked back to the asking machine reaches the room's
@@ -31713,6 +31918,7 @@ mod tests {
                 quest: quest.to_owned(),
                 to: "tern".to_owned(),
                 checked: true,
+                asked: None,
             },
             Frame::End {
                 ask: 6,

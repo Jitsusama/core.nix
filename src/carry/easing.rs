@@ -353,7 +353,8 @@ fn carries_said(folder: &Path, here: &str, now: Timestamp) -> Result<Vec<Value>,
         .collect())
 }
 
-/// The carries of `kept` this machine's node, `here`'s, made to ease it
+/// The carries of `kept` this machine's node, `here`'s, made to ease it,
+/// or carried at the asking of a program on the machine that made it,
 /// that haven't landed yet, as `judge` says each stands: still told to
 /// its session, or gone from here and not yet running where it went.
 /// One refused, arrived, back, stuck or kept as failed holds nothing
@@ -375,7 +376,8 @@ pub fn on_way(kept: &[Kept], here: &str, judge: impl Fn(&Kept) -> kept::State) -
 }
 
 /// How many of the carries `kept` within the day before `now` this
-/// machine's node, `here`'s, made to ease it.
+/// machine's node, `here`'s, made to ease it, or carried at the asking
+/// of a program on the machine that made it.
 #[must_use]
 pub fn eased(kept: &[Kept], here: &str, now: Timestamp) -> usize {
     let by = ease::by(here);

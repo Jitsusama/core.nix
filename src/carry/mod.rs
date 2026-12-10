@@ -2756,8 +2756,9 @@ pub(crate) fn seats_why_holds(why: &str) -> bool {
 /// so the machine it says it left is the room that asks. A seat that
 /// carried itself names the cell that ordered it by a cell's address
 /// ([`crate::forage::is_address`]), never as the person, whose carry
-/// only its maker tells of. One the room's own node carried to ease
-/// its machine names that node ([`ease::by`]), letter for letter,
+/// only its maker tells of. One the room's own node carried, to ease
+/// its machine or at the asking of a program on the machine that
+/// made it, names that node ([`ease::by`]), letter for letter,
 /// and the node of no other machine; until 9 December 2026 that
 /// name, being no address, was refused here. Nothing tells the two
 /// apart but the name, and nothing proves it: it is the asking

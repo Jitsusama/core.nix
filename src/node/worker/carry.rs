@@ -233,16 +233,49 @@ fn seated<S>(
             let why = format!("this node says no fence of {hold} by now");
             Err(asks_none(hold, &why))
         }
-        Err(why) => {
-            said!(
-                "the fence this node started {hold} in can't be read as its seat's carry \
-                 is asked: {why}"
-            );
-            Err(format!(
-                "the fence this node started {hold} in can't be read now, as this node's \
-                 log says why, so its seat isn't carried"
-            ))
-        }
+        Err(why) => Err(unread(hold, &why)),
+    }
+}
+
+/// The refusal of a carry of the seat in `hold` where this node's
+/// word of the fence it started that hold in can't be read, for
+/// `why`, which the log alone says, as it names this node's files.
+fn unread(hold: &str, why: &str) -> String {
+    said!(
+        "the fence this node started {hold} in can't be read as its seat's carry is asked: \
+         {why}"
+    );
+    format!(
+        "the fence this node started {hold} in can't be read now, as this node's log says \
+         why, so its seat isn't carried"
+    )
+}
+
+/// The fence this node itself said it started `hold` in
+/// ([`reads::nodes_word`]), for a carry of its seat that a program
+/// on the machine that made this room asks
+/// ([`Shared::carry_asked`]): one looser than strict alone, as a
+/// seat that asks its own carry runs in ([`seated`]). What the
+/// refusal of a strict hold gives: nothing has shown a seat arrive
+/// strict on the room beside, and a room's image starts none so, so
+/// no program moves one there on a guess.
+///
+/// # Errors
+///
+/// Where it says strict of the hold, or no fence of it by now; and
+/// where that word can't be read now, which the log says why.
+pub(in crate::node) fn holds_fence<S>(shared: &Shared<S>, hold: &str) -> Result<Kind, String> {
+    match reads::nodes_word(shared, hold) {
+        Ok(Some(started @ (Kind::None | Kind::Fence))) => Ok(started),
+        Ok(Some(Kind::Strict)) => Err(format!(
+            "this node says {hold} runs strictly fenced, and a strict hold's seat is carried \
+             at no program's asking"
+        )),
+        Ok(None) => Err(format!(
+            "this node says no fence of {hold} by now, so its seat is carried at no \
+             program's asking"
+        )),
+        Err(why) => Err(unread(hold, &why)),
     }
 }
 
