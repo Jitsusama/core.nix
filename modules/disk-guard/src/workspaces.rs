@@ -355,21 +355,41 @@ impl Record {
 /// process as the kernel started it.
 #[derive(Deserialize)]
 struct Session {
-    /// The session's own name, which its record's file carries too.
-    #[serde(rename = "sessionId")]
-    id: Option<String>,
+    /// The session's own name as its record says it, read loosely, so
+    /// one of another shape never loses the record, and with it the
+    /// quest of a session that runs.
+    #[serde(rename = "sessionId", default)]
+    id: serde_json::Value,
+    /// The name its record's file goes by, which is the session's too.
+    #[serde(skip)]
+    file: Option<String>,
     quest: Option<String>,
     process: Option<Started>,
 }
 
 impl Session {
-    /// Whether `parks` says the session is parked: its record goes on
-    /// naming the quest it had loaded, so a marker that says less of its
-    /// quest than it should still holds it, by its session's record.
+    /// The record `entry` holds, with the name its file goes by.
+    fn recorded(entry: &fs::DirEntry) -> Option<Self> {
+        let path = entry.path();
+        // One that can't be read, or holds no record, is no session's:
+        // the harness writes each whole, and a session that runs has one.
+        let mut session: Self = serde_json::from_slice(&fs::read(&path).ok()?).ok()?;
+        session.file = path
+            .file_stem()
+            .and_then(|name| name.to_str())
+            .map(str::to_owned);
+        Some(session)
+    }
+
+    /// Whether `parks` says the session is parked, by the name its
+    /// record's file goes by or the one the record says: its record goes
+    /// on naming the quest it had loaded, so a marker that says less of
+    /// its quest than it should still holds it, by its session's record.
     fn rests(&self, parks: &Parks) -> bool {
-        self.id
-            .as_ref()
-            .is_some_and(|session| parks.sessions.contains(session))
+        [self.file.as_deref(), self.id.as_str()]
+            .into_iter()
+            .flatten()
+            .any(|session| parks.sessions.contains(session))
     }
 }
 
@@ -416,7 +436,7 @@ fn hosted_sessions(rosters: &Path) -> HashSet<String> {
 }
 
 /// The quests the rosters in `rosters` hold a conversation of.
-fn hosted(rosters: &Path) -> HashSet<String> {
+pub(crate) fn hosted(rosters: &Path) -> HashSet<String> {
     rosters_in(rosters)
         .into_iter()
         .flat_map(|roster| roster.sessions)
@@ -526,7 +546,7 @@ pub fn worked_on(
     };
     let working = entries
         .filter_map(Result::ok)
-        .filter_map(|entry| serde_json::from_slice::<Session>(&fs::read(entry.path()).ok()?).ok())
+        .filter_map(|entry| Session::recorded(&entry))
         .filter(|session| {
             session.rests(parks)
                 || session
@@ -567,7 +587,7 @@ pub fn idle_trees(
     };
     let mut live: HashSet<String> = entries
         .filter_map(Result::ok)
-        .filter_map(|entry| serde_json::from_slice::<Session>(&fs::read(entry.path()).ok()?).ok())
+        .filter_map(|entry| Session::recorded(&entry))
         .filter(|session| {
             session.rests(parks)
                 || session.process.as_ref().is_some_and(|process| {

@@ -254,7 +254,8 @@ impl Worked {
     /// with what the markers of parked sessions said as the survey began,
     /// `parks`, where the source names them, counting in `world` what
     /// they held and which told less. A source that names markers and no
-    /// records still holds the quests the markers name.
+    /// records still holds the quests the markers name, and those its
+    /// hosts' rosters do, as one whose records' folder isn't there.
     pub(super) fn read(
         sessions: Option<&Path>,
         (rosters, parks): (Option<&Path>, Option<&Parks>),
@@ -267,7 +268,9 @@ impl Worked {
         world.parked.1.extend(parks.untold.iter().cloned());
         let Some(sessions) = sessions else {
             return if named {
-                Worked::These(parks.quests.clone())
+                let mut live = rosters.map_or_default(workspaces::hosted);
+                live.extend(parks.quests.iter().cloned());
+                Worked::These(live)
             } else {
                 Worked::Unknown
             };

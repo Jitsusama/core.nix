@@ -312,16 +312,22 @@ or launchd, and [`home.nix`][2] the account's.
   boot, to the guard as to the harness, so there the week alone ends
   one. What a marker holds is its quest's scratch, the trees its quest
   lists and the trees cut for its session, and it stays held five
-  minutes past the marker's going: a session woken clears its marker a
-  moment before its record names its new process. The markers are read
+  minutes past the marker's going, and through the reading after the
+  one that held it however long after, since a survey may walk for
+  longer: a session woken clears its marker a moment before its record
+  names its new process. The markers are read
   once for each survey and each look at who holds the trees, beside
   the processes, so the scratch and the trees are judged by one
-  reading. A marker that can't be read or is too large to be, the
-  folder of them where that can't be, one naming a quest there's no
-  README of and one dated over an hour ahead keep no less than a guard
-  that read none kept: each still holds the session it is named for,
-  and with it the quest that session's record names, and a survey's
-  line in the journal counts them and names the first three. `src/parks.rs`
+  reading. A marker that can't be read as a JSON object or is past the
+  64 KiB that are read, the folder of them where that can't be, one
+  naming a quest by no id or one there's no README of and one dated
+  over an hour ahead keep no less than a guard that read none kept:
+  each still holds the session it is named for, and with it the quest
+  that session's record names, the record being the one named for the
+  session or saying it, and a quest named by an id is held with a
+  README or not, since one may be there by the time its scratch is
+  walked; a survey's line in the journal counts such markers and names
+  the first three. `src/parks.rs`
   holds the reading. Known and left: a session
   ended outright leaves no marker, so its quest's scratch goes by the
   windows of a quest nobody works on, whichever machine's sessions

@@ -7,6 +7,8 @@ use crate::config::{Config, Source};
 use crate::workspaces::QUEST_ID;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
+use std::io::Read;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
@@ -29,7 +31,8 @@ const READ: u64 = 64 * 1024;
 /// How long what a marker held is held past the marker's going, in
 /// seconds: a session woken clears its own marker as it starts, and its
 /// record names its new process only a moment later, so between the two
-/// nothing else says it goes on.
+/// nothing else says it goes on. The reading after the one that held it
+/// holds it however long after, since a survey may walk for longer.
 const LINGERS: f64 = 300.0;
 
 /// The sessions parked now and the quests they had loaded, as the
@@ -37,13 +40,16 @@ const LINGERS: f64 = 300.0;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Parks {
     pub sessions: HashSet<String>,
-    /// The quests there's a README of, so that can be held.
+    /// The quests they named by an id, with a README or not: one there
+    /// was none of as the markers were read may have one by the time its
+    /// scratch is walked, and a name with none holds nothing.
     pub quests: HashSet<String>,
     /// The markers that told less than one should: those that couldn't be
-    /// read or were too large to be, the folder of them where that can't
-    /// be, those naming a quest there's no README of, and those dated
-    /// over an hour ahead. Each keeps no less than a guard that read no
-    /// marker kept, and a survey's line counts them and names the first.
+    /// read as a JSON object or were too large to be, the folder of them
+    /// where that can't be, those naming a quest by no id or one there's
+    /// no README of, and those dated over an hour ahead. Each keeps no
+    /// less than a guard that read no marker kept, and a survey's line
+    /// counts them and names the first.
     pub untold: Vec<PathBuf>,
 }
 
@@ -99,18 +105,22 @@ pub fn read(parked: &Path, quests: &Path, (booted, now): (f64, f64), awake: &Awa
             }
             None => told = false,
         }
-        // A marker that can't be read names no quest, so keeps of its
-        // quest's what a guard that read none kept, and is counted.
-        let said = (metadata.len() <= READ)
-            .then(|| fs::read(&path).ok())
-            .flatten()
-            .and_then(|text| serde_json::from_slice::<serde_json::Value>(&text).ok());
-        match said.as_ref().map(|said| &said["quest"]) {
+        // A marker that can't be read as an object names no quest, so
+        // keeps of its quest's what a guard that read none kept, and is
+        // counted.
+        let said = says(&path);
+        let quest = said
+            .as_ref()
+            .and_then(serde_json::Value::as_object)
+            .map(|said| said.get("quest"));
+        match quest {
             // A session parks with no quest loaded too.
-            Some(serde_json::Value::Null) => {}
-            Some(serde_json::Value::String(quest))
-                if QUEST_ID.is_match(quest) && quests.join(quest).join("README.md").is_file() =>
-            {
+            Some(None | Some(serde_json::Value::Null)) => {}
+            // Held with a README or not, as before the README was asked
+            // for: it's asked for here as the survey begins and read
+            // again when the quest's scratch is walked, minutes on.
+            Some(Some(serde_json::Value::String(quest))) if QUEST_ID.is_match(quest) => {
+                told &= quests.join(quest).join("README.md").is_file();
                 found.quests.insert(quest.clone());
             }
             _ => told = false,
@@ -121,6 +131,29 @@ pub fn read(parked: &Path, quests: &Path, (booted, now): (f64, f64), awake: &Awa
     }
     found.untold.sort();
     found
+}
+
+/// What the marker at `path` says, where it's a file of no more than
+/// `READ` bytes holding JSON: opened once, never through a link and
+/// never waited on, and read no further than that, so one swapped for a
+/// link or a pipe, or grown, since it was listed is read as neither.
+fn says(path: &Path) -> Option<serde_json::Value> {
+    // One that can't be opened or read says nothing, which its caller
+    // counts: it holds by its name alone.
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .ok()?;
+    if !file.metadata().ok()?.is_file() {
+        return None;
+    }
+    let mut text = Vec::new();
+    file.take(READ + 1).read_to_end(&mut text).ok()?;
+    if u64::try_from(text.len()).is_ok_and(|read| read > READ) {
+        return None;
+    }
+    serde_json::from_slice(&text).ok()
 }
 
 /// What each workspaces source of `config` that names markers reads of
@@ -143,30 +176,43 @@ pub fn read_each(config: &Config, clock: (f64, f64), awake: &Awake) -> BTreeMap<
         .collect()
 }
 
+/// When a reading last held a name, in monotonic seconds, and which
+/// reading that was, counted from the guard's first.
+type Seen = (f64, u64);
+
 /// What markers held lately, by its source and its name, against when a
-/// reading last held it, in monotonic seconds.
+/// reading last held it.
 #[derive(Debug, Default)]
 pub struct Lingering {
-    sessions: HashMap<(String, String), f64>,
-    quests: HashMap<(String, String), f64>,
+    readings: u64,
+    sessions: HashMap<(String, String), Seen>,
+    quests: HashMap<(String, String), Seen>,
 }
 
 impl Lingering {
     /// Notes what `read` holds at `now`, in monotonic seconds, and adds
     /// to it what a reading held within the last five minutes: a daemon
     /// reads the markers each minute, so what one held stays held until
-    /// its session's record can say it runs. Kept in memory alone: a
-    /// guard that starts reads what the markers say then.
+    /// its session's record can say it runs. What the reading before
+    /// this one held is added however long ago that was: a survey may
+    /// walk past the five minutes, and the look after it is the first
+    /// that could miss a session woken under it. Kept in memory alone:
+    /// a guard that starts reads what the markers say then.
     pub fn hold(&mut self, read: &mut BTreeMap<String, Parks>, now: f64) {
+        self.readings += 1;
+        let reading = self.readings;
         for (source, parks) in read.iter() {
             for session in &parks.sessions {
-                self.sessions.insert((source.clone(), session.clone()), now);
+                let name = (source.clone(), session.clone());
+                self.sessions.insert(name, (now, reading));
             }
             for quest in &parks.quests {
-                self.quests.insert((source.clone(), quest.clone()), now);
+                let name = (source.clone(), quest.clone());
+                self.quests.insert(name, (now, reading));
             }
         }
-        let lately = |seen: &f64| (0.0..=LINGERS).contains(&(now - seen));
+        let lately =
+            |(seen, held): &Seen| held + 1 >= reading || (0.0..=LINGERS).contains(&(now - seen));
         self.sessions.retain(|_, seen| lately(seen));
         self.quests.retain(|_, seen| lately(seen));
         for (source, session) in self.sessions.keys() {
