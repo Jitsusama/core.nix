@@ -24,20 +24,24 @@
 //! beside a 10 GB read in the slice. What the slice gives back comes off
 //! its file cache, read again from the drive when wanted, and off its
 //! programs, which go to swap: two asks ten seconds apart put 363 MiB in
-//! the swap file. So the first ask is [`MARGIN`] times the pages the
-//! populated zones lack of their high watermarks, [`LEAST`] at the
-//! least, and [`WHOLE`] at the most. Whether so little brings kswapd
-//! back where a gibibyte did isn't known, so a give-up that outlasts it
-//! by [`SOON`] asks for [`WHOLE`], as before, and each line says
-//! what was asked and how long the give-up then stood.
+//! the swap file. So the first ask is [`MARGIN`] times what the zones
+//! lack of their high watermarks, [`LEAST`] at the least, and [`WHOLE`]
+//! at the most. Whether so little brings kswapd back where a gibibyte
+//! did isn't known, so a give-up still standing at the next look is
+//! asked for the rest of [`WHOLE`], which is the gibibyte as before, a
+//! look late. Where the zones' room can't be read, the first ask is
+//! [`WHOLE`]. Each line says what was asked, and the line that ends a
+//! give-up says how many asks it took and how much in all, so the
+//! journal counts how often the sized ask was enough.
 //!
-//! After that it asks at most once every [`SPACED`], so a give-up that
-//! lasts doesn't empty the jobs slice, and each ask the give-up outlasts
-//! doubles the wait before the next, up to [`LONGEST`]: on 8 November
-//! free memory sat at 70 MB for hours, and an ask every 5 s, 599 in six
-//! hours, kept the sorter reclaiming at a whole core and pushed agents'
-//! work into swap without clearing anything.
+//! After its gibibyte a give-up is asked at most once every [`SPACED`],
+//! so one that lasts doesn't empty the jobs slice, and each ask the
+//! give-up outlasts doubles the wait before the next, up to [`LONGEST`]:
+//! on 8 November free memory sat at 70 MB for hours, and an ask every
+//! 5 s, 599 in six hours, kept the sorter reclaiming at a whole core and
+//! pushed agents' work into swap without clearing anything.
 
+use std::ffi::{c_int, c_long};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::thread;
@@ -55,11 +59,8 @@ pub const LEAST: u64 = 64 << 20;
 /// since programs go on taking pages while the slice gives them back.
 pub const MARGIN: u64 = 2;
 
-/// How long a give-up may outlast its first, sized ask before the jobs
-/// slice is asked for [`WHOLE`].
-pub const SOON: Duration = Duration::from_secs(2);
-
-/// The time between a give-up's first two asks for [`WHOLE`].
+/// The time between a give-up's first two asks once it has been asked
+/// for [`WHOLE`] in all.
 pub const SPACED: Duration = Duration::from_secs(5);
 
 /// The most time between two asks while a give-up lasts.
@@ -68,9 +69,21 @@ pub const LONGEST: Duration = Duration::from_mins(5);
 /// How often the give-up is looked for.
 pub const EVERY: Duration = Duration::from_secs(1);
 
-/// The bytes in a page of /proc/zoneinfo's counts, on the machines this
-/// runs on.
-const PAGE: u64 = 4096;
+unsafe extern "C" {
+    fn sysconf(name: c_int) -> c_long;
+}
+
+/// `sysconf`'s name for the bytes in a page, on Linux.
+const SC_PAGESIZE: c_int = 30;
+
+/// The bytes in a page of memory on the running kernel, which is what
+/// /proc/zoneinfo counts in: 4 KiB on most machines and 16 KiB on some,
+/// and none where the kernel won't say.
+pub fn page() -> Option<u64> {
+    // SAFETY: sysconf only reads a constant of the running system.
+    let bytes = unsafe { sysconf(SC_PAGESIZE) };
+    u64::try_from(bytes).ok().filter(|bytes| *bytes > 0)
+}
 
 /// Whether any node in `zoneinfo`, the text of /proc/zoneinfo, has given
 /// up reclaiming.
@@ -91,50 +104,58 @@ struct Zone {
 }
 
 impl Zone {
-    /// The pages this zone lacks of its high watermark: none where it
+    /// The pages this zone lacks of its high watermark: nought where it
     /// manages no page, as an empty Movable zone does with a high
     /// watermark of 32 all the same, and none where either figure is
     /// missing.
-    fn short(&self) -> u64 {
+    fn short(&self) -> Option<u64> {
         if self.managed == Some(0) {
-            return 0;
+            return Some(0);
         }
-        match (self.free, self.high) {
-            (Some(free), Some(high)) => high.saturating_sub(free),
-            _ => 0,
-        }
+        Some(self.high?.saturating_sub(self.free?))
     }
 }
 
 /// The pages the zones in `zoneinfo` lack of their high watermarks, all
-/// told.
-pub fn short(zoneinfo: &str) -> u64 {
-    let figure = |rest: &str| rest.split_whitespace().next()?.parse::<u64>().ok();
+/// told: none where it names no zone, or one whose free pages or high
+/// watermark can't be read, so that a text this can't read is never
+/// taken for a node with room to spare.
+pub fn short(zoneinfo: &str) -> Option<u64> {
+    // A zone's own figures are a name, spaces and a number. The lines of
+    // its per-processor lists, `high:` among them, end their names with
+    // a colon, and are passed over.
+    let figure = |line: &str, name: &str| -> Option<u64> {
+        let rest = line.strip_prefix(name)?;
+        if !rest.starts_with(char::is_whitespace) {
+            return None;
+        }
+        rest.trim().parse().ok()
+    };
     let mut pages = 0u64;
-    let mut zone = Zone::default();
+    let mut zone: Option<Zone> = None;
     for line in zoneinfo.lines() {
         let line = line.trim();
         if line.starts_with("Node ") {
-            pages = pages.saturating_add(zone.short());
-            zone = Zone::default();
-        } else if let Some(rest) = line.strip_prefix("pages free") {
-            zone.free = figure(rest);
-        } else if let Some(rest) = line.strip_prefix("high ") {
-            zone.high = figure(rest);
-        } else if let Some(rest) = line.strip_prefix("managed ") {
-            zone.managed = figure(rest);
+            if let Some(zone) = zone.replace(Zone::default()) {
+                pages = pages.saturating_add(zone.short()?);
+            }
+        } else if let Some(zone) = &mut zone {
+            if let Some(free) = figure(line, "pages free") {
+                zone.free = Some(free);
+            } else if let Some(high) = figure(line, "high") {
+                zone.high = Some(high);
+            } else if let Some(managed) = figure(line, "managed") {
+                zone.managed = Some(managed);
+            }
         }
     }
-    pages.saturating_add(zone.short())
+    Some(pages.saturating_add(zone?.short()?))
 }
 
-/// The bytes a give-up's first ask is for, given the pages the node is
+/// The bytes a give-up's first ask is for, given the bytes the node is
 /// `short` of its high watermarks.
 pub fn sized(short: u64) -> u64 {
-    short
-        .saturating_mul(PAGE)
-        .saturating_mul(MARGIN)
-        .clamp(LEAST, WHOLE)
+    short.saturating_mul(MARGIN).clamp(LEAST, WHOLE)
 }
 
 /// `bytes` in whole mebibytes, rounded down, for a line.
@@ -146,120 +167,161 @@ fn mib(bytes: u64) -> u64 {
 struct GaveUp {
     /// When it was first seen.
     began: Instant,
+    /// The bytes the node was short of its high watermarks then, or
+    /// none where that couldn't be read.
+    short: Option<u64>,
     /// When the jobs slice was last asked.
     asked: Instant,
     /// What it was last asked for, in bytes.
     asked_for: u64,
-    /// The wait before the next ask for [`WHOLE`].
+    /// How many times it has been asked.
+    asks: u32,
+    /// What it has been asked for in all, in bytes.
+    in_all: u64,
+    /// The wait before the next ask, once it has been asked for
+    /// [`WHOLE`] in all.
     spacing: Duration,
+}
+
+impl GaveUp {
+    /// How far short the node was when it began, for a line.
+    fn was_short(&self) -> String {
+        self.short.map_or_else(
+            || "how far short of its high marks can't be read".to_owned(),
+            |bytes| format!("{} MiB short of its high marks", mib(bytes)),
+        )
+    }
+
+    /// The line that says it ended at `now`.
+    fn ended(&self, now: Instant) -> String {
+        let asks = match self.asks {
+            1 => "once".to_owned(),
+            asks => format!("{asks} times"),
+        };
+        format!(
+            "kswapd came back {} s after giving up, {}: the jobs slice was asked {asks}, \
+             for {} MiB in all, last {} s before.",
+            now.duration_since(self.began).as_secs(),
+            self.was_short(),
+            mib(self.in_all),
+            now.duration_since(self.asked).as_secs()
+        )
+    }
 }
 
 /// Asks of the jobs slice while a node has given up.
 pub struct Reviver {
     reclaim: PathBuf,
+    /// The bytes in a page of /proc/zoneinfo's counts, where known.
+    page: Option<u64>,
     gave_up: Option<GaveUp>,
+    /// Each line to say in the journal, oldest first, until [`watch`]
+    /// says it.
+    said: Vec<String>,
 }
 
 impl Reviver {
-    /// A reviver asking of the cgroup at `jobs`.
-    pub fn new(jobs: &Path) -> Reviver {
+    /// A reviver asking of the cgroup at `jobs`, on a kernel whose pages
+    /// are `page` bytes.
+    pub fn new(jobs: &Path, page: Option<u64>) -> Reviver {
         Reviver {
             reclaim: jobs.join("memory.reclaim"),
+            page,
             gave_up: None,
+            said: Vec::new(),
         }
     }
 
     /// Looks at `zoneinfo` at `now` and asks the jobs slice for memory
     /// back if a node has given up and the last ask is long enough ago.
-    /// A give-up's first ask is [`sized`] to what the node is short of;
-    /// one it outlasts by [`SOON`] is followed by [`WHOLE`], then
-    /// [`WHOLE`] again [`SPACED`] later, then after twice the wait
-    /// before, up to [`LONGEST`]. A first ask that is [`WHOLE`] already
-    /// is followed [`SPACED`] later. Says whether it asked.
+    /// A give-up's first ask is [`sized`] to what the node is short of,
+    /// or [`WHOLE`] where that can't be read; one still standing at the
+    /// next look is asked for what is left of [`WHOLE`]; then [`WHOLE`]
+    /// again [`SPACED`] later, then after twice the wait before, up to
+    /// [`LONGEST`]. Says whether it asked.
     pub fn step(&mut self, zoneinfo: &str, now: Instant) -> bool {
         if !hopeless(zoneinfo) {
             if let Some(gave_up) = self.gave_up.take() {
-                eprintln!(
-                    "kswapd came back within {} s of giving up, {} s after the jobs slice was \
-                     last asked, for {} MiB.",
-                    now.duration_since(gave_up.began).as_secs(),
-                    now.duration_since(gave_up.asked).as_secs(),
-                    mib(gave_up.asked_for)
-                );
+                self.said.push(gave_up.ended(now));
             }
             return false;
         }
         let Some(gave_up) = &mut self.gave_up else {
-            let short = short(zoneinfo);
-            let ask = sized(short);
-            self.gave_up = Some(GaveUp {
+            let short = self
+                .page
+                .and_then(|page| Some(short(zoneinfo)?.saturating_mul(page)));
+            let ask = short.map_or(WHOLE, sized);
+            let gave_up = GaveUp {
                 began: now,
+                short,
                 asked: now,
                 asked_for: ask,
+                asks: 1,
+                in_all: ask,
                 spacing: SPACED,
-            });
-            self.ask(
-                ask,
-                &format!(
-                    "kswapd gave up reclaiming {} MiB short of its high marks",
-                    mib(short.saturating_mul(PAGE))
-                ),
-            );
+            };
+            let why = format!("kswapd gave up reclaiming, {}", gave_up.was_short());
+            self.gave_up = Some(gave_up);
+            self.ask(ask, &why);
             return true;
         };
         let waited = now.duration_since(gave_up.asked);
-        let was = gave_up.asked_for;
-        if was < WHOLE {
-            if waited < SOON {
-                return false;
-            }
+        let ask = if gave_up.in_all < WHOLE {
+            // The sized ask didn't bring kswapd back by this look, so the
+            // give-up gets the rest of the gibibyte it had before.
+            WHOLE - gave_up.in_all
         } else {
             if waited < gave_up.spacing {
                 return false;
             }
-            // The give-up outlasted the last whole ask, so this one waits
+            // The give-up outlasted a whole gibibyte, so this ask waits
             // longer for the next.
             gave_up.spacing = (gave_up.spacing * 2).min(LONGEST);
-        }
-        gave_up.asked = now;
-        gave_up.asked_for = WHOLE;
-        self.ask(
-            WHOLE,
-            &format!(
-                "kswapd gave up reclaiming and stayed so {} s after the jobs slice was asked \
-                 for {} MiB",
-                waited.as_secs(),
-                mib(was)
-            ),
+            WHOLE
+        };
+        let why = format!(
+            "kswapd gave up reclaiming and stayed so {} s after the jobs slice was asked for \
+             {} MiB",
+            waited.as_secs(),
+            mib(gave_up.asked_for)
         );
+        gave_up.asked = now;
+        gave_up.asked_for = ask;
+        gave_up.asks = gave_up.asks.saturating_add(1);
+        gave_up.in_all = gave_up.in_all.saturating_add(ask);
+        self.ask(ask, &why);
         true
     }
 
-    /// Asks the jobs slice for `bytes` back and says so after `why`.
-    fn ask(&self, bytes: u64, why: &str) {
+    /// Asks the jobs slice for `bytes` back and has it said after `why`.
+    fn ask(&mut self, bytes: u64, why: &str) {
         // A reclaim that falls short of the ask says so, having still
         // given back what it could, which is what clears the give-up.
-        match fs::write(&self.reclaim, bytes.to_string()) {
-            Ok(()) => eprintln!(
+        let line = match fs::write(&self.reclaim, bytes.to_string()) {
+            Ok(()) => format!(
                 "{why}, so the jobs slice gave back {} MiB to bring it back.",
                 mib(bytes)
             ),
-            Err(error) => eprintln!(
+            Err(error) => format!(
                 "{why}, and the jobs slice gave back less than {} MiB: {error}",
                 mib(bytes)
             ),
-        }
+        };
+        self.said.push(line);
     }
 }
 
 /// Revives kswapd for as long as the program runs, on a thread of its own,
 /// since an ask can take a second.
 pub fn watch(jobs: &Path) {
-    let mut reviver = Reviver::new(jobs);
+    let mut reviver = Reviver::new(jobs, page());
     thread::spawn(move || {
         loop {
             if let Ok(zoneinfo) = fs::read_to_string("/proc/zoneinfo") {
                 reviver.step(&zoneinfo, Instant::now());
+                for line in reviver.said.drain(..) {
+                    eprintln!("{line}");
+                }
             }
             thread::sleep(EVERY);
         }
@@ -278,6 +340,20 @@ mod tests {
         folder
     }
 
+    /// A reviver asking of `folder` on a kernel of 4 KiB pages.
+    fn reviver(folder: &Path) -> Reviver {
+        Reviver::new(folder, Some(4096))
+    }
+
+    /// What the jobs slice standing in `folder` was last asked for, in
+    /// bytes.
+    fn asked(folder: &Path) -> u64 {
+        fs::read_to_string(folder.join("memory.reclaim"))
+            .unwrap()
+            .parse()
+            .unwrap()
+    }
+
     /// /proc/zoneinfo's shape for two nodes, cut to what it says of each
     /// one's give-up: `node_0`'s flag, then `node_1`'s. Its second node
     /// is 156,534 pages short of its high watermark, 611 MiB, so a
@@ -291,6 +367,50 @@ mod tests {
              pages free     19119\n        min      16467\n        high     175653\n  \
              node_unreclaimable:  {node_1}\n"
         )
+    }
+
+    /// One populated zone as /proc/zoneinfo prints it, with the lines
+    /// around its room that aren't its room: its counters, and each
+    /// processor's own `high:` after the zone's.
+    fn zone(name: &str, free: u64, high: u64, managed: u64, flag: u8) -> String {
+        format!(
+            "Node 0, zone {name:>8}\n  per-node stats\n      nr_inactive_anon 3890471\n  \
+             pages free     {free}\n        boost    0\n        min      {min}\n        \
+             low      {low}\n        high     {high}\n        promo    {promo}\n        \
+             spanned  16217088\n        present  16217088\n        managed  {managed}\n        \
+             cma      0\n        protection: (0, 0, 0, 0, 0)\n      nr_free_pages {free}\n      \
+             nr_zone_inactive_anon 3890471\n  pagesets\n    cpu: 0\n              \
+             count: 512\n              high:  29760\n              batch: 63\n              \
+             high_min: 3720\n              high_max: 29760\n    cpu: 1\n              \
+             count: 21\n              high:  29760\n              batch: 63\n  \
+             node_unreclaimable:  {flag}\n  start_pfn:           1048576\n",
+            min = high / 6,
+            low = high / 2,
+            promo = high + high / 3,
+        )
+    }
+
+    /// /proc/zoneinfo as a laptop of 62 GiB printed it on 10 December:
+    /// one node of three populated zones and an empty Movable one, its
+    /// DMA32 zone with `dma32` pages free against a high watermark of
+    /// 2,476, its Normal zone with `normal` against 96,055, and every
+    /// populated zone saying `flag`.
+    fn zones(dma32: u64, normal: u64, flag: u8) -> String {
+        format!(
+            "{}{}{}Node 0, zone  Movable\n  pages free     0\n        boost    0\n        \
+             min      32\n        low      32\n        high     32\n        promo    32\n        \
+             spanned  0\n        present  0\n        managed  0\n        cma      0\n        \
+             protection: (0, 0, 0, 0, 0)\n",
+            zone("DMA", 2_777, 21, 3_840, flag),
+            zone("DMA32", dma32, 2_476, 410_739, flag),
+            zone("Normal", normal, 96_055, 15_917_972, flag),
+        )
+    }
+
+    /// The same with DMA32 as it stood, 63,491 pages free, and its
+    /// Normal zone with `free`.
+    fn laptop(free: u64, flag: u8) -> String {
+        zones(63_491, free, flag)
     }
 
     #[test]
@@ -320,9 +440,126 @@ mod tests {
     }
 
     #[test]
+    fn a_page_is_what_the_kernel_says_it_is() {
+        let page = page().expect("the kernel says its page size");
+        assert!(
+            page >= 4096 && page.is_power_of_two(),
+            "a page of {page} bytes is neither 4 KiB nor a power of two over it"
+        );
+    }
+
+    #[test]
+    fn a_node_is_short_by_what_its_zones_lack_of_their_high_marks() {
+        assert_eq!(
+            short(&laptop(23_044, 1)),
+            Some(96_055 - 23_044),
+            "Normal at 23,044 free of a 96,055 high is 73,011 pages short; DMA and DMA32 \
+             are over theirs"
+        );
+        assert_eq!(
+            short(&laptop(494_674, 1)),
+            Some(0),
+            "Normal at 494,674 free is over its high, so the node is short of nothing"
+        );
+        assert_eq!(
+            short(&zoneinfo(1, 1)),
+            Some(175_653 - 19_119),
+            "zones that name nothing managed still count"
+        );
+    }
+
+    #[test]
+    fn every_zone_short_of_its_mark_counts() {
+        assert_eq!(
+            short(&zones(1_000, 23_044, 1)),
+            Some((2_476 - 1_000) + (96_055 - 23_044)),
+            "DMA32 1,476 pages short and Normal 73,011 short are 74,487 short together"
+        );
+        let two_nodes = format!(
+            "{}{}",
+            zone("Normal", 90_000, 96_055, 15_917_972, 1),
+            zone("Normal", 95_000, 96_055, 15_917_972, 0).replace("Node 0", "Node 1"),
+        );
+        assert_eq!(
+            short(&two_nodes),
+            Some((96_055 - 90_000) + (96_055 - 95_000)),
+            "a node 6,055 pages short and another 1,055 short are 7,110 short together"
+        );
+    }
+
+    #[test]
+    fn a_zone_that_manages_nothing_is_short_of_nothing() {
+        // An empty Movable zone has no free page and a high watermark of
+        // 32 all the same, on every machine: 32 pages short forever.
+        assert_eq!(
+            short(&laptop(96_055, 1)),
+            Some(0),
+            "Movable, 0 free of a 32 high with 0 managed, is left out"
+        );
+    }
+
+    #[test]
+    fn a_processors_own_high_is_not_the_zones() {
+        // Each processor's list prints `high:  29760` after the zone's
+        // own `high     96055`. Read as the zone's, Normal at 23,044
+        // free would be 6,716 pages short, not 73,011.
+        let text = laptop(23_044, 1);
+        assert!(
+            text.contains("high:  29760") && text.contains("high_max: 29760"),
+            "the fixture holds the per-processor lines this must pass over"
+        );
+        assert_eq!(short(&text), Some(73_011));
+    }
+
+    #[test]
+    fn a_text_that_cannot_be_read_is_short_of_none_not_nought() {
+        assert_eq!(short(""), None, "no zone at all");
+        assert_eq!(
+            short("node_unreclaimable:  1\n"),
+            None,
+            "a flag under no zone"
+        );
+        assert_eq!(
+            short(&laptop(23_044, 1).replace("high     96055", "above    96055")),
+            None,
+            "a zone whose high watermark goes by another name"
+        );
+        assert_eq!(
+            short(&laptop(23_044, 1).replace("pages free     23044", "pages free     many")),
+            None,
+            "a zone whose free pages aren't a number"
+        );
+    }
+
+    #[test]
+    fn a_first_ask_is_twice_what_the_node_is_short_of() {
+        assert_eq!(
+            sized(73_011 * 4096),
+            73_011 * 4096 * 2,
+            "285 MiB short asks for 570 MiB"
+        );
+        assert_eq!(sized(0), LEAST, "short of nothing still asks the least");
+        assert_eq!(
+            sized(100 * 4096),
+            LEAST,
+            "100 pages short is under the least, so the least is asked"
+        );
+        assert_eq!(
+            sized(156_534 * 4096),
+            WHOLE,
+            "611 MiB short would be 1,222 MiB, so the whole is asked"
+        );
+        assert_eq!(
+            sized(1 << 63),
+            WHOLE,
+            "a figure whose double is past counting asks the whole, not what it wraps to"
+        );
+    }
+
+    #[test]
     fn a_give_up_asks_the_jobs_slice_for_memory_back() {
         let folder = folder("asks");
-        let mut reviver = Reviver::new(folder.as_path());
+        let mut reviver = reviver(folder.as_path());
         assert!(
             reviver.step(&zoneinfo(1, 1), Instant::now()),
             "a give-up is asked of at once"
@@ -332,99 +569,21 @@ mod tests {
             WHOLE,
             "a node 611 MiB short asks for the whole gibibyte"
         );
-    }
-
-    /// What the jobs slice standing in `folder` was last asked for, in
-    /// bytes.
-    fn asked(folder: &Path) -> u64 {
-        fs::read_to_string(folder.join("memory.reclaim"))
-            .unwrap()
-            .parse()
-            .unwrap()
-    }
-
-    /// /proc/zoneinfo as optimus printed it on 10 December, cut to the
-    /// lines this reads: one node of three populated zones and an empty
-    /// Movable one, its Normal zone with `free` pages against a high
-    /// watermark of 96,055, and every zone saying `flag`.
-    fn optimus(free: u64, flag: u8) -> String {
-        format!(
-            "Node 0, zone      DMA\n  pages free     2777\n        min      3\n        \
-             low      12\n        high     21\n        present  3998\n        \
-             managed  3840\n  node_unreclaimable:  {flag}\n\
-             Node 0, zone    DMA32\n  pages free     63491\n        min      424\n        \
-             low      1450\n        high     2476\n        present  427151\n        \
-             managed  410739\n  node_unreclaimable:  {flag}\n\
-             Node 0, zone   Normal\n  pages free     {free}\n        min      16467\n        \
-             low      56261\n        high     96055\n        present  16217088\n        \
-             managed  15917972\n  node_unreclaimable:  {flag}\n\
-             Node 0, zone  Movable\n  pages free     0\n        min      32\n        \
-             low      32\n        high     32\n        present  0\n        managed  0\n"
-        )
-    }
-
-    #[test]
-    fn a_node_is_short_by_what_its_zones_lack_of_their_high_marks() {
         assert_eq!(
-            short(&optimus(23_044, 1)),
-            96_055 - 23_044,
-            "Normal at 23,044 free of a 96,055 high is 73,011 pages short; DMA and DMA32 \
-             are over theirs"
-        );
-        assert_eq!(
-            short(&optimus(494_674, 1)),
-            0,
-            "Normal at 494,674 free is over its high, so the node is short of nothing"
-        );
-        assert_eq!(
-            short(&zoneinfo(1, 1)),
-            175_653 - 19_119,
-            "zones that name nothing managed still count"
-        );
-    }
-
-    #[test]
-    fn a_zone_that_manages_nothing_is_short_of_nothing() {
-        // An empty Movable zone has no free page and a high watermark of
-        // 32 all the same, on every machine: 32 pages short forever.
-        assert_eq!(
-            short(&optimus(96_055, 1)),
-            0,
-            "Movable, 0 free of a 32 high with 0 managed, is left out"
-        );
-    }
-
-    #[test]
-    fn a_first_ask_is_twice_what_the_node_is_short_of() {
-        assert_eq!(
-            sized(73_011),
-            73_011 * 4096 * 2,
-            "73,011 pages short asks for 146,022 pages, 570 MiB"
-        );
-        assert_eq!(sized(0), LEAST, "short of nothing still asks the least");
-        assert_eq!(
-            sized(100),
-            LEAST,
-            "100 pages short is under the least, so the least is asked"
-        );
-        assert_eq!(
-            sized(156_534),
-            WHOLE,
-            "156,534 pages short would be 1,222 MiB, so the whole is asked"
-        );
-        assert_eq!(
-            sized(u64::MAX),
-            WHOLE,
-            "a figure past counting asks the whole"
+            reviver.said,
+            [
+                "kswapd gave up reclaiming, 611 MiB short of its high marks, so the jobs slice \
+              gave back 1024 MiB to bring it back."
+            ]
         );
     }
 
     #[test]
     fn a_give_up_with_room_to_spare_asks_for_the_least() {
         let folder = folder("least");
-        let mut reviver = Reviver::new(folder.as_path());
+        let mut reviver = reviver(folder.as_path());
         assert!(
-            reviver.step(&optimus(494_674, 1), Instant::now()),
+            reviver.step(&laptop(494_674, 1), Instant::now()),
             "a give-up is asked of at once, room or no room"
         );
         assert_eq!(
@@ -432,84 +591,171 @@ mod tests {
             LEAST,
             "free over every high mark asks for 64 MiB, not a gibibyte"
         );
+        assert_eq!(
+            reviver.said,
+            [
+                "kswapd gave up reclaiming, 0 MiB short of its high marks, so the jobs slice \
+              gave back 64 MiB to bring it back."
+            ]
+        );
     }
 
     #[test]
     fn a_give_up_short_of_room_asks_for_its_shortfall() {
         let folder = folder("sized");
-        let mut reviver = Reviver::new(folder.as_path());
-        assert!(reviver.step(&optimus(23_044, 1), Instant::now()));
+        let mut reviver = reviver(folder.as_path());
+        assert!(reviver.step(&laptop(23_044, 1), Instant::now()));
         assert_eq!(
             asked(folder.as_path()),
             73_011 * 4096 * 2,
             "73,011 pages short asks for twice that"
         );
+        assert_eq!(
+            reviver.said,
+            [
+                "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice \
+              gave back 570 MiB to bring it back."
+            ]
+        );
     }
 
     #[test]
-    fn a_give_up_that_outlasts_its_sized_ask_asks_for_the_whole() {
-        let folder = folder("then-whole");
-        let mut reviver = Reviver::new(folder.as_path());
-        let began = Instant::now();
-        let at = |seconds| began + Duration::from_secs(seconds);
-        assert!(
-            reviver.step(&optimus(494_674, 1), at(0)),
-            "asked at 0 s, the least"
+    fn a_shortfall_is_counted_in_the_kernels_own_pages() {
+        // 6,000 pages short is 23 MiB where a page is 4 KiB and 93 MiB
+        // where it is 16 KiB, as on a laptop whose graphics need them.
+        let small = folder("small-pages");
+        let mut reviver = Reviver::new(small.as_path(), Some(4096));
+        assert!(reviver.step(&laptop(90_055, 1), Instant::now()));
+        assert_eq!(
+            asked(small.as_path()),
+            LEAST,
+            "twice 23 MiB is under the least"
         );
-        assert!(
-            !reviver.step(&optimus(494_674, 1), at(1)),
-            "not at 1 s, short of SOON"
+        let large = folder("large-pages");
+        let mut reviver = Reviver::new(large.as_path(), Some(16_384));
+        assert!(reviver.step(&laptop(90_055, 1), Instant::now()));
+        assert_eq!(
+            asked(large.as_path()),
+            6_000 * 16_384 * 2,
+            "twice 93 MiB is asked whole"
         );
         assert_eq!(
-            asked(folder.as_path()),
-            LEAST,
-            "nothing more was asked at 1 s"
+            reviver.said,
+            [
+                "kswapd gave up reclaiming, 93 MiB short of its high marks, so the jobs slice \
+              gave back 187 MiB to bring it back."
+            ]
         );
-        assert!(
-            reviver.step(&optimus(494_674, 1), at(2)),
-            "asked at 2 s, SOON after the sized ask the give-up outlasted"
-        );
+    }
+
+    #[test]
+    fn a_give_up_whose_room_cannot_be_read_asks_for_the_whole() {
+        let unread = laptop(494_674, 1).replace("high     96055", "above    96055");
+        let folder = folder("unread");
+        let mut reviver = reviver(folder.as_path());
+        assert!(reviver.step(&unread, Instant::now()));
         assert_eq!(
             asked(folder.as_path()),
             WHOLE,
-            "the second ask is the whole, whatever room the node reads"
+            "a zone with no high watermark to read asks as it did before sizing"
+        );
+        assert_eq!(
+            reviver.said,
+            [
+                "kswapd gave up reclaiming, how far short of its high marks can't be read, so the \
+              jobs slice gave back 1024 MiB to bring it back."
+            ]
+        );
+        let pageless = self::folder("pageless");
+        let mut reviver = Reviver::new(pageless.as_path(), None);
+        assert!(reviver.step(&laptop(494_674, 1), Instant::now()));
+        assert_eq!(
+            asked(pageless.as_path()),
+            WHOLE,
+            "a kernel that won't say its page size asks as it did before sizing"
+        );
+    }
+
+    #[test]
+    fn a_give_up_that_outlasts_its_sized_ask_gets_the_rest_of_the_whole() {
+        const {
+            assert!(
+                SPACED.as_secs() == 5,
+                "these steps are timed for a 5 s SPACED"
+            );
+        };
+        let folder = folder("then-the-rest");
+        let mut reviver = reviver(folder.as_path());
+        let began = Instant::now();
+        let at = |seconds| began + Duration::from_secs(seconds);
+        assert!(
+            reviver.step(&laptop(23_044, 1), at(0)),
+            "asked at 0 s, 570 MiB for 285 short"
         );
         assert!(
-            !reviver.step(&optimus(494_674, 1), at(6)),
-            "not at 6 s, 4 s into the whole's SPACED wait"
+            reviver.step(&laptop(23_044, 1), at(1)),
+            "asked at 1 s, the next look, the give-up still standing"
+        );
+        assert_eq!(
+            asked(folder.as_path()),
+            WHOLE - 73_011 * 4096 * 2,
+            "the second ask is what the first left of a gibibyte, 453 MiB, not a gibibyte more"
         );
         assert!(
-            reviver.step(&optimus(494_674, 1), at(7)),
-            "asked at 7 s, SPACED after the first whole"
+            !reviver.step(&laptop(23_044, 1), at(5)),
+            "not at 5 s, 4 s into the SPACED wait that follows a whole gibibyte"
         );
         assert!(
-            !reviver.step(&optimus(494_674, 1), at(16)),
-            "not at 16 s, 9 s into a doubled 10 s wait"
+            reviver.step(&laptop(23_044, 1), at(6)),
+            "asked at 6 s, SPACED after the gibibyte was made up"
+        );
+        assert_eq!(asked(folder.as_path()), WHOLE, "and for a whole gibibyte");
+        assert!(
+            !reviver.step(&laptop(23_044, 1), at(15)),
+            "not at 15 s, 9 s into a doubled 10 s wait"
         );
         assert!(
-            reviver.step(&optimus(494_674, 1), at(17)),
-            "asked at 17 s, once the doubled wait was out"
+            reviver.step(&laptop(23_044, 1), at(16)),
+            "asked at 16 s, once the doubled wait was out"
         );
-        assert_eq!(asked(folder.as_path()), WHOLE, "every later ask is whole");
+        assert!(
+            !reviver.step(&laptop(461_199, 0), at(18)),
+            "the give-up cleared at 18 s: no ask"
+        );
+        assert_eq!(
+            reviver.said,
+            [
+                "kswapd gave up reclaiming, 285 MiB short of its high marks, so the jobs slice \
+                 gave back 570 MiB to bring it back.",
+                "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for \
+                 570 MiB, so the jobs slice gave back 453 MiB to bring it back.",
+                "kswapd gave up reclaiming and stayed so 5 s after the jobs slice was asked for \
+                 453 MiB, so the jobs slice gave back 1024 MiB to bring it back.",
+                "kswapd gave up reclaiming and stayed so 10 s after the jobs slice was asked for \
+                 1024 MiB, so the jobs slice gave back 1024 MiB to bring it back.",
+                "kswapd came back 18 s after giving up, 285 MiB short of its high marks: the jobs \
+                 slice was asked 4 times, for 3072 MiB in all, last 2 s before.",
+            ]
+        );
     }
 
     #[test]
     fn a_give_up_the_sized_ask_clears_is_asked_of_no_more() {
         let folder = folder("cleared");
-        let mut reviver = Reviver::new(folder.as_path());
+        let mut reviver = reviver(folder.as_path());
         let began = Instant::now();
         let at = |seconds| began + Duration::from_secs(seconds);
         assert!(
-            reviver.step(&optimus(62_220, 1), at(0)),
+            reviver.step(&laptop(62_220, 1), at(0)),
             "asked at 0 s, sized"
         );
         assert!(
-            !reviver.step(&optimus(461_199, 0), at(1)),
+            !reviver.step(&laptop(461_199, 0), at(1)),
             "the give-up cleared at 1 s: no ask"
         );
         assert!(
-            !reviver.step(&optimus(461_199, 0), at(2)),
-            "still clear at 2 s: no whole follows a give-up that cleared"
+            !reviver.step(&laptop(461_199, 0), at(2)),
+            "still clear at 2 s: nothing follows a give-up that cleared"
         );
         assert_eq!(
             asked(folder.as_path()),
@@ -517,20 +763,54 @@ mod tests {
             "the one ask was the sized one, 264 MiB"
         );
         assert!(
-            reviver.step(&optimus(494_674, 1), at(3)),
+            reviver.step(&laptop(494_674, 1), at(3)),
             "a new give-up at 3 s is asked of at once"
         );
         assert_eq!(
             asked(folder.as_path()),
             LEAST,
-            "and sized afresh, not whole"
+            "and sized afresh, not what was left of the last one's gibibyte"
+        );
+        assert_eq!(
+            reviver.said,
+            [
+                "kswapd gave up reclaiming, 132 MiB short of its high marks, so the jobs slice \
+                 gave back 264 MiB to bring it back.",
+                "kswapd came back 1 s after giving up, 132 MiB short of its high marks: the jobs \
+                 slice was asked once, for 264 MiB in all, last 1 s before.",
+                "kswapd gave up reclaiming, 0 MiB short of its high marks, so the jobs slice \
+                 gave back 64 MiB to bring it back.",
+            ]
+        );
+    }
+
+    #[test]
+    fn an_ask_the_kernel_refuses_says_so() {
+        // A folder where the file should be refuses the write, as the
+        // kernel does a reclaim that fell short.
+        let folder = folder("refused");
+        fs::create_dir_all(folder.as_path().join("memory.reclaim")).unwrap();
+        let mut reviver = reviver(folder.as_path());
+        assert!(
+            reviver.step(&laptop(494_674, 1), Instant::now()),
+            "an ask that fell short was still made"
+        );
+        let [line] = reviver.said.as_slice() else {
+            panic!("one line is said, not {:?}", reviver.said);
+        };
+        assert!(
+            line.starts_with(
+                "kswapd gave up reclaiming, 0 MiB short of its high marks, and the jobs slice \
+                 gave back less than 64 MiB: "
+            ),
+            "the line says the ask fell short, not that it was met: {line}"
         );
     }
 
     #[test]
     fn nothing_is_asked_while_reclaim_goes_on() {
         let folder = folder("quiet");
-        let mut reviver = Reviver::new(folder.as_path());
+        let mut reviver = reviver(folder.as_path());
         assert!(
             !reviver.step(&zoneinfo(0, 0), Instant::now()),
             "no give-up, no ask"
@@ -544,7 +824,7 @@ mod tests {
     #[test]
     fn a_give_up_that_lasts_is_asked_of_again_only_once_spaced() {
         let folder = folder("spaced");
-        let mut reviver = Reviver::new(folder.as_path());
+        let mut reviver = reviver(folder.as_path());
         let began = Instant::now();
         assert!(
             reviver.step(&zoneinfo(1, 1), began),
@@ -576,7 +856,7 @@ mod tests {
             );
         };
         let folder = folder("backs-off");
-        let mut reviver = Reviver::new(folder.as_path());
+        let mut reviver = reviver(folder.as_path());
         let began = Instant::now();
         let at = |seconds| began + Duration::from_secs(seconds);
         assert!(
@@ -625,7 +905,7 @@ mod tests {
     #[test]
     fn a_cleared_give_up_starts_the_spacing_again() {
         let folder = folder("starts-again");
-        let mut reviver = Reviver::new(folder.as_path());
+        let mut reviver = reviver(folder.as_path());
         let began = Instant::now();
         let at = |seconds| began + Duration::from_secs(seconds);
         assert!(
