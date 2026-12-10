@@ -366,194 +366,6 @@ if [[ -n ${taking} ]]; then
   exit 0
 fi
 
-# A function added under an added test attribute, the added lines between
-# them (more attributes, each over as many lines as it takes) skipped. A
-# test attribute reaching an unchanged line, another test attribute or the
-# end before any function is printed as `?`, as no test can be named.
-# And the first function under a test attribute that stands unchanged,
-# where that function's line is added and the file's patch cuts no
-# function of its name: git lays a new test's lines over those of one
-# cut beside it, so the attribute reads as unchanged and only the
-# name as new. Until 10 December 2026 such a test was named by
-# nothing and judged by nobody: 61 tests in 43 of main's last 500
-# merges, one of seven in a change of that day. A name the file's
-# patch cuts from under a test attribute, one that stands or is cut
-# with it, is a test that stood, its line laid over a neighbour's,
-# and is no test added; a function of the name cut from anywhere
-# else is no test, and until the change after 10 December 2026's
-# second it kept a new test of its name unnamed. A test given a new name under
-# its attribute is added by that name, since results are read by
-# name. Between the attribute and its function stand only what was
-# cut, more attributes, each over as many lines as it takes, lines
-# of comment and empty ones: any other line ends the wait, as the
-# end of a file's patch does, so a line of a string that reads as a
-# test attribute names no function further down. A line of comment
-# opens `//`, or opens `/*` or a `*` with nothing but space or `/`
-# after it, as a comment of many lines is written, and holds
-# nothing after the `*/` that ends one: until the change after 10
-# December 2026's third only `//` was one, and a `/* */` line under
-# a test attribute ended the wait, so the test laid there was named
-# by nothing. These are said
-# once a file's patch ends, after the rest. Asked as `named barred`
-# it says, of the tests added whole and of these, only the ones
-# whose own attributes, those that stand straight over the function
-# with the test attribute among them, hold an `#[ignore` or a
-# `#[cfg` other than `#[cfg(test)]`: under one that stood such a
-# test may never run, and no added line says so. Until the change
-# after 10 December 2026's third it said so only of a test laid
-# over a cut one's line, and a pin added whole straight under such
-# an attribute that stood was passed unbuilt.
-named() {
-  awk -v only="${1:-}" '
-  function of(line) {
-    line = substr(line, 2)
-    sub(/^[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
-    sub(/[^A-Za-z0-9_].*$/, "", line)
-    return line
-  }
-  function told(  at) {
-    for (at = 1; at <= laid; at++)
-      if (!(over[at] in cut) && (only == "" || at in barred)) print over[at]
-    laid = 0
-    split("", cut)
-    split("", barred)
-  }
-  function spans(line,  opened) {
-    opened = gsub(/\[/, "", line)
-    return opened - gsub(/\]/, "", line)
-  }
-  function quiet(line) {
-    if (line ~ /^.[[:space:]]*(\/\/.*)?$/) return 1
-    if (line !~ /^.[[:space:]]*(\/\*|\*([[:space:]\/]|$))/) return 0
-    return line !~ /\*\/.*[^[:space:]]/
-  }
-  /^[+ ]/ {
-    bars = guard
-    if (within > 0 || $0 ~ /^.[[:space:]]*#/) {
-      line = $0
-      gsub(/#\[cfg\(test\)\]/, "", line)
-      if (line ~ /#!?\[[[:space:]]*(ignore|cfg)/) guard = 1
-      within += spans($0)
-    } else if (!quiet($0)) guard = 0
-  }
-  /^\+[[:space:]]*#\[(tokio::)?test([](]|$)/ {
-    if (armed && only == "") print "?"
-    armed = 1
-    next
-  }
-  armed && /^\+[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
-    line = $0
-    sub(/^\+[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
-    sub(/[^A-Za-z0-9_].*$/, "", line)
-    if (only == "" || bars) print line
-    armed = 0
-    next
-  }
-  armed && /^\+/ { next }
-  armed {
-    if (only == "") print "?"
-    armed = 0
-  }
-  /^diff / {
-    told()
-    held = 0
-    stood = 0
-    guard = 0
-    within = 0
-  }
-  stood && /^-[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
-    cut[of($0)] = 1
-    stood = 0
-  }
-  stood && /^[ -]/ {
-    if (was > 0 || $0 ~ /^.[[:space:]]*#/) was += spans($0)
-    else if (!quiet($0)) stood = 0
-  }
-  /^[ -][[:space:]]*#\[(tokio::)?test([](]|$)/ {
-    stood = 1
-    was = spans($0)
-  }
-  /^ [[:space:]]*#\[(tokio::)?test([](]|$)/ {
-    held = 1
-    deep = spans($0)
-    next
-  }
-  held && /^\+[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
-    over[++laid] = of($0)
-    if (bars) barred[laid] = 1
-    held = 0
-    next
-  }
-  held && /^[+ ]/ {
-    if (deep > 0 || $0 ~ /^.[[:space:]]*#/) deep += spans($0)
-    else if (!quiet($0)) held = 0
-  }
-  END {
-    if (armed && only == "") print "?"
-    told()
-  }
-'
-}
-# How git is asked for a patch: its own, of a file's lines, whatever
-# a writer's settings, the shell or an attribute in the tree would
-# have it hand to a tool, read another way or call no text. Until
-# the fifth change any of those left no line that adds a test, and
-# the check said the change added none. A file is paired with one it
-# was renamed from, as git does unasked, and never with one it
-# copies, whatever a writer's settings say of either: a copy's tests
-# are new by name.
-patch_as=(--no-color --no-ext-diff --no-textconv --text --find-renames)
-own_patch=("${patch_as[@]}" --unified=0)
-# And for a patch tests are named from: the same with every line
-# that stands kept, a million being more than any file here holds,
-# so a test attribute that stands is seen however far above the
-# function laid under it.
-names_patch=("${patch_as[@]}" --unified=1000000)
-
-# A git that failed listing or showing what changed from `$1` to `$2`
-# has said nothing of it, so nothing is judged: the run ends 2 from
-# inside the reading that asked, which is why this says so beside
-# git's own words rather than among the check's.
-unlisted() {
-  echo "Can't judge: git couldn't list what changed from $1 to $2, failing as it says above." >&2
-  exit 2
-}
-# Whether commit `$1` holds a file at path `$2`, left in `held` as
-# the path or as nothing. A git that fails listing it has said
-# neither, and nothing is judged: until 7 December 2026 a git
-# that failed was read as the commit holding no such file, of the
-# head or of main's code alike, so the question went unasked or
-# was asked of a file nothing had moved.
-held=""
-held_in() {
-  if ! held=$(git ls-tree --name-only "$1" -- ":(literal)$2"); then
-    echo "Can't judge: git couldn't say whether ${1:0:12} holds $2, failing as it says above." >&2
-    exit 2
-  fi
-}
-shown=$(git diff "${names_patch[@]}" "${base}" "${head}" -- '*.rs') ||
-  unlisted "${base}" "${head}"
-found=$(named <<< "${shown}")
-if grep -qx '?' <<< "${found}"; then
-  echo "Can't judge: HEAD adds a test attribute over no function this can name."
-  exit 2
-fi
-names=$(sort -u <<< "${found}" | sed '/^$/d')
-if [[ -z ${names} && -z ${reads} ]]; then
-  # A commit that says it pins is said all the same: until the change
-  # after 7 December 2026 a range of such commits alone ended here
-  # with nothing said of them, and read as pins counted.
-  git rev-list --format='%H %s' --no-commit-header "${base}..${head}" |
-    while read -r sha subject; do
-      if [[ ${subject} =~ ^test(\([^\)]*\))?:\ pin\  ]]; then
-        echo "${sha:0:12} (${subject}) says it pins and adds no test this can name, so" \
-          "nothing of it is counted here."
-      fi
-    done
-  echo "HEAD adds no test over BASE, so there's nothing to judge."
-  exit 0
-fi
-
 # What a line of Rust leaves open for the next, in awk: nothing where
 # it ends in code, `s` in a plain string, `c` and how deep in block
 # comments, which nest, or the mark that closes the raw string it ends
@@ -625,6 +437,215 @@ reads_rust='
     return state
   }
 '
+
+# A function added under an added test attribute, the added lines between
+# them (more attributes, each over as many lines as it takes) skipped. A
+# test attribute reaching an unchanged line, another test attribute or the
+# end before any function is printed as `?`, as no test can be named.
+# And the first function under a test attribute that stands unchanged,
+# where that function's line is added and the file's patch cuts no
+# function of its name: git lays a new test's lines over those of one
+# cut beside it, so the attribute reads as unchanged and only the
+# name as new. Until 10 December 2026 such a test was named by
+# nothing and judged by nobody: 61 tests in 43 of main's last 500
+# merges, one of seven in a change of that day. A name the file's
+# patch cuts from under a test attribute, one that stands or is cut
+# with it, is a test that stood, its line laid over a neighbour's,
+# and is no test added; a function of the name cut from anywhere
+# else is no test, and until the change after 10 December 2026's
+# second it kept a new test of its name unnamed. A test given a new name under
+# its attribute is added by that name, since results are read by
+# name. Between the attribute and its function stand only what was
+# cut, more attributes, each over as many lines as it takes, lines
+# of comment and empty ones: any other line ends the wait, as the
+# end of a file's patch does, so a line of a string that reads as a
+# test attribute names no function further down. A line is read as
+# what of it stands outside every comment, by what the lines before
+# it left open on its own side of the patch: one inside a comment of
+# many lines is an empty one whatever it opens with, an attribute or
+# a function written inside one is neither, and a line of code that
+# opens `*` is code. Until the change after 10 December 2026's
+# fourth a line of comment was told by how it opened, so one inside
+# `/* */` that opened no `*` ended the wait and let the bar below
+# fall, and a function cut inside one read as a test cut, which kept
+# a new test of its name unnamed. These are said
+# once a file's patch ends, after the rest. Asked as `named barred`
+# it says, of the tests added whole and of these, only the ones
+# whose own attributes, those that stand straight over the function
+# with the test attribute among them, hold an `#[ignore` or a
+# `#[cfg` other than `#[cfg(test)]`: under one that stood such a
+# test may never run, and no added line says so. Until the change
+# after 10 December 2026's third it said so only of a test laid
+# over a cut one's line, and a pin added whole straight under such
+# an attribute that stood was passed unbuilt.
+named() {
+  awk -v only="${1:-}" "${reads_rust}"'
+  function of(line) {
+    line = substr(line, 2)
+    sub(/^[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
+    sub(/[^A-Za-z0-9_].*$/, "", line)
+    return line
+  }
+  function told(  at) {
+    for (at = 1; at <= laid; at++)
+      if (!(over[at] in cut) && (only == "" || at in barred)) print over[at]
+    laid = 0
+    split("", cut)
+    split("", barred)
+  }
+  function spans(line,  opened) {
+    opened = gsub(/\[/, "", line)
+    return opened - gsub(/\]/, "", line)
+  }
+  function quiet(line) {
+    return line ~ /^.[[:space:]]*$/
+  }
+  # `adds` is the line as the head holds it and `cuts` as BASE did,
+  # each less its comments; a line of one side alone is itself on
+  # the other, where its mark matches nothing asked of that side.
+  # What a side left open is dropped where the lines of a file
+  # begin, so the lines that name the file are read by whatever
+  # the file before left, and nothing asked here matches one.
+  {
+    adds = cuts = $0
+    if (/^[+ ]/) {
+      open_adds = left_open(substr($0, 2), open_adds)
+      adds = substr($0, 1, 1) bare
+    }
+    if (/^[- ]/) {
+      open_cuts = left_open(substr($0, 2), open_cuts)
+      cuts = substr($0, 1, 1) bare
+    }
+  }
+  /^@@/ {
+    open_adds = open_cuts = ""
+  }
+  adds ~ /^[+ ]/ {
+    bars = guard
+    if (within > 0 || adds ~ /^.[[:space:]]*#/) {
+      line = adds
+      gsub(/#\[cfg\(test\)\]/, "", line)
+      if (line ~ /#!?\[[[:space:]]*(ignore|cfg)/) guard = 1
+      within += spans(adds)
+    } else if (!quiet(adds)) guard = 0
+  }
+  adds ~ /^\+[[:space:]]*#\[(tokio::)?test([](]|$)/ {
+    if (armed && only == "") print "?"
+    armed = 1
+    next
+  }
+  armed && adds ~ /^\+[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
+    line = adds
+    sub(/^\+[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
+    sub(/[^A-Za-z0-9_].*$/, "", line)
+    if (only == "" || bars) print line
+    armed = 0
+    next
+  }
+  armed && /^\+/ { next }
+  armed {
+    if (only == "") print "?"
+    armed = 0
+  }
+  /^diff / {
+    told()
+    held = 0
+    stood = 0
+    guard = 0
+    within = 0
+  }
+  stood && cuts ~ /^-[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
+    cut[of(cuts)] = 1
+    stood = 0
+  }
+  stood && cuts ~ /^[ -]/ {
+    if (was > 0 || cuts ~ /^.[[:space:]]*#/) was += spans(cuts)
+    else if (!quiet(cuts)) stood = 0
+  }
+  cuts ~ /^[ -][[:space:]]*#\[(tokio::)?test([](]|$)/ {
+    stood = 1
+    was = spans(cuts)
+  }
+  adds ~ /^ [[:space:]]*#\[(tokio::)?test([](]|$)/ {
+    held = 1
+    deep = spans(adds)
+    next
+  }
+  held && adds ~ /^\+[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
+    over[++laid] = of(adds)
+    if (bars) barred[laid] = 1
+    held = 0
+    next
+  }
+  held && adds ~ /^[+ ]/ {
+    if (deep > 0 || adds ~ /^.[[:space:]]*#/) deep += spans(adds)
+    else if (!quiet(adds)) held = 0
+  }
+  END {
+    if (armed && only == "") print "?"
+    told()
+  }
+'
+}
+# How git is asked for a patch: its own, of a file's lines, whatever
+# a writer's settings, the shell or an attribute in the tree would
+# have it hand to a tool, read another way or call no text. Until
+# the fifth change any of those left no line that adds a test, and
+# the check said the change added none. A file is paired with one it
+# was renamed from, as git does unasked, and never with one it
+# copies, whatever a writer's settings say of either: a copy's tests
+# are new by name.
+patch_as=(--no-color --no-ext-diff --no-textconv --text --find-renames)
+own_patch=("${patch_as[@]}" --unified=0)
+# And for a patch tests are named from: the same with every line
+# that stands kept, a million being more than any file here holds,
+# so a test attribute that stands is seen however far above the
+# function laid under it.
+names_patch=("${patch_as[@]}" --unified=1000000)
+
+# A git that failed listing or showing what changed from `$1` to `$2`
+# has said nothing of it, so nothing is judged: the run ends 2 from
+# inside the reading that asked, which is why this says so beside
+# git's own words rather than among the check's.
+unlisted() {
+  echo "Can't judge: git couldn't list what changed from $1 to $2, failing as it says above." >&2
+  exit 2
+}
+# Whether commit `$1` holds a file at path `$2`, left in `held` as
+# the path or as nothing. A git that fails listing it has said
+# neither, and nothing is judged: until 7 December 2026 a git
+# that failed was read as the commit holding no such file, of the
+# head or of main's code alike, so the question went unasked or
+# was asked of a file nothing had moved.
+held=""
+held_in() {
+  if ! held=$(git ls-tree --name-only "$1" -- ":(literal)$2"); then
+    echo "Can't judge: git couldn't say whether ${1:0:12} holds $2, failing as it says above." >&2
+    exit 2
+  fi
+}
+shown=$(git diff "${names_patch[@]}" "${base}" "${head}" -- '*.rs') ||
+  unlisted "${base}" "${head}"
+found=$(named <<< "${shown}")
+if grep -qx '?' <<< "${found}"; then
+  echo "Can't judge: HEAD adds a test attribute over no function this can name."
+  exit 2
+fi
+names=$(sort -u <<< "${found}" | sed '/^$/d')
+if [[ -z ${names} && -z ${reads} ]]; then
+  # A commit that says it pins is said all the same: until the change
+  # after 7 December 2026 a range of such commits alone ended here
+  # with nothing said of them, and read as pins counted.
+  git rev-list --format='%H %s' --no-commit-header "${base}..${head}" |
+    while read -r sha subject; do
+      if [[ ${subject} =~ ^test(\([^\)]*\))?:\ pin\  ]]; then
+        echo "${sha:0:12} (${subject}) says it pins and adds no test this can name, so" \
+          "nothing of it is counted here."
+      fi
+    done
+  echo "HEAD adds no test over BASE, so there's nothing to judge."
+  exit 0
+fi
 
 # The lines a file's own tests module opens and closes on, as commit
 # `$1` holds file `$2`: its `#[cfg(test)]` over `mod tests {`, and the

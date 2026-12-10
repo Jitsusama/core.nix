@@ -26,9 +26,9 @@
 # end in the order the steps ended; each step's words in a file of its
 # own; the keeper's record of what passed at the tip and at the head,
 # unchanged, with its sum; and `rc`, with `rc.txt` saying the same.
-# It ends 0 where every step did, 1 where one didn't or where the
-# head, its base or main's gate couldn't be read, 2 where it was asked
-# for nothing it could run.
+# It ends 0 where every step did, 1 where one didn't, where main
+# couldn't be fetched or where the head, its base or main's gate
+# couldn't be read, 2 where it was asked for nothing it could run.
 #
 # THE STEPS. The quick lints come first, one after another: rustfmt,
 # `nix/counts.sh`, `nix/tree.sh` and rumdl. Where one is red nothing
@@ -111,14 +111,25 @@ L=${out}/gate-${H:0:8}.log
   nproc
   uptime
 } > "${L}" 2>&1
+# What the shell that asked this names for the run's steps is said
+# where it names anything: where main is fetched from, and the
+# program red-first runs as cargo. Until the change after 10 December
+# 2026's fourth neither stood in the log, so a head read against
+# another place's main, or tested by another program, showed nowhere.
+if [[ ${from} != origin ]]; then
+  echo "WRITERS_GATE_FROM names ${from:0:200}: main is fetched from there" >> "${L}"
+fi
+if [[ -n ${RED_FIRST_CARGO+set} ]]; then
+  echo "RED_FIRST_CARGO names ${RED_FIRST_CARGO:0:200}: red-first runs that as cargo" >> "${L}"
+fi
 # RED_FIRST_MAIN is the word of whoever runs red-first, and a gate's
 # run hands it none: red-first reads main as this run fetches it. A
 # shell that held one where this was asked, a room's or a writer's,
 # would have had the head read against a line of its own naming,
 # with nothing in the log to show it.
 if [[ -n ${RED_FIRST_MAIN+set} ]]; then
-  echo "RED_FIRST_MAIN was set where this was asked and is unset here:" \
-    "red-first reads main as fetched" >> "${L}"
+  echo "RED_FIRST_MAIN was set where this was asked, to «${RED_FIRST_MAIN:0:200}», and is" \
+    "unset here: red-first reads main as fetched" >> "${L}"
   unset RED_FIRST_MAIN
 fi
 # A folder used before says nothing of that run while this one runs.
@@ -157,7 +168,14 @@ export WORK_RUNS_ELSEWHERE=1
 fetched() {
   git fetch -q --no-tags "${from}" "$@" >> "${L}" 2>&1
 }
-fetched +refs/heads/main:refs/remotes/origin/main
+# A main that can't be fetched is read by nothing: until the change
+# after 10 December 2026's fourth the run went on with whatever main
+# the checkout last held, and red-first read the head against that.
+fetched +refs/heads/main:refs/remotes/origin/main || {
+  echo "main can't be fetched from ${from:0:200}, so nothing here says what main holds" >> "${L}"
+  end no-main
+  exit 1
+}
 lay() {
   local sha=$1 at
   git cat-file -e "${sha}^{commit}" 2>> "${L}" || fetched "${sha}"
@@ -480,8 +498,10 @@ wait "${op}" || bad=1
 # Red-first's word of why a head that says it reverts wasn't read as
 # one that only takes main back comes before its last line, and is
 # kept here with it: the log is what a writer and a reader are sent.
+# It is the line that opens with red-first's own words, whatever a
+# shell's hook said of them before it.
 {
-  grep -m 1 "isn't read as one that only takes main back" "${out}/red-first.out" |
+  grep -m 1 "^red-first: HEAD isn't read as one that only takes main back" "${out}/red-first.out" |
     cut -c1-400
   grep -v '^warning\|Compiling\|Finished\|Running\|^$' "${out}/red-first.out" |
     tail -n 1 | cut -c1-300
