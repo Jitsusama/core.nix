@@ -387,7 +387,8 @@ pub(super) fn named<S: Store>(
 
 /// What an ask is refused with where its process isn't known to be
 /// the one that connected.
-const TAKEN: &str = "the process that asked can't be told from one that took its number since";
+pub(super) const TAKEN: &str =
+    "the process that asked can't be told from one that took its number since";
 
 /// That the process `pid` is still the one that connected, which
 /// `started` when it did, read again now: a process's number is
@@ -422,7 +423,8 @@ pub(in crate::node) fn reads_starts(processes: &Processes) -> bool {
 /// runs in ([`hold_of`]), only while it is still that process
 /// ([`still_the_asker`]), read once its hold is found. The one lookup
 /// of an ask that acts on its asker's hold: an end of it, a naming
-/// for it and the taking back of one.
+/// for it and the taking back of one, and of the read of this
+/// machine's cells, which hands that hold its own record whole.
 pub(super) fn asker_hold(
     held: &Path,
     client: (i32, Option<u64>),
