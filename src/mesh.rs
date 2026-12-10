@@ -504,6 +504,18 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
     // this machine's holders hold no presence that names a machine
     // ([`held_by`], [`joined_by`]).
     let far = (presence.elsewhere.as_ref()).filter(|machine| machine.as_str() != here);
+    // The host a presence says it runs in, and its conversation
+    // there, are its machine's words of it, this machine's own or
+    // another's as its link carried them. One that names this
+    // machine came by a link too and is no machine's word, so it
+    // says neither: saying a background host, it stood to a look
+    // easing this machine as a session off the person's screen.
+    let hosted = |word: &str| {
+        (far.is_some() || presence.elsewhere.is_none())
+            .then(|| said.hosted[word].as_str().map(str::to_owned))
+            .flatten()
+    };
+    let (host, conversation) = (hosted("host"), hosted("conversation"));
     // What a link last carried is the count now only while the session
     // lives within reach: of one ended, or on a machine out of reach, it
     // is not known, and the way that dropped is what closes a window.
@@ -571,8 +583,8 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         joined: there.as_ref().map(|there| there.0),
         unjoined_since: there.and_then(|there| there.1),
         attach: None,
-        host: said.hosted["host"].as_str().map(str::to_owned),
-        conversation: said.hosted["conversation"].as_str().map(str::to_owned),
+        host,
+        conversation,
         twice: Vec::new(),
         at: said.at,
         presence: presence.body.clone(),
