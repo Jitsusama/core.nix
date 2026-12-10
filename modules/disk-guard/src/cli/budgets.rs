@@ -50,21 +50,26 @@ impl Judged {
 
     /// As one of the account's `budgets`: what `one` is and holds, and
     /// for a disk past its line the last day kept that it was within
-    /// it as `last_within`, how many days kept it was past it, each of
-    /// them after that day, as `days_past`, and the oldest day kept as
+    /// it as `last_within`, with how many days are kept since, each
+    /// past it, as `days_past_since`; or, where no day kept had it
+    /// within, how many were kept as `days_past` and the oldest of them
+    /// as `past_each_day_since`, each a name with the one meaning it
+    /// was first given. Either way the oldest day kept is
     /// `oldest_day_kept`: a day and no claim, since a day no guard ran
     /// has no reading.
     fn json(&self, one: &Held) -> Value {
         let since = self.since(one);
         let oldest = since.as_ref().and(self.least.keys().next().cloned());
-        let (within, past) = match since {
-            Some(Since::Within { day, after }) => (Some(day), Some(after)),
-            Some(Since::Each { days, .. }) => (None, Some(days)),
-            None => (None, None),
+        let (within, after, each) = match since {
+            Some(Since::Within { day, after }) => (Some(day), Some(after), None),
+            Some(Since::Each { days, oldest }) => (None, None, Some((days, oldest))),
+            None => (None, None, None),
         };
         let mut said = one.json();
         said["last_within"] = within.into();
-        said["days_past"] = past.into();
+        said["days_past_since"] = after.into();
+        said["days_past"] = each.as_ref().map(|(days, _)| *days).into();
+        said["past_each_day_since"] = each.map(|(_, oldest)| oldest).into();
         said["oldest_day_kept"] = oldest.into();
         said
     }
