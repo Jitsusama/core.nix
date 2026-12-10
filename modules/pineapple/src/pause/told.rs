@@ -432,7 +432,8 @@ mod tests {
         let beside = wait(&[thaw, undoing::NO_MYCELIUM]);
         let such = undoing::said_again(wait(&[undoing::NO_MYCELIUM_THERE]));
         assert!(
-            beside.contains("no try finds") && such.ends_with("until such a plan is read"),
+            beside.ends_with("the daemon only as it starts")
+                && such.ends_with("until such a plan is read"),
             "the first machine's wait says the plan and the second's points back: \
              {beside}; {such}"
         );
@@ -455,14 +456,17 @@ mod tests {
         let long = format!("couldn't thaw {}.scope: why", "a".repeat(7_400));
         let took = took(&long);
         let alone = said("resuming", &took[..2], None);
+        let line = said("resuming", &took, None);
         assert!(
-            alone.chars().count() <= LINE_MOST && alone.ends_with(such),
+            alone.chars().count() <= LINE_MOST
+                && alone.ends_with(such)
+                && !line.starts_with(&alone),
             "the long step is sized to fit a line alone, which then points back \
-             to the plan, and not beside the words of a record owed: a change to \
-             those words' length may want another size, {} of {LINE_MOST}",
+             to the plan, and not beside the words of a record owed, which the \
+             line starting as the one alone would say it did: a change to those \
+             words' length may want another size, {} of {LINE_MOST}",
             alone.chars().count()
         );
-        let line = said("resuming", &took, None);
         assert!(
             !line.contains("such a plan")
                 && line.contains("the daemon only as it starts; studio (for s1) ")
