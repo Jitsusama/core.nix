@@ -137,6 +137,12 @@ areas sharing one would hide one from a reader:
   which no clock says. Its looks are counted, a going is kept
   through a look that read short or told nothing, and a true carry
   never reads as a word from before.
+- `far_lag.rs`: what a node does by the time another machine's word
+  of a session says it was written, where that reads behind: when a
+  going from before its first look settles and whether it is inside
+  the day, whether a lane reads as gone on, how long one that left
+  may still speak here, and since when a lane with no mark of a turn
+  sat idle. Each holds the code as it stands, right or not.
 - `lost_read_first.rs`: what a finding of a lost lane says to read
   before anything brings its session back, with no words that start
   one, and the two things read that hold it back: a living hold

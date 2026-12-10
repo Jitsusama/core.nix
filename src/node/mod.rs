@@ -31503,6 +31503,8 @@ mod tests {
     mod lost_moved;
     // And the order two goings of a lane are known in, by its looks.
     mod lost_clock;
+    // And what a node does by another machine's time that is behind.
+    mod far_lag;
     // And a finding that says what to read, and starts nothing.
     mod lost_read_first;
     // And the machine a lane was held on asked how it stands first.
