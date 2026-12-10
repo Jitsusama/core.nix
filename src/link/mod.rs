@@ -2323,7 +2323,16 @@ async fn run_paced(
             end.late.waiting(queued.frames.len() + frames.len());
             let step = tokio::select! {
                 frame = pull(&mut queued, &mut frames, end.homed.unheard()) => match frame {
-                    Some(Ok(frame)) => end.hear(frame, &mut writing).await,
+                    Some(Ok(frame)) => {
+                        // A word of a session heard ahead of the facts
+                        // it was said after is weighed by them, for
+                        // this one frame ([`facts_passed`]).
+                        end.linked.passed = (queued.passed())
+                            .and_then(|said| stubs::links_said(&end.other, said));
+                        let heard = end.hear(frame, &mut writing).await;
+                        end.linked.passed = None;
+                        heard
+                    }
                     Some(Err(error)) => Err(error),
                     None => break Ok(Ending::Left),
                 },
@@ -2555,6 +2564,24 @@ struct Waiting {
     ahead: usize,
     /// What the hold for an ask or an answer in view cost them.
     held: Held,
+    /// Where among `frames` the facts stand that the frame last
+    /// pulled was said after, where it is a word of a session taken
+    /// ahead of them ([`facts_passed`]). It stands until the next
+    /// pull, which takes it back before it waits.
+    passed: Option<usize>,
+}
+
+impl Waiting {
+    /// The facts the frame last pulled was said after, where it is a
+    /// word of a session heard ahead of them: what such a word is
+    /// weighed by ([`stubs::links_said`]), as it would be were the
+    /// two heard in the order they were said.
+    fn passed(&self) -> Option<&Machine> {
+        match self.frames.get(self.passed?) {
+            Some(Ok(Frame::Machine(said))) => Some(said),
+            _ => None,
+        }
+    }
 }
 
 /// What became of the shares and facts held past their turn for an
@@ -2641,11 +2668,18 @@ impl Held {
 /// once [`HELD_AHEAD_MOST`] were heard ahead of it in all: asks come
 /// as often as sessions steer each other, so on a busy link one is
 /// in view more often than not.
+///
+/// What an end says of a session, taken ahead of facts, leaves word
+/// of which facts it passed ([`Waiting::passed`]) until the next
+/// pull, so it is weighed by the machines they name and not by
+/// those heard before ([`facts_passed`]). No frame's turn moves by
+/// it.
 async fn pull(
     waiting: &mut Waiting,
     frames: &mut mpsc::UnboundedReceiver<io::Result<Frame>>,
     unheard: bool,
 ) -> Option<io::Result<Frame>> {
+    waiting.passed = None;
     let queued = &mut waiting.frames;
     if queued.is_empty() {
         queued.push_back(frames.recv().await?);
@@ -2674,6 +2708,7 @@ async fn pull(
     let next = if unheard {
         next_unheard(queued)
     } else {
+        waiting.passed = facts_passed(queued);
         next_waiting(queued)
     };
     // The first waiting is passed only by what isn't of its kind.
@@ -2685,6 +2720,31 @@ async fn pull(
     }
     waiting.ahead = if ahead { waiting.ahead + 1 } else { 0 };
     next
+}
+
+/// Where in `queued` the facts stand that the frame [`next_waiting`]
+/// takes next was said after, where that frame is what an end says
+/// of a session and is taken ahead of them: the last facts before
+/// it, which are the ones heard next where no share or handover
+/// stands between ([`taken_at`]). None where it is taken in its
+/// turn, passes no facts, or is another kind of frame.
+///
+/// A room says which machines it links in its facts and then who
+/// lives on them, and a word of a session on one is weighed by the
+/// machines its end said it links. Heard ahead of the facts that
+/// first name its machine, it was weighed by those heard before
+/// and let go: on 10 December 2026 the log at home said so 640
+/// times in 36 minutes, and each session was in no list until its
+/// room said it again. The order stays, since a steer and an
+/// answer lean on it; the word is weighed by the facts it passed.
+fn facts_passed(queued: &VecDeque<io::Result<Frame>>) -> Option<usize> {
+    let at = taken_ahead(queued, shares_and_facts);
+    if !matches!(queued.get(at), Some(Ok(Frame::Presence { .. }))) {
+        return None;
+    }
+    queued
+        .range(..at)
+        .rposition(|frame| matches!(frame, Ok(Frame::Machine(_))))
 }
 
 /// Whether an ask or an answer ([`awaited`]) waits among `queued`
@@ -7866,10 +7926,12 @@ impl<S: Store> End<S> {
         bare: bool,
     ) -> Result<Kept, String> {
         let store = self.store.clone();
+        // Heard ahead of the facts it was said after, it is weighed
+        // by the machines those name ([`facts_passed`]).
         let door = shown::Door {
             here: &self.here,
             teller: &self.other,
-            links: &self.linked.there,
+            links: self.linked.passed.as_ref().unwrap_or(&self.linked.there),
         };
         let told = shown::told((session, body, bare), door, |machine| {
             store.is_worker(machine) || store.admitted_at(machine).is_some()
@@ -13143,13 +13205,15 @@ impl<S: Store> End<S> {
     /// be chosen for work it is then refused, and what such a
     /// machine says of itself would be read wherever a machine is.
     fn keep_machine(&mut self, mut said: Machine) -> bool {
-        if said.name != self.other {
+        // By the judgement a word of a session heard ahead of these
+        // facts was weighed by ([`stubs::links_said`]).
+        let Some(links) = stubs::links_said(&self.other, &said) else {
             self.kept(
                 &said.name,
                 Err(refusal(format!("{} spoke for another machine", self.other))),
             );
             return false;
-        }
+        };
         // A node too slow to answer its end has it say its machine as
         // the end measures it, which reads no maker: only a frame the
         // node answered, one that declares or says it declares
@@ -13170,7 +13234,6 @@ impl<S: Store> End<S> {
         if self.unstubbed.is_some() {
             said.talked = None;
         }
-        let links: BTreeSet<String> = said.links.iter().cloned().collect();
         let relinked = links != self.linked.there;
         self.linked.there = links;
         // What it told of a machine it links no longer leaves the list.
