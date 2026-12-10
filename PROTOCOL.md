@@ -11461,8 +11461,10 @@ stayed on the machine the session had left. Once the node lists the
 session the join saw last on another machine, as above, the join
 asks the node's `carry` records, given 5 seconds, `WORDS` running
 on. Only where the newest carry of that session takes it from
-`MACHINE`, as above, the watch answered as the join's own account
-and the node said words that join it there, the join names its hold
+`MACHINE`, as above, the carries lead it from `MACHINE` to the
+machine it is listed on, as below, the watch and the ask of the
+carries each answered as the join's own account, and the node said
+words that join it there, the join names its hold
 those words first, then hangs up its own process group and waits
 for `WORDS` as it does when `joined` falls to 0, puts the terminal
 back, says `TITLE moved to THERE.` and exits 75: its holder runs
@@ -11471,7 +11473,21 @@ where the session went. A listing alone moves no window whose
 `WORDS` run: a session's id is its own presence's word, so a seat
 on any linked machine that said the id of a quiet session had that
 session's window hung up and joined to the seat's own hold (10
-December 2026). Nothing is said of a move not followed, `WORDS`
+December 2026). Nor does a carry of the id alone: the carries lead
+a session from `MACHINE` by what each says it is from and to and
+by when it was ordered, never by how the node says each stands,
+which it judges from the listing itself. The newest of the
+session's from `MACHINE` begins them, each later one that is from
+where the last led takes it on, and they lead to where the last of
+those is to: nowhere where that is `MACHINE` again, or where none
+is from `MACHINE`. One the session `refused` is left out. So a
+carry between other machines that those don't lead to moves no
+window, as one a seat elsewhere ordered of an id it said; and no
+window is moved at once to a machine the carries only led its
+session through, where a seat left behind could say the id. A
+session listed there, as one whose carry on has yet to begin is,
+is followed once `WORDS` have ended, as below. Nothing is said of
+a move not followed, `WORDS`
 owning the terminal, and the node is watched again 30 seconds on
 and as many seconds more, none to 29, as the join's process number
 sets, then after twice as long each time, ten minutes at the most:
@@ -11490,7 +11506,13 @@ node's sessions the join makes before it tries again is read for
 the session it saw last. Where the node lists none running in the
 hold joined and lists that session on another machine, as above,
 the next try begins by asking the node's `carry` records once, given
-5 seconds. Where the newest carry takes the session from `MACHINE`
+5 seconds, after as many thirtieths of the join's first wait of a
+second, none to 29, as its process number sets, mixed as below: the
+tries of one machine's windows drop in one instant as it is turned
+down, and so ask and dial across a second, two of them in one
+instant only where their numbers mix alike. Where the newest carry
+takes the session from `MACHINE` and the carries lead it to where
+it is listed, answered as the join's own account, as above,
 the join follows it then, as one that waits follows it: it says
 `TITLE moved to THERE.`, names its hold those words, writes its wake
 and exits 75. With no such carry on record it follows only once two
