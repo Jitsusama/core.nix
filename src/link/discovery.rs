@@ -1302,4 +1302,49 @@ mod tests {
             "only the new line, neither a flag nor a line with a space dialled"
         );
     }
+
+    // What a file of SSH links may say of the machine a line reaches
+    // had no test beside its reader (our council 000032: F5, F12, F17
+    // and F24). A naming line is `#`, then four words and no more,
+    // the destination letter for letter; the same name twice is one
+    // name, and two names are both given back for the caller to
+    // refuse.
+    #[test]
+    fn a_naming_line_is_four_words_after_its_hash_for_its_destination_letter_for_letter() {
+        let said = "mycelium@10.0.0.1\n\
+                    # mycelium@10.0.0.1 is named wren\n\
+                    #mycelium@10.0.0.2 is named osprey\n\
+                    \t #  mycelium@10.0.0.3   is  named  tern  \n\
+                    # mycelium@10.0.0.4 is named gull too\n\
+                    # mycelium@10.0.0.4 named gull\n\
+                    mycelium@10.0.0.4 is named gull\n\
+                    # mycelium@10.0.0.11 is named heron\n\
+                    # mycelium@10.0.0.5 is named plover\n\
+                    # mycelium@10.0.0.5 is named plover\n\
+                    # mycelium@10.0.0.6 is named egret\n\
+                    # mycelium@10.0.0.6 is named dunlin\n";
+        let names = |destination: &str| -> Vec<String> {
+            named_in(said, destination).into_iter().collect()
+        };
+        assert_eq!(names("mycelium@10.0.0.1"), ["wren"], "and no other line's");
+        assert_eq!(names("mycelium@10.0.0.2"), ["osprey"], "no space after `#`");
+        assert_eq!(names("mycelium@10.0.0.3"), ["tern"], "spaces between");
+        assert_eq!(
+            names("mycelium@10.0.0.4"),
+            NONE,
+            "five words, three, no `#`"
+        );
+        assert_eq!(
+            names("mycelium@10.0.0.5"),
+            ["plover"],
+            "one name said twice"
+        );
+        assert_eq!(names("mycelium@10.0.0.6"), ["dunlin", "egret"], "two names");
+        assert_eq!(names("10.0.0.1"), NONE, "the destination whole");
+        assert_eq!(
+            names("mycelium@10.0.0.7"),
+            NONE,
+            "a line the file names none for"
+        );
+    }
 }
