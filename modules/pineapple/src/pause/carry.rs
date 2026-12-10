@@ -118,7 +118,7 @@ use super::{Plan, Runs, quoted};
 
 mod kept;
 mod look;
-mod node;
+pub(super) mod node;
 mod waits;
 
 use kept::{gone, kept_no_longer, live, stands};
@@ -211,9 +211,9 @@ pub struct Carrier {
 /// mycelium never ran it there at all, as on a machine out of reach,
 /// rather than failing here or once it began, and whether it couldn't
 /// even start here, so nothing was sent.
-struct Failed {
-    why: String,
-    never_ran: bool,
+pub(super) struct Failed {
+    pub(super) why: String,
+    pub(super) never_ran: bool,
     unsent: bool,
 }
 

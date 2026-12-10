@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::system::Runs;
 use super::words::says;
-use super::{Plan, Took, couldnt, file_of, one_line, quoted};
+use super::{Plan, couldnt, file_of, one_line, quoted};
 
 /// A machine in a realm, as a stop asks it: `realm` none for mycelium's
 /// own default.
@@ -620,55 +620,6 @@ pub fn script(said: &Value, act: &str, realm: Option<&str>, sent: u64) -> String
 /// resume's next try is counted from it once its asks are done.
 pub(super) fn now_from(runs: &dyn Runs, since: u64) -> u64 {
     runs.now_ms().unwrap_or(since).max(since)
-}
-
-/// The stop `said` asked of the machine `at` reaches, for `act`, as
-/// one sent as this machine's clock reads now and no sooner than
-/// `since`, the moment its stop was said or its resume began, each in
-/// milliseconds. Machines are asked one after another, so a run
-/// stamped with that moment alone would be taken to have begun as
-/// long before it did as the asks before it took, and its turn there
-/// to end that much too soon. A runner that reads no clock stamps it
-/// with `since`.
-pub fn elsewhere(
-    plan: &Plan,
-    runs: &mut dyn Runs,
-    at: &Reached,
-    said: &Value,
-    act: &str,
-    since: u64,
-) -> Took {
-    let stop = said["id"].as_str().unwrap_or_default().to_owned();
-    let Some(mycelium) = &plan.mycelium else {
-        return Took {
-            machine: at.machine.clone(),
-            failed: vec![super::undoing::NO_MYCELIUM_THERE.to_owned()],
-            recorded: false,
-            reached: false,
-            realm: at.realm.clone(),
-            stop,
-        };
-    };
-    let args = run_there(
-        &at.machine,
-        at.realm.as_deref(),
-        script(said, act, at.realm.as_deref(), now_from(runs, since) / 1000),
-    );
-    let (failed, reached) = match runs.run(mycelium, &args) {
-        Ok(_) => (Vec::new(), true),
-        Err(why) => (
-            vec![couldnt(&format!("{act} there"), &without_begun(&why))],
-            !didnt_run(&why),
-        ),
-    };
-    Took {
-        machine: at.machine.clone(),
-        recorded: failed.is_empty(),
-        failed,
-        reached,
-        realm: at.realm.clone(),
-        stop,
-    }
 }
 
 #[cfg(test)]

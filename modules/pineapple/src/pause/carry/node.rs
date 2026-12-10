@@ -122,14 +122,14 @@ const NODE_ANSWERED: [i32; 2] = [78, 76];
 
 /// What opens the line, told after why a run failed, of what the
 /// machine's node said when it was asked the act first.
-pub(super) const NODE_SAID: &str = "its node, asked first, said ";
+pub(in crate::pause) const NODE_SAID: &str = "its node, asked first, said ";
 
 /// What a copy's words end with where they were cut.
 pub(super) const CUT: &str = " ...";
 
 /// What a machine is asked of the stop kept here under a name.
 #[derive(Clone, Copy)]
-pub(super) enum Act<'a> {
+pub(in crate::pause) enum Act<'a> {
     /// To keep this record as it is here, standing or resumed.
     Keep(&'a Value),
     /// To drop the copy it was given, its record kept here no longer.
@@ -137,7 +137,7 @@ pub(super) enum Act<'a> {
 }
 
 /// How a node answered the act.
-enum Answer {
+pub(in crate::pause) enum Answer {
     /// It kept or dropped the copy.
     Done,
     /// The act isn't for this machine, so the run is asked of it: with
@@ -175,7 +175,12 @@ pub fn copy(name: &str, record: &Value, sent: u64) -> Value {
 /// and what follows it come after a `--`, so neither is read as an
 /// option whatever it opens with: a stop's name here may open with a
 /// dash.
-fn asked(act: Act<'_>, name: &str, target: &Reached, sent: u64) -> (Vec<String>, &'static str) {
+pub(in crate::pause) fn asked(
+    act: Act<'_>,
+    name: &str,
+    target: &Reached,
+    sent: u64,
+) -> (Vec<String>, &'static str) {
     let kept = match act {
         Act::Keep(record) => Some(copy(name, record, sent).to_string()),
         Act::Drop => None,
@@ -198,7 +203,11 @@ fn asked(act: Act<'_>, name: &str, target: &Reached, sent: u64) -> (Vec<String>,
 /// the act done, since a copy taken as kept when it wasn't leaves agents
 /// running through a stop untold; a failure is read by how the client
 /// ended, and one that ended any way unnamed here failed.
-fn read(answer: Result<String, String>, done: &str, unstarted: &str) -> Answer {
+pub(in crate::pause) fn read(
+    answer: Result<String, String>,
+    done: &str,
+    unstarted: &str,
+) -> Answer {
     let why = match answer {
         Ok(text) if text.split_whitespace().next() == Some(done) => return Answer::Done,
         Ok(text) if text.trim().is_empty() => {

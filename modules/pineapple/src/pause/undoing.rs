@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::reach::{self, Reached};
 use super::words::{couldnt, named};
-use super::{Plan, RETRY_MS, Runs, Took, file_of, names, units, write_paused};
+use super::{Plan, RETRY_MS, Runs, Took, beyond, file_of, names, units, write_paused};
 use crate::resume;
 
 /// Undoes what the stop `paused` records paused here and on each
@@ -438,7 +438,7 @@ fn steps(
     let mut machines_left = Vec::new();
     for machine in &machines {
         let one = match &said {
-            Some(said) if !stands => reach::elsewhere(plan, runs, machine, said, "resume", at),
+            Some(said) if !stands => beyond::elsewhere(plan, runs, machine, said, "resume", at),
             _ => Took {
                 machine: machine.machine.clone(),
                 failed: vec![unasked.to_owned()],
@@ -482,7 +482,7 @@ mod tests {
 
     use serde_json::json;
 
-    use super::{Plan, Reached, Took, Unmarked, reach};
+    use super::{Plan, Reached, Took, Unmarked, beyond};
     use crate::pause::System;
 
     #[test]
@@ -507,7 +507,7 @@ mod tests {
             asked: true,
         };
         let said = json!({"id": "stop-all-2"});
-        let unreached = reach::elsewhere(&plan, &mut runs, &at, &said, "stop", 1);
+        let unreached = beyond::elsewhere(&plan, &mut runs, &at, &said, "stop", 1);
         assert_eq!(
             (marked, unreached),
             (

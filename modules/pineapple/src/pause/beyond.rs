@@ -11,9 +11,11 @@ use std::io;
 
 use serde_json::{Value, json};
 
+use super::carry::node::{self, Act, Answer};
 use super::reach::{self, Reached};
-use super::system::Runs;
-use super::{Plan, Took};
+use super::system::{Runs, unstarted};
+use super::words::{both, couldnt};
+use super::{Plan, Took, file_of};
 
 /// Asks what the stop `said` on `host` asks beyond it, keeping each in
 /// `paused` with `keep` before it is asked, and answers how each other
@@ -63,7 +65,7 @@ pub(super) fn asked(
     // moment, which its resume's comes after.
     let since_ms = paused["at"].as_u64().unwrap_or_default();
     for machine in &asked {
-        let one = reach::elsewhere(plan, runs, machine, said, "stop", since_ms);
+        let one = elsewhere(plan, runs, machine, said, "stop", since_ms);
         // A machine mycelium never ran the stop on is kept as not asked:
         // its resume is tried once, which undoes nothing there if the stop
         // never landed, leaving only the mark that has the stop do
@@ -146,6 +148,80 @@ fn refuse(
         ));
     }
     true
+}
+
+/// The stop `said` asked of the machine `at` reaches, for `act`, stop
+/// or resume: first of its own node, to keep the stop's copy as it is
+/// here, standing or resumed (src/pause/carry/node.rs), which is all a
+/// machine made for agents takes, since a run there is an agent's and
+/// can't write its stops; and where the answer says the act isn't for
+/// the machine, as a run there, which writes the record and refuses
+/// agents' starts or lets them go. A run that fails is told with what
+/// the node said of the act, where a node said it. A machine whose node
+/// kept the copy parks each session that reads it, and one started
+/// there after reads it as it starts; its starts aren't refused by
+/// this, as a run's are.
+///
+/// The copy and the run are each stamped as sent as this machine's
+/// clock reads now and no sooner than `since`, the moment its stop was
+/// said or its resume began, each in milliseconds. Machines are asked
+/// one after another, so a run stamped with that moment alone would be
+/// taken to have begun as long before it did as the asks before it
+/// took, and its turn there to end that much too soon. A runner that
+/// reads no clock stamps it with `since`.
+pub(super) fn elsewhere(
+    plan: &Plan,
+    runs: &mut dyn Runs,
+    at: &Reached,
+    said: &Value,
+    act: &str,
+    since: u64,
+) -> Took {
+    let stop = said["id"].as_str().unwrap_or_default().to_owned();
+    let took = |failed: Vec<String>, reached: bool| Took {
+        machine: at.machine.clone(),
+        recorded: failed.is_empty(),
+        failed,
+        reached,
+        realm: at.realm.clone(),
+        stop: stop.clone(),
+    };
+    let Some(mycelium) = &plan.mycelium else {
+        return took(vec![super::undoing::NO_MYCELIUM_THERE.to_owned()], false);
+    };
+    let there = format!("{act} there");
+    let sent = reach::now_from(runs, since);
+    let (args, done) = node::asked(Act::Keep(said), &file_of(&stop), at, sent);
+    let node = match node::read(runs.run(mycelium, &args), done, &unstarted(mycelium)) {
+        Answer::Done => return took(Vec::new(), true),
+        Answer::Failed(failed) => {
+            return took(vec![couldnt(&there, &failed.why)], !failed.never_ran);
+        }
+        Answer::Unkept(node) => node,
+    };
+    let args = reach::run_there(
+        &at.machine,
+        at.realm.as_deref(),
+        reach::script(
+            said,
+            act,
+            at.realm.as_deref(),
+            reach::now_from(runs, since) / 1000,
+        ),
+    );
+    match runs.run(mycelium, &args) {
+        Ok(_) => took(Vec::new(), true),
+        Err(why) => {
+            let run = couldnt(&there, &reach::without_begun(&why));
+            // On the one line a failure here is told on, the run's cause
+            // and then what the node said of the act, where it said it.
+            let told = match node {
+                Some(node) => both(&run, &format!("; {}", node::NODE_SAID), &node),
+                None => run,
+            };
+            took(vec![told], !reach::didnt_run(&why))
+        }
+    }
 }
 
 #[cfg(test)]
@@ -255,8 +331,13 @@ mod tests {
             );
             assert_eq!(
                 here,
-                ["sessions", "starts list", "run --need machine=mac"],
-                "{name}: agents' starts aren't asked refused, and the Mac is asked to stop"
+                [
+                    "sessions",
+                    "starts list",
+                    r#"stops keep -- mac {"id":"stop-all-1","sent":0}"#
+                ],
+                "{name}: agents' starts aren't asked refused, and the Mac is asked to keep \
+                 the stop, which a node that says nothing of the act is asked no run for"
             );
         }
     }

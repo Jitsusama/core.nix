@@ -14,9 +14,10 @@ use super::Shut;
 const UNWRITTEN: &str = "couldn't write down what was undone";
 
 /// What a whole undo asks: agents' timers started once, their work
-/// thawed once, and four things in all, agents' starts let go and the
-/// other machine asked among them.
-const WHOLE: [usize; 3] = [1, 1, 4];
+/// thawed once, and five things in all, agents' starts let go among
+/// them and the other machine asked twice: its node to keep the stop
+/// as resumed and, that node being from before the act, the run.
+const WHOLE: [usize; 3] = [1, 1, 5];
 
 /// Whether `line` says a resume of this machine alone, its mark
 /// unwritten, and goes on to name no other: the line of a try of the
