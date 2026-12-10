@@ -3908,7 +3908,9 @@ impl Sensing {
 /// its bounds, at most [`SENSED_MOST`] lines and as many units shut
 /// in a line of at most [`SENSED_LONGEST`] bytes, and else why none.
 /// The node holds the ask until something moved, its own hour at
-/// most, so it is waited on for `within` and no longer. Once
+/// most, so it is waited on for `within` and no longer; a node
+/// built before 10 December 2026 answers at once, and its room
+/// asks again a minute on. Once
 /// `stopped` is dropped, as a later ask of the source takes this
 /// one's place or the link ends, the node is hung up on, which ends
 /// its wait, and the ask is answered that it was let go.
