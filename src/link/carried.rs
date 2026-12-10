@@ -95,13 +95,34 @@ const REFUSED_AGAIN_WITHIN: Duration = Duration::from_secs(30);
 /// never answered and one that carried and hung up among them, since
 /// such a node is restarting.
 fn asked_again_after(waited: Duration, carried: &io::Result<()>) -> Duration {
-    let Err(error) = carried else {
-        return ASKED_AGAIN_AFTER;
-    };
-    match error.get_ref() {
-        Some(why) if why.is::<Refused>() => (waited * 2).min(REFUSED_AGAIN_WITHIN),
-        _ => ASKED_AGAIN_AFTER,
+    if refused(carried) {
+        (waited * 2).min(REFUSED_AGAIN_WITHIN)
+    } else {
+        ASKED_AGAIN_AFTER
     }
+}
+
+/// Whether an asking of the node that ended as `carried` was refused
+/// by it ([`Refused`]): by a node that is there, then.
+fn refused(carried: &io::Result<()>) -> bool {
+    let why = carried.as_ref().err().and_then(io::Error::get_ref);
+    matches!(why, Some(why) if why.is::<Refused>())
+}
+
+/// What a link's asking of its node last knew of whether a node is
+/// there, which a start held for it goes by
+/// ([`super::node_away::Away`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct Node {
+    /// How often a node answered this link's asking at all, whether
+    /// it took the asks or refused them: each is a node at its
+    /// socket, the first as the link began and each after one that
+    /// came back, as after a restart.
+    pub(super) answered: u64,
+    /// Since when this asking found no node, where the last asking
+    /// ended with none there; none while a node holds the asks or
+    /// has just refused them.
+    pub(super) away: Option<tokio::time::Instant>,
 }
 
 /// How many pieces of a lend's answer the node holds for a reader that
@@ -880,16 +901,15 @@ fn running_on(
     handing
 }
 
-/// A link's asking of its node, until it is dropped, and how often
-/// the node has taken its asks so far.
-pub(super) struct Carrying(tokio::task::JoinHandle<()>, watch::Receiver<u64>);
+/// A link's asking of its node, until it is dropped, and what it
+/// last knew of whether a node is there.
+pub(super) struct Carrying(tokio::task::JoinHandle<()>, watch::Receiver<Node>);
 
 impl Carrying {
-    /// How often the node has taken this link's asks: once as the
-    /// link began, and once more each time the node came back, as
-    /// after a restart, which a start held for it waits on
+    /// What this asking last knew of the node ([`Node`]), which a
+    /// start held for a node away waits on
     /// ([`super::node_away::Away`]).
-    pub(super) fn took(&self) -> watch::Receiver<u64> {
+    pub(super) fn node(&self) -> watch::Receiver<Node> {
         self.1.clone()
     }
 }
@@ -909,8 +929,8 @@ impl Drop for Carrying {
 /// first takes the asks, or the first asking fails: a node that can't be
 /// reached places no start to miss them. What `machine` last `handed`
 /// this one goes to the node each time it reaches it, and again as it
-/// changes. What it answers counts each time the node takes the asks
-/// ([`Carrying::took`]), the first and each after a node came back.
+/// changes. What it answers says each time a node answers the asking
+/// and since when none does ([`Carrying::node`]).
 pub(super) fn from_node(
     node: PathBuf,
     (machine, copies): (&str, bool),
@@ -922,7 +942,7 @@ pub(super) fn from_node(
 ) {
     let (asks, asked) = mpsc::unbounded_channel();
     let (taken, first_taken) = oneshot::channel();
-    let (took, taking) = watch::channel(0_u64);
+    let (took, taking) = watch::channel(Node::default());
     let machine = machine.to_owned();
     let task = tokio::spawn(async move {
         let mut said = None;
@@ -936,6 +956,16 @@ pub(super) fn from_node(
                 let _ = first.send(());
             }
             wait = asked_again_after(wait, &carried);
+            if !refused(&carried) {
+                // The node hung up or none answered: away from now,
+                // unless it was already.
+                let now = tokio::time::Instant::now();
+                taken.1.send_if_modified(|node| {
+                    let noticed = node.away.is_none();
+                    node.away.get_or_insert(now);
+                    noticed
+                });
+            }
             if let Err(error) = carried {
                 let why = error.to_string();
                 if said.as_ref() != Some(&why) {
@@ -981,7 +1011,7 @@ async fn carry(
     node: &Path,
     (machine, copies): (&str, bool),
     asks: &mpsc::UnboundedSender<Ask>,
-    taken: &mut (Option<oneshot::Sender<()>>, watch::Sender<u64>),
+    taken: &mut (Option<oneshot::Sender<()>>, watch::Sender<Node>),
     handed: &mut watch::Receiver<Option<Hands>>,
 ) -> io::Result<()> {
     let (reading, mut writing) = UnixStream::connect(node).await?.into_split();
@@ -991,15 +1021,20 @@ async fn carry(
         .await
         .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "the node didn't answer"))??
         .ok_or_else(|| io::Error::other("the node hung up"))?;
+    // Counted whatever it answered, so a start held while the node
+    // was away hears that one is back: a start goes to the node over
+    // a connection of its own, whether or not the node lets this
+    // link carry.
+    taken.1.send_modify(|node| {
+        node.answered += 1;
+        node.away = None;
+    });
     match serde_json::from_str::<Reply>(&first) {
         Ok(Ok(Response::Carrying)) => {
             if let Some(first) = taken.0.take() {
                 // A link that no longer waits for it has nothing to hear.
                 let _ = first.send(());
             }
-            // Counted each time, so a start held while the node was
-            // away hears that it is back.
-            taken.1.send_modify(|took| *took += 1);
         }
         Ok(Err(why)) => return Err(io::Error::other(Refused(why))),
         _ => return Err(io::Error::other(format!("the node answered {first}"))),
@@ -1372,7 +1407,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(0).0),
+                &mut (Some(taken), watch::channel(Node::default()).0),
                 &mut watch::channel(None).1,
             )
             .await
@@ -1816,7 +1851,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(0).0),
+                &mut (Some(taken), watch::channel(Node::default()).0),
                 &mut watch::channel(None).1,
             )
             .await
@@ -2184,7 +2219,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(0).0),
+                &mut (Some(taken), watch::channel(Node::default()).0),
                 &mut watch::channel(None).1,
             )
             .await
@@ -2317,7 +2352,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(0).0),
+                &mut (Some(taken), watch::channel(Node::default()).0),
                 &mut watch::channel(None).1,
             )
             .await
@@ -2422,7 +2457,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(0).0),
+                &mut (Some(taken), watch::channel(Node::default()).0),
                 &mut watch::channel(None).1,
             )
             .await
@@ -3066,7 +3101,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(0).0),
+                &mut (Some(taken), watch::channel(Node::default()).0),
                 &mut watch::channel(None).1,
             )
             .await
@@ -3287,7 +3322,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(0).0),
+                &mut (Some(taken), watch::channel(Node::default()).0),
                 &mut watch::channel(None).1,
             )
             .await
@@ -3320,7 +3355,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(0).0),
+                &mut (Some(taken), watch::channel(Node::default()).0),
                 &mut watch::channel(None).1,
             )
             .await

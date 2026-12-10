@@ -3273,10 +3273,10 @@ const ASKS_TAKEN_WITHIN: Duration = Duration::from_secs(5);
 /// keeps in its own process never says it, since no line of this
 /// machine's let that one in.
 ///
-/// The last it answers counts each time the node takes the asks, for
-/// a link `machine` dialled alone: such a link outlives its node's
-/// restart, and holds a start asked meanwhile until the count moves
-/// ([`node_away::Away`]).
+/// The last it answers says what the asking knows of whether a node
+/// is there, for a link `machine` dialled alone: such a link outlives
+/// its node's restart, and holds a start asked meanwhile until a node
+/// answers anew ([`node_away::Away`]).
 async fn asked_of(
     starting: Option<&Starting>,
     (machine, copies): (&str, bool),
@@ -3284,7 +3284,7 @@ async fn asked_of(
 ) -> (
     Option<mpsc::UnboundedReceiver<Ask>>,
     Option<Box<dyn Send>>,
-    Option<watch::Receiver<u64>>,
+    Option<watch::Receiver<carried::Node>>,
 ) {
     let Some(starting) = starting else {
         return (None, None, None);
@@ -3311,8 +3311,8 @@ async fn asked_of(
                      yet; its facts go on, and a start there may find no link until it does"
                 ),
             }
-            let took = carrying.took();
-            (Some(asked), Some(Box::new(carrying)), Some(took))
+            let node = carrying.node();
+            (Some(asked), Some(Box::new(carrying)), Some(node))
         }
         None => (None, None, None),
     }
@@ -6081,13 +6081,14 @@ struct Handing {
 impl Handing {
     /// Hands `start` to the node and answers `ask` with what came of
     /// it, or that this link starts nothing where it hands its node
-    /// none. A start no node was there to take is held until the
-    /// node is back and handed on then, once
-    /// ([`node_away::Away::back`]): nothing of it left this link, so
-    /// nothing can have started. One the node was asked is never
-    /// held, whatever came of it, and neither is one held already.
+    /// none. A start that names itself and that no node was there
+    /// to take is held until the node is back and handed on then,
+    /// once ([`node_away::Away::back`]): nothing of it left this
+    /// link, so nothing can have started. One the node was asked is
+    /// never held, whatever came of it, and neither is one held
+    /// already.
     async fn hand(self, ask: u64, start: Start) {
-        let Some(node) = self.node else {
+        let Some(node) = self.node.clone() else {
             let refused = Err(format!("{} starts nothing over this link", self.named.0));
             // The link outlives this call, so its loop is there to send it.
             let _ = self.answering.send((ask, refused));
@@ -6100,23 +6101,14 @@ impl Handing {
         let reply = match starts::answer(to, from, start.clone(), self.said).await {
             Ok(reply) => reply,
             Err(starts::NoNode(why)) => {
-                let held = tokio::time::Instant::now();
-                let back = self.away.back(seen, named).await;
-                let held = held.elapsed().as_millis();
-                let asker = &self.named.1;
-                if back {
-                    said!(
-                        "mycelium: a start {asker} asked was held {held} ms while this \
-                         machine's node was away, and is handed on now that it is back"
-                    );
+                let began = tokio::time::Instant::now();
+                let fared = self.away.back(seen, named).await;
+                self.says_held(fared, began.elapsed(), &why);
+                if fared == node_away::Held::Back {
                     starts::answer(node, self.named, start, self.said)
                         .await
                         .unwrap_or_else(|starts::NoNode(why)| Err(why))
                 } else {
-                    said!(
-                        "mycelium: a start {asker} asked is refused after {held} ms, since \
-                         this machine's node is away: {why}"
-                    );
                     Err(why)
                 }
             }
@@ -6136,6 +6128,59 @@ impl Handing {
         });
         // A link that dropped meanwhile has nobody to answer.
         let _ = self.answering.send((ask, reply));
+    }
+
+    /// Says on the log how a start no node was there to take
+    /// `fared`, `held` so long, where it would be refused as `why`:
+    /// each start that was held, since a link holds few, and of
+    /// those refused with no hold only the first until a node
+    /// answers here again ([`node_away::Away::says`]), since the far
+    /// end sets how many of those there are. Nothing is said for a
+    /// link that holds nothing, as before any start was held.
+    fn says_held(&self, fared: node_away::Held, held: Duration, why: &str) {
+        use node_away::Held;
+        let (asker, held) = (&self.named.1, held.as_millis());
+        let unheld = match fared {
+            Held::Never => return,
+            Held::Back => {
+                said!(
+                    "mycelium: a start {asker} asked was held {held} ms while this \
+                     machine's node was away, and is handed on now that it is back"
+                );
+                return;
+            }
+            Held::Late { back: false } => {
+                said!(
+                    "mycelium: a start {asker} asked is refused after {held} ms, since \
+                     this machine's node is away: {why}"
+                );
+                return;
+            }
+            Held::Late { back: true } => {
+                said!(
+                    "mycelium: a start {asker} asked is refused after {held} ms: this \
+                     machine's node is back, and the start's turn among those held for \
+                     it came too late: {why}"
+                );
+                return;
+            }
+            Held::Unnamed => "it names nothing, so nothing would find it again".to_owned(),
+            Held::Gone(away) => format!(
+                "its node has been away {} s, too long to be restarting",
+                away.as_secs()
+            ),
+            Held::Full => format!(
+                "this link holds {} starts for its node already",
+                node_away::HELD_MOST
+            ),
+        };
+        if self.away.says() {
+            said!(
+                "mycelium: a start {asker} asked while this machine's node is away is \
+                 refused and not held, since {unheld}; no more is said of such starts \
+                 until a node answers here: {why}"
+            );
+        }
     }
 
     /// Answers `ask` that its arrival is refused for a mark this end
