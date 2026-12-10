@@ -262,6 +262,25 @@ Programs run beside the repository rather than built into the command:
   one. Such a line on main sets every pin of every change aside, and a
   change that adds no pin never reaches the reader, so
   `merge-gate-holds` asks it of the tree it builds, under each awk.
+- `writers-gate.sh`: a writer's own run of a head before it lands, on
+  a room lent for builds, as `writers-gate.sh HEAD [TIP]`, each a
+  whole sha. The quick lints come first, one after another, and a red
+  one ends the run. Then, beside one another: clippy, `red-first.sh`,
+  a type-check for a Mac, the library's tests and the rest of the
+  tests; the checks a merge waits for, as main's gate names them, at
+  the tip, or with no tip those the head's own gate names, but
+  clippy and the Mac's type-check, at the head; and the tests in a
+  debug build at the head where the merge gate owes them. Its log
+  says each step's rc, seconds and end, and its last step counts the
+  test programs that said a result against those cargo lists. Where
+  the tip's checks hold the Mac's type-check the run's own isn't run;
+  where the room can't fetch the Mac's library the step says `MAC
+  NOT RUN` and is no red. It lays the head in the checkout it stands
+  in, so it refuses one standing on a branch at another commit. Run
+  main's copy, as the gate is run; its opening comment says the rest.
+- `writers-gate-test.sh`: its cases, with stand-ins for nix,
+  nix-offload, cargo, rumdl and rustc that keep what they were asked,
+  which `merge-gate-holds` runs
 - `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
 - `merge-gate-test.sh`: the gate's cases, each in a repository made for
@@ -280,7 +299,7 @@ Programs run beside the repository rather than built into the command:
   before it merges, run beside them
 - `merge-gate-back-test.sh`: the gate's cases for a head that takes
   back one merge of main's, run beside them
-- `gate-test-kit.sh`: what the six share, sourced by each: their folder,
+- `gate-test-kit.sh`: what the eight share, sourced by each: their folder,
   git's settings, the checks kept as passed, and `expect`; it sets
   aside what a shell holds of a repository, as `red-first-test.sh`
   does, so neither commits in a repository a hook named
