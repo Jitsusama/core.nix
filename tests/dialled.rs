@@ -1193,6 +1193,62 @@ fn a_room_holds_to_its_name_a_line_named_by_a_file_that_lies_apart_from_its_ways
     log.says(HELD_AHEAD);
 }
 
+// What reads a room's ways wrote a naming line beneath every line
+// it wrote, whoever the way was heard from, and the node held the
+// far end to that name before its hello: a room beside this one
+// that passed a way on under another's name had the far end of
+// that line taken as that machine's own, its word of its way kept
+// as its own and its take read as that machine's (the security
+// desk's row, and the owner's bar on images whose script names a
+// sibling's way, 10 December 2026). A name the file written from
+// the ways gives holds only where, as its line is first dialled, a
+// way is kept under it as heard from the machine that made this
+// one or from the machine itself.
+#[test]
+fn a_room_holds_to_no_name_a_line_its_ways_file_names_by_a_siblings_word() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[("wren", "192.0.2.10")], &there);
+    made_by(home, "skiff");
+    named(home, &there);
+    saying_its_own(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+    let ways = home.join("s").join("mycelium").join("ways");
+
+    log.says(
+        "names the machine mycelium@192.0.2.10 reaches wren, and the way kept under that name \
+         was heard from tern, which is neither that machine nor the one kept as having made \
+         this one: its line is dialled held to no name",
+    );
+    told(home, "192.0.2.10");
+    let stands = fs::read_to_string(ways.join("wren")).expect("the way kept is read");
+    assert!(
+        stands.starts_with("# heard from tern at "),
+        "the far end of a line a sibling's word named had its own word of its way kept: \
+         {stands:?}"
+    );
+}
+
+// Nor where no way is kept under the name by then: the file is
+// written from the ways held, so a name with none is no word of
+// any machine this node heard.
+#[test]
+fn a_room_holds_to_no_name_a_line_its_ways_file_names_with_no_way_kept() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[], &there);
+    made_by(home, "skiff");
+    named(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+
+    log.says(
+        "names the machine mycelium@192.0.2.10 reaches wren, and no way is kept under that \
+         name: its line is dialled held to no name",
+    );
+}
+
 /// Stands in for a provider's program, and for the room it reaches:
 /// asked for a link, it says the node's own hello back as skiff, a
 /// machine that releases none, and declares what the node's machine
