@@ -47,6 +47,8 @@ mod garbage_delete;
 mod generations;
 mod git;
 mod holders;
+mod holders_clears;
+mod holders_rest;
 #[cfg(target_os = "linux")]
 mod host;
 #[cfg(target_os = "linux")]
@@ -54,6 +56,9 @@ mod host_deletes;
 mod journal;
 mod keeps;
 mod least;
+#[cfg(target_os = "linux")]
+mod least_beats;
+mod least_turns;
 mod ledger;
 #[cfg(target_os = "linux")]
 mod linux;

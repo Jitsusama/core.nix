@@ -24,6 +24,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "AnswerIds.js" as AnswerIds
+import "MeshAddress.js" as MeshAddress
 import "Order.js" as Order
 
 Provider {
@@ -71,8 +72,10 @@ Provider {
     readonly property var talks: {
         const byAddress = {};
         for (const record of AgentSources.talks) {
-            const address = String(record?.address ?? "").toUpperCase();
-            if (answers(record?.id))
+            // Filed only by an address of an address's shape: a record a
+            // session wrote at a long s was his talk with the one at the S.
+            const address = MeshAddress.capitals(record?.address);
+            if (address === "" || answers(record?.id))
                 continue;
             const talk = { id: typeof record?.id === "string" ? record.id : "", at: "",
                 words: "", stage: "", after: "", reply: "", why: "", came: "" };
@@ -130,7 +133,7 @@ Provider {
     // A session's talks, by its address in either case, as Agents' rows and
     // an orchestrator's show them.
     function talksOf(asked) {
-        const address = String(asked).toUpperCase();
+        const address = MeshAddress.capitals(asked);
         return (talks[address] ?? []).filter(talk => talk.words !== "").map(talk => thing({
             thing: true,
             key: `talk:${address}:${talk.id}`,
@@ -155,7 +158,7 @@ Provider {
     // A talk read: his words, how it went, and what came of it, each a row
     // Return copies, the reply in the talk's own drawer.
     function talkRows(address, id) {
-        const talk = (talks[String(address).toUpperCase()] ?? []).find(one => one.id === id);
+        const talk = (talks[MeshAddress.capitals(address)] ?? []).find(one => one.id === id);
         if (!talk)
             return [];
         const row = (key, side, copy) => copyRow({

@@ -205,6 +205,8 @@
 # kernel says whether a file whose header was written for less and whose
 # end was cut off is one it swaps to, and only a real Btrfs gives back
 # the room cut off and makes the file a start grows,
+# then lowered by 4 that day to the 47346 counted, an account asked a
+# second time for a since it could never have had being cut,
 # then by 95 that day for cargo's image copied afresh: only a real Btrfs
 # shows the disk still storing every byte of an image whose holes were
 # punched, which the file's own blocks never say, and letting go of them
@@ -227,7 +229,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47445;
+    vm-test-lines = 47441;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

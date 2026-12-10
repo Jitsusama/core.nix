@@ -104,7 +104,7 @@ impl Guard {
         // the telling, and its disk would say it clears until the next.
         self.end_survey(tick, "clear", surveyed);
         ended?;
-        self.remeasure = true;
+        self.remeasure.asked = true;
         Ok(true)
     }
 

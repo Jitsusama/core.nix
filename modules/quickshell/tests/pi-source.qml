@@ -13,6 +13,7 @@
 // case holds, and otherwise 1, saying which didn't.
 import QtQuick
 import "PiSource.js" as Pi
+import "launcher/MeshAddress.js" as MeshAddress
 
 QtObject {
     Component.onCompleted: {
@@ -144,6 +145,15 @@ QtObject {
             goes);
         expect("and one whose every address fits is kept as it came",
             going[0].presence === named["session:s-fits"].presence, goes);
+        // The launcher's own rule for a name read from a look or a talk record
+        // (launcher/MeshAddress.js) is this one's, name for name.
+        const names = ["A012", "skiff7", "ABCDEFGHIJKL", "ABCDEFGHIJKLM", "", "SKI\nFF",
+            "\u017fKIFF", "A-B", "A B", 7, null, undefined, ["A012"]];
+        expect("the launcher's files hold a name to the shape pi's source holds one to",
+            names.every(name => MeshAddress.shaped(name) === Pi.shaped(name))
+                && MeshAddress.capitals("skiff7") === "SKIFF7"
+                && MeshAddress.capitals("\u017fkiff") === "" && MeshAddress.capitals(7) === "",
+            JSON.stringify(names.map(name => [MeshAddress.shaped(name), Pi.shaped(name)])));
 
         const records = Pi.sessions(sorted, "skiff");
         const of = id => records.find(one => one["gen_ai.conversation.id"] === id);

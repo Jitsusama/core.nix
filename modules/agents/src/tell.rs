@@ -494,6 +494,32 @@ mod tests {
     }
 
     #[test]
+    fn a_name_reaches_one_that_only_lists_it_until_its_owner_is_held() {
+        // A successor lists the name of the session it took over from, so
+        // a line by that name reaches it while no session owns the name.
+        let lister = session(&["KELP", "REEF"], "QEST-1-KELP", "running");
+        let owner = session(&["REEF"], "QEST-1-ELSE", "running");
+        let to = |held: &[Value]| {
+            let routes = routes(held, &[], &[]);
+            (
+                routes.by_address("reef").map(|heard| heard.to),
+                routes.heard("reef").map(|heard| heard.to),
+            )
+        };
+        assert_eq!(
+            to(std::slice::from_ref(&lister)),
+            (Some("KELP".to_owned()), Some("KELP".to_owned())),
+            "with no owner held, the one listing it hears, by address or as a quest's name"
+        );
+        assert_eq!(
+            to(&[lister, owner]),
+            (Some("REEF".to_owned()), Some("REEF".to_owned())),
+            "and its owner once held, though the lister came first and the node lists no \
+             quest by the name"
+        );
+    }
+
+    #[test]
     fn a_line_is_answered_to_no_address_out_of_its_shape() {
         // A session writes its own presence, and `to` goes into the talk
         // line's sent row: a line break would split it, and the long s

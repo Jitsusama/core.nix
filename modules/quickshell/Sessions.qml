@@ -132,9 +132,9 @@ Singleton {
 
     // A session parked, by any address it goes by, or null.
     function parkedAs(address) {
-        const upper = String(address).toUpperCase();
-        return parked.find(one => (one.presence?.addresses ?? [one.address])
-            .some(each => String(each).toUpperCase() === upper)) ?? null;
+        const upper = PiSource.capitals(address);
+        return upper === "" ? null : parked.find(one => (one.presence?.addresses
+            ?? [one.address]).some(each => PiSource.capitals(each) === upper)) ?? null;
     }
     readonly property int working: running.filter(session => session.presence.busy).length
     // Those waiting on Joel, as each says while it does: { kind, since,
@@ -1020,7 +1020,7 @@ Singleton {
     // the ask it stands on then is the one put off from here on, and what
     // it asks after needs him (WantsLeft.js's visited).
     function wantSeen(address, at) {
-        const upper = String(address ?? "").toUpperCase();
+        const upper = PiSource.capitals(address);
         wantsLeave(WantsLeft.visited(wantsLeft, upper, wantRecords[upper], at));
     }
     function wantsLeave(left) {
@@ -5245,7 +5245,14 @@ Singleton {
     // Says what became of a steer by the node's answer, the agents
     // daemon's to an act it did by one included, and whether it was put.
     function steered(address, answer, act) {
-        const upper = String(address).toUpperCase();
+        const upper = PiSource.capitals(address);
+        // A name out of an address's shape names no session, so its
+        // refusal is said of none: in capitals a long s reads as the S
+        // of another's, whose row would be told it was refused.
+        if (upper === "") {
+            Report.say(`unsteered a name out of an address's shape: ${answer?.error?.message ?? ""}`);
+            return false;
+        }
         const machine = answer?.steered?.machine;
         if (machine) {
             Report.say(`steered ${upper} on ${machine}`);
@@ -5255,7 +5262,7 @@ Singleton {
         Report.say(`unsteered ${upper}: ${why}`);
         if (act === "wake")
             root.wakesRefused += 1;
-        unsteered(running.find(one => String(one.address).toUpperCase() === upper)
+        unsteered(running.find(one => PiSource.capitals(one.address) === upper)
             ?? parkedAs(upper) ?? { address: upper }, why, String(act ?? ""));
         return false;
     }
@@ -6084,7 +6091,7 @@ Singleton {
     // (wantSeen).
     signal visited(string address)
     function visit(address) {
-        const upper = String(address ?? "").toUpperCase();
+        const upper = PiSource.capitals(address);
         if (upper === "")
             return;
         wantSeen(upper);

@@ -1419,37 +1419,72 @@ or launchd, and [`home.nix`][2] the account's.
   standing debt reads as a day's spike does. So each guard keeps the
   least each disk it watches had in use each day, thirty days of them
   by the day in UTC, in its state folder's `least.json`
-  (`src/least.rs`): read at each heartbeat from the status it just
-  wrote, and written at a day's first reading and then only 64 MiB
-  under its least, so a disk being cleared writes a few times. It is
-  written unflushed, as swap's most is: the heartbeat's thread never
-  waits on a disk that's filling, and a write that fails is tried
-  again at the next beat. Both guards keep it, each once it has a
-  status of its own, since the status names only the disks a guard's
-  own sources lie on and a home on a disk of its own is its
-  account's alone; the account reads both and takes the lesser of a
-  day both kept.
+  (`src/least.rs`): each place its status names is measured at each
+  heartbeat, with its disk asked before the measure and after, so
+  the bytes of one disk are never kept as a day of another where a
+  mount lands between them: no reading is kept at such a beat. It is
+  written at a day's first reading and then only 64 MiB under its
+  least, so a disk being cleared writes a few times, and unflushed,
+  as swap's most is: the heartbeat's thread never waits on a disk
+  that's filling. A read or a write that fails is said once for as
+  long as it fails the same way, each as its own, and tried again at
+  the next beat. Both guards keep it, each once it has a status of its own,
+  since the status names only the disks a guard's own sources lie on
+  and a home on a disk of its own is its account's alone; the account
+  reads both and takes the lesser of a day both kept. The machine's
+  is every account's to read, made so again at each start; an
+  account's guard keeps its own to its account.
   Days are kept by the place watched, with the number its disk had.
   Off Btrfs that number is a device's, which a boot may hand to
   another disk, so a place's days are a disk's only while the place
   is on the disk they were kept of: the account reads none of a
-  place that is on another disk now, and the keeper starts its days
-  again. The days kept are the thirty newest up to today, by their
-  count and not the calendar, and the account reads none after
-  today: a clock set far ahead for a beat so costs one day, not
-  thirty, and the day it leaves isn't said. A file that won't read
-  is said and set aside as `least.json.unread`, and a reader passes
-  over what it doesn't know, so a later guard may keep more there.
+  place that is on another disk now. A place read on another disk
+  has its days set by, those of the three disks it was on last, and
+  takes them up again once it is back: a beat can meet a place
+  between its disk's unmounting and the guard's next look, when the
+  folder left is on the disk beneath. Only a Btrfs disk's days are
+  set by, since its number is made from the filesystem's own id: a
+  device's, and a container's on a Mac, are let go as the place is
+  read on another, or the same number met again could have another
+  disk take them up. Sixteen places are kept. A new one takes the
+  room of one the guard no longer watches, the one whose newest day
+  up to today is oldest and of those the first by its path, and with
+  sixteen watched at once the rest have no day kept, which is said
+  once with how many. A place whose disk won't say which it is for a
+  beat is watched all the same, and keeps its room. The days kept are the
+  thirty newest up to today, by their count and not the calendar,
+  and the account reads none after today: a clock set far ahead for
+  a beat so costs one day, not thirty, and the day it leaves isn't
+  said until the clock reaches it, when it reads as that day's own.
+  A clock set behind leaves a day that reads as the oldest until
+  thirty newer are kept. Neither is told from a real day, which
+  would take a clock to trust above the one that was wrong. A key
+  that isn't written as a day is none. The file is read at a guard's
+  first beat with a disk. One that isn't what a guard keeps is said
+  and set aside as `least.json.unread`; one that can't be read for
+  another reason is left as it is, and nothing is kept or written
+  until a beat reads it, since a write would take its days. What a
+  later guard keeps there beside what this one knows is written back
+  as it was read, so going back a release loses none of it: beside
+  a place's days it goes with them, set by and taken up as they
+  are, and is let go where they are. The release before this one
+  knows no days set by, and drops them at its first write.
   Under the table the account says, of each of the disk's two lines
-  the use is past, the last day the disk was within it, or on how
-  many days kept it was past it and the oldest of them, and that
-  days are UTC's; the JSON's row has them as `last_within`, and as
-  `days_past` and `past_each_day_since`, null where they don't hold.
-  It doesn't say "since before": the oldest day was read from when
-  its guard started, and a day no guard ran has no reading, so the
-  count of days is what tells a standing debt from a guard new to
-  the disk. A day that dipped within a line by under 64 MiB below a
-  reading already kept may read as one that stayed past it.
+  the use is past, the last day kept that the disk was within it and
+  on how many days kept since it was past it, or, where no day kept
+  had it within, on how many it was past it and the oldest of them,
+  and that days are UTC's; the JSON's row has them as `last_within`
+  and `days_past`, with `oldest_day_kept` beside them, null where
+  they don't hold. `days_past` beside a `last_within` is the days
+  kept since it, which may be none, and beside a null `last_within`
+  it is every day kept: a reader tells a disk within its line on no
+  day kept by the null `last_within`, never by a `days_past`. It
+  doesn't say "since before": the oldest day was read from when its
+  guard started, and a day no guard ran has no
+  reading, so the count of days is what tells a standing debt from a
+  guard new to the disk. A day that dipped within a line by under
+  64 MiB below a reading already kept may read as one that stayed
+  past it.
 - **Swap's most.** A swap file is real disk whether it's used or not, and
   what it needs to be is answered only by how much was in use at its
   most. The account's guard reads `/proc/meminfo` at each heartbeat and
@@ -1544,19 +1579,84 @@ or launchd, and [`home.nix`][2] the account's.
   fault passing moves no stamp, while what the account may not read is
   left out of every walk until a change of mode or owner stamps it.
   The kept sizes are saved unflushed, since a measure runs on a disk
-  short of room and they need not outlast the boot. Known and left:
+  short of room: a file a hard stop left older or unreadable only has
+  more walked. Known and left:
   - A place that is a folder in a busy subvolume, as a cache under the
     home is, shares that subvolume's stamp, which moves with any write
-    there, so it is walked each time, as before.
+    there, so no stamp spares it: it rests instead where its walk is
+    costly, as the next point says.
   - A stamp under a tenth of a second old is none, since a second write
     to one file within the kernel's clock tick stamps nothing until its
     blocks are written out.
   - A machine that went down hard replays what was synced without
-    moving the stamp, so sizes kept in another boot are let go, and the
-    first measure after a boot walks everything.
-  - Off Btrfs, and on a Mac, nothing is kept and every place is walked.
-  - Nothing asks for a whole measure, and a kept size has no age: one
-    is taken again only once its stamp moves or the boot changes.
+    moving the stamp, so sizes kept by a stamp in another boot are let
+    go, and the first measure after a boot walks every place but those
+    that rest.
+  - Off Btrfs no stamp keeps a size, so every place is walked but
+    those that rest; on a Mac, which tells no reads, none rests.
+  - Nothing asks for a whole measure, and a size kept by a stamp has
+    no age: one is taken again only once its stamp moves or the boot
+    changes.
+- **A place costly to walk rests.** A stamp spares a place that is a
+  subvolume of its own and none of those in a home's one subvolume,
+  which any write in the home moves: on 10 December a measure spared
+  821 places and still read 7.8 GB walking the rest, four times a day.
+  Nothing tells a guard without root what changed inside a subvolume,
+  so a measure keeps what each place's walk cost beside the sizes, in
+  `sized.json`'s `walks`: when, the size it gave, how long it took,
+  what it read from disk and why no stamp keeps the size, where none
+  does (`unstamped`, `unsettled` for a subvolume changed within a tenth
+  of a second of the ask, `missed` for a fault that hid part of it,
+  `failed`). A place whose stamp doesn't spare it, and whose last walk
+  read 16 MiB or more from disk within the day, isn't walked: it takes
+  that walk's size. A walk reads only what the page cache doesn't
+  hold, so one that read less is cheap to make again and is made each
+  measure. What a walk cost outlives a boot, as a size kept by a stamp
+  doesn't. Three things end a rest before its day:
+  - A clear of the guard's own that may have taken from the place at
+    or after its walk: a reclaim, one that failed part way, a folder
+    kept for what was written as it was emptied, and a delete a guard
+    before left half done. Each is kept with its time for a day, by
+    where its path lies with links resolved and, for a command's
+    clear, the folder it ran in; a guard starting reads them from its
+    journal's end, so one started between a clear and the next measure
+    sizes the place all the same. Past 4,096 the root stands for them
+    all, and no place rests on a walk older than the newest.
+  - Another folder at the path: a rest is of the folder walked, by its
+    device and inode, so one removed and made again is walked.
+  - A disk nearly full or worse: no place rests at a measure begun
+    then, since which place grew is worth every walk.
+
+  The measure's `walk` line says how many places it `rested`, and
+  after it a `sized` line names each of its three costliest walks that
+  read 16 MiB or more, or took five seconds where reads aren't told:
+  the place, what the walk read, how long it took, the size and why no
+  stamp keeps it. The ledger's entry keeps when each rested size is
+  of, so a guard started again reads sizes and their days from one
+  file, and a place's growth is said over the time between the two
+  walks its sizes are of. A rested holder's `as_of` is when its size is
+  of, and it says so in words: the day and the minute, in UTC.
+  `src/holders/walks.rs` holds it. Known and left:
+  - The day bounds which measure may still rest a place, not how old
+    a size a holder says: that is older by the wait for the next
+    measure, twelve hours at most while a disk is pressed and nothing
+    holds the measure off, and stands as long as none runs.
+  - The ledger reads no growth of a place while it rests, then what
+    it grew since its last walk at once.
+  - What anything but the guard removed or wrote it never knew: such a
+    place says its older size, with its day, until its rest ends,
+    though the measure the disks' own movement set off may be the one
+    that rests it. Nothing asks for one place to be sized sooner.
+  - A guard starting reads its clears from the last mebibyte of each
+    journal file, thousands of lines: a clear written before those
+    within the day isn't read, and its place may rest.
+  - A disk that hands a freed inode's number to the next folder made,
+    as ext4 does and Btrfs seldom does, can have a folder made again
+    taken for the one walked, until its day ends.
+  - A walk whose reads can't be told never rests, as on a Mac, nor one
+    a fault cut into, nor one kept from ahead of a clock set back. A
+    clock set back by less than the walk's age lengthens its rest by
+    as much.
 - **Wear.** The machine's guard on Linux also says how hard each disk
   is written and how worn it is: what it wrote since boot, from the
   kernel's count at every step, and over the last hour awake, once ten
@@ -1757,6 +1857,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
 | `src/holders.rs`          | what holds each disk, and whose it is                    |
+| `src/holders/walks.rs`    | what each place's last walk cost, and whether it rests   |
 | `src/subvolume.rs`        | when anything in a Btrfs subvolume last changed, as it says |
 | `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |
