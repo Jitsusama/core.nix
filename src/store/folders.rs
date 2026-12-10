@@ -253,6 +253,10 @@ pub struct Folders {
     /// The name this store's node is told the machine that keeps
     /// copies says ([`Self::told_copies`]): held, never written.
     copies: Option<Arc<str>>,
+    /// The name this store's node is told that machine says where
+    /// it dials this one ([`Self::told_copies_dial_in`]): held,
+    /// never written.
+    copies_in: Option<Arc<str>>,
     /// The presence files the scans couldn't read, and when one last said
     /// why it came up short.
     patience: Arc<Mutex<Patience>>,
@@ -755,6 +759,7 @@ impl Folders {
             said: Arc::default(),
             each: false,
             copies: None,
+            copies_in: None,
             patience: Arc::default(),
             reading: Arc::default(),
             leased: Arc::default(),
@@ -1186,6 +1191,18 @@ impl Folders {
     #[must_use]
     pub fn told_copies(mut self, name: Option<&str>) -> Self {
         self.copies = name.map(Arc::from);
+        self
+    }
+
+    /// This store as one whose node is told `name` is what the
+    /// machine that keeps copies of the quests shared with this
+    /// machine says in its hello, where that machine dials this
+    /// one, or is told of no such machine
+    /// ([`Store::copies_dials_in`]). Held as [`Self::told_copies`]
+    /// holds its name, and written nowhere.
+    #[must_use]
+    pub fn told_copies_dial_in(mut self, name: Option<&str>) -> Self {
+        self.copies_in = name.map(Arc::from);
         self
     }
 
@@ -2396,6 +2413,10 @@ impl Store for Folders {
 
     fn copies_named(&self) -> Option<String> {
         self.copies.as_deref().map(str::to_owned)
+    }
+
+    fn copies_dials_in(&self) -> Option<String> {
+        self.copies_in.as_deref().map(str::to_owned)
     }
 
     fn reached_over(&self, way: &str) -> io::Result<Vec<String>> {

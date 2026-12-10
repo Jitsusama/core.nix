@@ -1332,6 +1332,15 @@ struct Node {
     /// PROTOCOL.md says what a node does with it.
     #[arg(long = "ssh-keeps-copies", value_name = "NAME=DEST=KNOWN_HOSTS", value_parser = keeper_said)]
     keeps_copies: Option<Keeper>,
+    /// The machine that keeps copies of the quests shared with this
+    /// machine, where that machine dials this node: the name it says
+    /// in its hello, and no more. It is let in under that name by a
+    /// line of this node's file of keys that says it keeps copies
+    /// and by no other way, and no record of it is kept here. A
+    /// node given `--ssh-keeps-copies` too goes by that word alone.
+    /// PROTOCOL.md says what a node does with it.
+    #[arg(long = "copies-link-in", value_name = "NAME")]
+    copies_link_in: Option<String>,
     /// The `mycelium` command on the other machines.
     #[arg(long, default_value = "mycelium")]
     remote_command: String,
@@ -1701,6 +1710,17 @@ struct Keeper {
     known: PathBuf,
 }
 
+/// What a node's start line says of the machine that keeps copies.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Copies {
+    /// The name it says where this node dials it
+    /// (`--ssh-keeps-copies`).
+    named: Option<String>,
+    /// The name it says where it dials this node
+    /// (`--copies-link-in`).
+    dials_in: Option<String>,
+}
+
 /// What `--ssh-keeps-copies` says, as `NAME=DEST=KNOWN_HOSTS`: the
 /// machine's name, the destination and the file its key is read from.
 ///
@@ -1870,7 +1890,10 @@ impl Node {
     /// file is taken, and names a key. The word lets nothing in by
     /// itself, so a node that can't keep it says so and stops, rather
     /// than run on as if none were given and leave whoever wrote it to
-    /// find out.
+    /// find out. `--copies-link-in` is held to a name a record is
+    /// kept under, the same way; given beside the other word it is
+    /// not taken, which is said, and the node starts: a node that
+    /// dials that machine is not also dialled by it.
     ///
     /// # Errors
     ///
@@ -1879,6 +1902,22 @@ impl Node {
     /// asked wrongly, or a file that isn't taken or that holds no
     /// line that could name a key.
     fn keeper_held(&self) -> io::Result<()> {
+        if let Some(name) = &self.copies_link_in {
+            if let Err(error) = mycelium::store::folders::copies_name(name) {
+                return Err(asked_wrongly_by(format!(
+                    "--copies-link-in names {name:?} as the machine that keeps copies, which \
+                     is no name a machine's record is kept under ({error}), so a link that \
+                     says it couldn't be told from another machine's"
+                )));
+            }
+            if self.keeps_copies.is_some() {
+                tell!(
+                    "mycelium: --copies-link-in {name} is not taken: this node is given \
+                     --ssh-keeps-copies too and goes by that word alone, its own dial held \
+                     to a file of keys"
+                );
+            }
+        }
         let Some(Keeper {
             name,
             destination: keeper,
@@ -1922,10 +1961,15 @@ impl Node {
         Ok(())
     }
 
-    /// The name this node is told the machine that keeps copies
-    /// says, none where it is given no word of one.
-    fn copies(&self) -> Option<String> {
-        (self.keeps_copies.as_ref()).map(|keeper| keeper.name.clone())
+    /// The names this node is told the machine that keeps copies
+    /// says: by `--ssh-keeps-copies` where this node dials it, by
+    /// `--copies-link-in` where it dials this node, and none where
+    /// it is given no word of one. Given both it goes by its own
+    /// dial's and takes no other ([`Self::keeper_held`] says so).
+    fn copies(&self) -> Copies {
+        let named = (self.keeps_copies.as_ref()).map(|keeper| keeper.name.clone());
+        let dials_in = (self.copies_link_in.clone()).filter(|_| named.is_none());
+        Copies { named, dials_in }
     }
 
     /// What holds the dial of `destination` to a file of keys, where
@@ -5004,7 +5048,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // store settles the realm again, as every command's does, and finds
     // it settled.
     place::settle_named(&state, &realm, &machine)?;
-    let (store, membership, shares) = open_node(here, realm, copies.as_deref())?;
+    let (store, membership, shares) = open_node(here, realm, &copies)?;
     builds.linked = linked_by(&store, &membership.machine);
     let mut given = node::Given {
         // Read before the shares go to `sharing`, in the order written.
@@ -5583,9 +5627,10 @@ fn run_link(
             here.steer.get_or_insert(keeps.steers);
             here.mesh.get_or_insert(keeps.mesh);
             here.state.get_or_insert(keeps.state);
-            (keeps.held, keeps.parked, Some(keeps.shares), keeps.copies)
+            let copies = (keeps.copies, keeps.copies_in);
+            (keeps.held, keeps.parked, Some(keeps.shares), copies)
         }
-        None => (place::held(&realm), place::parked(), None, None),
+        None => (place::held(&realm), place::parked(), None, (None, None)),
     };
     let steers = here.steer.clone().unwrap_or_else(place::steer);
     let state = here.state.clone().unwrap_or_else(place::state);
@@ -5597,8 +5642,8 @@ fn run_link(
     let left = (awaited.0.saturating_sub(began.elapsed()), awaited.1);
     let (store, membership, own) = open_dialled(here, realm, left)?;
     // A link never hears its node's start line: its store holds the
-    // name its node said the machine that keeps copies says.
-    let store = store.told_copies(copies.as_deref());
+    // names its node said the machine that keeps copies says.
+    let store = (store.told_copies(copies.0.as_deref())).told_copies_dial_in(copies.1.as_deref());
     let holds = HeldOff(state.join(HELD_OFF));
     refused_names_kept(state.clone(), keyed);
     // A node that says no shares shares nothing, so its link doesn't.
@@ -6544,16 +6589,52 @@ fn open(here: Here, realm: String) -> io::Result<(Folders, Realm, Places)> {
 /// Opens the realm's store for this machine's node, settling its realm
 /// first where none is settled yet: the one store that reads the
 /// folders for the node, and so the one that may keep a far session's
-/// stamp unwritten. It is told `copies`, the name the node's start
+/// stamp unwritten. It is told `copies`, the names the node's start
 /// line gave the machine that keeps copies, which it holds for each
-/// of the node's links and writes nowhere ([`Folders::told_copies`]).
-fn open_node(
-    here: Here,
-    realm: String,
-    copies: Option<&str>,
-) -> io::Result<(Folders, Realm, Places)> {
+/// of the node's links and writes nowhere ([`Folders::told_copies`],
+/// [`Folders::told_copies_dial_in`]).
+fn open_node(here: Here, realm: String, copies: &Copies) -> io::Result<(Folders, Realm, Places)> {
     let opened = open_as(here, realm, place::settle_realm)?;
-    Ok((opened.0.told_copies(copies), opened.1, opened.2))
+    let dials_in = copies_dialling_in(&opened.0, &opened.1.machine, copies.dials_in.as_deref());
+    let store = (opened.0.told_copies(copies.named.as_deref())).told_copies_dial_in(dials_in);
+    Ok((store, opened.1, opened.2))
+}
+
+/// The name `told` by `--copies-link-in` as this node takes it, on
+/// the machine `here`: none where it is this machine's own name,
+/// which no far end may say, so the word is not taken and that is
+/// said. A record an earlier link left of the name is taken away
+/// as the node starts, since no record is kept of that machine
+/// and one left as ready would have work placed on it until its
+/// link next came in; one that can't be is said and left.
+fn copies_dialling_in<'told>(
+    store: &Folders,
+    here: &str,
+    told: Option<&'told str>,
+) -> Option<&'told str> {
+    let name = told?;
+    if name.eq_ignore_ascii_case(here) {
+        tell!(
+            "mycelium: --copies-link-in {name} is not taken: it is this machine's own \
+             name, and the machine that keeps copies of the quests shared with this \
+             machine is another"
+        );
+        return None;
+    }
+    match store.remove_machine(name) {
+        Ok(false) => {}
+        Ok(true) => tell!(
+            "mycelium: the record an earlier link left of {name} is taken away: this node \
+             is told {name} is the machine that keeps copies of the quests shared with \
+             this machine, of which no record is kept, so no work is placed on it and no \
+             session is carried to it"
+        ),
+        Err(error) => tell!(
+            "mycelium: the record an earlier link left of {name} can't be taken away \
+             ({error}), so it reads as that link left it until {name}'s link is let in"
+        ),
+    }
+    Some(name)
 }
 
 /// How long a dialled link waits for this machine's node to settle its
@@ -11520,7 +11601,8 @@ mod tests {
     /// copies: the name where it dials that machine, and the name
     /// where that machine dials it.
     fn copies_told(told: &super::Node) -> (Option<String>, Option<String>) {
-        (told.copies(), None)
+        let told = told.copies();
+        (told.named, told.dials_in)
     }
 
     // The security seat's row on a room (10 December 2026): the

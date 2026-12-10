@@ -2000,6 +2000,15 @@ pub struct Keeps {
     /// alike, as no name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub copies: Option<String>,
+    /// The name it is told the machine that keeps copies of the
+    /// quests shared with its machine says in its hello, where that
+    /// machine dials this one and is let in by a key whose line
+    /// says it keeps copies: a link that comes in lets that name in
+    /// by such a key alone and keeps no record of its machine. Left
+    /// out by a node told of no such machine, and by one of a build
+    /// before it said so, which a link reads alike, as no name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copies_in: Option<String>,
 }
 
 /// Where a node keeps the quests it shares.

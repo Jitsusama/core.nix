@@ -18,7 +18,7 @@ use super::*;
 /// keeps copies says where it dials this node, as a node's store is
 /// as it is opened.
 fn told_dials_in(store: &Memory, name: &str) {
-    let _ = (store, name);
+    store.tell_copies_dial_in(Some(name));
 }
 
 /// The far end's halves of a pipe, and skiff's end of the link over

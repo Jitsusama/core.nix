@@ -28,7 +28,7 @@ use crate::store::Store;
 type Keeping = Box<dyn Fn(&str, &str) + Send + Sync>;
 
 /// What each link of this process does as it refuses a far end the
-/// name of the machine that keeps copies ([`its_own_dial_alone`]),
+/// name of the machine that keeps copies ([`its_own_way_alone`]),
 /// where the process said ([`keep_refusals_by`]). A link that comes
 /// in is a process of its own: why it ended is said to its far end
 /// alone, and only once that end has gone or said more, so it keeps
@@ -46,7 +46,7 @@ pub fn keep_refusals_by(keep: impl Fn(&str, &str) + Send + Sync + 'static) {
 /// Whether `name` is the one this node is told the machine that
 /// keeps copies says, whatever the case of its letters: nothing is
 /// kept or moved under such a name by any way but that machine's
-/// own dial, which names none ([`its_own_dial_alone`]).
+/// own dial, which names none ([`its_own_way_alone`]).
 #[must_use]
 pub fn says_its_name(store: &impl Store, name: &str) -> bool {
     (store.copies_named()).is_some_and(|told| told.eq_ignore_ascii_case(name))
@@ -65,22 +65,123 @@ pub fn says_its_name(store: &impl Store, name: &str) -> bool {
 /// says its node is told ([`Store::copies_named`]), which it holds
 /// for its process and reads from no file: there is no read to
 /// fail, so no link is let in unasked.
-pub(super) fn its_own_dial_alone(store: &impl Store, said: &str) -> Result<(), String> {
-    match store.copies_named() {
-        Some(told) if told.eq_ignore_ascii_case(said) => {
-            let why = crate::declared::controls_escaped(&format!(
-                "{said} said hello over a way that is not the dial held to a file of keys, \
-                 and this node is told that {told} is the machine that keeps copies of the \
-                 quests this machine shares, which is reached by that dial alone: the link \
-                 is refused, and nothing is kept or moved under that name"
-            ));
-            if let Some(keep) = REFUSALS.get() {
-                keep(said, &why);
-            }
-            Err(why)
-        }
-        _ => Ok(()),
+///
+/// A node may be told instead that the machine dials it
+/// ([`Store::copies_dials_in`]). Then a far end that says that
+/// name, letter for letter, is let in by the one link `by_its_key`
+/// says came in by a key whose line says its machine keeps copies,
+/// a hand's line and never a way's
+/// ([`super::Membership::keeps_copies`]), and is refused over every
+/// other way; and a far end let in by such a key that says any
+/// other name is refused too, so a line of the file of keys that
+/// gives the word to another name makes no plain link of it. A
+/// node told of no such machine asks nothing here, and a link's
+/// started-with word alone changes nothing.
+pub(super) fn its_own_way_alone(
+    store: &impl Store,
+    said: &str,
+    by_its_key: bool,
+) -> Result<(), String> {
+    // Said no longer than a name a node may be told: a far end
+    // chooses its own, and what is kept of a refusal is paced by
+    // lines that stay short.
+    let shown: String = (said.chars())
+        .take(crate::store::folders::COPIES_NAME_MOST)
+        .collect();
+    let why = match (store.copies_named(), store.copies_dials_in()) {
+        (Some(told), _) if told.eq_ignore_ascii_case(said) => format!(
+            "{shown} said hello over a way that is not the dial held to a file of keys, \
+             and this node is told that {told} is the machine that keeps copies of the \
+             quests this machine shares, which is reached by that dial alone: the link \
+             is refused, and nothing is kept or moved under that name"
+        ),
+        (_, Some(told)) if by_its_key && told == said => return Ok(()),
+        (_, Some(told)) if by_its_key => format!(
+            "{shown} said hello over a link let in by a key whose line says its machine \
+             keeps copies of the quests shared with it, and this node is told that the \
+             machine that keeps copies of the quests shared with this machine says {told}, \
+             letter for letter: the link is refused, and nothing is kept or moved under \
+             either name"
+        ),
+        (_, Some(told)) if told.eq_ignore_ascii_case(said) => format!(
+            "{shown} said hello over a way that is not a link let in by a key whose line \
+             says its machine keeps copies, and this node is told that {told} is the \
+             machine that keeps copies of the quests shared with this machine, which \
+             dials this node and is let in by such a key alone: the link is refused, \
+             and nothing is kept or moved under that name"
+        ),
+        _ => return Ok(()),
+    };
+    let why = crate::declared::controls_escaped(&why);
+    if let Some(keep) = REFUSALS.get() {
+        keep(&shown, &why);
     }
+    Err(why)
+}
+
+/// Whether a record is kept of what a link's far end says of its
+/// machine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Record {
+    /// As of any machine that links.
+    Kept,
+    /// None: it is the machine this node is told keeps copies and
+    /// dials it ([`dials_in_as`]).
+    LeftOut,
+}
+
+/// Whether a record is kept of the machine that said hello as
+/// `said`, which none is where both hold: this node is told that
+/// name is what the machine that
+/// keeps copies of the quests shared with this machine says where
+/// it dials this one ([`Store::copies_dials_in`]), and `by_its_key`
+/// says the link came in by a key whose line says its machine keeps
+/// copies. Both, and never the link's word alone: that is the word
+/// of whoever starts that end, and the name is the node's own start
+/// line's. The node hands every machine its store holds to
+/// placement and to carries, so a record kept as ready would have
+/// work placed on a machine that takes none.
+pub(super) fn dials_in_as(store: &impl Store, by_its_key: bool, said: &str) -> Record {
+    if by_its_key && store.copies_dials_in().is_some_and(|told| told == said) {
+        Record::LeftOut
+    } else {
+        Record::Kept
+    }
+}
+
+/// Takes away the record an earlier link left of `name`, the
+/// machine this node is told keeps copies and dials it
+/// ([`dials_in_as`]), as its link is let in: one left by a link
+/// from before the node was told, or by an older build. Removed by
+/// the name the node was told, which the far end has just said
+/// letter for letter. One that can't be taken away is said and
+/// left: the link is worth more than the record.
+pub(super) fn record_left_taken_away(store: &impl Store, name: &str) {
+    match store.remove_machine(name) {
+        Ok(false) => {}
+        Ok(true) => said!(
+            "the record an earlier link left of {name} is taken away: {name} is let in as \
+             the machine that keeps copies of the quests shared with this machine, by a \
+             key whose line says so, and no record is kept of that machine, so no work is \
+             placed on it and no session is carried to it"
+        ),
+        Err(error) => said!(
+            "the record an earlier link left of {name} can't be taken away ({error}), so \
+             it reads as that link left it, though {name} is let in as the machine that \
+             keeps copies of the quests shared with this machine"
+        ),
+    }
+}
+
+/// What the log says once as such a link is let in
+/// ([`dials_in_as`]).
+pub(super) fn kept_out_said(name: &str) -> String {
+    format!(
+        "{name} is linked as the machine this node is told keeps copies of the quests \
+         shared with this machine, let in by a key whose line says so: no record of it \
+         is kept, so no work is placed on it and no session is carried to it, and \
+         all else crosses its link as any machine's"
+    )
 }
 
 /// Whether `frame` is of a kind that crosses a link with the machine
