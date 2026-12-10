@@ -756,7 +756,10 @@ seat leads, is matched as at home: its sender is found by an address
 its presence lists, letter for letter, and the leader it names is the
 seat only by an address of the seat's, in any case. Where a session
 that ended and one that stands list one address, what the one that
-stands says of who leads it is read, also where it says none does. At
+stands says of who leads it is read, also where it says none does.
+Where two that stand list one address, or two that ended, the word of
+one that names a leader is read over that of one that names none, and
+of two that each name one, that of the session whose id sorts last. At
 home a question to a named group wakes each member.
 That home and rooms differ here is a known
 difference, kept until a link marks a
