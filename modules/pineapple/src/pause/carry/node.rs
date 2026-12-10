@@ -94,8 +94,10 @@
 //! than one past the last put for its stop, which is noted before it
 //! is put (`note.rs`), so a clock stepped back misorders nothing while
 //! the note is kept. Joel's stop on everything, which isn't carried
-//! from here, notes the same in its pause's record
-//! (src/pause/beyond.rs). Where the note is lost, as with a state folder
+//! from here, notes its stamp so in its pause's record before any
+//! machine is asked (src/pause/beyond.rs), and each try of its
+//! resume's once the try has answered (src/pause/undoing.rs).
+//! Where the note is lost, as with a state folder
 //! put back, the clock alone orders them: a keep is then refused until
 //! the clock passes what the node holds, and is asked again each
 //! minute as any refused. A refusal is that record's
@@ -426,8 +428,10 @@ fn ended(why: &str) -> Option<i32> {
 /// asked the run alone, beside its lot's acts; one whose run does the
 /// act it said itself wasn't for it joins them, and one whose run
 /// fails, for any cause but that it couldn't start here, is one of
-/// them no longer, in any realm. No copy says it was sent sooner than
-/// `sent`, which is left as when the last lot's say they were.
+/// them no longer, in any realm. The first lot's copies say they
+/// were sent at `sent`, which whoever asks noted before, and each
+/// lot's after it as the clock reads then and no sooner; `sent` is
+/// left as when the last lot's say they were.
 pub(super) fn give(
     here: Here<'_>,
     runs: &mut dyn Runs,
@@ -452,11 +456,14 @@ pub(super) fn give(
     let mut script = None;
     let unstarted = unstarted(mycelium);
     let mut answers = Vec::new();
-    for lot in at.chunks(AT_ONCE) {
-        // Read as each lot is put, so a lot that follows one that hung
-        // isn't stamped as sent before the hang, and never sooner than
-        // the lot before it or the floor the note keeps.
-        *sent = reach::now_from(runs, here.at).max(*sent);
+    for (before, lot) in at.chunks(AT_ONCE).enumerate() {
+        // The first lot is put as sent when the note says, read once
+        // and noted before this. Each after it is read as it is put,
+        // so one that follows a lot that hung isn't stamped as sent
+        // before the hang, and never sooner than the lot before it.
+        if before > 0 {
+            *sent = reach::now_from(runs, here.at).max(*sent);
+        }
         let sent = *sent;
         let mut run = |one: &Reached| {
             let script = script.get_or_insert_with(|| match act {
@@ -575,223 +582,4 @@ fn all(runs: &mut dyn Runs, mycelium: &Path, asked: &[Vec<String>]) -> Vec<Resul
 }
 
 #[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::{
-        ACT_SAID, Act, Answer, CUT, HERE_SAID, NODE_SAID, Reached, WORDS_MOST, asked, copy, read,
-        run_failed,
-    };
-
-    /// How `answer` to an act reads: which way, and for a failure
-    /// whether it never ran, what it holds back, its machine or,
-    /// alone, the stop a node refused or one never sent, and why; for
-    /// an act left to the run, who said so, the machine of itself or
-    /// another.
-    fn reads(answer: Result<&str, &str>) -> (&'static str, bool, &'static str, String) {
-        let answer = answer.map(str::to_owned).map_err(str::to_owned);
-        match read(answer, "mycelium can't run: ") {
-            Answer::Done => ("done", false, "", String::new()),
-            Answer::Unkept(why, its_own) => {
-                let who = if its_own { "itself" } else { "another" };
-                ("unkept", false, who, why.unwrap_or_default())
-            }
-            Answer::Failed(failed) => {
-                let holds = match (failed.alone, failed.refused) {
-                    (false, false) => "machine",
-                    (true, false) => "unsent",
-                    (true, true) => "refused",
-                    (false, true) => "refused, yet not alone",
-                };
-                ("failed", failed.never_ran, holds, failed.why)
-            }
-        }
-    }
-
-    #[test]
-    fn an_act_names_its_realm_first_and_its_machine_and_stop_after_the_options_end() {
-        let room = |realm: Option<&str>| Reached {
-            machine: "room".to_owned(),
-            realm: realm.map(str::to_owned),
-            asked: true,
-        };
-        let standing = json!({"words": "stop", "resumed": null});
-        let resumed = json!({"words": "stop", "resumed": {"at": 5}});
-        let words = |act: Act<'_>, name: &str, realm: Option<&str>| {
-            asked(act, name, &room(realm), 9).join(" ")
-        };
-        assert_eq!(
-            words(Act::Keep(&standing), "n", Some("work")),
-            concat!(
-                "stops keep --realm work -- room ",
-                r#"{"id":"n","resumed":null,"sent":9,"words":"stop"}"#
-            ),
-            "a standing stop is a keep of its copy, in the realm the machine is reached in, \
-             saying when it was sent"
-        );
-        assert_eq!(
-            (
-                words(Act::Keep(&resumed), "n", None),
-                words(Act::End("here"), "-x", None)
-            ),
-            (
-                r#"stops keep -- room {"id":"n","resumed":{"at":5},"sent":9,"words":"stop"}"#
-                    .to_owned(),
-                concat!(
-                    r#"stops keep -- room {"id":"-x","resumed":{"at":9,"by":"pineapple, "#,
-                    r#"which keeps it no longer on here"},"sent":9}"#
-                )
-                .to_owned()
-            ),
-            "a stop resumed is a keep of its copy as resumed, so a node holds what refuses \
-             the stop sent before it; one kept here no longer is a keep too, of a bare \
-             copy that says it was resumed, and never a drop; each comes after the \
-             options' end"
-        );
-    }
-
-    #[test]
-    fn only_the_word_for_the_act_asked_reads_as_done() {
-        let done = ("done", false, "", String::new());
-        assert_eq!(
-            reads(Ok("kept slack-C1-1.0\n")),
-            done,
-            "a keep kept, whatever follows the word"
-        );
-        for (said, why) in [
-            ("dropped\n", "mycelium didn't answer `kept`: dropped"),
-            ("keptish\n", "mycelium didn't answer `kept`: keptish"),
-            ("not kept\n", "mycelium didn't answer `kept`: not kept"),
-            (" \n", "mycelium answered nothing"),
-        ] {
-            assert_eq!(
-                reads(Ok(said)),
-                ("failed", false, "machine", why.to_owned()),
-                "{said:?} doesn't say the copy is kept, so the stop is given again"
-            );
-        }
-    }
-
-    #[test]
-    fn how_the_client_ended_says_whether_the_run_is_asked_or_the_act_failed() {
-        for (status, who, whose) in [
-            (78, Some(NODE_SAID), "itself"),
-            (76, Some(ACT_SAID), "another"),
-            (64, Some(HERE_SAID), "another"),
-            (77, None, "itself"),
-        ] {
-            let said =
-                format!("mycelium: of (exit status: 65), not for it (exit status: {status})");
-            let told = who.map_or_else(String::new, |who| format!("{who}{said}"));
-            assert_eq!(
-                reads(Err(&said)),
-                ("unkept", false, whose, told),
-                "ending {status}, the act isn't for the machine, and what was said of why \
-                 is kept to tell, opened by who is known to have said it; only the \
-                 machine's own node, or its end of the link, says it of the machine itself"
-            );
-        }
-        let room = "r".repeat(34);
-        let old = format!(
-            "mycelium: too-old: {room}'s link here is too old to carry a stop's record \
-             (exit status: 76)"
-        );
-        let (.., told) = reads(Err(&old));
-        assert!(
-            told.starts_with(&format!("{ACT_SAID}mycelium: too-old: {room}'s link here ")),
-            "the longest of the lines its owners word for 76, of a room named in 34 \
-             characters, still says whose is too old in the start that is told: {told}"
-        );
-        let unreached = "mycelium: unreached: no link reaches room now (exit status: 69)";
-        assert_eq!(
-            reads(Err(unreached)),
-            ("failed", true, "machine", unreached.to_owned()),
-            "one the act never reached never ran it, as a run that never ran"
-        );
-        for refused in [
-            "mycelium: refused: its folder holds 256 stops (exit status: 65)",
-            "mycelium: said (exit status: 78) of another (exit status: 65)",
-        ] {
-            assert_eq!(
-                reads(Err(refused)),
-                ("failed", false, "refused", refused.to_owned()),
-                "a record a node refused failed alone, whatever else its machine takes, \
-                 as one its node answered, and no run is asked"
-            );
-        }
-        for said in [
-            "mycelium: unknown: room didn't answer within 30 s (exit status: 75)",
-            "mycelium: No such file or directory (os error 2) (exit status: 1)",
-            "mycelium: cut off (exit status: 78) (signal: 9 (SIGKILL))",
-            "mycelium: (exit status: 78 )",
-        ] {
-            assert_eq!(
-                reads(Err(said)),
-                ("failed", false, "machine", said.to_owned()),
-                "any other end is a failure that may have reached it, and no run is asked"
-            );
-        }
-        let unsent = "mycelium can't run: Argument list too long (os error 7)";
-        assert_eq!(
-            reads(Err(unsent)),
-            ("failed", false, "unsent", unsent.to_owned()),
-            "an act that couldn't start here sent nothing, so it too failed alone"
-        );
-        for printed in [
-            "mycelium can't run: so it printed (exit status: 1)",
-            "mycelium can't run: so it printed (signal: 9 (SIGKILL))",
-            "mycelium can't run: so it printed (signal: 34)",
-        ] {
-            assert_eq!(
-                (
-                    reads(Err(printed)),
-                    run_failed(printed, None, "mycelium can't run: ").alone,
-                ),
-                (("failed", false, "machine", printed.to_owned()), false),
-                "a client that started ended with a status or by a signal, so what it \
-                 or a machine's run printed, opening as one that couldn't start does, \
-                 is no act or run unsent"
-            );
-        }
-        assert!(
-            run_failed(unsent, None, "mycelium can't run: ").alone,
-            "and a run that couldn't start here is one unsent, as an act"
-        );
-    }
-
-    #[test]
-    fn a_copy_holds_what_a_guard_reads_under_the_name_kept_here_with_its_words_cut() {
-        let long = "\u{e9}".repeat(WORDS_MOST + 1);
-        let record = json!({
-            "id": "slack:C1:1.0", "shadow": false, "said_by": "U1", "where": "there",
-            "words": long, "said_at": "1.0", "heard_at": 2, "by_joel": false,
-            "reaches": ["everything"], "fell_back": false, "resumed": null,
-            "widened": {"at": 1, "by": "joel"}, "stopped_by": null,
-        });
-
-        let copied = copy("slack-C1-1.0", &record, 7);
-
-        let cut = format!("{}{CUT}", "\u{e9}".repeat(WORDS_MOST));
-        assert_eq!(
-            copied,
-            json!({
-                "id": "slack-C1-1.0", "shadow": false, "said_by": "U1", "where": "there",
-                "words": cut, "reaches": ["everything"], "resumed": null, "sent": 7,
-            }),
-            "only what a guard reads, the id the file's name, when it was sent, the words \
-             cut by characters"
-        );
-        let mut whole = record.clone();
-        whole["words"] = json!("\u{e9}".repeat(WORDS_MOST));
-        assert_eq!(
-            copy("n", &whole, 0)["words"],
-            whole["words"],
-            "words no longer than the most are kept whole"
-        );
-        assert_eq!(
-            copy("n", &json!({"shadow": false, "sent": 1}), 3),
-            json!({"id": "n", "shadow": false, "sent": 3}),
-            "a field the record lacks is left out"
-        );
-    }
-}
+mod tests;

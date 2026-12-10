@@ -16,7 +16,12 @@
 //! the note holding the first lot's stamp until the give answers; and
 //! a note lost leaves the clock alone to order by, as does one
 //! forgotten once every machine took its stop's end, for a stop said
-//! again under that name.
+//! again under that name. The note is put in place unsynced, so that
+//! a stop's way to each machine waits on no disk, which is slowest
+//! when agents write hardest: a power loss may put back the note from
+//! before a give, with its older stamp, as well as none, and the
+//! clock, which a power loss may leave behind too, then orders alone
+//! until it passes what a node holds.
 
 use std::fs;
 use std::io;

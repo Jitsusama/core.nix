@@ -414,11 +414,11 @@ impl Carrier {
             .unwrap_or_else(|| Note::read(state, name))
     }
 
-    /// Notes, before the stop kept under `name` is put to `lacking`,
-    /// each of them `note` doesn't name, as one that may hold it, and
-    /// when its next copy says it was sent: no sooner than now, and
-    /// later than the last put for it, whatever the clock reads
-    /// (`note.rs`). A note that can't be written is unsaid here: the
+    /// Notes, before the stop kept under `name`, or its end, is put to
+    /// `lacking`, each of them `note` doesn't name, as one that may
+    /// hold it, and when its next copy says it was sent: no sooner
+    /// than now, and later than the last put for it, whatever the
+    /// clock reads (`note.rs`). A note that can't be written is unsaid here: the
     /// give's own note, written once it has answered, says so and is
     /// kept in memory in its place.
     fn owed(here: Here<'_>, runs: &dyn Runs, name: &str, note: &mut Note, lacking: &[Reached]) {
@@ -603,16 +603,21 @@ impl Carrier {
     /// Ends the stop kept under `name` on each machine it was given to,
     /// since it is kept here no longer, and forgets each machine that
     /// took its end: a node keeps a bare copy that says it was resumed,
-    /// sent later than the last copy put for the stop, and a machine
-    /// that takes a run has the copy it was given taken away.
+    /// sent later than the last copy put for the stop and noted so
+    /// before it is put, as a stop's is, and a machine that takes a
+    /// run has the copy it was given taken away.
     fn take_away(&mut self, here: Here<'_>, runs: &mut dyn Runs, name: &str) -> Vec<Carried> {
-        let note = self.given(here.state, name);
-        let mut sent = note.sent.saturating_add(1);
+        let mut note = self.given(here.state, name);
         let (mut kept, taking): (Vec<_>, Vec<_>) = note
             .machines
-            .into_iter()
+            .iter()
+            .cloned()
             .partition(|(target, _)| self.waits(&target.machine, here.at, Gift::Removal, name));
         let targets: Vec<Reached> = taking.iter().map(|(target, _)| target.clone()).collect();
+        // A stop heard again under the name is so sent after this end,
+        // whatever cuts the end off and whatever the clock reads then.
+        Self::owed(here, runs, name, &mut note, &targets);
+        let mut sent = note.sent;
         let takers = &mut self.takers;
         let act = Act::End(here.host);
         let answers = node::give(here, runs, &targets, name, act, takers, &mut sent);

@@ -418,11 +418,19 @@ fn each_machine_is_kept_as_asked_before_any_node_is_asked() {
     let peeked = first.map(|at| &here.held[at]);
     let noted = |one: &Value| one["asked"] == true;
     let asked = peeked.and_then(|record| record["machines"].as_array());
+    // Each record kept with the machines, at whatever was asked since.
+    let unstamped = |record: &&Value| record["machines"][0].is_object() && record["sent"] != 1;
     assert_eq!(
-        asked.map(|machines| machines.iter().map(noted).collect()),
-        Some(vec![true, true]),
+        (
+            asked.map(|machines| machines.iter().map(noted).collect()),
+            here.held.iter().filter(unstamped).count(),
+        ),
+        (Some(vec![true, true]), 0),
         "a stop cut off as it asks the first machine's node still owes each \
-         machine its resume, a room as the Mac: {peeked:?}"
+         machine its resume, a room as the Mac, and no record names the machines \
+         without when the stop's copies say they were sent, so its resume is sent \
+         after: {:?}",
+        here.held
     );
     let _ = fs::remove_dir_all(&state);
 }
