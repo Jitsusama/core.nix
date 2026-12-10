@@ -309,6 +309,30 @@ fn ssh_that_outlasts_its_terminal(home: &Path) {
     );
 }
 
+/// An `ssh` in `home` that says each run in `asked` with the words it
+/// was given and shows `far joined`. One asked for skiff then stays
+/// until something is written to `ends` in `home`, which is made here
+/// as a pipe, and ends well, as a join does whose far program ended.
+/// One asked for any other machine stays as [`ssh_that_names`]'s
+/// does.
+fn ssh_that_ends_well_once_told(home: &Path) {
+    let ends = home.join("ends");
+    let made = Command::new("mkfifo").arg(&ends).status();
+    assert!(made.is_ok_and(|made| made.success()), "a pipe is made");
+    program(
+        home,
+        "ssh",
+        &format!(
+            "echo \"run $*\" >> '{asked}'\necho 'far joined'\n\
+             case \" $* \" in *' skiff '*) cat '{ends}' > /dev/null; exit 0 ;; esac\n\
+             if [ -t 0 ]; then exec cat > /dev/null; fi\n\
+             exec sleep 1000\n",
+            asked = home.join("asked").display(),
+            ends = ends.display(),
+        ),
+    );
+}
+
 /// An `ssh` in `home` that says each run in `asked` and ends at
 /// once as a dropped way does.
 fn ssh_that_drops(home: &Path) {
@@ -1525,6 +1549,7 @@ fn a_join_started_again_as_its_last_window_goes_follows_the_session_a_carry_took
     until("the join keeps the session it saw", || {
         held.join("taken1.seat").exists().then_some(())
     });
+    waits("the join, its window open, watches the node");
 
     // The carry: from here on the node lists the session on kestrel
     // alone, to whoever asks or watches.
@@ -1551,6 +1576,154 @@ fn a_join_started_again_as_its_last_window_goes_follows_the_session_a_carry_took
         (lines_of(&asked, " kestrel "), lines_of(&asked, " skiff ")),
         (1, 1),
         "the first window was joined on skiff and the next on kestrel"
+    );
+}
+
+// A join whose words ran watched nothing, so a session a carry took
+// while its window stood open was followed only once that window had
+// closed: until then the window stayed on the machine the session
+// had left, and went with that machine (Joel, 9 December 2026: "as
+// long as we move sessions before turning down cloud machines it
+// shouldn't matter. do we not have a way to do that yet?"). The join
+// now watches its node while its words run and follows the session
+// as the node lists it elsewhere, its window still open.
+#[test]
+fn a_join_with_a_window_open_follows_its_session_to_the_machine_a_carry_took_it_to() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let mut holder = holder_told(
+        home.path(),
+        "open1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let waits = |what: &str| {
+        let waited = node.watching.recv_timeout(PATIENCE);
+        assert!(waited.is_ok(), "never: {what}");
+    };
+    waits("the join watches the node");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let mut first = window(&held, "open1");
+    sees(&mut first, "far joined");
+    until("the join keeps the session it saw", || {
+        held.join("open1.seat").exists().then_some(())
+    });
+    waits("the join, its window open, watches the node");
+
+    // The carry: from here on the node lists the session on kestrel
+    // alone, and says so to the watch that stands.
+    let words = kestrel_words(home.path());
+    let there = seat_on("kestrel", "0e50", "idle", &words);
+    let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
+    *node.lists.lock().expect("no thread panicked") = all.to_string();
+    node.says
+        .send(on_kestrel("0e50", "idle", &words))
+        .expect("the node says the session moved");
+
+    sees(&mut first, "far joined");
+    let pointed = says(&held.join("open1.json"), |said| {
+        said["command"] == serde_json::json!(words)
+    });
+    assert_eq!(pointed["joined"], 1, "its window still on it: {pointed}");
+    assert_eq!(
+        lines_of(&home.path().join("said"), "Harbour work moved to kestrel."),
+        1,
+        "saying where it went"
+    );
+    let asked = home.path().join("asked");
+    assert_eq!(
+        (lines_of(&asked, " kestrel "), lines_of(&asked, " skiff ")),
+        (1, 1),
+        "the one window was joined on skiff and then on kestrel"
+    );
+    assert!(
+        holder.0.try_wait().ok().flatten().is_none(),
+        "and the hold stands throughout"
+    );
+}
+
+// The far program of a session a carry takes may end before this
+// machine's node lists the session where it went: a join whose words
+// ended well ended its hold at once, and the window closed on a
+// session that ran on elsewhere. A join whose words ended otherwise
+// than as a dropped way does now asks its node whether a carry takes
+// the session it saw, and where one does it waits, its window open,
+// for the node to list the session, and follows it there.
+#[test]
+fn a_join_whose_words_ended_as_a_carry_took_its_session_waits_and_follows_it() {
+    let home = short_home();
+    ssh_that_ends_well_once_told(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let mut holder = holder_told(
+        home.path(),
+        "taken2",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let mut first = window(&held, "taken2");
+    sees(&mut first, "far joined");
+    until("the join keeps the session it saw", || {
+        held.join("taken2.seat").exists().then_some(())
+    });
+
+    // The carry: the node says one takes the session and lists it
+    // nowhere, and the far program ends.
+    let carry = serde_json::json!([{
+        "key": "carry:skiff:c0ffee",
+        "kind": "carry",
+        "at": "2026-11-16T10:04:00Z",
+        "by": "person",
+        "session": "0e50",
+        "from": "skiff",
+        "to": "kestrel",
+        "machine": "skiff",
+        "state": "carrying",
+    }]);
+    *node.carries.lock().expect("no thread panicked") = listing(&carry);
+    let unlisted = serde_json::json!({"SessionsChanged": {"sessions": []}});
+    *node.lists.lock().expect("no thread panicked") = unlisted.to_string();
+    fs::write(home.path().join("ends"), "ended\n").expect("the far program is told to end");
+
+    let said = home.path().join("said");
+    until("the join says it waits for where its session went", || {
+        (lines_of(&said, "Harbour work is being carried from skiff.") == 1).then_some(())
+    });
+    assert!(
+        node.asked.load(Ordering::SeqCst) >= 1,
+        "having asked its node whether a carry takes it"
+    );
+    assert!(
+        holder.0.try_wait().ok().flatten().is_none(),
+        "the hold stands while the carry does"
+    );
+
+    // The session arrives: the node lists it on kestrel to each watch
+    // that begins, and ends those that stood, as a node replaced does.
+    let words = kestrel_words(home.path());
+    let there = seat_on("kestrel", "0e50", "idle", &words);
+    let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
+    *node.lists.lock().expect("no thread panicked") = all.to_string();
+    node.hangs_up();
+
+    sees(&mut first, "far joined");
+    let pointed = says(&held.join("taken2.json"), |said| {
+        said["command"] == serde_json::json!(words)
+    });
+    assert_eq!(pointed["joined"], 1, "its window still on it: {pointed}");
+    assert_eq!(
+        lines_of(&said, "Harbour work moved to kestrel."),
+        1,
+        "saying where it went"
+    );
+    let asked = home.path().join("asked");
+    assert_eq!(
+        (lines_of(&asked, " kestrel "), lines_of(&asked, " skiff ")),
+        (1, 1),
+        "the one window was joined on skiff and then on kestrel"
     );
 }
 
@@ -2013,6 +2186,7 @@ fn a_hold_that_ends_takes_the_session_its_join_kept_with_it() {
     until("the join keeps the session it saw", || {
         kept.exists().then_some(())
     });
+    waits("the join, its window open, watches the node");
     drop(first);
     waits("the join started again watches the node");
 
