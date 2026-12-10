@@ -744,7 +744,7 @@ fn the_first_machine_owed_keeps_its_name_beside_stops_of_forty_characters_howeve
     }
     let line = said(2 * pause::LINE_MOST, &took);
     assert!(
-        line.chars().count() == pause::LINE_MOST - 88
+        line.chars().count() == pause::LINE_MOST - 15
             && line.ends_with(&format!(
                 "; {} (in {}, for {} and 1060 more) and 1000 more machines (also for {} and \
                  2059 more) {HOLDS_ON}",
@@ -757,7 +757,7 @@ fn the_first_machine_owed_keeps_its_name_beside_stops_of_forty_characters_howeve
          keeps its name on a line long before it, where no second machine fits \
          beside it and a thousand are counted with stops only they are owed, though \
          it and they are owed more stops than a line names and each count runs to \
-         four figures; 88 characters are left of what the line may hold: {}",
+         four figures; 15 characters are left of what the line may hold: {}",
         line.chars().count()
     );
 }
