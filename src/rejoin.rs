@@ -1606,15 +1606,18 @@ static BY_THE_LINE: std::sync::Mutex<Option<rustix::termios::Termios>> =
 /// a Ctrl+C typed between its tries was kept and handed to it, and
 /// so reached the far session, and the far terminal began with the
 /// same modes, an SSH handing on those it finds (our council 000132
-/// of 10 December 2026).
+/// of 10 December 2026). It is put back as each try begins and as
+/// the command ends ([`rejoin`]), however it does: a holder starts
+/// a program that quit unasked again on the same terminal, in a
+/// process that kept nothing to put back (our council 000133). What
+/// was typed is dropped as the modes are set, in the one act, so no
+/// key typed between the two is kept.
 fn terminal_put_back() {
-    use rustix::termios::{OptionalActions, QueueSelector, tcflush, tcsetattr};
+    use rustix::termios::{OptionalActions, tcsetattr};
     let Some(was) = BY_THE_LINE.lock().ok().and_then(|mut was| was.take()) else {
         return;
     };
-    let terminal = rustix::stdio::stdin();
-    let _ = tcflush(terminal, QueueSelector::IFlush);
-    let _ = tcsetattr(terminal, OptionalActions::Now, &was);
+    let _ = tcsetattr(rustix::stdio::stdin(), OptionalActions::Flush, &was);
 }
 
 /// Has the terminal this process reads hand each key over as it is
@@ -2278,13 +2281,8 @@ impl Over {
         }
         let ended = match taken {
             Some(saw) => {
-                let ended = self
-                    .awaits_a_carry(&mut windows, &mut seat, &saw, code)
-                    .await;
-                // Before the join started in this one's place, or
-                // whatever else the hold starts next, reads it.
-                terminal_put_back();
-                ended
+                self.awaits_a_carry(&mut windows, &mut seat, &saw, code)
+                    .await
             }
             None => code,
         };
@@ -2483,6 +2481,10 @@ impl Joining for Over {
         if self.words.is_empty() {
             return Err(no_words());
         }
+        // A window that stayed had its keys handed over as typed:
+        // whatever this try comes to, it begins on the terminal as
+        // it was before.
+        terminal_put_back();
         if let Some(ended) = self.waits_for_a_window().await {
             return Ok(ended);
         }
@@ -2502,9 +2504,6 @@ impl Joining for Over {
         // window where the words before them had run: those stand,
         // which is said, and the node's are taken again only once
         // it says others (our council 000102 of 9 December 2026).
-        // A window that stayed had its keys handed over as typed:
-        // the words run on the terminal as it was before.
-        terminal_put_back();
         let mut joined = match (started(&self.words), before) {
             (Err(error), Some(before)) => {
                 let named = self.words.first().cloned().unwrap_or_default();
@@ -2796,7 +2795,21 @@ async fn ends_with(
 /// where its person can read it, and is cleared only then. One line
 /// is said a try, so no faster than the least wait.
 /// Ctrl+C, as `interrupted` resolves, ends it with [`INTERRUPTED`].
+/// However it ends, a terminal set to hand keys over as typed is
+/// put back as it was ([`terminal_put_back`]).
 pub async fn rejoin(
+    on: &str,
+    joining: &mut impl Joining,
+    waits: Waits,
+    interrupted: impl Future<Output = ()>,
+) -> io::Result<u8> {
+    let ended = tries(on, joining, waits, interrupted).await;
+    terminal_put_back();
+    ended
+}
+
+/// What [`rejoin`] ends with, before the terminal is put back.
+async fn tries(
     on: &str,
     joining: &mut impl Joining,
     waits: Waits,

@@ -2212,6 +2212,20 @@ fn a_window_that_stays_on_its_holds_own_join_closes_at_ctrl_d() {
     });
 }
 
+/// Whether `modes`, as `stty -a` says a terminal's, are of one
+/// read by the line that takes its signals' keys and echoes: each
+/// of the three said as set, a word of its own, and none as unset.
+fn by_the_line(modes: &str) -> bool {
+    let said = |mode: &str| {
+        modes
+            .split(|at: char| at.is_whitespace() || at == ';')
+            .any(|word| word == mode)
+    };
+    ["icanon", "isig", "echo"]
+        .iter()
+        .all(|mode| said(mode) && !said(&format!("-{mode}")))
+}
+
 /// An `ssh` in `home` that says each run in `asked` and the modes
 /// of the terminal it reads in `modes`, a line `--` after each, and
 /// ends 3, as a join there that ended so.
@@ -2259,12 +2273,146 @@ fn a_join_run_again_at_return_starts_its_words_on_the_terminal_as_it_was() {
     let said = fs::read_to_string(&modes).expect("the modes are said");
     let (first_run, again) = said.split_once("--").expect("two runs");
     assert!(
-        first_run.contains(" icanon") && first_run.contains("isig"),
+        by_the_line(first_run),
         "the first run reads its terminal by the line: {first_run}"
     );
     assert!(
-        !again.contains("-icanon") && !again.contains("-isig"),
+        by_the_line(again),
         "and so does the run after Return: {again}"
+    );
+}
+
+/// An `ssh` in `home` that says each run in `asked` with the words
+/// it was given and shows `far joined`. One asked for skiff then
+/// stays until something is written to `ends` in `home`, made here
+/// as a pipe, and ends well. One asked for any other machine says
+/// the modes of the terminal it reads in `modes`, a line `--`
+/// after, and stays as [`ssh_that_names`]'s does.
+fn ssh_that_says_its_terminal_elsewhere(home: &Path) {
+    let ends = home.join("ends");
+    let made = Command::new("mkfifo").arg(&ends).status();
+    assert!(made.is_ok_and(|made| made.success()), "a pipe is made");
+    program(
+        home,
+        "ssh",
+        &format!(
+            "echo \"run $*\" >> '{asked}'\n\
+             case \" $* \" in *' skiff '*)\n\
+             echo 'far joined'; cat '{ends}' > /dev/null; exit 0 ;; esac\n\
+             stty -a >> '{modes}' 2>&1\necho -- >> '{modes}'\necho 'far joined'\n\
+             if [ -t 0 ]; then exec cat > /dev/null; fi\n\
+             exec sleep 1000\n",
+            asked = home.join("asked").display(),
+            ends = ends.display(),
+            modes = home.join("modes").display(),
+        ),
+    );
+}
+
+// The other way a hold's own join had its terminal hand keys over
+// as typed is a wait on a carry: the join that follows the session
+// is started by the holder in this one's place, on the same
+// terminal, which is found as it was (3FF1KI's row on the change
+// that put it back, 10 December 2026).
+#[test]
+fn a_join_that_follows_from_a_wait_on_a_carry_starts_on_the_terminal_as_it_was() {
+    let home = short_home();
+    ssh_that_says_its_terminal_elsewhere(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let words = own_words(home.path(), "5");
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let _holder = holder_of(home.path(), "carry1", &["--never-joined"], &words);
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let mut first = window(&held, "carry1");
+    sees(&mut first, "far joined");
+    until("the join keeps the session it saw", || {
+        held.join("carry1.seat").exists().then_some(())
+    });
+
+    let carries = serde_json::json!([carry_of(
+        "2026-11-16T10:04:00Z",
+        "0e50",
+        "skiff",
+        "kestrel",
+        "carrying"
+    )]);
+    *node.carries.lock().expect("no thread panicked") = listing(&carries);
+    let unlisted = serde_json::json!({"SessionsChanged": {"sessions": []}});
+    *node.lists.lock().expect("no thread panicked") = unlisted.to_string();
+    ends_far(home.path());
+    sees(&mut first, "Harbour work is being carried from skiff.");
+    sees(&mut first, CLOSES);
+
+    let there = kestrel_words(home.path());
+    let seat = seat_on("kestrel", "0e50", "idle", &there);
+    let all = serde_json::json!({"SessionsChanged": {"sessions": [seat]}});
+    *node.lists.lock().expect("no thread panicked") = all.to_string();
+    let modes = home.path().join("modes");
+    until("the session is joined where it went", || {
+        node.hangs_up();
+        (lines_of(&modes, "--") == 1).then_some(())
+    });
+    let said = fs::read_to_string(&modes).expect("the modes are said");
+    assert!(
+        by_the_line(&said),
+        "the join on kestrel reads its terminal by the line: {said}"
+    );
+}
+
+/// An `ssh` in `home` that says each run in `asked` and the modes
+/// of the terminal it reads in `modes`, a line `--` after each, and
+/// ends its first run 79, as a join there whose far program quit
+/// unasked, and each run after 3.
+fn ssh_that_quits_unasked_once(home: &Path) {
+    program(
+        home,
+        "ssh",
+        &format!(
+            "stty -a >> '{modes}' 2>&1\necho -- >> '{modes}'\necho run >> '{asked}'\n\
+             if [ \"$(wc -l < '{asked}')\" -eq 1 ]; then exit 79; fi\nexit 3\n",
+            modes = home.join("modes").display(),
+            asked = home.join("asked").display()
+        ),
+    );
+}
+
+// The terminal was put back only by the process that had set it,
+// before its own next words. A join that ended while it heard keys
+// and was started again by its holder, as one whose far program
+// quit unasked is, began anew with nothing kept to put back, and
+// ran its SSH on a terminal that took no key for a signal's: the
+// far side chose that end (our council 000133, 10 December 2026).
+// The terminal is put back as the command ends, however it does.
+#[test]
+fn a_join_started_again_by_its_holder_starts_its_words_on_the_terminal_as_it_was() {
+    let home = short_home();
+    ssh_that_quits_unasked_once(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    // The node lists no such session, so the window does not stay:
+    // the join hears keys only until the node has said so.
+    let unlisted = serde_json::json!({"SessionsChanged": {"sessions": []}});
+    *node.lists.lock().expect("no thread panicked") = unlisted.to_string();
+    let words = own_words(home.path(), "5");
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let _holder = holder_of(home.path(), "quit1", &["--never-joined"], &words);
+    let held = home.path().join("r/mycelium/harbour.held");
+    let _first = window(&held, "quit1");
+
+    let modes = home.path().join("modes");
+    until("the holder starts the join again and its words run", || {
+        (lines_of(&modes, "--") == 2).then_some(())
+    });
+    let said = fs::read_to_string(&modes).expect("the modes are said");
+    let (first_run, again) = said.split_once("--").expect("two runs");
+    assert!(
+        by_the_line(first_run),
+        "the first run reads its terminal by the line: {first_run}"
+    );
+    assert!(
+        by_the_line(again),
+        "and so does the run of the join its holder started again: {again}"
     );
 }
 
