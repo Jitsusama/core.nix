@@ -270,7 +270,8 @@ areas sharing one would hide one from a reader:
   that hold none of what the seat said; where what its maker said
   can't be read the look carries nothing, and the log is told once
   each time the fault comes. Its look passes over a room beside that
-  doesn't declare that its launcher makes an arrival a session.
+  doesn't declare that its launcher makes an arrival a session, and
+  chooses the next room that does.
 - `runs_beside.rs`: a run a room beside asks of a machine that keeps
   which one made it. It is taken on the word of its link's end alone,
   where no person works too, strictly fenced, begun in the scratch of
