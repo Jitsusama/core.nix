@@ -1,10 +1,13 @@
 //! Ending a stop, which only Joel does: which stops stand, which of them a
 //! scope he names reaches, and marking those resumed.
 //!
-//! A stop's record is never removed. What keeps a stop here writes
-//! over one only once it holds nothing: Joel's press of Stop
-//! (src/acts.rs), or, where it doesn't say it is live and nobody
-//! resumed it, the same stop said live (src/record.rs). A record
+//! A stop's record is never removed, two copies apart, each said
+//! where it is taken away: one kept from an answer no second ask
+//! agreed with (`keep_stop` in src/bin/pineapple-slack/round.rs), and
+//! one carried to another machine (`taken_away` in src/pause/carry.rs).
+//! What keeps a stop here writes over one only once it holds nothing:
+//! Joel's press of Stop (src/acts.rs), or, where it doesn't say it is
+//! live and nobody resumed it, the same stop said live (src/record.rs). A record
 //! another machine gives, where its script writes one, is put in
 //! place as given, whatever record is there (src/pause/stop.sh, and
 //! the carrier's script in src/pause/carry.rs). Resuming a stop writes
