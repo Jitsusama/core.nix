@@ -108,7 +108,7 @@ impl Quest {
     /// from the quest's own folder is a link: neither the file nor a folder
     /// it is in. A link may lead anywhere on this machine, so nothing that
     /// crosses is read or written through one, as a walk never follows one.
-    fn unlinked(&self, shared: &Shared) -> io::Result<Option<PathBuf>> {
+    pub(super) fn unlinked(&self, shared: &Shared) -> io::Result<Option<PathBuf>> {
         let path = self.path_of(shared)?;
         let mut at = path.clone();
         for _ in Path::new(&shared.path).components() {
@@ -429,7 +429,8 @@ pub fn portable(bytes: &[u8], home: &Path) -> Vec<u8> {
     if home.is_empty() {
         return bytes.to_vec();
     }
-    // Only the whole folder: `/home/jit` is no place under `/home/j`.
+    // Only the whole folder, as the walk finds a place: `/home/jit` is
+    // no place under `/home/j`.
     super::landed::marking(bytes, home, |_| true)
 }
 

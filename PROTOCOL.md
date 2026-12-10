@@ -8281,9 +8281,47 @@ it landed are marked again whole: each reads as a change made there
 with nothing written, and crosses on as a text nobody wrote. Once such
 a file's bytes are changed there, every place under that home folder
 crosses marked, those written by name among them, and is written under
-the home folder of whichever machine takes it. Each write takes the
-quest's lock as the harness does and lands by rename, so a session
-never reads half a file.
+the home folder of whichever machine takes it. A copy that landed
+before its taker kept any of this is held there as changed, under the
+hash of its bytes marked whole, at a version one change of its own
+past the text it took. Such copies only grow fewer, so an end weighs a
+file of the record once for as long as its ledger holds the file, and
+never one the ledger keeps what it landed as: as it hears, in a
+`Holds` from an end that is neither a worker nor a worker beside it,
+the file held under another hash than its own, while it holds the file
+at exactly one change of its own past what the other end says of it; a
+file further ahead holds a change truly made there and is left as it
+is. A journey is held against the journey its end last took whole or
+joined, which its ledger keeps: where the hash held is not that text's
+and the bytes are that text as it landed, they are that text, unless
+the other end holds another text at the very version it would be held
+at. Any other file, and a journey that is not that text, is weighed
+against the hash heard, though not at the word of an end behind what
+landed here, which leaves it to be weighed at another's: each way of
+reading some of the places in its bytes under the home folder as
+written by name is hashed, for a file of 8 such places at most and 64
+MiB hashed over all the ways of one file at most, and where one way
+hashes to what the other end holds and would land as the bytes that
+stand, they are that end's text. A file proved a text so is held as
+its landing would have left it, with no byte of it written: under that
+text's hash, with which places landed by name kept, at its end's
+version with that end's own count as the other end says it, joined
+with the other end's where the text is its own; a newer text is then
+taken as any is. The count the end said before is kept, and its next
+change of the file counts from above it, so it says no version of two
+texts. A file that proved none, and one past either bound, is left
+held as it is, which the log says once of a file that names such a
+place or is longer than 64 MiB. An old copy whose one weighing meets a
+text written again since, a journey apart, is so left for good. The
+weighing runs as the `Holds` is taken in, under the quest's ledger
+hold, which is not let go between files: over the ways of all its
+files 64 MiB is hashed at most for one `Holds`, and a file past what
+is left of that, like one that can't be read, is weighed as it is next
+heard of; holding a journey against the kept one reads a file of 64
+MiB at most once, outside that count. A worker's word heals nothing,
+since which text an end's bytes are read as is how they cross to every
+other machine. Each write takes the quest's lock as the harness does
+and lands by rename, so a session never reads half a file.
 
 Each end keeps, in the quest's ledger as `theirs`, what the other said
 it holds in its `Holds`, and what it sent and was seen to take: an end

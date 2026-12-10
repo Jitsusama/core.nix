@@ -50,6 +50,39 @@ impl Version {
         Self(counts)
     }
 
+    /// The version after `machine` changes the file once more, counted
+    /// from above `said` where it said that count of the file before
+    /// and holds a lower one now: no version is said of two texts.
+    #[must_use]
+    pub fn changed_past(&self, machine: &str, said: u64) -> Self {
+        let mut counts = self.0.clone();
+        let count = counts.entry(machine.to_owned()).or_default();
+        *count = (*count).max(said) + 1;
+        Self(counts)
+    }
+
+    /// How many times `machine` has changed the file.
+    #[must_use]
+    pub fn count_of(&self, machine: &str) -> u64 {
+        self.0.get(machine).copied().unwrap_or_default()
+    }
+
+    /// This version with `machine`'s count no higher than `other`
+    /// holds it: what a file is held at once the changes `machine`
+    /// entered for it that `other` has not seen prove none.
+    #[must_use]
+    pub fn seen_of(&self, machine: &str, other: &Self) -> Self {
+        let seen = other.0.get(machine).copied().unwrap_or_default();
+        let mut counts = self.0.clone();
+        counts.retain(|name, count| {
+            if name == machine {
+                *count = (*count).min(seen);
+            }
+            *count > 0
+        });
+        Self(counts)
+    }
+
     /// Only the changes `machine` made: what a worker's version may add
     /// to this machine's, which takes nothing it says of any other.
     #[must_use]
