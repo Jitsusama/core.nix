@@ -10,6 +10,8 @@
   static,
   staticTested,
   source,
+  # The Mac's own rustc of the same nixpkgs, or null on a Mac.
+  macRustc,
 }:
 let
   # A UTF-8 locale for the gate's cases and the counts' own, which read a
@@ -492,6 +494,75 @@ let
         esac
         touch $out
       '';
+  }
+  // pkgs.lib.optionalAttrs (macRustc != null) {
+    # The crate type-checked for a Mac, on Linux, before it lands: the
+    # library, the command, every test and the benches, for
+    # aarch64-apple-darwin, with nothing linked and no test run. No
+    # Linux check compiles a line under `cfg(target_os = "macos")` or
+    # `cfg(unix)`'s Mac types, so one that didn't compile there landed
+    # green: on 9 December 2026 four lines handed a hold's device, an
+    # `i32` on a Mac and a `u64` on Linux, to a call that takes the
+    # system's own type, and lay in main from the 952nd to the 1017th
+    # until a Mac was asked to build it. rustc type-checks for a target
+    # whose standard library it is given, so the Mac's own rustc of the
+    # same nixpkgs, fetched and never run, lends its library through a
+    # sysroot of links beside the host's own, which build scripts and
+    # macros are built against. A build script that asks a C compiler
+    # for the Mac is handed one that writes an empty file: nothing is
+    # linked, so nothing reads it. It says nothing of what a Mac's
+    # linker or its tests would: `checks.aarch64-darwin.mycelium`,
+    # built on a Mac, still says that, and the gate's yes still says
+    # no Mac built it. Where no cache has the Mac's rustc the check
+    # cannot be built, and says so as a build that could not start,
+    # never as a red of the tree.
+    mycelium-type-checks-for-a-mac =
+      let
+        sysroot = pkgs.runCommand "mycelium-mac-sysroot" { } ''
+          mkdir -p $out/lib/rustlib
+          ln -s ${macRustc}/lib/rustlib/aarch64-apple-darwin $out/lib/rustlib/aarch64-apple-darwin
+          for each in ${pkgs.rustc.unwrapped}/lib/rustlib/*; do
+            name=''${each##*/}
+            [ -e "$out/lib/rustlib/$name" ] || ln -s "$each" "$out/lib/rustlib/$name"
+          done
+          test -d $out/lib/rustlib/aarch64-apple-darwin/lib
+        '';
+        noCc = pkgs.writeShellScript "no-cc-for-a-mac" ''
+          out=
+          while [ $# -gt 0 ]; do
+            case $1 in
+              -o)
+                out=$2
+                shift
+                ;;
+              -o*) out=''${1#-o} ;;
+              *) ;;
+            esac
+            shift
+          done
+          [ -z "$out" ] || : > "$out"
+        '';
+        noAr = pkgs.writeShellScript "no-ar-for-a-mac" ''
+          [ $# -lt 2 ] || : > "$2"
+        '';
+      in
+      package.overrideAttrs {
+        pname = "mycelium-type-checks-for-a-mac";
+        buildPhase = ''
+          export RUSTFLAGS="''${RUSTFLAGS:-} --sysroot ${sysroot}"
+          export CC_aarch64_apple_darwin=${noCc} AR_aarch64_apple_darwin=${noAr}
+          mkdir "$TMPDIR/no-sdk"
+          export SDKROOT=$TMPDIR/no-sdk
+          if ! cargo check --offline --keep-going --target aarch64-apple-darwin --all-targets; then
+            echo "mycelium-type-checks-for-a-mac: the crate does not type-check for a Mac (aarch64-apple-darwin), as cargo's lines above say; a Linux build passes them by, so read each under a Mac's types"
+            exit 1
+          fi
+        '';
+        doCheck = false;
+        installPhase = ''
+          touch $out
+        '';
+      };
   };
 in
 checks

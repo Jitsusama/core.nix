@@ -119,6 +119,15 @@
           static = self.packages.${pkgs.stdenv.hostPlatform.system}.static or null;
           staticTested = self.packages.${pkgs.stdenv.hostPlatform.system}.static-tested or null;
           source = ./.;
+          # The Mac's own rustc of the same nixpkgs, for the standard
+          # library it carries, which a Linux type-checks the crate
+          # against (nix/checks.nix): fetched from a cache, never built
+          # and never run there. None on a Mac, which builds the crate.
+          macRustc =
+            if pkgs.stdenv.hostPlatform.isLinux then
+              nixpkgs.legacyPackages.aarch64-darwin.rustc.unwrapped
+            else
+              null;
         }
       );
 
