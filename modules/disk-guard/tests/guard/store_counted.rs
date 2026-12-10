@@ -147,6 +147,7 @@ mod by_night {
     }
 }
 
+#[cfg(target_os = "linux")]
 mod said {
     use crate::cli::Machine;
     use crate::written::said::account;
