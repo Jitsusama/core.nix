@@ -59,8 +59,9 @@ onLinux {
   # own and only against each other, so a real move, or a name changed
   # in the reading's `real`, changes none of them: each case
   # (stop-endings-cases.nix) names every line the reading must give and
-  # no more, and a case that reads wrongly is said by name with what it
-  # gave, before anything is said of the lock. It holds core's own
+  # no more, and the cases that read wrongly are counted, the first
+  # three said by name with what each gave, before anything is said of
+  # the lock. It holds core's own
   # lock: a machine running a mycelium ahead of this lock is asked by a
   # pineapple with every check here green. And it weighs one tree: a
   # lock's move and a constant's, each passing in its own change, can
@@ -74,15 +75,22 @@ onLinux {
         reader = read ./src/pause/carry/node.rs;
       };
       misread = import ./stop-endings-cases.nix { inherit lib reading; };
+      # A reading broken whole misreads nearly every case alike, so the
+      # first three are shown and the rest counted.
+      wrong = lib.attrNames misread;
     in
     holds "pineapple-reads-an-ending-as-its-node-gives-it" (
       if misread != { } then
         "stop-endings.nix no longer reads the stand-ins as its cases say"
-        + " (stop-endings-cases.nix): "
+        + " (stop-endings-cases.nix), ${toString (lib.length wrong)} of them"
+        + lib.optionalString (lib.length wrong > 3) ", the first three shown"
+        + ": "
         + lib.concatStringsSep "; " (
-          lib.mapAttrsToList (
-            name: case: "${name} gave ${builtins.toJSON case.gave}, not ${builtins.toJSON case.must}"
-          ) misread
+          map (
+            name:
+            "${name} gave ${builtins.toJSON misread.${name}.gave},"
+            + " not ${builtins.toJSON misread.${name}.must}"
+          ) (lib.take 3 wrong)
         )
         + ". The stand-ins end in statuses and by names of their own, so the reading or a"
         + " case changed, or the Nix or nixpkgs that evaluates them, not an ending, and what"
@@ -112,13 +120,17 @@ onLinux {
             "A constant `client` names reads two things, its ending and how a mycelium here"
             + " that reads no act in what it is asked ends, so it never follows its ending to"
             + " another status. Where it is said to hold other than such a mycelium ends, put"
-            + " it back. Where its ending left that status, give the ending a constant of its"
-            + " own in node.rs, read as the old one is, and pair that in `decided` in the old"
-            + " one's place. An ending said to end with a status held by a constant `client`"
-            + " names and `decided` pairs with no ending, or with another, is read as nothing"
-            + " asked here: where the node means that by it, pair it with that constant in"
-            + " `decided`, and otherwise node.rs's reading of an answer has to change, or the"
-            + " lock not be taken."
+            + " it back; only where mycelium's src/main.rs came to end otherwise on words it"
+            + " can't read does node.rs follow that, and the number `client` gives with it."
+            + " Where its ending left that status, give the ending a constant of its own in"
+            + " node.rs, read as the old one is, and pair that in `decided` in the old one's"
+            + " place, before anything else is paired. An ending said to end with a status"
+            + " held by a constant `client` names is read as nothing asked here. Where"
+            + " `decided` pairs that constant with no ending and the node means nothing asked"
+            + " by the ending said, pair the two in `decided`. Where `decided` pairs the"
+            + " constant with an ending still at that status, leave that pair: what is said"
+            + " below of a gained ending that shares a status is what to follow. Otherwise"
+            + " node.rs's reading of an answer has to change, or the lock not be taken."
           )
           (
             "Where the node gives no status for an ending, find what became of it there. If"
@@ -153,7 +165,16 @@ onLinux {
             + " one that is no status out of that file."
           )
           (
-            "Where node.rs is said to give a status's constant no value or more than one,"
+            "Where node.rs is said to give a status's constant no value, find what became"
+            + " of the constant before writing anything. Where it was renamed, rename its key"
+            + " in `decided`, and in `client` where that names it. Where node.rs decides by it"
+            + " no longer, take its pair from `decided`. Where the declarations went to"
+            + " another file of pineapple's, change the path modules/pineapple/checks.nix"
+            + " reads the reader by and the name stop-endings.nix and its cases say it by. A"
+            + " constant nothing in node.rs reads is never written back."
+          )
+          (
+            "Otherwise, and where node.rs is said to give a constant more than one value,"
             + " or to declare an `i32` in a line no status is read from, write each status"
             + " there once as `const NAME: i32 = N;`, N a plain number, or as a constant,"
             + " under a name of its own, of such names alone, and none in a static, and keep"

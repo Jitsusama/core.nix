@@ -6,7 +6,10 @@
 # node's or the reader's, and no name changed in stop-endings.nix's
 # `real`, changes a case; the block's name, its functions' and the
 # word's constant's are the reading's own, and the stand-ins share
-# them. An empty set is the reading doing as it must.
+# them. An empty set is the reading doing as it must. Long because it
+# is one table, a case for each shape the one reading must say or
+# pass, read whole by the one check: split, each part would carry the
+# stand-ins and their helpers again.
 { lib, reading }:
 let
   # The stand-ins' own names, as stop-endings.nix's `real` gives the
@@ -370,6 +373,17 @@ let
       gave = reading sure (agreeing // { reader = agreeing.reader + "const UNSURE: i32 = 12;\n"; });
       must = [ ];
     };
+    "names that pair the keep with a constant of its own" = {
+      gave = reading (
+        named
+        // {
+          decided = named.decided // {
+            DONE = "Kept";
+          };
+        }
+      ) (agreeing // { reader = agreeing.reader + "const DONE: i32 = 0;\n"; });
+      must = [ ];
+    };
     "a node with no unknown, by names that pair it with a constant" = {
       gave = reading sure {
         node = builtins.replaceStrings [ unknown ] [ "// ${unknown}" ] agreeing.node;
@@ -422,6 +436,14 @@ let
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "/* was 65 */ const E2BIG: i32 = 66;";
       must = [ (unseen "/* was 65 */ const E2BIG: i32 = 66;") ];
     };
+    "a reader declaring a status after a comment that closes against it" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "/* was 65 */const E2BIG: i32 = 66;";
+      must = [ (unseen "/* was 65 */const E2BIG: i32 = 66;") ];
+    };
+    "a reader declaring a status after a comment that holds two slashes" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "/* see a://b */ const E2BIG: i32 = 66;";
+      must = [ (unseen "/* see a://b */ const E2BIG: i32 = 66;") ];
+    };
     "names whose constant for the client's ending the reader doesn't declare" = {
       gave = reading (named // { client.UNREAD = "14"; }) agreeing;
       must = [ "${reader} gives no value for UNREAD" ];
@@ -466,6 +488,20 @@ let
       gave = stood "node" "Self::NoFolder => 16," "Self::NoFolder => 1,";
       must = [
         "${reader} holds NO_FOLDER as 16 where the node ends NoFolder with 1"
+        (
+          "${node} ends NoFolder with 1, which mycelium ends with however else it fails, so"
+          + " pineapple, where NO_FOLDER holds that status, reads each such failure as NO_FOLDER"
+        )
+      ];
+    };
+    "a node ending a named ending as it ends any failure, its constant following" = {
+      gave = shorts {
+        node = builtins.replaceStrings [ "Self::NoFolder => 16," ] [ "Self::NoFolder => 1," ] agreeing.node;
+        reader =
+          builtins.replaceStrings [ "const NO_FOLDER: i32 = 16;" ] [ "const NO_FOLDER: i32 = 1;" ]
+            agreeing.reader;
+      };
+      must = [
         (
           "${node} ends NoFolder with 1, which mycelium ends with however else it fails, so"
           + " pineapple, where NO_FOLDER holds that status, reads each such failure as NO_FOLDER"

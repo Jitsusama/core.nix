@@ -393,11 +393,15 @@ let
       # among a list's names, under a name brought in from another
       # file, as a name declared again for one the file declares as a
       # number, which would then hold two, after a comment that opens
-      # its line, or in a list folded, after its bracket as rustfmt
+      # its line, with a blank after it or none and whatever it
+      # holds, or in a list folded, after its bracket as rustfmt
       # folds a long list or after its equals sign as it folds a long
-      # value, would be decided by and never weighed. A line comment
-      # is none.
-      typed = "([^/]|/[^/])*(const|static( mut)?) [A-Z][A-Z0-9_]*: [^=]*i32[^=]* =";
+      # value, would be decided by and never weighed. A line that
+      # opens as a line comment is none; one that only ends in a
+      # comment spelling such a declaration is said, where it isn't
+      # read as one.
+      opens = "[[:space:]]*(([^/[:space:]]|/[^/]).*)?";
+      typed = "${opens}(const|static( mut)?) [A-Z][A-Z0-9_]*: [^=]*i32[^=]* =";
       alone =
         line:
         let
