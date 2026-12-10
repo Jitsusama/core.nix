@@ -74,14 +74,28 @@ pub fn says_its_name(store: &impl Store, name: &str) -> bool {
 /// ([`super::Membership::keeps_copies`]), and is refused over every
 /// other way; and a far end let in by such a key that says any
 /// other name is refused too, so a line of the file of keys that
-/// gives the word to another name makes no plain link of it. A
+/// gives the word to another name makes no plain link of it. The
+/// name by such a key is let in only where that key is pinned to
+/// it, which `keyed` says beside whether the key's line has the
+/// word ([`super::Membership::keyed_to`]): a key pinned to another
+/// name is refused the name here, ahead of the refusal that would
+/// keep why under the name. All else such a key's line holds its
+/// far end to is asked after this, and refuses in its own words,
+/// a machine held off among them, which reads its hold by them. A
 /// node told of no such machine asks nothing here, and a link's
 /// started-with word alone changes nothing.
 pub(super) fn its_own_way_alone(
     store: &impl Store,
     said: &str,
-    by_its_key: bool,
+    (by_its_key, keyed_to): (bool, Option<&str>),
 ) -> Result<(), String> {
+    // The name a key is pinned to is its line's, a name a machine's
+    // record is kept under; cut all the same, as the name said is.
+    let another: Option<String> = (keyed_to.filter(|far| *far != said)).map(|far| {
+        far.chars()
+            .take(crate::store::folders::COPIES_NAME_MOST)
+            .collect()
+    });
     // Said no longer than a name a node may be told: a far end
     // chooses its own, and what is kept of a refusal is paced by
     // lines that stay short.
@@ -95,7 +109,16 @@ pub(super) fn its_own_way_alone(
              quests this machine shares, which is reached by that dial alone: the link \
              is refused, and nothing is kept or moved under that name"
         ),
-        (_, Some(told)) if by_its_key && told == said => return Ok(()),
+        (_, Some(told)) if by_its_key && told == said => match another {
+            None => return Ok(()),
+            Some(far) => format!(
+                "{shown} said hello over a link let in by a key whose line says its machine \
+                 keeps copies of the quests shared with it, and that key is pinned to {far}, \
+                 which lets in no other name: this node is told that {told} is the machine \
+                 that keeps copies of the quests shared with this machine, so the link is \
+                 refused, and nothing is kept or moved under that name"
+            ),
+        },
         (_, Some(told)) if by_its_key => format!(
             "{shown} said hello over a link let in by a key whose line says its machine \
              keeps copies of the quests shared with it, and this node is told that the \
@@ -155,7 +178,8 @@ pub(super) fn dials_in_as(store: &impl Store, by_its_key: bool, said: &str) -> R
 /// from before the node was told, or by an older build. Removed by
 /// the name the node was told, which the far end has just said
 /// letter for letter. One that can't be taken away is said and
-/// left: the link is worth more than the record.
+/// left, and this link writes it back as ready no more: the link
+/// is worth more than the record.
 pub(super) fn record_left_taken_away(store: &impl Store, name: &str) {
     match store.remove_machine(name) {
         Ok(false) => {}

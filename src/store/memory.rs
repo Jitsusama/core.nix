@@ -74,6 +74,11 @@ struct Held {
     /// How writing a machine's record fails, while it does, as a
     /// folder of claims the account can't write does.
     machines_fail: Option<io::ErrorKind>,
+    /// How taking a machine's record away fails, while it does and
+    /// a write of one works: a fault that passes between the two,
+    /// which is all the folders store can meet of it, a write there
+    /// being renamed in the folder a removal unlinks in.
+    machine_removals_fail: Option<io::ErrorKind>,
     /// When a newer link last asked for each machine's claim.
     superseded: BTreeMap<String, i64>,
     /// When a newer link whose far end's name is its word alone last
@@ -587,6 +592,12 @@ impl Memory {
     /// `failing` says.
     pub fn fail_machines(&self, failing: bool) {
         self.held().machines_fail = failing.then_some(io::ErrorKind::PermissionDenied);
+    }
+
+    /// Has every taking away of a machine's record fail, or work
+    /// again, as `failing` says, while a write of one works.
+    pub fn fail_machine_removals(&self, failing: bool) {
+        self.held().machine_removals_fail = failing.then_some(io::ErrorKind::PermissionDenied);
     }
 
     /// Has every ask for a machine's claim fail, or work again, as
@@ -1615,7 +1626,7 @@ impl Store for Memory {
         if !held.machines.contains_key(machine) {
             return Ok(false);
         }
-        if let Some(kind) = held.machines_fail {
+        if let Some(kind) = held.machines_fail.or(held.machine_removals_fail) {
             return Err(kind.into());
         }
         held.machines.remove(machine);

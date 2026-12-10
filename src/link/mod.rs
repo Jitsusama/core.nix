@@ -1884,8 +1884,10 @@ async fn run_paced(
     // But for the machine that keeps copies, of which no record is
     // kept ([`End::keep_machine`]): one an earlier link left of its
     // name was taken away ahead of its admission, so none is here
-    // to put back as ready for work.
-    let unsaid = if keeper {
+    // to put back as ready for work. Nor for that machine where it
+    // dials this node and no record is kept ([`copies::dials_in_as`]):
+    // one that couldn't be taken away is left as it read.
+    let unsaid = if keeper || record == copies::Record::LeftOut {
         store::Revived::Whole
     } else {
         store::reached(&store, &other.machine)
@@ -4481,7 +4483,9 @@ impl From<bool> for Greeting<'_> {
 /// any other way is refused that machine's name there too
 /// ([`copies::its_own_way_alone`]), with nothing kept of it; where
 /// the node is told that machine dials it, the name is let in by a
-/// key whose line says so and by no other way.
+/// key whose line says so and by no other way, the name that key is
+/// pinned to asked there too, so a key pinned to another name keeps
+/// nothing under this one.
 async fn greet(
     writing: &mut Counted<impl AsyncWrite + Unpin>,
     frames: &mut mpsc::UnboundedReceiver<io::Result<Frame>>,
@@ -4511,8 +4515,12 @@ async fn greet(
     let other = hello(frames, within).await?;
     match copies {
         Some((held, address)) => told_keeps_copies(store, held, address, &other.machine)?,
-        None => copies::its_own_way_alone(store, &other.machine, membership.keeps_copies())
-            .map_err(refusal)?,
+        None => copies::its_own_way_alone(
+            store,
+            &other.machine,
+            (membership.keeps_copies(), membership.keyed_to()),
+        )
+        .map_err(refusal)?,
     }
     if let Err(why) = membership.admit(&other) {
         if let Err(error) = store.refuse_link(&other.machine, &why) {

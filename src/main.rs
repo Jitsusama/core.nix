@@ -1910,11 +1910,22 @@ impl Node {
                      says it couldn't be told from another machine's"
                 )));
             }
-            if self.keeps_copies.is_some() {
+            if let Some(keeper) = &self.keeps_copies {
+                // A start line that drops a word says what follows:
+                // a name its own dial's word does not hold is linked
+                // as any machine's.
+                let linked = if keeper.name.eq_ignore_ascii_case(name) {
+                    String::new()
+                } else {
+                    format!(
+                        ", so {name}, where it is another machine than this one, is linked \
+                         as any machine that links and a record of it is kept as ready"
+                    )
+                };
                 tell!(
                     "mycelium: --copies-link-in {name} is not taken: this node is given \
                      --ssh-keeps-copies too and goes by that word alone, its own dial held \
-                     to a file of keys"
+                     to a file of keys{linked}"
                 );
             }
         }
@@ -6820,11 +6831,14 @@ fn copies_dialling_in<'told>(
             "mycelium: the record an earlier link left of {name} is taken away: this node \
              is told {name} is the machine that keeps copies of the quests shared with \
              this machine, of which no record is kept, so no work is placed on it and no \
-             session is carried to it"
+             session is carried to it; a link of {name} that stands from before this start \
+             keeps what {name} says of its machine as ready until that link ends, so it is \
+             to be ended once"
         ),
         Err(error) => tell!(
             "mycelium: the record an earlier link left of {name} can't be taken away \
-             ({error}), so it reads as that link left it until {name}'s link is let in"
+             ({error}), so it reads as that link left it, and {name}'s link, let in, \
+             writes it back as ready no more"
         ),
     }
     Some(name)

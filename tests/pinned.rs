@@ -1525,3 +1525,104 @@ fn a_node_that_dials_the_machine_that_keeps_copies_refuses_it_by_a_keys_line_wit
         "refused in words that say why: {why}"
     );
 }
+
+// Our council on that change (000067, four reviewers): a key whose
+// line gives the word to another name, whose far end says the name
+// the node is told, is refused where the name is asked and kept as
+// any refusal of the name is, where it was kept under the name on
+// the word of a far end that is not that machine.
+#[test]
+fn a_key_given_the_word_for_another_name_is_refused_the_name_told_and_kept_as_any() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel_serving(home, &["--copies-link-in", "tern"]);
+    let words = ["ssh", "--from", "osprey", "--keeps-copies"];
+    let said = came_by(home, &words, "tern").expect_err("a far end that key lets in as no tern");
+    assert!(
+        said.contains("which lets in no other name") && said.contains("this node is told"),
+        "refused where the name is asked, saying why: {said}"
+    );
+    let kept = refusals(home, 1);
+    let line: Vec<(&Value, &Value, &Value)> = (kept.iter())
+        .map(|line| (&line["from"], &line["pinned"], &line["said"]))
+        .collect();
+    assert_eq!(
+        line,
+        [(&json!("osprey"), &json!("copies"), &json!("tern"))],
+        "and the refusal is kept under the key's machine, as any of the name: {kept:?}"
+    );
+}
+
+// The lead's ruling on the same council's question: a start line
+// that drops a word says what follows from dropping it. Where the
+// two words name different machines, the name not taken is linked
+// as any machine; where they name one, it is refused by every way
+// but the node's own dial, and nothing of the kind is said.
+#[test]
+fn a_node_given_both_words_of_copies_for_two_names_says_how_the_one_it_drops_is_linked() {
+    for (dropped, linked) in [("osprey", true), ("tern", false), ("TERN", false)] {
+        let home = tempfile::tempdir().expect("the node's home");
+        let home = home.path();
+        let known = keys(home, "known", A_KEY);
+        let word = format!("tern=mycelium@192.0.2.7={}", known.display());
+        let both = [
+            "--ssh",
+            "mycelium@192.0.2.7",
+            "--ssh-keeps-copies",
+            word.as_str(),
+            "--copies-link-in",
+            dropped,
+        ];
+        let (_node, bin) = dialling(home, &both);
+        let _ = asked(home, &bin, "mycelium@192.0.2.7");
+        let said = says(home, &format!("--copies-link-in {dropped} is not taken"));
+        assert_eq!(
+            said.contains(&format!(
+                "so {dropped}, where it is another machine than this one, is linked as any"
+            )),
+            linked,
+            "{dropped}: it says what follows of the name it drops, where anything does: {said}"
+        );
+    }
+}
+
+// The same council: a link of that machine standing from before the
+// start that first takes the word keeps what it says until it ends,
+// and the start's own line said only that no record is kept. It
+// says both.
+#[test]
+fn a_node_that_takes_a_record_away_as_it_starts_says_a_link_from_before_keeps_its_own() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    {
+        let _before = kestrel_serving(home, &[]);
+        linked_and_left(home, &["ssh", "--from", "tern", "--keeps-copies"], "tern");
+    }
+    let _node = kestrel_serving(home, &["--copies-link-in", "tern"]);
+    let said = says(
+        home,
+        "the record an earlier link left of tern is taken away",
+    );
+    assert!(
+        said.contains("a link of tern that stands from before this start keeps"),
+        "the node says what a standing link still does: {said}"
+    );
+}
+
+// And the fold of letters over real links: the name in other
+// letters by a way that is not the word's key is refused as the
+// name itself is (our council, 000067).
+#[test]
+fn a_node_told_the_machine_that_dials_it_refuses_the_name_in_other_letters_by_any_other_way() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel_serving(home, &["--copies-link-in", "tern"]);
+    let ways: [(&[&str], &str); 2] = [(&["link"], "TERN"), (&["ssh", "--from", "Tern"], "Tern")];
+    for (words, far) in ways {
+        let said = came_by(home, words, far).expect_err("the name in other letters");
+        assert!(
+            said.contains("let in by such a key alone"),
+            "{words:?} as {far} is refused as the name itself is: {said}"
+        );
+    }
+}
