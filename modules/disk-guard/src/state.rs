@@ -302,7 +302,11 @@ pub fn private(state: &Path) -> io::Result<()> {
         let entry = entry?;
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        let shared = [crate::accounting::KEPT, crate::least::FILE];
+        let shared = [
+            crate::accounting::KEPT,
+            crate::least::FILE,
+            crate::written::FILE,
+        ];
         if name.starts_with("journal.jsonl") {
             continue;
         }

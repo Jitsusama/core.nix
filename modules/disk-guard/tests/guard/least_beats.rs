@@ -25,7 +25,7 @@ fn kept_by(state: &Path) -> Least {
 }
 
 /// The day it is in UTC, as the guard's clock reads it.
-fn today() -> String {
+pub(crate) fn today() -> String {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap();

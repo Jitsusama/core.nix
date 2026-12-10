@@ -137,6 +137,7 @@ mod words;
 mod workspaces;
 #[cfg(target_os = "linux")]
 mod writers;
+mod written;
 
 /// A config whose passes never rest, so a scenario never waits out a
 /// commit. How a pass rests is `pace.rs`'s to show, on a clock of its own.

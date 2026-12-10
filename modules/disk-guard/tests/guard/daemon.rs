@@ -3519,6 +3519,7 @@ impl disk_guard::disks::Disks for OneDisk {
             wear: health.then_some(disk_guard::disks::Wear {
                 used: 3,
                 written: 60 * self.0,
+                hours_on: 1_161,
             }),
         }]
     }
@@ -4032,6 +4033,7 @@ fn a_disks_counts_alone_are_no_news_and_its_health_or_a_disk_coming_is() {
         // What it wrote in its life is read with its health, an hour
         // apart, so it moves with its wear here.
         written_in_life: used.map(|used| u64::from(used) * 20_000),
+        hours_on: used.map(|used| u64::from(used) * 100),
         rated_wear_in: used.map(|_| float(written)),
     };
     let status = |disks: Vec<DiskStatus>, heartbeat: f64| Status {
