@@ -11,6 +11,8 @@
   listening one's colour; and an orchestration's waiting sessions fold into one row after its
   own, which Return steps into and typing still finds each in; a look's choice in For You
   steers its answer to the session that left it and, once taken, moves to History saying it;
+  a room's file look whose want carries its words opens a copy of them written in the
+  shell's runtime folder, named from the look's id alone, answering nothing;
   and a look link followed before For You has heard its looks walks to the look once they're
   heard, keeping beside it what was told while shut, and walks nowhere once a key took the
   cursor; and sessions come while it was shut are wrapped a few rows a frame once home is

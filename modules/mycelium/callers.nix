@@ -257,6 +257,34 @@ in
   (holds ../quickshell/Sessions.qml [ "SessionStarts.elsewhere(among || realm," ] "start" (
     realm ++ [ "start" ]
   ))
+  # A Reopen's read of the holds here, its start through the node and the
+  # window that joins what the node began, which Sessions.qml's begunAgain
+  # and joinedHere run. What follows the start's `--` isn't asked.
+  (holds ../quickshell/SessionStarts.js [ "realm, \"holds\"];" ] "holds" (realm ++ [ "holds" ]))
+  (holds ../quickshell/SessionStarts.js
+    [
+      "realm, \"start\", \"--need\", `machine=\${machine}`,"
+      "\"--folder\", folder, \"--\"].concat(words);"
+    ]
+    "start"
+    (
+      realm
+      ++ [
+        "start"
+        "--need"
+        "machine=somewhere"
+        "--folder"
+        "/home/someone"
+      ]
+    )
+  )
+  (holds ../quickshell/SessionStarts.js [ "exec mycelium --realm \"$0\" attach \"$1\"" ] "attach" (
+    realm
+    ++ [
+      "attach"
+      "h1"
+    ]
+  ))
   # cadence's reading of the machines, sessions and holds.
   (holds ../cadence/src/hour.rs [ "&[\"--realm\", realm, \"machines\"]" ] "machines" (
     realm ++ [ "machines" ]
