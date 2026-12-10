@@ -110,6 +110,12 @@ onLinux {
             + " mending: a line says what parted, not what the node meant by it."
           )
           (
+            "Where node.rs is said to hold `/*`, write that comment as line comments, and a"
+            + " `/*` in a string or a line comment so the two characters don't meet;"
+            + " stop-endings.nix is not changed for it. Mend that first and read the check"
+            + " again, since a comment so written may be all that another line here says."
+          )
+          (
             "Where node.rs holds a constant as one status and the node ends its ending with"
             + " another, or reads a keep by one word where the node says another, bring the"
             + " constant in modules/pineapple/src/pause/carry/node.rs to the node's, and its"
@@ -168,12 +174,6 @@ onLinux {
             + " one that is no status out of that file."
           )
           (
-            "Where node.rs is said to hold `/*`, write that comment as line comments, and a"
-            + " `/*` in a string or a line comment so the two characters don't meet;"
-            + " stop-endings.nix is not changed for it. Mend that first and read the check"
-            + " again, since a comment so written may be all that another line here says."
-          )
-          (
             "Where node.rs is said to give a status's constant no value, find what became"
             + " of the constant before writing anything. Where it was renamed, rename its key"
             + " in `decided`, and in `client` where that names it. Where node.rs tells that"
@@ -192,7 +192,8 @@ onLinux {
             "Otherwise, and where node.rs is said to give a constant more than one value,"
             + " or to spell an `i32` declaration in a line no status is read from, write"
             + " each status"
-            + " there once as `const NAME: i32 = N;`, N a plain number, or as a constant,"
+            + " there once, on a line of its own, as `const NAME: i32 = N;`, N a plain"
+            + " number, or as a constant,"
             + " under a name of its own, of such names alone, and none in a static, and keep"
             + " an `i32` that is no status out of that file; where it is `KEPT` that has no"
             + " value or two, write the word once as `const KEPT: &str = \"WORD\";`, WORD small"
