@@ -3575,8 +3575,13 @@ The lines are:
     its SSH file; any other is refused in the answering end's own
     words, `HERE says whether an arrival began no session only over
     a link something proved the other end of, which this one isn't`,
-    with its node asked nothing, and its log says `OTHER asked
-    whether an arrival began no session here, refused: WHY`. A room
+    with its node asked nothing. Nor does it hand on an ask that
+    names a session past 128 bytes or a hold past 64, since the
+    other end chooses both and the node says and keeps what it is
+    handed: `HERE takes no ask after an arrival that names a
+    session past 128 bytes or a hold past 64`. Its log says `OTHER
+    asked whether an arrival began no session here, refused: WHY`
+    once a reason while the link stands, and says so. A room
     beside is handed on as any proved end is, since a session is
     carried between rooms beside each other. The end hands its node
     the name of the machine that asks as `from`, and the node judges
@@ -14638,8 +14643,18 @@ only to the end of its link with the machine whose carry asked it`,
 and any other asker, `MACHINE says whether an arrival began no
 session only to the end of its link with the machine that asks, and
 this asker isn't proved that end`: each one fixed line that names
-nothing the asker chose. The node's log says each ask it answered
-and how, the asking machine and the session escaped.
+nothing the asker chose. An ask that names a hold is answered of
+it only where the node's own book of starts keeps that hold as an
+arrival's start the machine `from` relayed here; of any other it
+says `MACHINE says nothing of a hold its book keeps no arrival's
+start of from the machine that asks`, whatever stands under that
+id, so an end learns nothing of a hold it was never answered with.
+The book keeps its newest 2048 starts, so a carry whose start it
+has let go rests closed. An ask that names more than a link's end
+hands on (frame 27) is refused in that end's words. The node's log
+says what it answered of an arrival once in ten minutes for each
+answer it gives, and then how many went unsaid since, the asking
+machine and the session escaped.
 
 `"Stays"` asks that the mark that keeps `machine` on the build it
 runs be laid, or lifted where `lift` is `true`: the file

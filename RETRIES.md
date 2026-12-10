@@ -453,7 +453,9 @@ stands nothing is asked and nothing is dialled for it. The numbers are in
 
 1. ONE ASK A MACHINE A LOOK, AND FOUR CARRIES A LOOK (`ASKED_EACH`), of the
    newest carry of each session alone. A look whose asks are out still
-   asks none beside them.
+   asks none beside them. An ask its link dropped unanswered is asked
+   once more of a link that took over, as a read is (PROTOCOL.md, frame
+   27): one more at the most, under the same wait for an answer.
 2. A CARRY NOT ANSWERED YES WAITS: 60 s (`AGAIN_AFTER`), doubled each time
    to 15 min (`AGAIN_MOST`), whatever came back: a no, a refusal, a node
    too old for the ask, no link, no answer. So one carry costs its far end
@@ -463,16 +465,24 @@ stands nothing is asked and nothing is dialled for it. The numbers are in
    (`ASKED_FOR`), about a hundred asks at the most, and then rests closed
    until a person opens it. One answered yes is asked after no more, nor
    one whose session stands or is held here again, or is seen held where
-   it went.
+   it went. A machine that refuses every ask, as one whose sessions run
+   as its node's own account does, having no end it can prove, is asked
+   those hundred for a carry and no more.
 4. WHAT AN ASK COSTS THE FAR END: one listing of its holds and a look at
    its presences and its records of sessions, off its loop. It answers
    only the end of its link with the machine that asks, so no session
-   there or here can make it read.
-5. THE WAITS ARE KEPT WHILE THE NODE RUNS. A node started again asks each
-   such carry at its first look, once: a take of every room at once has
-   each room ask after what it left, one ask a machine.
+   there or here can make it read. An ask that names more than 128
+   bytes of session or 64 of hold is refused at the link's end, and
+   what either says in its log of the asks is paced: the end once a
+   reason while its link stands, the node once in ten minutes for an
+   arrival and an answer.
+5. THE WAITS ARE KEPT WHILE THE NODE RUNS. A node started again asks at
+   its first look as at any other: up to four such carries, one a
+   machine, and the rest at the looks after. So a take of every room at
+   once has each room ask after what it left, four asks at the most.
 
 Red cases, in `src/node/tests/unbegun.rs`: a carry answered no is asked
-after by no look right after; a carry failed at another step, one whose
-session a hold here names and an end that doesn't say it carries the ask
-are each asked nothing.
+after by no look right after, nor short of its minute, nor then short of
+its two; a carry failed at another step, one whose session a hold here
+names and an end that doesn't say it carries the ask are each asked
+nothing; three asks answered alike are said in the log once.
