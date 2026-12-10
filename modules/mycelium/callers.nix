@@ -145,6 +145,30 @@ in
       "machine=somewhere"
     ]
   ))
+  # pineapple's keep of a stop on a machine's own node, and its drop. The
+  # machine and the record or name follow a `--`, which help doesn't read.
+  (holds ../pineapple/src/pause/carry/node.rs
+    [
+      "const ACT: &str = \"stops\";"
+      "(\"keep\", KEPT)"
+      "args.push(\"--\".to_owned());"
+    ]
+    "stops keep"
+    (
+      [
+        "stops"
+        "keep"
+      ]
+      ++ realm
+    )
+  )
+  (holds ../pineapple/src/pause/carry/node.rs [ "(\"drop\", DROPPED)" ] "stops drop" (
+    [
+      "stops"
+      "drop"
+    ]
+    ++ realm
+  ))
   # elsewhere's run of a job, and its placing of one.
   (holds ../elsewhere/src/main.rs [ "[\"run\", \"--need\", &need]" ".arg(\"--folder\")" ] "run" (
     [
