@@ -745,6 +745,47 @@ fn an_end_let_in_by_a_key_from_its_own_word_of_its_way_passes_ways_on() {
     );
 }
 
+// Our council 000034 (F1, F6, F12): an end counted as one that had
+// said its own way wherever a way stood under its name as that
+// machine's own word, whatever let the end in. A key pinned from a
+// way a sibling passed on is that sibling's word, and a link it let
+// in outlives the record: once the machine itself, held to its
+// name, said its own way, the end the sibling's key let in passed
+// ways on by a record that key was never pinned from. Such an end
+// is vouched for by the record its key came from and no other.
+#[test]
+fn an_end_a_siblings_word_let_in_passes_no_way_on_by_a_record_of_its_names_own_word() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let line = way("gull", "192.0.2.12");
+    heard(&ways, "gull", &line, "gull", SignedDuration::from_hours(2));
+    let mut far = linked_by_a_way(home, "gull", "osprey");
+    far.declares_as_it_does("gull");
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (line.clone(), minute),
+        (way("tern", "192.0.2.10"), minute),
+    ]));
+
+    let log = far.ended();
+    assert!(
+        !ways.join("tern").exists(),
+        "a way passed on by an end a sibling's word let in is kept: {log}"
+    );
+    assert!(
+        log.contains("a way gull said is let go: it is a way to tern, and one passed on is kept"),
+        "and its log says nothing of why: {log}"
+    );
+    assert_eq!(
+        kept(home, &ways.join("gull")),
+        ("gull".to_owned(), line),
+        "the way held as its name's own word stands no longer: {log}"
+    );
+}
+
 // Any end can say in its hello that it made this machine, and one
 // nobody made keeps the first that does as its maker. Every machine
 // made is a worker, so a maker's word of ways counts only on one, and
