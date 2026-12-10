@@ -493,7 +493,9 @@ impl History {
     /// Notes where this machine's node carries which session no more to
     /// ease itself, for what the look can't read in the realm: a quest
     /// a person took back from a machine or stopped sharing here, on
-    /// a room a machine its maker never said was given the quest, a
+    /// a room a machine its maker never said was given the quest and
+    /// a room beside it that doesn't declare that its launcher makes
+    /// an arrival a session, a
     /// room made for another asker that agent-rooms doesn't name, and,
     /// for every session alike, a machine holding the sessions it
     /// holds at most as the node counts them.

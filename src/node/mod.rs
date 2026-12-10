@@ -8712,7 +8712,9 @@ fn carried_starts_nowhere(to: &str) -> String {
 }
 
 /// The sessions a node might carry to ease itself, each by id, address
-/// and quest, and the machines it might carry them to, by name.
+/// and quest, and the machines it might carry them to, each by name
+/// with whether it declares that its launcher makes an arrival a
+/// session.
 type Bound = (Vec<(String, String, Option<String>)>, Vec<(String, bool)>);
 
 /// What a carry of `address` to `to` is refused with where `to` was
@@ -21340,11 +21342,12 @@ impl<S: Store> Shared<S> {
         if there.as_ref().is_some_and(ground::starts_no_carried) {
             return Err(carried_starts_nowhere(to));
         }
-        // Nobody asks a machine whether it takes the session of a carry
-        // the node makes to ease itself, as an asked carry's command
-        // does before its session is told: only the start is placed,
-        // once the session has left. So one bound where that start
-        // would be refused as full is refused here, before it is kept.
+        // Of a carry the node makes to ease itself, only a room
+        // beside is asked anything before its session is told,
+        // whether it would let the arrival, and that after this; of
+        // any other machine only the start is placed, once the
+        // session has left. So one bound where that start would be
+        // refused as full is refused here, before it is kept.
         if matches!(for_whom, ForWhom::Itself)
             && let Some(there) = &there
             && let Some(most) = self.full_now(there)
