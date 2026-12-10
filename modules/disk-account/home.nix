@@ -20,7 +20,9 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
   # In background.slice: a page waits a moment for where a disk's bytes
   # are, and the work in front never waits for it. Nothing wants it at
   # login, so it runs from the first ask at its socket on, and reads
-  # nothing while nobody watches.
+  # nothing while nobody watches. Where cadence is imported that first
+  # ask is cadence's, which asks every socket in the daemons folder how
+  # it is: health reads no disk, so the daemon then runs and sleeps.
   systemd.user.services.disk-account = {
     Unit = {
       Description = "Holds each disk's account ready for whoever watches";
@@ -33,8 +35,10 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     };
     Service = {
       # Run by its name, so ps -ef reads disk-account rather than a store
-      # path (docs/daemons.md, Shown).
-      ExecStart = "@${lib.getExe disk-account} disk-account serve";
+      # path (docs/daemons.md, Shown). The socket is always named: the
+      # program takes none as meant, so one started by hand never puts
+      # its own in the place of this one.
+      ExecStart = "@${lib.getExe disk-account} disk-account serve --socket %t/daemons/disk-account.sock";
       Restart = "on-failure";
       RestartSec = 5;
       Slice = "background.slice";

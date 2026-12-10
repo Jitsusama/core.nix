@@ -11,7 +11,8 @@
 
 mod accounting;
 pub use accounting::{
-    answer as account_answer, kept_files as account_kept_files, uncounted, used_at_a_glance,
+    answer as account_answer, kept_files as account_kept_files, swapped_at_a_glance, uncounted,
+    used_at_a_glance,
 };
 mod acts;
 mod budgets;

@@ -10,8 +10,9 @@
 //! root answers no page and a guard that is busy clearing holds up none.
 //!
 //! ```text
-//! disk-account                       this help
-//! disk-account serve [MOUNT ...]     each mount's disk held ready (serve.rs)
+//! disk-account                                  this help
+//! disk-account serve --socket SOCKET [MOUNT ...]
+//!                                each mount's disk held ready (serve.rs)
 //! ```
 //!
 //! It takes the shape every command of ours does (docs/commands.md),
@@ -33,19 +34,21 @@ fn help() -> Help {
         "disk-account",
         "each disk's account held ready on a socket, as disk-guard account says it",
     )
-    // Run by hand it's told where to listen, so help lists it as an
-    // option, where the commands check reads what a unit may pass.
+    // It's always told where to listen, by its unit or by hand, so help
+    // lists it as an option, where the commands check reads what a unit
+    // may pass. It takes none as meant: started by hand beside its unit,
+    // it would put a socket of its own in the place of systemd's.
     .option(
         "--socket SOCKET",
-        "with serve, where the accounts are held ready",
+        "with serve, where the accounts are held ready: it must be named",
     )
     .example(
-        "disk-account serve",
+        "disk-account serve --socket SOCKET",
         "the disk / is on, held ready for whoever watches",
     )
     .example(
         "disk-account serve --socket SOCKET / /srv",
-        "each of those disks, on a socket named by hand",
+        "each of those disks",
     )
     .exit(Exit::Usage, "the words are unknown")
     .exit(Exit::Failed, "the socket can't be listened on")
@@ -83,14 +86,17 @@ mod tests {
 
     use super::help;
 
-    // The lines it's started with: its unit's, handed a socket, and one
-    // typed by hand, which names the socket and its disks. Its help
+    // The lines it's started with: its unit's, which names the socket
+    // systemd holds, and one typed by hand, with its disks. Its help
     // declares no `serve`, and lists `--socket` without reading it, so
     // the kit has to leave both to its body, or the daemon never starts.
     #[test]
     fn the_lines_it_is_started_with_reach_its_body() {
         let plain = Environment::of([false; 3], &[]);
-        for line in ["serve", "serve --socket /run/user/1000/x.sock / /srv"] {
+        for line in [
+            "serve --socket /run/user/1000/daemons/disk-account.sock",
+            "serve --socket /tmp/x.sock / /srv",
+        ] {
             let typed: Vec<String> = line.split(' ').map(str::to_owned).collect();
             let mut body = None;
             let handed = |context: &terminal_kit::Context| {

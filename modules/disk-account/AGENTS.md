@@ -10,17 +10,28 @@ nothing and clears nothing.
 
 - **Where:** `$XDG_RUNTIME_DIR/daemons/disk-account.sock`, held by systemd
   ([`home.nix`][home]). Nothing wants the service at login: the first ask
-  at the socket starts it.
+  at the socket starts it. Where cadence is imported that ask is
+  cadence's, which asks every socket in the daemons folder how it is, so
+  the daemon runs from then on and sleeps: health reads no disk.
+  `serve` must be told its socket (`--socket`), as the unit tells it:
+  it takes none as meant, so one started by hand never puts a socket of
+  its own in the place of systemd's.
 - **What:** domain and kind `disk-account`, one record a disk, keyed
   `disk-account:<mount>`, so the laptop's is `disk-account:/`. A record is
   every field of `disk-guard.account/2` unchanged, with `key`, `kind` and
-  `read_at`, the wall's seconds as the disk was read.
+  `read_at`: the wall's seconds at the whole read that first found the
+  disk saying what the record says. A whole read that finds it saying
+  the same to the byte keeps the record and its time, so a watch is
+  told a record only when it moved; health's `read_at` dates the last
+  whole read.
 - **By whose code:** the guard's own (`disk_guard::cli::account_answer`,
   [`../disk-guard/src/cli/accounting.rs`][accounting]), which the command
   answers with too, so the two never say a disk differently. A field
   added to the command's answer is in the record with no change here.
-- **Which disks:** each mount named after `serve`, or `/` alone. A folder
-  within a mount is refused as usage: a path in a home is never a key.
+- **Which disks:** each mount named after the socket, or `/` alone. A
+  mount is `/` or one the kernel lists (`/proc/self/mountinfo`), and
+  the key is the kernel's spelling of it. A folder within a mount is
+  refused as usage: a path in a home is never a key.
 - **Health:** daemon-serve's own fields, `sources` keyed by each disk's
   path (`answering`, or `not answering` with why; a disk that won't read
   has no record that round), with `read_at`, `looked_at`, `watched` and
@@ -32,11 +43,16 @@ It reads as much as it's asked ([`src/serve.rs`][serve]):
 
 - Before a get, a list or a watch is answered it reads each disk whole,
   as the command does, though at most once a second however many ask.
-- While a watch is open it looks once a minute: one `statvfs` a disk, and
-  the time and size of the seven files the answer reads (what the guards
-  kept, and the machine's declared classes). It reads whole again only
-  where a file moved, or what a disk holds moved a tenth of a GiB from
-  the last whole read. A look reads no Btrfs chunk.
+- While a watch of a disk it serves is open it looks once a minute: one
+  `statvfs` a disk, the kernel's list of swap files, and the time, size
+  and identity of the seven files the answer reads (what the guards
+  kept, and the machine's declared classes, a link into a store where
+  every file is dated the same). It reads whole again only where a file
+  moved, what a disk or swap holds moved a tenth of a GiB from the last
+  whole read, or a disk that answers the look gave that read nothing.
+- A look reads no Btrfs chunk, so a record's chunk lines are as fresh as
+  the last whole read, which health's `read_at` dates: chunks cut or
+  given back while under a tenth of a GiB moved show at the next one.
 - With nobody watching it sleeps and reads nothing.
 
 So what a guard keeps is seen within a minute while watched, not as it's
@@ -50,8 +66,13 @@ held for them.
 - What the account says belongs to the guard. Change a field there, with
   the command's schema, never here.
 - The cases ([`src/serve/tests.rs`][tests]) ask over a real socket, each
-  with a folder of its own for a disk and a clock it sets, so none waits
-  on the wall but the one proving the loop looks by itself.
+  with a folder of its own for a disk, and set what the daemon reads:
+  the time, what a disk holds at a glance and, where a case is of when
+  a disk is read, the account itself. None waits on the wall but the one
+  proving the loop looks by itself.
+- The guard's own suite holds that each of the seven files moves a field
+  of the account (`tests/guard/account_kept_files.rs` there): add a
+  file the account reads to `cli::account_kept_files`, and to that case.
 
 [accounting]: ../disk-guard/src/cli/accounting.rs
 [daemons]: ../../docs/daemons.md

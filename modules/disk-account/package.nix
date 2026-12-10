@@ -31,6 +31,16 @@ rustPlatform.buildRustPackage rec {
   };
   sourceRoot = "${src.name}/disk-account";
   cargoLock.lockFile = ./Cargo.lock;
+  # A case's disk is a folder of its own, and the one case that reads it
+  # by the guard's own code reads the filesystem holding it: a tmpfs
+  # where Linux has one, as the guard's cases use, which a build beside
+  # this one doesn't fill.
+  preCheck = ''
+    if [ -d /dev/shm ]; then
+      TMPDIR=$(mktemp -d -p /dev/shm disk-account.XXXXXX)
+      export TMPDIR
+    fi
+  '';
   meta = {
     description = "Holds each disk's account ready on a socket, as the disk guard says it";
     license = lib.licenses.mit;

@@ -331,6 +331,18 @@ pub fn used_at_a_glance(path: &Path) -> std::io::Result<u64> {
     Ok(blocks.saturating_mul(said.f_frsize))
 }
 
+/// How much swapped memory the kernel's list says its swap files hold
+/// now, in one read of that list. It's for seeing that swap moved, as
+/// `used_at_a_glance` is for a disk: `answer` says each file's.
+#[must_use]
+pub fn swapped_at_a_glance(env: &Env) -> u64 {
+    // A machine that keeps no such list has no swap file, as `answer`
+    // takes it: nothing is swapped to one.
+    let listed = std::fs::read_to_string(env.processes.join("swaps")).unwrap_or_default();
+    let files = crate::accounting::swap_files(&listed);
+    files.iter().map(|swap| swap.used).sum()
+}
+
 /// The files `answer` reads that a guard keeps or the machine declares,
 /// so whoever holds an answer ready can see when one moved without
 /// reading the disk again.
