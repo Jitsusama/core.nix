@@ -1700,7 +1700,7 @@ group = "finder/leaving"
 
 [[key]]
 chord = ":"
-does = "Name a command over the list: q closes it, b, bn, bp and e open a cell, bd unlists a buffer"
+does = "Name a command over the list: q closes it, b, bn, bp, e open a cell, bd unlists, Sp sprouts"
 when = "in the finder's list"
 act = "command-line"
 group = "finder/leaving"
@@ -1736,7 +1736,7 @@ group = "finder/list"
 
 [[key]]
 chord = ":"
-does = "Name a command: q closes, ls lists buffers, b, bn, bp open one, bd unlists, e opens any cell, Ex browses"
+does = "Name a command: q closes, ls lists, b, bn, bp open, bd unlists, e opens any cell, Ex browses, Sp sprouts"
 act = "command-line"
 group = "commands"
 

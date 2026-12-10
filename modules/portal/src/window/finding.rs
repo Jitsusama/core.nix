@@ -23,6 +23,9 @@ mod buffers;
 mod ending;
 mod levels;
 mod rows;
+mod sprouting;
+
+pub(super) use sprouting::Awaited;
 
 /// What a window holds while its finder floats.
 #[derive(Debug, Default)]
