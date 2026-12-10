@@ -929,14 +929,20 @@ fn a_room_says_as_a_link_opens_that_its_line_is_held_to_the_name_its_file_gives(
 // end that says another name than its line's is not that machine,
 // and two names for one line are no word at all: either is held to
 // no name before its hello, as a line its file names nothing for,
-// and the log says which. The far end of the line named twice says
-// the name that sorts first of the two, the one a reader that took
-// the first it found would hold it to (our council 000032, F10).
+// and the log says which. The far end of one line named twice says
+// the name that sorts first of the two, and that of another the
+// name its file gives first, so a reader that took either as the
+// first it found would hold one of them to it (our councils 000032,
+// F10, and 000036, F6 and F11).
 #[test]
 fn a_room_holds_to_no_name_a_line_its_file_names_otherwise_or_twice() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
-    let there = [("192.0.2.12", "gull"), ("192.0.2.13", "dunlin")];
+    let there = [
+        ("192.0.2.12", "gull"),
+        ("192.0.2.13", "dunlin"),
+        ("192.0.2.14", "tern"),
+    ];
     furnished(home, &[], &there);
     named(
         home,
@@ -944,6 +950,8 @@ fn a_room_holds_to_no_name_a_line_its_file_names_otherwise_or_twice() {
             ("192.0.2.12", "heron"),
             ("192.0.2.13", "plover"),
             ("192.0.2.13", "dunlin"),
+            ("192.0.2.14", "tern"),
+            ("192.0.2.14", "egret"),
         ],
     );
     saying_its_own(home, &there);
@@ -951,11 +959,12 @@ fn a_room_holds_to_no_name_a_line_its_file_names_otherwise_or_twice() {
     let ways = home.join("s").join("mycelium").join("ways");
 
     log.says("gives the machine mycelium@192.0.2.13 reaches more than one name, dunlin, plover");
+    log.says("gives the machine mycelium@192.0.2.14 reaches more than one name, egret, tern");
     log.says("gull is reached by a line of this node's SSH file that its file names heron");
     for (address, _) in there {
         told(home, address);
     }
-    for name in ["gull", "heron", "plover", "dunlin"] {
+    for name in ["gull", "heron", "plover", "dunlin", "tern", "egret"] {
         assert!(
             !ways.join(name).exists(),
             "a way is kept under {name}, which nothing held a far end to"

@@ -1315,38 +1315,46 @@ mod tests {
     // refuse.
     #[test]
     fn a_naming_line_is_four_words_after_its_hash_for_its_destination_letter_for_letter() {
-        let said = "mycelium@10.0.0.1\n\
-                    # mycelium@10.0.0.1 is named wren\n\
-                    #mycelium@10.0.0.2 is named osprey\n\
-                    \t #  mycelium@10.0.0.3   is  named  tern  \n\
-                    # mycelium@10.0.0.4 is named gull too\n\
-                    # mycelium@10.0.0.4 named gull\n\
-                    mycelium@10.0.0.4 is named gull\n\
-                    # mycelium@10.0.0.11 is named heron\n\
-                    # mycelium@10.0.0.5 is named plover\n\
-                    # mycelium@10.0.0.5 is named plover\n\
-                    # mycelium@10.0.0.6 is named egret\n\
-                    # mycelium@10.0.0.6 is named dunlin\n";
+        let said = "mycelium@192.0.2.1\n\
+                    # mycelium@192.0.2.1 is named wren\n\
+                    #mycelium@192.0.2.2 is named osprey\n\
+                    \t #  mycelium@192.0.2.3   is  named  tern  \n\
+                    # mycelium@192.0.2.4 is named gull too\n\
+                    # mycelium@192.0.2.4 named gull\n\
+                    mycelium@192.0.2.4 is named gull\n\
+                    # mycelium@192.0.2.11 is named heron\n\
+                    # mycelium@192.0.2.5 is named plover\n\
+                    # mycelium@192.0.2.5 is named plover\n\
+                    # mycelium@192.0.2.6 is named egret\n\
+                    # mycelium@192.0.2.6 is named dunlin\n";
         let names = |destination: &str| -> Vec<String> {
             named_in(said, destination).into_iter().collect()
         };
-        assert_eq!(names("mycelium@10.0.0.1"), ["wren"], "and no other line's");
-        assert_eq!(names("mycelium@10.0.0.2"), ["osprey"], "no space after `#`");
-        assert_eq!(names("mycelium@10.0.0.3"), ["tern"], "spaces between");
+        assert_eq!(names("mycelium@192.0.2.1"), ["wren"], "and no other line's");
         assert_eq!(
-            names("mycelium@10.0.0.4"),
+            names("mycelium@192.0.2.2"),
+            ["osprey"],
+            "no space after `#`"
+        );
+        assert_eq!(names("mycelium@192.0.2.3"), ["tern"], "spaces between");
+        assert_eq!(
+            names("mycelium@192.0.2.4"),
             NONE,
             "five words, three, no `#`"
         );
         assert_eq!(
-            names("mycelium@10.0.0.5"),
+            names("mycelium@192.0.2.5"),
             ["plover"],
             "one name said twice"
         );
-        assert_eq!(names("mycelium@10.0.0.6"), ["dunlin", "egret"], "two names");
-        assert_eq!(names("10.0.0.1"), NONE, "the destination whole");
         assert_eq!(
-            names("mycelium@10.0.0.7"),
+            names("mycelium@192.0.2.6"),
+            ["dunlin", "egret"],
+            "two names"
+        );
+        assert_eq!(names("192.0.2.1"), NONE, "the destination whole");
+        assert_eq!(
+            names("mycelium@192.0.2.7"),
             NONE,
             "a line the file names none for"
         );
@@ -1358,15 +1366,15 @@ mod tests {
     // F12, F17 and F24).
     #[test]
     fn a_naming_line_no_newline_ends_names_nothing() {
-        let said = "mycelium@10.0.0.1\n# mycelium@10.0.0.1 is named wr";
+        let said = "mycelium@192.0.2.1\n# mycelium@192.0.2.1 is named wr";
         assert_eq!(
-            named_in(said, "mycelium@10.0.0.1"),
+            named_in(said, "mycelium@192.0.2.1"),
             BTreeSet::new(),
             "a last line no newline ends is read as whole"
         );
         let whole = format!("{said}en\n");
         assert_eq!(
-            named_in(&whole, "mycelium@10.0.0.1"),
+            named_in(&whole, "mycelium@192.0.2.1"),
             BTreeSet::from(["wren".to_owned()]),
             "once a newline ends it, it names"
         );

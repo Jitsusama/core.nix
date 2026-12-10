@@ -60487,7 +60487,18 @@ mod tests {
                 id
             })
             .collect();
-        let heard = through_keeps(&mut lines, 2).await;
+        // Two keeps, and on a keep at a time until each went: a
+        // machine is said apart from a keep too
+        // (`until_kept_as_held`), so on a loaded machine two of
+        // them said were no keep, and none had gone (3FF1KI's red,
+        // 10 December 2026).
+        let mut heard = through_keeps(&mut lines, 2).await;
+        for _ in 0..60 {
+            if times_in_all(&heard, &ahead) >= 60 {
+                break;
+            }
+            heard.extend(through_keeps(&mut lines, 1).await);
+        }
         assert_eq!(times_in_all(&heard, &ahead), 60, "each went once");
 
         // Its seat comes back, and the far end reads no more.
