@@ -1,4 +1,4 @@
-use super::pictures::read_whole;
+use super::pictures::{Unread, held_to, read_whole};
 use super::tables::is_figure;
 use super::{Costs, Pieces, picture_kind, program};
 use crate::world::PageWorld;
@@ -154,7 +154,7 @@ fn a_quote_and_an_alert_hold_only_their_words() {
 }
 
 /// What a copy's box says after what its picture shows.
-const UNSHOWN: &str = "not shown: this page is a copy of another machine's words";
+const UNSHOWN: &str = crate::web::COPY;
 
 #[test]
 fn a_copy_reads_no_file_its_words_name_and_its_box_says_why() {
@@ -199,7 +199,7 @@ fn a_pictures_file_is_read_only_where_it_is_a_file_of_a_pictures_weight() {
     let plate = own.join("plate.svg");
     std::fs::write(&plate, "<svg/>").expect("a plate");
     assert_eq!(
-        read_whole(&plate).as_deref(),
+        read_whole(&plate).ok().as_deref(),
         Some(b"<svg/>".as_slice()),
         "a file of a picture's weight is read whole"
     );
@@ -207,32 +207,110 @@ fn a_pictures_file_is_read_only_where_it_is_a_file_of_a_pictures_weight() {
     std::fs::File::create(&heavy)
         .and_then(|file| file.set_len(crate::web::AT_MOST + 1))
         .expect("a file one byte over a picture's weight");
-    assert_eq!(
-        read_whole(&heavy).map(|bytes| bytes.len()),
-        None,
-        "a file one byte over a picture's weight was read"
+    assert!(
+        matches!(read_whole(&heavy), Err(Unread::Heavy)),
+        "a file one byte over a picture's weight is {:?}, not refused as heavy",
+        read_whole(&heavy).map(|bytes| bytes.len())
     );
     let most = own.join("most.svg");
     std::fs::File::create(&most)
         .and_then(|file| file.set_len(crate::web::AT_MOST))
         .expect("a file of just a picture's weight");
     assert_eq!(
-        read_whole(&most).map(|bytes| u64::try_from(bytes.len()).ok()),
+        read_whole(&most)
+            .ok()
+            .map(|bytes| u64::try_from(bytes.len()).ok()),
         Some(Some(crate::web::AT_MOST)),
         "a file of just a picture's weight wasn't read whole"
     );
-    for none in [
-        own.to_path_buf(),
-        own.join("missing.svg"),
-        "/dev/zero".into(),
-    ] {
-        assert_eq!(
-            read_whole(&none).map(|bytes| bytes.len()),
-            None,
-            "{} was read as a picture's file",
-            none.display()
+    // A device that gives nothing is read as no bytes where only its weight
+    // is asked, and one that never ends is caught by its weight's limit
+    // alone, so each kind of thing that is no file is tried.
+    for none in [own.to_path_buf(), "/dev/null".into(), "/dev/zero".into()] {
+        assert!(
+            matches!(read_whole(&none), Err(Unread::NoFile)),
+            "{} is {:?}, not refused as no file",
+            none.display(),
+            read_whole(&none).map(|bytes| bytes.len())
         );
     }
+    assert!(
+        matches!(read_whole(&own.join("missing.svg")), Err(Unread::Failed(_))),
+        "a file that isn't there was read as a picture's file"
+    );
+}
+
+#[test]
+fn a_read_is_held_to_the_weight_its_file_was_judged_by() {
+    assert_eq!(
+        held_to([7_u8; 8].as_slice(), 8).ok(),
+        Some(vec![7; 8]),
+        "what gives just its limit is read whole"
+    );
+    assert!(
+        matches!(held_to([7_u8; 9].as_slice(), 8), Err(Unread::Heavy)),
+        "what gives a byte past its limit was read: a file may grow once judged"
+    );
+}
+
+#[test]
+fn a_picture_too_heavy_or_of_no_file_is_a_box_saying_why_on_his_own_page() {
+    let world = PageWorld::new(&[], std::path::Path::new("/nowhere"));
+    let own = crate::test_folder::TestFolder::new("walk-heavy");
+    // A plate with a picture's first bytes, then made a byte heavier than one
+    // may be: read to its end by its name, it was set, whatever it weighed.
+    let heavy = own.join("heavy.svg");
+    std::fs::write(&heavy, "<svg xmlns=\"http://www.w3.org/2000/svg\"/>").expect("a plate");
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&heavy)
+        .and_then(|file| file.set_len(crate::web::AT_MOST + 1))
+        .expect("the plate made a byte over a picture's weight");
+    let walk = |markdown: &str| walked_in(&world, markdown, Some(&own));
+    let weighed = walk("![A plate](heavy.svg)\n");
+    assert!(
+        weighed.contains("#picture(\"A plate (not shown: its file weighs more than 20 MiB)\")"),
+        "a picture a byte too heavy is a box saying so: {weighed}"
+    );
+    let folder = walk("![A plate](.)\n");
+    assert!(
+        folder.contains("#picture(\"A plate (not shown: what it names is no file)\")"),
+        "a picture naming a folder is a box saying so: {folder}"
+    );
+}
+
+#[test]
+fn a_page_others_write_shows_a_picture_beside_it_and_fetches_none_until_he_asks() {
+    let world = PageWorld::new(&[], std::path::Path::new("/nowhere"));
+    let theirs = crate::web::tests::others().join("walk-waits");
+    std::fs::create_dir_all(&theirs).expect("a folder others write in");
+    std::fs::write(
+        theirs.join("plate.svg"),
+        "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+    )
+    .expect("a plate beside the page");
+    let named = "https://reader.invalid/named-by-others.png";
+    let page = format!("![A plate](plate.svg)\n\n![A chart]({named})\n");
+    let waiting = walked_in(&world, &page, Some(&theirs));
+    let unasked = !crate::web::asked(named);
+    crate::web::ask_of(&theirs);
+    let asked = walked_in(&world, &page, Some(&theirs));
+    // Gone before anything is judged, so a case that fails leaves no folder.
+    let _ = std::fs::remove_dir_all(crate::web::tests::others());
+    assert!(
+        waiting.contains("#pic(\"/pictures/0.svg\", \"A plate\""),
+        "a page others write has the picture beside it shown: {waiting}"
+    );
+    assert!(
+        waiting.contains(&format!("#picture(\"A chart ({})\")", crate::web::WAITS)),
+        "its picture on the web is a box saying how to ask for it: {waiting}"
+    );
+    assert!(unasked, "a page others write had {named} asked for unasked");
+    assert!(
+        asked.contains("#picture(\"A chart\")") && crate::web::asked(named),
+        "once he asked, its picture on the web is asked for, its box saying only what it \
+         shows: {asked}"
+    );
 }
 
 #[test]

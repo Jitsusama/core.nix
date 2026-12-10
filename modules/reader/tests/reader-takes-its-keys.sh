@@ -837,7 +837,7 @@ menu_is() {
   done
 }
 press ':'
-menu_is '12 lines, chosen None'
+menu_is '13 lines, chosen None'
 # e starts :e's name, then a word of List Earlier Lines, :his's.
 press e
 menu_is '2 lines, chosen None'
