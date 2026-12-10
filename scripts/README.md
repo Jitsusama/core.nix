@@ -389,8 +389,10 @@ Programs run beside the repository rather than built into the command:
   fetched it, and ends `no-main` where main can't be fetched: a run
   that ended so judged no head, so its writer lays it again, and it
   is no second run of a program that was red at a bar of time. The
-  log says where main was fetched from where `WRITERS_GATE_FROM`
-  names another place than origin, what `RED_FIRST_CARGO` names
+  log says the address main was fetched from as git reads it,
+  without whoever it names before its host, and that
+  `WRITERS_GATE_FROM` named it where it did, what `RED_FIRST_CARGO`
+  names
   where it names a program, red-first's word of why a head
   wasn't read as one that only takes main back, and each line of
   red-first's that says a name the plain reading alone has or a
