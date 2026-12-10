@@ -1333,6 +1333,76 @@ mod tests {
         );
     }
 
+    /// The dials found in the file of SSH links in `dir`, read every
+    /// ten milliseconds.
+    fn ssh_filed(dir: &Path) -> mpsc::UnboundedReceiver<Found<Way>> {
+        Filed {
+            listed: Vec::new(),
+            file: None,
+            ssh_file: Some(SshFile {
+                files: vec![dir.join("vias")],
+                options: Vec::new(),
+                command: "mycelium".to_owned(),
+            }),
+            every: Duration::from_millis(10),
+        }
+        .found()
+    }
+
+    /// The next dial `found` has, which is one over SSH, with what
+    /// names it, failing past [`PATIENCE`].
+    async fn over_ssh(found: &mut mpsc::UnboundedReceiver<Found<Way>>) -> (Ssh, Named) {
+        let found = tokio::time::timeout(PATIENCE, found.recv())
+            .await
+            .expect("a dial in time")
+            .expect("a dial");
+        let Way::Ssh(ssh) = found.dial else {
+            panic!("a dial over SSH: {:?}", found.dial);
+        };
+        (ssh, found.named)
+    }
+
+    // A name is read as its line is first dialled, and a line taken
+    // out of its file and put back is dialled afresh, so it is
+    // named as its file says by then. Nothing held that (our council
+    // 000038: F4 and F13).
+    #[tokio::test]
+    async fn a_line_put_back_is_named_as_its_file_then_says() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (wren, osprey) = ("mycelium@192.0.2.10", "mycelium@192.0.2.11");
+        written(
+            dir.path(),
+            &format!("{wren}\n# {wren} is named wren\n{osprey}\n"),
+        );
+        let mut found = ssh_filed(dir.path());
+        let (first, named) = over_ssh(&mut found).await;
+        assert_eq!(
+            (first.destination.as_str(), first.lined.as_deref()),
+            (wren, Some("wren")),
+            "a line is named as its file says when it is first dialled"
+        );
+        let (other, _still) = over_ssh(&mut found).await;
+        assert_eq!(
+            other.destination, osprey,
+            "the line after it is dialled too"
+        );
+
+        written(dir.path(), &format!("{osprey}\n"));
+        tokio::time::timeout(PATIENCE, named.unnamed())
+            .await
+            .expect("a line taken out of the file ends its link");
+        written(
+            dir.path(),
+            &format!("{osprey}\n{wren}\n# {wren} is named gull\n"),
+        );
+        let (again, _) = over_ssh(&mut found).await;
+        assert_eq!(
+            (again.destination.as_str(), again.lined.as_deref()),
+            (wren, Some("gull")),
+            "a line put back is named as its file says by then"
+        );
+    }
+
     // What a file of SSH links may say of the machine a line reaches
     // had no test beside its reader (our council 000032: F5, F12, F17
     // and F24). A naming line is `#`, then four words and no more,
