@@ -24,6 +24,7 @@ import json
 from typing import TYPE_CHECKING
 
 from desktop_session import STARTING
+from switch_loads import loads_said
 
 if TYPE_CHECKING:
     from desktop_session import Desktop
@@ -253,14 +254,11 @@ def test_a_switch_hands_the_shell_over_once_a_slow_stop_is_done(desktop: Desktop
         assert "The switch's own" in desktop.as_account("cat ~/.config/quickshell/shell.qml"), (
             "the switch didn't change the shell's files"
         )
-        # Quickshell says each load, or reload, of its files, and each that fails, by this word,
-        # in a line of its own. A line of the shell's QML is none of them, though it may hold the
-        # word: its report of the rows the launcher shows names "Read the configuration again".
-        loads = [
-            line
-            for line in desktop.as_account(f"journalctl --user _PID={old} -o cat").splitlines()
-            if "configuration" in line.lower() and " qml" not in line.partition(":")[0]
-        ]
+        # Quickshell says each load of its files by this word, in a line of its own. A line of
+        # the shell's QML is none, though its report of the launcher's rows holds the word
+        # (switch_loads.py, whose cases run off any VM).
+        loads = loads_said(desktop.as_account(f"journalctl --user _PID={old} -o cat"))
+        assert loads, "the old shell's journal says no load of its files at all"
         assert len(loads) == 1, f"the old shell loaded its files again in the switch: {loads}"
         stopping = lasted(desktop, "slow-to-stop", STOPPING, STOPPED)
         assert stopping > SLOW_STOP - 5, f"the slow unit stopped in {stopping:.1f} s, not slowly"
