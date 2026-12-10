@@ -1,0 +1,254 @@
+//! A session that ran in a tree its room cut, begun again in that
+//! tree after a boot: its line keeps the tree's name and zone, and
+//! the start that brings it back goes within the cut by that name,
+//! so pi resumes it where its log lies. A line whose tree can't be
+//! believed, or whose machine cuts none now, begins it nowhere, and
+//! one marked as begun with no tree begins as it always did. The
+//! lines are laid as JSON, as a node of any build keeps them, and
+//! the holder is a stand-in that says what it was given.
+
+use super::begins_again::{asked, begun, booted, left_by_a_boot, looks_and_begins_none};
+use super::*;
+
+/// A name a start here gives a tree it has cut, and a zone.
+const NAME: &str = "sprout-1796900000000-0a1b2c3d";
+const ZONE: &str = "areas/rows";
+
+/// Skiff's node over `dir` after a boot, as a room: its sessions run
+/// apart, as the account its fences' launcher runs them as, so each
+/// fenced start goes within that launcher, where alone a tree is cut.
+fn booted_apart(dir: &Path) -> Shared<Memory> {
+    let mut skiff = booted(dir);
+    skiff.starts_apart = true;
+    skiff.launches_as = Some(rustix::process::geteuid().as_raw());
+    let theirs = dir.join("worker");
+    fs::create_dir_all(&theirs).expect("the worker's home");
+    skiff.launches_home = Some(theirs);
+    skiff
+}
+
+/// Has `skiff` declare that it cuts a start's tree by a program at
+/// `dir`'s `cut`, which is answered.
+fn cuts_trees(skiff: &Shared<Memory>, dir: &Path) -> PathBuf {
+    let cut = dir.join("cut");
+    let mut said = crate::declared::read(&skiff.declared).expect("it declares");
+    said.trees = Some(crate::declared::Trees { cut: cut.clone() });
+    fs::write(&skiff.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
+    cut
+}
+
+/// The launcher's words the holder was `given` to run each start
+/// within, or none where it was given none.
+fn within(given: &[String]) -> Vec<String> {
+    if given.iter().any(|word| word == "--within") {
+        serde_json::from_str(given_after(given, "--within")).expect("a launcher's words")
+    } else {
+        Vec::new()
+    }
+}
+
+// On a room every seat runs in a tree cut for its zone, entered by
+// the words its start goes within, and its hold's folder is the
+// worker's home. Until this the tree's name was kept nowhere, so a
+// boot's return began pi's resume at home, where pi finds the log
+// under another folder and asks, of a terminal nobody is at, whether
+// to fork it. The line keeps the name and the zone, the start goes
+// within the cut by that name, in the fence it ran in, and the node
+// says the tree beside the new hold, so its line keeps it too.
+#[tokio::test]
+async fn a_session_that_ran_in_a_cut_tree_is_begun_again_within_the_cut_by_its_kept_name() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted_apart(dir.path());
+    let cut = cuts_trees(&skiff, dir.path());
+    let rows = json!({"ran": "fence", "tree": {"name": NAME, "zone": ZONE}});
+    left_by_a_boot(&skiff, dir.path(), "t1", ("s-rows", "ROWS01"), &rows);
+
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    let within = within(&given[0]);
+    let at = within
+        .iter()
+        .position(|word| *word == cut.display().to_string())
+        .unwrap_or_else(|| panic!("its start cuts its tree first: {:?}", given[0]));
+    assert!(
+        within[..at]
+            .iter()
+            .any(|word| word.contains("FENCED=fence")),
+        "within the launcher of the fence it ran in: {within:?}"
+    );
+    assert_eq!(
+        (within[at + 1].as_str(), within[at + 2].as_str()),
+        (NAME, ZONE),
+        "by the name and the zone its line keeps, never a fresh one: {within:?}"
+    );
+    assert_eq!(
+        given_after(&given[0], "--session"),
+        "s-rows",
+        "and what runs in the tree is pi's resume of it: {:?}",
+        given[0]
+    );
+    let beside = (dir.path().join("held")).join(format!("{}.tree", given_after(&given[0], "--id")));
+    let said = fs::read_to_string(&beside).expect("the node says the tree beside the hold");
+    assert_eq!(
+        serde_json::from_str::<Value>(&said).expect("it is JSON"),
+        json!({"name": NAME, "zone": ZONE}),
+        "so the line of the hold it begins keeps the tree too"
+    );
+}
+
+// A kept name is given to a program as the session's account, so a
+// line is believed of its tree only where a node here could have
+// written it: a name not of a sprout's shape, or a zone that is
+// none, begins its session in no tree, and nowhere in its place,
+// since anywhere else pi would ask whether to fork it.
+#[tokio::test]
+async fn a_line_whose_tree_no_node_here_names_begins_its_session_nowhere() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted_apart(dir.path());
+    cuts_trees(&skiff, dir.path());
+    for (id, name, zone) in [
+        ("u1", "../w-another", ZONE),
+        ("u2", "sprout-17969x-0a1b2c3d", ZONE),
+        ("u3", NAME, "../outside"),
+    ] {
+        let forged = json!({"ran": "fence", "tree": {"name": name, "zone": zone}});
+        left_by_a_boot(
+            &skiff,
+            dir.path(),
+            id,
+            (&format!("s-{id}"), "FORG01"),
+            &forged,
+        );
+    }
+
+    skiff.settle_carries();
+    for id in ["u1", "u2", "u3"] {
+        let again = asked(dir.path(), id).await;
+        let why = again["why"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{id} begins: {again}"));
+        assert!(
+            why.contains("a tree whose name or zone no node here gives one"),
+            "{id} is refused for the tree its line names: {why}"
+        );
+    }
+    assert!(!dir.path().join("given").exists(), "so nothing is started");
+    assert!(
+        looks_and_begins_none(&skiff, dir.path()).await,
+        "and none is asked again in this boot"
+    );
+}
+
+// Nor is a line another account could have written: it could name
+// another seat's tree, and the session would begin in that.
+#[tokio::test]
+async fn a_line_another_account_could_write_begins_its_session_in_no_tree_it_names() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted_apart(dir.path());
+    cuts_trees(&skiff, dir.path());
+    let rows = json!({"tree": {"name": NAME, "zone": ZONE}});
+    left_by_a_boot(&skiff, dir.path(), "v1", ("s-rows", "ROWS01"), &rows);
+    let folder = dir.path().join("comes-back");
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o777)).expect("it is opened");
+
+    skiff.settle_carries();
+    let again = asked(dir.path(), "v1").await;
+    let why = again["why"].as_str().expect("why nothing began is kept");
+    assert!(
+        why.contains("a tree") && why.contains("another account than this node's"),
+        "a line open to another account is believed of no tree: {why}"
+    );
+    assert!(!dir.path().join("given").exists(), "so nothing is started");
+}
+
+// A session whose first cut failed began where its launcher stood
+// and keeps its log there: its hold was marked so, and its line
+// keeps the mark. It is begun as it always was, in its hold's
+// folder, within no cut, whatever tree its line names.
+#[tokio::test]
+async fn a_line_marked_as_begun_with_no_tree_is_begun_in_its_folder_within_no_cut() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted_apart(dir.path());
+    let cut = cuts_trees(&skiff, dir.path());
+    let stood = json!({"ran": "fence", "treeless": true,
+                       "tree": {"name": NAME, "zone": ZONE}});
+    left_by_a_boot(&skiff, dir.path(), "w1", ("s-stood", "STOOD1"), &stood);
+
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    let within = within(&given[0]);
+    assert!(
+        !within.contains(&cut.display().to_string()) && !within.iter().any(|word| word == NAME),
+        "no tree is cut for it: {within:?}"
+    );
+    assert!(
+        given[0].contains(&dir.path().join("harbour").display().to_string()),
+        "it is begun in its hold's folder: {:?}",
+        given[0]
+    );
+    assert_eq!(given_after(&given[0], "--session"), "s-stood");
+}
+
+// Where the machine cuts no tree now, as one whose declaration
+// can't be read yet, the start is refused and asked again as any
+// refusal that may pass is: begun where it stood, pi would ask
+// whether to fork the session.
+#[tokio::test]
+async fn a_session_that_ran_in_a_tree_begins_nowhere_while_its_machine_cuts_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted_apart(dir.path());
+    let rows = json!({"ran": "fence", "tree": {"name": NAME, "zone": ZONE}});
+    left_by_a_boot(&skiff, dir.path(), "x1", ("s-rows", "ROWS01"), &rows);
+
+    skiff.settle_carries();
+    let again = asked(dir.path(), "x1").await;
+    let why = again["why"].as_str().expect("why nothing began is kept");
+    assert!(
+        why.contains("skiff cuts no tree for a start now") && why.contains(NAME),
+        "it is refused for want of a cut: {why}"
+    );
+    assert!(
+        again["waits"].as_u64().is_some_and(|waits| waits >= 1),
+        "and is asked again, as a refusal that may pass is: {again}"
+    );
+    assert!(!dir.path().join("given").exists(), "so nothing is started");
+}
+
+// A start is answered as started the moment its holder holds, and
+// where the tree can't be cut the words it goes within run nothing:
+// the line then reads as begun and is asked no more that boot, with
+// no session there. The node can't see the cut fail, so a look says
+// it of a line begun in a tree whose session isn't here ten minutes
+// on, once.
+#[tokio::test]
+async fn a_session_begun_again_in_a_tree_and_not_here_ten_minutes_on_is_said_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted_apart(dir.path());
+    fs::create_dir_all(dir.path().join("held")).expect("the held folder");
+    let before = crate::lines::said().len();
+    let boot = store::folders::boot_id().expect("this boot's id");
+    let now = jiff::Timestamp::now();
+    let begun_at = |minutes: i64| (now - jiff::SignedDuration::from_mins(minutes)).to_string();
+    let (long, lately) = (begun_at(11), begun_at(2));
+    for (id, session, at) in [("y1", "s-long", &long), ("y2", "s-lately", &lately)] {
+        let line = json!({"ran": "fence", "tree": {"name": NAME, "zone": ZONE},
+                          "again": {"boot": boot, "at": at, "waits": 0}});
+        left_by_a_boot(&skiff, dir.path(), id, (session, "ROWS01"), &line);
+    }
+    let plain = json!({"ran": "fence", "again": {"boot": boot, "at": long, "waits": 0}});
+    left_by_a_boot(&skiff, dir.path(), "y3", ("s-plain", "ROWS02"), &plain);
+
+    skiff.keep_holds(&[], now);
+    skiff.keep_holds(&[], now);
+    let said = crate::lines::said()[before..].join("\n");
+    let told = format!(
+        "s-long, begun again at {long} in the tree {NAME} cut for {ZONE}, isn't here ten \
+         minutes on: its command runs only once that tree is entered, so where it couldn't \
+         be cut nothing ran. It isn't asked again before this machine next boots"
+    );
+    assert_eq!(said.matches(&told).count(), 1, "said once: {said}");
+    assert!(
+        !said.contains("s-lately, begun again") && !said.contains("s-plain, begun again"),
+        "not of one begun since, nor of one in no tree: {said}"
+    );
+}

@@ -1560,3 +1560,66 @@ async fn a_line_keeps_where_its_folder_stood_in_a_folder_its_account_can_only_pa
         "the number the folder it lies in goes by: {kept}"
     );
 }
+
+// A session a room began in a tree cut for its zone comes back in
+// that tree only by its name and zone, which its node says beside
+// the hold as it starts it, and one whose first cut failed began
+// with no tree, which its hold is marked with. Until this a line
+// kept neither, so every such session was begun again at home. A
+// line keeps the tree for as long as its session stands in the
+// hold, whatever becomes of the file, and the mark once it is seen.
+#[tokio::test]
+async fn a_line_keeps_the_tree_its_hold_was_cut_and_whether_it_began_with_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    let held = dir.path().join("held");
+    let rows = json!({"name": "sprout-1796900000000-0a1b2c3d", "zone": "areas/rows"});
+    let oars = json!({"name": "sprout-1796900000001-0a1b2c3e", "zone": "areas/oars"});
+    for (id, session, address) in [
+        ("7ee00001", "0e61", "LANE01"),
+        ("7ee00002", "0e62", "LANE02"),
+        ("7ee00003", "0e63", "LANE03"),
+    ] {
+        holds(dir.path(), id, &json!({}));
+        stands_in(&store, dir.path(), (session, address), id, &json!({}));
+    }
+    fs::write(held.join("7ee00001.tree"), rows.to_string()).expect("its tree is said");
+    fs::write(held.join("7ee00002.tree"), oars.to_string()).expect("its tree is said");
+    fs::write(held.join("7ee00002.stood"), "").expect("it is marked");
+    looks(&skiff);
+
+    let kept = |id: &str| line(dir.path(), id).expect("its line is kept");
+    let (cut, stood, plain) = (kept("7ee00001"), kept("7ee00002"), kept("7ee00003"));
+    assert_eq!(
+        (&cut["tree"], cut.get("treeless")),
+        (&rows, None),
+        "the tree its node said beside it: {cut}"
+    );
+    assert_eq!(
+        (&stood["tree"], &stood["treeless"]),
+        (&oars, &json!(true)),
+        "and that it began with none, where its hold is marked so: {stood}"
+    );
+    assert_eq!(
+        (plain.get("tree"), plain.get("treeless")),
+        (None, None),
+        "a hold cut no tree keeps neither word: {plain}"
+    );
+    fs::remove_file(held.join("7ee00001.tree")).expect("it goes");
+    fs::remove_file(held.join("7ee00002.stood")).expect("it goes");
+    stands_in(
+        &store,
+        dir.path(),
+        ("0e61", "LANE01"),
+        "7ee00001",
+        &json!({"busy": true}),
+    );
+    looks(&skiff);
+    let (cut, stood) = (kept("7ee00001"), kept("7ee00002"));
+    assert_eq!(
+        cut["tree"], rows,
+        "kept while its session stands there: {cut}"
+    );
+    assert_eq!(stood["treeless"], json!(true), "as the mark is: {stood}");
+}

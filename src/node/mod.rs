@@ -74,6 +74,7 @@ mod cell;
 mod comes_back;
 mod kept_told;
 mod made_again;
+mod tree_again;
 #[cfg(target_os = "linux")]
 mod viewed;
 pub use cell::{KIND as CELL_KIND, records as cell_records};
@@ -6966,6 +6967,11 @@ struct Shared<S> {
     /// session's starter here ([`Self::back_here`]); none for every
     /// client, and for every other ask of the node's own.
     brings_back: Option<Arc<BroughtBack>>,
+    /// The tree the start this node asks to begin a session again
+    /// after a boot is cut by name, where its line kept one
+    /// ([`tree_again`]); none for every client, and for every other
+    /// ask of the node's own, so no ask names a tree.
+    tree_kept: Option<Arc<tree_again::TreeKept>>,
     /// What became of each start asked of this node as a carry it
     /// carries on ([`Self::carry_on`]), which fills it and reads it
     /// once the carry failed ([`Self::carry_failed`]); none for every
@@ -10552,6 +10558,7 @@ impl<S: Store> Shared<S> {
             client_user: None,
             vouched: None,
             brings_back: None,
+            tree_kept: None,
             carry_starts: None,
             stopped: Arc::default(),
             served: Arc::new(Served::start(serves)),
@@ -28411,6 +28418,9 @@ impl<S: Store> Shared<S> {
             return Err(format!("{machine}{NO_HOME_TO_START}"));
         };
         let cuts = cut::cuts_a_tree(declared.as_ref(), asked.zone.as_deref(), launched);
+        // A session this node begins again in the tree it ran in
+        // begins in that tree or nowhere.
+        let named = self.tree_named(&asked.command, cuts, &machine)?;
         let needs = needs_its_folder(asked.strict, fences, fence, (&asked.command, &agent));
         let needs = needs_here(needs, (cuts, held), &asked.command);
         let folder = start::begins_strictly(asked.folder.as_deref(), needs, &home, &machine)?;
@@ -28426,7 +28436,8 @@ impl<S: Store> Shared<S> {
         // hold a seat's time (KP0L6A ac362be4).
         let nowhere = (asked.strict || agents) && folder == home;
         let cut_for = (asked.zone.as_deref(), nowhere);
-        let within = cut::within_as_declared(declared.as_ref(), cut_for, (within, launched));
+        let (within, tree) =
+            cut::within_as_declared(declared.as_ref(), cut_for, (within, launched), named);
         // A sprout's folder was judged within its asker's tree, which the
         // asker writes, so the holder enters it only as it was judged.
         let exactly = self
@@ -28441,7 +28452,7 @@ impl<S: Store> Shared<S> {
         // waited for room or for its turn has no holder begun.
         self.asker_stands(&asked, &machine)?;
         let told = (within, asked.command);
-        let (held, holder) = self.holds(starter, folder.clone(), told, how).await?;
+        let (held, holder) = (self.holds(starter, folder.clone(), told, how, tree)).await?;
         // Said beside the hold, so what it reads on the worker socket is
         // judged by the fence this node started it in, never by what its
         // session says of itself ([`worker`]).
@@ -28672,13 +28683,17 @@ impl<S: Store> Shared<S> {
     /// program parking soon after its start ([`says_one_parked_early`]),
     /// unless its command resumes a session: one resuming is recorded
     /// parked while it waits for its turn, and starts by itself, so it
-    /// isn't looked at.
+    /// isn't looked at. Where its runs are cut a `tree`, that is said
+    /// beside the hold before its holder starts ([`hold::say_tree`]),
+    /// so no hold stands whose tree only this process knows, and
+    /// taken away again where the holder never holds.
     async fn holds(
         &self,
         starter: Arc<Starter>,
         begins: PathBuf,
         (within, command): (Vec<String>, Vec<String>),
         (exactly, none_joined): (bool, bool),
+        tree: Option<hold::Tree>,
     ) -> Result<(String, Option<(u32, Option<String>)>), String> {
         let realm = self.realm.clone();
         let resumes = hold::turn::resumed(&command).is_some();
@@ -28686,7 +28701,7 @@ impl<S: Store> Shared<S> {
             exactly,
             never_joined: none_joined || self.never_joined(&command).await,
         };
-        let processes = self.processes.clone();
+        let (processes, beside) = (self.processes.clone(), self.held.clone());
         // Through the login shell, each start of it: the holder has only
         // the node's environment, where a woken `pi` wouldn't be found.
         let (held, holder) = tokio::task::spawn_blocking(move || {
@@ -28696,7 +28711,23 @@ impl<S: Store> Shared<S> {
                     .and_then(|holder| asker::started_as(&processes, holder));
                 (holder, since)
             };
-            starter.start_telling(&realm, &begins, (&within, &command), true, how, reads)
+            let id = hold::new_id();
+            if let Some(tree) = &tree
+                && let Err(error) = hold::say_tree(&beside, &id, tree)
+            {
+                said!(
+                    "the tree {} that the hold {id} is cut couldn't be said beside it, so its \
+                     line keeps none and a boot's return of its session begins where its \
+                     launcher stood: {error}",
+                    tree.name.escape_debug()
+                );
+            }
+            let told = (within.as_slice(), command.as_slice());
+            let held = starter.start_named(id.clone(), &realm, &begins, told, (true, how), reads);
+            if held.is_err() {
+                hold::unsay_tree(&beside, &id);
+            }
+            held
         })
         .await
         .map_err(|error| format!("its start stopped: {error}"))?
@@ -32108,6 +32139,8 @@ mod tests {
     mod begun_later;
     // And a folder a boot took, made again for its session.
     mod made_again;
+    // And a session that ran in a cut tree, begun again in it.
+    mod tree_again;
     // And a machine no way in names any more.
     mod unnamed;
     // And the end of a hold whose record is longer than is read.

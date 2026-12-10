@@ -41,6 +41,7 @@ use std::path::{Component, Path};
 use std::time::Duration;
 
 use crate::declared::Declared;
+use crate::hold::Tree;
 use crate::wire::Start;
 
 /// How much longer a sprout carrying a zone waits for its session to be
@@ -116,8 +117,13 @@ const CUTS_OR_ENDS: &str = cuts_or!(
 /// The words each run of a start carrying `zone` goes `within`, as
 /// `declared` has it: a launcher's, then, where the machine declares how
 /// to cut a tree and `zone` is one ([`is_a_zone`]), the words that cut a
-/// tree of its own, named afresh, and begin in it
-/// ([`begun_in_a_tree_cut`]). Every run goes within them, the first and
+/// tree of its own and begin in it ([`begun_in_a_tree_cut`]): named
+/// afresh, or by the name `kept` where the node begins again a
+/// session that ran in a tree ([`super::tree_again`]), so the cut
+/// takes up the tree that stands. No other word names a tree, and
+/// nothing else writes the cut's words. It answers beside them the
+/// tree they cut, for the node to say beside the hold
+/// ([`crate::hold::tree`]). Every run goes within them, the first and
 /// each after a park, so the command pi names for its next begins in the
 /// tree too, the cut taking up the tree it cut before by its name. Only
 /// a start `launched` within this machine's launcher cuts one, so the cut
@@ -131,18 +137,21 @@ pub(super) fn within_as_declared(
     declared: Option<&Declared>,
     (zone, nowhere): (Option<&Path>, bool),
     (within, launched): (Vec<String>, bool),
-) -> Vec<String> {
+    kept: Option<&str>,
+) -> (Vec<String>, Option<Tree>) {
     match cuts_for(declared, zone, launched) {
         Some((cut, zone)) => {
-            let name = crate::sprout::sprout_id();
+            let name = kept.map_or_else(crate::sprout::sprout_id, str::to_owned);
             let cutting = if nowhere {
                 cut_by(CUTS_OR_ENDS, (cut, &name, zone), &[])
             } else {
                 begun_in_a_tree_cut(cut, &name, zone, &[])
             };
-            within.into_iter().chain(cutting).collect()
+            let zone = zone.to_owned();
+            let within = within.into_iter().chain(cutting).collect();
+            (within, Some(Tree { name, zone }))
         }
-        None => within,
+        None => (within, None),
     }
 }
 

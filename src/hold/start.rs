@@ -378,12 +378,31 @@ impl Starter {
         &self,
         realm: &str,
         folder: &Path,
-        (within, command): (&[String], &[String]),
+        told: (&[String], &[String]),
         login: bool,
         how: How,
         reads: impl FnOnce(u32) -> Read,
     ) -> io::Result<(String, Option<Read>)> {
-        let id = super::new_id();
+        self.start_named(super::new_id(), realm, folder, told, (login, how), reads)
+    }
+
+    /// Starts a hold as [`Self::start_telling`] does, under `id`,
+    /// which its caller made ([`super::new_id`]) so that it could
+    /// say something of the hold before its holder starts, as a node
+    /// says the tree a hold's runs are cut ([`super::tree`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::start`].
+    pub fn start_named<Read>(
+        &self,
+        id: String,
+        realm: &str,
+        folder: &Path,
+        (within, command): (&[String], &[String]),
+        (login, how): (bool, How),
+        reads: impl FnOnce(u32) -> Read,
+    ) -> io::Result<(String, Option<Read>)> {
         let mut holder = self.scope.command(&self.program, &id);
         // A session and its tools are given the limit on open files the
         // node was started with, not the node's own.

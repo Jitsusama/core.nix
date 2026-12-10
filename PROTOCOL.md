@@ -26805,6 +26805,44 @@ and once more where why has changed, and the start is refused for
 want of it as below. A make is tried before each ask of
 the start, and no ask is added for it.
 
+A start that carries a zone, on a machine that cuts trees (see
+`trees`), runs in a tree its node named, entered by the words the
+start goes within, while its hold's folder is where its launcher
+began. So before such a hold's holder starts its node writes
+`<id>.tree` beside it, `{"name", "zone"}`, over nothing and for its
+account alone. The node alone writes and reads it: a holder never
+touches it, a session is told nothing of it, and it goes as the
+hold is ended by an ask or, left beside no record, as a tree is
+said ten minutes or more later. A hold's line keeps it as `"tree"`,
+for as long as the same session stands there, and keeps `"treeless":
+true` once the hold is marked `<id>.stood`. A line that keeps a
+tree and no such mark has its session begun again where its hold's
+program started, within the cut by the kept name, so the cut takes
+up the tree that stands and pi resumes in it; the new hold's tree is
+said beside it in turn. The name is given to the cut as the
+session's account, so it is believed only of a line no other
+account could have written, where it is `sprout-`, digits, `-` and
+eight hex digits and its zone is one a cut may be given. Any other
+line that names a tree is refused for good, why kept on it, and its
+session begins nowhere: anywhere but its tree pi would ask, of a
+terminal nobody is at, whether to fork it. Where the machine cuts no
+tree now the start is refused `MACHINE cuts no tree for a start now,
+so one that resumes a session in the tree NAME begins nowhere: where
+its launcher stands pi would ask whether to fork it`, and is asked
+again as any refusal that may pass. No ask names a tree: the name
+rides only the start the node asks of itself. A carry takes nothing
+of the file and its arrival is begun as before, and `holds kept`
+says nothing of a tree. What the cut makes of a name whose tree is
+gone is the declared program's own. Known: a start is answered as
+started once its holder holds, so where the cut then fails its
+words run no command, the line reads as begun and nothing asks it
+again that boot. The node can't see the cut fail; the first look
+ten minutes or more after such a start that finds its session not
+here says once `SESSION, begun again at WHEN in the tree NAME cut
+for ZONE, isn't here ten minutes on: its command runs only once
+that tree is entered, so where it couldn't be cut nothing ran. It
+isn't asked again before this machine next boots`.
+
 A line whose session was carried from here since its hold began,
 runs here or stands on another machine, or whose address another
 session stands by, begins nothing and is taken away, which the log

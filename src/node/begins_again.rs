@@ -52,11 +52,12 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::comes_back::{Again, Kept, Line};
+use super::tree_again::{self, TreeKept};
 use super::{
     BroughtBack, Processes, Shared, Vouched, answered, ended, moved_on, shown_since, stands, starts,
 };
@@ -594,20 +595,6 @@ impl<S: Store> Shared<S> {
         true
     }
 
-    /// The folder the session of `line` is begun in: the folder it
-    /// said it ran in, where that is the folder its hold's program
-    /// started in or lies within it, and otherwise that folder. What
-    /// a session says of its folder is its own word, and a start
-    /// here is held to no folder but the one it names, so a session
-    /// is begun nowhere its hold didn't already reach.
-    fn begun_in(line: &Line) -> PathBuf {
-        let within = |cwd: &&PathBuf| {
-            cwd.starts_with(&line.folder)
-                && !cwd.components().any(|part| part == Component::ParentDir)
-        };
-        (line.cwd.as_ref().filter(within)).map_or_else(|| line.folder.clone(), Clone::clone)
-    }
-
     /// Whether this machine has under a fifth of its memory free, as
     /// its kernel's `meminfo` says, the share under which the node
     /// judges a machine short of it (`room::felt`). One whose kernel
@@ -637,8 +624,9 @@ impl<S: Store> Shared<S> {
     /// came of it. The start tolerates every mark this machine
     /// declares to keep new work off itself ([`marks`]), since a
     /// return is no new seat. The start is pi's bare resume of the session
-    /// ([`Self::reopening`]), in the folder its line says it ran in
-    /// ([`Self::begun_in`]) and declaring the fence its line says it ran in, strict where
+    /// ([`Self::reopening`]), in the folder its line says it ran in,
+    /// within the tree its line keeps where it keeps one
+    /// ([`tree_again::place`]), and declaring the fence its line says it ran in, strict where
     /// it says none. It is asked as an agent in that fence whose
     /// starts count toward the session itself, and as the person
     /// where the line says it ran in no fence, since only the
@@ -655,8 +643,12 @@ impl<S: Store> Shared<S> {
         }
         let (pairs, _) = line.flags.as_chunks::<2>();
         let model = pairs.iter().find(|pair| pair[0] == "--model");
-        let folder = Self::begun_in(line);
+        let (folder, tree) = match tree_again::place(kept, line) {
+            Ok(place) => place,
+            Err(why) => return Came::Ended(why),
+        };
         let mut start = self.reopening(&line.session, ran, Some(folder.clone()));
+        start.zone = tree.as_ref().map(|tree| tree.zone.clone());
         start.command.extend(model.into_iter().flatten().cloned());
         start.work.tolerates = marks(here);
         if starts::reopens(&start.command) != Some(line.session.as_str()) {
@@ -681,6 +673,13 @@ impl<S: Store> Shared<S> {
             session: line.session.clone(),
             starter: None,
         }));
+        let command = start.command.clone();
+        asking.tree_kept = tree.map(|tree| {
+            Arc::new(TreeKept {
+                command,
+                name: tree.name,
+            })
+        });
         let why = match answered(&asking, Ok(Request::Start(start))).await {
             Answer::Ok(Response::Started(started)) => return self.began(line, &folder, started),
             Answer::Ok(other) => return Came::Ended(format!("its start was answered {other:?}")),

@@ -942,6 +942,23 @@ pub fn sprout_id() -> String {
     )
 }
 
+/// Whether `name` is of the shape [`sprout_id`] makes: `sprout-`, a
+/// time in digits and a tail of eight hex digits. A node gives a
+/// tree it cuts such a name, and reads one it kept back by this,
+/// so what makes the shape and what judges it lie together.
+#[must_use]
+pub fn is_sprout_id(name: &str) -> bool {
+    let parts = name
+        .strip_prefix("sprout-")
+        .and_then(|rest| rest.split_once('-'));
+    parts.is_some_and(|(made, tail)| {
+        (1..=20).contains(&made.len())
+            && made.bytes().all(|digit| digit.is_ascii_digit())
+            && tail.len() == 8
+            && (tail.bytes()).all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'))
+    })
+}
+
 /// The shell words that end a session before it starts where it would
 /// begin in home, however home is spelled there, keeping it up `linger`
 /// seconds to say why; else that run the rest of the command.
