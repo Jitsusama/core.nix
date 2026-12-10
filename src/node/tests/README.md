@@ -823,6 +823,15 @@ areas sharing one would hide one from a reader:
   or only part of those makes nothing, each said in its own words;
   the session is told when; and a folder unmade for another cause is
   said again with that cause.
+- `tree_again.rs`: a session that ran in a tree its room cut, begun
+  again in it. Its line keeps the tree's name and zone, and the
+  start that brings it back goes within the cut by the kept name, in
+  the fence it ran in, the new hold's tree said beside it; a line
+  whose name or zone no node gives, or that another account could
+  write, begins nowhere, as does one whose machine cuts no tree now,
+  which is asked again; a line marked as begun with no tree begins in
+  its folder within no cut; and a session begun in a tree that isn't
+  here ten minutes on is said once.
 - `begun_later.rs`: a return that can't be begun at a boot's first
   look. A machine marked to take no new seat begins it all the same;
   one whose room says a session would lack a thing begins none,
