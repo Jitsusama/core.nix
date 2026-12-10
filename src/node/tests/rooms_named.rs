@@ -517,3 +517,87 @@ async fn a_torn_book_whose_count_of_lines_moves_is_said_in_the_log_once() {
         "as it first read: {said:?}"
     );
 }
+
+// What is done today, and no more than that: the log forgets what
+// it said of the book only once the book has read whole, so a book
+// unread, then torn, then unread again says it unread once. A torn
+// read is a read, and the second failure is said nowhere.
+#[tokio::test]
+async fn a_book_unread_then_torn_then_unread_is_said_unread_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    book_unreadable(dir.path());
+    assert_eq!(short(&person, "stop").await, json!("book-unread"));
+    fs::remove_dir(dir.path().join("made.jsonl")).expect("the folder is taken away");
+    torn(dir.path());
+    assert_eq!(short(&person, "list").await, json!("book-torn"));
+    fs::remove_file(dir.path().join("made.jsonl")).expect("the book is taken away");
+    book_unreadable(dir.path());
+    assert_eq!(short(&person, "list").await, json!("book-unread"));
+    let said = said_with("couldn't be read from its book");
+    assert_eq!(said.len(), 1, "said once for the two: {said:?}");
+}
+
+// A torn line hides no make the book could read beside it, one
+// that names no realm among them.
+#[tokio::test]
+async fn a_torn_book_names_a_make_naming_no_realm_it_could_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let unnamed = Book::at(dir.path().join("made.jsonl"));
+    (unnamed.made(&made_by("/nowhere/lend", "finch", a_day_out()))).expect("the make is booked");
+    torn(dir.path());
+    assert_eq!(
+        answered(&person, "stop").await,
+        json!({"Ok": {"Starts": {"stopped": true, "newest": [], "rooms": [
+            {"machine": "finch", "stands": "untold", "ended": "unreached"},
+        ], "rooms_short": "book-torn"}}}),
+    );
+}
+
+// A book that holds a torn line and no make it could read names no
+// room and says the names may be too few all the same.
+#[tokio::test]
+async fn a_torn_book_with_no_make_it_could_read_names_no_room_and_says_so() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    torn(dir.path());
+    assert_eq!(
+        answered(&person, "stop").await,
+        json!({"Ok": {"Starts": {"stopped": true, "newest": [], "rooms_short": "book-torn"}}}),
+    );
+}
+
+// While a read is out each ask is answered at once and the log says
+// so once, however many ask; and a book that stalls again after it
+// read whole is said slow again, as a new outage is.
+#[tokio::test]
+async fn a_book_that_stalls_again_after_it_read_whole_is_said_slow_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let within = "weren't read from its book within 2 seconds";
+    let still = "are read from its book still, by a read begun at an earlier answer";
+    let stalled = Stalled::laid(dir.path());
+    assert_eq!(short(&person, "stop").await, json!("book-slow"));
+    for _ in 0..3 {
+        assert_eq!(short(&person, "list").await, json!("book-slow"));
+    }
+    assert_eq!(said_with(still).len(), 1, "said once for the three asks");
+    assert_eq!(said_with(within).len(), 1, "and none of them began a read");
+    drop(stalled);
+    let until = tokio::time::Instant::now() + PATIENCE;
+    while short(&person, "list").await != Value::Null {
+        assert!(
+            tokio::time::Instant::now() < until,
+            "the book is read anew once the read that was out ends"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let _again = Stalled::laid(dir.path());
+    assert_eq!(short(&person, "list").await, json!("book-slow"));
+    assert_eq!(said_with(within).len(), 2, "a new outage is said again");
+}
