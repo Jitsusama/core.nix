@@ -193,7 +193,7 @@ fn written(line: &str) -> Option<(String, Who, String)> {
 /// the harness's `isPersonsOwnText` tells it: nothing the harness
 /// said under its header or its older openings, and no steer the
 /// machine or a peer agent wrote from outside the window.
-fn own(text: &str) -> bool {
+pub(crate) fn own(text: &str) -> bool {
     let opening = text.trim_start();
     if AUTOMATED.iter().any(|opens| opening.starts_with(opens)) {
         return false;
@@ -209,7 +209,7 @@ fn own(text: &str) -> bool {
 /// What he typed where pi put a skill's whole page in its place, as
 /// the harness's `skillTyped` reads it: the skill by its name, then
 /// what he typed after it. None where a text is no skill's page.
-fn skill_typed(words: &str) -> Option<String> {
+pub(crate) fn skill_typed(words: &str) -> Option<String> {
     let (name, rest) = words.strip_prefix("<skill name=\"")?.split_once('"')?;
     let (location, page) = rest.strip_prefix(" location=\"")?.split_once('"')?;
     let named = !name.is_empty() && !name.contains('\n') && !location.contains('\n');
