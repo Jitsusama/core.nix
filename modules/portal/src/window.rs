@@ -602,6 +602,7 @@ impl<Out: Write> Window<Out> {
                         Does::Seek(seek) => self.seeks(&seek),
                         Does::Select(span) => self.selects(span, selecting),
                         Does::Yank => self.yanks()?,
+                        Does::Yanks(taken, times) => self.yanks_from_normal(taken, times)?,
                         Does::OtherEnd => self.joined.other_end(),
                         Does::Object(object, times) => self.takes(object, times),
                         Does::Pick => self.picks(),
@@ -8063,6 +8064,72 @@ mod tests {
         opened.type_in("v");
         assert_eq!(sides(&opened.rows()[7]), (" VIS", "1 character"), "v");
         assert_eq!(lit(&opened), [(0, 0)], "v took up what was copied");
+    }
+
+    #[test]
+    fn y_from_normal_copies_an_object_or_lines_with_nothing_selected_and_lights_them_a_moment() {
+        let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
+        opened.until("five");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let stands = |opened: &Opened| {
+            let caret = opened.window.frame().caret.expect("a cursor is shown");
+            (caret.column, caret.row)
+        };
+        let wrote = |opened: &Opened, before: usize| {
+            String::from_utf8_lossy(&opened.window.aside[before..]).into_owned()
+        };
+        opened.type_in("k0ll");
+        // The keys that wait are said as his editor says them, and
+        // nothing is selected while they do.
+        let before = opened.window.aside.len();
+        opened.type_in("yi");
+        assert_eq!(sides(&opened.rows()[7]), (" NOR", "yi"));
+        assert_eq!(lit(&opened), vec![], "y i selected something");
+        let copied = Instant::now();
+        opened.pressed_at(KeyCode::Char('w'), copied);
+        // "three", as the clipboard is handed it, in OSC 52.
+        let word = "\u{1b}]52;c;dGhyZWU=\u{1b}\\";
+        assert!(
+            wrote(&opened, before).contains(word),
+            "y i w wrote otherwise"
+        );
+        // The mode is Normal still, nothing is said of a word, and
+        // the cursor is where what he copied starts.
+        let line = opened.rows().swap_remove(7);
+        assert_eq!(sides(&line), (" NOR", "W 1 needs you"));
+        assert_eq!(stands(&opened), (0, 1), "the cursor isn't at its start");
+        // What was copied is lit for the language's moment.
+        assert_eq!(lit(&opened), [(0, 1), (1, 1), (2, 1), (3, 1), (4, 1)]);
+        let until = copied + language::yank_flash();
+        assert_eq!(opened.window.modes.wakes(), Some(until));
+        opened.window.hear(Told::Woke(until)).expect("it hears");
+        assert_eq!(lit(&opened), vec![], "it's lit past its moment");
+        assert_eq!(sides(&opened.rows()[7]).0, " NOR", "the mode after it");
+        // Lines from the cursor's, which stays where it is; of three
+        // or more it's said how many, as his editor says it.
+        opened.type_in("ggl");
+        let before = opened.window.aside.len();
+        opened.type_in("3yy");
+        // "one two\nthree four\nfive\n", as the clipboard is handed it.
+        let lines = "\u{1b}]52;c;b25lIHR3bwp0aHJlZSBmb3VyCmZpdmUK\u{1b}\\";
+        assert!(
+            wrote(&opened, before).contains(lines),
+            "3 y y wrote otherwise"
+        );
+        assert_eq!(at_right(&opened.rows()[7]), "3 lines yanked");
+        assert_eq!(lit(&opened).len(), 8 + 11 + 5);
+        assert_eq!(stands(&opened), (1, 0), "y y moved the cursor");
+        // Where the screen holds none of what's named, his clipboard
+        // is left as it was, which is said, and nothing stays lit.
+        let before = opened.window.aside.len();
+        opened.type_in("ya\"");
+        let after = wrote(&opened, before);
+        assert!(
+            !after.contains("\u{1b}]52;"),
+            "nothing was there: {after:?}"
+        );
+        assert_eq!(at_right(&opened.rows()[7]), "nothing there to yank");
+        assert_eq!(lit(&opened), vec![], "what the last copy lit is lit still");
     }
 
     /// A window whose finder lists the mirror, the gate and the rooms,

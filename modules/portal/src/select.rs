@@ -16,7 +16,7 @@ use alacritty_terminal::selection::{Selection, SelectionRange, SelectionType};
 use alacritty_terminal::term::Term;
 use alacritty_terminal::term::cell::LineLength;
 
-use crate::modes::{Object, Span};
+use crate::modes::{Object, Span, Taken};
 use crate::objects;
 use crate::words;
 
@@ -121,6 +121,23 @@ pub fn object<T>(screen: &mut Term<T>, object: Object, times: u32) -> Option<Spa
     screen.vi_mode_cursor.point = goes;
     follow(screen);
     Some(span)
+}
+
+/// Has the screen hold what `y` takes from the window's own cursor,
+/// `times` over, as it holds a selection: whole lines, or one of
+/// Vim's objects as an operator takes it (objects/operated.rs).
+/// Nothing is held where it takes nothing. What it took says where
+/// the cursor then goes, as his editor's does once it has copied,
+/// and what his clipboard takes of what's held.
+pub fn operated<T>(screen: &mut Term<T>, taken: Taken, times: u32) -> objects::Took {
+    let took = objects::operated(screen, screen.vi_mode_cursor.point, taken, times);
+    screen.selection = took.held.map(|((first, last), span)| {
+        let mut held = Selection::new(kind(span), first, Side::Left);
+        held.update(last, Side::Left);
+        held.include_all();
+        held
+    });
+    took
 }
 
 /// Whether the screen holds a selection: the cell takes one away by

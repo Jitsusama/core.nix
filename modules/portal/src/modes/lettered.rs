@@ -18,9 +18,10 @@ const WAIT: [char; 4] = ['f', 'F', 't', 'T'];
 
 impl Modes {
     /// What a key does where normal hands it on before its own keys:
-    /// one of those from one buffer to another, one to a letter of
-    /// the line, or the one that names an object while he selects
-    /// (selecting.rs); none where it's none of them.
+    /// one a `y` waits for (yanking.rs), one of those from one buffer
+    /// to another, one to a letter of the line, or the one that
+    /// names an object while he selects (selecting.rs); none where
+    /// it's none of them.
     pub(super) fn aside(
         &mut self,
         first: Option<char>,
@@ -28,6 +29,10 @@ impl Modes {
         count: Option<u32>,
         now: Instant,
     ) -> Option<Vec<Does>> {
+        let yanking = self.yanking(first, key, count, now);
+        if yanking.is_some() {
+            return yanking;
+        }
         let between = self.between(first, key, count, now);
         let between = between.map(|does| vec![does]);
         let between = between.or_else(|| self.lettered(first, key, count, now));
