@@ -180,3 +180,49 @@ fn a_flag_names_the_folder_over_what_the_unit_says() {
     );
     drop(node);
 }
+
+// What a boot would bring back was read by nobody but the node: on a
+// room the folder is its account's alone. `holds kept` asks the node
+// and prints a line for each session it keeps, with how it stands.
+// The line laid here says its session was refused for good in this
+// boot, so the node under test begins nothing by it.
+#[cfg(target_os = "linux")]
+#[test]
+fn holds_kept_prints_a_line_for_each_session_the_node_keeps() {
+    let home = home();
+    let home = home.path();
+    let kept = home.join("kept-disk").join("holds");
+    let node = started(
+        home,
+        &["--holds-kept", kept.to_str().expect("a path")],
+        None,
+    );
+    let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id").expect("this boot's id");
+    let line = format!(
+        r#"{{"id":"c1","boot":"an-earlier-boot","since":"2026-12-09T05:00:00Z","folder":"/home/kestrel/harbour","session":"s-c1","address":"LANE01","again":{{"boot":"{}","at":"2026-12-10T05:00:00Z","why":"its folder is gone"}}}}"#,
+        boot.trim()
+    );
+    fs::write(kept.join("c1.json"), line).expect("a line an earlier boot left");
+
+    let told = mycelium(home, &["holds", "kept"])
+        .env_remove("MYCELIUM_HELD")
+        .env_remove("MYCELIUM_REALM")
+        .output()
+        .expect("holds kept runs");
+    let (out, err) = (
+        String::from_utf8_lossy(&told.stdout),
+        String::from_utf8_lossy(&told.stderr),
+    );
+    assert!(told.status.success(), "it is answered: {err}");
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), 1, "a line for the one session kept: {out}");
+    for said in [
+        r#""session":"s-c1""#,
+        r#""was":"c1""#,
+        r#""state":"failed""#,
+        r#""why":"its folder is gone""#,
+    ] {
+        assert!(lines[0].contains(said), "it says {said}: {out}");
+    }
+    drop(node);
+}

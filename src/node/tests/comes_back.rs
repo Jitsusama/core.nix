@@ -1097,3 +1097,162 @@ async fn a_line_that_cannot_be_read_back_is_said_once_with_why() {
         "nothing of a line that reads: {said:?}"
     );
 }
+
+/// What `skiff` answers one that asks which holds it keeps, as a
+/// client reads the answer, or the words it refuses in.
+fn kept_told(skiff: &Shared<Memory>) -> Result<Vec<Value>, String> {
+    let asked: Request = serde_json::from_value(json!("HoldsKept")).expect("a node reads the ask");
+    let said = serde_json::to_value(skiff.answer(asked)?).expect("an answer in JSON");
+    Ok(said["HoldsKept"].as_array().expect("a list").clone())
+}
+
+/// Lays in `dir`'s kept folder the line an earlier boot left of the
+/// hold `id`, whose session is `s-ID`, saying `again` where that is
+/// no null.
+fn left_by_a_boot(dir: &Path, id: &str, again: Value) {
+    let mut kept = json!({"id": id, "boot": "an-earlier-boot", "since": "2026-12-09T05:00:00Z",
+                          "folder": "/home/skiff/harbour", "session": format!("s-{id}"),
+                          "address": format!("LANE-{id}"), "parked": id == "d1"});
+    if !again.is_null() {
+        kept["again"] = again;
+    }
+    let kept = kept.to_string();
+    fs::write(dir.join("comes-back").join(format!("{id}.json")), kept).expect("kept");
+}
+
+/// Skiff's node over `dir` with one hold that stands, `c1`, and the
+/// lines an earlier boot left: `d1` never asked in this boot, `d2`
+/// refused for good, `d3` refused for a cause that may pass, `d4`
+/// begun again, which the hold `e4` resumes, and `d5` asked in
+/// another boot; and `f1`, a line of this boot whose hold is gone.
+/// With it, this boot's id as its lines say it.
+fn keeping_what_a_boot_left(dir: &Path, store: &Memory) -> (Shared<Memory>, Value) {
+    let skiff = keeping(dir, store);
+    holds(dir, "c1", &json!({}));
+    stands_in(store, dir, ("s-c1", "LANE01"), "c1", &json!({}));
+    looks(&skiff);
+    let boot = line(dir, "c1").expect("the hold is kept")["boot"].clone();
+    let at = "2026-12-10T05:00:00Z";
+    let refused = |why: &str| json!({"boot": boot, "at": at, "why": why});
+    left_by_a_boot(dir, "d1", Value::Null);
+    left_by_a_boot(dir, "d2", refused("its folder is gone"));
+    let mut waits = refused("nowhere runs it");
+    waits["waits"] = json!(2);
+    waits["state"] = json!("stepping");
+    left_by_a_boot(dir, "d3", waits);
+    left_by_a_boot(dir, "d4", json!({"boot": boot, "at": at}));
+    let mut another = refused("its folder is gone");
+    another["boot"] = json!("one-before-that");
+    left_by_a_boot(dir, "d5", another);
+    holds(dir, "e4", &json!({"command": ["pi", "--session", "s-d4"]}));
+    let gone = json!({"id": "f1", "boot": boot, "since": "2026-12-10T05:00:00Z",
+                      "folder": "/home/skiff/harbour", "session": "s-f1", "address": "LANE-f1"});
+    fs::write(dir.join("comes-back").join("f1.json"), gone.to_string()).expect("kept");
+    (skiff, boot)
+}
+
+// On 10 December 2026 a boot's end was to be put to the person, and
+// what the node would bring back after it was told by nothing but
+// the files of a folder that on a room only the node's account
+// reads. Asked, the node says each session it keeps a line of and
+// how it stands, in one of four words a shell acts on.
+#[tokio::test]
+async fn a_node_asked_says_each_session_it_keeps_and_how_it_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, boot) = keeping_what_a_boot_left(dir.path(), &store);
+    let told = kept_told(&skiff).expect("it answers");
+    let of = |id: &str| {
+        let named = |one: &&Value| one["session"] == json!(format!("s-{id}"));
+        let one = told.iter().find(named).unwrap_or(&Value::Null);
+        [&one["state"], &one["hold"], &one["was"]]
+            .map(Value::to_string)
+            .join(" ")
+    };
+    assert_eq!(
+        of("c1"),
+        r#""stands" "c1" null"#,
+        "one in its hold: {told:?}"
+    );
+    assert_eq!(
+        of("d1"),
+        r#""waits" null "d1""#,
+        "one not asked yet: {told:?}"
+    );
+    assert_eq!(
+        of("d2"),
+        r#""failed" null "d2""#,
+        "one refused for good: {told:?}"
+    );
+    assert_eq!(
+        of("d3"),
+        r#""waits" null "d3""#,
+        "one that may pass: {told:?}"
+    );
+    assert_eq!(
+        of("d4"),
+        r#""asked" "e4" "d4""#,
+        "one begun again: {told:?}"
+    );
+    assert_eq!(
+        of("d5"),
+        r#""waits" null "d5""#,
+        "another boot's ask: {told:?}"
+    );
+    assert_eq!(
+        told.len(),
+        6,
+        "a line whose hold is gone is untold: {told:?}"
+    );
+    let waits = told
+        .iter()
+        .find(|one| one["was"] == json!("d3"))
+        .expect("told");
+    assert_eq!(
+        waits["again"],
+        json!({"boot": boot, "at": "2026-12-10T05:00:00Z", "why": "nowhere runs it",
+               "waits": 2, "state": "stepping"}),
+        "what its line keeps of the ask is told whole: {waits}"
+    );
+    let first = told
+        .iter()
+        .find(|one| one["was"] == json!("d1"))
+        .expect("told");
+    assert_eq!(
+        [
+            &first["address"],
+            &first["folder"],
+            &first["parked"],
+            &first["boot"]
+        ],
+        [
+            &json!("LANE-d1"),
+            &json!("/home/skiff/harbour"),
+            &json!(true),
+            &json!("an-earlier-boot")
+        ],
+        "with what its line says of it: {first}"
+    );
+}
+
+// A folder the node won't read tells nothing, and an empty list
+// would read as «nothing comes back»: the ask is refused in words.
+#[tokio::test]
+async fn a_node_that_cannot_read_its_lines_refuses_the_ask_in_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_disk, named) = kept_disk(dir.path());
+    let store = Memory::default();
+    let skiff = keeping_in(dir.path(), &store, &named);
+    assert_eq!(
+        kept_told(&skiff),
+        Ok(Vec::new()),
+        "no folder yet, so no line"
+    );
+    fs::create_dir(&named).expect("the folder");
+    fs::set_permissions(&named, fs::Permissions::from_mode(0o750)).expect("opened to a group");
+    let refused = kept_told(&skiff).expect_err("a folder open to a group is not read");
+    assert!(
+        refused.contains("can't be read") && refused.contains(&named.display().to_string()),
+        "and the refusal names it: {refused}"
+    );
+}
