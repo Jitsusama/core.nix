@@ -1077,10 +1077,11 @@ fn stood(home: &Path, machine: &str) -> (bool, String, String) {
 // the SSH file pins whatever name is first said over it, afresh at
 // each start of its node, so the line holds its far end to that
 // end's hello and no more (council 000158, 7 December 2026). Nor
-// does a way kept under the name at the address dialled: a line's
-// far end says its own way over that very link, and it is kept as
-// said (council 000162). So a room asks how a take went of no line,
-// whatever way it keeps, and says what the line lacks.
+// does a way kept under the name at the address dialled: it may be
+// the far end's own word, kept before anything held that end to
+// the name (council 000162). So a room asks how a take went of no
+// line its file names nothing for, whatever way it keeps, and says
+// what the line lacks.
 #[test]
 fn a_room_asks_how_a_take_went_of_no_line_of_its_ssh_file_whatever_way_it_keeps() {
     let home = tempfile::tempdir().expect("the node's home");
