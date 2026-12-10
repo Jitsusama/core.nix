@@ -2,7 +2,9 @@
 # a README. Typst sets it as one tall page with his type on one pitch, its
 # tables laid out from the words in them, its code in the theme's colours,
 # its diagrams and equations drawn in place and its pictures beside it or
-# on the web, fetched once without cookies and kept. The GPU scrolls it, so
+# on the web, fetched once without cookies and kept, though never for a
+# page in the runtime folder, which is a copy of words from another machine
+# (src/web.rs). The GPU scrolls it, so
 # a frame never waits on setting or drawing. It reads and never writes,
 # sets the page again as the file is saved, keeping the same words where
 # they were, and opens a file where it was last closed, marks and all.
@@ -56,7 +58,12 @@
 # it, Tab, Shift+Tab, the arrows, Ctrl+N and Ctrl+P choose a line and
 # write it in, Ctrl+Y takes it, Ctrl+E puts the menu away, and after :e
 # and a space it lists the files. :his lists the lines run, Return running
-# one again, and @: runs the last. The same table, as
+# one again, and @: runs the last. :pic fetches the pictures on the web
+# of a page others write, as sessions write the quests' (othersWrite
+# below, written as reader/others.json in the configuration home): such a
+# page shows a picture beside it, and one its words name on the web only
+# once asked, its box saying how, and one added after that asking waits
+# for the next (src/web.rs says why). The same table, as
 # the launcher lists it over
 # the reader's window, is below, and a check holds the two alike
 # (reader-says-the-keys-it-takes).
@@ -434,10 +441,21 @@ in
     description = "The reader's keys, as the launcher lists them, for the check that holds them to the reader's own.";
   };
 
+  options.jitsusama.reader.othersWrite = lib.mkOption {
+    # Each a path from the root: the reader takes no other for a folder,
+    # and a folder it doesn't take is one whose pages wait for no ask.
+    type = lib.types.listOf (lib.types.strMatching "/.*");
+    default = [ "${config.xdg.dataHome}/pi/agentic-harness.pi/quest-workflow/quests" ];
+    description = "The folders others write pages in, each a path from the root, as sessions write the quests': a page in one has a picture its words name on the web fetched only once asked, and then only those it names as he asks.";
+  };
+
   config = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     home.packages = [ reader ];
 
     xdg.configFile."reader/theme.json".text = builtins.toJSON theme;
+    xdg.configFile."reader/others.json".text = builtins.toJSON {
+      folders = config.jitsusama.reader.othersWrite;
+    };
 
     # The file each reader shows now, for its Recent in the launcher to lead
     # with, kept as mpv keeps what it plays (../mpv/home.nix says why in the

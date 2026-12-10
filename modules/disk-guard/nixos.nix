@@ -103,7 +103,8 @@ in
       # since `each` gives every account the names. A machine that keeps
       # one of these folders elsewhere, or has named it as a class of
       # its own, replaces the class here by its name or sets it to null:
-      # of two classes on one root, one counts nothing.
+      # of two classes on one root one would count nothing, so the
+      # guard refuses the pair at build.
       account.classes = {
         "agents' work trees" = inHome {
           roots = inHomes [ ".local/state/pi/agentic-harness.pi/work/trees" ];
@@ -122,6 +123,82 @@ in
           each = named;
           made_by = "pi-packages";
           for = "what the agents run, by the host it was fetched from, and the stores it installs from";
+        };
+        # What pi keeps in its state folder, which read as the rest of
+        # home: on 10 December about 47 GiB of the 91 that no class named
+        # lay there. Each of the five largest is a class, since each has
+        # its own keeper and its own bound, and the folder itself is
+        # one more, folder by folder, so what grows there next is said
+        # by its name, as a copy a move left beside its folder is.
+        "pi's tool results" = inHome {
+          roots = inHomes [ ".local/state/pi/agentic-harness.pi/tool-results" ];
+          made_by = "pi's sessions";
+          for = "what a tool answered at length, kept for the conversation that asked";
+        };
+        "pi's hosted conversations" = inHome {
+          roots = inHomes [ ".local/state/pi/agentic-harness.pi/host-engine" ];
+          made_by = "pi's host, a store for each conversation it holds";
+          for = "what a hosted conversation is resumed from";
+        };
+        "pi's review rounds" = inHome {
+          roots = inHomes [ ".local/state/pi/agentic-harness.pi/review" ];
+          made_by = "pi's reviews";
+          for = "what each reviewer of a round said, which pi sweeps after a week";
+        };
+        "pi's compiled code" = inHome {
+          roots = inHomes [ ".local/state/pi/agentic-harness.pi/node-compile-cache" ];
+          made_by = "node, as pi starts";
+          for = "pi's code compiled for each version run, made again at a start";
+        };
+        "pi's mesh records" = inHome {
+          roots = inHomes [ ".local/state/pi/agentic-harness.pi/mesh-workflow" ];
+          made_by = "pi's mesh";
+          for = "the mesh's own records, which pi sweeps after a week";
+        };
+        "pi's other state" = inHome {
+          roots = inHomes [ ".local/state/pi/agentic-harness.pi" ];
+          each = named;
+          made_by = "pi's extensions, each in a folder of its name";
+          for = "what pi keeps between sessions that no class above names";
+        };
+        # Where programs keep what they must not lose and what they
+        # can't make again, by the folder each keeps it in: a program
+        # that begins to grow is said by its name with no class added.
+        # The names are which programs an account runs, for any account
+        # to read, as its caches' are.
+        "programs' state" = inHome {
+          roots = inHomes [ ".local/state" ];
+          each = named;
+          made_by = "each program, in a folder of its name";
+          for = "what a program keeps between its runs";
+        };
+        "programs' data" = inHome {
+          roots = inHomes [ ".local/share" ];
+          each = named;
+          made_by = "each program, in a folder of its name";
+          for = "what a program was given or fetched to work with";
+        };
+        # Where rustup and perf keep theirs unless told otherwise. What
+        # an account lays out for itself, as its backups, is its
+        # machine's to declare beside these, and to name or not.
+        "toolchains" = inHome {
+          roots = inHomes [
+            ".rustup"
+            ".debug"
+          ];
+          made_by = "rustup and perf";
+          for = "the compilers a build asked for, and what a profile was read against";
+        };
+        # pi's own folder of logs alone: what else keeps a record of an
+        # agent's run keeps it elsewhere, in whichever class holds that.
+        # Whole, not log by log: its folders are named for where each
+        # session worked, hundreds of them. On 10 December its 2,101
+        # files' sizes summed to 51 GiB, and whatever they took of the
+        # disk was read as the rest of home.
+        "pi's session logs" = inHome {
+          roots = inHomes [ ".pi/agent/sessions" ];
+          made_by = "pi, a log for each session opened in it";
+          for = "what each session said and did, to resume it, mine it and count what it spent";
         };
         "caches" = inHome {
           roots = inHomes [ ".cache" ];
@@ -187,6 +264,64 @@ in
           roots = [ "/" ];
           made_by = "the machine";
           for = "what's kept outside the store and the homes";
+        };
+      };
+      # What the Nix store's roots are sorted into, by each root link's
+      # own path, so the account says what keeps the store: on 10
+      # December a workstation's store held 130 GB and nothing said
+      # that a tool's cache alone kept 18 GB of it. Read once where a
+      # night's count is over, so a machine with no classes reads none.
+      # A root no kind names is said by its own link. A machine adds its
+      # own kinds beside these, and sets `account.store.holders` to
+      # `lib.mkForce { }` to read no store. A kind bound to a place is
+      # asked before one that names a link `anywhere`.
+      account.store.holders = lib.mapAttrs (_: lib.mkDefault) {
+        "the system running and booted" = {
+          links = [ "^(/run|/nix/var/nix/gcroots)/(current|booted)-system$" ];
+          made_by = "a switch, and the boot";
+          for = "the system that runs now and the one booted from";
+        };
+        "the system's generations" = {
+          links = [ "^/nix/var/nix/profiles/system(-[0-9]+-link)?$" ];
+          made_by = "each switch";
+          for = "systems to boot back into";
+        };
+        "the system's other profiles" = {
+          links = [ "^/nix/var/nix/profiles/system-profiles/" ];
+          made_by = "a switch into a named profile";
+          for = "systems kept under a name of their own";
+        };
+        "the machine's default profile" = {
+          links = [ "^/nix/var/nix/profiles/default(-[0-9]+-link)?$" ];
+          made_by = "root's `nix profile` and `nix-env`";
+          for = "programs installed for every account by hand";
+        };
+        "homes now active" = {
+          links = [ "/home-manager/gcroots/" ];
+          made_by = "home-manager, as a home is activated";
+          for = "each account's home as it stands";
+        };
+        "homes' generations" = {
+          links = [ "/profiles/home-manager(-[0-9]+-link)?$" ];
+          made_by = "home-manager, at each activation";
+          for = "homes to go back to";
+        };
+        "accounts' profiles and channels" = {
+          links = [ "/profiles/(per-user/[^/]+/)?(profile|channels)(-[0-9]+-link)?$" ];
+          made_by = "an account's `nix profile`, `nix-env` and `nix-channel`";
+          for = "programs an account installed by hand, and its channels";
+        };
+        "shells direnv keeps" = {
+          links = [ "/\\.direnv/" ];
+          anywhere = true;
+          made_by = "direnv, on entering a folder with a flake";
+          for = "that folder's shell, so it opens at once";
+        };
+        "build results" = {
+          links = [ "/result(-[^/]+)?$" ];
+          anywhere = true;
+          made_by = "a build that left a result link";
+          for = "what was built, until its link is removed";
         };
       };
       sources = {

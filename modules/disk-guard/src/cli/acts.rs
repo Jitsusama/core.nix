@@ -36,7 +36,7 @@ fn now() -> f64 {
 /// keeps and runs nothing more. A `!` goes the same way, which some
 /// shells take for their history inside quotes too, and so does a
 /// blank after a blank, which the kit won't draw in a line to type.
-fn shell_path(path: &Path) -> String {
+pub(crate) fn shell_path(path: &Path) -> String {
     use std::os::unix::ffi::OsStrExt;
     if let Some(text) = path.to_str() {
         let word = terminal_kit::failure::shell_word(text);

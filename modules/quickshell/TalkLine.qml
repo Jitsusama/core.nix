@@ -22,10 +22,12 @@ import QtQuick
 import KeyTimes
 import "Asks.js" as Asks
 import "Columns.js" as Columns
+import "TalkColon.js" as Colon
 import "TalkLine.js" as Said
 import "TalkOver.js" as Over
 import "TalkStarts.js" as Starts
 import "TalkThread.js" as Thread
+import "TalkWhere.js" as Where
 import "When.js" as When
 import "launcher/Cloud.js" as Cloud
 
@@ -178,6 +180,7 @@ Scope {
         hears = from?.voidOf() ?? null;
         window = null;
         commanding = false;
+        whereAsked = false;
         picked = -1;
         openedHeld = "";
         nerdy = false;
@@ -219,9 +222,21 @@ Scope {
         agents()?.sessionIn(focused?.id ?? null, found => {
             if (!root.up || (root.window?.id ?? null) !== (focused?.id ?? null))
                 return;
-            root.unnamedOver = (found ?? null) === null;
-            root.session = Over.heldTo(found) ?? root.shownIn(focused);
+            const over = Over.overOf(found, () => root.shownIn(focused));
+            root.unnamedOver = over.unnamed;
+            root.session = over.session;
+            if (over.refused)
+                root.shapeRefused();
         });
+    }
+    // The daemon named the window's session by what is no address's shape, which the
+    // journal couldn't tell from a window that's nobody's (a council, 2026-12-10): said
+    // by count and never by the address, which is a session's writing.
+    property int shapesRefused: 0
+    function shapeRefused() {
+        shapesRefused += 1;
+        console.warn("talk line: the daemon named a window's session by no address's shape, "
+            + `${shapesRefused} so far while this shell ran; the shell's own reading stands in`);
     }
     // The session `window` shows where the daemon names none for it, as it names none
     // for a cell on another machine or for the portal's once he has moved to another
@@ -347,7 +362,11 @@ Scope {
         if (up)
             sawShown();
         launcher.drafts.flush();
+        // An ask left open goes with the line, or the foot still asked where at its next
+        // opening and the next : let go resumed as the ask does (a council, 2026-12-10).
         commanding = false;
+        whereAsked = false;
+        whereKept = null;
         prompt.unlinked();
         up = false;
     }
@@ -364,7 +383,22 @@ Scope {
         const sent = thread === null ? Said.said(text, rows)
             : Thread.replying(replyTo, Said.said(text, rows));
         if (starts) {
-            begin(text, sent);
+            if (start === null && Where.waits(startAhead)) {
+                // Kept as the line stood, the session under it and where that worked
+                // among it, so it's taken up for these words alone and at the place
+                // they'd have begun at as he pressed (TalkWhere.js's becomes). And the
+                // places are asked for, since the wait is for them and the ask made as
+                // the start first stood may have failed since.
+                console.info("talk line: a start typed here waits for the places to be heard");
+                whereKept = { text, sent, to: hears.to, at: session?.to ?? "", over: session,
+                    worked: worksAt(session), own: JSON.stringify(registers) };
+                wherePatience.restart();
+                agents()?.askPlaces(true);
+            } else if (start === null && Where.asks(startAhead, startPlaces)) {
+                askWhere();
+            } else {
+                begin(text, sent);
+            }
             return;
         }
         launcher.drafts.handed(key, hears.to, sent);
@@ -394,6 +428,38 @@ Scope {
         agents()?.askOffers();
         agents()?.askPlaces(true);
     }
+    // Whether what's typed names a thing to start, a start or a line that asks and is the
+    // void's (TalkStarts.js's names). The places are asked for over the second too, since
+    // which word the foot says a colon goes after turns on what they list.
+    readonly property bool startNamed: up && thread === null && hears !== null
+        && Starts.names(prompt.text)
+    onStartNamedChanged: {
+        if (startNamed && !Starts.begins(prompt.text))
+            agents()?.askPlaces(true);
+    }
+    // What the foot says over a line that names a thing to start yet asks, which is the
+    // void's (TalkColon.js's saidAsking), "" over any other: so a task that only bears a
+    // mark is seen to go to the void before his Return, and the word a colon after would
+    // start it by, at the place it puts, where there is one and the start would begin
+    // somewhere (startsSomewhere). The places count as heard as a start's own foot counts
+    // them (TalkColon.js's heard).
+    readonly property string asksVoid: startNamed && !starts
+        ? Colon.saidAsking(prompt.text, said, { wheres: startRows, zones: startZones,
+            cut: agents()?.startPlacesCut === true, heard: placesHeard,
+            begun: tried => startsSomewhere(tried) }) : ""
+    readonly property bool placesHeard: agents() !== null
+        && Colon.heard({ places: agents().startPlaces.length,
+            asking: agents().startPlacesAsking,
+            asked: agents().startPlacesAsked || placesAnswered,
+            unlisted: agents().startPlacesUnlisted })
+    // Whether a start of the words `tried`, said where the line is, would begin
+    // somewhere (TalkColon.js's somewhere), by what its own foot would go by: the foot
+    // said a colon starts it, he typed it, and the foot then said nothing starts, the
+    // repositories unlisted (a council, 2026-12-10).
+    function startsSomewhere(tried) {
+        return agents() !== null
+            && Colon.somewhere(aheadFor(session, worksAt(session), tried), startPlaces);
+    }
     // Where the session a line is said over (`over`, or null) works as it says now,
     // null for none (TalkStarts.js's worked): read for the foot, and kept at his Return.
     function worksAt(over) {
@@ -403,26 +469,111 @@ Scope {
     // (worksAt's, or null), begins at (TalkStarts.js's placeBy, `{ place, named, near
     // }`): the one his words name, else where that session works, else where he last
     // started work from Start New Work; none where his words name one that isn't
-    // listed, kept with the listed zone near it.
+    // listed, kept with the listed zone near it. Where none of those says one, the
+    // place he picked for these words when asked (askWhere), else the one he last
+    // picked so, else the only one listed (TalkWhere.js's placed).
     function placeFor(worked, text) {
         const door = agents();
         if (door === null)
             return { place: "", named: "", near: "" };
-        return Starts.placeBy({ text, session: worked, made: door.sproutsMade },
-            starts ? startRows : Cloud.wheres(door.startWheres(), door.startPlaces),
-            door.startPlacesCut,
-            starts ? startZones : Starts.zonesNamed(door.startPlaces));
+        const rows = startNamed ? startRows
+            : Cloud.wheres(door.startWheres(), door.startPlaces);
+        const zones = startNamed ? startZones : Starts.zonesNamed(door.startPlaces);
+        return Where.placed(Starts.placeBy({ text, session: worked, made: door.sproutsMade },
+            rows, door.startPlacesCut, zones), { picked: startPicked, last: startLast },
+            startNamed ? startPlaces : Where.listed(rows, zones));
     }
     // The places a start could begin at, In the Cloud's rows and the node's own names
-    // for its zones, kept while the line holds a start and made again only as what
+    // for its zones, kept while the line names a thing to start and made again only as what
     // they read is set again, the places for one: made at each reading, every letter
     // typed after a start began made both again over as many as 2000 places (a
     // council, 2026-12-10). A
     // start already Returned is asked with the line holding none, and reads them afresh.
-    readonly property var startRows: starts && agents() !== null
+    readonly property var startRows: startNamed && agents() !== null
         ? Cloud.wheres(agents().startWheres(), agents().startPlaces) : []
-    readonly property var startZones: starts && agents() !== null
+    readonly property var startZones: startNamed && agents() !== null
         ? Starts.zonesNamed(agents().startPlaces) : []
+    // Every place of them a start may be told to begin at, each once, which he picks
+    // among when asked where (TalkWhere.js's listed).
+    readonly property var startPlaces: Where.listed(startRows, startZones)
+    // The place he picked for the words typed now, "" for none: his until a letter
+    // changes them. And the one he last picked, which a start that says no place goes
+    // by from then on, so he's asked once; kept while the shell runs.
+    property string startPicked: ""
+    property string startLast: ""
+    // Whether the : line is open asking where a start begins (askWhere), and the mode his
+    // Return opened it from, which the keys go back to (TalkWhere.js's resumed).
+    property bool whereAsked: false
+    property string whereFrom: "insert"
+    // His Return on a start that waits for the places to be heard, his words still typed
+    // (TalkWhere.js's waits): the line as he pressed, `{ text, sent, to, at, over,
+    // worked, own }`, the session under it by its address and whole and the registers
+    // he attached as one word, null while none waits. Once the places are heard, or
+    // aren't to be, it's taken up as it stood, to start, to ask him where or to say why
+    // not (takeUp); a line put away since, a letter changed or his : opened lets it go,
+    // since the Return was for the line as it stood.
+    property var whereKept: null
+    readonly property bool whereWaits: whereKept !== null
+    // What becomes of the Return that waits, its patience run out (`late`) or not
+    // (TalkWhere.js's becomes), and it's done. The wait is let go only here, as it's
+    // taken up: let go as the places came and taken up a turn later, a line put away in
+    // between had his words said to the void, the line no longer holding a start. What
+    // the foot goes by is worked out for the words, the session and its place as kept,
+    // so a session come under the line since, or one that moved, picks no place for
+    // his Return. Begun nowhere, the foot says why: that the places weren't heard in
+    // time, that what goes with his words changed as it waited, or what it says of
+    // such a line before any Return (startsSaid; TalkWhere.js's saidBecame).
+    function takeUp(late) {
+        const kept = whereKept;
+        if (kept === null)
+            return;
+        const text = prompt.text.trim();
+        const ahead = starts ? aheadFor(kept.over, kept.worked, kept.text) : null;
+        const what = Where.becomes(kept, { up, commanding, ahead, places: startPlaces,
+                sent: Said.said(text, rows), to: hears?.to ?? "", at: session?.to ?? "",
+                own: JSON.stringify(registers) }, late === true);
+        if (what === Where.WAIT)
+            return;
+        whereKept = null;
+        wherePatience.stop();
+        console.info(`talk line: a start typed here waited for the places: ${what}`);
+        const became = Where.saidBecame(what, said);
+        if (became !== "")
+            refused = became;
+        else if (what === Where.ASK)
+            askWhere();
+        else if (what === Where.START)
+            begin(kept.text, kept.sent, { over: kept.over, worked: kept.worked, ahead });
+    }
+    // Taken up a turn after the places change, never as they do: Agents sets what it
+    // lists and that its ask is over one after the other, and read between the two a
+    // list just heard still counted as none.
+    onStartAheadChanged: {
+        if (whereKept !== null)
+            Qt.callLater(root.takeUp);
+        // That the places aren't heard is no longer so once they are.
+        if (Where.heardSince(refused, said, startAhead))
+            refused = "";
+    }
+    // And as what goes with his words changes: the wait is for the line as he pressed,
+    // and left until the places came the foot went on saying it waits over a Return
+    // already lost (a council, 2026-12-10). A session come under the line changes what
+    // the foot goes by, which takes it up above, as does a thread he opens, which
+    // leaves no start to go by. Who hears them is read once as the line comes up
+    // (bringUp), when no Return waits, so there's nothing to take up as that changes.
+    onRowsChanged: {
+        if (whereKept !== null)
+            Qt.callLater(root.takeUp);
+    }
+    // The places may never be heard, so a Return waiting on them is let go after as long
+    // as a start waits on what the cloud offers, nothing begun and his words still typed:
+    // begun anyway, it waited as long again for the start to fail, his words gone from
+    // the line (a council, 2026-12-10).
+    Timer {
+        id: wherePatience
+        interval: 40000
+        onTriggered: root.takeUp(true)
+    }
     // What the foot says over a line that begins a start: that Return starts it and
     // where, since the place is worked out and none of it typed, and said over a session
     // working in no place listed it's the one he last started work in, which the foot
@@ -430,8 +581,12 @@ Scope {
     // starts; and with none to begin at, that nothing would and whether for want of
     // the places' list, or of any place in it, before he presses (TalkStarts.js's
     // saidAhead). What it goes by is worked out once (startAhead) and kept at his Return,
-    // so the start asked is the one the foot said.
+    // so the start asked is the one the foot said. Where Return asks him where instead
+    // (TalkWhere.js's asks), it says that, and what to do while he's asked.
     readonly property string startsSaid: startAhead === null ? ""
+        : whereAsked ? said.startWhereAsked ?? ""
+        : whereWaits ? said.startWhereWaits ?? ""
+        : Where.asks(startAhead, startPlaces) ? said.startsAsks ?? ""
         : Starts.saidAhead(startAhead.place, startAhead, said)
     readonly property var startAhead: starts && agents() !== null
         ? aheadFor(session, worksAt(session), prompt.text) : null
@@ -491,7 +646,7 @@ Scope {
     // the line's, starts anything (launcher/Sprouting.js's fromJoel). The void hears
     // nothing until it's known how the start went (started). A second start while one is
     // under way stays typed, its why on the foot, since Agents would refuse it as busy.
-    function begin(text, sent) {
+    function begin(text, sent, held) {
         if (start !== null) {
             refused = said.startBusy ?? "";
             return;
@@ -503,9 +658,11 @@ Scope {
         // link's offered words are read. The void is still told every row, as it was
         // sent them (a council, 2026-12-09).
         const seed = Said.said(text, Starts.seedRows(shownRows));
-        start = { to: hears, since, text, sent, seed, over: session,
-            worked: worksAt(session),
-            ahead: startAhead, asked: false, held: "", machine: "" };
+        // A Return that waited begins as it was kept (`held`, takeUp's): over the
+        // session under the line as he pressed and where that worked then.
+        start = { to: hears, since, text, sent, seed, over: held ? held.over : session,
+            worked: held ? held.worked : worksAt(session),
+            ahead: held?.ahead ?? startAhead, asked: false, held: "", machine: "" };
         saidHere = [Object.assign(Said.begun(hears.to, text, sent, since),
             { said: Starts.STARTING })].concat(saidHere);
         registers = [];
@@ -514,6 +671,37 @@ Scope {
         agents()?.askPlaces(true);
         startPatience.restart();
         askStart();
+    }
+
+    // Return on a start that says no place, with nothing else to say one and more than
+    // one listed: his words stay typed and the : line opens on `in`, the places under it
+    // for Tab and the arrows, so he's asked where on the line itself and nothing is told
+    // the void, where his words used to leave the line for a start that failed for want
+    // of a place (TalkWhere.js). The journal says he was asked, never his words.
+    function askWhere() {
+        console.info("talk line: a start typed here says no place; he's asked where");
+        whereAsked = true;
+        whereFrom = prompt.mode;
+        commanding = true;
+        commandLine.take("", `${Where.COMMAND} `);
+    }
+    // `:in` and a place, his answer or typed outright over a line that begins a start:
+    // the place it names among those listed is his pick for these words and the next
+    // such start's, and the start is begun there at once, as his Return on the choice
+    // asks. One that names none, or several, starts nothing and says so on the foot, his
+    // words still typed.
+    function placedBy(named) {
+        if (!starts)
+            return;
+        const place = Where.picked(startPlaces, named);
+        if (place === "") {
+            refused = Where.unpicked(named, said, Where.unheard(startAhead, startPlaces));
+            return;
+        }
+        startPicked = place;
+        startLast = place;
+        console.info("talk line: a start typed here begins where he picked");
+        send();
     }
 
     // Asks Agents for the start once what the cloud offers has been heard, and the places
@@ -828,23 +1016,44 @@ Scope {
         agents()?.talkTo(talk.to, asked.asked);
     }
 
-    // What : runs: take, or q, which puts it away as the chord does.
+    // What : runs: take, or q, which puts it away as the chord does; and over a line
+    // that begins a start, in, which says where it begins (placedBy).
     readonly property var menu: {
         const entry = (command, short, title) => ({ command, short, title, key: "", kind: "line",
             argument: "", after: "", lowered: ` ${title.toLowerCase()}`, bang: false,
             takes: false, ranged: false, undoable: false });
         const away = entry("quit", "q", "Put Away");
-        return (talk?.undo ?? "") !== "" ? [entry("take", "take", takes), away] : [away];
+        const own = (talk?.undo ?? "") !== "" ? [entry("take", "take", takes), away] : [away];
+        const where = Object.assign(entry(Where.COMMAND, Where.COMMAND, "Start It In"),
+            { takes: true });
+        return starts ? [where].concat(own) : own;
+    }
+
+    // The : line let go or run: the keys go back to what's typed, in the mode his Return
+    // opened it from where it asked where a start begins, and else in normal, where his
+    // : did (TalkWhere.js's resumed).
+    function uncommanded() {
+        const to = Where.resumed(whereAsked, whereFrom);
+        whereAsked = false;
+        commanding = false;
+        prompt.resume(to);
     }
 
     function ran(read) {
-        commanding = false;
-        prompt.resume("normal");
         const command = read.entry?.command ?? "";
+        uncommanded();
         if (command === "take")
             take();
         else if (command === "quit")
             putAway();
+        else if (command === Where.COMMAND)
+            placedBy(read.arg ?? "");
+        // What the : line couldn't read is said on the foot in its own words, as Vim
+        // says E492: let go with nothing said, an answer to where a start begins that
+        // named no command left him asked no longer and told nothing (a council,
+        // 2026-12-10).
+        else if ((read.error ?? "") !== "")
+            refused = read.error;
     }
 
     // A screen going takes the line's surface with it, and when it comes back Qt moves the
@@ -1025,6 +1234,8 @@ Scope {
                         // Typing lets a picked line go but in its thread (afterTyping).
                         onTextChanged: {
                             root.refused = "";
+                            root.startPicked = "";
+                            root.whereKept = null;
                             root.picked = Thread.afterTyping(root.picked, root.opened !== null);
                             root.typed();
                         }
@@ -1032,6 +1243,10 @@ Scope {
                         // And as i or I types where it rests (Launcher.qml's talk says why).
                         onTypingNowChanged: root.typed()
                         onCommanded: range => {
+                            // His : is for something else, so a Return that waits is
+                            // let go: taken up over it, the ask wrote `in` over what
+                            // he'd typed there (a council, 2026-12-10).
+                            root.whereKept = null;
                             root.commanding = true;
                             commandLine.take(range, "");
                         }
@@ -1048,11 +1263,11 @@ Scope {
                         markMiddle: prompt.cellMiddle
                         typedAt: prompt.fieldX
                         menu: root.menu
+                        // The places under `in`, as what's typed after it narrows them.
+                        argued: (entry, typed) => entry.command === Where.COMMAND
+                            ? Where.offered(root.startPlaces, typed) : null
                         onRan: read => root.ran(read)
-                        onLetGo: how => {
-                            root.commanding = false;
-                            prompt.resume("normal");
-                        }
+                        onLetGo: how => root.uncommanded()
                     }
                 }
 
@@ -1137,10 +1352,12 @@ Scope {
                 // ends in an ellipsis, never over the keys or past the card. So do the words
                 // over a line that begins a start: they are the only telling that Return
                 // starts a cell, and giving way to Tab and :take beside a line he could take
-                // back they'd have gone unsaid (`leads`; a council, 2026-12-09).
+                // back they'd have gone unsaid (`leads`; a council, 2026-12-09). And so do
+                // those over a start that asks, the only telling that it starts none.
                 Text {
                     id: foot
                     readonly property bool leads: root.refused !== "" || root.starts
+                        || root.asksVoid !== ""
                     x: body.textAt
                     // At the frame's foot, as the launcher's status line is, whatever stands
                     // above it; lower only when what's typed outgrows the frame.
@@ -1150,9 +1367,10 @@ Scope {
                     visible: leads || implicitWidth <= width
                     // Who hears it alone: what goes with it is its own rows above. Over a
                     // line that begins a start, that Return starts it instead, and where
-                    // (startsSaid).
+                    // (startsSaid); over one that would but for asking, that (asksVoid).
                     text: root.refused !== "" ? root.refused : root.hears === null ? ""
-                        : root.starts ? root.startsSaid : root.said.hearer ?? ""
+                        : root.starts ? root.startsSaid
+                        : root.asksVoid !== "" ? root.asksVoid : root.said.hearer ?? ""
                     textFormat: Text.PlainText
                     // A start's place ends its words and is what he reads them for, so
                     // cut for room they lose their middle, never the place's end, which

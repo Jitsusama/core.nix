@@ -140,6 +140,28 @@ Scope {
     // row that acts at once does, so the window has them back in the next
     // frame and the closing's own work waits until after it (run).
     property bool lettingGo: false
+    // Whether an act run at once asked, as it ran, to keep the launcher
+    // (stayUp): read by the Return that ran it, and by nothing after.
+    property bool stayedUp: false
+    // Keeps the launcher for an act run at once that did nothing and told
+    // the foot why, as a look whose copy couldn't be written (Now.qml's
+    // copyUnwritten). Shut a frame on, as that Return shuts it for an act
+    // that went, the why went with it to wait for his next opening: his
+    // press showed nothing and said nothing, and a word not read within a
+    // quarter hour lapsed (#9430's round). Only while it's up, so asked by
+    // an act run once it had shut it keeps nothing for a later Return. One
+    // still opening counts, as his keys are the launcher's before its first
+    // frame: read by `open` alone, a Return taken in that window shut it
+    // on the why, which waits for the fill to be said (#9446's round).
+    function stayUp() {
+        stayedUp = open || opening;
+    }
+    // Whether a row of the Return last run asked so: over a selection each
+    // row runs in turn (ranOver), and one that went had its closing waiting
+    // on the next frame, which shut the launcher on the why another had
+    // just said (#9446's round). A closing reads it (closedAfter), and the
+    // next Return clears it.
+    property bool stayedOver: false
 
     // Wide enough for a long action and its chord at the large size, or
     // as wide as a narrow screen gives, the margin the card keeps from the
@@ -1929,17 +1951,50 @@ Scope {
     // Says a Go To's session is no longer here, in a notice's Go To's own words, opening the
     // launcher on Agents to say it with Joel's first keys held back (Prompt.qml's linked), as
     // one he didn't open himself; over a launcher in use it says nothing (inUse). goToCell's,
-    // and a look's Go in Now, which runs once the launcher has shut, while he may be typing
-    // into the terminal he expected, and a session's own Go To made before it was heard.
+    // which a link asks, and a session's own Go To made before it was heard, which runs once
+    // the launcher has shut, while he may be typing into the terminal he expected.
+    // As an act asked from outside runs, its walk is told why and nothing opens: the word
+    // waits for no opening then (tellOnOpen), so the launcher came up saying nothing.
     // Whether it said so.
     function toldGone(moved) {
         if (inUse())
             return false;
         const gone = goneSaid(moved);
         toldThat(gone.gone, gone.why);
-        intoAgentsToTell();
-        prompt.linked();
+        heardNothing(gone.why, gone.gone);
         return true;
+    }
+
+    // Decides who hears that an act did nothing, and says which. Its word
+    // is told by its caller first (toldThat or tellOnOpen), which says it
+    // on the foot where the launcher is open, under a walk too, as a
+    // refusal's word is, and keeps it for the next opening where it
+    // isn't; this says nothing itself. The order is Reached.heard's, held
+    // there by its own rows: an act asked from outside has its walk told
+    // `why`, or `what` it was where no why is said, since a walk told
+    // nothing reads as done, and nothing stays or opens; a launcher up or
+    // still opening stays, its foot saying it (stayUp, which the next
+    // Return clears before its act, so one asked with no Return read
+    // keeps nothing); over his talk line alone nothing opens and the word
+    // waits for his next opening; shut, it opens on Agents to say it, his
+    // first keys held back. One rule for
+    // a look's Go To that found no session, one that couldn't go, and a
+    // copy that couldn't be written (Now.qml): kept apart there, a walk
+    // over his talk line was answered done for a look that opened nothing
+    // (#9452's round; Y2YBTS's ruling, 2026-12-10 [1c1cdd1f]).
+    function heardNothing(why, what) {
+        const word = [why, what].find(said => typeof said === "string" && said !== "") ?? "";
+        const by = Reached.heard({ walking, late: walkedLate, worded: word !== "", open,
+            opening, talk: talkLine.up });
+        if (by === "walk" || by === "late") {
+            walkRefused(word);
+        } else if (by === "stayed") {
+            stayUp();
+        } else if (by === "opened") {
+            intoAgentsToTell();
+            prompt.linked();
+        }
+        return by;
     }
 
     // Whether Joel has the launcher or the void's line up, which a mycelium: link, asking
@@ -2199,8 +2254,8 @@ Scope {
         const target = path[path.length - 1];
         const said = path.map(row => row.name).join(" \u203a ");
         const ids = path.map(row => steadyId(row));
-        console.info(`launcher: asked from outside to ${Catalogue.kindOf(target)} `
-            + ActsSaid.pathShown(path, Options.reports));
+        const asked = ActsSaid.pathShown(path, Options.reports);
+        console.info(`launcher: asked from outside to ${Catalogue.kindOf(target)} ${asked}`);
         // One held still, as an ask hidden while Joel shares, is refused,
         // saying why, rather than run or said done for nothing: any step on
         // the way, or the last one's Return's act, asked first, so a held
@@ -2233,7 +2288,7 @@ Scope {
         if (act.given) {
             if ((words ?? "") === "")
                 return { error: `${said} takes words: ${act.ask ?? ""}` };
-            return ran(walkedRun(() => act.given(words)));
+            return ran(walkedRun(() => act.given(words), asked));
         }
         // One whose Return's act has nothing to run, which the catalogue
         // lists none of today, does nothing and says so, as a terminal's do
@@ -2246,37 +2301,75 @@ Scope {
         // own, which steps there as it stands (Piece.qml's actions).
         trials.picked(target, "", path.length - 1);
         if (act.stays || act.into)
-            return ran(walkedRun(() => act.run()));
-        const now = act.now ? walkedRun(() => act.run()) : "";
+            return ran(walkedRun(() => act.run(), asked));
+        const now = act.now ? walkedRun(() => act.run(), asked) : "";
         const shown = open;
         open = false;
         if (act.now)
             return ran(now);
         if (act.later) {
-            runOnceGone(act, shown);
+            runOnceGone(act, shown, asked);
             return ran("");
         }
-        return ran(walkedRun(() => act.run()));
+        return ran(walkedRun(() => act.run(), asked));
     }
 
     // What the launcher was told not done while a walk from outside ran an
     // act (toldNot), so the walk says why rather than that it was done, as
     // a yes to a secret ask walked so is withheld (launcher/Reached.js).
     // Only what's told as the act runs counts: a daemon's refusal coming
-    // after the walk has answered is told on Joel's next opening instead.
+    // after the walk has answered is told on Joel's next opening instead,
+    // since nothing says then whose act it answers. An act that waits for
+    // the launcher to be gone (runOnceGone) runs once its walk has answered
+    // done, and runs as walked all the same (ranWalkedLater), so what it
+    // tells as it runs waits for no opening either: the journal alone says
+    // so, that it was refused where it told the walk why (walkRefused) and
+    // how many words were dropped where it told the foot (walkDropped).
+    // `walkAsked` is the act as the journal names it where the
+    // walk was asked (ActsSaid.pathShown), so a line about what it told
+    // names the same act, never the words.
     property var walkTold: null
+    property string walkAsked: ""
+    // Whether an act asked from outside runs now, as its walk runs it or
+    // once the launcher is gone: what an act reads to know its Return was
+    // none of Joel's (launcher/Sprouting.js's fromJoel) where the walk
+    // itself is over, as `cataloguing` says only while it's walked.
+    readonly property bool walking: walkTold !== null
+    // Whether the act running as walked runs once its walk has answered
+    // (ranWalkedLater), so what it tells its walk reaches the journal alone.
+    property bool walkedLate: false
     function walkRefused(why) {
         if (walkTold !== null)
             walkTold = walkTold.concat([why]);
     }
-    function walkedRun(run) {
+    function walkedRun(run, asked) {
         walkTold = [];
+        walkAsked = asked;
         try {
             run();
             return Reached.refused(walkTold);
         } finally {
             walkTold = null;
+            walkAsked = "";
         }
+    }
+    // Runs an act a walk from outside left for the launcher to be gone,
+    // as walked, whichever road asked it, the catalogue's run or a
+    // terminal's do: its walk answered done before it ran, so that it was
+    // refused is said in the journal alone, for which act, never the words,
+    // which a session may have written.
+    function ranWalkedLater(act, asked) {
+        laterWalked += 1;
+        walkedLate = true;
+        let why = "";
+        try {
+            why = walkedRun(() => act.run(), asked);
+        } finally {
+            walkedLate = false;
+        }
+        if (why !== "")
+            console.info(`launcher: ${asked}, asked from outside and run once the launcher `
+                + "was gone, was refused as it ran, its walk answered already");
     }
 
     // What a place or a row shows, asked from a terminal
@@ -2570,8 +2663,8 @@ Scope {
         const holder = trail.length > 1 ? trail[trail.length - 2] : null;
         const names = trail.map(one => one.name);
         const ids = trail.map(one => steadyId(one));
-        console.info(`launcher: asked from a terminal to ${Catalogue.kindOf(target)} `
-            + ActsSaid.pathShown(trail, Options.reports));
+        const asked = ActsSaid.pathShown(trail, Options.reports);
+        console.info(`launcher: asked from a terminal to ${Catalogue.kindOf(target)} ${asked}`);
         // One held still on the way, or as the last step's Return's act, is
         // refused, saying why, as the walk refuses it: first, so it's never
         // opened or asked about, and never said done.
@@ -2618,7 +2711,7 @@ Scope {
         if (act.given) {
             if (words === "")
                 return { takes: act.ask ?? "", in: names };
-            return ran(walkedRun(() => act.given(words)));
+            return ran(walkedRun(() => act.given(words), asked));
         }
         // One with nothing to run, as an answered ask or a figure, does
         // nothing and says so, where Return on it would only close the
@@ -2628,17 +2721,17 @@ Scope {
         // As the catalogue's run does it, as Return would.
         trials.picked(target, "", trail.length - 1);
         if (act.stays || act.into)
-            return ran(walkedRun(() => act.run()));
-        const now = act.now ? walkedRun(() => act.run()) : "";
+            return ran(walkedRun(() => act.run(), asked));
+        const now = act.now ? walkedRun(() => act.run(), asked) : "";
         const shown = open;
         open = false;
         if (act.now)
             return ran(now);
         if (act.later) {
-            runOnceGone(act, shown);
+            runOnceGone(act, shown, asked);
             return ran("");
         }
-        return ran(walkedRun(() => act.run()));
+        return ran(walkedRun(() => act.run(), asked));
     }
 
     // Whether a row holds more to show a step into, by what it is rather
@@ -4057,6 +4150,15 @@ Scope {
     readonly property bool offerSaid: offerHeld !== null && held.length === offerHeld.depth
         && (JSON.stringify(saying) === offerHeld.told
             || ToldShut.among(toldSaid, saying, offerHeld.foot))
+    // Says in the journal that `told`, said or told on a shut launcher as
+    // the act asked from outside ran, was dropped: how many words and for
+    // which act, as the journal named it where it was asked, never the
+    // words, which a session may have written. The walk's own answer says
+    // why, where it was still to answer.
+    function walkDropped(told) {
+        console.info(`launcher: dropped ${told.length} words for no opening, told on a shut `
+            + `launcher as ${walkAsked}, asked from outside, ran`);
+    }
     // Words that aren't keys, as what an act didn't do and why, say nothing
     // in Return's place, so its last stands at its own width: held there,
     // the why stood a Return's room away from what it was the why of.
@@ -4072,16 +4174,15 @@ Scope {
     // as one (ToldShut.saidShut): kept in the foot, it stood on whichever
     // opening came next, since no key comes to a shut launcher to let it go.
     // One said then while a walk from outside runs an act (walkedRun) waits
-    // for none: the journal counts it, never its words, which a session may
-    // have written.
+    // for none: the journal counts it and names the act, never its words,
+    // which a session may have written (walkDropped).
     function say(keys, loose) {
         const walked = walkTold !== null;
         const waits = ToldShut.saidShut(toldOnOpen, { up: open || opening, walked },
             { keys, loose }, Date.now());
         if (waits !== null) {
             if (walked)
-                console.info(`launcher: kept ${keys.length} words for no opening, said on `
-                    + "a shut launcher as a walk from outside ran an act");
+                walkDropped(keys);
             toldOnOpen = waits;
             return;
         }
@@ -4181,14 +4282,20 @@ Scope {
     // Says `told` now if the launcher is open, else keeps it for its next
     // opening as about `about`, the session or act it answers, by default
     // the mark its words open with (ToldShut.aboutOf).
+    // Told as an act walked from outside runs (walkedRun), it waits for no
+    // opening, shut, and isn't kept as said outright, open: the walk's own
+    // answer says it (ToldShut.toldShut, outrightOf).
     function tellOnOpen(told, loose, about) {
         const tell = ToldShut.tell(told, loose, about, Date.now());
+        const walked = walkTold !== null;
         if (open) {
             say(told, loose);
-            toldOutright = tell;
+            toldOutright = ToldShut.outrightOf(tell, walked);
             return;
         }
-        toldOnOpen = ToldShut.waiting(toldOnOpen, tell);
+        if (walked)
+            walkDropped(told);
+        toldOnOpen = ToldShut.toldShut(toldOnOpen, tell, walked);
     }
     // Takes back the words `shown` (a tellOnOpen's), from what waits for
     // the next opening and from the foot where it says them still, alone
@@ -7935,6 +8042,12 @@ Scope {
     property int foundPast: 0
     property int current: 0
     property var pending: null
+    // The act as its walk named it where the pending one was asked from
+    // outside (walkedRun's `asked`), null where it's his own Return's.
+    property var pendingWalkedAs: null
+    // How many acts asked from outside ran so (ranWalkedLater), for the
+    // launcher's showing, so a check sees one run as walked.
+    property int laterWalked: 0
 
     // The words typed, and every choice they found before the finest were
     // kept: a longer query can only find fewer, so it searches these.
@@ -9141,8 +9254,9 @@ Scope {
         if (said !== "")
             operatorSays(said);
         Report.say(`opened ${opening.length} of ${rows.length}`);
+        stayedOver = false;
         for (const row of opening)
-            run(row, false);
+            run(row, false, true);
     }
 
     function operated(act, count, motion) {
@@ -9594,8 +9708,10 @@ Scope {
 
     // Arming.changesNone reads this order up to the words asked for, to
     // time a line's key as acting, so a step added or moved there is said
-    // there too, with its case in tests/arming.qml.
-    function run(choice, below) {
+    // there too, with its case in tests/arming.qml. Run `among` the rows of
+    // a selection (ranOver), a row leaves what another of them asked of the
+    // launcher as it stands (stayedOver).
+    function run(choice, below, among) {
         if (!choice) {
             open = false;
             return;
@@ -9708,7 +9824,20 @@ Scope {
         // the clipboard's history presses the paste keys once niri says
         // the launcher let go (clipboard/src/main.rs).
         if (choice.now) {
+            stayedUp = false;
+            stayedOver = among === true && stayedOver;
             choice.run();
+            // One that did nothing and said why keeps the launcher, its
+            // foot saying so, and is never learned as what was meant. The
+            // list is as it was, so what waits on it to settle ends here:
+            // left waiting, the act read as lasting until his next key
+            // moved a row (#9446's round).
+            if (stayedUp) {
+                stayedUp = false;
+                stayedOver = true;
+                settledNow();
+                return;
+            }
             lettingGo = true;
             Report.say("let go of the keys");
             afterFrame(() => closedAfter(choice));
@@ -9728,9 +9857,15 @@ Scope {
     }
 
     // A row that acted at once learned, said and closed for, once the frame
-    // giving the keys back has been drawn.
+    // giving the keys back has been drawn. Where another row of the same
+    // Return asked to keep the launcher (stayedOver), it's learned and the
+    // keys are taken back, the foot left saying that row's why.
     function closedAfter(choice) {
         learn(choice);
+        if (stayedOver) {
+            lettingGo = false;
+            return;
+        }
         if (verbOf(choice) === "copy")
             leaveSaying("copied");
         open = false;
@@ -9763,8 +9898,9 @@ Scope {
     // (2026-11-03: drawn 1.9 s after it closed). One closed already draws
     // nothing, so it waits that moment alone, and a frame that never comes
     // is waited for a second at most.
-    function runOnceGone(choice, shown) {
+    function runOnceGone(choice, shown, walkedAs) {
         pending = choice;
+        pendingWalkedAs = walkedAs ?? null;
         closedFrame = false;
         if (shown)
             undrawn.restart();
@@ -9805,8 +9941,12 @@ Scope {
         onTriggered: {
             if (root.pending === null)
                 return;
-            root.pending.run();
+            if (root.pendingWalkedAs === null)
+                root.pending.run();
+            else
+                root.ranWalkedLater(root.pending, root.pendingWalkedAs);
             root.pending = null;
+            root.pendingWalkedAs = null;
         }
     }
 
@@ -11593,6 +11733,9 @@ Scope {
             // their words, and how a look link waits: "waiting" on the
             // looks, "heard" while its opening still draws, else "".
             toldWaiting: root.toldOnOpen.length,
+            // How many acts a walk left for the launcher to be gone ran as
+            // walked (ranWalkedLater).
+            laterWalked: root.laterWalked,
             lookLink: root.lookLanding === null ? ""
                 : root.lookLanding.heard === true ? "heard" : "waiting",
             // The places Ctrl+O and Ctrl+I go back and forward through.

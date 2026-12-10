@@ -278,6 +278,30 @@ QtObject {
                 "busy \u00b7 short of memory and processors", "this machine", ""]),
             JSON.stringify(offered));
 
+        // The folder a start names there: a machine that's lent holds none of his, and is
+        // known by the node's own `worker`, said only as true, or by the cost or the
+        // leaving time it declares, as cadence reads the same records.
+        const reef = "/home/anchor/quests/reef";
+        const begins = records => records.map(record => Machines.startsIn(record, reef));
+        const lent = begins([{ name: "room", worker: true },
+            { name: "paid", declared: { costs_money: true } },
+            { name: "leaving", declared: { leaves_at: "2026-12-11T00:00:00Z" } }]);
+        expect("a start names no folder on a machine that's lent",
+            JSON.stringify(lent) === JSON.stringify(["", "", ""]), JSON.stringify(lent));
+        const own = begins([byName("lantern"), byName("anchor"), { name: "odd", worker: "true" },
+            { name: "free", declared: { costs_money: false, leaves_at: null } },
+            { name: "plain", declared: {} }]);
+        expect("and his folder on one of his own, which says none of the three",
+            JSON.stringify(own) === JSON.stringify([reef, reef, reef, reef, reef]),
+            JSON.stringify(own));
+        // With no record nothing says the machine is lent, and a folder it lacks is
+        // refused in words, where named none a start on his own began at home unsaid.
+        // And this machine's folder is its own, whatever its record says it is.
+        const anyhow = begins([null, undefined, { name: "here", here: true, worker: true }]);
+        expect("and on one with no record, and on this machine though it's lent",
+            JSON.stringify(anyhow) === JSON.stringify([reef, reef, reef]),
+            JSON.stringify(anyhow));
+
         // How an update ended, from its node's answer to the ask.
         const ended = [
             { id: "find-1", updated: { step: "done", commit: "c0ffee1234", restarted: [] } },

@@ -24,7 +24,12 @@ by its deadline:
   sending the chord as the portal reads it;
 - after a search, V and y the desktop's clipboard holds the line searched
   for, which takes the portal reading Vim's keys and kitty passing on what
-  was copied;
+  was copied; and after w, v and $ the portal's line says letters are
+  selected, and after y the clipboard holds that line from its second word
+  with the end of line, which takes Visual's cursor standing a square past
+  the line's last letter, as Vim's does; and after "+yy it holds the whole
+  line again, which takes the portal reading a register's mark and name as
+  Vim does, where the + alone would take the cursor a line down;
 - after Space and f the finder's preview says what the cell that needs Joel
   does now, and the row of a cell that took a turn five and a half hours
   before says so, and then, no key pressed, the preview says what the node
@@ -166,10 +171,14 @@ OPENED = "T h e   M i r r o r   B u i l d s   E v e r y   H o u r"
 # lines takes with it as Vim's does, and words only that line holds.
 YANKED = "waits on  rooms link to rooms\n"
 SOUGHT = "waits on"
-# What the portal's line opens with in Normal, and while whole lines are
-# selected.
+# That line from its second word, with the end of line a yank by letters
+# takes where it ends on the square past the line's last letter.
+TO_ITS_END = "on  rooms link to rooms\n"
+# What the portal's line opens with in Normal, while whole lines are
+# selected, and while letters are.
 NORMAL = "NOR"
 LINES = "V-L"
+LETTERS = "VIS"
 # What the stand-in node says the cell that needs Joel does now: the first
 # when the finder comes to rest on it, and the second a few seconds on.
 DOES = ("Reading what the build said", "Cutting the next build")
@@ -595,6 +604,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: clipboard() == YANKED, f"the line yanked, {YANKED!r}, wasn't on the clipboard")
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
     shot(pictures, "5-y")
+    to_a_line_s_end(desk, pictures)
     out_and_in(desk, pictures)
     through_the_keys(desk, pictures)
     through_the_outline(desk, pictures)
@@ -620,6 +630,26 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: opens(NORMAL), "Shift+Escape hadn't taken the keys from the chosen cell")
     among_buffers(desk, pictures, title, left)
     desk.closed()
+
+
+def to_a_line_s_end(desk: Desk, pictures: Path) -> None:
+    """Copy a line from its second word with its end, then whole for a register."""
+    held, opens = desk.held, desk.opens
+    press("wv$")
+    held(lambda: opens(LETTERS), "w, v and $ hadn't selected letters")
+    shot(pictures, "5a-w-v-dollar")
+    press("y")
+    held(
+        lambda: clipboard() == TO_ITS_END,
+        f"the line's rest with its end, {TO_ITS_END!r}, wasn't on the clipboard",
+    )
+    held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
+    press('"+yy')
+    held(
+        lambda: clipboard() == YANKED,
+        f"the line copied for a register, {YANKED!r}, wasn't on the clipboard",
+    )
+    press("0")
 
 
 def listed_as_buffers(desk: Desk) -> None:

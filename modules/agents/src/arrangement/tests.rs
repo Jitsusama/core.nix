@@ -114,6 +114,31 @@ fn each_running_session_here_is_kept_where_its_window_sits() {
 }
 
 #[test]
+fn a_leader_named_out_of_an_addresss_shape_is_none() {
+    let (windows, workspaces, screens) = desk_parts();
+    let desk = Desk {
+        windows: &windows,
+        workspaces: &workspaces,
+        screens: &screens,
+    };
+    // The long s capitalises to S, which would read as SKIFF leading.
+    let records = [
+        session("SKIFF", "s-skiff", "running", ""),
+        session("MATE", "s-mate", "running", "\u{17f}kiff"),
+    ];
+    let paired = [
+        json!({"address": "SKIFF", "window": "window:9"}),
+        json!({"address": "MATE", "window": "window:7"}),
+    ];
+    let kept = now(records.iter().map(Session), &paired, &desk);
+    assert_eq!(
+        (&kept["s-skiff"]["leads"], kept["s-mate"].get("under")),
+        (&json!(false), None),
+        "neither is the other led nor this one kept under it"
+    );
+}
+
+#[test]
 fn other_tiled_windows_are_kept_by_program_and_title_oldest_first() {
     let (windows, workspaces, screens) = desk_parts();
     let desk = Desk {

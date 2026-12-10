@@ -273,9 +273,13 @@ impl<Out: Write> Window<Out> {
     /// Has the session of the cell the choice rests on watched, once
     /// for each session it comes to rest on: the watch of the one it
     /// rested on before ends as this one begins, and where it rests on
-    /// none no session is watched.
+    /// none no session is watched. A buffer the node holds no cell
+    /// for has no session to watch, and the node is asked for none.
     fn look(&mut self) {
-        let chosen = self.chosen().cloned();
+        let chosen = self
+            .chosen()
+            .filter(|cell| !cell.session.is_empty())
+            .cloned();
         let session = chosen.as_ref().map(|cell| cell.session.clone());
         if session == self.finding.looked {
             return;
@@ -323,6 +327,13 @@ impl<Out: Write> Window<Out> {
         }
         let chosen = self.finding.choice.row(&self.finding.found);
         let cell = match chosen.cloned() {
+            // A buffer the node holds no cell for is listed still
+            // and has nothing to join: the node is asked nothing.
+            Some(Found::Cell(cell)) if cells::at(&self.held, &cell.address).is_none() => {
+                let gone = cut(&cell.address, NAMED);
+                self.modes.note = Some(vec![format!("nothing to open: {gone} is gone")]);
+                return;
+            }
             Some(Found::Cell(cell)) => cell,
             Some(Found::Line(line)) => line.cell,
             Some(Found::List(lists, _)) => {

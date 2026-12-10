@@ -38,9 +38,11 @@ QtObject {
 
         // Only Joel's own Return lifts it, failing closed.
         Expect.same("his Return in the launcher lifts it",
-            StartsStopped.mayLift({ cataloguing: false }), true);
+            StartsStopped.mayLift({ cataloguing: false, walking: false }), true);
         Expect.same("a walk from outside lifts nothing",
-            StartsStopped.mayLift({ cataloguing: true }), false);
+            StartsStopped.mayLift({ cataloguing: true, walking: false }), false);
+        Expect.same("nor does a walk's act run once the launcher is gone",
+            StartsStopped.mayLift({ cataloguing: false, walking: true }), false);
         Expect.same("no launcher lifts nothing", StartsStopped.mayLift(null), false);
         Expect.same("a launcher that doesn't say it isn't walked lifts nothing",
             StartsStopped.mayLift({}), false);

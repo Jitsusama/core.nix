@@ -34,11 +34,12 @@ pub(super) const UNHEARD_AGAIN: f64 = 600.0;
 /// The trees whose builds are spent: every tree a finished quest lists,
 /// every tree whose broker record names no holder still `running`, unless a
 /// quest at work lists it, and every tree a quest lists while none of its
-/// sessions is `running` in this boot, `boot`, whose clock is `clock`.
+/// sessions is `running` in this boot, `boot`, whose clock is `clock`, nor
+/// parked at `now`.
 pub(super) fn spent_trees(
     config: &Config,
     running: impl Fn(u32, f64) -> bool + Copy,
-    (boot, clock): (&str, &crate::snapshots::Boot),
+    (boot, clock, now): (&str, &crate::snapshots::Boot, f64),
 ) -> Vec<PathBuf> {
     // A session keeps when it started in clock ticks since boot.
     let alive =
@@ -52,16 +53,19 @@ pub(super) fn spent_trees(
                 trees,
                 sessions,
                 rosters,
+                parked,
                 ..
-            } => Some((quests, trees, sessions, rosters)),
+            } => Some((quests, trees, sessions, rosters, parked)),
             _ => None,
         })
-        .flat_map(|(quests, trees, sessions, rosters)| {
+        .flat_map(|(quests, trees, sessions, rosters, parked)| {
+            let parks = parks(parked.as_deref(), quests, clock, now);
+            let resting = (rosters.as_deref(), &parks);
             let unheld = trees.as_deref().map_or_else(Vec::new, |records| {
-                crate::workspaces::unheld_trees(records, quests, rosters.as_deref(), running)
+                crate::workspaces::unheld_trees(records, quests, resting, running)
             });
             let idle = sessions.as_deref().map_or_else(Vec::new, |sessions| {
-                crate::workspaces::idle_trees(quests, sessions, rosters.as_deref(), boot, alive)
+                crate::workspaces::idle_trees(quests, sessions, resting, boot, alive)
             });
             crate::workspaces::finished_trees(quests)
                 .into_iter()
@@ -78,22 +82,37 @@ pub(super) fn spent_trees(
 pub(super) fn held_trees(
     config: &Config,
     running: impl Fn(u32, f64) -> bool + Copy,
+    (clock, now): (&crate::snapshots::Boot, f64),
 ) -> Vec<PathBuf> {
     config
         .sources
         .values()
         .filter_map(|source| match source {
             Source::Workspaces {
+                quests,
                 trees: Some(records),
                 rosters,
+                parked,
                 ..
-            } => Some((records, rosters)),
+            } => Some((quests, records, rosters, parked)),
             _ => None,
         })
-        .flat_map(|(records, rosters)| {
-            crate::workspaces::held_trees(records, rosters.as_deref(), running)
+        .flat_map(|(quests, records, rosters, parked)| {
+            let parks = parks(parked.as_deref(), quests, clock, now);
+            crate::workspaces::held_trees(records, (rosters.as_deref(), &parks), running)
         })
         .collect()
+}
+
+/// What the harness's markers in `parked`, where a source names them, say
+/// is parked at `now` in the boot whose clock is `clock`.
+fn parks(
+    parked: Option<&Path>,
+    quests: &Path,
+    clock: &crate::snapshots::Boot,
+    now: f64,
+) -> crate::workspaces::Parks {
+    parked.map_or_default(|parked| crate::workspaces::parks(parked, quests, clock.wall, now))
 }
 
 /// When the soonest build offered in a pinned snapshot, not yet spent, or
@@ -393,8 +412,8 @@ impl Guard {
                 process.pid == pid && (!process.readable || (since - started).abs() <= 2.0)
             })
         };
-        let quests_over = spent_trees(&self.config, running, (&tick.boot, &boot));
-        let held = held_trees(&self.config, running);
+        let quests_over = spent_trees(&self.config, running, (&tick.boot, &boot, tick.wall));
+        let held = held_trees(&self.config, running, (&boot, tick.wall));
         let snapshots = pinned_trees(&self.config);
         // A build's checkout is its sources' git top, which is the path a
         // snapshot's record names; a checkout nested inside one is its own.
@@ -452,18 +471,13 @@ impl Guard {
             pressed: &short,
             calm: &calm,
             unread: Vec::new(),
+            parked: [0; 2],
             stop: &*self.stop,
         };
         let mut offers = survey(part.unwrap_or(&self.config), &mut world);
         let (kept, mut sizes) = (std::mem::take(&mut world.kept), world.sizes.take());
         let (ledger_notes, unoffered) = (world.ledger_notes.take(), world.unoffered.take());
-        let said = Line::Survey {
-            at: tick.wall,
-            walked: world.walked,
-            spared: world.spared,
-            reads: std::mem::take(&mut world.reads),
-            unread: std::mem::take(&mut world.unread),
-        };
+        let said = super::survey_says::line(&mut world, tick.wall);
         drop(world);
         // Only a whole survey asks for every size it would, so only one
         // may forget the rest.
@@ -664,6 +678,7 @@ impl Guard {
             seconds: walked.seconds,
             read: walked.read,
             spared,
+            rested: None,
             cut_short: false,
         };
         if let Err(error) = self.journal.write(&line) {
@@ -709,6 +724,9 @@ impl Guard {
             self.tried.insert(taken.clone());
             if held.contains(taken) {
                 continue;
+            }
+            if outcome.took() {
+                self.remeasure.took(taken, wall);
             }
             if *outcome == Outcome::Reclaimed
                 && let Some(offered) = &mut self.offered

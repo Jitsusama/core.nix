@@ -643,11 +643,11 @@ impl Guard {
             wont_run: self.wont_run(now),
         };
         status.notice = crate::notices::standing(&status);
-        if let Some((at, measured, grew)) =
+        if let Some((at, measured, noted)) =
             &*self.measured.lock().unwrap_or_else(PoisonError::into_inner)
         {
             status.holders =
-                crate::holders::holders(measured, self.offered.as_ref(), &self.kept, grew, home);
+                crate::holders::holders(measured, self.offered.as_ref(), &self.kept, noted, home);
             status.holders_at = Some(*at);
         }
         mark(&mut status, self.state(), home);

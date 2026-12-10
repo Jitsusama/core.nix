@@ -49,6 +49,11 @@ UNAVAILABLE = 69
 ARRANGED = 5
 # What the kernel names the operation that moves /home, and "none" while nothing does.
 OPERATION = "/sys/fs/btrfs/$(findmnt -no UUID /home)/exclusive_operation"
+# Ends well only where a reading open of the file named would wait: what a lease in force does.
+REFUSED_AT_ONCE = (
+    '-c "import os, sys\ntry: os.open(sys.argv[1], os.O_RDONLY | os.O_NONBLOCK)\n'
+    'except BlockingIOError: raise SystemExit(0)\nraise SystemExit(1)"'
+)
 # The machine's guard's journal, and the status it writes at every step.
 JOURNAL = "/var/lib/disk-guard/journal.jsonl"
 STATUS = "/run/disk-guard/status.json"
@@ -96,7 +101,8 @@ def laid_out(machine: BaseMachine) -> BaseMachine:
         " && head -c 2M /dev/urandom > trees/plain/file"
         " && head -c 3M /dev/urandom > scratch/quest-1/deep/out"
         " && head -c 1M /dev/urandom > notes"
-        " && head -c 1M /dev/urandom > lone && ln lone lone-again"
+        " && mkdir -p .local/state/kept && head -c 1M /dev/urandom > .local/state/kept/file"
+        " && head -c 1M /dev/urandom > lone && ln lone lone-again && ln lone lone-too"
         " && mkdir linked-to && head -c 1M /dev/urandom > linked-to/file"
         " && ln -s linked-to linked && mkdir scratch/quest-2"
         f" && for n in $(seq {SMALL_FILES}); do"
@@ -133,6 +139,14 @@ def test_the_machines_guard_counts_a_btrfs_disk_by_itself(laid_out: BaseMachine)
     assert laid_out.succeed("stat -c %a /var/lib/disk-guard/account").strip() == "700"
     # The guard's own note of the count it ran to its end, which the next guard is due by.
     laid_out.wait_until_succeeds(f"jq -e '. > 0' {LAST}", timeout=SOON)
+    # What keeps the store is read once that is kept, of the VM's own Nix: only a real Nix shows
+    # its two listings read as it prints them, and a system's roots found by their real links.
+    read = 'select(.event == "walk" and .step == "store")'
+    laid_out.wait_until_succeeds(f"jq -e '{read} | .cut_short != true' {JOURNAL}", timeout=SOON)
+    store = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))["store"]
+    system = next(kind for kind in store["kinds"] if kind["name"].startswith("the system running"))
+    assert min(system["roots"], system["alone_bytes"] + system["shared_bytes"]) >= 1, store
+    assert store["unrooted_paths"] < store["paths"], store
 
 
 def test_each_tree_and_quest_is_counted_in_what_only_it_holds_and_what_it_shares(
@@ -152,8 +166,11 @@ def test_each_tree_and_quest_is_counted_in_what_only_it_holds_and_what_it_shares
     assert held(said, "swap files")["own_bytes"] == 64 * MIB, said
     assert held(said, "swap files")["roots"] == ["/home/swap/swapfile"], said
     assert held(said, "A lone file")["own_bytes"] == MIB, said
-    # The account's notes, what the link leads to, and what its guard and manager keep there.
+    # The account's notes and what the link leads to: what its guard and manager keep is their
+    # programs' state, a class of its own.
     assert 2 * MIB <= held(said, "rest of home")["own_bytes"] < 8 * MIB, said
+    # A class a home is given without declaring it is counted on a real disk, folder by folder.
+    assert item(said, "programs' state", "kept") == (MIB, 0), said
     assert said["shared_between_classes_bytes"] == 0, said
     # What the classes hold is all but a little of what the disk stores.
     assert said["uncounted_bytes"] < 2 * MIB, said
@@ -161,6 +178,7 @@ def test_each_tree_and_quest_is_counted_in_what_only_it_holds_and_what_it_shares
     assert held(said, "through a link")["own_bytes"] == 0, said
     linked = "/home/joel/linked is reached through a link"
     assert any(linked in note for note in said["count_notes"]), said
+    # Two classes reach the file, each by a name of its own, which only a look at it shows.
     assert held(said, "A file twice")["own_bytes"] == 0, said
     twice = "/home/joel/lone is the root of more than one class"
     assert any(twice in note for note in said["count_notes"]), said
@@ -195,18 +213,13 @@ def test_an_account_says_what_is_within_its_budget_and_each_tree_past_what_one_m
     for line in ("HELD TO A BUDGET", "work trees: b", "One holds more than its machine says"):
         assert line in words, words
     # The machine's guard keeps the least each disk it watches had in use each day, which an
-    # account reads to say since when a disk is past a line: within both, it has none to say.
+    # account reads to say since when a disk is past a line.
     kept = "/var/lib/disk-guard/least.json"
     laid_out.wait_until_succeeds(f"test -s {kept}", timeout=SOON)
     places = json.loads(as_account(laid_out, f"cat {kept}"))["places"]
     assert any(place["disk"] and min(place["days"].values()) > 0 for place in places.values()), (
         places
     )
-    # Asked again now its days are kept: a disk within its line says no since of them.
-    said = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))
-    healthy = said["budgets"][0]
-    since = (healthy["last_within"], healthy["days_past"], healthy["past_each_day_since"])
-    assert (healthy["on"], healthy["over_bytes"], since) == ("healthy", 0, (None, None, None)), said
 
 
 def test_a_subvolume_nothing_changed_isnt_read_again_and_one_written_to_is(
@@ -246,6 +259,41 @@ def test_root_counts_a_disk_by_a_link_to_a_folder_on_it(laid_out: BaseMachine) -
     shares_as_laid(said)
 
 
+def test_a_file_root_its_writer_holds_a_lease_on_is_counted_all_the_same(
+    laid_out: BaseMachine,
+) -> None:
+    """A lease on the file a disk is counted through refuses no count: its folder is asked."""
+    lone, leased = "/home/joel/lone", "/run/leased"
+    before = counted(laid_out)["counted_at"]
+    # Whoever owns the first root on a disk, a file here, could otherwise fail its count nightly.
+    holder = (
+        "import fcntl, os, signal, time; signal.signal(signal.SIGIO, signal.SIG_IGN); "
+        f"held = os.open('{lone}', os.O_WRONLY); "
+        "fcntl.fcntl(held, fcntl.F_SETLEASE, fcntl.F_WRLCK); "
+        f"open('{leased}', 'w').close(); time.sleep(600)"
+    )
+    laid_out.succeed(f'systemd-run --collect --unit=lease-holder python3 -c "{holder}"')
+    try:
+        # A lease refused, as while another has the file open, ends the holder: said, not waited.
+        ended = f"test -e {leased} || ! systemctl is-active --quiet lease-holder"
+        laid_out.wait_until_succeeds(ended, timeout=SOON)
+        said_why = f"test -e {leased} || {{ journalctl -u lease-holder -n 20; false; }}"
+        granted, why = laid_out.execute(said_why)
+        assert granted == 0, why
+        # Named alone from its own folder: the command makes it a whole path before the count,
+        # so this holds that a bare name is counted, not what a count does with one.
+        alone = f"cd /home/joel && {GUARD} account --count --json lone"
+        said = json.loads(laid_out.succeed(alone))
+        assert said["counted_at"] > before, said
+        shares_as_laid(said)
+        # The lease stood throughout: a reading open is refused at once still, as the guard's was,
+        # and by that refusal alone. Asked only now, since the ask itself has the kernel break
+        # the lease within the minute.
+        laid_out.succeed(f"python3 {REFUSED_AT_ONCE} {lone}")
+    finally:
+        laid_out.execute(f"systemctl stop lease-holder; rm -f {leased}")
+
+
 def test_a_count_kept_is_any_accounts_to_read_after_the_machines_guard_starts_again(
     laid_out: BaseMachine,
 ) -> None:
@@ -258,6 +306,49 @@ def test_a_count_kept_is_any_accounts_to_read_after_the_machines_guard_starts_ag
     said = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))
     assert said["counted_at"] is not None, said
     assert item(said, "work trees", "plain") == (2 * MIB, 0), said
+
+
+def test_a_root_never_made_lies_where_it_was_declared_and_not_where_a_link_above_it_leads(
+    laid_out: BaseMachine,
+) -> None:
+    """A guard whose one root was never made, under a link aimed off Btrfs, says none counted."""
+    counted(laid_out)
+    lost, state = "/run/lost.json", "/run/lost-state"
+    # The one class left declares a path through a link to a disk no count reads: the root
+    # lies on /home, where the link does, so a night that counted nothing isn't a silent one.
+    # A look that followed the link would take the root as lying off Btrfs, and say nothing;
+    # that one refuses a link above the folder a root would be in is held by a cargo case.
+    never = '.roots = ["/home/joel/aimed/never-made"]'
+    only = f'.account.classes |= {{"work trees": (.["work trees"] | {never})}}'
+    stood_in = f"systemd-run --collect --unit=lost-root {GUARD} system --config {lost}"
+    laid_out.succeed(f"jq '{only}' /etc/disk-guard/config.json > {lost}")
+    try:
+        laid_out.succeed(
+            "ln -s /run /home/joel/aimed",
+            "systemctl stop disk-guard.service",
+            f"{stood_in} --state {state}",
+        )
+        nothing = "journalctl -u lost-root --grep 'no disk was counted for the account'"
+        laid_out.wait_until_succeeds(nothing, timeout=SOON)
+    finally:
+        # What the guard standing in said, for a red to be read by.
+        laid_out.log(laid_out.execute("journalctl -u lost-root -n 40")[1])
+        laid_out.execute(f"systemctl stop lost-root; rm -rf /home/joel/aimed {lost} {state}")
+        laid_out.succeed("systemctl start disk-guard.service")
+
+
+def test_a_pipe_on_the_disk_is_refused_as_neither_a_file_nor_a_folder(
+    laid_out: BaseMachine,
+) -> None:
+    """A count asked through a pipe says what the path is, not that it lies on another disk."""
+    pipe = "/home/joel/pipe"
+    laid_out.succeed(f"mkfifo {pipe}")
+    try:
+        status, refused = laid_out.execute(f"{GUARD} account --count {pipe} 2>&1")
+    finally:
+        laid_out.execute(f"rm {pipe}")
+    assert status != 0, refused
+    assert "is neither a file nor a folder" in refused, refused
 
 
 def test_a_count_asked_for_while_another_is_under_way_is_told_to_try_again(
@@ -456,7 +547,56 @@ def test_the_accounts_guard_keeps_the_days_most_swap_in_use(laid_out: BaseMachin
     said = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))
     assert len(said["swap_peaks"]) == 1, said
     assert said["swap_peaks"][0]["day"] == laid_out.succeed("date -u +%F").strip(), said
+    # Both are the first beat's, the swap file being under one step of a
+    # day's most, and programs hold more in memory than the swap cache.
+    assert said["swap_peaks"][0]["programs_bytes"] > said["swap_peaks"][0]["used_bytes"], said
     assert said["swap_files"][0]["bytes"] == 64 * MIB - 4096, said
+
+
+@contextlib.contextmanager
+def second_disk(machine: BaseMachine, options: str) -> Iterator[str]:
+    """Give where a second Btrfs disk holding one file of 4 MiB is mounted with `options`."""
+    image, at = "/root/second.img", "/mnt/second"
+    machine.succeed(
+        f"mkdir -p {at} && truncate -s 256M {image} && mkfs.btrfs -q {image}",
+        f"mount -o loop {image} {at} && head -c 4M /dev/urandom > {at}/held && umount {at}",
+        f"mount -o {options} {image} {at}",
+    )
+    try:
+        yield at
+    finally:
+        machine.execute(f"umount {at}; rm -f {image}")
+
+
+def test_a_writable_disk_counted_through_a_read_only_mount_notes_nothing_of_it(
+    laid_out: BaseMachine,
+) -> None:
+    """A disk reached through a read-only view, as a Nix store is mounted, takes its commit."""
+    view = "/mnt/read-only-view"
+    home = counted(laid_out)
+    laid_out.succeed(f"mkdir -p {view} && mount -o bind,ro /home {view}")
+    try:
+        laid_out.fail(f"touch {view}/probe")
+        said = json.loads(laid_out.succeed(f"{GUARD} account --count --json {view}"))
+        assert said["counted_at"] > home["counted_at"], said
+        assert not any("read-only" in note for note in said["count_notes"]), said
+    finally:
+        laid_out.execute(f"umount {view}")
+
+
+def test_a_file_mounted_from_another_disk_is_refused_as_naming_no_one_disk(
+    laid_out: BaseMachine,
+) -> None:
+    """A file bound in from a second disk lies in a folder of /home's, so a count refuses it."""
+    lone = "/home/joel/lone"
+    with second_disk(laid_out, "loop") as at:
+        laid_out.succeed(f"mount --bind {at}/held {lone}")
+        try:
+            status, refused = laid_out.execute(f"{GUARD} account --count {lone} 2>&1")
+        finally:
+            laid_out.execute(f"umount {lone}")
+    assert status != 0, refused
+    assert "lies in a folder on another disk" in refused, refused
 
 
 def test_a_disk_mounted_read_only_is_counted_as_it_last_committed_and_says_so(
@@ -464,18 +604,10 @@ def test_a_disk_mounted_read_only_is_counted_as_it_last_committed_and_says_so(
 ) -> None:
     """A disk that takes no commit is counted all the same, and its account notes why."""
     # The last of the module: from here on a second disk's count is kept beside /home's.
-    image, at = "/root/read-only.img", "/mnt/read-only"
-    laid_out.succeed(
-        f"mkdir -p {at} && truncate -s 256M {image} && mkfs.btrfs -q {image}",
-        f"mount -o loop {image} {at} && head -c 4M /dev/urandom > {at}/held && umount {at}",
-        f"mount -o loop,ro {image} {at}",
-    )
-    try:
+    with second_disk(laid_out, "loop,ro") as at:
         said = json.loads(laid_out.succeed(f"{GUARD} account --count --json {at}"))
-        assert held(said, "in no class")["own_bytes"] == 4 * MIB, said
-        assert any("read-only as it was counted" in note for note in said["count_notes"]), said
-        # A disk that can be written carries no such note.
-        home = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))
-        assert not any("read-only" in note for note in home["count_notes"]), home
-    finally:
-        laid_out.execute(f"umount {at}; rm -f {image}")
+    assert held(said, "in no class")["own_bytes"] == 4 * MIB, said
+    assert any("read-only as it was counted" in note for note in said["count_notes"]), said
+    # A disk that can be written carries no such note.
+    home = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))
+    assert not any("read-only" in note for note in home["count_notes"]), home

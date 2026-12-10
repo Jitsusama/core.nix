@@ -134,6 +134,26 @@ Singleton {
             answersWhole: true
         }
     }
+    // The realm's machines, for the mark this one's record bears of
+    // whether Joel is at his desktop (`here_mark`): told only as a mark
+    // moves or a machine comes or goes, never at each measure of a
+    // machine, so every other field held here is as old as that. The
+    // mark stays held while the node isn't answering, so a switch that
+    // restarts the node while he's gone reads him no nearer.
+    readonly property var markKind: markLink.item
+    LazyLoader {
+        id: markLink
+        active: root.nodePath !== ""
+
+        Daemon {
+            socket: root.nodePath
+            kind: "machine"
+            readBy: "the here mark"
+            watching: ({ when: ["here_mark"] })
+            changesDiffer: true
+            answersWhole: true
+        }
+    }
 
     // The runs its sessions started (fleets, councils, a judge's rounds)
     // and what each session answered Joel, each record as the node serves
@@ -237,14 +257,25 @@ Singleton {
     // elsewhere alike: it writes the inbox of the machine running the
     // session, one parked included, carrying it over the link when that's
     // another machine's. `told` is given the node's answer, or null where
-    // there's no node to ask.
+    // there's no node to ask, or no address of an address's shape to ask
+    // it by: nothing is sent for one out of it.
     function steer(address, fields, told) {
         const said = Object.assign({ at: new Date().toISOString(), from: "joel" }, fields);
-        if (!node) {
+        const to = capitals(address);
+        if (!node || to === "") {
+            if (to === "")
+                console.warn("pi: no steer is sent by an address out of an address's shape");
             told(null);
             return;
         }
         // Its answer is for this steer alone, so nothing of it is held.
-        node.find({ ask: "steer", address: String(address).toUpperCase(), steer: said }, told);
+        node.find({ ask: "steer", address: to, steer: said }, told);
+    }
+    // An address in the capitals the node knows it by, or "" for one out
+    // of an address's shape (PiSource.js's shaped): held to it before its
+    // capitals are taken, since the long s reads as S once in them, and a
+    // steer by it would go to the session at the S.
+    function capitals(address) {
+        return Pi.shaped(address) ? address.toUpperCase() : "";
     }
 }

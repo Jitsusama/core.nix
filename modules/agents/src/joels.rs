@@ -10,6 +10,7 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 
+use crate::address::shaped;
 use crate::session::is_set;
 
 /// Who has something Joel can do now, by every name a session's presence
@@ -91,7 +92,7 @@ pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
     };
     match wants.get("kind").and_then(Value::as_str) {
         Some("action") => names("owns")
-            .chain(names("addresses"))
+            .chain(names("addresses").filter(|name| shaped(name)))
             .any(|name| joel_can.contains(name)),
         Some(SECRET_ASK) => false,
         _ => true,
@@ -147,6 +148,11 @@ mod tests {
         assert!(
             !asks_joel(Some(&presence), &can(&["QEST-B"])),
             "another's isn't his"
+        );
+        let odd = json!({"wants": {"kind": "action"}, "addresses": ["A-B"]});
+        assert!(
+            !asks_joel(Some(&odd), &can(&["A-B"])),
+            "nor one for a name that's no address"
         );
     }
 

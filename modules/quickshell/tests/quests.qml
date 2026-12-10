@@ -361,13 +361,15 @@ ShellRoot {
     ]
 
     // The realm's machines as the node lists them: this one, one out of
-    // reach and one ready on its battery.
+    // reach, one ready on its battery and a room, which the node reached
+    // as a worker.
     readonly property var machines: [
         { key: "machine:alpha", name: "alpha", here: true, state: "ready" },
         { key: "machine:beta", name: "beta", state: "unreachable",
             measured_at: "2026-11-08T05:20:00Z" },
         { key: "machine:gamma", name: "gamma", state: "ready",
-            power: { on_battery: true, charge: 40 } }
+            power: { on_battery: true, charge: 40 } },
+        { key: "machine:delta", name: "delta", state: "ready", worker: true }
     ]
 
     // The node's watch of each kind, by kind, so the node can tell it more,
@@ -749,7 +751,9 @@ ShellRoot {
             Sessions.places = [
                 { name: "alpha", cannot: "", rather: "" },
                 { name: "beta", cannot: "out of reach", rather: "" },
-                { name: "gamma", cannot: "", rather: "" }
+                { name: "gamma", cannot: "", rather: "" },
+                { name: "delta", cannot: "", rather: "" },
+                { name: "epsilon", cannot: "", rather: "" }
             ];
             Sessions.fits = "alpha";
             const start = prompt.verbs()[0];
@@ -757,8 +761,9 @@ ShellRoot {
                 start.note);
             const machines = start.verbs();
             expect("stepping into the machines, this one first, Wherever It Fits last",
-                names(machines) === "alpha, beta, gamma, Wherever It Fits", names(machines));
-            const [here, away, other, anywhere] = machines;
+                names(machines) === "alpha, beta, gamma, delta, epsilon, Wherever It Fits",
+                names(machines));
+            const [here, away, other, room, unlisted, anywhere] = machines;
             expect("this machine says so", here.note === "this machine" && !here.gone, here.note);
             expect("one that can't take it stays, dimmed, saying why",
                 away.gone && away.note === "out of reach", `${away.gone} ${away.note}`);
@@ -770,9 +775,21 @@ ShellRoot {
                 JSON.stringify(Sessions.startedOn)
                     === JSON.stringify(["alpha", "QEST-20261003-PROMPT", `${root.here}/session`]),
                 JSON.stringify(Sessions.startedOn));
-            anywhere.run();
-            expect("Wherever It Fits leaves it to the node", Sessions.startedOn[0] === "",
-                JSON.stringify(Sessions.startedOn));
+            // The folder each start names: the quest's on a machine of his own, none
+            // on a room, which holds none of his, and the quest's again on one the node
+            // lists no record of and where the node places it, since a folder a machine
+            // lacks is refused in words and none named begins at home with nothing said.
+            const asked = [other, room, unlisted, anywhere].map(row => {
+                row.run();
+                return Sessions.startedOn;
+            });
+            const tree = `${root.here}/session`;
+            expect("each start names the quest's folder but a room's, and Wherever It Fits"
+                + " leaves the machine to the node", JSON.stringify(asked) === JSON.stringify([
+                    ["gamma", "QEST-20261003-PROMPT", tree],
+                    ["delta", "QEST-20261003-PROMPT", ""],
+                    ["epsilon", "QEST-20261003-PROMPT", tree],
+                    ["", "QEST-20261003-PROMPT", tree]]), JSON.stringify(asked));
             Sessions.places = [];
 
             // A session with it loaded, as the node tells its sessions and

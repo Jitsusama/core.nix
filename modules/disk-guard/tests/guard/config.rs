@@ -676,3 +676,31 @@ fn a_class_whose_root_isnt_a_plain_whole_path_or_that_says_more_is_refused() {
     let taken = Config::parse(&with_account(r#"{"classes": {"a": {"roots": ["/a"]}}}"#));
     assert!(taken.is_ok(), "a plain class is taken: {taken:?}");
 }
+
+#[test]
+fn a_root_two_classes_declare_is_refused_naming_both_and_the_mend() {
+    let both = r#"{"classes": {"a": {"roots": ["/x", "/a"]}, "b": {"roots": ["/a/"]}}}"#;
+    let refused = Config::parse(&with_account(both)).expect_err("one root in two classes");
+    for part in [
+        "/a/ is a root of both \"a\" and \"b\"",
+        "set the other class to null",
+    ] {
+        assert!(refused.contains(part), "{part} isn't in: {refused}");
+    }
+    // One class naming a root twice, or a root within another class's,
+    // is one root in one class each.
+    let taken = r#"{"classes": {"a": {"roots": ["/a", "/a"]}, "b": {"roots": ["/a/b"]}}}"#;
+    let taken = Config::parse(&with_account(taken));
+    assert!(taken.is_ok(), "nested roots are two roots: {taken:?}");
+}
+
+#[test]
+fn a_kind_of_the_stores_holders_that_names_no_link_is_refused_with_the_config() {
+    let empty = r#"{"store": {"holders": {"results": {"links": []}}}}"#;
+    let refused = Config::parse(&with_account(empty)).expect_err("a kind naming no link");
+    assert!(refused.contains("names no link"), "{refused}");
+    let sound = r#"{"store": {"holders": {"results": {"links": ["/result$"], "for": "builds"}}}}"#;
+    let taken = Config::parse(&with_account(sound)).expect("a sound kind is taken");
+    let kind = &taken.account.store.holders["results"];
+    assert_eq!(kind.what_for, "builds", "with what it is for: {kind:?}");
+}

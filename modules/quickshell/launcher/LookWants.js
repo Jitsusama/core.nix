@@ -26,6 +26,14 @@ const TITLED = "Look: ";
 const OPENS = "Open: ";
 // A pull request's address, as ForYou.js's pointsAt reads one.
 const PULL = /^[a-z]+:\/\/[^/]+\/[^/]+\/[^/]+\/pull\/\d+/u;
+// The most characters of a room's file a want carries, as the harness holds it
+// (look-want.ts, which cuts a longer file at its end and says so): a want saying more is
+// none the harness raised, so it stays what its session asks.
+const TEXT_MOST = 32000;
+// What a carried file's name here is made of: anything else in its look's id, which holds
+// its session's address as the room says it, is written as a dash (copied).
+const UNPLAIN = /[^A-Za-z0-9.-]/gu;
+const MARKDOWN = /\.(?:md|markdown)$/iu;
 
 function named(value) {
     return typeof value === "string" && value.trim() !== "";
@@ -47,11 +55,82 @@ function pointing(title, target, kind) {
     return { title: called, target: at, kind: KINDS.includes(kind) ? kind : kindOf(at) };
 }
 
+// The look a room's file is where its want carries the file's words (`look.text`, the
+// harness's look-want.ts, with `look.cut` where it sent only their start): nothing here
+// opens a room's path, yet its words written to a file of this machine's own can be read,
+// so its Open does that (Now.qml's openLook, copied) where the want was a row of choices
+// with nothing to read them against (WCJQSG, 2026-12-10). It has no target, since the
+// room's path names nothing here and is never opened; `form` is how its file here ends,
+// this machine's pick of two by how the room's path ends, never the room's word. Null
+// where it says no title, no words, or more of them than the harness sends.
+function carried(given) {
+    const called = String(given.title ?? "").trim();
+    const { text } = given;
+    if (called === "" || typeof text !== "string" || text.trim() === ""
+        || text.length > TEXT_MOST) {
+        return null;
+    }
+    return { title: called, target: "", kind: "file", text, cut: given.cut === true,
+        form: MARKDOWN.test(String(given.target ?? "")) ? "md" : "txt", reads: readsAs(text) };
+}
+
+// A few letters that tell one carried text from another: how long it is and Qt's digest
+// of it. A carried look points at nothing, so without them two files raised under one
+// id with the same title, lines and choices read as one look, and a choice pressed on a row
+// held still went for words he never opened (saysOf; #9420's round). A sum of its
+// characters each times 31 told texts apart against accident alone: "Aa" and "BB" gave
+// one mark, as did any text with two characters traded one up and thirty-one down, which
+// whoever writes the room's file could pick (#9430's round).
+function readsAs(text) {
+    return `${text.length}:${Qt.md5(text)}`;
+}
+
+// Whether look `one` is a room's file whose words its want carries: the one test by which
+// its drawer says a copy opens and its Open writes one (Now.qml's lookDrawer and openLook).
+// Asked of its words alone, a look's file naming a `text`, which any session can write, had
+// its drawer say a copy where its Open opened what the file points at (#9420's round).
+function opensCopy(one) {
+    return one?.want !== undefined && one.kind === "file" && typeof one.text === "string";
+}
+
+// Which of the drawer's words say what such a look's Open opens: only the start of its file
+// where its room cut it, else a copy of it; "" for any other look, whose drawer says what
+// it points at.
+function opensSaid(one) {
+    if (!opensCopy(one)) {
+        return "";
+    }
+    return one.cut === true ? "opensStart" : "opensCopy";
+}
+
+// The copy a carried look's words are written to: `name`, its file's in a folder of this
+// machine's own, its id with all but letters, digits, dots and dashes written as dashes, so it
+// holds no step into another folder and nothing a shell or a program reads as more than a name,
+// behind a word of the shell's so it's never a name of dots alone.
+//
+// And `by`, what opens it, the file's path to follow: a markdown copy is read in the reader,
+// asked for by its own program (`reader`, "" on a machine without one), and anything else,
+// a markdown copy with no reader too, is written as plain text and opened by what opens
+// that. Opened by its ending alone, a copy went to whatever the desktop took its kind to
+// be, and the desktop reads a file's first bytes as well as its name: a markdown copy whose
+// words began with a bare svg tag was a picture's, while plain text's ending held whatever
+// its words began with (#9420's round; tried 2026-12-10). One answer gives both, so a
+// file never ends as markdown where nothing here is asked to read it as that.
+function copied(one, reader) {
+    const reads = one?.form === "md" && named(reader);
+    const plain = String(one?.id ?? "").replace(UNPLAIN, "-").slice(0, 120);
+    return { name: `quickshell-look-${plain}.${reads ? "md" : "txt"}`,
+        by: reads ? [reader] : ["xdg-open"] };
+}
+
 // The look the want carries: its own `ask.look`, else from its words, "Look: <title>" and a
 // last line "Open: <target>"; null where it says neither.
 function pointedBy(wants) {
     const given = wants.ask?.look;
     if (given !== undefined && given !== null) {
+        if (given.kind === "file") {
+            return carried(given);
+        }
         // A path, diff or terminal a room points at is the room's, so a want naming one
         // stays its session's, and its words aren't read for another.
         return KINDS.includes(given.kind) || given.kind === undefined
@@ -204,11 +283,12 @@ function readAway(held, id, choice) {
 // What look `one` says, in words that tell it from another its session raises under the same
 // id: what it's called, what it opens, why, the values it offers and whether it only shows,
 // and the count of its raising where its session says one, by which a second look alike in
-// every word is another.
+// every word is another; and, of a room's file, the mark of the words it carries (readsAs),
+// which every other look lacks, so what was kept of one before reads as it did.
 function saysOf(one) {
     return JSON.stringify([one.title, one.target, one.why,
         (one.offers ?? []).map(each => each.value), one.shows === true,
-        one.want?.raised ?? null]);
+        one.want?.raised ?? null].concat(one.reads === undefined ? [] : [one.reads]));
 }
 
 // The ids of the looks of `found` that read otherwise now than when Joel answered them

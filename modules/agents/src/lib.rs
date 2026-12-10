@@ -16,6 +16,7 @@
 //! - `served`: every record served by key, and only what moved sent.
 //! - `spacing`: each row's `order`, so a row moving changes few others.
 //! - `session`: a session as the node tells of it, and their order.
+//! - `address`: an address's shape, held before a name is matched or sent.
 //! - `joels`: what of a session's is truly Joel's, by its want's kind.
 //! - `file`: files another program writes whole, heard as each lands.
 //! - `inputs`: what every source last said, and every record made of it.
@@ -54,6 +55,7 @@
 //!   running system carries.
 
 pub mod acts;
+pub mod address;
 pub mod answered;
 pub mod arrangement;
 pub mod asker;

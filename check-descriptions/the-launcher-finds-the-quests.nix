@@ -4,7 +4,9 @@
   answer it found and the words it still asked when told its search rests, tells a terminal's
   find an answer is coming only while a search is asked, opens pi on one
   in the folder the harness names or goes to its session, offers the machines the node places on,
-  each saying how it stands as Machines does, makes a quest's row told while it's open elsewhere
+  each saying how it stands as Machines does, a start naming the quest's folder where the
+  node places it and on each machine but a lent one that isn't this one, makes a quest's row
+  told while it's open elsewhere
   ahead of the step back, after a frame, and one told while already there once its sources have
   woken, making no row on the step back, a turn's worth a frame, one at least, felt as Quests'
   ahead, one that throws once made let go, not left made, and made whole at its step back, and

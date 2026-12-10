@@ -279,8 +279,13 @@ Provider {
         })]);
     }
 
-    // Starts a session there, in the same folder under its home as this
-    // machine's home, held by its node, its window opening here.
+    // Starts a session there with no folder named, which its node begins
+    // at that machine's home, held by its node, its window opening here.
+    // Only another machine's row holds it, this one's going to the Machine
+    // place. It named this machine's home, which the node reads as the
+    // home there on any machine, so nothing was said by naming it, and it
+    // needed the record to say a room apart, where none is named either
+    // (a council, 2026-12-10).
     function startHere(record) {
         const id = "verb:machines:start";
         return thing({
@@ -290,7 +295,7 @@ Provider {
             glyph: Words.glyph(id),
             hue: "action",
             later: true,
-            run: () => Sessions.startOn(record.name, "", Quickshell.env("HOME"), record.realm)
+            run: () => Sessions.startOn(record.name, "", "", record.realm)
         });
     }
 

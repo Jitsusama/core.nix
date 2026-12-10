@@ -24,13 +24,137 @@ pub fn stands_down_for(held: bool, may: bool, powered: bool) -> &'static str {
 /// What the guard says of a count that counted no disk where one at
 /// least could have been: each failed or had no root there. A root on a
 /// disk mounted after the guard started leaves no other line, and the
-/// night is otherwise lost without a word. Not said where every disk is
-/// of another kind than a count reads: there is none to count there,
-/// and a line each night would name a mend that mends nothing.
+/// night is otherwise lost without a word. Not said where every root is
+/// on a disk and each disk is of another kind than a count reads: there
+/// is none to count there, and a line each night would name a mend that
+/// mends nothing. It is said once for the night, so it names no disk:
+/// the path it asks for is one on the disk meant, which the line of a
+/// count that failed names before it.
 pub const NOTHING_COUNTED: &str = "disk-guard: no disk was counted for the account, each \
                                    having failed or had no root there: it is left until \
-                                   tomorrow, and `sudo disk-guard account --count` or \
-                                   starting the guard again counts now";
+                                   tomorrow, and `sudo disk-guard account --count PATH`, \
+                                   with a path on the disk meant, or starting the guard \
+                                   again counts now";
+
+/// What a count answers that the night's count goes by, as the
+/// payload of its error: a kind of its own each, since the kind of
+/// error one comes as is also what any call beneath a real count gives,
+/// as where the kernel doesn't offer it or a filter refuses it as
+/// unimplemented, and such a failure is a count that failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answer {
+    /// The path is on a disk of another kind than a count reads.
+    AnotherKind,
+    /// The path is none to count a disk through, whatever its disk is:
+    /// a link or reached through one, in a folder on another disk,
+    /// neither a file nor a folder, or not there. Another root on its
+    /// disk counts it.
+    NoRoot,
+    /// Another count of the disk is under way, and holds it.
+    UnderWay,
+}
+
+/// An answer and the words it is said in.
+#[derive(Debug)]
+struct Answered(Answer, String);
+
+impl std::fmt::Display for Answered {
+    fn fmt(&self, said: &mut std::fmt::Formatter) -> std::fmt::Result {
+        said.write_str(&self.1)
+    }
+}
+
+impl std::error::Error for Answered {}
+
+/// The error a count ends with for `answer`, of the `kind` its caller
+/// by hand goes by, in the words `said`.
+#[must_use]
+pub fn answered(answer: Answer, kind: std::io::ErrorKind, said: String) -> std::io::Error {
+    std::io::Error::new(kind, Answered(answer, said))
+}
+
+/// What `error` is of a count's answers, where it is one.
+#[must_use]
+pub fn answer(error: &std::io::Error) -> Option<Answer> {
+    let within = error.get_ref()?.downcast_ref::<Answered>()?;
+    Some(within.0)
+}
+
+/// The error a count ends with for `path`, on a disk of another kind.
+#[must_use]
+pub fn another_kind(path: &std::path::Path) -> std::io::Error {
+    let said = format!(
+        "{} isn't on a Btrfs disk, the one kind counted",
+        path.display()
+    );
+    answered(Answer::AnotherKind, std::io::ErrorKind::Unsupported, said)
+}
+
+/// Whether `error` is a count's answer of a disk of another kind.
+#[must_use]
+pub fn is_another_kind(error: &std::io::Error) -> bool {
+    answer(error) == Some(Answer::AnotherKind)
+}
+
+/// The error a count ends with for a path that is none to count a disk
+/// through, in the words `said`.
+#[must_use]
+pub fn no_root(said: String) -> std::io::Error {
+    answered(Answer::NoRoot, std::io::ErrorKind::InvalidInput, said)
+}
+
+/// The error a count ends with for `path`, a link or reached through
+/// one.
+#[must_use]
+pub fn linked(path: &Path) -> std::io::Error {
+    no_root(format!(
+        "{} is reached through a link, so no disk is counted through it: name the path \
+         the link leads to",
+        path.display()
+    ))
+}
+
+/// The error a count ends with for `path`, a pipe, a socket or a
+/// device: none of them a disk is counted through.
+#[must_use]
+pub fn neither(path: &Path) -> std::io::Error {
+    no_root(format!("{} is neither a file nor a folder", path.display()))
+}
+
+/// The error a count ends with for `path`, a file whose folder is on
+/// another disk than its own.
+#[must_use]
+pub fn apart(path: &Path) -> std::io::Error {
+    no_root(format!(
+        "{} lies in a folder on another disk, so no disk is counted through it: declare \
+         a path on its own disk",
+        path.display()
+    ))
+}
+
+/// What a count ends with where taking hold of `path` failed with
+/// `error`: one that isn't there is none to count a disk through, as
+/// a root removed between a night's look and its count is, and stays
+/// of the kind a count by hand says it by. Any other failure is the
+/// count's own.
+#[must_use]
+pub fn unfound(path: &Path, error: std::io::Error) -> std::io::Error {
+    if error.kind() != std::io::ErrorKind::NotFound {
+        return error;
+    }
+    let said = format!(
+        "{} isn't there, so no disk is counted through it: {error}",
+        path.display()
+    );
+    answered(Answer::NoRoot, std::io::ErrorKind::NotFound, said)
+}
+
+/// The error a count ends with where another count holds its disk.
+#[must_use]
+pub fn under_way() -> std::io::Error {
+    let said = "a count of this disk is already under way".to_owned();
+    answered(Answer::UnderWay, std::io::ErrorKind::WouldBlock, said)
+}
 
 /// The account's note for a disk counted while it was read-only: no
 /// commit can be asked of one, so what it had still to write as it

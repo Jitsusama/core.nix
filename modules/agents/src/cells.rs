@@ -33,13 +33,7 @@ fn live(one: Session) -> bool {
 
 /// Every name it goes by: its addresses, the first first.
 fn names(one: Session<'_>) -> impl Iterator<Item = &str> {
-    one.presence()
-        .and_then(|presence| presence.get("addresses"))
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .filter(|name| !name.is_empty())
+    one.addresses()
 }
 
 /// The live session an ended one's work goes on in: its quest's own,
@@ -368,7 +362,7 @@ mod tests {
     #[test]
     fn every_name_a_cell_goes_by_is_keyed() {
         let mut two = session("P", "running", "QEST-20261120-GGGGGG");
-        two["presence"]["addresses"] = json!(["P", "EAC01C97"]);
+        two["presence"]["addresses"] = json!(["P", "EAC\n01C97", "EAC01C97"]);
         let sessions = [two];
         let sessions: Vec<Session> = sessions.iter().map(Session).collect();
         let keys: Vec<_> = records(&sessions)
@@ -378,7 +372,8 @@ mod tests {
         assert_eq!(
             keys,
             ["agent-cell:agents:P", "agent-cell:agents:EAC01C97"],
-            "the keys the launcher's Looks.cellFor reads"
+            "the keys the launcher's Looks.cellFor reads, none for a name out of an \
+             address's shape"
         );
     }
 }

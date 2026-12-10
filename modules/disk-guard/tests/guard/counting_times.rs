@@ -81,12 +81,16 @@ fn what_wont_go_of_a_disk_let_go_keeps_its_note_and_is_tried_again() {
     old.set_modified(now - KEPT_FOR).unwrap();
     let_go(dir.path(), &dir.path().join("ours"), now);
     assert!(!gone.join("5.0.runs").exists(), "what could go went");
-    // Root removes whatever a mode says, so for root all of it went.
+    // Root removes whatever a mode says, so for root all of it went,
+    // the folder with it.
     assert_eq!(
         note.exists(),
         !as_root,
         "the note stays while something else does"
     );
+    if as_root {
+        return;
+    }
     mode(0o700);
     let left = || -> Vec<_> {
         let all = fs::read_dir(&gone).unwrap();
@@ -122,8 +126,13 @@ fn a_disk_counted_between_the_look_and_the_lock_is_no_longer_one_to_let_go() {
     assert_eq!(asked.get(), 2, "asked again once the lock is held");
     assert!(gone.join("5.0.runs").exists(), "its fresh runs stay");
     assert!(gone.join("read.json").exists(), "and its fresh note");
-    let_go_where(dir.path(), &dir.path().join("ours"), &|_| true);
-    assert!(!gone.join("5.0.runs").exists(), "one still old goes");
+    // Asked until it goes, as the case before this one is and for its
+    // reason: a lock just let go may be held for a moment yet.
+    let began = test_pace::Timed::start();
+    while gone.join("5.0.runs").exists() {
+        assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
+        let_go_where(dir.path(), &dir.path().join("ours"), &|_| true);
+    }
 }
 
 #[test]
