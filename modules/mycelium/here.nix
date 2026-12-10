@@ -48,7 +48,9 @@ in
       at the machine from: one word, `here` or `away`. A node told it
       says the word of its own machine to each link, and a machine this
       one made keeps it, so a seat on such a room can tell the person
-      here from away. The node reads it each time it says its machine,
+      here from away. The desktop's shell reads the same word of its
+      own machine and rings no want bell while it says away
+      (`jitsusama.quickshell.sounds.wants`). The node reads it each time it says its machine,
       sixteen bytes at most; a file that isn't there, isn't a plain file
       or holds another word is said as nothing. By default the file the
       harness writes when the person leaves or is back, where the node

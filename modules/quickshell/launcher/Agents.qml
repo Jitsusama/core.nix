@@ -2218,18 +2218,24 @@ Provider {
             // notice's Go To does for a session no longer here, the
             // launcher having shut for it by then, in the words the
             // launcher has for it (its goneSaid: not heard yet while no
-            // session here was). Where nothing is said, over a launcher
-            // he's opened again by then or with none to say it, the
-            // journal says the key went nowhere and what was known.
+            // session here was), heard by the launcher's one rule for an
+            // act that did nothing (its toldGone): over a launcher he's
+            // opened again by then its foot says so, and over his talk
+            // line it waits for his next opening, where it was said to
+            // nobody (Y2YBTS's ruling, 2026-12-10 [fd69d5aa]). The
+            // journal says the key went nowhere, what was known and who
+            // heard, whoever did, so a report of a Go To that did
+            // nothing has its why: a word that waits lapses unread a
+            // quarter hour on, and one that stayed goes at his next key
+            // (#9482's round).
             switch: () => act("switch", { later: true, run: () => {
                 const going = current();
                 if (going.unheard === true) {
-                    if (provider.launcher?.toldGone?.() !== true)
-                        console.info("launcher: Go To found no session at "
-                            + `${JSON.stringify(String(session.address).toUpperCase())},`
-                            + ` the sessions here ${Sessions.heard ? "heard" : "not heard yet"},`
-                            + ` and said nothing: ${provider.launcher ? "the launcher was in use"
-                                : "there was no launcher to say it"}`);
+                    const heard = provider.launcher?.toldGone?.() ?? "nobody, with no launcher";
+                    console.info("launcher: Go To found no session at "
+                        + `${JSON.stringify(String(session.address).toUpperCase())},`
+                        + ` the sessions here ${Sessions.heard ? "heard" : "not heard yet"},`
+                        + ` heard by: ${heard}`);
                     return;
                 }
                 provider.heard(session.address);

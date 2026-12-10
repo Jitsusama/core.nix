@@ -597,7 +597,7 @@ impl<Out: Write> Window<Out> {
                         Does::Send(bytes) => self.joined.write(bytes),
                         Does::Go(motion, times) => self.joined.go(motion, times),
                         Does::Point { column, row } => self.joined.point(column, row),
-                        Does::Scroll(by) => self.joined.scroll(by),
+                        Does::Scroll(by) => self.scrolls(by),
                         Does::Fold(fold) => self.folds(fold),
                         Does::Seek(seek) => self.seeks(&seek),
                         Does::Select(span) => self.selects(span, selecting),
@@ -617,6 +617,7 @@ impl<Out: Write> Window<Out> {
                         Does::Outline => self.outlines(),
                         Does::Keys => self.lists_keys(),
                         Does::Part { back, times } => self.joined.part(back, times),
+                        Does::Jump(_) | Does::Mark(_) => self.jumps(&does),
                         Does::Out => self.out(),
                         Does::Back => self.back(),
                         Does::Next => self.next(),
@@ -7926,6 +7927,70 @@ mod tests {
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         assert_eq!(at_left(&opened.rows()[7]), " NOR");
         assert_eq!(lit(&opened), vec![], "ended, it's lit still");
+    }
+
+    /// The row the cursor is on, by the line a V lights.
+    fn lit_row(opened: &mut Opened) -> Option<u16> {
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        let row = lit(opened).first().map(|(_, row)| *row);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        row
+    }
+
+    #[test]
+    fn m_and_a_letter_names_the_cursor_s_place_and_a_quote_and_the_letter_goes_back_to_it() {
+        let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
+        opened.until("five");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("'a");
+        assert_eq!(sides(&opened.rows()[7]), (" NOR", "mark not set"));
+        opened.type_in("makk");
+        assert_eq!(lit_row(&mut opened), Some(0));
+        opened.type_in("'a");
+        assert_eq!(lit_row(&mut opened), Some(2));
+        // Going to it was a jump, from the first line.
+        opened.type_in("``");
+        assert_eq!(lit_row(&mut opened), Some(0));
+        // And with a mark's key after it, m keeps where he is as one.
+        opened.type_in("jm'k''");
+        assert_eq!(lit_row(&mut opened), Some(1));
+    }
+
+    #[test]
+    fn the_keys_through_the_places_jumped_from_go_there_or_the_line_says_why_not() {
+        let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
+        opened.until("five");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("''");
+        let none = (" NOR", "no jump made here yet");
+        assert_eq!(sides(&opened.rows()[7]), none);
+        let said = opened.window.modes.note.as_deref().map(<[String]>::len);
+        assert_eq!(said, Some(1), "one line of why");
+        opened.press(KeyCode::Char('o'), KeyModifiers::CONTROL);
+        let older = (" NOR", "no older place jumped from");
+        assert_eq!(sides(&opened.rows()[7]), older);
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        let newer = (" NOR", "no newer place jumped from");
+        assert_eq!(sides(&opened.rows()[7]), newer);
+        // The keys given to the cell take the view to its newest,
+        // which is no jump of his.
+        opened.type_in("kki");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("``");
+        assert_eq!(sides(&opened.rows()[7]), none);
+        // To the first line is one, and back from it another.
+        opened.type_in("gg");
+        assert_eq!(lit_row(&mut opened), Some(0));
+        opened.type_in("''");
+        assert_eq!(lit_row(&mut opened), Some(2));
+        opened.press(KeyCode::Char('o'), KeyModifiers::CONTROL);
+        assert_eq!(lit_row(&mut opened), Some(0));
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(lit_row(&mut opened), Some(2));
+        // A selection's end goes where the cursor does.
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        opened.press(KeyCode::Char('o'), KeyModifiers::CONTROL);
+        assert_eq!(sides(&opened.rows()[7]), (" V-L", "3 lines"));
     }
 
     #[test]

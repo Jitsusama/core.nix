@@ -408,6 +408,8 @@ SHIFT_ESCAPE = ("-M", "shift", "-k", "Escape", "-m", "shift")
 CTRL_F = ("-M", "ctrl", "f", "-m", "ctrl")
 # Ctrl held around e, the key his editor moves its window a line on by.
 CTRL_E = ("-M", "ctrl", "e", "-m", "ctrl")
+# Ctrl held around o, the key his editor goes back through its jumps by.
+CTRL_O = ("-M", "ctrl", "o", "-m", "ctrl")
 # Ctrl held around 6, the key his editor goes to the buffer before by, as
 # a terminal says Ctrl+^ where no Shift is told beside it.
 CTRL_6 = ("-M", "ctrl", "6", "-m", "ctrl")
@@ -830,7 +832,10 @@ def from_part_to_part(desk: Desk, pictures: Path) -> None:
 
 
 def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
-    """Go down from the oldest line to one midway, put it first, between and last, and page on."""
+    """Go down from the oldest line to one midway, put it first, between and last, and page on.
+
+    On the way, go to the oldest line and back through the places jumped from.
+    """
     held, opens = desk.held, desk.opens
 
     def rows() -> list[str]:
@@ -840,16 +845,36 @@ def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
         shown = rows()
         return MIDWAY in shown and shown.index(MIDWAY) == row % len(shown)
 
+    def midway() -> bool:
+        # Of an even count of rows the lower middle row or the upper, by how
+        # far under the view the line was, as his editor's window has it.
+        return at(len(rows()) // 2) or at((len(rows()) - 1) // 2)
+
+    def oldest() -> bool:
+        return rows()[:1] == [OLDEST]
+
     press("[[")
-    held(lambda: rows()[:1] == [OLDEST], "[ twice hadn't brought the view to the oldest line")
+    held(oldest, "[ twice hadn't brought the view to the oldest line")
     press("99j")
-    # Of an even count of rows the lower middle row or the upper, by how
-    # far under the view the line was, as his editor's window has it.
-    held(
-        lambda: at(len(rows()) // 2) or at((len(rows()) - 1) // 2),
-        "99 and j hadn't brought a line far under the view midway",
-    )
+    held(midway, "99 and j hadn't brought a line far under the view midway")
     shot(pictures, "22-brackets-back-99-j")
+    # The oldest line again is a jump, and so is going back from it: the
+    # places jumped from are gone back through and on as his editor's are.
+    press("gg")
+    held(oldest, "g twice hadn't brought the view to the oldest line")
+    press("''")
+    held(midway, "the mark's key twice hadn't gone back to the line g twice left")
+    press(*CTRL_O)
+    held(oldest, "Ctrl+O hadn't gone back to the oldest line")
+    press("-k", "Tab")
+    held(midway, "Tab hadn't gone on again to the line Ctrl+O went back from")
+    shot(pictures, "22a-jumps-back-and-on")
+    # A mark of his own names that line, and is gone back to by its letter.
+    press("ma")
+    press("gg")
+    held(oldest, "g twice hadn't brought the view to the oldest line after a mark")
+    press("'a")
+    held(midway, "a quote and the letter hadn't gone back to the line m named by it")
     press("zt")
     held(lambda: at(MARGIN), "z and t hadn't put the cursor's line first but for his margin")
     shot(pictures, "23-z-t")

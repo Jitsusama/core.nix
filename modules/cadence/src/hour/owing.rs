@@ -89,10 +89,12 @@ const DRAG: &str = "drag";
 /// a cell's line, quoted, with what can't be said flattened and its own
 /// quotes turned, so it can't close its quote and read as cadence's, nor
 /// forge a numbered line of the question. A direction mark is flattened
-/// as the card's lines flatten it (`one_line`), so a title can't turn
-/// the words after it either.
+/// as the card's lines flatten it, so a title can't turn the words
+/// after it either, and so is each mark that draws as nothing or as a
+/// blank that is no space (`ruled::clean`), so the words an owner reads
+/// are all the words that were sent.
 fn quoted(text: &str) -> String {
-    let flat = one_line(text)
+    let flat = ruled::clean(text)
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
@@ -541,12 +543,56 @@ fn filed_by_kind(
         owner: m.owner.clone(),
         names: Vec::new(),
         text: format!(
-            "cadence hour: {yours}, {says}. Please reply with its cause and fix in \
+            "cadence hour: {yours}, {says}.{} Please reply with its cause and fix in \
              his order of importance, never by a date, or why it can't move. It closes by \
-             itself once its figure is back in."
+             itself once its figure is back in.",
+            behind(m).map_or_else(String::new, |named| format!(" Behind it: {named}."))
         ),
         says,
     }]
+}
+
+/// The most of a line behind a figure an ask quotes, in characters, so
+/// one long line can't grow every ask that names it: on 10 December one
+/// line of the crowded machines ran to 1,969.
+const LINE_MOST: usize = 300;
+
+/// What's behind a measure's figure, for an ask of the whole measure:
+/// its first three lines and how many more, quoted, since what was read
+/// names them and not cadence, each cut at [`LINE_MOST`] and said to
+/// be; none where it names none. A day's writes to the disks name all
+/// four of theirs, as the card does, the fourth being the slices that
+/// wrote most. The ask gave the figure alone, so on 10 December the
+/// node placing sessions was asked twice of one crowded machine and
+/// each time asked which. An ask told again as it grows says them the
+/// same way (`worse::told`).
+fn behind(m: &Measure) -> Option<String> {
+    const MOST: usize = 3;
+    if m.behind.is_empty() {
+        return None;
+    }
+    let most = if m.key == wear::WRITTEN {
+        wear::SAID
+    } else {
+        MOST
+    };
+    let mut named: Vec<String> = m
+        .behind
+        .iter()
+        .take(most)
+        .map(|line| {
+            let kept: String = line.chars().take(LINE_MOST).collect();
+            if kept.len() < line.len() {
+                format!("{} (cut short)", quoted(&kept))
+            } else {
+                quoted(&kept)
+            }
+        })
+        .collect();
+    if m.behind.len() > most {
+        named.push(format!("and {} more", m.behind.len() - most));
+    }
+    Some(named.join("; "))
 }
 
 /// When the ask of a heavy run closes: a run is over once it's counted,
@@ -2306,6 +2352,107 @@ mod tests {
         m
     }
 
+    // On 10 December the node placing sessions was asked twice of one
+    // crowded machine and each time had to ask which: the ask gave the
+    // count alone, and the lines behind it stayed on the card.
+    #[test]
+    fn an_ask_of_a_whole_measure_names_what_is_behind_its_figure() {
+        let mut m = crowded("PLACER");
+        m.behind = vec!["east is over its room (cpu) while west has room".to_owned()];
+        let asked = filed(&m, None, None);
+        assert!(
+            asked[0].text.contains(
+                "against at most 0. Behind it: \"east is over its room (cpu) while west has \
+                 room\". Please reply"
+            ),
+            "the ask didn't name the machine behind its count: {}",
+            asked[0].text
+        );
+        m.behind = (1..=5).map(|n| format!("m{n} is `over`")).collect();
+        let asked = filed(&m, None, None);
+        assert!(
+            asked[0].text.contains(
+                "Behind it: \"m1 is 'over'\"; \"m2 is 'over'\"; \"m3 is 'over'\"; and 2 more. \
+                 Please reply"
+            ),
+            "five lines behind weren't said as three, quoted, and a count: {}",
+            asked[0].text
+        );
+        m.behind.clear();
+        let asked = filed(&m, None, None);
+        assert!(
+            !asked[0].text.contains("Behind it")
+                && asked[0].text.contains("against at most 0. Please reply"),
+            "a measure naming nothing behind it was said to: {}",
+            asked[0].text
+        );
+    }
+
+    #[test]
+    fn an_ask_counts_away_only_the_lines_past_its_third() {
+        let mut m = crowded("PLACER");
+        m.behind = (1..=3).map(|n| format!("m{n} says \"over\"")).collect();
+        let asked = filed(&m, None, None);
+        assert!(
+            asked[0].text.contains(
+                "Behind it: \"m1 says 'over'\"; \"m2 says 'over'\"; \"m3 says 'over'\". \
+                 Please reply"
+            ),
+            "three lines behind were counted away, or a quote of their own stayed: {}",
+            asked[0].text
+        );
+        m.behind.push("m4 is over".to_owned());
+        let asked = filed(&m, None, None);
+        assert!(
+            asked[0]
+                .text
+                .contains("\"m3 says 'over'\"; and 1 more. Please reply"),
+            "a fourth line behind wasn't counted as one more: {}",
+            asked[0].text
+        );
+    }
+
+    // The card names all four of a day's writes, since its fourth is the
+    // slices that wrote most: the ask counted it away.
+    #[test]
+    fn an_ask_of_a_days_writes_names_all_four_of_its_lines() {
+        let mut m = measure(wear::WRITTEN, Class::Functional, 1.2, Some(0.9));
+        m.behind = ["total", "who dirtied", "no slice", "slices that wrote most"]
+            .map(str::to_owned)
+            .to_vec();
+        let asked = filed(&m, None, None);
+        assert!(
+            asked[0]
+                .text
+                .contains("\"no slice\"; \"slices that wrote most\". Please reply"),
+            "the slices that wrote most were counted away: {}",
+            asked[0].text
+        );
+        m.behind.push("a fifth".to_owned());
+        let asked = filed(&m, None, None);
+        assert!(
+            asked[0]
+                .text
+                .contains("\"slices that wrote most\"; and 1 more. Please reply"),
+            "a line past the four a day's writes hold wasn't counted: {}",
+            asked[0].text
+        );
+    }
+
+    #[test]
+    fn an_ask_cuts_a_long_line_behind_its_figure_and_says_so() {
+        let mut m = crowded("PLACER");
+        m.behind = vec!["x".repeat(LINE_MOST), "y".repeat(LINE_MOST + 1)];
+        let asked = filed(&m, None, None);
+        let whole = format!("\"{}\"; \"", "x".repeat(LINE_MOST));
+        let cut = format!("\"{}\" (cut short). Please reply", "y".repeat(LINE_MOST));
+        assert!(
+            asked[0].text.contains(&whole) && asked[0].text.contains(&cut),
+            "a line at the most was cut, or one past it went whole or unsaid: {}",
+            asked[0].text
+        );
+    }
+
     /// Who the hour told, in order.
     fn told_to(told: Vec<(String, String)>) -> Vec<String> {
         told.into_iter().map(|(to, _)| to).collect()
@@ -3386,6 +3533,11 @@ mod tests {
             quoted("abc1234 A title\u{202e}txet: 14 min\u{2066}2. next"),
             "\"abc1234 A title txet: 14 min 2. next\"",
             "a direction mark or an isolate in outside words stayed"
+        );
+        assert_eq!(
+            quoted("east\u{200b} is\u{e0041} over\u{2800}its room\u{fe0f}"),
+            "\"east is over its room\"",
+            "a mark that draws as nothing, or as a blank that is no space, stayed"
         );
     }
 
