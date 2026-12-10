@@ -1287,7 +1287,8 @@ or launchd, and [`home.nix`][2] the account's.
   as on a disk of another kind leaves the disk the look named to
   its next root too, without a word: aimed elsewhere between the
   look and its count, it would otherwise end that disk's night in
-  silence. Any other count that failed ends the night of the disk
+  silence. So each root on a disk of another kind is asked through,
+  at the cost of a look at its disk's kind. Any other count that failed ends the night of the disk
   the look named. A count that failed names the command that counts now with
   the root as a shell reads it back. A
   disk counted whose account couldn't be
@@ -1332,12 +1333,22 @@ or launchd, and [`home.nix`][2] the account's.
   counting until that commit lands. A night's count that finds a
   disk's lock held, by that or by a count by hand, leaves that disk
   out of the pass and counts the rest, then goes on five minutes
-  later with what is left of the night, and each five minutes after
-  for an hour: no disk it counted is read again, the wait is said
-  once, and nothing is journalled for a disk it never read. A disk
-  held for the hour is left until tomorrow, said with the command
+  later with what is left of the night, and five minutes after each
+  pass that finds it held still, twelve times at most: the wait is
+  said once of each such disk, and nothing is journalled for a disk
+  it never read. A disk held at the thirteenth pass is left until
+  tomorrow, said with how many passes found it so and the command
   that counts it now, and the night ends as the disks it did count
-  have it. Whatever a count kept is written whole or
+  have it. Passes and not an hour by the clock: a night the guard
+  couldn't go on with, as under a writers' hold, has tried the disk
+  once, and says nothing of an hour. A night is kept as far as it
+  got by every pass that didn't end it, one a stop or a disk's move
+  cut short too, so the pass after reads no disk already counted
+  and the next count is due from when the night first began
+  (`src/daemon/counting/night.rs`). It isn't kept past a guard's
+  restart, past most of a day, or under a clock set back before it
+  began: the night then begins anew, says its waits again, and
+  reads only what changed. Whatever a count kept is written whole or
   is read again. A
   count by hand, at its caller's own priority, asks `syncfs` then,
   which writes files' data out too and frees the one waiting. A count
@@ -1925,6 +1936,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon.rs`, `serve.rs` | a daemon's step and its loop                           |
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |
 | `src/daemon/counting.rs`  | the thread that counts the disks by night, and its standing down |
+| `src/daemon/counting/night.rs` | a night's count as far as it got, which a pass that didn't end it hands on |
 | `src/daemon/deletes.rs`   | how a pass spaces Nix's deletes, and their rest after it |
 | `src/daemon/hearing.rs`   | marking builds for fanotify, and what says a path is in use |
 | `src/daemon/holds.rs`     | the writers' hold, by a mark or by a call an account hears |

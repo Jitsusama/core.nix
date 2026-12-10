@@ -307,15 +307,14 @@ def test_a_root_never_made_lies_where_it_was_declared_and_not_where_a_link_above
     lost, state = "/run/lost.json", "/run/lost-state"
     # The one class left declares a path through a link to a disk no count reads: the root
     # lies on /home, where the link does, so a night that counted nothing isn't a silent one.
-    # The folder the root would be in is there beyond the link: a look that refused only a
-    # link as a path's last name would take the root as lying off Btrfs, and say nothing.
-    never = '.roots = ["/home/joel/aimed/aimed-at/never-made"]'
+    # A look that followed the link would take the root as lying off Btrfs, and say nothing;
+    # that one refuses a link above the folder a root would be in is held by a cargo case.
+    never = '.roots = ["/home/joel/aimed/never-made"]'
     only = f'.account.classes |= {{"work trees": (.["work trees"] | {never})}}'
     stood_in = f"systemd-run --collect --unit=lost-root {GUARD} system --config {lost}"
     laid_out.succeed(f"jq '{only}' /etc/disk-guard/config.json > {lost}")
     try:
         laid_out.succeed(
-            "mkdir /run/aimed-at",
             "ln -s /run /home/joel/aimed",
             "systemctl stop disk-guard.service",
             f"{stood_in} --state {state}",
@@ -325,8 +324,7 @@ def test_a_root_never_made_lies_where_it_was_declared_and_not_where_a_link_above
     finally:
         # What the guard standing in said, for a red to be read by.
         laid_out.log(laid_out.execute("journalctl -u lost-root -n 40")[1])
-        made = f"/home/joel/aimed /run/aimed-at {lost} {state}"
-        laid_out.execute(f"systemctl stop lost-root; rm -rf {made}")
+        laid_out.execute(f"systemctl stop lost-root; rm -rf /home/joel/aimed {lost} {state}")
         laid_out.succeed("systemctl start disk-guard.service")
 
 

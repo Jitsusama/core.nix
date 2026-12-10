@@ -6,8 +6,12 @@
 use disk_guard::counting::said::{cut_short, stands_down_for, twice};
 use std::path::Path;
 
+/// What the four say, each made here by hand: that a real root is
+/// refused with one of them is held where the refusal is made, for a
+/// link and a root that isn't there in `pool.rs`, and a pipe and a
+/// file mounted from another disk need Btrfs to be met at all.
 #[test]
-fn each_refusal_of_a_path_none_is_counted_through_answers_no_root_and_no_other_failure_does() {
+fn what_refuses_a_path_as_none_to_count_through_answers_no_root_and_another_failure_doesnt() {
     use disk_guard::counting::said::{Answer, answer, apart, linked, neither, unfound};
     use std::io::{Error, ErrorKind};
     let path = Path::new("/data/root");
