@@ -61,16 +61,20 @@ function listable(places) {
 
 // What the agents daemon's `answer` to the places ask changes, why the
 // last went unlisted being `unlisted` (Agents.qml's askPlaces, which has
-// one ask out at a time): `{ places, unlisted, journal }`, `places` the
-// new list or null to keep the last, and `journal` why to journal, said
-// once as each new why comes, or null.
+// one ask out at a time): `{ places, cut, unlisted, journal }`, `places`
+// the new list or null to keep the last, `cut` whether the node's own list
+// was as long as any is read (MOST_PLACES) and so may be short of a place,
+// counted before the unlistable are left out, since a list cut there with
+// one row dropped read as whole by its length (a council, 2026-12-10), and
+// `journal` why to journal, said once as each new why comes, or null.
 function heard(unlisted, answer) {
     if (Array.isArray(answer?.places)) {
-        return { places: listable(answer.places), unlisted: "", journal: null };
+        return { places: listable(answer.places), cut: answer.places.length >= MOST_PLACES,
+            unlisted: "", journal: null };
     }
     const why = answer === null || answer === undefined ? NO_ANSWER
         : String(answer?.error?.message ?? "").trim() || NO_WHY;
-    return { places: null, unlisted: why, journal: why === unlisted ? null : why };
+    return { places: null, cut: false, unlisted: why, journal: why === unlisted ? null : why };
 }
 
 // What of a place its rows are made of (wheres).

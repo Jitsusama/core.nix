@@ -169,16 +169,15 @@ const ROUND_PLACE = /^[("'`[<]+|[)\]>"'`.,;:!?]+$/gu;
 // names by a //path, which another machine finds by that name alone. In the
 // Cloud's rows leave out a zone two checkouts here share, which its folder
 // names there (Wheres.js's wheres), so his words are held to these as well.
+// Only a name of plain characters is one (TalkPuts.js's plain): the foot and
+// the void are told the zone near his, and a name with a space in it read
+// there as more words than it is.
 function zonesNamed(places) {
     return (Array.isArray(places) ? places : [])
-        .filter(one => one?.kind === "zone" && Puts.zoneIn(one.name) === one.name)
+        .filter(one => one?.kind === "zone" && Puts.zoneIn(one.name) === one.name
+            && Puts.plain(one.name))
         .map(one => one.name);
 }
-
-// The most places the shell lists (launcher/Wheres.js's MOST_PLACES): a list
-// that long may be cut short of the zone he names, so the node is left to
-// say whether it's one.
-const MOST_LISTED = 2000;
 
 // What his words name as the place a start begins at, `{ place, named, near
 // }`: `named` what they said, "" for nothing; `place` the one of `wheres`
@@ -197,23 +196,32 @@ const MOST_LISTED = 2000;
 // only at a place it lists (KP0L6A [9aba57d9]), a zone never checked out
 // here among them, so a //path that is none of `wheres` nor of `zones`, the
 // node's own names for them (zonesNamed), is no place, unless it's the
-// shape of one and they are as many as are ever `listed` and may be cut
-// short of it. Said over Slack, a start whose words named its zone's //path
-// outright was told to say which repository (Joel's, 2026-12-09 22:58Z).
-function placeSaid(text, wheres, listed, zones) {
+// shape of one and the node's list was `cut` short (launcher/Wheres.js's
+// heard) and may want it, which the node is then left to say. A zone two
+// checkouts hold is passed by its name alone, and the node begins it in the
+// checkout whose folder sorts first (KP0L6A [de459e3c]). A line that starts
+// nothing names no place, and a task set off by a colon after the thing is
+// all task: "start a cell: //areas/reef/main.rs won't build" put none.
+// What's named and isn't a place is kept as it's said (TalkPuts.js's told).
+// Said over Slack, a start whose words named its zone's //path outright was
+// told to say which repository (Joel's, 2026-12-09 22:58Z).
+function placeSaid(text, wheres, cut, zones) {
     const typed = String(text ?? "").trim().split(BETWEEN);
     const words = typed.map(word => word.replace(ROUND_PLACE, ""));
+    const thing = thingIn(typed.map(word => word.toLowerCase()));
+    if (thing < 0) {
+        return { place: "", named: "", near: "" };
+    }
     const starts = (Array.isArray(wheres) ? wheres : []).map(row => String(row.start));
     const known = starts.filter(one => one.startsWith("//"))
         .concat(Array.isArray(zones) ? zones : []);
-    const thing = thingIn(typed.map(word => word.toLowerCase()));
-    const put = thing < 0 ? { word: "", by: "" } : Puts.putAfter(words, thing);
+    const put = endsBy(typed[thing], ":") ? { word: "", by: "" } : Puts.putAfter(words, thing);
     const zone = Puts.zoneIn(put.word);
     if (zone !== "") {
-        if (known.includes(zone) || (listed >= MOST_LISTED && Puts.shaped(zone))) {
+        if (known.includes(zone) || (cut === true && Puts.shaped(zone))) {
             return { place: zone, named: zone, near: "" };
         }
-        return { place: "", named: zone, near: Puts.nearOf(zone, known) };
+        return { place: "", named: Puts.told(zone), near: Puts.nearOf(zone, known) };
     }
     const said = put.by === "in" ? put.word.toLowerCase() : "";
     const repo = starts.find(one => said !== "" && !one.startsWith("//")
@@ -227,8 +235,8 @@ function placeSaid(text, wheres, listed, zones) {
 // works out from the `session` it's said over and the starts he `made`; and
 // where they name one that's no place listed, none, never somewhere else he
 // didn't say.
-function placeBy({ text, session, made }, wheres, listed, zones) {
-    const said = placeSaid(text, wheres, listed, zones);
+function placeBy({ text, session, made }, wheres, cut, zones) {
+    const said = placeSaid(text, wheres, cut, zones);
     return said.named !== "" ? said
         : { place: placeOf(session, made, wheres), named: "", near: "" };
 }

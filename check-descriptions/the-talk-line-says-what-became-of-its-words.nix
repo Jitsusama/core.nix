@@ -11,9 +11,11 @@
   the thread's foot by its why alone; the foot's hints give way whole; a line that begins
   by starting a cell or a session, with only how many and what kind between, is his own
   start, begun at the place his words put right after the thing they start, a zone's path
-  or after in a listed repository, or further on a listed zone after in, never one that
-  only stands in the task, and nowhere where they put one that isn't listed, by In the
-  Cloud's rows or the node's own names for its zones, whatever its shape, the foot then
+  or after in a listed repository, past whose it is, what he calls it or the repository
+  that leads to its zone, or further on a listed zone after in, never one that only
+  stands in the task or follows a colon that sets the task off, and nowhere where they
+  put one that isn't listed, by In the Cloud's rows or the node's own plain names for its
+  zones, unless the node's list was cut short, whatever its shape, the foot then
   saying so with the one listed zone that ends as his does first, else begun where the
   session it's said over works or where he last started work, asked
   for at the place named as he pressed where one was, waiting on the cloud's offers alone,
