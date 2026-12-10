@@ -4361,7 +4361,12 @@ Three seams shape a link:
   they came. A line kept by a build that did not yet escape
   them holds such characters as they came, as does any line
   such a build keeps after; no line once kept is written
-  again, so the file may hold them whichever build runs now. The
+  again, so the file may hold them whichever build runs now.
+  Whoever would be rid of such lines moves the file away or
+  removes it: mycelium reads it only to keep a refusal like one
+  of the hour before from being kept again, so the next refusal
+  kept makes the file anew, and one so paced may be kept once
+  more. The
   folder is made where it is not there yet, its account's
   alone to read.
   A node that such a machine dials may be told its name, alone, in
