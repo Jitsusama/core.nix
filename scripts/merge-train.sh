@@ -593,12 +593,28 @@ checks_laid="$(git rev-parse --path-format=absolute --git-common-dir)/merge-trai
 # or a thread of one, had since. A number alone, as a machine with
 # no /proc writes and as landings wrote before, is read as before,
 # but none that isn't above zero, which the shell would answer for
-# as its own group. A wait ends the landing once it has lasted as
-# long as a pass carries: the gate would refuse its tip by then,
-# and a holder that neither ends nor lets go would otherwise hold
-# every landing of the checkout with it. `MERGE_TRAIN_WAITS`, a
-# number of seconds below that, shortens the wait and never
-# lengthens it.
+# as its own group. A holder named with its beginning whose line in
+# /proc can't be read from here, as by a landing in a fence with no
+# /proc, or where /proc shows another user's process and not its
+# line, is asked after as a number alone is: until the change after
+# 10 December 2026's fifth such a landing took a living holder for
+# gone and checked beside it. Another user's holder that neither
+# the shell nor /proc answers for, as in a fence with no /proc or
+# under a /proc that hides it whole, is still read as gone. And a
+# number given again to a process of this user, where the holder's
+# beginning can't be read, is waited for as the holder would be.
+#
+# A wait ends the landing once it has lasted as long as a pass
+# carries, and so does a folder that can't be taken over from a
+# holder that is gone, which is tried again each second and said
+# once: until that change a landing went round such a folder with
+# no rest, no word and no end. A holder that neither ends nor lets
+# go would otherwise hold every landing of the checkout with it.
+# The gate is asked before the wait and not after it where main
+# stands unmoved, so a landing that waited can push on a pass
+# older than one carries, by as long as it waited and cargo then
+# took. `MERGE_TRAIN_WAITS`, a number of seconds below what a pass
+# carries, shortens the wait and never lengthens it.
 #
 # Whether a process lives is asked of the shell itself and of /proc,
 # never of `ps`: a room, or the sandbox these scripts' cases run in,
@@ -608,9 +624,11 @@ checks_laid="$(git rev-parse --path-format=absolute --git-common-dir)/merge-trai
 # `alive` holds the answer: 1, or nothing for one that is gone;
 # `began` when process `$1` began, the twenty-second word of its
 # line in /proc past the name's `)`, or nothing where it has none
-# or has ended and waits only to be counted.
+# or has ended and waits only to be counted; `unread` 1 where that
+# line couldn't be read, so that nothing is known of its beginning.
 alive=""
 began=""
+unread=""
 holds_as=""
 waited_turn=""
 waits_at_most=1800
@@ -620,8 +638,10 @@ fi
 begins() {
   local line="" words=()
   began=""
+  unread=1
   [[ -r /proc/$1/stat ]] || return 0
   { read -r line < "/proc/$1/stat"; } 2> /dev/null || return 0
+  unread=""
   line=${line##*) }
   read -r -a words <<< "${line}"
   [[ ${words[0]:-} == Z ]] || began=${words[19]:-}
@@ -633,13 +653,19 @@ lives() {
   [[ ${number} =~ ^[1-9][0-9]*$ ]] || return 0
   if [[ -n ${from} ]]; then
     begins "${number}"
-    [[ ${began} != "${from}" ]] || alive=1
-  elif kill -0 "${number}" 2> /dev/null || [[ -d /proc/${number} ]]; then
+    if [[ -z ${unread} ]]; then
+      [[ ${began} != "${from}" ]] || alive=1
+      return 0
+    fi
+  fi
+  if kill -0 "${number}" 2> /dev/null || [[ -d /proc/${number} ]]; then
     alive=1
   fi
 }
 holds_check() {
   local held="${checks_laid}/held" by="" tries=0 doing="" since=${SECONDS}
+  local told="" named="" last="" last_since=0 takes=0 rounds=0
+  local stuck_since=0 stuck_told=""
   waited_turn=""
   mkdir -p "${checks_laid}"
   begins "$$"
@@ -653,34 +679,65 @@ holds_check() {
       exit 1
     fi
     doing="type-checking its tip"
+    named=${held}
     lives "${by}"
     if [[ -z ${alive} ]]; then
       if ln -s "${holds_as}" "${held}.breaking" 2> /dev/null; then
         by=$(readlink "${held}" 2> /dev/null) || by=""
         lives "${by}"
-        [[ -z ${by} || -n ${alive} ]] || rm -f "${held}"
-        rm -f "${held}.breaking"
-        continue
+        [[ -z ${by} || -n ${alive} ]] || rm -f "${held}" 2> /dev/null || :
+        rm -f "${held}.breaking" 2> /dev/null || :
+        takes=$((takes + 1))
+        ((takes > 1)) || continue
+      elif by=$(readlink "${held}.breaking" 2> /dev/null); then
+        lives "${by}"
+        if [[ -z ${alive} ]]; then
+          echo "merge-train: a landing that ended as it took over ${held} left" \
+            "${held}.breaking, so nothing landed: remove it and land again." >&2
+          exit 1
+        fi
+        doing="taking the folder its tip is checked in"
+        named=${held}.breaking
       fi
-      by=$(readlink "${held}.breaking" 2> /dev/null) || continue
-      lives "${by}"
-      if [[ -z ${alive} ]]; then
-        echo "merge-train: a landing that ended as it took over ${held} left" \
-          "${held}.breaking, so nothing landed: remove it and land again." >&2
+    fi
+    waited_turn=1
+    if [[ -n ${alive} ]]; then
+      [[ -n ${told} ]] ||
+        echo "merge-train: another landing in this checkout, process ${by%%.*}," \
+          "is ${doing}: this one waits for it." >&2
+      told=1
+      rounds=0
+      if [[ ${by} != "${last}" ]]; then
+        last=${by}
+        last_since=${SECONDS}
+      fi
+      if ((SECONDS - since >= waits_at_most)); then
+        echo "merge-train: this landing waited $((SECONDS - since)) seconds for" \
+          "${held}, as long as a pass carries or as it was told to wait, the" \
+          "last $((SECONDS - last_since)) of them for process ${by%%.*}, which" \
+          "${named} names, so nothing landed. Where that process is no" \
+          "landing, end it or remove ${named}; then land again." >&2
         exit 1
       fi
-      doing="taking the folder its tip is checked in"
-    fi
-    [[ -n ${waited_turn} ]] ||
-      echo "merge-train: another landing in this checkout, process ${by%%.*}," \
-        "is ${doing}: this one waits for it." >&2
-    waited_turn=1
-    if ((SECONDS - since >= waits_at_most)); then
-      echo "merge-train: process ${by%%.*} has held ${held} for the" \
-        "$((SECONDS - since)) seconds this landing waited, as long as a pass" \
-        "carries or as it was told to wait, so nothing landed. Where that" \
-        "process is no landing, end it or remove ${held}; then land again." >&2
-      exit 1
+    else
+      rounds=$((rounds + 1))
+      ((rounds != 1)) || stuck_since=${SECONDS}
+      if ((rounds == 3)) && [[ -z ${stuck_told} ]]; then
+        echo "merge-train: ${held} names a landing that is gone, and this one" \
+          "can't take the folder over: ${held}.breaking can be neither made" \
+          "nor read as a link, or ${held} can't be removed. It tries again" \
+          "each second." >&2
+        stuck_told=1
+      fi
+      if ((SECONDS - since >= waits_at_most)); then
+        echo "merge-train: this landing waited $((SECONDS - since)) seconds for" \
+          "${held}, as long as a pass carries or as it was told to wait, the" \
+          "last $((SECONDS - stuck_since)) of them to take it over from a" \
+          "landing that is gone, so nothing landed. See that ${checks_laid}" \
+          "can be written, remove ${held}.breaking where it is no link, then" \
+          "land again." >&2
+        exit 1
+      fi
     fi
     sleep 1
   done
@@ -716,6 +773,10 @@ lets_go() {
 # waited for has likely moved main, and until the change after 10
 # December 2026's fourth cargo was asked of a tip that could no
 # longer land. `main_moved` then says so, and nothing was asked.
+# The one waited for lets go before it pushes, so this read often
+# finds main unmoved yet: cargo is then asked of a tip the push
+# refuses, as before that change, and the read saves the asking
+# only where the other's push is in first.
 main_moved=""
 type_checks() {
   local passed_at=$1 tip=$2 tree="${checks_laid}/tree" said="" ended=0 first place

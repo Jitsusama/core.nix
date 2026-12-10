@@ -2332,7 +2332,8 @@ MERGE_TRAIN_WAITS=5 PATH="${work}/no-tar:${PATH}" rode refuses \
 unheld "a landing that ended before cargo was asked"
 ln -s "${mine}" "${laid}/held"
 before=$(checked)
-MERGE_TRAIN_WAITS=2 rode refuses "seconds this landing waited" \
+MERGE_TRAIN_WAITS=2 rode refuses \
+  "of them for process $$, which ${laid}/held names, so nothing landed" \
   "a landing that waited as long as it was told lands nothing" land "${under}"
 holder=$(readlink "${laid}/held" 2> /dev/null) || holder=""
 asked=$(checked)
@@ -2348,7 +2349,8 @@ rm -f "${laid}/held"
 # there is no /proc: a living number that says no beginning is
 # waited for as well.
 ln -s "$$" "${laid}/held"
-MERGE_TRAIN_WAITS=2 rode refuses "seconds this landing waited" \
+MERGE_TRAIN_WAITS=2 rode refuses \
+  "of them for process $$, which ${laid}/held names, so nothing landed" \
   "a landing waits for a living holder named by its number alone" land "${under}"
 holder=$(readlink "${laid}/held" 2> /dev/null) || holder=""
 if [[ ${holder} != "$$" ]]; then
@@ -2370,15 +2372,17 @@ unheld "a landing that took over from a number no process has"
 # folder is taken over. Until that change the number alone was asked,
 # and a landing waited for whichever process had it by then.
 moved_under renumbered "finds its folder held under a number given again"
-ln -s "$$.1" "${laid}/held"
-MERGE_TRAIN_WAITS=5 rode goes "which type-checked its every target" \
-  "a landing takes over from a holder gone whose number a living process has" land "${under}"
-holder=$(< "${work}/held-by")
-if [[ -z ${holder} || ${holder} == "$$.1" ]]; then
-  echo "FAIL and holds the folder itself as cargo is asked: held by ${holder:-none}" >&2
-  failed=1
+if [[ -r /proc/$$/stat ]]; then
+  ln -s "$$.1" "${laid}/held"
+  MERGE_TRAIN_WAITS=5 rode goes "which type-checked its every target" \
+    "a landing takes over from a holder gone whose number a living process has" land "${under}"
+  holder=$(< "${work}/held-by")
+  if [[ -z ${holder} || ${holder} == "$$.1" ]]; then
+    echo "FAIL and holds the folder itself as cargo is asked: held by ${holder:-none}" >&2
+    failed=1
+  fi
+  unheld "a landing that took over from a number given again"
 fi
-unheld "a landing that took over from a number given again"
 
 # A process that has ended, and that the one which began it hasn't
 # yet asked after, keeps its number and its beginning in /proc and
@@ -2457,6 +2461,213 @@ if [[ ${holder} != "${mine}" ]]; then
   failed=1
 fi
 rm -f "${laid}/held"
+
+# A landing that can't read a holder's line in /proc knows nothing
+# of when that holder began, and asks after it as after a number
+# alone: until the change after 10 December 2026's fifth it took a
+# living holder named with its beginning for gone, and checked in
+# the folder beside it. Here the landing is this script reading a
+# /proc with no process in it, as one in a fence with none does,
+# and the holder this living shell; one that is gone is taken over
+# from all the same.
+moved_under unread "finds its folder held by one whose beginning it can't read"
+mkdir "${work}/no-proc"
+sed "s|/proc/|${work}/no-proc/|g" "${train}" > "${work}/train-reads-no-proc"
+reads_proc=${train}
+train=${work}/train-reads-no-proc
+ln -s "$$.1" "${laid}/held"
+before=$(checked)
+MERGE_TRAIN_WAITS=2 rode refuses \
+  "of them for process $$, which ${laid}/held names, so nothing landed" \
+  "a landing waits for a living holder whose beginning it can't read" land "${under}"
+holder=$(readlink "${laid}/held" 2> /dev/null) || holder=""
+asked=$(checked)
+if [[ ${holder} != "$$.1" || ${asked} != "${before}" ]]; then
+  echo "FAIL and it leaves the folder to that holder, $$.1, with cargo" \
+    "unasked: held by ${holder:-none}, asked $((asked - before)) times" >&2
+  failed=1
+fi
+rm -f "${laid}/held"
+sleep 0 &
+gone=$!
+wait "${gone}"
+ln -s "${gone}.1" "${laid}/held"
+MERGE_TRAIN_WAITS=5 rode goes "which type-checked its every target" \
+  "a landing takes over from a holder gone whose beginning it can't read" land "${under}"
+train=${reads_proc}
+unheld "a landing that took over from a holder gone it couldn't read of"
+rm -f "${laid}/held"
+
+# Where holders took turns, the bound's words count for the last of
+# them only what was waited for it: until that change they said the
+# last had held the folder for the whole wait. Here this shell holds
+# the folder as a landing does and then, in one step, under its
+# number alone, as another holder would; where there is no /proc the
+# two are one name and nothing took a turn.
+if [[ ${mine} != "$$" ]]; then
+  moved_under turns "waits for holders that take turns"
+  ln -s "${mine}" "${laid}/held"
+  heard_anew
+  (
+    hears 'this one waits for it'
+    sleep 2
+    ln -s "$$" "${laid}/held.next"
+    mv -f "${laid}/held.next" "${laid}/held"
+  ) &
+  landing=0
+  MERGE_TRAIN_WAITS=8 bash "${train}" land "${under}" > "${work}/heard" 2>&1 || landing=$?
+  : > "${work}/landed"
+  wait
+  said=$(< "${work}/heard")
+  counted="waited ([0-9]+) seconds for .* last ([0-9]+) of them for process $$,"
+  whole=0
+  for_last=0
+  if [[ ${said} =~ ${counted} ]]; then
+    whole=${BASH_REMATCH[1]}
+    for_last=${BASH_REMATCH[2]}
+  fi
+  holder=$(readlink "${laid}/held" 2> /dev/null) || holder=""
+  if ((landing == 0 || whole < 8 || for_last < 1 || for_last >= whole)) ||
+    [[ ${holder} != "$$" ]]; then
+    echo "FAIL a landing that waited for holders in turn says how long it" \
+      "waited for the last, some and less than the whole: it ended ${landing}, held" \
+      "by ${holder:-none}, counted ${for_last} of ${whole}, and said: ${said}" >&2
+    failed=1
+  fi
+  rm -f "${laid}/held"
+fi
+
+# A folder that can't be taken over from a holder that is gone, as
+# one whose `held.breaking` is a file and no link, is tried again
+# each second, said once, and ends the landing once that has lasted
+# as long as it was told, the folder as it was and cargo unasked:
+# until that change a landing went round it with no rest, no word
+# and no end, which a minute's bound here turns into a failure. Its
+# rests are counted by a `sleep` that says it was asked. And a wait
+# that ends on a living one taking the folder over names that one's
+# link, `held.breaking`, as the one to remove, where until that
+# change it named `held`.
+moved_under untaken "finds a folder it can't take over"
+sleep 0 &
+gone=$!
+wait "${gone}"
+ln -s "${gone}" "${laid}/held"
+ln -s "${mine}" "${laid}/held.breaking"
+names_taker="for process $$, which ${laid}/held.breaking names, so nothing landed. Where that"
+names_taker+=" process is no landing, end it or remove ${laid}/held.breaking; then land again"
+MERGE_TRAIN_WAITS=2 rode refuses "${names_taker}" \
+  "a landing that waited as long as it was told for one taking the folder over lands nothing" \
+  land "${under}"
+holder=$(readlink "${laid}/held" 2> /dev/null) || holder=""
+taker=$(readlink "${laid}/held.breaking" 2> /dev/null) || taker=""
+if [[ ${holder} != "${gone}" || ${taker} != "${mine}" ]]; then
+  echo "FAIL and it leaves the folder as it was, held under ${gone} and" \
+    "being taken by ${mine}: held under ${holder:-none}, taken by ${taker:-none}" >&2
+  failed=1
+fi
+rm -f "${laid}/held.breaking"
+: > "${laid}/held.breaking"
+mkdir "${work}/rests"
+rests_by=$(command -v sleep)
+printf '#!%s\necho "$*" >> "%s"\nexec "%s" "$@"\n' "${BASH}" "${work}/rests/taken" \
+  "${rests_by}" > "${work}/rests/sleep"
+chmod +x "${work}/rests/sleep"
+before=$(checked)
+landing=0
+said=$(MERGE_TRAIN_WAITS=4 PATH="${work}/rests:${PATH}" timeout 60 bash "${train}" \
+  land "${under}" 2>&1) || landing=$?
+times=$(grep -c "can't take the folder over" <<< "${said}" || true)
+rests=0
+[[ ! -e ${work}/rests/taken ]] || rests=$(grep -cx 1 "${work}/rests/taken" || true)
+holder=$(readlink "${laid}/held" 2> /dev/null) || holder=""
+asked=$(checked)
+if ((rests < 2)); then
+  echo "FAIL a landing that can't take a folder over rests a second" \
+    "between its tries: it rested a second ${rests} times in four" >&2
+  failed=1
+fi
+if ((landing != 1)) || [[ ${times} != 1 || ${holder} != "${gone}" ||
+  ! -f ${laid}/held.breaking || ${asked} != "${before}" ||
+  ${said} != *"of them to take it over from a landing that is gone, so nothing landed"* ]]; then
+  echo "FAIL a landing that can't take a folder over from a holder that" \
+    "is gone says so once and ends as long after as it was told, the" \
+    "folder as it was: it ended ${landing}, said so ${times} times, held by" \
+    "${holder:-none}, cargo asked $((asked - before)) times, and said: ${said}" >&2
+  failed=1
+fi
+
+# So does one whose taking over is made and yet leaves the folder
+# held, as where the folder lets a link be made and none removed:
+# the first such taking is free, as a taking over is, and each
+# after it rests. An `rm` that leaves `held` and ends 1, as `rm`
+# does of what it can't remove, stands in for such a folder.
+rm -f "${laid}/held.breaking" "${work}/rests/taken"
+mkdir "${work}/keeps"
+keeps_by=$(command -v rm)
+printf '#!%s\ncase " $* " in *" %s "*) exit 1 ;; esac\nexec "%s" "$@"\n' \
+  "${BASH}" "${laid}/held" "${keeps_by}" > "${work}/keeps/rm"
+chmod +x "${work}/keeps/rm"
+before=$(checked)
+landing=0
+said=$(MERGE_TRAIN_WAITS=4 PATH="${work}/keeps:${work}/rests:${PATH}" timeout 60 \
+  bash "${train}" land "${under}" 2>&1) || landing=$?
+times=$(grep -c "can't take the folder over" <<< "${said}" || true)
+rests=0
+[[ ! -e ${work}/rests/taken ]] || rests=$(grep -cx 1 "${work}/rests/taken" || true)
+holder=$(readlink "${laid}/held" 2> /dev/null) || holder=""
+asked=$(checked)
+if ((landing != 1 || rests < 2)) || [[ ${times} != 1 || ${holder} != "${gone}" ||
+  -e ${laid}/held.breaking || ${asked} != "${before}" ||
+  ${said} != *"of them to take it over from a landing that is gone, so nothing landed"* ]]; then
+  echo "FAIL a landing whose taking over leaves the folder held rests" \
+    "between its tries, says so once and ends as long after as it was" \
+    "told: it ended ${landing}, rested ${rests} times, said so ${times}" \
+    "times, held by ${holder:-none}, cargo asked $((asked - before)) times," \
+    "and said: ${said}" >&2
+  failed=1
+fi
+rm -f "${laid}/held" "${laid}/held.breaking"
+
+# Where it waited for a living holder first, the bound's words count
+# for the taking over only what was tried of it, less than the
+# whole. Here this shell holds the folder and then, in one step, a
+# holder that is gone does, beside a `held.breaking` that is a file.
+ln -s "${mine}" "${laid}/held"
+heard_anew
+(
+  hears 'this one waits for it'
+  sleep 2
+  : > "${laid}/held.breaking"
+  ln -s "${gone}" "${laid}/held.next"
+  mv -f "${laid}/held.next" "${laid}/held"
+) &
+landing=0
+MERGE_TRAIN_WAITS=8 timeout 60 bash "${train}" land "${under}" > "${work}/heard" 2>&1 || landing=$?
+: > "${work}/landed"
+wait
+said=$(< "${work}/heard")
+counted="waited ([0-9]+) seconds for .* last ([0-9]+) of them to take it over"
+whole=0
+for_last=0
+if [[ ${said} =~ ${counted} ]]; then
+  whole=${BASH_REMATCH[1]}
+  for_last=${BASH_REMATCH[2]}
+fi
+if ((landing != 1 || whole < 8 || for_last < 1 || for_last >= whole)); then
+  echo "FAIL a landing that waited for a living holder and then couldn't" \
+    "take the folder over says how long it tried that, less than the" \
+    "whole: it ended ${landing}, counted ${for_last} of ${whole}, and said:" \
+    "${said}" >&2
+  failed=1
+fi
+rm -f "${laid}/held" "${laid}/held.breaking"
+# None of the landings since the first that waited asked a `ps`
+# either: the ways a holder is asked after since then are the
+# shell's and /proc's alone.
+if [[ -e ${work}/ps-asked ]]; then
+  echo "FAIL no landing that waits, takes over or can't asks a ps: ps was asked" >&2
+  failed=1
+fi
 
 # Last, since every train after it would be dated ahead too: a main
 # whose clock is ahead dates the merge made onto it as itself,

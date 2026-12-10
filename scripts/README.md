@@ -142,8 +142,15 @@ Programs run beside the repository rather than built into the command:
   reads main again before it asks cargo, and lays its heads once
   more where main moved meanwhile. A wait of thirty minutes, as long
   as a pass carries, ends the landing with nothing landed, naming
-  the process that holds the folder; `MERGE_TRAIN_WAITS`, a number
-  of seconds below that, shortens the wait and never lengthens it.
+  the process that holds the folder, and so do thirty minutes of a
+  folder that can't be taken over from a holder that is gone;
+  `MERGE_TRAIN_WAITS`, a number of seconds below that, shortens
+  both and never lengthens them. The gate is asked before the wait,
+  so a landing that waited can push on a pass older than one
+  carries, by as long as it waited and cargo then took.
+  A holder whose beginning can't be read from here, as from a fence
+  with no `/proc`, is asked after by its number alone, so a number
+  given again to a process of this user is waited for there.
   A landing lets go of its own hold alone.
   A checkout's first landing is spared the longest of that by a
   build kept there beforehand, as its gate runs: by hand, landing
