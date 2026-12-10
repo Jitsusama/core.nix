@@ -73,6 +73,7 @@ mod begins_again;
 mod cell;
 mod comes_back;
 mod kept_told;
+mod made_again;
 #[cfg(target_os = "linux")]
 mod viewed;
 pub use cell::{KIND as CELL_KIND, records as cell_records};
