@@ -288,17 +288,46 @@ pub(super) struct Ask {
     /// whatever takes the ask and frames nothing, or can't say when
     /// it does.
     pub(super) written: Option<oneshot::Sender<()>>,
+    /// When its asker stops waiting for the answer, where it waits
+    /// only so long: a start's frame says what is left of it as it
+    /// is written ([`Self::left`]), so the far end holds the start
+    /// no longer than its asker waits.
+    pub(super) until: Option<tokio::time::Instant>,
 }
 
 impl Ask {
     /// What is `asked`, answered at `answer`, whose asker isn't told
-    /// when its frame is written.
+    /// when its frame is written and says no wait.
     pub(super) const fn of(asked: Asked, answer: oneshot::Sender<Reply>) -> Self {
         Self {
             asked,
             answer,
             written: None,
+            until: None,
         }
+    }
+
+    /// What is `asked`, answered at `answer`, whose asker waits
+    /// `within` milliseconds more for it from now, where a node's
+    /// line to its link said so. A wait too long to count is none
+    /// said.
+    pub(super) fn waited_on(
+        asked: Asked,
+        answer: oneshot::Sender<Reply>,
+        within: Option<u64>,
+    ) -> Self {
+        let within = within.map(Duration::from_millis);
+        Self {
+            until: within.and_then(|within| tokio::time::Instant::now().checked_add(within)),
+            ..Self::of(asked, answer)
+        }
+    }
+
+    /// How many milliseconds more an asker that stops waiting at
+    /// `until` waits, as a start's frame says it.
+    pub(super) fn left(until: tokio::time::Instant) -> u64 {
+        let left = until.saturating_duration_since(tokio::time::Instant::now());
+        u64::try_from(left.as_millis()).unwrap_or(u64::MAX)
     }
 }
 
@@ -693,7 +722,7 @@ impl Asks {
     /// Where no link reaches `machine` now.
     pub(super) fn word(&self, machine: &str) -> Result<Word, Unsent> {
         let (written, told) = oneshot::channel();
-        let (_, answered) = self.put_told(machine, Asked::Stood, Some(written))?;
+        let (_, answered) = self.put_told(machine, Asked::Stood, (Some(written), None))?;
         Ok((told, answered))
     }
 
@@ -1137,7 +1166,7 @@ impl Asks {
         // Kept apart, as its wait is below, so an ask made once holds
         // no more for the one made again.
         let again = asked.again().map(Box::new);
-        let (link, answered) = self.put(machine, asked)?;
+        let (link, answered) = self.put(machine, asked, within)?;
         if let Some(reply) = waited(machine, within, answered).await? {
             return Ok(reply);
         }
@@ -1152,7 +1181,7 @@ impl Asks {
         );
         // What was asked went to a link, whatever becomes of this.
         let starts = matches!(*asked, Asked::Start(_));
-        let (_, answered) = self.put(machine, *asked).map_err(|_| dropped())?;
+        let (_, answered) = self.put(machine, *asked, within).map_err(|_| dropped())?;
         let answer = Box::pin(waited(machine, within, answered)).await?;
         match answer.ok_or_else(dropped)? {
             Err(why) if starts => Err(Unsent {
@@ -1169,19 +1198,27 @@ impl Asks {
 
     /// Puts `asked` to the link reaching `machine` now, answering which
     /// link that is and where its answer comes, or why it went to none.
-    fn put(&self, machine: &str, asked: Asked) -> Result<(u64, oneshot::Receiver<Reply>), Unsent> {
-        self.put_told(machine, asked, None)
+    /// Its asker waits for the answer no longer than `within`, where
+    /// that says how long, counted from here.
+    fn put(
+        &self,
+        machine: &str,
+        asked: Asked,
+        within: Option<Duration>,
+    ) -> Result<(u64, oneshot::Receiver<Reply>), Unsent> {
+        self.put_told(machine, asked, (None, within))
     }
 
     /// Puts `asked` to a link as [`Self::put`] does, `written` told
     /// once that link has written its frame: the link the node keeps
     /// to `machine` itself, where it keeps one and `written` is to
-    /// be told ([`Self::word`]).
+    /// be told ([`Self::word`]). Its asker waits no longer than
+    /// `within`, as [`Self::put`] says.
     fn put_told(
         &self,
         machine: &str,
         asked: Asked,
-        written: Option<oneshot::Sender<()>>,
+        (written, within): (Option<oneshot::Sender<()>>, Option<Duration>),
     ) -> Result<(u64, oneshot::Receiver<Reply>), Unsent> {
         let unsent = |why: String| Unsent { why, sent: false };
         let (link, asks) = self
@@ -1190,6 +1227,8 @@ impl Asks {
         let (answer, answered) = oneshot::channel();
         let ask = Ask {
             written,
+            // A wait too long to count is none said.
+            until: within.and_then(|within| tokio::time::Instant::now().checked_add(within)),
             ..Ask::of(asked, answer)
         };
         asks.send(ask)

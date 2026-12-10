@@ -137,6 +137,7 @@ async fn asks_starts(far: &mut WriteHalf<DuplexStream>, asks: &[u64], named: boo
         let asked = Frame::Start {
             ask,
             start: Box::new(start),
+            within: None,
         };
         says(far, &[asked]).await;
     }
@@ -564,4 +565,200 @@ async fn the_places_of_starts_refused_at_their_bound_hold_the_next_eight() {
         heard += 1;
     }
     assert_eq!(heard, 8, "the node was handed those eight and no other");
+}
+
+// The owner's seat, 10 December 2026 (bfa76e77, on council 000007):
+// the far end held a start twenty-five seconds whatever its asker
+// waited, so an asker with less to wait was told it failed and the
+// start began after. The asking end knows its asker's wait, so it
+// says what is left of it on the start's frame, and the far end
+// holds no start past that less ten seconds, which is what a node
+// may take to begin one. The word is spelt here as it is ruled.
+
+/// Skiff asks kestrel `ask` as a start, one that names itself where
+/// `named`, whose asker waits `within` milliseconds more for its
+/// answer, said on the frame as an end that knows the word says it.
+async fn asks_a_start_waited_on(
+    far: &mut WriteHalf<DuplexStream>,
+    ask: u64,
+    named: bool,
+    within: u64,
+) {
+    let mut start: Start =
+        serde_json::from_value(json!({"work": {}, "command": ["pi"]})).expect("a start");
+    start.once = named.then(|| format!("skiff-{ask}"));
+    let asked: Frame =
+        serde_json::from_value(json!({"Start": {"ask": ask, "start": start, "within": within}}))
+            .expect("a start's frame");
+    says(far, &[asked]).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_start_is_held_no_longer_than_its_asker_says_it_waits_less_ten_seconds() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut lines, mut far) = linked_with_its_node_away(dir.path()).await;
+    let asked = tokio::time::Instant::now();
+    asks_a_start_waited_on(&mut far, 2, true, 15_000).await;
+    let answers = answered(&mut lines, asked, 1).await;
+    let [(2, Err(why), after)] = answers.as_slice() else {
+        panic!("it is refused: {answers:?}");
+    };
+    assert_eq!(
+        why,
+        &no_node_at(&dir.path().join("node.sock")),
+        "in the words a start with no node was always refused in"
+    );
+    assert!(
+        (Duration::from_secs(5)..Duration::from_secs(6)).contains(after),
+        "an asker that waits fifteen seconds has its start held five, so its refusal \
+         reaches it ten seconds before it gives up: {after:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_start_whose_asker_waits_ten_seconds_or_less_is_not_held() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut lines, mut far) = linked_with_its_node_away(dir.path()).await;
+    let asked = tokio::time::Instant::now();
+    asks_a_start_waited_on(&mut far, 2, true, 10_000).await;
+    asks_a_start_waited_on(&mut far, 3, true, 1).await;
+    let answers = answered(&mut lines, asked, 2).await;
+    for (ask, reply, after) in &answers {
+        assert_eq!(
+            reply.as_ref().err(),
+            Some(&no_node_at(&dir.path().join("node.sock"))),
+            "start {ask} is refused in the words it always was"
+        );
+        assert!(
+            *after < Duration::from_secs(1),
+            "and at once, its asker having no time for a hold: {after:?}"
+        );
+    }
+    // The node back three seconds on is handed neither, though each
+    // names itself.
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let (_node, mut relayed) = node_at(&dir.path().join("node.sock"));
+    tokio::time::sleep(Duration::from_secs(30)).await;
+    assert!(relayed.try_recv().is_err(), "its node never hears of them");
+}
+
+// A start that names nothing was held by no end from 10 December,
+// since one handed on after its asker gave up was a session nobody
+// knew of. Where its asker says how long it waits, that can't be:
+// the hold ends ten seconds before the asker does.
+#[tokio::test(start_paused = true)]
+async fn a_start_that_names_nothing_is_held_where_its_asker_says_how_long_it_waits() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut lines, mut far) = linked_with_its_node_away(dir.path()).await;
+    let asked = tokio::time::Instant::now();
+    asks_a_start_waited_on(&mut far, 2, false, 30_000).await;
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let (_node, mut relayed) = node_at(&dir.path().join("node.sock"));
+    let answers = answered(&mut lines, asked, 1).await;
+    let [(2, Ok(Response::Started(started)), after)] = answers.as_slice() else {
+        panic!("the start is started once the node is back, not refused: {answers:?}");
+    };
+    assert_eq!(started.machine, "kestrel", "by the node that came back");
+    assert!(
+        *after >= Duration::from_secs(3),
+        "and answered only then: {after:?}"
+    );
+    assert!(relayed.recv().await.is_some(), "the node was handed it");
+    assert!(relayed.try_recv().is_err(), "once, and no more");
+}
+
+// The asking end's half: the wait an asker gives a start is known
+// only where it is asked, so the end that writes the start's frame
+// says what is left of it there.
+#[tokio::test]
+async fn the_end_that_asks_a_start_says_how_long_its_asker_still_waits() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut lines, _far, asks) = skiff_asking_tern(dir.path(), realm("tern").hello()).await;
+    let Frame::Start { start, .. } = start_of(0) else {
+        panic!("a start");
+    };
+    let mut asking = std::pin::pin!(asks.ask_within("tern", *start, Duration::from_secs(40)));
+    let asked = tokio::select! {
+        biased;
+        asked = heard_until(&mut lines, |frame| matches!(frame, Frame::Start { .. })) => asked,
+        reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+    };
+    let said = serde_json::to_value(asked.last()).expect("a frame is said");
+    let within = said["Start"]["within"].as_u64();
+    assert!(
+        within.is_some_and(|within| (20_000..=40_000).contains(&within)),
+        "the frame says what is left of its asker's forty seconds, in milliseconds: {said}"
+    );
+}
+
+// An end another machine dialled is asked by its own node over the
+// node's socket, so there the wait rides the node's line to the end,
+// and the end says what is left of it on the frame as any asking end
+// does.
+#[tokio::test(start_paused = true)]
+async fn a_dialled_end_says_on_a_starts_frame_the_wait_its_node_handed_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("node.sock");
+    let listener = tokio::net::UnixListener::bind(&socket).expect("the node listens");
+    let _node = tokio::spawn(async move {
+        // Kestrel's node takes the link's asks and hands it one start
+        // of its own, whose asker waits fifteen seconds more.
+        while let Ok((stream, _)) = listener.accept().await {
+            tokio::spawn(async move {
+                let (reading, mut writing) = stream.into_split();
+                let mut lines = BufReader::new(reading).lines();
+                let Ok(Some(line)) = lines.next_line().await else {
+                    return;
+                };
+                if !matches!(
+                    serde_json::from_str(&line),
+                    Ok(crate::wire::Request::Carry { .. })
+                ) {
+                    return;
+                }
+                let carrying = serde_json::to_string(&Reply::Ok(Response::Carrying));
+                let handed = json!({
+                    "ask": 1,
+                    "asked": {"Start": {"work": {}, "command": ["pi"]}},
+                    "within": 15_000,
+                });
+                let said = format!("{}\n{handed}\n", carrying.expect("a reply"));
+                let _ = writing.write_all(said.as_bytes()).await;
+                while matches!(lines.next_line().await, Ok(Some(_))) {}
+            });
+        }
+    });
+    let (mut lines, _far) = dialled_by_skiff(dir.path(), socket).await;
+    let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Start { .. })).await;
+    let said = serde_json::to_value(heard.last()).expect("a frame is said");
+    let within = said["Start"]["within"].as_u64();
+    assert!(
+        within.is_some_and(|within| (5_000..=15_000).contains(&within)),
+        "the frame says what is left of the fifteen seconds its node handed it: {said}"
+    );
+}
+
+// What was so before the asker's wait was said, and stays: the hold
+// is twenty-five seconds at the most, however long an asker waits.
+#[tokio::test(start_paused = true)]
+async fn a_start_whose_asker_waits_long_is_held_twenty_five_seconds_all_the_same() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut lines, mut far) = linked_with_its_node_away(dir.path()).await;
+    let asked = tokio::time::Instant::now();
+    asks_a_start_waited_on(&mut far, 2, true, 90_000).await;
+    // A wait too long to count is read as any long one, and ends no
+    // link.
+    asks_a_start_waited_on(&mut far, 3, true, u64::MAX).await;
+    let answers = answered(&mut lines, asked, 2).await;
+    for (ask, reply, after) in &answers {
+        assert_eq!(
+            reply.as_ref().err(),
+            Some(&no_node_at(&dir.path().join("node.sock"))),
+            "start {ask} is refused in the words it always was"
+        );
+        assert!(
+            (Duration::from_secs(25)..Duration::from_secs(26)).contains(after),
+            "held twenty-five seconds and no longer: {after:?}"
+        );
+    }
 }

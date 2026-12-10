@@ -466,6 +466,14 @@ pub enum Frame {
         /// thing a frame held whole, so a frame was as large as a start
         /// and grew with each field one gained.
         start: Box<Start>,
+        /// How many milliseconds more its asker waits for the answer,
+        /// as this frame was written: the other end, where its node
+        /// is away, holds the start no longer than that less what a
+        /// node may take to begin it ([`node_away`]). Left out where
+        /// the asker says no wait, and by an end built before 10
+        /// December 2026; an end that old drops it unread.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        within: Option<u64>,
     },
     /// Put a steer into a session's inbox on the other end's machine.
     Steer {
@@ -2014,6 +2022,7 @@ async fn run_paced(
         marks: Arc::new(tokio::sync::Semaphore::new(MARKS_AT_ONCE)),
         marks_in_hand: Arc::new(tokio::sync::Semaphore::new(MARKS_IN_HAND)),
         away: node_away::Away::new(took),
+        start_until: None,
         stood: stood::Turns::default(),
         unread: beside::Unread::default(),
         asks: HashMap::new(),
@@ -5014,6 +5023,12 @@ struct End<S: Store> {
     /// What holds a start the other end asks while this machine's
     /// node is away, until it is back ([`node_away::Away`]).
     away: node_away::Away,
+    /// When the asker of the start this end is answering stops
+    /// waiting, as that start's frame said ([`Self::hear_start`]);
+    /// none where it said no wait. Read as the start's handing is
+    /// made ([`Self::handing`]), in the same turn of the link's
+    /// loop.
+    start_until: Option<tokio::time::Instant>,
     /// The asks of how this machine's take went it has with its node
     /// at once, and whether it said that it refused one.
     stood: stood::Turns,
@@ -6082,6 +6097,8 @@ struct Handing {
     answering: mpsc::UnboundedSender<(u64, Reply)>,
     /// What holds the start while this machine's node is away.
     away: node_away::Away,
+    /// When the start's asker stops waiting, where its frame said.
+    until: Option<tokio::time::Instant>,
 }
 
 impl Handing {
@@ -6108,7 +6125,8 @@ impl Handing {
             Ok(reply) => reply,
             Err(starts::NoNode(why)) => {
                 let began = tokio::time::Instant::now();
-                let fared = self.away.back(seen, named).await;
+                let most = node_away::held_most(named, self.until);
+                let fared = self.away.back(seen, most).await;
                 self.says_held(fared, began.elapsed(), &why);
                 if fared == node_away::Held::Back {
                     starts::answer(node, self.named, start, self.said)
@@ -6170,7 +6188,13 @@ impl Handing {
                 );
                 return;
             }
-            Held::Unnamed => "it names nothing, so nothing would find it again".to_owned(),
+            Held::Unnamed => "it names nothing and its asker said no wait, so nothing would \
+                              find it again"
+                .to_owned(),
+            Held::Brief(left) => format!(
+                "its asker waits only {} ms more, too little for a hold",
+                left.as_millis()
+            ),
             Held::Gone(away) => format!(
                 "its node has been away {} s, too long to be restarting",
                 away.as_secs()
@@ -7050,10 +7074,7 @@ impl<S: Store> End<S> {
             Frame::Machine(said) => self.hear_machine(*said, writing).await?,
             Frame::Ways { ways } => self.hear_ways(ways).await?,
             Frame::Carries { carries } => self.keep_carries(&carries),
-            Frame::Start { ask, start } if self.asks_an_arrival(&start) => {
-                self.answer_arrival(ask, *start);
-            }
-            Frame::Start { ask, start } => self.answer_start(ask, *start),
+            Frame::Start { ask, start, within } => self.hear_start(ask, *start, within),
             Frame::Steer {
                 ask,
                 address,
@@ -8428,6 +8449,18 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// The frame that asks the other machine, as ask `id`, to start
+    /// `start`, saying how long its asker still waits where it stops
+    /// waiting at `until` ([`Ask::left`]), so the other end holds the
+    /// start no longer than that while its node is away.
+    fn asks_start(id: u64, start: Start, until: Option<tokio::time::Instant>) -> Frame {
+        Frame::Start {
+            ask: id,
+            start: Box::new(start),
+            within: until.map(Ask::left),
+        }
+    }
+
     /// Asks the other machine to start what this machine's node placed
     /// there, or answers why it can't be asked ([`cannot_carry`]).
     async fn ask(
@@ -8492,10 +8525,7 @@ impl<S: Store> End<S> {
             .keep(id, &ask.asked, &self.here, tokio::time::Instant::now());
         self.asks.insert(id, ask.answer);
         let frame = match ask.asked {
-            Asked::Start(start) | Asked::Reopen(start) => Frame::Start {
-                ask: id,
-                start: Box::new(start),
-            },
+            Asked::Start(start) | Asked::Reopen(start) => Self::asks_start(id, start, ask.until),
             Asked::Steer(steer) => Frame::Steer {
                 ask: id,
                 address: steer.address,
@@ -11267,6 +11297,7 @@ impl<S: Store> End<S> {
             said: (self.proven || sibling, self.vouches_for_its_maker()),
             answering: self.answering.clone(),
             away: self.away.clone(),
+            until: self.start_until,
         }
     }
 
@@ -11336,6 +11367,23 @@ impl<S: Store> End<S> {
                 Err(error) => handing.refuse_unmarked(ask, opens, what, &error),
             }
         });
+    }
+
+    /// Answers a start the other end asks, the arrival of a carry
+    /// a sibling room asks ([`Self::answer_arrival`]) or any other
+    /// ([`Self::answer_start`]), keeping first how long its asker
+    /// still waits, where its frame said `within` in milliseconds,
+    /// for its handing to read ([`Self::handing`]). A wait too long
+    /// to count is kept as none said.
+    fn hear_start(&mut self, ask: u64, start: Start, within: Option<u64>) {
+        let within = within.map(Duration::from_millis);
+        self.start_until =
+            within.and_then(|within| tokio::time::Instant::now().checked_add(within));
+        if self.asks_an_arrival(&start) {
+            self.answer_arrival(ask, start);
+        } else {
+            self.answer_start(ask, start);
+        }
     }
 
     /// Answers a start the other end asks that is no arrival of a
@@ -17777,7 +17825,11 @@ mod tests {
             "command": ["pi-carry", "arrive", "QEST-20261126-SKIFF1"],
         }))
         .expect("a start");
-        Frame::Start { ask, start }
+        Frame::Start {
+            ask,
+            start,
+            within: None,
+        }
     }
 
     /// What the other end says that reads nothing a share brings and is
@@ -18426,7 +18478,11 @@ mod tests {
         }))
         .expect("a start");
         for waits in [
-            Frame::Start { ask: 1, start },
+            Frame::Start {
+                ask: 1,
+                start,
+                within: None,
+            },
             Frame::HandedOver,
             Frame::Carry {
                 ask: 2,
@@ -32052,7 +32108,11 @@ mod tests {
                              "text": "done"}),
                 path: Vec::new(),
             },
-            Frame::Start { ask: 1, start },
+            Frame::Start {
+                ask: 1,
+                start,
+                within: None,
+            },
             Frame::Steer {
                 ask: 2,
                 address: "wcjqsg".to_owned(),
@@ -40020,6 +40080,7 @@ mod tests {
         frames.extend((1..).zip(starts).map(|(ask, start)| Frame::Start {
             ask,
             start: Box::new(start),
+            within: None,
         }));
         says(&mut far_writing, &frames).await;
         let mut lines = BufReader::new(far_reading).lines();
@@ -49491,7 +49552,11 @@ mod tests {
             serde_json::from_value(json!({"work": {}, "command": ["pi"], "carries": true}))
                 .expect("a start");
         let start = Box::new(start);
-        frames.push(Frame::Start { ask: 1, start });
+        frames.push(Frame::Start {
+            ask: 1,
+            start,
+            within: None,
+        });
         let mut asked = 1 + also.len();
         frames.extend(also);
         says(&mut far_writing, &frames).await;
@@ -55693,6 +55758,7 @@ mod tests {
             let asked = Frame::Start {
                 ask,
                 start: Box::new(start),
+                within: None,
             };
             says(&mut link.far, &[asked]).await;
             let reply = started_for(&mut link.lines, &[ask]).await.remove(&ask);
@@ -56072,6 +56138,7 @@ mod tests {
         let asked = Frame::Start {
             ask: 9,
             start: Box::new(arrival("tern", "skiff", "01b2")),
+            within: None,
         };
         says(&mut link.far, &[asked]).await;
         let reply = started_for(&mut link.lines, &[9]).await.remove(&9);
@@ -56107,6 +56174,7 @@ mod tests {
         let asked = Frame::Start {
             ask: 9,
             start: Box::new(arrival("tern", "skiff", "01b2")),
+            within: None,
         };
         says(&mut link.far, &[asked]).await;
         let reply = started_for(&mut link.lines, &[9]).await.remove(&9);
@@ -56216,6 +56284,7 @@ mod tests {
         let asked = Frame::Start {
             ask: 9,
             start: Box::new(arrival("tern", "skiff", "01b2")),
+            within: None,
         };
         says(&mut link.far, &[asked]).await;
         let reply = started_for(&mut link.lines, &[9]).await.remove(&9);
@@ -56230,6 +56299,7 @@ mod tests {
         let asked = Frame::Start {
             ask: 10,
             start: Box::new(again),
+            within: None,
         };
         says(&mut link.far, &[asked]).await;
         let reply = started_for(&mut link.lines, &[10]).await.remove(&10);
@@ -57207,6 +57277,7 @@ mod tests {
             .map(|(ask, start)| Frame::Start {
                 ask,
                 start: Box::new(start),
+                within: None,
             })
             .collect();
         let mut gifts = seats

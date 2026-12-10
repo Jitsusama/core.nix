@@ -12,13 +12,18 @@
 //! handed on once: the hold asks nothing by itself and dials
 //! nothing.
 //!
-//! The asker isn't told how long it is held, and most wait thirty
-//! seconds at the least, so the hold ends inside that
-//! ([`NAMED_HELD`]). Only a start that names itself
-//! ([`crate::wire::Start::once`]) is held: one that lands after its
-//! asker gave up is joined by the same start asked again, where a
-//! start that names nothing would be a session nobody knows of, and
-//! an asker past every machine's room waits as little as a second.
+//! The asker isn't told how long it is held, so the hold ends
+//! before its asker stops waiting: the end that asks says on the
+//! start's frame how long its asker still waits, and the start is
+//! held no longer than that less what a node may take to begin it
+//! ([`BEFORE_ASKER`]), nor longer than [`NAMED_HELD`]. An end built
+//! before 10 December 2026 says no wait, and most askers wait thirty
+//! seconds at the least, so of its starts one that names itself
+//! ([`crate::wire::Start::once`]) is held [`NAMED_HELD`]: where it
+//! lands after its asker gave up it is joined by the same start
+//! asked again. One that names nothing and says no wait is not
+//! held: it would be a session nobody knows of, and an asker past
+//! every machine's room waits as little as a moment.
 //! A node away [`AWAY_MOST`] is not restarting, and nothing is held
 //! for it. Not held, or past its bound, or where [`HELD_MOST`] are
 //! held already, a start is refused in the words it always was.
@@ -30,10 +35,17 @@ use tokio::sync::{Semaphore, watch};
 
 use super::carried::Node;
 
-/// How long a start that names itself is held for its node to come
-/// back: five seconds short of the thirty most askers wait at the
-/// least.
+/// How long a start is held for its node to come back, at the
+/// most, and how long one that names itself is held whose asker
+/// said no wait: five seconds short of the thirty most askers wait
+/// at the least.
 pub(super) const NAMED_HELD: Duration = Duration::from_secs(25);
+
+/// How long before its asker stops waiting a held start is handed
+/// on or refused, at the latest: what a node may take to begin a
+/// start it is handed, so the answer reaches an asker that still
+/// waits.
+pub(super) const BEFORE_ASKER: Duration = Duration::from_secs(10);
 
 /// How long a node may have been away for a start to be held for it
 /// still. A node that restarts is back in seconds; one away a
@@ -62,8 +74,12 @@ pub(super) enum Held {
     /// This link holds nothing: its node keeps it in its own
     /// process, or its asking of the node has ended with the link.
     Never,
-    /// It names nothing, so nothing would find it again.
+    /// It names nothing and its asker said no wait, so nothing would
+    /// find it again.
     Unnamed,
+    /// Its asker waits only this much longer, too little for a hold
+    /// to end [`BEFORE_ASKER`] it.
+    Brief(Duration),
     /// The node has been away this long, past [`AWAY_MOST`].
     Gone(Duration),
     /// [`HELD_MOST`] are held already.
@@ -73,6 +89,33 @@ pub(super) enum Held {
         /// Whether a node had answered, so only its turn came late.
         back: bool,
     },
+}
+
+/// How long a start no node was there to take may be held, or why
+/// it is not: one whose asker stops waiting at `until`, as its
+/// frame said, until [`BEFORE_ASKER`] that and no longer than
+/// [`NAMED_HELD`], whether it names itself or not, and not at all
+/// where that leaves nothing; one whose asker said no wait,
+/// [`NAMED_HELD`] where it is `named` and not at all where it is
+/// not.
+pub(super) fn held_most(
+    named: bool,
+    until: Option<tokio::time::Instant>,
+) -> Result<Duration, Held> {
+    let Some(until) = until else {
+        return if named {
+            Ok(NAMED_HELD)
+        } else {
+            Err(Held::Unnamed)
+        };
+    };
+    let left = until.saturating_duration_since(tokio::time::Instant::now());
+    let most = left.saturating_sub(BEFORE_ASKER).min(NAMED_HELD);
+    if most.is_zero() {
+        Err(Held::Brief(left))
+    } else {
+        Ok(most)
+    }
 }
 
 /// What a link holds a start by while its node is away.
@@ -112,18 +155,19 @@ impl Away {
         self.node.as_ref().map(|node| node.borrow().answered)
     }
 
-    /// Holds a start no node was there to take, one that is `named`
-    /// or not, until a node answers this link's asking anew since
-    /// `seen`, and then until its turn among those held, and says
-    /// how it fared ([`Held`]): handed on only where both came
-    /// inside [`NAMED_HELD`].
-    pub(super) async fn back(&self, seen: Option<u64>, named: bool) -> Held {
+    /// Holds a start no node was there to take until a node answers
+    /// this link's asking anew since `seen`, and then until its turn
+    /// among those held, and says how it fared ([`Held`]): handed on
+    /// only where both came inside `most`, which is how long it may
+    /// be held or why it is not ([`held_most`]).
+    pub(super) async fn back(&self, seen: Option<u64>, most: Result<Duration, Held>) -> Held {
         let (Some(mut node), Some(seen)) = (self.node.clone(), seen) else {
             return Held::Never;
         };
-        if !named {
-            return Held::Unnamed;
-        }
+        let most = match most {
+            Ok(most) => most,
+            Err(unheld) => return unheld,
+        };
         let away = node.borrow().away.map(|since| since.elapsed());
         if let Some(away) = away.filter(|away| *away >= AWAY_MOST) {
             return Held::Gone(away);
@@ -141,7 +185,7 @@ impl Away {
             tokio::time::sleep(HANDED_APART).await;
             Held::Back
         };
-        let held = tokio::time::timeout(NAMED_HELD, turn).await;
+        let held = tokio::time::timeout(most, turn).await;
         held.unwrap_or(Held::Late { back })
     }
 
