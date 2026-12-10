@@ -20,6 +20,12 @@
 # and taken to have moved its most, so its fullness is gone over while
 # it gives more room, as each was before steps were counted.
 #
+# A metadata step's count is of the system chunks it balanced too,
+# which btrfs balances under the metadata's filter: where they are
+# emptier than the step's fullness one of the count is taken as theirs,
+# so a step that moved its most of metadata chunks and theirs is known
+# from one that ran out a chunk short.
+#
 # A metadata chunk emptied by deletes stays a metadata chunk too, and the
 # room it holds empty is counted as used, by df as by anything that asks
 # the disk how full it is: on 9 December a laptop that had held builds of
@@ -51,7 +57,12 @@
 # it was built to meet, which deleting files or the next night answers,
 # and failing for it marked the unit failed every such night for nothing
 # it could mend. Metadata chunks packed as far as their last step goes
-# end well the same way.
+# end well the same way. Not so a night that ends with under a fifth
+# of the room wanted in no chunk, as it last read it: that one ends
+# failed whichever of these it met, saying the room and the fifth,
+# since a disk that short fails writes as full while df shows room,
+# and the failed unit is the one place a machine says so unasked. A
+# night that began under the fifth and ended at or over it ends well.
 #
 # It balances only while nobody is at the machine: on 10 December a
 # night's packing, thirteen minutes of it, held a browser's drawing up
@@ -119,8 +130,10 @@ EXIT
       short only for full data chunks, or metadata
       packed as far as it goes
   1   no step finished, the last one was killed or
-      failed for anything but room before 06:00, or
-      an account's folder couldn't be looked in
+      failed for anything but room before 06:00, an
+      account's folder couldn't be looked in, or the
+      night ended with under a fifth of the room
+      wanted in no chunk
   65  btrfs's usage couldn't be read
   64  asked wrongly
 EOF
@@ -146,17 +159,39 @@ runtime=${CHUNKS_GIVEN_BACK_RUNTIME:-/run/user}
 # one with: left to run, it would yield to nobody. Only a step bash
 # still holds as running is signalled, never a number it has let go.
 # A night that met a folder it couldn't look in ends failed and says
-# so, however it ended otherwise. All in the trap's own words, since
-# a function a trap names is one shellcheck takes for never called.
+# so, however it ended otherwise. So does one that ends with under the
+# floor in no chunk, by its last reading, where it would have ended
+# well: a disk whose chunks are all taken fails writes as full with
+# room to spare by df, which nothing else on a machine says, and a
+# failed unit is seen where a line in a journal isn't. One that ends
+# failed by itself keeps its own exit and says the room too. All in
+# the trap's own words, since shellcheck takes a function a trap names
+# for one never called.
+gib=$((1024 * 1024 * 1024))
 heard=""
 unseen=0
 unseen_said="an account's folder couldn't be looked in for a mark, so the night"
 unseen_said+=" ends failed: its unit must see every account's folder"
-trap 'kill -TERM %% 2>/dev/null || true
+floor=""
+free=""
+ended=0
+short=0
+trap 'ended=$?
+  short=0
+  kill -TERM %% 2>/dev/null || true
   rm -f "$heard"
   say_under
+  if [ -n "$floor" ] && [ -n "$free" ] && [ "$free" -lt "$floor" ]; then
+    echo "$((free / gib)).$((free * 10 / gib % 10)) GiB was in no chunk when the night" \
+      "last read it, under the $((floor / gib)).$((floor * 10 / gib % 10)) GiB that" \
+      "can'\''t wait, so the night ends failed: the disk is short of room in no chunk" >&2
+    short=1
+  fi
   if [ "$unseen" -eq 1 ]; then
     echo "$unseen_said" >&2
+    exit 1
+  fi
+  if [ "$short" -eq 1 ] && [ "$ended" -eq 0 ]; then
     exit 1
   fi' EXIT
 
@@ -206,17 +241,32 @@ usage() {
 # Reads into held and filled the bytes the metadata chunks take and the
 # bytes of metadata in them, one copy's, from the line of Btrfs's usage
 # that opens with their profile, as "Metadata,DUP: Size:1, Used:1 (..)".
+# Into beside_held and beside_filled it reads the same of the system
+# chunks, which a metadata step balances too, and nothing where Btrfs
+# says none.
 read_metadata() {
   local said
   said=$(btrfs filesystem usage -b "$mount" | awk '
     { sub(/^[ \t]+/, "") }
-    !found && index($0, "Metadata,") == 1 {
+    index($0, "Metadata,") == 1 || index($0, "System,") == 1 {
+      kind = $0; sub(/,.*/, "", kind)
       size = $0; sub(/.*Size:/, "", size); sub(/,.*/, "", size)
       used = $0; sub(/.*Used:/, "", used); sub(/ .*/, "", used)
-      print size, used; found = 1
+      if (size == "") size = "none"
+      if (used == "") used = "none"
+      if (!(kind in said)) said[kind] = size " " used
+    }
+    END {
+      if (!("Metadata" in said)) said["Metadata"] = "none none"
+      if (!("System" in said)) said["System"] = "none none"
+      print said["Metadata"], said["System"]
     }
   ')
-  read -r held filled <<<"$said" || true
+  read -r held filled beside_held beside_filled <<<"$said" || true
+  if ! [[ ${beside_held:-} =~ ^[0-9]+$ && ${beside_filled:-} =~ ^[0-9]+$ ]]; then
+    beside_held=""
+    beside_filled=""
+  fi
   if ! [[ ${held:-} =~ ^[0-9]+$ && ${filled:-} =~ ^[0-9]+$ ]]; then
     echo "btrfs filesystem usage -b $mount gave no metadata chunks' size and" \
       "use in bytes, so they aren't packed" >&2
@@ -371,9 +421,18 @@ await_turn() {
 uncounted=0
 balance_step() {
   local kind=$1 full=$2 onward=$3 most=$4 yields=$5
-  local filter=-dusage said status=0 running step yielded=0
+  local filter=-dusage said status=0 running step yielded=0 beside=0 count
   if [ "$kind" = metadata ]; then
     filter=-musage
+    # btrfs balances the system chunks under the metadata's filter, each
+    # kind to the limit, and counts both in what it says it moved. With
+    # the system chunks emptier than the step's fullness taken together,
+    # one of them at the least is, and is moved: so one of the count is
+    # no metadata chunk. Where Btrfs says nothing of them, or they are
+    # as full, none is taken off, and a step is at worst run once more.
+    if [ -n "$beside_held" ] && [ $((beside_filled * 100)) -lt $((beside_held * full)) ]; then
+      beside=1
+    fi
   fi
   spent=0
   did=""
@@ -423,14 +482,16 @@ balance_step() {
   fi
   if [ "$status" -eq 0 ]; then
     # One that finished as someone came finished all the same.
-    # A metadata step may say more than its most: btrfs balances the
-    # system chunks under the metadata's filter, each kind to the limit.
     went=finished
     most_said="gave no count of the chunks it moved"
     if [[ $said =~ had\ to\ relocate\ ([0-9]+)\ out\ of ]]; then
+      count=${BASH_REMATCH[1]}
       most_said="moved as many as it might"
-      did="moved ${BASH_REMATCH[1]} of them"
-      if [ "${BASH_REMATCH[1]}" -lt "$most" ]; then
+      did="moved $count of them"
+      if [ "$kind" = metadata ]; then
+        did="moved $count chunks, counting any of the system's"
+      fi
+      if [ $((count - beside)) -lt "$most" ]; then
         spent=1
       fi
     else
@@ -469,8 +530,6 @@ balance_step() {
     echo "balancing $kind chunks up to $full% full failed$onward"
   fi
 }
-
-gib=$((1024 * 1024 * 1024))
 
 # Packs the metadata chunks while they hold empty more than half of what's
 # in them, and more than 8 GiB, and ends the night: well once a quarter

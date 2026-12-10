@@ -48,6 +48,10 @@ if [ "\$*" = "filesystem usage -b /" ]; then
     printf '\nMetadata,DUP: Size:%s, Used:%s (50.00%%)\n' \
       "\$(cat "$work/held")" "\$(cat "$work/filled")"
   fi
+  if [ -s "$work/system" ]; then
+    read -r size used <"$work/system"
+    printf '\nSystem,DUP: Size:%s, Used:%s (0.20%%)\n' "\$size" "\$used"
+  fi
   exit 0
 fi
 if [ "\$#" -ne 4 ] || [ "\$1 \$2" != "balance start" ] || [ "\$4" != / ] \
@@ -64,19 +68,26 @@ fi
 # named m and its fullness, takes it off what the metadata chunks hold.
 # The chunks a step may move at the most are noted, and it says, as
 # btrfs does, how many it moved: one, unless its line says another
-# number, "most", for as many as it may, "over", for one more than
-# that, as a metadata step that moved a system chunk too says, or
-# "unsaid", for none said.
+# number, "most", for as many as it may, or "unsaid", for none said.
+# A metadata step moves a system chunk beside those, and counts it in
+# what it says, where the system chunks are emptier than its fullness.
 filter=\${3%,limit=*}
 most=\${3##*,limit=}
 echo "\$most" >>"$work/limits"
 step=\${filter#-dusage=}
 room="$work/free"
 sign=1
+beside=0
 if [[ \$filter == -musage=* ]]; then
   step=m\${filter#-musage=}
   room="$work/held"
   sign=-1
+  if [ -s "$work/system" ]; then
+    read -r size used <"$work/system"
+    if [ \$((used * 100)) -lt \$((size * \${step#m})) ]; then
+      beside=1
+    fi
+  fi
 fi
 echo "\$step" >>"$work/steps"
 if [ -e "$work/step-garbles" ]; then
@@ -105,9 +116,8 @@ felled() {
 said() {
   case "\${moves:-1}" in
   unsaid) ;;
-  most) echo "Done, had to relocate \$most out of 900 chunks" ;;
-  over) echo "Done, had to relocate \$((most + 1)) out of 900 chunks" ;;
-  *) echo "Done, had to relocate \${moves:-1} out of 900 chunks" ;;
+  most) echo "Done, had to relocate \$((most + beside)) out of 900 chunks" ;;
+  *) echo "Done, had to relocate \$((\${moves:-1} + beside)) out of 900 chunks" ;;
   esac
 }
 # Runs until a signal ends the step, which it notes, giving the bytes
@@ -345,11 +355,12 @@ chmod +x "$work/bin/btrfs" "$work/bin/date" "$work/bin/timeout" "$work/bin/sleep
 # ended, with nobody there) or "stays+" and GiB (given after half a
 # second, unless a signal ends it), and the clock after it, if the step
 # moves it. GiB may be followed by "x" and the chunks the step says it
-# moved: a number, "most" for as many as it may, "over" for one more,
-# or "unsaid" for a step that says none; one, left out. A step named on several lines
+# moved: a number, "most" for as many as it may, or "unsaid" for a
+# step that says none; one, left out. A step named on several lines
 # takes them a run each, and the last from then on. Its metadata
-# chunks take
-# 10 GiB and hold 8, which nothing packs, until metadata says otherwise.
+# chunks take 10 GiB and hold 8, which nothing packs, until metadata
+# says otherwise, and its system chunks take 8 MiB and hold 16 KiB,
+# until system says otherwise.
 # Nobody is at the machine, whose one account has no mark up, until
 # someone or hold says otherwise.
 disk() {
@@ -364,6 +375,7 @@ disk() {
   echo $(($1 * gib)) >"$work/size"
   echo $(($2 * gib)) >"$work/free"
   metadata 10 8
+  system 8388608 16384
   shift 2
   : >"$work/steps"
   : >"$work/gives"
@@ -414,6 +426,16 @@ hold() {
 metadata() {
   echo $(($1 * gib)) >"$work/held"
   echo $(($2 * gib)) >"$work/filled"
+}
+
+# The disk's system chunks take HELD bytes and hold FILLED, or Btrfs
+# says nothing of them where HELD is "unsaid".
+system() {
+  if [ "$1" = unsaid ]; then
+    : >"$work/system"
+  else
+    echo "$1 $2" >"$work/system"
+  fi
 }
 
 # The script as a machine's unit runs it, with the folder a step's

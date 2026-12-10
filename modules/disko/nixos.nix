@@ -255,7 +255,12 @@ in
   # fifth is in no chunk, and the night says what was in no chunk before
   # and after. Metadata chunks are packed only with nobody there, and
   # a wait of theirs gives way to the data chunks once the room falls
-  # under the fifth.
+  # under the fifth. A night that ends with under that fifth in no chunk
+  # ends failed, saying the room it last read and the fifth: the disk
+  # is then short of room in no chunk, which df doesn't show, and a
+  # failed unit is seen where a line in a journal isn't. That is all
+  # the failure is for, so the unit starts nothing as it fails, isn't
+  # run again for it, and nothing waits on it or is switched with it.
   # The timer fires at 03:00, and the script itself balances only from
   # 01:00 to 06:00, ending a step still running at 06:00, since a laptop
   # asleep at 03:00 fires it on waking and a switch can fire it at any

@@ -50,9 +50,11 @@
   # as they come, and run again once they have gone. Only data chunks
   # with under a fifth of the room wanted in no chunk don't wait: they
   # are balanced a chunk at a time with someone there, a GiB past that
-  # fifth. The chunks a step moved are read from btrfs's own sentence,
-  # which the stand-in only repeats: the btrfs a machine is given must
-  # hold it still, where there is one.
+  # fifth. A night that ends with under that fifth in no chunk ends
+  # failed, saying the room and the floor, and one that began under it
+  # and ended at it ends well. The chunks a step moved are read from
+  # btrfs's own sentence, which the stand-in only repeats: the btrfs a
+  # machine is given must hold it still, where there is one.
   chunks-are-given-back-only-while-short =
     pkgs.runCommandLocal "chunks-are-given-back-only-while-short" { }
       ''
@@ -113,7 +115,9 @@
 
   # The root's empty chunks are given back each night, from a bounded unit
   # that waits behind other work, keeps what a step says in memory and can
-  # read the mark each account keeps while someone is at the machine.
+  # read the mark each account keeps while someone is at the machine. A
+  # night may end failed, to say the disk is short of room in no chunk,
+  # so its failing starts nothing and holds nothing up.
   chunks-are-given-back-each-night =
     let
       machine = bareNixos [
@@ -169,6 +173,53 @@
         && elsewhere { CHUNKS_GIVEN_BACK_RUNTIME = "/tmp"; } { }
         && elsewhere { } { Environment = [ "CHUNKS_GIVEN_BACK_RUNTIME=/tmp" ]; }
         && !elsewhere { PATH = "/bin"; } { Environment = [ "LANG=C" ]; };
+      # A failed night is a word to whoever reads the machine's failed
+      # units, and no more: the unit starts nothing as it fails or as it
+      # ends well, is never run again for failing, is wanted, needed and
+      # waited for by nothing but its timer, and is left alone by a
+      # switch, which then never waits out a night or fails for one.
+      alone =
+        unit: settings:
+        unit.onFailure == [ ]
+        && unit.onSuccess == [ ]
+        && (settings.Restart or "no") == "no"
+        && unit.wantedBy == [ ]
+        && unit.requiredBy == [ ]
+        && unit.upheldBy == [ ]
+        && unit.before == [ ]
+        && !unit.restartIfChanged;
+      # Tried here too, since the unit sets none of them.
+      crowded = lib.all (changed: !alone (unit // changed) service) [
+        { onFailure = [ "told.service" ]; }
+        { onSuccess = [ "told.service" ]; }
+        { wantedBy = [ "multi-user.target" ]; }
+        { requiredBy = [ "multi-user.target" ]; }
+        { upheldBy = [ "multi-user.target" ]; }
+        { before = [ "shutdown.target" ]; }
+        { restartIfChanged = true; }
+      ];
+      restarts = lib.all (way: !alone unit (service // { Restart = way; })) [
+        "on-failure"
+        "always"
+      ];
+      # No other unit of the machine names it: one ordered after it would
+      # wait a night out, and one needing it would fail with it.
+      links = [
+        "after"
+        "requires"
+        "requisite"
+        "bindsTo"
+        "wants"
+        "partOf"
+        "upholds"
+      ];
+      waits = other: lib.any (link: lib.elem "chunks-given-back.service" other.${link}) links;
+      unlinked = lib.genAttrs links (_: [ ]);
+      named =
+        !waits unlinked
+        && lib.all (link: waits (unlinked // { ${link} = [ "chunks-given-back.service" ]; })) links;
+      units = machine.config.systemd.services // machine.config.systemd.targets;
+      waiting = lib.attrNames (lib.filterAttrs (_: waits) units);
       # The script's own name for another folder of runtime folders is
       # its check's alone: a unit given one, among its environment or in
       # its settings, would look for marks there.
@@ -180,7 +231,8 @@
     holds "chunks-are-given-back-each-night"
       (
         "The root's empty chunks aren't given back each night by a bounded unit behind other"
-        + " work, which keeps a step's words in its runtime folder and can see each account's mark."
+        + " work, which keeps a step's words in its runtime folder and can see each account's mark,"
+        + " or a night that ends failed would start something or hold something up."
       )
       (
         lib.hasSuffix "/bin/chunks-given-back /" service.ExecStart
@@ -196,6 +248,11 @@
         && unseen service == [ ]
         && refuses
         && !elsewhere unit.environment service
+        && alone unit service
+        && crowded
+        && restarts
+        && waiting == [ ]
+        && named
       );
 }
 # What follows builds Linux's disk unlocking or runs Linux's own mkswap,
