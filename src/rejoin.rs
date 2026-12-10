@@ -5660,6 +5660,64 @@ mod tests {
         );
     }
 
+    // A test lead's row of 10 December 2026: the exact times of the
+    // cases of a join's telling are counted from these waits, so a
+    // change to one says here first which of them it moves.
+    #[test]
+    fn the_waits_a_join_tells_its_window_by_are_a_second_doubling_to_thirty() {
+        let waits = Waits::default();
+
+        assert_eq!(
+            (waits.first, waits.most, waits.held),
+            (
+                Duration::from_secs(1),
+                Duration::from_secs(30),
+                Duration::from_secs(45)
+            ),
+            "first, most and held"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_node_that_says_on_after_keeping_a_window_is_read_to_its_end() {
+        // A test lead's row of 10 December 2026: what a node says
+        // after it keeps a word is read as bytes, so more than a line
+        // holds, none of it a line or text, is read through to the
+        // node letting it go, and a word kept 46 s is told again a
+        // second on, as one that said nothing more.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("work.sock");
+        let listens = tokio::net::UnixListener::bind(&node).expect("a node's socket");
+        let target = Target::Held("5e55".to_owned());
+        let told = tells(node, "skiff", &target, kitty(), Waits::default());
+
+        let (asking, _) = listens.accept().await.expect("told at once");
+        let (reading, mut writing) = asking.into_split();
+        let mut line = String::new();
+        tokio::io::BufReader::new(reading)
+            .read_line(&mut line)
+            .await
+            .expect("the word is read");
+        let mut kept = serde_json::to_vec(&Reply::Ok(Response::Joined)).expect("an answer");
+        kept.push(b'\n');
+        kept.resize(kept.len() + 65536, 0xff);
+        writing.write_all(&kept).await.expect("the word is kept");
+        tokio::time::sleep(Duration::from_secs(46)).await;
+        let gone = Instant::now();
+        drop(writing);
+
+        let (_asking, _) = listens.accept().await.expect("told again");
+        let again = gone.elapsed();
+        drop(told);
+
+        let apart = Duration::from_millis(u64::from(std::process::id() % 1000));
+        assert_eq!(
+            again,
+            Duration::from_secs(1) + apart,
+            "told again a second on, as a word kept that long"
+        );
+    }
+
     /// How long after `began` each time a join told the node at
     /// `listens` of its window, within a minute, where the node gave
     /// each word `answer` and let its connection go.
