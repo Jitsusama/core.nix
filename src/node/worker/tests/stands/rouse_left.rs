@@ -240,3 +240,30 @@ async fn news_of_two_ended_sessions_is_the_leaders_the_one_written_later_named()
         );
     }
 }
+
+// Our council on the change that left such a name unlent (000126,
+// 10 December 2026): a name is told left in whatever letters, and
+// news finds its sender by an address a presence lists, letter for
+// letter. Where the one that ended later lists the sender's very
+// letters its word is the one read, whatever letters the one out of
+// reach lists the address in.
+#[tokio::test]
+async fn news_is_read_by_the_word_of_the_one_that_ended_later_under_its_senders_letters() {
+    for far_as in ["0e99", "0011"] {
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _holdings) = grouped_room(room.path()).await;
+        let (_, wake, _) = hold_of(&shared);
+        let mut far = presence(far_as, "7wrkr1");
+        far["orchestratedBy"] = json!("OTHER1");
+        out_of_reach(&shared, far_as, far);
+        let mut ended = presence("0a11", "7WRKR1");
+        ended["orchestratedBy"] = json!("3WRKR5");
+        ended_here(&shared, "0a11", ended, Some(LATER));
+        let told = lands(&shared, &news(0)).await;
+        assert_eq!(
+            woken_for(&wake),
+            Some(told),
+            "news under the letters the ended one lists, beside {far_as} listing others"
+        );
+    }
+}
