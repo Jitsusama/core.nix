@@ -1637,6 +1637,50 @@ fn a_join_whose_node_stays_away_watches_it_again_no_sooner_than_its_wait_until_i
     assert_eq!(kept, "0e50 skiff 5e55\n", "the session of its hold");
 }
 
+// Our councils 000122 and 000125: a session seen at a moment its
+// seat could not be written was known to that join alone and written
+// no more, so once a carry took it the join started next knew none
+// and joined where the session no longer was. The join writes it
+// again after its wait, of the id it has in hand and asking its node
+// nothing, while a window stays. Here a folder stands where the seat
+// is kept as the window opens, so the keep made then fails. The
+// folder goes, and the seat is kept: no sooner than the wait after
+// the window opened, thirty first waits of 5 ms, which load can
+// only lengthen.
+#[test]
+fn a_join_that_cant_keep_the_session_it_saw_writes_it_again_after_its_wait_once_it_can() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let _holder = holder_told(
+        home.path(),
+        "unkept1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let seat = held.join("unkept1.seat");
+    fs::create_dir(&seat).expect("a folder where the seat is kept");
+    let opened = Instant::now();
+    let mut first = window(&held, "unkept1");
+    sees(&mut first, "far joined");
+
+    fs::remove_dir(&seat).expect("the folder goes");
+    let kept = until("the join keeps the session once it can", || {
+        fs::read_to_string(&seat)
+            .ok()
+            .filter(|kept| kept.ends_with('\n'))
+    });
+    let after = opened.elapsed();
+    assert_eq!(kept, "0e50 skiff 5e55\n", "the session of its hold");
+    assert!(
+        after >= Duration::from_millis(150),
+        "written again no sooner than the wait after the window opened: {after:?}"
+    );
+}
+
 // A hold a carry leaves here is given the join as its program while
 // the person's window is on it, so that join starts joined: it never
 // waits and sees no session in its hold as one that waited does. It
