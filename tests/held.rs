@@ -2,6 +2,11 @@
 //! one whose window closed, which isn't told: the holder is a `mycelium`
 //! process of its own, as a scope holds it, with a window joined to it as
 //! a terminal's would be.
+//!
+//! Long because each case starts the real holder by the helpers here
+//! and reads what it did from outside it, and a file beside would make
+//! them again; a case of what a holder does once joined goes in
+//! `windowed.rs`.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -631,6 +636,29 @@ fn a_holder_told_nothing_of_its_echo_starts_its_program_echoing() {
     assert!(
         modes.split_whitespace().any(|mode| mode == "echo"),
         "its first start echoes: {modes}"
+    );
+}
+
+// A program that draws each key itself takes a while to set the
+// echo off, and until it has, a first start showed each key typed
+// as stray words in the window. Whoever asks a holder's start says
+// what it starts, and the holder reads no command for it: one told
+// the echo is off sets it off at the first start as at each after.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_holder_told_no_echo_starts_its_program_with_the_echo_off() {
+    let home = short_home();
+    let says = says_its_modes(home.path());
+    let _holder = holder_told(home.path(), "quiet1", &["--no-echo"], &says);
+    let modes = modes_as_begun(home.path());
+    let set = |wanted: &str| modes.split_whitespace().any(|mode| mode == wanted);
+    assert!(
+        set("-echo") && set("-echonl"),
+        "its first start has the echo off, the line's among it: {modes}"
+    );
+    assert!(
+        set("icanon") && set("isig"),
+        "and its other modes as opened: {modes}"
     );
 }
 

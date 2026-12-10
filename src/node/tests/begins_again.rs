@@ -622,3 +622,22 @@ async fn a_line_whose_session_a_hold_here_resumes_already_is_let_go_and_asks_no_
         "one a hold moved on from is begun as any other"
     );
 }
+
+// A session begun again is a program that draws each key itself,
+// and the node that begins it made its command: its holder is told
+// the echo is off, so what is typed before the program has set its
+// own modes is shown by nothing.
+#[tokio::test]
+async fn a_session_begun_again_has_its_holder_told_the_echo_is_off() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let open = json!({"since": "2026-12-09T03:00:00Z", "ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "e1", ("s-quiet", "LANE04"), &open);
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    assert!(
+        given[0].iter().any(|word| word == "--no-echo"),
+        "its holder is told so: {:?}",
+        given[0]
+    );
+}
