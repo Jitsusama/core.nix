@@ -5671,6 +5671,10 @@ impl FailedHere {
     }
 }
 
+/// The most faults in reading that a room's carry to ease itself
+/// keeps as said, so each is said once ([`Shared::says_unread`]).
+const UNREAD_KEPT: usize = 256;
+
 /// The most failed carries an earlier run of the node left untold
 /// that one look tells of ([`Shared::tell_failed_untold`]).
 const TOLD_STOPPED_EACH: usize = 16;
@@ -6696,6 +6700,10 @@ struct Shared<S> {
     /// folder, or were granted nothing on a maker's word
     /// ([`Shared::is_its_makers`]), said once for each reason.
     untold: Arc<run::Untold>,
+    /// What a room's carry to ease itself last said it couldn't
+    /// read, by what it read, until that is read again
+    /// ([`Shared::says_unread`]).
+    unread: Arc<Mutex<BTreeMap<String, String>>>,
     /// Each hosted session's spawner, as its host said it.
     spawners: Arc<asker::Spawners>,
     /// Where pi's hosts keep their records of the sessions they hold.
@@ -10174,6 +10182,7 @@ impl<S: Store> Shared<S> {
             onces: Arc::default(),
             runs: Arc::new(runs),
             untold: Arc::default(),
+            unread: Arc::default(),
             spawners: Arc::default(),
             hosts,
             orchestrations,
@@ -18357,41 +18366,102 @@ impl<S: Store> Shared<S> {
     }
 
     /// Why this node, a room, carries no seat of `quest` to `to` to
-    /// ease itself, where the machine that made it never said `to`
-    /// was given `quest` ([`Places::sibling_given`]), or what it said
-    /// can't be read: the word the room beside starts a seat's
-    /// arrival by, and nobody asks that room before the seat is told,
-    /// so it is read here, as of a carry a program asks
-    /// (`asked_carry`). What it gives: no seat is told to end for a
-    /// start that room would refuse, and a seat that says another
-    /// quest than its own is carried only by a name its maker gave
-    /// both rooms. What can't be read is said to the log alone, once,
-    /// since it names this node's files and this reason goes on into
-    /// the one a later carry is told by.
+    /// ease itself, by what its own disk says the room beside would
+    /// refuse the seat's start for, since nobody asks that room
+    /// before the seat is told. `quest` is no quest's id, so no
+    /// record holds it, and it goes into no reason. Or this machine
+    /// shares none of it itself ([`shared_here`]): that room starts
+    /// a seat only of a quest its own record says this room was
+    /// given, and this machine's record of the rooms beside names
+    /// one for a quest it only reaches too. Or the machine that made
+    /// this one never said `to` was given it
+    /// ([`Places::sibling_given`]), as of a carry a program asks
+    /// (`asked_carry`). Each is this machine's word alone: that room
+    /// judges by its own record, which may be a keep behind this one
+    /// or cut short of it, so a start may still be refused there.
+    /// What can't be read is said to the log alone, as it names this
+    /// node's files ([`Self::says_unread`]).
     fn never_given(&self, quest: &str, to: &str) -> Option<String> {
         let places = self.shares.as_ref()?;
         let machine = &self.machine;
+        if !crate::share::ledger::is_quest(quest) {
+            return Some(format!(
+                "{machine} carries a seat to ease itself only by a quest's id, and this one \
+                 says none, so it is carried nowhere"
+            ));
+        }
+        let ledger = format!("{quest}.json");
+        match shared_here(places, quest) {
+            Ok(shared) => {
+                self.says_unread(&ledger, None);
+                if shared.is_none() {
+                    return Some(format!(
+                        "{machine} shares none of {quest} itself, so it carries no seat of it \
+                         to ease itself"
+                    ));
+                }
+            }
+            Err(error) => {
+                let line = format!(
+                    "whether {machine} shares {quest} itself can't be read, so {machine} \
+                     carries no seat of it to ease itself: {error}"
+                );
+                self.says_unread(&ledger, Some(line));
+                return Some(format!(
+                    "whether {machine} shares {quest} itself can't be read now, as this \
+                     node's log says why, so {machine} carries none of it to ease itself"
+                ));
+            }
+        }
         match places.sibling_given(to, quest) {
-            Ok(true) => None,
-            Ok(false) => Some(format!(
-                "the machine that made {machine} never said {to} was given {quest}, so \
-                 {machine} carries none of it there to ease itself"
-            )),
+            Ok(given) => {
+                self.says_unread(to, None);
+                (!given).then(|| {
+                    format!(
+                        "the machine that made {machine} never said {to} was given {quest}, \
+                         so {machine} carries none of it there to ease itself"
+                    )
+                })
+            }
             Err(error) => {
                 let line = format!(
                     "what the machine that made {machine} said {to:?} was given can't be \
                      read, so {machine} carries no seat there to ease itself: {error}"
                 );
-                if self.untold.first(&line) {
-                    said!("{line}");
-                }
+                self.says_unread(to, Some(line));
                 Some(format!(
                     "what the machine that made {machine} said of the rooms beside it can't \
-                     be read now, as its log says why, so {machine} carries none of {quest} \
-                     there to ease itself"
+                     be read now, as this node's log says why, so {machine} carries none of \
+                     {quest} there to ease itself"
                 ))
             }
         }
+    }
+
+    /// Says `line` to the log where it isn't what was last said of
+    /// `read`, a room's name or a ledger's, and forgets what was
+    /// once that is read again (`None`): a look reads each a minute,
+    /// so a fault is said once each time it comes, and again where
+    /// what it says changes, rather than each look or once a
+    /// process. At most [`UNREAD_KEPT`] are kept, all forgotten once
+    /// that many are.
+    fn says_unread(&self, read: &str, line: Option<String>) {
+        let mut said = self
+            .unread
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some(line) = line else {
+            said.remove(read);
+            return;
+        };
+        if said.get(read) == Some(&line) {
+            return;
+        }
+        if said.len() >= UNREAD_KEPT {
+            said.clear();
+        }
+        said!("{line}");
+        said.insert(read.to_owned(), line);
     }
 
     /// What [`Self::eased_to_no_more`] asks of: each of `here`, this
@@ -18418,8 +18488,9 @@ impl<S: Store> Shared<S> {
     /// more among its machines, each with why, for what its look can't
     /// read in the realm: a quest a person took back from the machine
     /// ([`Self::taken_back_from`]), which is a file read, on a room
-    /// (`room`) a machine its maker never said was given the quest
-    /// the session says ([`Self::never_given`]), another, a room
+    /// (`room`) what its own disk says a room beside would refuse
+    /// the session's start for, by the quest the session says
+    /// ([`Self::never_given`]), another, a room
     /// made for another asker that agent-rooms doesn't name
     /// ([`Self::carry_floor`]), and a machine of `full`, which holds
     /// the sessions it holds at most ([`full_among`]), counted by what
@@ -18434,9 +18505,10 @@ impl<S: Store> Shared<S> {
     ) -> ease::KeptFrom {
         let mut kept = ease::KeptFrom::new();
         for (id, address, quest) in here {
-            // A quest that is no plain name is refused as that, and
-            // goes into no reason.
-            let given = quest.as_deref().filter(|quest| room && plain_quest(quest));
+            // On a room, whatever the seat says, none too: what is
+            // no quest's id is refused as that, and goes into no
+            // reason.
+            let given = room.then(|| quest.as_deref().unwrap_or_default());
             for to in machines {
                 let taken = quest
                     .as_deref()
@@ -30804,6 +30876,8 @@ mod tests {
     mod asked_carry;
     // And one the room's own node makes of it, to ease its machine.
     mod room_eases;
+    // Held to what its own disk says the room beside would refuse.
+    mod room_given;
     // A program here asks a room it made to carry its seat beside.
     mod asks_carry;
     // And what a node does of a carry it carried on that failed.
