@@ -44,7 +44,7 @@ mod rows;
 mod selecting;
 mod wheel;
 
-pub use selecting::{Object, Span};
+pub use selecting::{Object, Of, Span};
 
 /// How soon after the Return that gave a cell the keys another is the
 /// same key held: longer than a held key waits before it first repeats,
