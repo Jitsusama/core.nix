@@ -217,13 +217,15 @@ function kept(list, one) {
 // that word, or, where its session had said first that it took it, that it's answered:
 // told the node's there, the foot said it may not have arrived under a Talk reading
 // answered (#9277's round). Where it had said first that it took nothing of it, that it
-// was `refused`, with the why its Talk reads: told the node's there, that it went, the
-// foot said sent over a Talk reading not delivered (#9285's round).
-function laid(list, sent, node) {
+// was `refused`, with `foot`, the foot's sentence of it, or the why its Talk reads where
+// none is given, and whether the node put it: told the node's alone, the foot said sent
+// over a Talk reading not delivered (#9285's round).
+function laid(list, sent, node, foot) {
     const all = kept(list, put(sent, node.put, node.why, node.unheard));
     const now = all.find(other => other.at === sent.at && other.want === sent.want);
     if (now !== undefined && now.untaken === true) {
-        return { kept: all, told: { put: false, why: now.why, unheard: false, refused: true } };
+        return { kept: all, told: { put: node.put === true, why: foot || now.why,
+            unheard: false, refused: true } };
     }
     const took = now !== undefined && now.taken === true;
     return { kept: all, told: took ? { put: true, why: "", unheard: false } : node };

@@ -482,7 +482,8 @@ QtObject {
                 [[["failed", true]], ["failed"]]);
             // The node's word of an answer laid in, and what whoever gave it is told: that
             // it's answered where its session said first that it took it, and refused, with
-            // the why its Talk reads, where it said first that it took nothing of it,
+            // the foot's sentence of it, or the why its Talk reads where none is given, and
+            // whether the node put it, where it said first that it took nothing of it,
             // whatever the node says; else the node's own word. By the answer itself among
             // a session's several, and of one no longer kept.
             const nodePut = { put: true, why: "", unheard: false };
@@ -492,10 +493,11 @@ QtObject {
                 { at: new Date(at + 5000).toISOString(), talk: AnswerIds.minted(at + 5000, 6) });
             const sentOther = Object.assign({}, tookOther, { stage: "sent", taken: false });
             const answeredTold = { put: true, why: "", unheard: false };
-            const refusedTold = { put: false, why: "it took nothing", unheard: false,
+            const refusedTold = { put: true, why: "it took nothing", unheard: false,
                 refused: true };
-            const laidAs = (list, node) => {
-                const heard = Answers.laid(list, sentTo, node);
+            const refusedUnput = Object.assign({}, refusedTold, { put: false });
+            const laidAs = (list, node, said) => {
+                const heard = Answers.laid(list, sentTo, node, said);
                 return [heard.kept.map(each => each.stage),
                     heard.told === node ? "the node's" : heard.told];
             };
@@ -505,12 +507,18 @@ QtObject {
                 [laidAs(early, nodePut), laidAs(tookSent, nodeSilent), laidAs(tookSent, nodeNo),
                     laidAs([sentTo], nodeSilent), laidAs([tookOther, sentTo], nodeSilent),
                     laidAs([sentOther, tookSent[0]], nodeSilent), laidAs(undefined, nodePut),
-                    laidAs([tookOther], nodeNo), laidAs(tookThenRefused, nodePut)],
+                    laidAs([tookOther], nodeNo), laidAs(tookThenRefused, nodePut),
+                    laidAs(early, nodeSilent), laidAs(early, nodeNo),
+                    laidAs(early, nodePut, "Skiff took nothing"),
+                    laidAs(tookSent, nodePut, "Skiff took nothing")],
                 [[["failed"], refusedTold], [["answered"], answeredTold],
                     [["answered"], answeredTold], [["unheard"], "the node's"],
                     [["answered", "unheard"], "the node's"],
                     [["sent", "answered"], answeredTold], [[], "the node's"],
-                    [["answered"], "the node's"], [["failed"], refusedTold]]);
+                    [["answered"], "the node's"], [["failed"], refusedTold],
+                    [["failed"], refusedUnput], [["failed"], refusedUnput],
+                    [["failed"], Object.assign({}, refusedTold, { why: "Skiff took nothing" })],
+                    [["answered"], answeredTold]]);
             // What the journal says of each answer turned, once: by its talk, what the node
             // had said of it, and its session's own why by that talk's receipt, cut short.
             // And the words to take back from his field: those of one the node said it

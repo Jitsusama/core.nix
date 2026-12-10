@@ -86,13 +86,16 @@ ShellRoot {
                 // its delivered line holds words: none is listed, none folded for the
                 // rows and drafts that read the talks whole, and one named almost so is
                 // a talk as any other. So is one whose id is a list holding an answer's:
-                // only text names one (tests/talk-answers.qml holds the rule's edges).
+                // only text names one (tests/talk-answers.qml holds the rule's edges), and
+                // an id that isn't text is kept as none, as the agents daemon reads it.
                 expect("the record of how a session took an answer is no talk of its session's,"
                     + " and one named almost so is, as is one whose id is a list holding one",
                     orchestrators.talks.A117.length === 1
                         && heard("A118") === "named almost as an answer"
-                        && heard("A119") === "a list for its id",
-                    JSON.stringify([orchestrators.talks.A117, heard("A118"), heard("A119")]));
+                        && heard("A119") === "a list for its id"
+                        && orchestrators.talks.A119[0].id === "",
+                    JSON.stringify([orchestrators.talks.A117, heard("A118"),
+                        orchestrators.talks.A119]));
                 expect("a talk delivered says so", orchestrators.talksOf("A117")[0].side
                     === orchestrators.stageSaid({ stage: "delivered", after: "" }),
                     orchestrators.talksOf("A117")[0].side);

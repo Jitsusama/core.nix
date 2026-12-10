@@ -3649,7 +3649,9 @@ Provider {
     // You's choices too, so its Talk shows it and a second Return there knows it went.
     // `then(put, why, unheard, refused)` hears the node, after it's kept, or `refused` true
     // where it never went, or where its session said, before the node did, that it took
-    // nothing of it, with why.
+    // nothing of it, with why: a sentence for the foot, naming the session, since the
+    // Talk's short why said there alone names nobody. Refused, `put` is true only of one
+    // the node put and its session then refused, so its giver knows it went.
     function answerKept(address, fields, chose, then) {
         const to = String(address).toUpperCase();
         // An answer goes as Joel's, so it goes only from his own Return, whichever row gives it
@@ -3706,7 +3708,9 @@ Provider {
             // (TalkAnswers.js's laid). A refusal of the node's is said on the foot by
             // Sessions.steered before this all the same.
             const nodes = TalkAnswers.laid(answeredTo[to], sent,
-                { put: put, why: why, unheard: unheard });
+                { put: put, why: why, unheard: unheard },
+                TalkAnswers.filled(refusals.answerUntaken ?? "",
+                    { name: sessionAt(address)?.title ?? to }));
             answeredTo = Object.assign({}, answeredTo, { [to]: nodes.kept });
             then(nodes.told.put, nodes.told.why, nodes.told.unheard,
                 nodes.told.refused === true);
