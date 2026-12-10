@@ -415,6 +415,21 @@ fn cleared(line: &Value) -> Option<Cleared> {
     })
 }
 
+/// What a journal line says a clear may have taken from, and when: an
+/// action whose outcome `Outcome::took` says so of.
+fn took(line: &Value) -> Option<(PathBuf, f64)> {
+    if line["event"] != "action" {
+        return None;
+    }
+    let taken = match line["outcome"].as_str()? {
+        "reclaimed" | "failed" => true,
+        "kept" => line["reason"] == crate::pass::WRITTEN_AGAIN,
+        _ => false,
+    };
+    let at = line["at"].as_f64().filter(|_| taken)?;
+    Some((path_at(line, "path")?, at))
+}
+
 /// A reclaimer that journals each candidate as it's taken: a directory
 /// is begun first, durably, so a guard that dies with it moved aside
 /// knows where to look when it starts again. A file goes in one unlink
@@ -489,6 +504,9 @@ pub struct Journal {
     limit: u64,
     /// The last things cleared, newest at the back.
     cleared: VecDeque<Cleared>,
+    /// Where each clear an earlier run journalled may have taken from,
+    /// and when, until the guard starting takes them.
+    took: Vec<(PathBuf, f64)>,
 }
 
 impl Journal {
@@ -499,10 +517,12 @@ impl Journal {
             path: path.to_owned(),
             limit,
             cleared: VecDeque::with_capacity(CLEARED + 1),
+            took: Vec::new(),
         };
         for file in [journal.earlier(), journal.path.clone()] {
             // A journal that can't be read remembers nothing, and the
-            // guard goes on: it's only for the status file's list.
+            // guard goes on: it's for the status file's list, and for
+            // which places a clear took from, which then rest as walked.
             let Ok(bytes) = tail(&file, TAIL) else {
                 continue;
             };
@@ -510,16 +530,23 @@ impl Journal {
             // replacement character, a line holding a byte that isn't
             // UTF-8 told the status of a folder cleared that never was.
             for line in lines(&bytes) {
-                if let Some(cleared) = serde_json::from_str::<Value>(line)
-                    .ok()
-                    .as_ref()
-                    .and_then(cleared)
-                {
+                let Ok(line) = serde_json::from_str::<Value>(line) else {
+                    continue;
+                };
+                journal.took.extend(took(&line));
+                if let Some(cleared) = cleared(&line) {
                     journal.remember(cleared);
                 }
             }
         }
         journal
+    }
+
+    /// Where each clear an earlier run journalled may have taken from,
+    /// and when, in wall seconds, by the end of each file as `new` read
+    /// it: given once, to the guard starting.
+    pub fn took(&mut self) -> Vec<(PathBuf, f64)> {
+        std::mem::take(&mut self.took)
     }
 
     /// The last things cleared, newest first.

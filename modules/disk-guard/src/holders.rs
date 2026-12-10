@@ -14,14 +14,14 @@ use crate::subvolume::Stamp;
 use crate::units::shown;
 use crate::words::{span, tilde};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 mod walks;
-pub use walks::{COSTLY, LastWalk, RESTS, SAID, Unkept};
+pub use walks::{CLEARS, COSTLY, Clears, LastWalk, RESTS, SAID, SLOW, Unkept, forget, took};
 
 /// How many holders a status file lists, biggest first.
 pub const SHOWN: usize = 10;
@@ -248,8 +248,9 @@ pub const SIZED: &str = "sized.json";
 /// What each place that lies in a subvolume took when it was last sized,
 /// by its path, with the stamp its subvolume had just before, and the
 /// boot the stamps were read in, or none before any were; and what each
-/// place's last walk cost, whether or not a stamp keeps its size, with
-/// the places the last whole measure rested and when their sizes are of.
+/// place's last walk cost, whether or not a stamp keeps its size, which
+/// a file kept by a guard from before walks were lacks. A guard gone
+/// back to writes the file without them, and the costs are learned again.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Sized {
     pub boot: Option<String>,
@@ -257,8 +258,6 @@ pub struct Sized {
     pub places: BTreeMap<PathBuf, (Stamp, u64)>,
     #[serde(default, with = "crate::state::paths::keys")]
     pub walks: BTreeMap<PathBuf, LastWalk>,
-    #[serde(default, with = "crate::state::paths::keys")]
-    pub rested: BTreeMap<PathBuf, f64>,
 }
 
 /// What a measure asks as it goes.
@@ -271,8 +270,11 @@ pub struct Asking<'a> {
     pub stop: &'a dyn Fn() -> bool,
     /// What its thread has read from the disk so far, where that's told.
     pub read: &'a dyn Fn() -> Option<u64>,
-    /// The paths clears took from since the last measure began.
-    pub cleared: &'a BTreeSet<PathBuf>,
+    /// Each path a clear took from, with when.
+    pub cleared: &'a Clears,
+    /// Whether a place may rest at all: not while a disk is nearly
+    /// full, where which place grew is worth every walk.
+    pub rest: bool,
 }
 
 /// What a measure found: each place's size, how many were spared the
@@ -291,7 +293,8 @@ pub struct Measured {
 /// subvolume `asking.stamp` says is as it was when `kept` sized it takes
 /// that size again, nothing beneath it read, and is spared. Of the others
 /// one whose last walk was costly and within the day rests, taking that
-/// walk's size, unless a clear took from it since. Any other is walked,
+/// walk's size, unless `asking.rest` says none may, the folder there is
+/// another than it walked, or a clear took from it since. Any other is walked,
 /// and kept by the stamp read before its walk, so a change during the
 /// walk moves the stamp past the one kept. A place no stamp is told for,
 /// or whose walk failed, is kept by none, and neither is one no longer
@@ -314,6 +317,12 @@ pub fn measure(places: Vec<Place>, kept: &mut Sized, asking: &Asking) -> Option<
         };
         let stamped = (asking.stamp)(&place.path, &dir);
         let last = kept.walks.get(&place.path);
+        // Of the handle the walk goes through, so it costs no read.
+        // A device's number is signed on a Mac, and never below nought.
+        let folder = rustix::fs::fstat(dir.fd()).ok().and_then(|found| {
+            let device = u64::try_from(i128::from(found.st_dev)).ok()?;
+            Some((device, found.st_ino))
+        });
         if let Some(&(then, bytes)) = kept.places.get(&place.path)
             && stamped == Ok(then)
         {
@@ -324,7 +333,8 @@ pub fn measure(places: Vec<Place>, kept: &mut Sized, asking: &Asking) -> Option<
             continue;
         }
         let rests = |last: &&LastWalk| {
-            last.rests(asking.now) && !walks::cleared(asking.cleared, &place.path)
+            let stands = asking.rest && last.rests(asking.now) && last.walked(folder);
+            stands && !walks::cleared(asking.cleared, &place.path, last.at)
         };
         if let Some(last) = last.filter(rests) {
             measured.rested.insert(place.path.clone(), last.at);
@@ -348,6 +358,7 @@ pub fn measure(places: Vec<Place>, kept: &mut Sized, asking: &Asking) -> Option<
             seconds: began.elapsed().as_secs_f64(),
             read: crate::disk_reads::read_between(before, (asking.read)()),
             unkept: keep.as_ref().err().copied(),
+            folder,
         };
         sized.extend(keep.ok().map(|keep| (place.path.clone(), keep)));
         walks.insert(place.path.clone(), walk.clone());
@@ -356,7 +367,6 @@ pub fn measure(places: Vec<Place>, kept: &mut Sized, asking: &Asking) -> Option<
     }
     kept.places = sized;
     kept.walks = walks;
-    kept.rested.clone_from(&measured.rested);
     measured.costliest = walks::costliest(walked);
     Some(measured)
 }
@@ -405,28 +415,15 @@ pub fn measure_kept(
     }
     kept.boot = boot;
     let measured = measure(places, &mut kept, asking);
-    // Sizes that won't save cost the next measure its spares, no more.
-    // Flushed by nobody: they need only outlive the guard, as another
-    // boot's are let go, and a measure runs on a disk short of room, where
-    // a flush waits behind whatever is filling it.
+    // Sizes that won't save cost the next measure its spares and its
+    // rests, no more. Flushed by nobody: a file a hard stop left older
+    // or unreadable only has more walked, an older walk ending its rest
+    // sooner, and a measure runs on a disk short of room, where a flush
+    // waits behind whatever is filling it.
     if let Err(error) = crate::state::save_unflushed(&file, &kept) {
         say!("disk-guard: keeping what each holder took: {error}");
     }
     measured
-}
-
-/// When the size of each place the last whole measure rested is of, in
-/// wall seconds, as the state folder `state` keeps it, for a guard
-/// started again to say until its own first measure ends.
-#[must_use]
-pub fn rested(state: &Path) -> BTreeMap<PathBuf, f64> {
-    // Sizes that won't read name no place rested: each holder then says
-    // its size with no day beside it, until the next measure.
-    let kept = crate::state::load::<Sized>(&state.join(SIZED));
-    kept.ok()
-        .flatten()
-        .map(|kept| kept.rested)
-        .unwrap_or_default()
 }
 
 /// The stamp of the subvolume the open place `dir` lies in, as Btrfs
@@ -665,7 +662,7 @@ fn says(holder: &Holder, home: Option<&Path>) -> String {
     };
     match holder.as_of {
         Some(at) => format!(
-            "{said} That's its size on {}: costly to size, it's sized once a day.",
+            "{said} That's its size on {}: costly to size, it's sized at most once a day.",
             dated(at)
         ),
         None => said,

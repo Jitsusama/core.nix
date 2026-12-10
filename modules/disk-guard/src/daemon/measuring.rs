@@ -4,18 +4,13 @@
 use super::{Guard, held_off};
 use crate::band::Band;
 use crate::disk_reads::{Walk, Walked};
-use crate::holders::{Asking, LastWalk};
+use crate::holders::{Asking, Clears, LastWalk};
 use crate::journal::Line;
 use crate::ledger::Noted;
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError};
 use std::thread::JoinHandle;
-
-/// How many paths clears took from are kept for the next measure. Past
-/// it the root stands for them all, and no place rests that once.
-const CLEARED: usize = 4096;
 
 /// What the next measure of what holds the disks goes by.
 #[derive(Default)]
@@ -23,38 +18,32 @@ pub(super) struct Again {
     /// Whether it is to begin on the next step, a clear asked for having
     /// just changed the holders.
     pub(super) asked: bool,
-    /// The paths clears took from since the last measure began. A place
+    /// Each path a clear took from within the day, with when. A place
     /// one lies in, or under, is sized whatever rest its last walk
-    /// earned, so no holder says for a day what a clear has since
-    /// taken. A guard started again has lost them, and such a place
-    /// then says its older size, with the day it is of, until its rest
-    /// ends.
-    cleared: BTreeSet<PathBuf>,
+    /// earned where the clear is no older than the walk, so no holder
+    /// says for a day what a clear has since taken. Kept until a day
+    /// old and not until a measure, so one cut short, or whose thread
+    /// never ran, loses none; a guard started again reads them from
+    /// its journal.
+    cleared: Clears,
 }
 
 impl Again {
-    /// Notes that a clear took from `path`.
-    pub(super) fn took(&mut self, path: &Path) {
-        if self.cleared.len() >= CLEARED {
-            // Every place lies under the root.
-            self.cleared = BTreeSet::from([PathBuf::from("/")]);
-        }
-        self.cleared.insert(path.to_owned());
+    /// Notes that a clear took from `path` at `at`, in wall seconds.
+    pub(super) fn took(&mut self, path: &Path, at: f64) {
+        crate::holders::took(&mut self.cleared, path, at);
     }
 
-    /// Begins a measure: no longer asked for, it is handed the paths
-    /// clears took from, and those from here on are the next one's.
-    fn begins(&mut self) -> BTreeSet<PathBuf> {
+    /// Begins a measure at `now`: no longer asked for, it is handed
+    /// each clear within the day, those an `earlier` run of the guard
+    /// journalled among them, which a guard's first measure takes.
+    fn begins(&mut self, now: f64, earlier: Vec<(PathBuf, f64)>) -> Clears {
         self.asked = false;
-        std::mem::take(&mut self.cleared)
-    }
-
-    /// Takes back what a measure cut short was handed: it is asked for
-    /// again, and goes by what clears took from before it as well as
-    /// since.
-    fn cut_short(&mut self, handed: BTreeSet<PathBuf>) {
-        self.asked = true;
-        self.cleared.extend(handed);
+        for (path, at) in earlier {
+            self.took(&path, at);
+        }
+        crate::holders::forget(&mut self.cleared, now);
+        self.cleared.clone()
     }
 }
 
@@ -67,18 +56,17 @@ struct Ended {
 }
 
 /// What a measure's thread gives: how long it took and what it read
-/// from disk, with what it did, or where it was cut short the paths
-/// clears took from, which it was handed and the measure begun again
-/// goes by.
-type Gave = (Walked, Result<Ended, BTreeSet<PathBuf>>);
+/// from disk, with what it did, or none where it was cut short.
+type Gave = (Walked, Option<Ended>);
 
 /// What a measure's thread is handed: the state folder, when it began in
-/// wall seconds, the paths clears took from, what tells it to stop, and
-/// where its sizes go.
+/// wall seconds, each clear within the day, whether a place may rest,
+/// what tells it to stop, and where its sizes go.
 struct Handed {
     state: PathBuf,
     now: f64,
-    cleared: BTreeSet<PathBuf>,
+    cleared: Clears,
+    rest: bool,
     stop: Arc<AtomicBool>,
     measured: super::Measured,
 }
@@ -99,13 +87,15 @@ impl Handed {
             stop: &|| self.stop.load(Ordering::Relaxed),
             read: &crate::disk_reads::so_far,
             cleared: &self.cleared,
+            rest: self.rest,
         };
         let Some(whole) = crate::holders::measure_kept(&self.state, places, boot, &asking) else {
-            return (walk.end(), Err(self.cleared));
+            return (walk.end(), None);
         };
         // A ledger that won't write leaves the holders unsaid only in
-        // how much they grew.
-        let grew = crate::ledger::record(&self.state, self.now, &whole.sized);
+        // how much they grew, and a guard started again without the
+        // day each rested size is of.
+        let grew = crate::ledger::record(&self.state, self.now, &whole.sized, &whole.rested);
         let grew = grew.unwrap_or_else(|error| {
             say!("disk-guard: keeping the ledger: {error}");
             crate::ledger::Grown::new()
@@ -121,7 +111,7 @@ impl Handed {
         };
         let measured = &mut *self.measured.lock().unwrap_or_else(PoisonError::into_inner);
         *measured = Some((self.now, whole.sized, noted));
-        (walk.end(), Ok(ended))
+        (walk.end(), Some(ended))
     }
 }
 
@@ -195,7 +185,9 @@ impl Guard {
         if held {
             return;
         }
-        let cleared = self.remeasure.begins();
+        let cleared = self.remeasure.begins(now, self.journal.took());
+        // On a disk nearly full, which place grew is worth every walk.
+        let rest = self.worst_band() < Band::NearlyFull;
         // Said, since restarts closer together than a measure lasts each
         // throw one away.
         if let Some(began) = self.unfinished.take() {
@@ -219,6 +211,7 @@ impl Guard {
             state: self.state().to_owned(),
             now,
             cleared,
+            rest,
             stop: Arc::clone(&stop),
             measured: Arc::clone(&self.measured),
         };
@@ -233,30 +226,24 @@ impl Guard {
 
     /// Journals a measure that ended, begun at the wall time kept or
     /// `now`, with what it `ended` having done, or cut short where it
-    /// hands back the paths clears took from; and after a whole one's
-    /// line, one for each of the costliest walks it made.
-    fn measure_ended(&mut self, now: f64, walked: Walked, ended: Result<Ended, BTreeSet<PathBuf>>) {
+    /// gives none; and after a whole one's line, one for each of the
+    /// costliest walks it made.
+    fn measure_ended(&mut self, now: f64, walked: Walked, ended: Option<Ended>) {
         let began = self.memory.holders_measured.as_mut();
         // Stamped when it began, as every other walk is, so it sorts
         // beside the pass it ran with rather than at this later step.
         let at = began.as_ref().map_or(now, |began| began.at);
-        let ended = match ended {
-            Ok(ended) => {
-                if let Some(began) = began {
-                    began.took = walked.seconds;
-                }
-                // Saved at this step, since how long it took spaces the
-                // next.
-                self.saved_at = None;
-                Some(ended)
+        if ended.is_some() {
+            if let Some(began) = began {
+                began.took = walked.seconds;
             }
-            Err(cleared) => {
-                // Cut short, it took no time yet, so a guard started again
-                // finds it unfinished, as this one does once the hold ends.
-                self.remeasure.cut_short(cleared);
-                None
-            }
-        };
+            // Saved at this step, since how long it took spaces the next.
+            self.saved_at = None;
+        } else {
+            // Cut short, it took no time yet, so a guard started again
+            // finds it unfinished, as this one does once the hold ends.
+            self.remeasure.asked = true;
+        }
         let mut lines = vec![Line::Walk {
             at,
             step: "holders",
@@ -282,48 +269,40 @@ impl Guard {
 
 #[cfg(test)]
 mod tests {
-    use super::{Again, CLEARED};
+    use super::Again;
+    use crate::holders::RESTS;
     use std::path::{Path, PathBuf};
 
     #[test]
-    fn past_what_it_keeps_of_clears_the_root_stands_for_them_all() {
+    fn a_measure_is_handed_each_clear_within_the_day_however_the_one_before_ended() {
         let mut again = Again::default();
-        for cleared in 0..CLEARED {
-            again.took(&PathBuf::from(format!("/home/u/trees/{cleared}")));
-        }
-        assert_eq!(again.cleared.len(), CLEARED, "each path a clear took from");
-        assert!(
-            !again.cleared.contains(Path::new("/")),
-            "the root stood for them before there were too many"
-        );
-        again.took(Path::new("/home/u/trees/one-more"));
-        assert_eq!(
-            again.cleared.iter().collect::<Vec<_>>(),
-            [Path::new("/"), Path::new("/home/u/trees/one-more")],
-            "the root, which every place lies under, and what came after"
-        );
-    }
-
-    #[test]
-    fn a_measure_cut_short_is_asked_again_and_goes_by_the_clears_before_it_too() {
-        let mut again = Again::default();
-        again.took(Path::new("/home/u/scratch/old"));
+        again.took(Path::new("/proc/scratch/old"), 100.0);
         again.asked = true;
-        let handed = again.begins();
-        assert!(
-            !again.asked && again.cleared.is_empty(),
-            "a measure begun is still asked for, or left what it was handed"
-        );
-        again.took(Path::new("/home/u/trees/gone"));
-        again.cut_short(handed);
-        assert!(again.asked, "a measure cut short isn't asked for again");
+        let old = (PathBuf::from("/proc/scratch/old"), 100.0);
+        let gone = (PathBuf::from("/proc/trees/gone"), 300.0);
+        let journalled = (PathBuf::from("/proc/cache/emptied"), 50.0);
+        let handed = again.begins(200.0, vec![journalled.clone()]);
+        assert!(!again.asked, "a measure begun is still asked for");
+        let both = [journalled.clone(), old.clone()];
         assert_eq!(
-            again.cleared.iter().collect::<Vec<_>>(),
-            [
-                Path::new("/home/u/scratch/old"),
-                Path::new("/home/u/trees/gone")
-            ],
+            handed.into_iter().collect::<Vec<_>>(),
+            both,
+            "what an earlier run journalled, and this one's clear"
+        );
+        // Cut short, or its thread never run: the next is handed the
+        // same, and what clears took from since.
+        again.took(&gone.0, gone.1);
+        let next = again.begins(400.0, Vec::new());
+        assert_eq!(
+            next.into_iter().collect::<Vec<_>>(),
+            [journalled, old, gone.clone()],
             "what clears took from before the measure and since"
+        );
+        let later = again.begins(100.0 + RESTS, Vec::new());
+        assert_eq!(
+            later.into_iter().collect::<Vec<_>>(),
+            [gone],
+            "a clear a day old ends no rest: no walk that rests is older"
         );
     }
 }

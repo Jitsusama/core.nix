@@ -6,14 +6,14 @@ use super::holders::{home, taken};
 use disk_guard::anchor::Dir;
 use disk_guard::config::Config;
 use disk_guard::holders::{
-    self, Asking, COSTLY, Kind, LastWalk, Measured, Offers, Owner, Place, RESTS, SAID, Sized,
-    Unkept, holders, places,
+    self, Asking, COSTLY, Clears, Kind, LastWalk, Measured, Offers, Owner, Place, RESTS, SAID,
+    Sized, Unkept, holders, places,
 };
 use disk_guard::journal::{Journal, Line};
 use disk_guard::ledger::Noted;
 use disk_guard::subvolume::Stamp;
 use std::cell::Cell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -34,7 +34,8 @@ pub(super) fn plain(
         stamp: &|path, dir| stamp(path, dir).ok_or(Unkept::Unstamped),
         stop,
         read: &|| None,
-        cleared: &BTreeSet::new(),
+        cleared: &Clears::new(),
+        rest: true,
     };
     holders::measure(places, kept, &asking).map(|measured| (measured.sized, measured.spared))
 }
@@ -51,7 +52,8 @@ pub(super) fn plain_kept(
         stamp: &|path, dir| stamp(path, dir).ok_or(Unkept::Unstamped),
         stop: &|| false,
         read: &|| None,
-        cleared: &BTreeSet::new(),
+        cleared: &Clears::new(),
+        rest: true,
     };
     holders::measure_kept(state, places, boot, &asking)
         .map(|measured| (measured.sized, measured.spared))
@@ -83,40 +85,43 @@ pub(super) fn told<'a>(
 }
 
 /// A wall time to measure at: 9 December 2026, 14:23 UTC.
-const THEN: f64 = 1_796_826_180.0;
+pub(super) const THEN: f64 = 1_796_826_180.0;
 
 /// An hour, in seconds.
-const HOUR: f64 = 3600.0;
+pub(super) const HOUR: f64 = 3600.0;
 
 /// A disk whose walks read what `costs` says of each place, by its
 /// folder's name, and nothing of a place not named.
-struct Disk<'a> {
+pub(super) struct Disk<'a> {
     costs: &'a [(&'a str, u64)],
-    stamps: &'a [(&'a str, Stamp)],
+    pub(super) stamps: &'a [(&'a str, Stamp)],
     /// What the thread has read so far, and what the walk of the place
     /// last stamped reads.
     read: Cell<u64>,
     next: Cell<u64>,
     /// How many places it has stamped.
     asked: Cell<usize>,
-    /// The paths clears took from.
-    cleared: BTreeSet<PathBuf>,
+    /// The paths clears took from, and when.
+    pub(super) cleared: Clears,
+    /// Whether a place may rest.
+    pub(super) rest: bool,
 }
 
 impl<'a> Disk<'a> {
-    fn new(costs: &'a [(&'a str, u64)]) -> Self {
+    pub(super) fn new(costs: &'a [(&'a str, u64)]) -> Self {
         Disk {
             costs,
             stamps: &[],
             read: Cell::new(0),
             next: Cell::new(0),
             asked: Cell::new(0),
-            cleared: BTreeSet::new(),
+            cleared: Clears::new(),
+            rest: true,
         }
     }
 
     /// A measure at `now` nothing stops.
-    fn measure(&self, config: &Config, kept: &mut Sized, now: f64) -> Measured {
+    pub(super) fn measure(&self, config: &Config, kept: &mut Sized, now: f64) -> Measured {
         self.measure_until(config, kept, now, &|| false)
             .expect("a measure nothing stopped was cut short")
     }
@@ -158,19 +163,20 @@ impl<'a> Disk<'a> {
             stop,
             read: &reading,
             cleared: &self.cleared,
+            rest: self.rest,
         };
         holders::measure(places(config), kept, &asking)
     }
 }
 
 /// Writes `kib` KiB more into the place at `path` under `root`.
-fn grow(root: &Path, path: &str, kib: usize) {
+pub(super) fn grow(root: &Path, path: &str, kib: usize) {
     fs::write(root.join(path), vec![7u8; kib * 1024]).unwrap();
 }
 
 /// A home, its root, and a disk where the worktree's walk is costly and
 /// the checkout's cheap.
-const COSTS: [(&str, u64); 2] = [("fix-1", COSTLY), ("app", COSTLY - 1)];
+pub(super) const COSTS: [(&str, u64); 2] = [("fix-1", COSTLY), ("app", COSTLY - 1)];
 
 #[test]
 fn a_place_costly_to_walk_keeps_its_size_for_a_day_and_a_cheap_one_is_walked_each_time() {
@@ -200,7 +206,6 @@ fn a_place_costly_to_walk_keeps_its_size_for_a_day_and_a_cheap_one_is_walked_eac
         "a place a byte short of costly wasn't walked: {within:?}"
     );
     assert_eq!(within.spared, 0, "a rest isn't a spare: no stamp vouched");
-    assert_eq!(kept.rested, within.rested, "kept for a guard started again");
     let after = disk.measure(&config, &mut kept, THEN + RESTS);
     assert_eq!(after.rested, BTreeMap::new(), "a day on, the rest is over");
     assert!(
@@ -211,36 +216,6 @@ fn a_place_costly_to_walk_keeps_its_size_for_a_day_and_a_cheap_one_is_walked_eac
 }
 
 #[test]
-fn a_place_a_clear_took_from_is_sized_whatever_rest_it_had() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = fs::canonicalize(dir.path()).unwrap();
-    let config = home(&root);
-    let tree = root.join("trees/fix-1");
-    // A clear of something within the place, of a folder holding it, and
-    // of the place beside it.
-    let cases = [
-        (tree.join("target"), false),
-        (root.join("trees"), false),
-        (tree.clone(), false),
-        (root.join("trees/fix-10"), true),
-        (root.join("src/app"), true),
-    ];
-    for (took, rests) in cases {
-        let mut disk = Disk::new(&COSTS);
-        let mut kept = Sized::default();
-        disk.measure(&config, &mut kept, THEN);
-        disk.cleared.insert(took.clone());
-        let again = disk.measure(&config, &mut kept, THEN + HOUR);
-        assert_eq!(
-            again.rested.contains_key(&tree),
-            rests,
-            "after a clear took from {}",
-            took.display()
-        );
-    }
-}
-
-#[test]
 fn a_walk_whose_reads_cant_be_told_or_whose_size_isnt_whole_never_rests() {
     let walk = |read, unkept| LastWalk {
         at: THEN,
@@ -248,6 +223,7 @@ fn a_walk_whose_reads_cant_be_told_or_whose_size_isnt_whole_never_rests() {
         seconds: 90.0,
         read,
         unkept,
+        folder: None,
     };
     let rests = |walk: &LastWalk| walk.rests(THEN + HOUR);
     assert!(
@@ -371,11 +347,10 @@ fn a_measure_names_its_costliest_walks_costliest_first_and_why_no_stamp_keeps_ea
     let mut kept = Sized::default();
     disk.measure(&config, &mut kept, THEN);
     let rested = disk.measure(&config, &mut kept, THEN + HOUR);
-    let walked: Vec<_> = rested.costliest.iter().map(|(path, _)| path).collect();
     assert_eq!(
-        walked,
-        [&root.join("cache/quests/QEST-20261026-ABCDEF")],
-        "three rested, and the one walked is the costliest of those made"
+        (rested.spared, rested.rested.len(), rested.costliest.len()),
+        (1, 2, 0),
+        "one spared and two rested, and the one walked read too little to be named"
     );
 }
 
@@ -396,11 +371,6 @@ fn a_measure_cut_short_keeps_what_the_walks_before_the_stop_cost() {
         walked,
         [root.join("cache/sccache"), root.join("src/app")],
         "what it walked before the stop, and nothing it never reached"
-    );
-    assert_eq!(
-        kept.rested,
-        BTreeMap::new(),
-        "a cut measure says nothing rested"
     );
     let again = disk.measure(&config, &mut kept, THEN + 60.0);
     assert_eq!(
@@ -436,25 +406,16 @@ fn what_a_walk_cost_outlives_a_boot_and_a_guard_started_again_says_when_each_siz
             stop: &|| false,
             read: &reading,
             cleared: &disk.cleared,
+            rest: true,
         };
         holders::measure_kept(&state, places(&config), Some(boot.to_owned()), &asking)
             .expect("a measure nothing stopped was cut short")
     };
-    assert_eq!(
-        holders::rested(&state),
-        BTreeMap::new(),
-        "before any measure"
-    );
     measure("first", THEN);
     let second = measure("second", THEN + HOUR);
     let rested = BTreeMap::from([(tree, THEN)]);
     assert_eq!(second.rested, rested, "a rest was let go with the boot");
-    assert_eq!(
-        holders::rested(&state),
-        rested,
-        "as the state folder keeps it"
-    );
-    disk_guard::ledger::record(&state, THEN + HOUR, &second.sized).unwrap();
+    disk_guard::ledger::record(&state, THEN + HOUR, &second.sized, &second.rested).unwrap();
     let (at, sized, noted) = disk_guard::ledger::last(&state, places(&config))
         .expect("a guard started again found no measure");
     assert_eq!(
@@ -466,7 +427,7 @@ fn what_a_walk_cost_outlives_a_boot_and_a_guard_started_again_says_when_each_siz
 }
 
 #[test]
-fn a_rested_holder_says_the_day_and_hour_its_size_is_of() {
+fn a_rested_holder_says_the_day_and_minute_its_size_is_of() {
     let place = |path: &str, name: &str| Place {
         path: PathBuf::from(path),
         owner: Owner {
@@ -495,7 +456,7 @@ fn a_rested_holder_says_the_day_and_hour_its_size_is_of() {
         (
             Some(THEN),
             "~/src/app holds 10.0 GiB; nothing in it is a build or cache the guard clears. \
-             That's its size on 2026-12-09 at 14:23 UTC: costly to size, it's sized once a day."
+             That's its size on 2026-12-09 at 14:23 UTC: costly to size, it's sized at most once a day."
         ),
         "a rested holder"
     );
@@ -538,6 +499,7 @@ fn the_journal_says_how_many_places_a_measure_rested_and_each_costly_walk() {
             seconds: 120.5,
             read: Some(5 << 30),
             unkept: Some(Unkept::Unsettled),
+            folder: Some((64_768, 257)),
         },
     };
     journal.write(&walked).unwrap();
@@ -565,12 +527,32 @@ fn the_journal_says_how_many_places_a_measure_rested_and_each_costly_walk() {
 }
 
 #[cfg(target_os = "linux")]
-mod on_a_machine {
+pub(super) mod on_a_machine {
     use super::{COSTLY, HOUR};
     use crate::cli::Machine;
     use crate::counting_by_night::until;
     use crate::daemon::{Home, walks, wall};
     use std::fs;
+    use std::path::Path;
+
+    /// Lays in the `home`'s state folder what a guard before left of a
+    /// costly walk of `place` at `at`: a walk in a test reads nothing
+    /// from disk, its files in memory.
+    pub(crate) fn laid(home: &Home, place: &Path, at: f64) {
+        use std::os::unix::fs::MetadataExt;
+        let folder = fs::metadata(place).unwrap();
+        let walk = serde_json::json!({
+            "at": at, "bytes": 5u64 << 30, "seconds": 60.0, "read": COSTLY,
+            "unkept": "unstamped", "folder": [folder.dev(), folder.ino()],
+        });
+        let place = place.to_string_lossy().into_owned();
+        let walks_kept = serde_json::json!({
+            "boot": null, "places": {}, "walks": serde_json::Map::from_iter([(place, walk)]),
+        });
+        let state = home.root.join("state");
+        fs::create_dir_all(&state).unwrap();
+        fs::write(state.join("sized.json"), walks_kept.to_string()).unwrap();
+    }
 
     #[test]
     fn the_journals_text_says_a_walks_rests_and_each_costly_place_with_no_band() {
@@ -625,23 +607,25 @@ mod on_a_machine {
         );
     }
 
-    /// The scratch's holder, as the status file tells it.
-    fn scratch(home: &Home) -> serde_json::Value {
+    /// The holder at `place`, as the status file tells it.
+    pub(crate) fn holder(home: &Home, place: &Path) -> serde_json::Value {
         let holders = home.status()["holders"].clone();
-        let scratch = home.root.join("scratch");
         holders
             .as_array()
             .and_then(|holders| {
                 holders
                     .iter()
-                    .find(|holder| holder["path"].as_str() == scratch.to_str())
+                    .find(|holder| holder["path"].as_str() == place.to_str())
             })
             .cloned()
-            .unwrap_or_else(|| panic!("no holder is the scratch: {holders}"))
+            .unwrap_or_else(|| panic!("no holder is {}: {holders}", place.display()))
     }
 
-    // A walk in a test reads nothing from disk, its files in memory, so
-    // a costly walk is laid in the state folder as a guard before left it.
+    /// The scratch's holder, as the status file tells it.
+    fn scratch(home: &Home) -> serde_json::Value {
+        holder(home, &home.root.join("scratch"))
+    }
+
     #[test]
     fn a_guard_rests_a_costly_place_says_when_its_size_is_of_and_sizes_it_once_a_clear_took_from_it()
      {
@@ -651,17 +635,7 @@ mod on_a_machine {
         fs::write(home.root.join("scratch/fresh/out"), "x".repeat(8192)).unwrap();
         let began = wall();
         let costly = began - HOUR;
-        let state = home.root.join("state");
-        fs::create_dir_all(&state).unwrap();
-        let walk = serde_json::json!({
-            "at": costly, "bytes": 5u64 << 30, "seconds": 60.0, "read": COSTLY,
-            "unkept": "unstamped",
-        });
-        let place = home.root.join("scratch").to_string_lossy().into_owned();
-        let walks_kept = serde_json::json!({
-            "boot": null, "places": {}, "walks": serde_json::Map::from_iter([(place, walk)]),
-        });
-        fs::write(state.join("sized.json"), walks_kept.to_string()).unwrap();
+        laid(&home, &home.root.join("scratch"), costly);
         let mut guard = home.guard(home.config("100%", "100%"));
         until(&mut guard, began, &|| !walks(&home, "holders").is_empty());
         let walked = walks(&home, "holders");
@@ -682,24 +656,31 @@ mod on_a_machine {
                 .is_some_and(|says| says.contains("That's its size on ")),
             "{rested}"
         );
+        let kept = disk_guard::ledger::load(&home.root.join("state"));
+        assert_eq!(
+            kept.last().map(|entry| entry.rested.clone()),
+            Some([(home.root.join("scratch"), costly)].into()),
+            "the ledger keeps when the rested size is of, for a guard started again"
+        );
         // A pass clears a cold folder in it, and hours on a measure is due.
         home.cold_scratch("old");
         let cleared = || !home.root.join("scratch/old").exists();
         until(&mut guard, began + HOUR, &cleared);
-        until(&mut guard, began + 7.0 * HOUR, &|| {
-            walks(&home, "holders").len() > 1
-        });
-        let walked = walks(&home, "holders");
-        assert_eq!(
-            walked[1]["rested"], 0,
-            "a place a clear took from rested all the same: {walked:?}"
-        );
+        // Whichever measure comes after the clear, one the disk's own
+        // movement began before it or not, the holder says no day once
+        // one walked the place.
         until(&mut guard, began + 7.0 * HOUR, &|| {
             scratch(&home)["as_of"].is_null()
         });
+        let walked = walks(&home, "holders");
+        assert_eq!(
+            walked.last().map(|walk| &walk["rested"]),
+            Some(&serde_json::json!(0)),
+            "a place a clear took from rested all the same: {walked:?}"
+        );
         let sized = scratch(&home);
         assert!(
-            sized["bytes"].as_u64() < Some(1 << 20),
+            matches!(sized["bytes"].as_u64(), Some(bytes) if bytes < 1 << 20),
             "the place wasn't sized anew: {sized}"
         );
         let said: Vec<_> = home
@@ -707,12 +688,10 @@ mod on_a_machine {
             .into_iter()
             .filter(|line| line["event"] == "sized")
             .collect();
-        assert!(
-            said.iter().any(
-                |line| line["path"].as_str() == home.root.join("scratch").to_str()
-                    && line["unkept"].is_string()
-            ),
-            "the journal names no walk of the scratch: {said:?}"
+        assert_eq!(
+            said,
+            [] as [serde_json::Value; 0],
+            "a walk that read nothing from the disk was named"
         );
     }
 }

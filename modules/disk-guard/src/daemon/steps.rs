@@ -445,6 +445,8 @@ impl Guard {
                 }
                 Ok(())
             })();
+            // Emptied or not, it may have taken from the place it is in.
+            self.remeasure.took(&path, tick.wall);
             self.journal.write(&Line::Action {
                 at: tick.wall,
                 band: Band::Healthy,

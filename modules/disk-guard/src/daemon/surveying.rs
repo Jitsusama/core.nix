@@ -711,8 +711,8 @@ impl Guard {
             if held.contains(taken) {
                 continue;
             }
-            if *outcome == Outcome::Reclaimed {
-                self.remeasure.took(taken);
+            if outcome.took() {
+                self.remeasure.took(taken, wall);
             }
             if *outcome == Outcome::Reclaimed
                 && let Some(offered) = &mut self.offered

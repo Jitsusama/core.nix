@@ -24,12 +24,29 @@ const DAY: f64 = 24.0 * 3600.0;
 /// together isn't said as growth.
 const HOUR: f64 = 3600.0;
 
-/// One measurement: when, in wall seconds, and each place's bytes.
+/// When the size of each place a measure rested is of, in wall seconds.
+pub type Rested = BTreeMap<PathBuf, f64>;
+
+/// One measurement: when, in wall seconds, each place's bytes, and when
+/// the size of each place it rested is of, which an entry kept before
+/// places rested lacks. Kept in the entry, so a guard started again
+/// reads the sizes and their days from one file written at once.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
     pub at: f64,
     #[serde(with = "crate::state::paths::keys")]
     pub sizes: BTreeMap<PathBuf, u64>,
+    #[serde(default, with = "crate::state::paths::keys")]
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub rested: Rested,
+}
+
+impl Entry {
+    /// When its size of the place at `path` is of: the walk a rested
+    /// place's size came from, or the measure itself.
+    fn sized_at(&self, path: &Path) -> f64 {
+        self.rested.get(path).copied().unwrap_or(self.at)
+    }
 }
 
 /// How much a place grew, and over how long, in seconds.
@@ -48,14 +65,14 @@ pub type Grown = BTreeMap<PathBuf, Growth>;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Noted {
     pub grew: Grown,
-    pub sized_at: BTreeMap<PathBuf, f64>,
+    pub sized_at: Rested,
 }
 
 impl From<Grown> for Noted {
     fn from(grew: Grown) -> Self {
         Noted {
             grew,
-            sized_at: BTreeMap::new(),
+            sized_at: Rested::new(),
         }
     }
 }
@@ -74,11 +91,17 @@ pub fn load(state: &Path) -> Vec<Entry> {
         .unwrap_or_default()
 }
 
-/// Keeps the measurement `measured`, taken at `at`, letting go of those
-/// past two days, and says how much each place grew.
-pub fn record(state: &Path, at: f64, measured: &[(Place, u64)]) -> io::Result<Grown> {
+/// Keeps the measurement `measured`, taken at `at`, with when the size
+/// of each place it `rested` is of, letting go of those past two days,
+/// and says how much each place grew.
+pub fn record(
+    state: &Path,
+    at: f64,
+    measured: &[(Place, u64)],
+    rested: &Rested,
+) -> io::Result<Grown> {
     let mut entries = load(state);
-    let grew = grown(&entries, at, measured);
+    let grew = grown(&entries, at, measured, rested);
     entries.retain(|entry| at - entry.at <= KEPT);
     entries.push(Entry {
         at,
@@ -86,6 +109,7 @@ pub fn record(state: &Path, at: f64, measured: &[(Place, u64)]) -> io::Result<Gr
             .iter()
             .map(|(place, bytes)| (place.path.clone(), *bytes))
             .collect(),
+        rested: rested.clone(),
     });
     state::save(&state.join(FILE), &entries)?;
     Ok(grew)
@@ -96,8 +120,7 @@ pub fn record(state: &Path, at: f64, measured: &[(Place, u64)]) -> io::Result<Gr
 /// then. A guard started again says these until its own first measure
 /// ends, which on a full home takes minutes, rather than holding nothing.
 /// A place it didn't size, gone since or newly named, waits for that.
-/// Each place that measure rested says when its size is of, as the sizes
-/// kept beside the ledger hold it.
+/// Each place that measure rested says when its size is of.
 pub fn last(state: &Path, places: Vec<Place>) -> Option<Measure> {
     let mut entries = load(state);
     let newest = entries.pop()?;
@@ -109,17 +132,21 @@ pub fn last(state: &Path, places: Vec<Place>) -> Option<Measure> {
         })
         .collect();
     let noted = Noted {
-        grew: grown(&entries, newest.at, &sized),
-        sized_at: crate::holders::rested(state),
+        grew: grown(&entries, newest.at, &sized, &newest.rested),
+        sized_at: newest.rested,
     };
     Some((newest.at, sized, noted))
 }
 
-/// How much each place in `measured` grew since the earliest measurement
-/// within the last day that's at least an hour old. A place that
-/// measurement didn't size has nothing to grow from, so a place newly
-/// named isn't said to have grown from nothing.
-pub fn grown(entries: &[Entry], at: f64, measured: &[(Place, u64)]) -> Grown {
+/// How much each place in `measured`, taken at `at`, grew since the
+/// earliest measurement within the last day that's at least an hour
+/// old. A place that measurement didn't size has nothing to grow from,
+/// so a place newly named isn't said to have grown from nothing. The
+/// growth is over the time between the two walks its sizes are of,
+/// which for a place this measure `rested`, or that one did, is other
+/// than between the measurements: a day's growth read as a rest ends
+/// isn't said to have happened since the measure before.
+pub fn grown(entries: &[Entry], at: f64, measured: &[(Place, u64)], rested: &Rested) -> Grown {
     let Some(then) = entries
         .iter()
         .filter(|entry| at - entry.at <= DAY && at - entry.at >= HOUR)
@@ -130,10 +157,11 @@ pub fn grown(entries: &[Entry], at: f64, measured: &[(Place, u64)]) -> Grown {
     measured
         .iter()
         .filter_map(|(place, bytes)| {
-            let before = then.sizes.get(&place.path)?;
+            let path = &place.path;
+            let before = then.sizes.get(path)?;
             let bytes = bytes.checked_sub(*before).filter(|grew| *grew > 0)?;
-            let over = at - then.at;
-            Some((place.path.clone(), Growth { bytes, over }))
+            let over = rested.get(path).copied().unwrap_or(at) - then.sized_at(path);
+            (over > 0.0).then(|| (path.clone(), Growth { bytes, over }))
         })
         .collect()
 }

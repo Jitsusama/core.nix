@@ -1,6 +1,6 @@
 use disk_guard::holders::{Kind, Offers, Owner, Place, QUEST_BUDGET, holders};
 use disk_guard::ledger::Grown;
-use disk_guard::ledger::{Entry, Growth, grown, last, load, record};
+use disk_guard::ledger::{Entry, Growth, Rested, last, load};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -8,6 +8,16 @@ use std::path::PathBuf;
 const GIB: u64 = 1 << 30;
 const HOUR: f64 = 3600.0;
 const DAY: f64 = 24.0 * HOUR;
+
+/// The growth of a measure that rested no place.
+fn grown(entries: &[Entry], at: f64, measured: &[(Place, u64)]) -> Grown {
+    disk_guard::ledger::grown(entries, at, measured, &Rested::new())
+}
+
+/// Keeps a measure that rested no place.
+fn record(state: &std::path::Path, at: f64, measured: &[(Place, u64)]) -> std::io::Result<Grown> {
+    disk_guard::ledger::record(state, at, measured, &Rested::new())
+}
 
 fn sized(sizes: &[(&str, u64)]) -> Vec<(Place, u64)> {
     sizes
@@ -32,6 +42,7 @@ fn entry(at: f64, sizes: &[(&str, u64)]) -> Entry {
             .iter()
             .map(|(path, bytes)| (PathBuf::from(path), *bytes))
             .collect(),
+        rested: BTreeMap::new(),
     }
 }
 
@@ -148,6 +159,79 @@ fn a_place_whose_name_isnt_utf8_is_kept_and_found_again() {
         grew.grew.get(&odd.path).map(|growth| growth.bytes),
         Some(3 * GIB),
         "its growth wasn't read from the measurement before"
+    );
+}
+
+// A place that rests takes its last walk's size at each measure, so a
+// day's growth is read all at once as the rest ends. Said over the time
+// between the two measures, it read as an hour's.
+#[test]
+fn a_rested_place_s_growth_is_over_the_time_between_the_walks_its_sizes_are_of() {
+    let now = 10.0 * DAY;
+    let walked = now - 23.0 * HOUR;
+    let rested = |at: f64| Entry {
+        rested: Rested::from([(PathBuf::from("/a"), walked)]),
+        ..entry(at, &[("/a", GIB), ("/b", GIB)])
+    };
+    let entries = [rested(now - 2.0 * HOUR), rested(now - HOUR)];
+    // The rest over, both are walked: what the rested one grew is the
+    // day's, and the other's the two hours'.
+    let measured = sized(&[("/a", 5 * GIB), ("/b", 2 * GIB)]);
+    let over = |grew: &Grown, path: &str| grew.get(&PathBuf::from(path)).map(|grew| grew.over);
+    let grew = grown(&entries, now, &measured);
+    assert_eq!(
+        (over(&grew, "/a"), over(&grew, "/b")),
+        (Some(23.0 * HOUR), Some(2.0 * HOUR)),
+        "since the walk the earlier size is of, and since the measure: {grew:?}"
+    );
+    // Rested still, on the same walk, it has grown nothing; rested on a
+    // later walk, it grew between the two walks.
+    let still = Rested::from([(PathBuf::from("/a"), walked)]);
+    let same = disk_guard::ledger::grown(&entries, now, &sized(&[("/a", GIB)]), &still);
+    assert_eq!(same, Grown::new(), "the same walk's size twice");
+    let later = Rested::from([(PathBuf::from("/a"), now - 0.5 * HOUR)]);
+    let grew = disk_guard::ledger::grown(&entries, now, &sized(&[("/a", 3 * GIB)]), &later);
+    assert_eq!(
+        over(&grew, "/a"),
+        Some(22.5 * HOUR),
+        "between the walk this size is of and the one the earlier is of: {grew:?}"
+    );
+}
+
+#[test]
+fn a_guard_started_again_reads_when_each_rested_size_is_of_from_the_measure_itself() {
+    let dir = tempfile::tempdir().unwrap();
+    let rested = Rested::from([(PathBuf::from("/a"), 0.5 * DAY)]);
+    let measured = sized(&[("/a", GIB), ("/b", GIB)]);
+    record(dir.path(), DAY, &measured).unwrap();
+    disk_guard::ledger::record(dir.path(), 2.0 * DAY, &measured, &rested).unwrap();
+    let places = || measured.iter().map(|(place, _)| place.clone()).collect();
+    let (at, _, noted) = last(dir.path(), places()).expect("the ledger kept no measurement");
+    assert_eq!(
+        (at, &noted.sized_at),
+        (2.0 * DAY, &rested),
+        "the newest measure, and the day of the size it rested"
+    );
+    let kept = fs::read_to_string(dir.path().join(disk_guard::ledger::FILE)).unwrap();
+    let kept: serde_json::Value = serde_json::from_str(&kept).unwrap();
+    assert_eq!(
+        (&kept[0].get("rested"), &kept[1]["rested"]),
+        (&None, &serde_json::json!({ "/a": 0.5 * DAY })),
+        "a measure that rested none keeps no such key: {kept}"
+    );
+    // A measure after it that rested none says no day, whatever the
+    // one before it rested.
+    record(dir.path(), 2.5 * DAY, &measured).unwrap();
+    let (_, _, noted) = last(dir.path(), places()).expect("the ledger kept no measurement");
+    assert_eq!(noted.sized_at, Rested::new(), "an earlier measure's rest");
+    // A ledger kept before places rested reads as one that rested none.
+    let old = format!(r#"[{{"at": {DAY}, "sizes": {{"/a": 5}}}}]"#);
+    fs::write(dir.path().join(disk_guard::ledger::FILE), old).unwrap();
+    let (_, sized, noted) = last(dir.path(), places()).expect("an old ledger read as none");
+    assert_eq!(
+        (sized.len(), noted.sized_at),
+        (1, Rested::new()),
+        "a ledger kept before places rested"
     );
 }
 
