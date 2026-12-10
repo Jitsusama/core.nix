@@ -8,7 +8,9 @@
 // they're shown or searched, so a change nobody sees asks none; a key's
 // act is said shown by the first frame begun after its refresh, and what
 // waits on a frame runs each in turn, one that throws said and the rest
-// run still; and an opening says its parts slowest first, and weighs the foot's verbs only
+// run still; a row asked to run once the launcher is gone joins the frame
+// or the moment waited for already (launcher/OnceGone.js); and an
+// opening says its parts slowest first, and weighs the foot's verbs only
 // once the words or the face have changed, and each row's keys once for
 // what's typed, the steps and the mode; an opening's stall is said by the
 // work it ran into, each frame's rows laid out and its sync apart, and its
@@ -43,6 +45,7 @@ import "Felt.js" as Felt
 import "Flash.js" as Flash
 import "Laps.js" as Laps
 import "Makings.js" as Makings
+import "OnceGone.js" as OnceGone
 import "Pacing.js" as Pacing
 import "Presented.js" as Presented
 import "Spots.js" as Spots
@@ -1635,6 +1638,39 @@ QtObject {
             "Error: object thrown / after");
     }
 
+    // Every row waiting for the launcher to be gone runs together, so a row
+    // asked from outside with it shut must never bring forward one of his
+    // still waiting for the frame that draws it closed, nor hold the rest
+    // back by being asked again and again (a council, 2026-12-10). The
+    // launcher's own source, which the check copies beside this file, is
+    // read since no case here runs the launcher itself. Not held: that the
+    // closed frame is the one niri shows.
+    function waitingGone(failures) {
+        check(failures, "a row asked with the launcher shut and nothing waited for begins the"
+            + " moment", OnceGone.waitsOn(false, false, false), "moment");
+        check(failures, "one asked with it shut while a closed frame is waited for joins that"
+            + " frame, the moment not begun before it", OnceGone.waitsOn(false, true, false), "");
+        check(failures, "one asked with it shut while the moment is counted joins the count,"
+            + " never beginning it again", OnceGone.waitsOn(false, false, true), "");
+        check(failures, "one asked with it shut while both are waited for joins them",
+            OnceGone.waitsOn(false, true, true), "");
+        const up = [[false, false], [true, false], [false, true], [true, true]]
+            .map(held => OnceGone.waitsOn(true, held[0], held[1]));
+        check(failures, "a row asked with the launcher up waits for a closed frame afresh,"
+            + " whatever is waited for already", up.join(), "frame,frame,frame,frame");
+        const view = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
+        const wired = "const waits = OnceGone.waitsOn(shown, undrawn.running, later.running);"
+            + " if (waits === \"frame\") { closedFrame = false; later.stop(); undrawn.restart(); }"
+            + " else if (waits === \"moment\") { later.start(); }";
+        check(failures, "the launcher asks the rule what a row waits on, the two waits as they"
+            + " stand, and does only what it answers", view.includes(wired), true);
+        check(failures, "the moment is begun again at the frame's swap and at the end of the"
+            + " second a frame is waited for, and nowhere else",
+            view.split("later.restart()").length - 1, 2);
+        check(failures, "and begun in one place, by a row the rule says begins it",
+            view.split("later.start()").length - 1, 1);
+    }
+
     // Keys refreshed one call each, as Launcher.qml's keyTimed queues them,
     // wait the older first, and the frame begun after shows them all in
     // that order, so the newest is last for keyDrawn, which says a frame by
@@ -3026,6 +3062,7 @@ QtObject {
         costing(failures);
         framing(failures);
         framingKeys(failures);
+        waitingGone(failures);
         presenting(failures);
         wanting(failures);
         waking(failures);

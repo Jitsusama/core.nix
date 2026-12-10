@@ -1030,7 +1030,8 @@ in
   # never two refreshes closer than that however the first was asked for, and
   # a source's rows are wanted only where they're shown or searched, and a
   # key's act is said shown by the first frame begun after its refresh, and
-  # what waits on a frame runs each in turn though one throws, and
+  # what waits on a frame runs each in turn though one throws, and a row
+  # asked to run once the launcher is gone joins what's waited for already, and
   # an opening weighs the foot's verbs only once its words or face change,
   # and a daemon's changes are said presented by place, and they and keys
   # with where their time went, and a closing makes again only the spots of
@@ -1062,6 +1063,7 @@ in
       cp ${../launcher/KeysSaid.js} KeysSaid.js
       cp ${../launcher/Laps.js} Laps.js
       cp ${../launcher/Makings.js} Makings.js
+      cp ${../launcher/OnceGone.js} OnceGone.js
       cp ${../launcher/Order.js} Order.js
       cp ${../launcher/Pacing.js} Pacing.js
       cp ${../launcher/Presented.js} Presented.js
