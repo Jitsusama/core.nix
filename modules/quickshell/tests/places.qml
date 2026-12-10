@@ -1607,12 +1607,14 @@ QtObject {
                 ...SessionLines.leftOff(["a/b", outside], 80),
                 ...SessionLines.noLongerLeftOff([outside], 80),
                 SessionLines.wantBellRung(outside, outside, 80),
+                SessionLines.wantBellHeld(outside, outside, 80),
                 SessionLines.placeUntold(longId, [], 80),
                 SessionLines.viewerGivenUp(longId, "no sessions kitty took it", 80),
                 SessionLines.realmUnnamed(longId, 80),
                 ...SessionLines.leftOff([longId, longId], 80),
                 ...SessionLines.noLongerLeftOff([longId], 80),
-                SessionLines.wantBellRung(longId, longId, 80)]
+                SessionLines.wantBellRung(longId, longId, 80),
+                SessionLines.wantBellHeld(longId, longId, 80)]
                 .filter(line => line.includes("\n") || line.includes(longId)), []);
         // Each whole, so a builder that drops its word, says another's or
         // swaps its two bounds is seen: a folder past the id's 80 is said
@@ -1635,6 +1637,9 @@ QtObject {
                 SessionLines.wantBellRung("a/b", null, 80),
                 SessionLines.wantBellRung("a/b", undefined, 80),
                 SessionLines.wantBellRung("a/b", "ask", 80),
+                SessionLines.wantBellHeld(outside, outside, 80),
+                SessionLines.wantBellHeld("a/b", null, 80),
+                SessionLines.wantBellHeld("a/b", "ask", 80),
                 SessionLines.viewerGivenUp(outside, "no sessions kitty took it", 80),
                 SessionLines.placeUntold(outside, [null, 92, 93], 80),
                 SessionLines.placeUntold("s-1", [], 80)],
@@ -1655,10 +1660,53 @@ QtObject {
                 "sessions: rang the want bell for \"a/b\" (a want)",
                 "sessions: rang the want bell for \"a/b\" (a want)",
                 "sessions: rang the want bell for \"a/b\" (ask)",
+                `sessions: held the want bell for ${heldWord} (${heldWord}), since his desktop `
+                    + "marks him away",
+                "sessions: held the want bell for \"a/b\" (a want), since his desktop marks him "
+                    + "away",
+                "sessions: held the want bell for \"a/b\" (ask), since his desktop marks him away",
                 `sessions: ${heldWord}'s viewer waited on no more, as no sessions kitty took it`,
                 `sessions: ${heldWord}'s place not told focused as its wait ended, behind an empty `
                     + "workspace and window 92 and window 93",
                 "sessions: s-1's place not told focused as its wait ended"]);
+        // He's marked away only by the word "away" on this machine's own
+        // record, which the node says as here or the shell knows by name:
+        // another machine's mark, a word the node doesn't say, a record
+        // with no mark, one that isn't a record, or no record is him here.
+        const mark = word => ({ mark: word, written: 1796879175938 });
+        const marked = (records, machine) => SessionLines.markedAway(records, machine);
+        expect("only this machine's own record marked away says Joel is away",
+            [marked([{ name: "dory", here: true, here_mark: mark("away") }], ""),
+                marked([{ name: "dory", here_mark: mark("away") }], "dory"),
+                marked([{ name: "reef", here_mark: mark("here") },
+                    { name: "dory", here: true, here_mark: mark("away") }], "dory"),
+                marked([{ name: "dory", here: true, here_mark: mark("here") }], "dory"),
+                marked([{ name: "reef", here_mark: mark("away") },
+                    { name: "dory", here: true, here_mark: mark("here") }], "dory"),
+                marked([{ name: "reef", here_mark: mark("away") }], "dory"),
+                marked([{ name: "", here_mark: mark("away") }], ""),
+                marked([{ name: "dory", here: "true", here_mark: mark("away") }], ""),
+                marked([{ name: "dory", here: true }], "dory"),
+                marked([{ name: "dory", here: true, here_mark: null }], "dory"),
+                marked([{ name: "dory", here: true, here_mark: "away" }], "dory"),
+                marked([{ name: "dory", here: true, here_mark: mark("Away") }], "dory"),
+                marked([{ name: "dory", here: true, here_mark: mark("gone") }], "dory"),
+                marked([null, undefined, "dory", 7], "dory"),
+                marked([], "dory")],
+            [true, true, true, false, false, false, false, false, false, false, false, false,
+                false, false, false]);
+        // The bell rings unless he's marked away, and is neither rung nor
+        // said held where no sound is set or notices are held, which
+        // outrank the mark, so a line never says a bell held that was
+        // never going to ring.
+        expect("the want bell is rung, held while he's away, or never due",
+            [SessionLines.wantBell("bell.oga", false, false),
+                SessionLines.wantBell("bell.oga", false, true),
+                SessionLines.wantBell("bell.oga", true, false),
+                SessionLines.wantBell("bell.oga", true, true),
+                SessionLines.wantBell("", false, false),
+                SessionLines.wantBell("", false, true)],
+            ["rung", "held", "", "", "", ""]);
         // Every address is said, twenty to a line, so none past the
         // twentieth is only a count; one line says no part.
         const offLine = "sessions: left off what waits on Joel, out of his reach: ";
@@ -2237,16 +2285,23 @@ QtObject {
             .map(one => typeof one === "string" ? one : JSON.stringify(one)).join("\n");
         expect("a hold resumes the session its command names, by id or by its log's path",
             ["s-plain", "s-script", "s-equals", "01a22da8-30f3-763c-a199-99f6dbcf9629", "s-stem",
-                "s-spaced", "s-given", "s-pla", "30f3-763c-a199-99f6dbcf9629", "s-unnamed",
-                "s-text", "s-model", "s-dashed", ""]
+                "s-spaced", "s-given", "s-pla", "30f3-763c-a199-99f6dbcf9629", "s-text",
+                "s-model", "s-dashed", "s-unnamed", ""]
                 .map(id => SessionStarts.holdResuming(holdsListed, id)),
             [{ id: "h-2", windowed: false }, { id: "h-3", windowed: true },
                 { id: "h-4", windowed: false }, { id: "h-5", windowed: false },
                 { id: "h-8", windowed: false }, { id: "h-11", windowed: false },
                 { id: "h-13", windowed: false }]
-                .concat(Array(5).fill({ id: "", windowed: false }),
+                .concat(Array(4).fill({ id: "", windowed: false }),
                     [{ id: "", windowed: false, unnamed: true, said: "--host" },
+                        { id: "", windowed: false, unnamed: true, said: "" },
                         { id: "", windowed: false }]));
+        expect("a hold nothing may join, listed first, hides none a window can join",
+            SessionStarts.holdResuming([{ id: "--x", command: ["pi", "--session", "s-twice"] },
+                { command: ["pi", "--session", "s-twice"] },
+                { id: "h-ok", command: ["pi", "--session", "s-twice"], joined: 1 }]
+                .map(one => JSON.stringify(one)).join("\n"), "s-twice"),
+            { id: "h-ok", windowed: true });
         expect("only a shell's script is read by its words: a person's words, and pi's own "
             + "-c, name none",
             ["s-said", "s-pis-own"].map(id => SessionStarts.holdResuming(holdsListed, id).id),
@@ -2261,7 +2316,7 @@ QtObject {
             ["h-16", "h-17", "", "h-18", false]);
         expect("the harness's waiting join is read as a pi's hold, since with no host it "
             + "runs that pi",
-            [undefined, { seated: {}, hosted: [] }]
+            [undefined, { seated: {}, hosts: () => false }]
                 .map(here => SessionStarts.holdResuming(holdsListed, "s-waiting", here).id),
             ["h-19", "h-19"]);
         // Joel's own again: a hold whose pi moved on to another session.
@@ -2271,7 +2326,7 @@ QtObject {
             { here: false, held: "h-4", presence: { session: "s-far" } },
             { here: true, held: null, presence: { session: "s-unheld" } },
             { here: true, held: "h-8", presence: {} }, null];
-        const seated = { seated: SessionStarts.seatedIn(seats), hosted: [] };
+        const seated = { seated: SessionStarts.seatedIn(seats), hosts: () => false };
         expect("a hold another session sits in resumes none, whatever its command names",
             ["s-plain", "s-script", "s-equals", "s-stem", "s-moved-on"]
                 .map(id => SessionStarts.holdResuming(holdsListed, id, seated).id),
@@ -2297,11 +2352,25 @@ QtObject {
                     { session: "s-unread", host: "h-bg", pid: 7 }]]);
         expect("a viewer's hold resumes its session only while a host here runs it, or it "
             + "sits in the hold itself",
-            [undefined, { seated: {}, hosted: [] }, { seated: {}, hosted: ["s-viewed"] },
-                { seated: { "h-12": "s-viewed" }, hosted: [] },
-                { seated: { "h-12": "s-other" }, hosted: ["s-viewed"] }]
+            [undefined, { seated: {}, hosts: () => false }, { seated: {}, hosts: () => true },
+                { seated: { "h-12": "s-viewed" }, hosts: () => false },
+                { seated: { "h-12": "s-other" }, hosts: () => true }]
                 .map(here => SessionStarts.holdResuming(holdsListed, "s-viewed", here).id),
             ["", "", "h-12", "h-12", "h-12"]);
+        // Its answer is read from a host's list on disk, the shell
+        // standing still as it is.
+        const hostsAsked = [];
+        const asking = held => ({ seated: held, hosts: id => {
+            hostsAsked.push(id);
+            return true;
+        } });
+        expect("whether a host runs a session is asked only for a viewer's hold of it "
+            + "that it doesn't sit in itself",
+            [["s-plain", "s-script", "s-waiting", "s-none", "s-viewed"]
+                .map(id => SessionStarts.holdResuming(holdsListed, id, asking({})).id),
+                SessionStarts.holdResuming(holdsListed, "s-viewed",
+                    asking({ "h-12": "s-viewed" })).id, hostsAsked],
+            [["h-2", "h-3", "h-19", "", "h-12"], "h-12", ["s-viewed"]]);
         expect("nothing listed resumes nothing",
             [SessionStarts.holdResuming("", "s-1"), SessionStarts.holdResuming(undefined, "s-1")],
             [{ id: "", windowed: false }, { id: "", windowed: false }]);

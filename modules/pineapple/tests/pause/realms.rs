@@ -11,8 +11,32 @@ use super::Machine;
 /// What a case sets as `unreached` to have the link to `room` down.
 pub(super) const LINK_DOWN: &str = "the room's link";
 
+/// What a case sets as `unreached` to have `room` keep what it is
+/// handed and its answer lost on the way back.
+pub(super) const ANSWER_LOST: &str = "the room's answer";
+
+/// The fields a node keeps of a stop, and of when it was resumed
+/// (mycelium's `src/stop_kept.rs` at 72485992), which needs none but
+/// its id. Its client refuses a record holding any other before any
+/// link is asked, ending 64, which pineapple reads as an act that
+/// isn't for the machine and follows with a run: so the fake fails
+/// the case that put such a record, whatever machine it names, where
+/// an answer of 64 would pass unseen by each case that counts no run.
+const KEPT: [&str; 8] = [
+    "id", "shadow", "said_by", "where", "words", "reaches", "resumed", "sent",
+];
+
+/// The first field of `copy` no node keeps, where it holds one.
+fn unkept(copy: &Value) -> Option<&String> {
+    fn among<'a>(of: &'a Value, kept: &[&str]) -> Option<&'a String> {
+        let mut fields = of.as_object()?.keys();
+        fields.find(|field| !kept.contains(&field.as_str()))
+    }
+    among(copy, &KEPT).or_else(|| among(&copy["resumed"], &["at", "by"]))
+}
+
 /// What mycelium answers an act on the stops another machine's node
-/// keeps, `asked` after `stops keep` or `stops drop`, by the machine
+/// keeps, `asked` after `stops keep`, by the machine
 /// named, as its client ends and what it says (mycelium's design of
 /// the act): `room` keeps a stops folder of its node's, which keeps
 /// each copy under its id and names where it came from, while its link
@@ -20,7 +44,8 @@ pub(super) const LINK_DOWN: &str = "the room's link";
 /// `full` holds as many as it may; `slow` didn't answer in time, so
 /// whether it kept the copy isn't known; `away` has no link up; `bare` was
 /// told no folder; and any other, as the Mac, is one of Joel's own that
-/// this machine never made. Words set any other way than a realm, a
+/// this machine never made. A record holding a field no node keeps
+/// fails its case. Words set any other way than a realm, a
 /// `--`, the machine and one word more fail as nothing here reads, so
 /// no case passes on them.
 pub(super) fn stops(machine: &mut Machine, act: &str, asked: &[&str]) -> Result<String, String> {
@@ -28,12 +53,23 @@ pub(super) fn stops(machine: &mut Machine, act: &str, asked: &[&str]) -> Result<
     let (["--", at, last] | ["--realm", _, "--", at, last]) = asked else {
         return ended(&format!("the fake can't read {asked:?}"), 1);
     };
+    if act != "keep" {
+        return ended(
+            &format!("the fake takes no {act}, which nothing here asks"),
+            1,
+        );
+    }
+    let mut copy: Value = serde_json::from_str(last).expect("a record as JSON");
+    let stray = unkept(&copy);
+    assert!(
+        stray.is_none(),
+        "a node keeps no field {stray:?} of a stop, which {at} was asked to keep"
+    );
     match *at {
         "room" if machine.unreached == Some(LINK_DOWN) => {
             ended("unreached: no link reaches room now", 69)
         }
-        "room" if act == "keep" => {
-            let mut copy: Value = serde_json::from_str(last).expect("a record as JSON");
+        "room" => {
             let id = copy["id"].as_str().expect("a copy names its id").to_owned();
             let key = ("room".to_owned(), id);
             let held = machine
@@ -51,12 +87,10 @@ pub(super) fn stops(machine: &mut Machine, act: &str, asked: &[&str]) -> Result<
             }
             copy["carried_from"] = Value::from("here");
             machine.kept.insert(key, copy);
+            if machine.unreached == Some(ANSWER_LOST) {
+                return ended("unknown: room didn't answer within 30 s", 75);
+            }
             Ok("kept\n".to_owned())
-        }
-        "room" => {
-            let key = ("room".to_owned(), (*last).to_owned());
-            machine.kept.remove(&key);
-            Ok("dropped\n".to_owned())
         }
         "full" => ended("refused: full holds 256 stops already", 65),
         "slow" => ended("unknown: slow didn't answer within 30 s", 75),

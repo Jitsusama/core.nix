@@ -26,8 +26,8 @@ pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
             ),
             "a look reads it, or finds it taken away as one that will never read has to be, \
              which undoes it here alone: what it holds on each machine it reached holds \
-             on until its record there is resumed and any starts the stop itself refused \
-             there are let go",
+             on until its record there is resumed, or dropped where the machine's own \
+             node keeps its stops, and any starts the stop itself refused there are let go",
         ),
         Missed::Folder(why) => (
             couldnt(

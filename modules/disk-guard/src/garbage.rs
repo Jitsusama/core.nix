@@ -11,7 +11,7 @@
 mod ran;
 
 use ran::{failed, name, output};
-pub(crate) use ran::{last_words, ran};
+pub(crate) use ran::{last_words, ran, streamed};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::cmp::Reverse;

@@ -134,6 +134,8 @@ fn here(host: &str, id: &str, failed: Vec<String>) -> Took {
 /// says first what has one asked: the stop's record back here,
 /// resumed, at which the next try asks the machine to resume and this
 /// is told no more. Then it says what ends the hold there by hand,
+/// its record resumed there, or dropped by the person's own word where
+/// the machine's node keeps its stops and nothing else may write one,
 /// which leaves the telling here as it is; where that is done and the
 /// record brought back after, the resume is asked there once more.
 /// Nothing is told, either, while the record is back standing: no
@@ -150,11 +152,12 @@ fn here(host: &str, id: &str, failed: Vec<String>) -> Took {
 /// go, and its own are of the realm it was given in
 /// (src/pause/stop.sh).
 pub(super) const NO_RECORD: &str = "the stop's record here is gone or is none of its own, so \
-     nothing here can ask a resume there: what the stop holds there holds on until the \
-     stop's record is back here, resumed, which asks the resume there and ends this \
-     telling; resuming its record there, and letting go any starts the stop itself \
-     refused there as mycelium starts resume does for their realm, ends the hold there \
-     and not this telling";
+     nothing here can ask a resume there: what the stop holds there holds on until its \
+     record is back here, resumed, which asks one there and ends this telling; resuming \
+     it there, or dropping it from here by mycelium [--realm REALM] stops drop -- \
+     MACHINE ID, where its node keeps it, and letting go any starts the stop \
+     refused there as mycelium starts resume does for their realm, ends the hold there, \
+     not this telling";
 
 /// The stop `id`'s own record out of what was `read` under its name,
 /// as a listing would take it: by the id it gives, or else its file's

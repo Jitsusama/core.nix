@@ -1,4 +1,4 @@
-//! A stop kept, or dropped, by a machine's own node rather than by a run
+//! A stop kept by a machine's own node rather than by a run
 //! there: the road a stop takes to a machine whose agents can read the
 //! stops folder and can't write it.
 //!
@@ -107,12 +107,19 @@
 //! alone, so it holds no other stop back from the machine. A node
 //! counts every record in its folder against a bound, and at it makes
 //! room by taking away the resumed record sent longest ago, so no
-//! resumed copy keeps a standing stop out. Only a stop kept here no
-//! longer is dropped: one a reader kept from an answer no second ask
-//! agreed with, forgotten moments on, or one whose record a hand took
-//! away. Nothing then orders a keep of it still on its way, which,
-//! landing after the drop, would stand there with no record here to
-//! resume it by.
+//! resumed copy keeps a standing stop out. A stop kept here no longer
+//! is ended there the same way, and never dropped: one a reader kept
+//! from an answer no second ask agreed with, forgotten moments on, or
+//! one whose record a hand took away. Its record gone, the node is
+//! handed a bare copy under its id that says it was resumed, by this
+//! machine as it keeps it no longer, and sent later than the last
+//! copy put for it: a keep of it still on its way is refused when it
+//! lands, where after a drop it would stand with no record here to
+//! resume it by. So nothing is dropped from here, and a drop is left
+//! to the person's hand. A resumed copy the node took away to make
+//! room refuses nothing after: a keep sent before it that landed only
+//! then, hundreds of records on, would stand, and nothing here would
+//! ask it resumed again.
 //!
 //! The road is chosen by the answer, or by what is remembered of the
 //! machine, and nothing is written of which a
@@ -125,9 +132,11 @@
 //! that copy's resume would be a run, which never starts there: the
 //! copy would stand, its machine stopped, until the mycelium here was
 //! brought forward again, or the person dropped the copy by hand with
-//! `mycelium stops drop MACHINE NAME` from a machine whose mycelium
-//! has the act. A pineapple from before this road leaves a copy
-//! standing the same way, since the run is all it asks.
+//! `mycelium [--realm REALM] stops drop -- MACHINE ID`, the id
+//! being the name the stop is kept under here, from a
+//! machine whose mycelium has the act. A
+//! pineapple from before this road leaves a copy standing the same
+//! way, since the run is all it asks.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -140,8 +149,8 @@ use super::super::{AT_ONCE, Runs, unstarted};
 use super::look::BROKE;
 use super::{Failed, Here, taken_away};
 
-/// mycelium's word for the acts on a machine's stops, said before `keep`
-/// or `drop`.
+/// mycelium's word for the acts on a machine's stops, said before
+/// `keep`, the one act asked from here.
 const ACT: &str = "stops";
 
 /// How mycelium's client ends where the act was put nowhere that could
@@ -171,9 +180,6 @@ const UNKEPT: [i32; 4] = [NO_FOLDER, TOO_OLD, UNREAD_HERE, NOT_ITS_MAKER];
 /// What mycelium's client prints first once a node has kept a copy.
 const KEPT: &str = "kept";
 
-/// What it prints first once a node has dropped one, or held none.
-const DROPPED: &str = "dropped";
-
 /// How what a failed run said ends, before the status its program ended
 /// with (src/pause/system.rs).
 const ENDED: &str = "(exit status: ";
@@ -188,10 +194,16 @@ const COPIED: [&str; 7] = [
     "id", "shadow", "said_by", "where", "words", "reaches", "resumed",
 ];
 
-/// The field of a copy that says when it was sent, in milliseconds:
-/// as this machine's clock reads, one past the stamp noted for its
-/// stop before its give, or as the lot before it in its give says,
-/// whichever is latest. A node orders one id's keeps by it.
+/// Who a bare copy says resumed a stop kept here no longer, before
+/// this machine's name.
+const ENDER: &str = "pineapple, which keeps it no longer on ";
+
+/// The field of a copy that says when it was sent, in milliseconds,
+/// which a node orders one id's keeps by: as this machine's clock
+/// reads, and no sooner than the moment its look, stop or try began,
+/// than one past the stamp noted for its stop before its give, or
+/// kept in mind where the note took no write, or than the lot before
+/// it in its give says.
 const SENT: &str = "sent";
 
 /// The most characters of a stop's words a copy holds as they were
@@ -259,13 +271,16 @@ pub(super) type Takers = BTreeSet<(Option<String>, String)>;
 pub(in crate::pause) enum Act<'a> {
     /// To keep this record as it is here, standing or resumed.
     Keep(&'a Value),
-    /// To drop the copy it was given, its record kept here no longer.
-    Drop,
+    /// To hold the stop as ended, its record kept no longer on this
+    /// machine, which is named, as of the moment given, in
+    /// milliseconds: a node keeps a bare copy that says it was
+    /// resumed then, and a run takes away the copy it was given.
+    End(&'a str, u64),
 }
 
 /// How a node answered the act.
 pub(in crate::pause) enum Answer {
-    /// It kept or dropped the copy.
+    /// It kept the copy.
     Done,
     /// The act isn't for this machine, so the run is asked of it: with
     /// what was said of why, by its node of no folder, by whichever
@@ -304,47 +319,54 @@ pub fn copy(name: &str, record: &Value, sent: u64) -> Value {
     Value::Object(copy)
 }
 
+/// The copy a node is handed at `sent` for the stop `name`, kept on
+/// `host` no longer as of `at`: bare of all but its id, that it was
+/// resumed, by what and when, and when it was sent, the record a
+/// fuller copy would be made from being gone. A node asks no more of
+/// a record than its id (mycelium's `src/stop_kept.rs` at 72485992,
+/// whose `Record` holds every other field as one that may be absent).
+/// When it was resumed is the moment the look that found it gone
+/// began, as the clock read; when it was sent is what orders it, and
+/// may be later than any moment the clock has read.
+fn ended_copy(name: &str, host: &str, at: u64, sent: u64) -> Value {
+    json!({
+        "id": name,
+        "resumed": {"at": at, "by": format!("{ENDER}{host}")},
+        SENT: sent,
+    })
+}
+
 /// What `mycelium` is asked for `act` on the stop `name` at `target`,
-/// as one sent at `sent`, and the word it prints first once that is
-/// done: a keep of the record's copy, or a drop by name. The machine
-/// and what follows it come after a `--`, so neither is read as an
-/// option whatever it opens with: a stop's name here may open with a
-/// dash.
+/// as one sent at `sent`: a keep of the record's copy, or, of a stop
+/// kept here no longer, a keep of a bare copy that says it was
+/// resumed. The machine and what follows it come after a `--`, so
+/// neither is read as an option whatever it opens with.
 pub(in crate::pause) fn asked(
     act: Act<'_>,
     name: &str,
     target: &Reached,
     sent: u64,
-) -> (Vec<String>, &'static str) {
-    let kept = match act {
-        Act::Keep(record) => Some(copy(name, record, sent).to_string()),
-        Act::Drop => None,
+) -> Vec<String> {
+    let copy = match act {
+        Act::Keep(record) => copy(name, record, sent),
+        Act::End(host, at) => ended_copy(name, host, at, sent),
     };
-    let (verb, done) = if kept.is_some() {
-        ("keep", KEPT)
-    } else {
-        ("drop", DROPPED)
-    };
-    let mut args = reach::asked(&[ACT, verb], target.realm.as_deref());
+    let mut args = reach::asked(&[ACT, "keep"], target.realm.as_deref());
     args.push("--".to_owned());
     args.push(target.machine.clone());
-    args.push(kept.unwrap_or_else(|| name.to_owned()));
-    (args, done)
+    args.push(copy.to_string());
+    args
 }
 
-/// How mycelium's `answer` to the act reads, `done` being the word it
-/// prints first once the act is done and `unstarted` how a run that
-/// couldn't start here begins. Only an answer that opens with `done` is
-/// the act done, since a copy taken as kept when it wasn't leaves agents
-/// running through a stop untold; a failure is read by how the client
-/// ended, and one that ended any way unnamed here failed.
-pub(in crate::pause) fn read(
-    answer: Result<String, String>,
-    done: &str,
-    unstarted: &str,
-) -> Answer {
+/// How mycelium's `answer` to the act reads, `unstarted` being how a
+/// run that couldn't start here begins. Only an answer that opens with
+/// the word for a copy kept is the act done, since a copy taken as
+/// kept when it wasn't leaves agents running through a stop untold; a
+/// failure is read by how the client ended, and one that ended any way
+/// unnamed here failed.
+pub(in crate::pause) fn read(answer: Result<String, String>, unstarted: &str) -> Answer {
     let why = match answer {
-        Ok(text) if text.split_whitespace().next() == Some(done) => return Answer::Done,
+        Ok(text) if text.split_whitespace().next() == Some(KEPT) => return Answer::Done,
         Ok(text) if text.trim().is_empty() => {
             return Answer::Failed(Failed {
                 why: "mycelium answered nothing".to_owned(),
@@ -356,7 +378,7 @@ pub(in crate::pause) fn read(
         Ok(text) => {
             return Answer::Failed(Failed {
                 why: format!(
-                    "mycelium didn't answer `{done}`: {}",
+                    "mycelium didn't answer `{KEPT}`: {}",
                     reach::start_of(&text)
                 ),
                 never_ran: false,
@@ -423,8 +445,7 @@ fn ended(why: &str) -> Option<i32> {
 /// them no longer, in any realm. The first lot's copies say they
 /// were sent at `sent`, which whoever asks noted before, and each
 /// lot's after it as the clock reads then and no sooner; `sent` is
-/// left as when the last lot's say they were, and is moved on so for
-/// the lots of a drop as well, which says none.
+/// left as the last lot was stamped.
 pub(super) fn give(
     here: Here<'_>,
     runs: &mut dyn Runs,
@@ -461,30 +482,29 @@ pub(super) fn give(
         let mut run = |one: &Reached| {
             let script = script.get_or_insert_with(|| match act {
                 Act::Keep(record) => super::script(name, record, here.host),
-                Act::Drop => taken_away(name),
+                Act::End(..) => taken_away(name),
             });
             reach::run_there(&one.machine, one.realm.as_deref(), script.clone())
         };
-        // The word that says an act done, or none for a machine known
-        // to take the run, which is asked that in the act's place.
-        let (first, done): (Vec<Vec<String>>, Vec<Option<&str>>) = lot
+        // Whether each is asked the act, or, known to take the run,
+        // that in the act's place.
+        let (first, acts): (Vec<Vec<String>>, Vec<bool>) = lot
             .iter()
             .map(|one| {
                 if takers.contains(&taker(one)) {
-                    return (run(one), None);
+                    return (run(one), false);
                 }
-                let (args, done) = asked(act, name, one, sent);
-                (args, Some(done))
+                (asked(act, name, one, sent), true)
             })
             .unzip();
-        let known: Vec<bool> = done.iter().map(Option::is_none).collect();
+        let known: Vec<bool> = acts.iter().map(|act| !act).collect();
         let read: Vec<Answer> = all(runs, mycelium, &first)
             .into_iter()
-            .zip(done)
-            .map(|(answer, done)| match (answer, done) {
-                (answer, Some(done)) => read(answer, done, &unstarted),
-                (Ok(_), None) => Answer::Done,
-                (Err(why), None) => Answer::Failed(run_failed(&why, None, &unstarted)),
+            .zip(acts)
+            .map(|(answer, node)| match (answer, node) {
+                (answer, true) => read(answer, &unstarted),
+                (Ok(_), false) => Answer::Done,
+                (Err(why), false) => Answer::Failed(run_failed(&why, None, &unstarted)),
             })
             .collect();
         let unkept: Vec<Vec<String>> = lot
@@ -543,8 +563,10 @@ fn forget(takers: &mut Takers, failed: &Failed, machine: &str) {
 }
 
 /// How a run that failed saying `why` failed, told with what was
-/// `said` of the act before it, where anything was.
-fn run_failed(why: &str, said: Option<String>, unstarted: &str) -> Failed {
+/// `said` of the act before it, where anything was. A stop on
+/// everything reads its own runs by this too, so that one reading
+/// says of each road whether a run may have landed.
+pub(in crate::pause) fn run_failed(why: &str, said: Option<String>, unstarted: &str) -> Failed {
     let run = reach::without_begun(why);
     Failed {
         alone: unsent(why, unstarted),
@@ -574,227 +596,4 @@ fn all(runs: &mut dyn Runs, mycelium: &Path, asked: &[Vec<String>]) -> Vec<Resul
 }
 
 #[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::{
-        ACT_SAID, Act, Answer, CUT, DROPPED, HERE_SAID, KEPT, NODE_SAID, Reached, WORDS_MOST,
-        asked, copy, read, run_failed,
-    };
-
-    /// How `answer` to an act that prints `done` reads: which way, and
-    /// for a failure whether it never ran, what it holds back, its
-    /// machine or, alone, the stop a node refused or one never sent,
-    /// and why; for an act left to the run, who said so, the machine
-    /// of itself or another.
-    fn reads(answer: Result<&str, &str>, done: &str) -> (&'static str, bool, &'static str, String) {
-        let answer = answer.map(str::to_owned).map_err(str::to_owned);
-        match read(answer, done, "mycelium can't run: ") {
-            Answer::Done => ("done", false, "", String::new()),
-            Answer::Unkept(why, its_own) => {
-                let who = if its_own { "itself" } else { "another" };
-                ("unkept", false, who, why.unwrap_or_default())
-            }
-            Answer::Failed(failed) => {
-                let holds = match (failed.alone, failed.refused) {
-                    (false, false) => "machine",
-                    (true, false) => "unsent",
-                    (true, true) => "refused",
-                    (false, true) => "refused, yet not alone",
-                };
-                ("failed", failed.never_ran, holds, failed.why)
-            }
-        }
-    }
-
-    #[test]
-    fn an_act_names_its_realm_first_and_its_machine_and_stop_after_the_options_end() {
-        let room = |realm: Option<&str>| Reached {
-            machine: "room".to_owned(),
-            realm: realm.map(str::to_owned),
-            asked: true,
-        };
-        let standing = json!({"words": "stop", "resumed": null});
-        let resumed = json!({"words": "stop", "resumed": {"at": 5}});
-        let words = |act: Act<'_>, name: &str, realm: Option<&str>| {
-            let (args, done) = asked(act, name, &room(realm), 9);
-            (args.join(" "), done)
-        };
-        assert_eq!(
-            words(Act::Keep(&standing), "n", Some("work")),
-            (
-                concat!(
-                    "stops keep --realm work -- room ",
-                    r#"{"id":"n","resumed":null,"sent":9,"words":"stop"}"#
-                )
-                .to_owned(),
-                KEPT
-            ),
-            "a standing stop is a keep of its copy, in the realm the machine is reached in, \
-             saying when it was sent"
-        );
-        assert_eq!(
-            (
-                words(Act::Keep(&resumed), "n", None),
-                words(Act::Drop, "-x", None)
-            ),
-            (
-                (
-                    r#"stops keep -- room {"id":"n","resumed":{"at":5},"sent":9,"words":"stop"}"#
-                        .to_owned(),
-                    KEPT
-                ),
-                ("stops drop -- room -x".to_owned(), DROPPED)
-            ),
-            "a stop resumed is a keep of its copy as resumed, so a node holds what refuses \
-             the stop sent before it; one kept here no longer is a drop by name, and a \
-             name that opens with a dash comes after the options' end"
-        );
-    }
-
-    #[test]
-    fn only_the_word_for_the_act_asked_reads_as_done() {
-        let done = ("done", false, "", String::new());
-        assert_eq!(reads(Ok("kept\n"), KEPT), done, "a keep kept");
-        assert_eq!(
-            reads(Ok("dropped slack-C1-1.0\n"), DROPPED),
-            done,
-            "a drop dropped, whatever follows the word"
-        );
-        for (said, why) in [
-            ("dropped\n", "mycelium didn't answer `kept`: dropped"),
-            ("keptish\n", "mycelium didn't answer `kept`: keptish"),
-            ("not kept\n", "mycelium didn't answer `kept`: not kept"),
-            (" \n", "mycelium answered nothing"),
-        ] {
-            assert_eq!(
-                reads(Ok(said), KEPT),
-                ("failed", false, "machine", why.to_owned()),
-                "{said:?} doesn't say the copy is kept, so the stop is given again"
-            );
-        }
-    }
-
-    #[test]
-    fn how_the_client_ended_says_whether_the_run_is_asked_or_the_act_failed() {
-        for (status, who, whose) in [
-            (78, Some(NODE_SAID), "itself"),
-            (76, Some(ACT_SAID), "another"),
-            (64, Some(HERE_SAID), "another"),
-            (77, None, "itself"),
-        ] {
-            let said =
-                format!("mycelium: of (exit status: 65), not for it (exit status: {status})");
-            let told = who.map_or_else(String::new, |who| format!("{who}{said}"));
-            assert_eq!(
-                reads(Err(&said), KEPT),
-                ("unkept", false, whose, told),
-                "ending {status}, the act isn't for the machine, and what was said of why \
-                 is kept to tell, opened by who is known to have said it; only the \
-                 machine's own node, or its end of the link, says it of the machine itself"
-            );
-        }
-        let room = "r".repeat(34);
-        let old = format!(
-            "mycelium: too-old: {room}'s link here is too old to carry a stop's record \
-             (exit status: 76)"
-        );
-        let (.., told) = reads(Err(&old), KEPT);
-        assert!(
-            told.starts_with(&format!("{ACT_SAID}mycelium: too-old: {room}'s link here ")),
-            "the longest of the lines its owners word for 76, of a room named in 34 \
-             characters, still says whose is too old in the start that is told: {told}"
-        );
-        let unreached = "mycelium: unreached: no link reaches room now (exit status: 69)";
-        assert_eq!(
-            reads(Err(unreached), KEPT),
-            ("failed", true, "machine", unreached.to_owned()),
-            "one the act never reached never ran it, as a run that never ran"
-        );
-        for refused in [
-            "mycelium: refused: its folder holds 256 stops (exit status: 65)",
-            "mycelium: said (exit status: 78) of another (exit status: 65)",
-        ] {
-            assert_eq!(
-                reads(Err(refused), KEPT),
-                ("failed", false, "refused", refused.to_owned()),
-                "a record a node refused failed alone, whatever else its machine takes, \
-                 as one its node answered, and no run is asked"
-            );
-        }
-        for said in [
-            "mycelium: unknown: room didn't answer within 30 s (exit status: 75)",
-            "mycelium: No such file or directory (os error 2) (exit status: 1)",
-            "mycelium: cut off (exit status: 78) (signal: 9 (SIGKILL))",
-            "mycelium: (exit status: 78 )",
-        ] {
-            assert_eq!(
-                reads(Err(said), KEPT),
-                ("failed", false, "machine", said.to_owned()),
-                "any other end is a failure that may have reached it, and no run is asked"
-            );
-        }
-        let unsent = "mycelium can't run: Argument list too long (os error 7)";
-        assert_eq!(
-            reads(Err(unsent), KEPT),
-            ("failed", false, "unsent", unsent.to_owned()),
-            "an act that couldn't start here sent nothing, so it too failed alone"
-        );
-        for printed in [
-            "mycelium can't run: so it printed (exit status: 1)",
-            "mycelium can't run: so it printed (signal: 9 (SIGKILL))",
-            "mycelium can't run: so it printed (signal: 34)",
-        ] {
-            assert_eq!(
-                (
-                    reads(Err(printed), KEPT),
-                    run_failed(printed, None, "mycelium can't run: ").alone,
-                ),
-                (("failed", false, "machine", printed.to_owned()), false),
-                "a client that started ended with a status or by a signal, so what it \
-                 or a machine's run printed, opening as one that couldn't start does, \
-                 is no act or run unsent"
-            );
-        }
-        assert!(
-            run_failed(unsent, None, "mycelium can't run: ").alone,
-            "and a run that couldn't start here is one unsent, as an act"
-        );
-    }
-
-    #[test]
-    fn a_copy_holds_what_a_guard_reads_under_the_name_kept_here_with_its_words_cut() {
-        let long = "\u{e9}".repeat(WORDS_MOST + 1);
-        let record = json!({
-            "id": "slack:C1:1.0", "shadow": false, "said_by": "U1", "where": "there",
-            "words": long, "said_at": "1.0", "heard_at": 2, "by_joel": false,
-            "reaches": ["everything"], "fell_back": false, "resumed": null,
-            "widened": {"at": 1, "by": "joel"}, "stopped_by": null,
-        });
-
-        let copied = copy("slack-C1-1.0", &record, 7);
-
-        let cut = format!("{}{CUT}", "\u{e9}".repeat(WORDS_MOST));
-        assert_eq!(
-            copied,
-            json!({
-                "id": "slack-C1-1.0", "shadow": false, "said_by": "U1", "where": "there",
-                "words": cut, "reaches": ["everything"], "resumed": null, "sent": 7,
-            }),
-            "only what a guard reads, the id the file's name, when it was sent, the words \
-             cut by characters"
-        );
-        let mut whole = record.clone();
-        whole["words"] = json!("\u{e9}".repeat(WORDS_MOST));
-        assert_eq!(
-            copy("n", &whole, 0)["words"],
-            whole["words"],
-            "words no longer than the most are kept whole"
-        );
-        assert_eq!(
-            copy("n", &json!({"shadow": false, "sent": 1}), 3),
-            json!({"id": "n", "shadow": false, "sent": 3}),
-            "a field the record lacks is left out"
-        );
-    }
-}
+mod tests;

@@ -2,6 +2,7 @@
 //! survey offers it.
 
 use crate::discover::{dir, file};
+use crate::parked::left_lately;
 use crate::survey::{DAY, config, find, now, offers, offers_sized, real, surveyed, written_ago};
 use disk_guard::activity::Process;
 use disk_guard::plan::Class;
@@ -407,15 +408,7 @@ fn a_quest_a_live_session_works_on_keeps_what_it_left_lately() {
             &sessions.join(format!("{id}.json")),
             &format!(r#"{{"quest":"{id}","process":{{{process}}}}}"#),
         );
-        let workspace = dir(&workspaces.join(id));
-        let script = workspace.join("tmp/splice.sh");
-        file(&script, "x");
-        written_ago(&script, 1.5 * DAY);
-        let lab = dir(&workspace.join("lab"));
-        file(&lab.join("run.log"), "x");
-        written_ago(&lab.join("run.log"), 8.0 * DAY);
-        written_ago(&lab, 8.0 * DAY);
-        [script, lab]
+        left_lately(&dir(&workspaces.join(id)))
     };
     let token = lstart_wall(2026, 11, 15, [17, 43, 8]);
     let linux = left("QEST-20200101-LINUXA", r#""pid":41,"startTicks":500"#);

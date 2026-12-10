@@ -26,13 +26,14 @@
 //! A note that couldn't be written before the put, which goes ahead
 //! all the same, a stop waiting on no disk: the stamp is then in this
 //! daemon's memory alone, and a restart reads the older one. And a
-//! note lost, which leaves the clock alone to order by. The note is
-//! put in place unsynced, for the same reason, a disk being slowest
-//! when agents write hardest: so a power loss may put back the note
-//! from before a give, with its older stamp, as well as none. In each
-//! a keep is refused until it is stamped no sooner than the copy the
-//! node holds, which each minute's try raises by one, or by as much
-//! as the clock has moved.
+//! note lost, which leaves the clock alone to order by, as does one
+//! forgotten once every machine took its stop's end, for a stop said
+//! again under that name. The note is put in place unsynced, for the
+//! same reason, a disk being slowest when agents write hardest: so a
+//! power loss may put back the note from before a give, with its
+//! older stamp, as well as none. In each a keep is refused until it
+//! is stamped no sooner than the copy the node holds, which each
+//! minute's try raises by one, or by as much as the clock has moved.
 
 use std::fs;
 use std::io;
@@ -48,16 +49,16 @@ use super::{CARRIED, Carried, Gift};
 pub(super) struct Note {
     /// What each machine holds of it: the record as it was last given,
     /// null for one that may hold it or not, its give having failed
-    /// or the machine waiting untried, or [`asking`] for one whose
-    /// give hasn't answered.
+    /// or the machine waiting untried, or its end having failed where
+    /// it may have landed or was refused, or [`asking`] for one whose
+    /// give, or whose end, hasn't answered.
     pub(super) machines: Vec<(Reached, Value)>,
     /// The stamp its next copy is sent after, in milliseconds: when
     /// the latest copy put to a node says it was sent, or later, a
-    /// stamp being noted before its put, whether or not that lands,
-    /// and moved on for a drop's later lots, which say none. Nought
-    /// where none is noted, as in a note from before copies were
-    /// ordered so. The file's header says how it can fall behind a
-    /// copy.
+    /// stamp being noted before its put, whether or not that lands.
+    /// Nought where none is noted, as in a note from before copies
+    /// were ordered so. The file's header says how it can fall behind
+    /// a copy.
     pub(super) sent: u64,
 }
 
@@ -122,19 +123,27 @@ impl Note {
     }
 }
 
-/// What a machine is noted as holding from before a stop is put to it
-/// until its give answers: nothing any record equals, so it is given
-/// the stop again, and whatever follows, should the give be cut off,
-/// and not null, since nothing has failed there for a row to tell.
+/// What a machine is noted as holding from before a stop, or its end,
+/// is put to it until that answers: nothing any record equals, so it
+/// is given the stop again, and whatever follows, should the give be
+/// cut off, or the same record be kept here again after an end that
+/// was, and not null, since nothing has failed there for a row to tell.
+/// It says so only where the note took its write before the put: one
+/// that couldn't be written leaves a restart what was noted before.
 /// One left so by a give that was cut off, and waiting untried since,
 /// is noted as null in its place (`give_each`).
 pub(super) fn asking() -> Value {
     json!("asking")
 }
 
-/// Forgets what is noted of the stop `name`, once no machine holds it.
+/// Forgets what is noted of the stop `name`, once no machine holds it,
+/// and what a write of its note that failed left beside it, which no
+/// write after this would put in place.
 pub(super) fn forget(state: &Path, name: &str) -> io::Result<()> {
-    match fs::remove_file(state.join(CARRIED).join(format!("{name}.json"))) {
+    let note = state.join(CARRIED).join(format!("{name}.json"));
+    // Nothing reads it: there or not, the note is forgotten below.
+    let _ = fs::remove_file(note.with_extension("new"));
+    match fs::remove_file(note) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),
     }
@@ -171,7 +180,40 @@ pub(super) fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
         failed: Some(format!(
             "couldn't note what was given under the state folder's {CARRIED}/, so it is \
              kept in mind until that takes a write, and a restart before then may leave a \
-             resume or an end ungiven, or a copy refused as sent before the last: {error}"
+             stop, a resume or an end ungiven, or a copy refused as sent before the last: \
+             {error}"
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::OsString;
+    use std::fs;
+
+    use super::{CARRIED, forget};
+
+    #[test]
+    fn forgetting_a_note_takes_away_what_a_failed_write_of_it_left_beside_it() {
+        let state = std::env::temp_dir().join(format!("pineapple-note-{}", std::process::id()));
+        let folder = state.join(CARRIED);
+        fs::create_dir_all(&folder).expect("a folder for notes");
+        fs::write(folder.join("n-1.5.json"), "{}").expect("a note");
+        fs::write(folder.join("n-1.5.new"), "{").expect("what a failed write of it left");
+        fs::write(folder.join("m.new"), "{").expect("what one of another stop's left");
+
+        let forgotten = forget(&state, "n-1.5").is_ok();
+
+        let left: Vec<OsString> = fs::read_dir(&folder)
+            .expect("the folder lists")
+            .filter_map(|entry| Some(entry.ok()?.file_name()))
+            .collect();
+        assert_eq!(
+            (forgotten, left),
+            (true, vec![OsString::from("m.new")]),
+            "the note goes, and with it the file a write of it that failed left, \
+             which no write after would put in place; another stop's is left alone"
+        );
+        let _ = fs::remove_dir_all(&state);
     }
 }

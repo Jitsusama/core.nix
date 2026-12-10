@@ -32,6 +32,12 @@ let
         budgets = lib.mapAttrs (_: most: if builtins.isAttrs most then dropped most else most) (
           dropped account.budgets
         );
+      }
+      # A kind of the store's holders is dropped by null as a class is.
+      // lib.optionalAttrs (account ? store) {
+        store = account.store // {
+          holders = dropped (account.store.holders or { });
+        };
       };
   };
 in
@@ -43,8 +49,8 @@ in
       description = ''
         The machine's guard's config: its bands, its sources, and its policy
         for Nix's garbage, generations and linking. A source set to null is
-        dropped, and so is a class of `account.classes` or a budget of
-        `account.budgets`. `keep` names what
+        dropped, and so is a class of `account.classes`, a budget of
+        `account.budgets` or a kind of `account.store.holders`. `keep` names what
         the machine keeps, a reason by path, which the guard never offers to
         clear or asks about.
       '';

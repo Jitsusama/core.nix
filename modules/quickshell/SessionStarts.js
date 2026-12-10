@@ -267,29 +267,34 @@ const SCRIPT_PIECE = /'(?<single>[^']*)'|\\(?<escaped>.)|"|\$\{?(?<at>\d+)\}?/gu
 // session on 10 December 2026, 22 named it by that path, and a read of
 // the id alone would have passed each unseen. A line that's no record is
 // passed over, and so is a hold where `here` says the session doesn't sit
-// (sits). One whose own id is no plain word (holdNamed) is a hold all
-// the same, said `unnamed` with no id to join, its own kept as `said`
-// for the journal alone: nothing is begun beside it, and nothing may
-// join it.
+// (sits). One whose own id is no plain word (holdNamed), or is none at
+// all, is a hold all the same, said `unnamed` with no id to join, its
+// own kept as `said` for the journal alone: nothing is begun beside it,
+// and nothing may join it. It is given only where no hold of a plain id
+// resumes the session too, wherever each is listed, so one nothing may
+// join never hides one a window can.
 function holdResuming(listed, id, here) {
-    for (const line of String(listed ?? "").split("\n")) {
-        const held = recordOf(line);
-        const its = typeof held?.id === "string" && held.id !== "" && resumes(held.command, id);
-        if (its && sits(held, id, here)) {
-            return holdNamed(held.id) ? { id: held.id, windowed: Number(held.joined) > 0 }
-                : { id: "", windowed: false, unnamed: true, said: held.id };
-        }
+    const its = String(listed ?? "").split("\n").map(recordOf)
+        .filter(one => one !== null && resumes(one.command, id) && sits(one, id, here));
+    const held = its.find(one => holdNamed(one.id));
+    if (held !== undefined) {
+        return { id: held.id, windowed: Number(held.joined) > 0 };
     }
-    return { id: "", windowed: false };
+    return its.length === 0 ? { id: "", windowed: false }
+        : { id: "", windowed: false, unnamed: true, said: String(its[0].id ?? "") };
 }
 
 // Whether the hold `held`, whose command names the session `id`, is where
 // it runs, as `here` says of this machine: `seated`, which session sits
-// in each hold (seatedIn), and `hosted`, the sessions a host here runs
-// (hostedIn). A hold another session sits in is not: pi moves on to
-// another session inside its one process, and its hold's command then
-// names one that runs nowhere, as 13 of Joel's 29 did on 10 December
-// 2026, which a Reopen must still begin. One seating nobody yet, as in
+// in each hold (seatedIn), and `hosts`, whether a host here runs a
+// session (hostedIn), asked only of a viewer's hold nobody sits in,
+// since its answer is read from a host's list on disk: read for every
+// hosted session at every listing, the shell stood still for each read
+// whether or not a viewer's hold was listed at all. A hold another
+// session sits in is not: pi moves on to another session inside its one
+// process, and its hold's command then names one that runs nowhere, as
+// 13 of Joel's 29 did on 10 December 2026, which a Reopen must still
+// begin. One seating nobody yet, as in
 // the moment before its pi says a presence, is. A viewer's hold, which
 // joins a host's conversation and runs no pi, is only while a host here
 // runs that session or the session itself sits in it: its host gone, the
@@ -298,7 +303,7 @@ function holdResuming(listed, id, here) {
 function sits(held, id, here) {
     const seated = here?.seated?.[held.id];
     if (views(held.command)) {
-        return seated === id || (here?.hosted ?? []).includes(id);
+        return seated === id || here?.hosts?.(id) === true;
     }
     return seated === undefined || seated === id;
 }
