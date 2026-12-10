@@ -580,6 +580,19 @@ impl Processes {
         self.told(pid, &Tools::of_ps())
     }
 
+    /// The agents' unit process `pid` runs in, as its control group
+    /// names it ([`agents_unit`]): none where it names none or can't
+    /// be read, and none on a machine that reads no control groups
+    /// or that no person works on, where an asker is told as an
+    /// agent's by other things than its unit.
+    fn unit_of(&self, pid: i32) -> Option<String> {
+        let Self::Folder(procs) = self else {
+            return None;
+        };
+        let cgroup = fs::read_to_string(procs.join(pid.to_string()).join("cgroup")).ok()?;
+        agents_unit(&cgroup)
+    }
+
     /// What [`Self::tell`] tells of process `pid`, where a machine's
     /// `ps` is asked under the count `tools`.
     fn told(&self, pid: i32, tools: &Tools) -> Told {
@@ -3377,11 +3390,38 @@ pub fn persons_own(asker: Option<i32>, processes: &Processes, does: &str) -> Res
     };
     match processes.tell(pid) {
         Told::Person => Ok(()),
-        Told::Agent(unit) => Err(format!("this asks from {unit}, an agent's, {only}")),
+        Told::Agent(unit) => Err(an_agents(&unit, does)),
         Told::Untold | Told::Unasked => Err(format!(
             "nothing could be read of the process that asks, {only}"
         )),
     }
+}
+
+/// What an ask from the agents' unit `unit` of what only the person's
+/// own login `does` is refused with ([`persons_own`]).
+fn an_agents(unit: &str, does: &str) -> String {
+    format!(
+        "this asks from {unit}, an agent's, {}",
+        only_the_persons(does)
+    )
+}
+
+/// The agents' unit process `asker` runs in, as its control group
+/// names it ([`Processes::unit_of`]), with what its ask of what only
+/// the person's own login `does` is refused with ([`persons_own`]),
+/// for an ask a program in such a unit may make of some things and
+/// not of others. None of any other asker, an agent's told by its
+/// forebears or by its machine among them: [`persons_own`] judges
+/// those.
+#[must_use]
+pub fn agents_own(
+    asker: Option<i32>,
+    processes: &Processes,
+    does: &str,
+) -> Option<(String, String)> {
+    let unit = processes.unit_of(asker?)?;
+    let refused = an_agents(&unit, does);
+    Some((unit, refused))
 }
 
 /// Whether process `asker`, judged `by` as [`judge`] judges any asker,

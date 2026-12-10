@@ -2669,8 +2669,13 @@ The lines are:
     that node answers, `Started` with `Carried` once the seat is
     told, or why it wasn't. An end from before the word drops it,
     and so refuses the carry as one nobody saw the person ask.
-    This build's node sends none: the word is read, and what asks
-    it is to come.
+    A node sends it only for a program on its own machine that asks
+    a carry between two rooms made for agents (The Daemon Interface,
+    `carry` said with `why`), once, with `checked` false. A dialled
+    end of that node's own, started before this build, drops the
+    word from what its node says to it and frames the carry with
+    neither `asked` nor `checked`, which the other end refuses the
+    same way.
 17. `{"Carries": {"carries": [carry]}}`: the carries the sending end's
     node ordered or settled within the last day, newest first, after
     its Machine and again whenever they change, so the person sees each
@@ -8901,8 +8906,16 @@ of another act that names it is refused, so the person's `carry`
 never says it. Every ordered carry a node tells a session says it,
 asked, eased or a session's of itself.
 
-`mycelium carry QEST-... --to <machine> --why <reason>`, run from the
-orchestrator's own session, takes the steps above with the steer
+`mycelium carry QEST-... --to <machine> --why <reason>`, typed where
+every session of the quest that runs or is parked is on one other
+machine, runs no step: it asks this machine's node the daemon's
+`carry` with that `why` (The Daemon Interface), which a program on
+the machine that made two rooms does to have a seat carried between
+them. Typed so from the person's own login it is the person's
+carry, the reason unsaid; from an agent's, anywhere but between
+two rooms made for agents, it is refused as an agent's carry.
+Anywhere else, run from the
+orchestrator's own session, it takes the steps above with the steer
 `ordered-carry` in place of `carry`. The node answers each such steer
 `{"Steered": {"machine", "by"}}`, `by` the orchestrator it proved, and
 the carry is refused if `by` is missing, since a session it started
@@ -14634,7 +14647,10 @@ stands or can't be told; a quest of which no session stands here,
 or more than one; a seat it holds in another quest; a machine
 whose sessions run as its node's own account; a seat in no hold
 this node's own word names, or in one it doesn't say it started
-looser than strict; and a `to` that the machine that made this one
+looser than strict; a seat told a carry this node made that its
+record of carries keeps as ordered or carrying still, so a program
+that asks twice has one carry; and a `to` that the machine that
+made this one
 didn't say was given the quest (`siblings/<machine>/<quest>/given`),
 which that machine and this one never are; a quest a person took
 back from `to` on this machine and gave there by hand no more
@@ -19676,7 +19692,7 @@ in milliseconds.
 | `health` | `state`, and each linked machine and served file, and the lend, as a source; a machine's state is `answering`, `refused` with `why`, or `stopped` with `why`, its provider's words, for one stopped on purpose, which is never read as broken |
 | `steer` with `address` and `steer` | `steered` with the `machine` whose session's inbox has it |
 | `update` with `machine` | `updated`, the ending its updater said, as `Updated` gives it |
-| `carry` with `quest` and `to` | `carried`, where its sessions went, as `mycelium carry` says it |
+| `carry` with `quest` and `to`, and `why` where a program asks | `carried`, where its sessions went, as `mycelium carry` says it; said with `why`, what the room's node answered once its seat was told |
 | `recall` with `sessions`, and `most` and `within` | `recalled`, what a machine's reader found in each session read, `unread`, each session not read, and `unread_why`, why each wasn't |
 
 A record carries `key` (`session:<id>`, `machine:<name>`,
@@ -20793,6 +20809,45 @@ machine's node over its link with `checked` set. It is answered once
 the carry has ended, the connection's other asks answered meanwhile.
 A quest nothing runs, or one split across machines, is `refused`, as
 is a carry whose step failed, saying which step and why.
+
+Said with `why`, a string, a `carry` is a program's ask that the
+room `quest`'s sessions run on carry its one seat of it to the room
+`to`. An asker whose control group names no agents' unit is answered
+as if `why` were unsaid: the person's own login is carried for, and
+every other is `refused` as it was. One in an agents' unit is asked
+for only where the machine the quest's sessions run on and `to` are
+both named in `agent-rooms` and neither is this machine; anything
+else is `refused` in the words an agent's carry always was, and the
+log says which of those failed. The reason is held as the room holds
+it (The Socket, `"CarryAsked"`), with the unit's name and this
+machine's, before anything is asked. A pair of rooms carries one
+seat at a time, whichever way round: a second ask is `refused`,
+saying which quest holds the turn and since when, before anything is
+waited for. It gives no machine the quest. Where it shares quests, a
+`to` given the quest here neither to write nor as a seat, as its
+gifts read then, is `refused` before any room is asked, since what a
+session wrote of the quest there wouldn't come here; the refusal
+names the `mycelium share` that gives a seat. `to` is dialled again
+where its link was let rest, as by any carry that names it. The node
+then asks the room the seat runs on once, over its link, a `Carry`
+said with `asked` and `checked` false (A Link), and answers
+`carried` with what the room's node answered once its seat was told,
+or `refused` with why it wasn't. A room carries only to a room
+beside it that its maker said was given the quest, and its refusal
+says the quest was never given there. This node runs no step, keeps
+no line of the carry, the room's own being the record, and asks
+nothing again by itself (RETRIES.md). The turn goes at once where
+the room refuses, answers anything else or was never asked, and
+otherwise once this node sees a session of the quest living on `to`,
+or living on the room it left after seeing none of the quest there
+but ended ones, an hour at most; a session whose machine is out of
+reach is neither. It is held in memory, so a node started again
+holds none. Where a window here is joined to the seat nothing is
+refused: the answer holds `"window": "a window is joined to it"`,
+and the log says the same. The log says each ask made of a room for
+a program and how it ended, naming the unit: a carry and an ask
+unanswered each time, every other ending once for the same words, of
+which the node holds 256 before it forgets them all.
 A `recall` searches what sessions wrote, and only the person's own
 login may ask it: one an agent's process asks is `refused`, as a
 `carry` is, and so is one from a process a session claims or a

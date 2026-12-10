@@ -59,12 +59,17 @@ pub enum What {
         machine: String,
     },
     /// The person's own carry of `quest`'s sessions to the machine `to`,
-    /// from whichever machine runs them.
+    /// from whichever machine runs them; or, said with `why`, a
+    /// program's ask that the room the quest's seat runs on carry it to
+    /// the room `to`.
     Carry {
         /// The quest, by its id.
         quest: String,
         /// The machine it goes to.
         to: String,
+        /// Why, where a program asks it: the person's own carry says
+        /// none. A `why` that is no string is passed over.
+        why: Option<String>,
     },
     /// A search of what sessions wrote, as the ask's line says it: the
     /// sessions it names with the words each is searched for, how many
@@ -199,6 +204,7 @@ pub fn read(line: &str) -> Result<Ask, (Value, Refusal)> {
         "carry" => What::Carry {
             quest: named("quest", "a carry names no `quest`")?,
             to: named("to", "a carry names no machine it goes `to`")?,
+            why: value.get("why").and_then(Value::as_str).map(str::to_owned),
         },
         "recall" => What::Recall(value.clone()),
         other => return Err(refused(Refusal::UnknownAsk(other.to_owned()))),
@@ -303,9 +309,16 @@ mod tests {
                 what: What::Carry {
                     quest: "QEST-1".to_owned(),
                     to: "tern".to_owned(),
+                    why: None,
                 },
             }),
             "a carry names its quest and the machine it goes to"
+        );
+        let reasoned =
+            read(r#"{"id":8,"ask":"carry","quest":"QEST-1","to":"tern","why":"more room"}"#);
+        assert!(
+            format!("{reasoned:?}").contains("more room"),
+            "a carry a program asks says why: {reasoned:?}"
         );
         for nothing in [
             r#"{"id":9,"ask":"carry","to":"tern"}"#,

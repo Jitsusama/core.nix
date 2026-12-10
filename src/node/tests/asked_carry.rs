@@ -164,11 +164,18 @@ async fn a_programs_carry_is_believed_only_as_its_makers_word_handed_on() {
     assert!(untold(dir.path()), "so its seat is told nothing by either");
     // The same end, saying its maker asks, is believed.
     let told = answered(&end, Ok(asks("tern"))).await;
+    // Asked again while that carry waits on its seat, the seat is
+    // told no other: a program that asks twice has one carry.
+    let again = answered(&end, Ok(asks("tern"))).await;
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
         matches!(told, Answer::Ok(Response::Carried(_))),
         "and the end of its maker's link is believed: {told:?}"
+    );
+    assert!(
+        refused(&again).contains("was told a carry to tern at "),
+        "a second ask while the first is on its way is refused: {again:?}"
     );
 }
 
@@ -184,11 +191,11 @@ async fn a_seat_is_told_nothing_of_a_programs_carry_its_node_would_not_carry() {
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
     let end = as_its_links_end(dir.path(), &room);
-    let ungiven = "only to a room beside skiff that its maker said was given its quest";
     for to in ["heron", "kestrel", "skiff"] {
         let told = answered(&end, Ok(asks(to))).await;
+        let ungiven = format!("the machine that made skiff never said {to:?} was given {QUEST}");
         assert!(
-            refused(&told).contains(ungiven),
+            refused(&told).contains(&ungiven),
             "{to} was never given the quest by its maker's word: {told:?}"
         );
     }

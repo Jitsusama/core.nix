@@ -24,6 +24,17 @@ const QUEST: &str = "QEST-20261115-HARBOR";
 /// `carried`, a line of the daemon interface; a wire ask for the
 /// realm's sessions with none; and any other line with a refusal.
 fn node(socket: &Path, carried: &'static str) -> Arc<Mutex<Vec<String>>> {
+    node_holding(socket, carried, "")
+}
+
+/// As [`node`], its answer to a wire ask for the realm's sessions
+/// holding `sessions`, each as the wire writes one.
+fn node_holding(
+    socket: &Path,
+    carried: &'static str,
+    sessions: &'static str,
+) -> Arc<Mutex<Vec<String>>> {
+    let held = format!(r#"{{"Ok":{{"Sessions":[{sessions}]}}}}"#);
     let listener = UnixListener::bind(socket).expect("the stand-in's socket bound");
     let heard = Arc::new(Mutex::new(Vec::new()));
     let kept = Arc::clone(&heard);
@@ -31,6 +42,7 @@ fn node(socket: &Path, carried: &'static str) -> Arc<Mutex<Vec<String>>> {
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { return };
             let kept = Arc::clone(&kept);
+            let held = held.clone();
             std::thread::spawn(move || {
                 let reading = stream.try_clone().expect("its other half");
                 for line in BufReader::new(reading).lines() {
@@ -40,7 +52,7 @@ fn node(socket: &Path, carried: &'static str) -> Arc<Mutex<Vec<String>>> {
                     } else if line.contains(r#""ask":"carry""#) {
                         carried
                     } else if line == r#""Sessions""# {
-                        r#"{"Ok":{"Sessions":[]}}"#
+                        held.as_str()
                     } else {
                         r#"{"Err":"the stand-in answers no such ask"}"#
                     };
@@ -182,5 +194,45 @@ fn a_carry_typed_to_its_own_machine_that_its_node_refuses_says_its_find_failed()
         last,
         &json!({"step": "find", "state": "failed", "said": "no link reaches tern now"}),
         "and closes the step it opened with why, as every carry does"
+    );
+}
+
+// The owner's order of 9 December 2026: a program on the machine
+// that made the rooms asks a room's seat carried to the room beside
+// by typing the carry with its reason. A carry's steps run where the
+// sessions are, so run here they found none of a quest whose seat
+// runs on a room; the node is asked instead, with the reason.
+#[test]
+fn a_carry_with_a_reason_of_a_quest_on_another_machine_asks_its_node_with_the_reason() {
+    const ON_TERN: &str = concat!(
+        r#"{"id":"s-harbour","address":"HARBOR","machine":"tern","groups":[],"#,
+        r#""state":"busy","quest":"QEST-20261115-HARBOR","at":"2026-12-09T21:00:00Z"}"#,
+    );
+    let home = tempfile::tempdir().expect("a home");
+    let socket = home.path().join("work.sock");
+    let heard = node_holding(
+        &socket,
+        r#"{"id":1,"carried":{"step":"handed","state":"done","machine":"wren","handed":["HARBOR"]}}"#,
+        ON_TERN,
+    );
+    let why = "wren has more room";
+    let (ran, printed) = carry(home.path(), &socket, &["--to", "wren", "--why", why]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "the node had it carried: {said}");
+    assert_eq!(
+        carries_asked(&heard),
+        [
+            json!({"id": 0, "ask": "hello"}),
+            json!({"id": 1, "ask": "carry", "quest": QUEST, "to": "wren", "why": why}),
+        ],
+        "its node is asked the carry with its reason, once"
+    );
+    assert_eq!(
+        printed.last(),
+        Some(
+            &json!({"step": "handed", "state": "done", "machine": "wren",
+                     "handed": ["HARBOR"]})
+        ),
+        "and what the node answered is its last line: {printed:?}"
     );
 }

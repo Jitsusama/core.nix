@@ -228,6 +228,9 @@ pub(super) enum Asked {
         to: String,
         checked: bool,
         back: Homing,
+        /// The program on this machine that asks it, and why, where
+        /// one does: never with `checked`.
+        asked: Option<crate::wire::ByAProgram>,
     },
     /// End the session held there as `held` for good, as `by` asks, who
     /// this machine's node judged.
@@ -779,6 +782,34 @@ impl Asks {
             to: to.to_owned(),
             checked,
             back: Homing::default(),
+            asked: None,
+        };
+        self.send(machine, asked, None).await
+    }
+
+    /// Asks `machine`, a room this machine made, to carry its one
+    /// seat of `quest` to the room `to` for `asked`, a program on
+    /// this machine and its reason, through the link reaching it:
+    /// never as the person's, so `checked` goes unsaid, and answered
+    /// once that room's node has told its seat or refused. It is
+    /// asked once: nothing here asks it again.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::carry`] says.
+    pub async fn carry_asked(
+        &self,
+        machine: &str,
+        quest: &str,
+        to: &str,
+        asked: crate::wire::ByAProgram,
+    ) -> Result<Reply, Unsent> {
+        let asked = Asked::Carry {
+            quest: quest.to_owned(),
+            to: to.to_owned(),
+            checked: false,
+            back: Homing::default(),
+            asked: Some(asked),
         };
         self.send(machine, asked, None).await
     }
@@ -806,6 +837,7 @@ impl Asks {
             to: to.to_owned(),
             checked: true,
             back,
+            asked: None,
         };
         self.send(machine, asked, None).await
     }

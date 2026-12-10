@@ -67,6 +67,7 @@ use turns::{Asked, Turns};
 mod arrival;
 mod asked_carry;
 mod asker;
+mod asks_carry;
 pub use asker::Processes;
 mod cell;
 #[cfg(target_os = "linux")]
@@ -6582,6 +6583,9 @@ struct Shared<S> {
     /// and has no answer to yet, each as it is told
     /// ([`Self::tell_asking`]).
     carries_asking: Arc<Mutex<Vec<serde_json::Value>>>,
+    /// The turn of each pair of rooms a program here asked a carry
+    /// between ([`asks_carry`]).
+    turns: Arc<asks_carry::Turns>,
     /// The carries a room it asked answered as handed to that room's
     /// own node, each as it is told for the hour its arrival may be
     /// let by ([`Self::tell_handed`]).
@@ -7408,8 +7412,17 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Steers for Shared<S> {
         }
     }
 
-    async fn carry(&self, quest: &str, to: &str) -> Result<serde_json::Value, String> {
-        match Shared::carry_back(self, quest, to).await? {
+    async fn carry(
+        &self,
+        quest: &str,
+        to: &str,
+        why: Option<&str>,
+    ) -> Result<serde_json::Value, String> {
+        let carried = match why {
+            Some(why) => Shared::carry_for_a_program(self, quest, to, why).await,
+            None => Shared::carry_back(self, quest, to).await,
+        };
+        match carried? {
             Response::Carried(carried) => Ok(carried),
             other => Err(format!(
                 "its machine answered {other:?}, not where its sessions went"
@@ -10003,6 +10016,7 @@ impl<S: Store> Shared<S> {
             hostname: rustix::system::uname().nodename().to_string_lossy().into(),
             unreadable: Arc::default(),
             carries_asking: Arc::default(),
+            turns: Arc::default(),
             carries_handed: Arc::default(),
             beside_left: Arc::default(),
             seats_asked: Arc::default(),
@@ -30305,6 +30319,8 @@ mod tests {
     mod carried_beside;
     // And one a program on the room's maker asks of that seat.
     mod asked_carry;
+    // A program here asks a room it made to carry its seat beside.
+    mod asks_carry;
     // And what a node does of a carry it carried on that failed.
     mod carry_failed;
     // And the build a node says it runs.

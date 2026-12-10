@@ -166,8 +166,16 @@ pub trait Steers: Send + Sync + 'static {
 
     /// Carries `quest`'s sessions to the machine `to` as the person asks,
     /// from whichever machine runs them, answering where each went, or
-    /// why it wasn't carried: only the person's own login asks it.
-    fn carry(&self, quest: &str, to: &str) -> impl Future<Output = Result<Value, String>> + Send;
+    /// why it wasn't carried: only the person's own login asks it. Said
+    /// with `why`, it is a program's ask that the room the quest's seat
+    /// runs on carry it to the room `to`, answered once that room's
+    /// node has told its seat, or why it didn't.
+    fn carry(
+        &self,
+        quest: &str,
+        to: &str,
+        why: Option<&str>,
+    ) -> impl Future<Output = Result<Value, String>> + Send;
 
     /// Searches what sessions wrote as `asked` says, a `recall` as its
     /// line said it, answering the fields of its answer: what was
@@ -453,11 +461,11 @@ fn answer<H: Holds + Steers>(
             });
             return None;
         }
-        What::Carry { quest, to } => {
+        What::Carry { quest, to, why } => {
             // A carry waits for its sessions to end, which takes minutes.
             let holds = Arc::clone(holds);
             later(answering, id, begun, async move {
-                Ok(("carried", holds.carry(&quest, &to).await?))
+                Ok(("carried", holds.carry(&quest, &to, why.as_deref()).await?))
             });
             return None;
         }

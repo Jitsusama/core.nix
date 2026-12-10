@@ -4542,6 +4542,7 @@ impl CarryingBack {
                 to,
                 checked: true,
                 back,
+                ..
             } if to == here => {
                 let lets = back
                     .sessions
@@ -8408,6 +8409,25 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// The frame that asks the other machine, as ask `id`, to carry
+    /// `quest` to `to`: `checked` as this end vouches the person asks
+    /// it, and `asked` the program on this machine that does, and
+    /// why, where one does.
+    fn asks_carry(
+        id: u64,
+        (quest, to): (String, String),
+        checked: bool,
+        asked: Option<crate::wire::ByAProgram>,
+    ) -> Frame {
+        Frame::Carry {
+            ask: id,
+            quest,
+            to,
+            checked,
+            asked,
+        }
+    }
+
     /// Asks the other machine to start what this machine's node placed
     /// there, or answers why it can't be asked ([`cannot_carry`]).
     async fn ask(
@@ -8489,14 +8509,12 @@ impl<S: Store> End<S> {
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry {
-                quest, to, checked, ..
-            } => Frame::Carry {
-                ask: id,
                 quest,
                 to,
                 checked,
-                asked: None,
-            },
+                asked,
+                ..
+            } => Self::asks_carry(id, (quest, to), checked, asked),
             Asked::End { held, by } => Frame::End { ask: id, held, by },
             Asked::Hypha {
                 quest,
@@ -55837,6 +55855,7 @@ mod tests {
                 sessions: BTreeSet::from(["01b2".to_owned()]),
                 unfenced: None,
             },
+            asked: None,
         };
         let name = "tern-0123456789abcdef";
         let lets = |asked: &CarryingBack, quest: &str, at| asked.lets((quest, "01b2"), name, at);
