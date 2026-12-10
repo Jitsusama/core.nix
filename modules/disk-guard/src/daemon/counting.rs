@@ -105,7 +105,14 @@ mod by_night {
         /// An operation moved a disk as it was read: it begins again
         /// once the disk has been still.
         Moved,
+        /// Another count held a disk, and every other was tried: the
+        /// night goes on five minutes later with what is left of it.
+        Held,
     }
+
+    /// What a pass of a night's count gives: the journal's lines for
+    /// what it read, how it ended, and the night as far as it got.
+    type Pass = (Vec<Line>, Ended, Night);
 
     /// Where the guard keeps when the last count it ran to its end
     /// began, beneath its state folder and its own: the account kept
@@ -130,7 +137,10 @@ mod by_night {
     pub struct Counts {
         /// The thread counting, while it does: it gives the journal's lines
         /// for what it did, and how it ended.
-        thread: Option<JoinHandle<(Vec<Line>, Ended)>>,
+        thread: Option<JoinHandle<Pass>>,
+        /// The night a pass left for the next, a disk of it held by
+        /// another count.
+        night: Option<Night>,
         /// Set for it to stop at the next file's runs.
         stop: Arc<AtomicBool>,
         /// When the count under way began, and when the last one that ran to
@@ -216,17 +226,16 @@ mod by_night {
     }
 
     /// The first of the roots `placed` to count a disk through next:
-    /// one whose disk isn't `done` and that wasn't `asked` through
-    /// this night, so a root that names another disk at each look is
-    /// asked through once, and a disk it comes to name is counted
-    /// through the next root on it.
+    /// one that isn't `passed` over with its disk, as one whose disk
+    /// is done or that was asked through this night is, so a root that
+    /// names another disk at each look is asked through once, and a
+    /// disk it comes to name is counted through the next root on it.
     fn untried<'a>(
         placed: &[(&'a PathBuf, u64)],
-        done: &BTreeSet<u64>,
-        asked: &BTreeSet<&PathBuf>,
+        passed: &dyn Fn(&Path, u64) -> bool,
     ) -> Option<(&'a PathBuf, u64)> {
         let mut left = placed.iter().copied();
-        left.find(|(root, disk)| !done.contains(disk) && !asked.contains(root))
+        left.find(|(root, disk)| !passed(root, *disk))
     }
 
     /// How the count of one disk ended.
@@ -236,9 +245,11 @@ mod by_night {
         Kept { disk: u64, spared: usize },
         /// Of another kind than a count reads.
         Other,
-        /// Moved by an operation as it was read, or held by another
-        /// count of it.
+        /// Moved by an operation as it was read.
         Moved,
+        /// Held by another count of it: left for the night's next
+        /// pass, with nothing read.
+        Held,
         /// Not counted through this root, which is none to count a
         /// disk through: its disk is left to the next root on it.
         Unrooted,
@@ -266,6 +277,55 @@ mod by_night {
         disks: usize,
         other: usize,
         unrooted: usize,
+    }
+
+    /// A night's count as far as it got, kept from a pass that met a
+    /// disk another count holds for the pass five minutes on, which
+    /// counts only what is left: the disks before a held one took
+    /// minutes to read, and aren't read again for it.
+    #[derive(Default)]
+    pub(super) struct Night {
+        /// When its first pass began, in wall seconds.
+        began: f64,
+        /// The disks done, and the roots asked through.
+        done: BTreeSet<u64>,
+        asked: BTreeSet<PathBuf>,
+        tried: Tried,
+        /// The roots whose disks another count held at its last pass,
+        /// and whether the night has said that one is.
+        held: Vec<PathBuf>,
+        said: bool,
+    }
+
+    impl Night {
+        /// Notes that another count holds the disk `root` is on, which
+        /// is said once a night: a count by hand runs for minutes.
+        fn holds(&mut self, root: &Path, hears: Option<&Hears>) {
+            if !std::mem::replace(&mut self.said, true) {
+                let waits = format!(
+                    "disk-guard: the count of the disk that {} is on waits for another \
+                     count of it to end: it is tried again every five minutes, for an \
+                     hour at most",
+                    root.display()
+                );
+                said(hears, &waits);
+            }
+            self.held.push(root.to_owned());
+        }
+
+        /// How a pass that tried every disk left to it ended, `lost`
+        /// roots lying where a count reads and roots `declared` or
+        /// not. A root whose disk was held is asked through again at
+        /// the next pass.
+        fn ended(&mut self, lost: usize, declared: bool) -> Ended {
+            if self.held.is_empty() {
+                return self.tried.ended(lost, declared);
+            }
+            for root in &self.held {
+                self.asked.remove(root);
+            }
+            Ended::Held
+        }
     }
 
     impl Tried {
@@ -299,13 +359,8 @@ mod by_night {
                 ),
                 One::Unrooted,
             ),
-            Some(Answer::UnderWay) => (
-                format!(
-                    "disk-guard: the count of the disk that {on} is on stands down, to \
-                     begin again five minutes on: {error}"
-                ),
-                One::Moved,
-            ),
+            // Said by the night, once.
+            Some(Answer::UnderWay) => return One::Held,
             None if error.kind() == io::ErrorKind::ResourceBusy => (
                 format!(
                     "disk-guard: the count of the disk that {on} is on stands down, to \
@@ -383,9 +438,11 @@ mod by_night {
     /// look, and a night that went on while it did would never end.
     /// A disk is done by what its count answered and not by the look:
     /// the disk a count kept, whichever the look named, and none where
-    /// the root was none to count through, so one root refused, or
-    /// aimed at another disk since the look, leaves its disk to the
-    /// next root on it.
+    /// the root was none to count through or answered as on a disk of
+    /// another kind, so one root refused, or aimed at another disk
+    /// since the look, leaves its disk to the next root on it. A disk
+    /// another count holds is left out of the pass, and the `night`
+    /// goes on from it at the next.
     /// Whether a root is lost is read at the last look, the one that
     /// found no further disk, so a root removed during the night isn't
     /// taken as there.
@@ -395,7 +452,8 @@ mod by_night {
         state: &Path,
         with: &With,
         now: f64,
-    ) -> (Vec<Line>, Ended) {
+        mut night: Night,
+    ) -> Pass {
         // A machine that swaps to no file has none to place.
         let listed = std::fs::read_to_string(swaps).unwrap_or_default();
         let swaps: Vec<_> = crate::accounting::swap_files(&listed)
@@ -403,41 +461,49 @@ mod by_night {
             .map(|swap| swap.path)
             .collect();
         let mut lines = Vec::new();
-        let mut tried = Tried::default();
-        let (mut done, mut asked) = (BTreeSet::new(), BTreeSet::new());
+        // The disks another count holds, left out of this pass.
+        let mut waiting = BTreeSet::new();
+        night.held.clear();
         let (lost, declared) = loop {
             let found = roots(classes, with.placing);
-            let Some((root, disk)) = untried(&found.placed, &done, &asked) else {
+            let passed = |root: &Path, disk: u64| {
+                night.done.contains(&disk) || waiting.contains(&disk) || night.asked.contains(root)
+            };
+            let Some((root, disk)) = untried(&found.placed, &passed) else {
                 // A root on no disk, or a link in a root's place, may
                 // be all there is of a disk a count reads.
                 break (found.lost(with.lost), found.declared());
             };
-            asked.insert(root);
+            night.asked.insert(root.clone());
             let walk = Walk::start();
             let one = count_one(root, classes, &swaps, state, with);
             let walked = walk.end();
             let spared = match one {
                 One::Unrooted => {
-                    tried.unrooted += 1;
+                    night.tried.unrooted += 1;
                     continue;
                 }
                 One::Other => {
-                    done.insert(disk);
-                    tried.disks += 1;
-                    tried.other += 1;
+                    night.tried.disks += 1;
+                    night.tried.other += 1;
+                    continue;
+                }
+                One::Held => {
+                    waiting.insert(disk);
+                    night.holds(root, with.hears);
                     continue;
                 }
                 One::Kept { disk, spared } => {
-                    done.insert(disk);
-                    tried.any = true;
+                    night.done.insert(disk);
+                    night.tried.any = true;
                     Some(spared)
                 }
                 One::Moved | One::Unkept => {
-                    done.insert(disk);
+                    night.done.insert(disk);
                     None
                 }
             };
-            tried.disks += 1;
+            night.tried.disks += 1;
             lines.push(Line::Walk {
                 at: now,
                 step: "account",
@@ -448,13 +514,14 @@ mod by_night {
                 cut_short: spared.is_none(),
             });
             if matches!(one, One::Moved) {
-                return (lines, Ended::Moved);
+                return (lines, Ended::Moved, night);
             }
             if (with.stop)() {
-                return (lines, Ended::Short);
+                return (lines, Ended::Short, night);
             }
         };
-        (lines, tried.ended(lost, declared))
+        let ended = night.ended(lost, declared);
+        (lines, ended, night)
     }
 
     impl Guard {
@@ -584,6 +651,12 @@ mod by_night {
             if let Some(thread) = self.counts.thread.take() {
                 self.count_ended(thread, now);
             }
+            // A night another count has held a disk of for an hour, or
+            // one kept from before the clock was set back, ends here.
+            let patient = |night: &mut Night| (0.0..SAID_EVERY).contains(&(now - night.began));
+            if let Some(night) = self.counts.night.take_if(|night| !patient(night)) {
+                self.gives_up(&night);
+            }
             if !self.counts.looked {
                 // A guard started again counts again only once the last
                 // count a guard ran to its end is most of a day old. A
@@ -605,7 +678,12 @@ mod by_night {
             let swaps = self.processes.join("swaps");
             let stop = Arc::new(AtomicBool::new(false));
             self.counts.stop = Arc::clone(&stop);
-            self.counts.began = now;
+            let fresh = Night {
+                began: now,
+                ..Night::default()
+            };
+            let night = self.counts.night.take().unwrap_or(fresh);
+            self.counts.began = night.began;
             let counter = self.counts.counter.clone();
             let hears = self.counts.hears.clone();
             let lost = self.counts.lost.clone();
@@ -625,7 +703,7 @@ mod by_night {
                         stop: &|| stop.load(Ordering::Relaxed),
                         hears: hears.as_ref(),
                     };
-                    count_each(&classes, &swaps, &state, &with, now)
+                    count_each(&classes, &swaps, &state, &with, now, night)
                 });
             match started {
                 Ok(thread) => self.counts.thread = Some(thread),
@@ -654,13 +732,42 @@ mod by_night {
             }
         }
 
+        /// Says that a night counted no disk, and leaves it until
+        /// tomorrow.
+        fn counted_nothing(&mut self) {
+            let nothing = crate::counting::said::NOTHING_COUNTED;
+            said(self.counts.hears.as_ref(), nothing);
+            self.counts.last = Some(self.counts.began);
+        }
+
+        /// Ends `night`, whose held disks another count kept for the
+        /// hour: each is said, with the command that counts it now,
+        /// and the night ends as the disks it did count have it.
+        fn gives_up(&mut self, night: &Night) {
+            for root in &night.held {
+                let typed = crate::cli::shell_path(root);
+                let left = format!(
+                    "disk-guard: another count held the disk that {} is on for the hour \
+                     this night's waited, so it is left until tomorrow, or counted now \
+                     by `sudo disk-guard account --count {typed}`",
+                    root.display()
+                );
+                said(self.counts.hears.as_ref(), &left);
+            }
+            if night.tried.any {
+                self.ran_whole();
+            } else {
+                self.counted_nothing();
+            }
+        }
+
         /// Journals what a count that ended at `now` did, and keeps when
         /// it began where it ran to its end, so the next waits most of a
         /// day, or that a disk was moved under it, so the next waits for
         /// the disk to be still.
-        fn count_ended(&mut self, thread: JoinHandle<(Vec<Line>, Ended)>, now: f64) {
+        fn count_ended(&mut self, thread: JoinHandle<Pass>, now: f64) {
             let hears = self.counts.hears.clone();
-            let Ok((lines, ended)) = thread.join() else {
+            let Ok((lines, ended, night)) = thread.join() else {
                 let wordless =
                     "disk-guard: the count of the disks ended without saying what it did";
                 said(hears.as_ref(), wordless);
@@ -671,13 +778,14 @@ mod by_night {
             };
             match ended {
                 Ended::Whole => self.ran_whole(),
-                Ended::Nothing => {
-                    let nothing = crate::counting::said::NOTHING_COUNTED;
-                    said(self.counts.hears.as_ref(), nothing);
-                    self.counts.last = Some(self.counts.began);
-                }
+                Ended::Nothing => self.counted_nothing(),
                 Ended::OtherKinds => self.counts.last = Some(self.counts.began),
                 Ended::Moved => self.counts.moved = Some(now),
+                Ended::Held => {
+                    // Tried again as a disk moved is, five minutes on.
+                    self.counts.moved = Some(now);
+                    self.counts.night = Some(night);
+                }
                 Ended::Short => {}
             }
             for line in &lines {

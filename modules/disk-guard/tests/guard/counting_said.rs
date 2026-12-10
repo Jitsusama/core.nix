@@ -7,6 +7,25 @@ use disk_guard::counting::said::{cut_short, stands_down_for, twice};
 use std::path::Path;
 
 #[test]
+fn each_refusal_of_a_path_none_is_counted_through_answers_no_root_and_no_other_failure_does() {
+    use disk_guard::counting::said::{Answer, answer, apart, linked, neither, unfound};
+    use std::io::{Error, ErrorKind};
+    let path = Path::new("/data/root");
+    let gone = unfound(path, Error::from(ErrorKind::NotFound));
+    assert_eq!(gone.kind(), ErrorKind::NotFound, "as asked by hand: {gone}");
+    for refused in [linked(path), neither(path), apart(path), gone] {
+        // What has a night leave the disk to its next root.
+        assert_eq!(answer(&refused), Some(Answer::NoRoot), "{refused}");
+        let said = refused.to_string();
+        assert!(said.starts_with("/data/root "), "it names the path: {said}");
+    }
+    // Any other failure to take hold of a root is the count's own.
+    let denied = unfound(path, Error::from(ErrorKind::PermissionDenied));
+    assert_eq!(answer(&denied), None, "{denied}");
+    assert_eq!(denied.kind(), ErrorKind::PermissionDenied, "{denied}");
+}
+
+#[test]
 fn a_count_stands_down_for_the_first_of_a_hold_its_hours_low_power_and_a_full_disk() {
     // Whether a writers' hold stands, whether the count may go on by
     // its hours and that hold, and whether the machine is powered. A

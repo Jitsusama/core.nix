@@ -1257,8 +1257,19 @@ or launchd, and [`home.nix`][2] the account's.
   for every machine that most never make, and a machine with no Btrfs
   disk would hear of them each night, so roots declared with none
   lost and no disk a count reads make a silent night whether or not
-  any is on a disk. A machine that declares no root says its night
-  counted nothing. A disk is of another kind by the count's own word for it,
+  any is on a disk. That silence is also what three things known and
+  left give: a link the machine itself made above a root, from a
+  disk of another kind to a Btrfs one; a Btrfs disk not mounted, its
+  roots absent above a disk of another kind; and a mount of its
+  owner's that root can read, laid over a root or a folder above
+  it, since only a link is refused and a mount is a disk like any
+  other to a look. Each is a root that names no Btrfs disk where the
+  machine declared it, and telling one from a folder never made
+  takes knowing what was meant to be there. Where no folder above a
+  root answers a look at all, the root is taken as lost, so a guard
+  that can look at nothing says its night counted nothing. A machine
+  that declares no root says its night counted nothing. A disk is
+  of another kind by the count's own word for it,
   not by the kind of error, which a call the kernel doesn't offer
   within a real count gives too, by night and by hand alike. The
   root a disk is counted through is looked for as its own count
@@ -1270,10 +1281,14 @@ or launchd, and [`home.nix`][2] the account's.
   same. A disk is done by what its count answered and not by what
   the look named: the disk a count kept is the one it says it
   counted, and a root that is none to count a disk through, as a
-  file mounted from another disk is, leaves its disk to the next
-  root on it, with a line that names no command, since the command
-  fails the same way. Any other count that failed ends the night of
-  the disk the look named. A count that failed names the command that counts now with
+  file mounted from another disk or a root removed since the look
+  is, leaves its disk to the next root on it, with a line that names
+  no command, since the command fails the same way. A root answered
+  as on a disk of another kind leaves the disk the look named to
+  its next root too, without a word: aimed elsewhere between the
+  look and its count, it would otherwise end that disk's night in
+  silence. Any other count that failed ends the night of the disk
+  the look named. A count that failed names the command that counts now with
   the root as a shell reads it back. A
   disk counted whose account couldn't be
   kept is none counted: it is said, journalled cut short and tried
@@ -1315,9 +1330,14 @@ or launchd, and [`home.nix`][2] the account's.
   the guard started after runs beside what is left of the old one,
   which does nothing more but hold the lock of the disk it was
   counting until that commit lands. A night's count that finds a
-  disk's lock held, by that or by a count by hand, stands down as
-  for a disk being moved and begins again five minutes on, rather
-  than failing the disk's night. Whatever a count kept is written whole or
+  disk's lock held, by that or by a count by hand, leaves that disk
+  out of the pass and counts the rest, then goes on five minutes
+  later with what is left of the night, and each five minutes after
+  for an hour: no disk it counted is read again, the wait is said
+  once, and nothing is journalled for a disk it never read. A disk
+  held for the hour is left until tomorrow, said with the command
+  that counts it now, and the night ends as the disks it did count
+  have it. Whatever a count kept is written whole or
   is read again. A
   count by hand, at its caller's own priority, asks `syncfs` then,
   which writes files' data out too and frees the one waiting. A count
