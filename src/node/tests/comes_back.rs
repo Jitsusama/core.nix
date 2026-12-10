@@ -3,6 +3,9 @@
 //! a folder of the node's own state beside its record of carries,
 //! and taken away as that hold ends by an ask, its session is carried
 //! from here, or the machine outlives any other end of it.
+//!
+//! Long because the pins of what those rules rest on sit beside the
+//! cases of the rules themselves, on the one rig both are laid with.
 
 use super::told_lost::{ended_here, started};
 use super::*;
