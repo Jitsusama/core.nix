@@ -266,6 +266,64 @@ in
           for = "what's kept outside the store and the homes";
         };
       };
+      # What the Nix store's roots are sorted into, by each root link's
+      # own path, so the account says what keeps the store: on 10
+      # December a workstation's store held 130 GB and nothing said
+      # that a tool's cache alone kept 18 GB of it. Read once where a
+      # night's count is over, so a machine with no classes reads none.
+      # A root no kind names is said by its own link. A machine adds its
+      # own kinds beside these, and sets `account.store.holders` to
+      # `lib.mkForce { }` to read no store. A kind bound to a place is
+      # asked before one that names a link `anywhere`.
+      account.store.holders = lib.mapAttrs (_: lib.mkDefault) {
+        "the system running and booted" = {
+          links = [ "^(/run|/nix/var/nix/gcroots)/(current|booted)-system$" ];
+          made_by = "a switch, and the boot";
+          for = "the system that runs now and the one booted from";
+        };
+        "the system's generations" = {
+          links = [ "^/nix/var/nix/profiles/system(-[0-9]+-link)?$" ];
+          made_by = "each switch";
+          for = "systems to boot back into";
+        };
+        "the system's other profiles" = {
+          links = [ "^/nix/var/nix/profiles/system-profiles/" ];
+          made_by = "a switch into a named profile";
+          for = "systems kept under a name of their own";
+        };
+        "the machine's default profile" = {
+          links = [ "^/nix/var/nix/profiles/default(-[0-9]+-link)?$" ];
+          made_by = "root's `nix profile` and `nix-env`";
+          for = "programs installed for every account by hand";
+        };
+        "homes now active" = {
+          links = [ "/home-manager/gcroots/" ];
+          made_by = "home-manager, as a home is activated";
+          for = "each account's home as it stands";
+        };
+        "homes' generations" = {
+          links = [ "/profiles/home-manager(-[0-9]+-link)?$" ];
+          made_by = "home-manager, at each activation";
+          for = "homes to go back to";
+        };
+        "accounts' profiles and channels" = {
+          links = [ "/profiles/(per-user/[^/]+/)?(profile|channels)(-[0-9]+-link)?$" ];
+          made_by = "an account's `nix profile`, `nix-env` and `nix-channel`";
+          for = "programs an account installed by hand, and its channels";
+        };
+        "shells direnv keeps" = {
+          links = [ "/\\.direnv/" ];
+          anywhere = true;
+          made_by = "direnv, on entering a folder with a flake";
+          for = "that folder's shell, so it opens at once";
+        };
+        "build results" = {
+          links = [ "/result(-[^/]+)?$" ];
+          anywhere = true;
+          made_by = "a build that left a result link";
+          for = "what was built, until its link is removed";
+        };
+      };
       sources = {
         coredumps = lib.mkDefault {
           kind = "coredumps";

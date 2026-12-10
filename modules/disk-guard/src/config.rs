@@ -499,11 +499,14 @@ fn check_command(command: &[String]) -> Result<(), String> {
 /// absolute path, or with no name or the name of the count's own row for
 /// what lies under no root, which is told from a class by its name, and
 /// a budget on a class the account doesn't declare, or on each folder
-/// of one that counts none apart, and a root two classes declare.
+/// of one that counts none apart, a root two classes declare, and a
+/// kind of the store's holders that would hold nothing or can't be
+/// told apart.
 fn plain_classes(account: &Counting) -> Result<(), String> {
     let Counting {
         classes, budgets, ..
     } = account;
+    account.store.check()?;
     // A budget on a class renamed or dropped would hold nothing, with
     // nothing saying so. The count's own rows are held as classes are.
     let own = [crate::accounting::NO_CLASS, crate::accounting::SWAP];
@@ -812,6 +815,10 @@ pub struct Counting {
     /// to one.
     #[serde(default)]
     pub budgets: Budgets,
+    /// The kinds of holder the Nix store's roots are sorted into, so
+    /// the account says what keeps the store.
+    #[serde(default)]
+    pub store: crate::store_holders::Declared,
 }
 
 /// What a disk's account is held to. A share is of the disk's size.
@@ -852,6 +859,7 @@ impl Default for Counting {
             classes: BTreeMap::new(),
             hours: Counting::hours(),
             budgets: Budgets::default(),
+            store: crate::store_holders::Declared::default(),
         }
     }
 }

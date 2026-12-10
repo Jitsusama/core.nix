@@ -615,7 +615,7 @@ mod beats {
 }
 
 #[cfg(target_os = "linux")]
-mod said {
+pub(crate) mod said {
     use super::{Count, DAY, DECEMBER_9, DiskStatus, GB, Reading, Written, note};
     use crate::cli::Machine;
     use disk_guard::written::FILE;
@@ -684,7 +684,7 @@ mod said {
     }
 
     /// The account of `machine`'s disk, in words on one line.
-    fn account(machine: &Machine) -> String {
+    pub(crate) fn account(machine: &Machine) -> String {
         let (code, out, err) = machine.run(&format!("account {}", machine.root.display()));
         assert_eq!((code, err.as_str()), (0, ""), "{out}");
         out.split_whitespace().collect::<Vec<_>>().join(" ")

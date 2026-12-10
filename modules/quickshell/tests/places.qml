@@ -1607,12 +1607,14 @@ QtObject {
                 ...SessionLines.leftOff(["a/b", outside], 80),
                 ...SessionLines.noLongerLeftOff([outside], 80),
                 SessionLines.wantBellRung(outside, outside, 80),
+                SessionLines.wantBellHeld(outside, outside, 80),
                 SessionLines.placeUntold(longId, [], 80),
                 SessionLines.viewerGivenUp(longId, "no sessions kitty took it", 80),
                 SessionLines.realmUnnamed(longId, 80),
                 ...SessionLines.leftOff([longId, longId], 80),
                 ...SessionLines.noLongerLeftOff([longId], 80),
-                SessionLines.wantBellRung(longId, longId, 80)]
+                SessionLines.wantBellRung(longId, longId, 80),
+                SessionLines.wantBellHeld(longId, longId, 80)]
                 .filter(line => line.includes("\n") || line.includes(longId)), []);
         // Each whole, so a builder that drops its word, says another's or
         // swaps its two bounds is seen: a folder past the id's 80 is said
@@ -1635,6 +1637,9 @@ QtObject {
                 SessionLines.wantBellRung("a/b", null, 80),
                 SessionLines.wantBellRung("a/b", undefined, 80),
                 SessionLines.wantBellRung("a/b", "ask", 80),
+                SessionLines.wantBellHeld(outside, outside, 80),
+                SessionLines.wantBellHeld("a/b", null, 80),
+                SessionLines.wantBellHeld("a/b", "ask", 80),
                 SessionLines.viewerGivenUp(outside, "no sessions kitty took it", 80),
                 SessionLines.placeUntold(outside, [null, 92, 93], 80),
                 SessionLines.placeUntold("s-1", [], 80)],
@@ -1655,10 +1660,53 @@ QtObject {
                 "sessions: rang the want bell for \"a/b\" (a want)",
                 "sessions: rang the want bell for \"a/b\" (a want)",
                 "sessions: rang the want bell for \"a/b\" (ask)",
+                `sessions: held the want bell for ${heldWord} (${heldWord}), since his desktop `
+                    + "marks him away",
+                "sessions: held the want bell for \"a/b\" (a want), since his desktop marks him "
+                    + "away",
+                "sessions: held the want bell for \"a/b\" (ask), since his desktop marks him away",
                 `sessions: ${heldWord}'s viewer waited on no more, as no sessions kitty took it`,
                 `sessions: ${heldWord}'s place not told focused as its wait ended, behind an empty `
                     + "workspace and window 92 and window 93",
                 "sessions: s-1's place not told focused as its wait ended"]);
+        // He's marked away only by the word "away" on this machine's own
+        // record, which the node says as here or the shell knows by name:
+        // another machine's mark, a word the node doesn't say, a record
+        // with no mark, one that isn't a record, or no record is him here.
+        const mark = word => ({ mark: word, written: 1796879175938 });
+        const marked = (records, machine) => SessionLines.markedAway(records, machine);
+        expect("only this machine's own record marked away says Joel is away",
+            [marked([{ name: "dory", here: true, here_mark: mark("away") }], ""),
+                marked([{ name: "dory", here_mark: mark("away") }], "dory"),
+                marked([{ name: "reef", here_mark: mark("here") },
+                    { name: "dory", here: true, here_mark: mark("away") }], "dory"),
+                marked([{ name: "dory", here: true, here_mark: mark("here") }], "dory"),
+                marked([{ name: "reef", here_mark: mark("away") },
+                    { name: "dory", here: true, here_mark: mark("here") }], "dory"),
+                marked([{ name: "reef", here_mark: mark("away") }], "dory"),
+                marked([{ name: "", here_mark: mark("away") }], ""),
+                marked([{ name: "dory", here: "true", here_mark: mark("away") }], ""),
+                marked([{ name: "dory", here: true }], "dory"),
+                marked([{ name: "dory", here: true, here_mark: null }], "dory"),
+                marked([{ name: "dory", here: true, here_mark: "away" }], "dory"),
+                marked([{ name: "dory", here: true, here_mark: mark("Away") }], "dory"),
+                marked([{ name: "dory", here: true, here_mark: mark("gone") }], "dory"),
+                marked([null, undefined, "dory", 7], "dory"),
+                marked([], "dory")],
+            [true, true, true, false, false, false, false, false, false, false, false, false,
+                false, false, false]);
+        // The bell rings unless he's marked away, and is neither rung nor
+        // said held where no sound is set or notices are held, which
+        // outrank the mark, so a line never says a bell held that was
+        // never going to ring.
+        expect("the want bell is rung, held while he's away, or never due",
+            [SessionLines.wantBell("bell.oga", false, false),
+                SessionLines.wantBell("bell.oga", false, true),
+                SessionLines.wantBell("bell.oga", true, false),
+                SessionLines.wantBell("bell.oga", true, true),
+                SessionLines.wantBell("", false, false),
+                SessionLines.wantBell("", false, true)],
+            ["rung", "held", "", "", "", ""]);
         // Every address is said, twenty to a line, so none past the
         // twentieth is only a count; one line says no part.
         const offLine = "sessions: left off what waits on Joel, out of his reach: ";

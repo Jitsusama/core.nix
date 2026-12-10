@@ -5803,13 +5803,23 @@ Singleton {
             if (window === String(Niri.current) || (since < began))
                 continue;
             rung = known;
-            // Never while notices are held, and Arrivals holds its card.
-            if (Options.sounds.wants !== "" && !Quiet.on) {
+            // Never while notices are held, and Arrivals holds its card; nor while his
+            // desktop marks him away, when the row stands as ever and only the sound is held.
+            const bell = SessionLines.wantBell(Options.sounds.wants, Quiet.on, markedAway);
+            const kind = session.presence?.wants?.kind;
+            if (bell === "rung") {
                 Niri.spawn([Options.sounds.player, "--volume=0.5", Options.sounds.wants]);
-                console.info(SessionLines.wantBellRung(session.address,
-                    session.presence?.wants?.kind, wordsShown));
+                console.info(SessionLines.wantBellRung(session.address, kind, wordsShown));
+            } else if (bell === "held") {
+                console.info(SessionLines.wantBellHeld(session.address, kind, wordsShown));
             }
         }
+    }
+    // Whether his desktop marks him away from it, as the node says of this machine's own
+    // record (PiSource's markKind): false while no node answers or it says no mark.
+    readonly property bool markedAway: {
+        void PiSource.markKind?.revision;
+        return SessionLines.markedAway(Object.values(PiSource.markKind?.held ?? {}), machine);
     }
     // Once Joel is in the window of what rang, he's been brought to it.
     Connections {

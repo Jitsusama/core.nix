@@ -693,3 +693,14 @@ fn a_root_two_classes_declare_is_refused_naming_both_and_the_mend() {
     let taken = Config::parse(&with_account(taken));
     assert!(taken.is_ok(), "nested roots are two roots: {taken:?}");
 }
+
+#[test]
+fn a_kind_of_the_stores_holders_that_names_no_link_is_refused_with_the_config() {
+    let empty = r#"{"store": {"holders": {"results": {"links": []}}}}"#;
+    let refused = Config::parse(&with_account(empty)).expect_err("a kind naming no link");
+    assert!(refused.contains("names no link"), "{refused}");
+    let sound = r#"{"store": {"holders": {"results": {"links": ["/result$"], "for": "builds"}}}}"#;
+    let taken = Config::parse(&with_account(sound)).expect("a sound kind is taken");
+    let kind = &taken.account.store.holders["results"];
+    assert_eq!(kind.what_for, "builds", "with what it is for: {kind:?}");
+}
