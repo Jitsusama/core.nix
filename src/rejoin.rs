@@ -846,9 +846,10 @@ impl Windows {
     /// watches of come back over that long and not at once, each no
     /// oftener than once in `again` while the node stays away. A node
     /// that serves no watch is asked no more before the join's next
-    /// try. A session whose seat can't be written, one so listed or
-    /// one this join saw as it waited for a window, is written again
-    /// after the same wait, and so on until it is kept or the task
+    /// try. A session whose seat can't be written, one so listed,
+    /// one this join saw as it waited for a window or one the watch
+    /// of its try before heard ([`Over::runs_watched`]), is written
+    /// again after the same wait, and so on until it is kept or the task
     /// is let go, of the id in hand: the node, which answered
     /// already, is asked nothing for it. Nothing is said of any of
     /// it: a join's only voice is its
@@ -1121,7 +1122,9 @@ enum Leaves {
 /// What became of the session `target` on `on`, once this machine's
 /// node, watched at `node`, says it has left or lists it on another
 /// machine: its `seat` is kept as it is seen, for the watches after
-/// this one. It has left once it is listed as ended, or listed and
+/// this one, and `sees` is told each session seen there that is
+/// another than the one in hand ([`watched`]). It has left once it
+/// is listed as ended, or listed and
 /// then no more for `returns` with no carry said to take it from
 /// `on` ([`carried`]). A node says a session of another machine no
 /// more once it has ended, while it runs on where that machine's
@@ -1142,9 +1145,10 @@ async fn leaves(
     target: &Target,
     seat: &mut Option<Seat>,
     (again, returns): (Duration, Duration),
+    mut sees: impl FnMut(&Seat),
 ) -> Leaves {
     loop {
-        match watched(node, on, target, seat, returns).await {
+        match watched(node, on, target, seat, returns, &mut sees).await {
             Watched::Left(said) => return Leaves::Left(said),
             Watched::Moved(moved, by) => return Leaves::Moved(moved, by),
             Watched::Unserved => return std::future::pending().await,
@@ -1244,13 +1248,16 @@ async fn watch_of(node: &Path) -> Result<Watching, Watched> {
 /// one record of a session's id, so one it lists elsewhere it lists
 /// on `on` no more. Every session listed in the hold is kept, since
 /// a hold may come to run another: the hold is left only once none
-/// is listed there.
+/// is listed there. Each time what the node says leaves `seat` a
+/// session of another id than it was, `sees` is told that session:
+/// the one a join goes by from then on.
 async fn watched(
     node: &Path,
     on: &str,
     target: &Target,
     seat: &mut Option<Seat>,
     returns: Duration,
+    sees: &mut impl FnMut(&Seat),
 ) -> Watched {
     // The half written to is kept: letting it go would end the watch.
     let (mut lines, _asks, by) = match watch_of(node).await {
@@ -1284,11 +1291,20 @@ async fn watched(
         let Ok(event) = serde_json::from_str::<Event>(&line) else {
             continue;
         };
-        if let Some(ended) = listed.hears(event, on, target, seat, returns) {
+        let was = seat.as_ref().map(|seat| seat.id.clone());
+        let ended = listed.hears(event, on, target, seat, returns);
+        if let Some(seen) = seat.as_ref().filter(|seen| was.as_ref() != Some(&seen.id)) {
+            sees(seen);
+        }
+        if let Some(ended) = ended {
             return ended;
         }
     }
 }
+
+/// Told a session a watch came to see, by a join that keeps what
+/// it saw once its wait ends and nothing before ([`watched`]).
+fn keeps_none_yet(_: &Seat) {}
 
 /// What one watch keeps of the hold it watches.
 #[derive(Default)]
@@ -2332,7 +2348,8 @@ impl Over {
                     let waits = (self.watches_again, self.returns_within);
                     let leaving = async {
                         if watches {
-                            leaves(&self.node, &on, &self.target, &mut seat, waits).await
+                            let unkept = keeps_none_yet;
+                            leaves(&self.node, &on, &self.target, &mut seat, waits, unkept).await
                         } else {
                             std::future::pending().await
                         }
@@ -2348,7 +2365,9 @@ impl Over {
                         // its session seen. One that opens before
                         // it finds a join that knows none, which
                         // the try that follows watches for
-                        // ([`Windows::learns`]).
+                        // ([`Windows::learns`]) or, going by one
+                        // kept before, hears of by its own watch
+                        // and keeps then ([`Self::runs_watched`]).
                         biased;
                         left = &mut leaving => Waited::Left(left),
                         () = windows.turns(true) => match said_already(leaving).await {
@@ -2513,6 +2532,16 @@ impl Over {
     /// session the node said had left that it lists elsewhere after
     /// (our council 000130). A hold that can't be named the words
     /// says so and is watched no more, its words running on.
+    /// A session this watch comes to see in the hold that is
+    /// another than the one in hand is kept beside the hold as it
+    /// is heard ([`keeps`]): a node answers a watch and then lists
+    /// its sessions, so a window can open between the two on a
+    /// join that knows none and goes by an older one kept there,
+    /// and the seat named that older one for as long as the window
+    /// stayed, to whatever join was started in this one's place
+    /// (KP0L6A's row of 10 December 2026). One that can't be
+    /// written then is written by the try that follows, after its
+    /// wait ([`Windows::learns`]).
     /// Where the join knows no session and none is kept, the watch
     /// that learns one stands already ([`Windows::learns`]), and
     /// this one begins once that has kept what it listed and ended,
@@ -2533,6 +2562,10 @@ impl Over {
         let waits = (again, self.returns_within);
         let kept = windows.kept(&on, &target);
         let mut seat = windows.seat.take().or(kept);
+        let (dir, hold) = (windows.dir.clone(), windows.id.clone());
+        let mut keeps_seen = |seen: &Seat| {
+            let _ = keeps(&dir, &hold, &seen.id, &on, target.id());
+        };
         let mut learning = if seat.is_none() {
             windows.learning.take()
         } else {
@@ -2550,7 +2583,7 @@ impl Over {
                     match watches_at {
                         Some(at) => {
                             tokio::time::sleep_until(at).await;
-                            leaves(&node, &on, &target, &mut seat, waits).await
+                            leaves(&node, &on, &target, &mut seat, waits, &mut keeps_seen).await
                         }
                         None => std::future::pending().await,
                     }
@@ -2717,7 +2750,7 @@ impl Over {
             let left = async {
                 tokio::select! {
                     biased;
-                    left = leaves(&node, &on, &target, seat, waits) => Some(left),
+                    left = leaves(&node, &on, &target, seat, waits, keeps_none_yet) => Some(left),
                     () = tokio::time::sleep_until(asks_at) => None,
                 }
             };
@@ -2765,7 +2798,7 @@ impl Over {
         loop {
             let left = async {
                 if watches {
-                    leaves(&node, &on, &target, seat, waits).await
+                    leaves(&node, &on, &target, seat, waits, keeps_none_yet).await
                 } else {
                     std::future::pending().await
                 }
