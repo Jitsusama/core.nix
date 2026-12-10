@@ -29,9 +29,27 @@ pub(super) struct Again {
 }
 
 impl Again {
-    /// Notes that a clear took from `path` at `at`, in wall seconds.
+    /// Notes that a clear took from `path` at `at`, in wall seconds,
+    /// and says so in the guard's log once more are noted than are
+    /// kept apart: each place walked before the newest of them is then
+    /// walked again, which on a full home reads gigabytes.
     pub(super) fn took(&mut self, path: &Path, at: f64) {
-        crate::holders::took(&mut self.cleared, path, at);
+        self.took_to(&mut std::io::stderr(), path, at);
+    }
+
+    /// As `took`, saying its line to `log`.
+    fn took_to(&mut self, log: &mut dyn std::io::Write, path: &Path, at: f64) {
+        if crate::holders::took(&mut self.cleared, path, at) {
+            let most = crate::holders::CLEARS;
+            crate::tell(
+                log,
+                format_args!(
+                    "disk-guard: clears took from more than {most} paths within a day, so \
+                     the root stands for them all: no place rests on a walk older than the \
+                     newest of them"
+                ),
+            );
+        }
     }
 
     /// Begins a measure at `now`: no longer asked for, it is handed
@@ -39,8 +57,17 @@ impl Again {
     /// journalled among them, which a guard's first measure takes.
     fn begins(&mut self, now: f64, earlier: Vec<(PathBuf, f64)>) -> Clears {
         self.asked = false;
-        for (path, at) in earlier {
-            self.took(&path, at);
+        // A clear a day old ends no rest, so it is never noted: a
+        // journal's end holds thousands, 6,339 on 10 December, which
+        // noted before they were let go reached the most kept, and the
+        // root stood for them at each guard's first measure, every
+        // place walked and 7 GB read.
+        let within = |at: f64| now - at < crate::holders::RESTS;
+        for (path, at) in earlier.into_iter().filter(|(_, at)| within(*at)) {
+            // One journalled ahead of now, the clock set back since,
+            // is noted as of now: it ends each rest there is, and is
+            // let go a day on rather than once the clock passes it.
+            self.took(&path, at.min(now));
         }
         crate::holders::forget(&mut self.cleared, now);
         self.cleared.clone()
@@ -369,6 +396,121 @@ mod tests {
             (entry.sizes.get(&folder), entry.short.get(&folder)),
             (None, Some(&7)),
             "the ledger keeps a size short by a folder among the whole, or not at all"
+        );
+    }
+
+    // A guard's first measure is handed every clear its journal's end
+    // holds, days of them. Noted before the old were let go, they
+    // reached the most kept, the root stood for them all at the newest
+    // one's time, and no place rested at any guard's first measure.
+    #[test]
+    fn clears_days_old_cost_no_place_its_rest_at_a_guards_first_measure() {
+        let now = 10.0 * RESTS;
+        let mut again = Again::default();
+        let recent = (PathBuf::from("/proc/scratch/recent"), now - 600.0);
+        again.took(&recent.0, recent.1);
+        // As many as are kept and one, the oldest first as a journal
+        // holds them: 6,339 on 10 December. The last is a second short
+        // of a day old, and ends a rest still.
+        let stale = (0..=most()).rev().map(|index| {
+            let path = PathBuf::from(format!("/proc/trees/gone-{index}"));
+            (path, now - RESTS - f64::from(index))
+        });
+        let yesterday = (PathBuf::from("/proc/scratch/yesterday"), now - RESTS + 1.0);
+        let earlier = stale.chain([yesterday.clone()]).collect();
+        let handed = again.begins(now, earlier);
+        assert_eq!(
+            handed.into_iter().collect::<Vec<_>>(),
+            [recent, yesterday],
+            "clears a day old or more were noted, the root standing for them, or one \
+             within the day wasn't"
+        );
+    }
+
+    /// The most clears kept, as a count a case counts to.
+    fn most() -> u32 {
+        u32::try_from(crate::holders::CLEARS).expect("the most kept is a small number")
+    }
+
+    /// The path the `index`th clear of a case took from.
+    fn gone(index: u32) -> PathBuf {
+        PathBuf::from(format!("/proc/trees/gone-{index}"))
+    }
+
+    #[test]
+    fn the_root_coming_to_stand_for_every_clear_is_said_once_in_the_guards_log() {
+        let mut again = Again::default();
+        let mut log = Vec::new();
+        for index in 0..most() {
+            again.took_to(&mut log, &gone(index), 100.0);
+        }
+        // A path kept already is no more to keep.
+        again.took_to(&mut log, &gone(0), 101.0);
+        assert!(
+            log.is_empty() && again.cleared.len() == crate::holders::CLEARS,
+            "the root was said to stand for clears within the most kept: {}",
+            String::from_utf8_lossy(&log)
+        );
+        again.took_to(&mut log, &gone(most()), 102.0);
+        again.took_to(&mut log, &gone(most() + 1), 103.0);
+        let said = String::from_utf8_lossy(&log);
+        assert!(
+            said.lines().count() == 1
+                && said.contains("more than 4096 paths within a day")
+                && said.ends_with("no place rests on a walk older than the newest of them\n"),
+            "the log doesn't say once that the root stands for every clear: {said}"
+        );
+        assert_eq!(
+            again.begins(104.0, Vec::new()).get(Path::new("/")),
+            Some(&102.0),
+            "the root doesn't stand at the time of the clear that brought it"
+        );
+    }
+
+    // A guard that runs on notes its own clears, and lets go of them
+    // only as a measure begins. Between two measures the day-old ones
+    // counted towards the most kept, so fewer than that within a day
+    // had the root stand for them all.
+    #[test]
+    fn clears_a_day_older_than_the_one_noted_count_for_nothing_towards_the_most_kept() {
+        let mut again = Again::default();
+        let mut log = Vec::new();
+        for index in 0..most() {
+            again.took_to(&mut log, &gone(index), 100.0);
+        }
+        let fresh = (PathBuf::from("/proc/scratch/fresh"), 100.0 + RESTS);
+        again.took_to(&mut log, &fresh.0, fresh.1);
+        assert!(
+            log.is_empty(),
+            "the root was said to stand for clears a day apart: {}",
+            String::from_utf8_lossy(&log)
+        );
+        let handed = again.begins(fresh.1 + 1.0, Vec::new());
+        assert_eq!(
+            handed.into_iter().collect::<Vec<_>>(),
+            [fresh],
+            "clears a day older than the newest stood in the way of it"
+        );
+    }
+
+    // A clear journalled ahead of now, the clock set back since, was
+    // kept until the clock passed it by a day, ending every rest of
+    // its place at every measure until then.
+    #[test]
+    fn a_clear_journalled_ahead_of_now_is_noted_as_of_now_and_let_go_a_day_on() {
+        let now = 10.0 * RESTS;
+        let mut again = Again::default();
+        let ahead = PathBuf::from("/proc/scratch/ahead");
+        let handed = again.begins(now, vec![(ahead.clone(), now + 5.0 * RESTS)]);
+        assert_eq!(
+            handed.into_iter().collect::<Vec<_>>(),
+            [(ahead, now)],
+            "a clear from ahead of now isn't noted as of now"
+        );
+        assert_eq!(
+            again.begins(now + RESTS, Vec::new()).len(),
+            0,
+            "a clear from ahead of now outlived its day"
         );
     }
 

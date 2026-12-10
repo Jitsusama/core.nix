@@ -12,8 +12,9 @@
 //! socket, and watched for as long as the window is open, so the line's
 //! counts are the node's own and nothing is polled.
 //!
-//! It ends when Joel closes it, with `:q` or `ZZ` once Shift+Escape has
-//! stopped the typing into the cell, or when the join ends by itself, as
+//! It ends when Joel closes it, with `:q` or `ZZ` once Escape has
+//! stopped the typing into the cell (the cell's own Escape is then
+//! Shift+Escape), or when the join ends by itself, as
 //! it does when the cell's session ends. Closing it leaves the cell
 //! running: its holder keeps it.
 //!
@@ -39,7 +40,6 @@ use std::time::{Duration, Instant};
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use crossterm::terminal;
 use portal::cells::{self, Order, Standing};
-use portal::chords;
 use portal::finder;
 use portal::keys;
 use portal::last::Last;
@@ -333,7 +333,7 @@ fn open(
         reach,
         came,
         shut,
-        leaves: chords::leaving(keys::tells_shift_escape(context.environment.var("TERM"))),
+        tells: keys::tells_shift_escape(context.environment.var("TERM")),
         waits,
         last,
         shows: portal::shows::Shows::of(|name| std::env::var(name).ok()),

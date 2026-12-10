@@ -105,13 +105,15 @@ pub fn onward() -> Option<(&'static str, &'static str)> {
 
 /// The first chord the file lists that takes the keys from the cell
 /// and does nothing more, and that the terminal can be heard to press,
-/// with Escape said as its key's cap says it. One with Shift+Escape in
-/// it is heard only where the terminal tells that from Escape.
+/// with Escape said as its key's cap says it. Escape itself is the
+/// window's only where the terminal tells Shift+Escape from it, the
+/// cell's own Escape then; elsewhere it stays the cell's and is not
+/// the chord named.
 fn taking(keys: &str, shift_escape: bool) -> Option<String> {
     listed(keys).iter().find_map(|key| {
         let chord = said(key, "chord")?;
         let takes = said(key, "when") == Some(CELL) && said(key, "goes").is_none();
-        let heard = shift_escape || !chord.contains("Shift+Escape");
+        let heard = shift_escape || chord != "Escape";
         (takes && heard).then(|| chord.replace("Escape", "Esc"))
     })
 }
@@ -209,6 +211,9 @@ mod tests {
         }
     }
 
+    /// The one chord the file lists that the cell hears, as Escape.
+    const ITS_ESCAPE: &str = "Shift+Escape";
+
     /// A chord the file lists, as the tests press and judge it.
     #[derive(Debug)]
     struct Listed {
@@ -271,7 +276,7 @@ mod tests {
     /// have one to go to.
     fn normal() -> Modes {
         let mut modes = Modes::default();
-        pressed(&mut modes, &[one("Shift+Escape")]);
+        pressed(&mut modes, &[one("Escape")]);
         assert_eq!(modes.mode, Mode::Normal);
         let went = pressed(&mut modes, &[one("f"), one(LETTER)]);
         assert_eq!(went, [to_the_letter(false, false)]);
@@ -407,6 +412,12 @@ mod tests {
                 chord, keys, when, ..
             } = listed;
             let takes = match (when.as_str(), chord.as_str()) {
+                // The cell's own Escape is sent on as Escape alone, and
+                // the keys stay whose they were.
+                (CELL | "", ITS_ESCAPE) => places(when).into_iter().all(|place| {
+                    let before = place.mode.clone();
+                    outcome(place, keys) == (sent(&[one("Escape")]), before)
+                }),
                 // Taken from the cell, a chord reaches it as nothing,
                 // and asks of the window only the verb it says it does.
                 (CELL, _) => outcome(Modes::default(), keys) == (listed.asks(), Mode::Normal),
@@ -1066,7 +1077,8 @@ mod tests {
     #[test]
     fn the_cell_hears_every_key_but_those_the_key_map_lists_as_taken_from_it() {
         let chords = chords();
-        let leaving: Vec<&Listed> = chords.iter().filter(|listed| listed.when == CELL).collect();
+        let leaves = |listed: &&Listed| listed.when == CELL && listed.chord != ITS_ESCAPE;
+        let leaving: Vec<&Listed> = chords.iter().filter(leaves).collect();
         let ways_out: Vec<&Vec<Event>> = leaving.iter().map(|listed| &listed.keys).collect();
         assert!(!ways_out.is_empty(), "the file lists no way out of a cell");
         let mut keyboard = every_key();
@@ -1121,14 +1133,15 @@ mod tests {
 
     #[test]
     fn the_line_names_the_first_chord_the_file_lists_as_only_taking_the_keys() {
-        assert_eq!(leaving(true).as_deref(), Some("Shift+Esc"));
-        // A terminal that can't tell Shift+Escape from Escape is named
-        // the next listed, which any terminal delivers.
+        assert_eq!(leaving(true).as_deref(), Some("Esc"));
+        // A terminal that can't tell Shift+Escape from Escape leaves
+        // Escape the cell's, and is named the next listed, which any
+        // terminal delivers.
         assert_eq!(leaving(false).as_deref(), Some("Ctrl+\\ Ctrl+N"));
         let cell = "when = \"while the cell has the keys\"\n";
-        let shifted = format!("[[key]]\nchord = \"Shift+Escape\"\n{cell}");
-        assert_eq!(taking(&shifted, false), None);
-        assert_eq!(taking(&shifted, true).as_deref(), Some("Shift+Esc"));
+        let escape = format!("[[key]]\nchord = \"Escape\"\n{cell}");
+        assert_eq!(taking(&escape, false), None);
+        assert_eq!(taking(&escape, true).as_deref(), Some("Esc"));
         // A chord that does a verb as it takes them isn't the one, nor
         // is one listed for Normal, nor a file that lists none.
         let onward = format!("[[key]]\nchord = \"Alt+n\"\n{cell}goes = \"next\"\n");
@@ -1142,7 +1155,7 @@ mod tests {
             .filter(|listed| listed.when == CELL && listed.goes.is_none())
             .collect();
         let first = named.first().expect("a chord takes the keys");
-        assert_eq!(first.chord.replace("Escape", "Esc"), "Shift+Esc");
+        assert_eq!(first.chord.replace("Escape", "Esc"), "Esc");
         let place = places(&first.when).remove(0);
         assert_eq!(
             outcome(place, &first.keys),

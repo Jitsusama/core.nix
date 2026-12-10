@@ -333,7 +333,7 @@ mod tests {
     /// before them and its letter are said after, and pressed first.
     fn asked(keys: &str) -> (Taken, u32) {
         let mut modes = Modes::default();
-        pressed(&mut modes, &[key(KeyCode::Esc, SHIFT)]);
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         assert_eq!(modes.mode, Mode::Normal, "the keys aren't taken");
         let again = keys.find([';', ',']).map_or(keys.len(), |at| at + 1);
         let (keys, before) = keys.split_at(again);
@@ -360,7 +360,7 @@ mod tests {
     fn marked(keys: &str, placed: fn(&str) -> Point) -> (Taken, u32) {
         let (keys, at) = keys.split_once('@').expect("a mark's square");
         let mut modes = Modes::default();
-        pressed(&mut modes, &[key(KeyCode::Esc, SHIFT)]);
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         let lines = match pressed(&mut modes, &typed(&format!("{keys}a")))[..] {
             [Does::YanksTo(to)] => to.by_line(),
             ref other => panic!("{keys} and a letter did {other:?}"),
