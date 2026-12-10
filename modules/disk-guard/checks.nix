@@ -229,8 +229,8 @@
   # What programs keep beside their caches is named as well: pi's state
   # folder by its five largest keepers and then folder by folder, the
   # folder its code is compiled into read from where pi's module has
-  # node compile, which is also the folder the account's guard clears,
-  # as scratch and never while the disk is healthy; every other
+  # node compile, which is also the folder the account's guard empties
+  # as the first of its caches; every other
   # program's state and data by its folder; and an account's toolchains.
   disk-account-names-what-a-home-holds =
     let
@@ -246,7 +246,7 @@
       made = home.home.activation.piKeepsItsFolderPrivate.data;
     in
     holds "disk-account-names-what-a-home-holds"
-      "A workstation's account of its disks no longer names the agents' work trees, the quests' scratch, the checkouts, the caches, the agents' packages, pi's session logs, the package stores, the containers, the call transcriber's models or cargo's builds as classes of their own, the first five folder by folder, or names one where its owner doesn't keep it; or it no longer names pi's state by its keepers and then by folder, programs' state and data by folder, or an account's toolchains; or the account's guard no longer clears, as scratch, the folder pi's module has node compile into."
+      "A workstation's account of its disks no longer names the agents' work trees, the quests' scratch, the checkouts, the caches, the agents' packages, pi's session logs, the package stores, the containers, the call transcriber's models or cargo's builds as classes of their own, the first five folder by folder, or names one where its owner doesn't keep it; or it no longer names pi's state by its keepers and then by folder, programs' state and data by folder, or an account's toolchains; or the account's guard no longer empties, as the first of its caches, the folder pi's module has node compile into."
       (
         reclaimed.installs.roots == (
           classes.checkouts.roots ++ classes."agents' work trees".roots ++ classes."quests' scratch".roots
@@ -272,8 +272,9 @@
         && whole "pi's compiled code" [ compiled ]
         &&
           reclaimed.pi-compiled == {
-            kind = "scratch";
+            kind = "cache";
             path = compiled;
+            rank = 5;
           }
         && whole "pi's mesh records" [ "${pi}/mesh-workflow" ]
         && each "pi's other state" [ pi ]

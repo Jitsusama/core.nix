@@ -101,6 +101,7 @@ def laid_out(machine: BaseMachine) -> BaseMachine:
         " && head -c 2M /dev/urandom > trees/plain/file"
         " && head -c 3M /dev/urandom > scratch/quest-1/deep/out"
         " && head -c 1M /dev/urandom > notes"
+        " && mkdir -p .local/state/kept && head -c 1M /dev/urandom > .local/state/kept/file"
         " && head -c 1M /dev/urandom > lone && ln lone lone-again"
         " && mkdir linked-to && head -c 1M /dev/urandom > linked-to/file"
         " && ln -s linked-to linked && mkdir scratch/quest-2"
@@ -161,7 +162,7 @@ def test_each_tree_and_quest_is_counted_in_what_only_it_holds_and_what_it_shares
     # programs' state, a class of its own.
     assert 2 * MIB <= held(said, "rest of home")["own_bytes"] < 8 * MIB, said
     # A class a home is given without declaring it is counted on a real disk, folder by folder.
-    assert any(each["own_bytes"] for each in held(said, "programs' state")["items"]), said
+    assert item(said, "programs' state", "kept") == (MIB, 0), said
     assert said["shared_between_classes_bytes"] == 0, said
     # What the classes hold is all but a little of what the disk stores.
     assert said["uncounted_bytes"] < 2 * MIB, said

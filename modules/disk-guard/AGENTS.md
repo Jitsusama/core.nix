@@ -1187,11 +1187,12 @@ or launchd, and [`home.nix`][2] the account's.
   `each` is so only on a machine of one ordinary account, so
   the names of its checkouts, trees, quests and caches are its own to
   read; with more accounts each class is whole, over every home. The
-  account's guard clears pi's compiled code as scratch: a version's
-  folder unwritten for a day goes once the disk is filling, the
-  version in use too, since node only reads a folder it has filled, at
-  one compile by the next pi to start (`home.nix`). The folder is the
-  one pi's module has node compile into, which a check holds. The
+  account's guard empties pi's compiled code as the first of its
+  caches, once the disk is nearly full, at a slower start for each pi
+  after: whole, since a version's folder holds more files than the
+  guard reads to date one, so none can be told as past its use
+  (`home.nix`). The folder is the one pi's module has node compile
+  into, which a check holds. The
   folders are where core's modules keep them, so a machine that moves
   one, or has declared one as a class of its own, replaces core's class
   by its name or sets it to null: of two classes on one root one counts
