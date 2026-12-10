@@ -16166,9 +16166,10 @@ stands or can't be told; a quest of which no session stands here,
 or more than one; a seat it holds in another quest; a machine
 whose sessions run as its node's own account; a seat in no hold
 this node's own word names, or in one it doesn't say it started
-looser than strict; a seat told a carry this node made that its
-record of carries keeps as ordered or carrying still, so a program
-that asks twice has one carry; and a `to` that the machine that
+looser than strict; a seat told any carry from here, its own
+among them, that its record of carries keeps as ordered or
+carrying still, so a seat has one carry on its way whoever asks
+the next; and a `to` that the machine that
 made this one
 didn't say was given the quest (`siblings/<machine>/<quest>/given`),
 which that machine and this one never are; a quest a person took
@@ -21309,7 +21310,11 @@ seat by, so a carry that room would refuse is refused before the
 seat is told and ends; where the node still carries on a carry that
 hold's seat asked before, or told that seat to carry itself within
 the minute, so a hold has one such carry at a time and one told a
-minute; and wherever a session's carry of itself is refused on the
+minute; where its record of carries keeps any carry of that seat
+from here as ordered or carrying still, one a program asked of it
+among them (The Socket, `"CarryAsked"`), or can't be read, which
+is read at each judging, the one after the room's yes too; and
+wherever a session's carry of itself is refused on the
 node's own socket. Otherwise the node tells the seat to carry its
 work and end, as `ordered-carry` with `by` and `from` its own
 address, keeps it in `carries.jsonl` as carried by itself, and
