@@ -3879,7 +3879,10 @@ async fn brings_none_back(
     why: &str,
 ) {
     let why = format!("HARBOR didn't start on tern: {why}");
-    carry_fails(skiff, (session, began), "WCJQSG", ("start", &why)).await;
+    let failing = carry_fails(skiff, (session, began), "WCJQSG", ("start", &why));
+    tokio::time::timeout(PATIENCE, Box::pin(failing))
+        .await
+        .expect("what the node does of its failing ends in time");
     assert!(
         !dir.join("given").exists(),
         "no holder is given anything to start"
@@ -3925,6 +3928,23 @@ async fn a_carry_with_one_ask_refused_as_nothing_started_and_one_otherwise_bring
     brings_none_back(&skiff, dir.path(), (&session, began), &why).await;
 }
 
+// And where each of two asks of the start came back in the wire's
+// words, the count holds for both: no start of the carry began
+// anywhere, and its session runs here again.
+#[tokio::test]
+async fn a_carry_with_two_asks_both_refused_as_nothing_started_brings_its_session_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    harness_knows_unsent(&skiff);
+    let first = arrival_asked_of_tern(&skiff, Some(&nothing_started_on_tern())).await;
+    let why = arrival_asked_of_tern(&skiff, Some(&nothing_started_on_tern())).await;
+    assert!(
+        crate::wire::nothing_started(&first) && crate::wire::nothing_started(&why),
+        "each in the wire's own words: {first}; {why}"
+    );
+    comes_back(&skiff, dir.path(), (&session, began), &why).await;
+}
+
 // An ask under a name an earlier carry's ask went out by, and was
 // never answered, goes where the first went. Whatever it is
 // answered, the first may have been handed on, and a later carry
@@ -3940,7 +3960,10 @@ async fn a_start_asked_again_under_a_name_an_earlier_carry_left_unanswered_bring
         !crate::wire::nothing_started(&lost),
         "the first went unanswered: {lost}"
     );
-    // As a later carry of the same done file counts its starts.
+    // As a later carry of the same done file counts its starts: each
+    // carry the node carries on is given a count of its own as it
+    // begins, which this lays by hand, since a second carry of this
+    // session would have the first's steps run to their end.
     skiff.carry_starts = Some(Arc::default());
     let why = arrival_asked_of_tern(&skiff, Some(&nothing_started_on_tern())).await;
     assert!(
