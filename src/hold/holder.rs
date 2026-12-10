@@ -2260,6 +2260,9 @@ mod kept {
     /// The terminal's child end, open for as long as the holder holds it.
     pub(super) struct ChildEnd {
         pts: pty_process::Pts,
+        /// The modes the end had as it was opened, none where they
+        /// could not be read.
+        modes: Option<rustix::termios::Termios>,
     }
 
     impl ChildEnd {
@@ -2269,16 +2272,30 @@ mod kept {
         pub(super) fn open(size: Size) -> io::Result<(pty_process::Pty, Self, Never)> {
             let (pty, pts) = pty_process::open().map_err(io::Error::other)?;
             pty.resize(size_of(size)).map_err(io::Error::other)?;
-            Ok((pty, Self { pts }, Never))
+            let modes = rustix::termios::tcgetattr(&pts).ok();
+            Ok((pty, Self { pts, modes }, Never))
         }
 
         /// Starts `command` on the end at `size`, which the end, never
-        /// closed, keeps from the last start.
+        /// closed, keeps from the last start. Its modes it keeps too,
+        /// so they are set as they were when it was opened: a program
+        /// ended by a signal put nothing back, and one that had the
+        /// terminal hand each key over as typed left the next start
+        /// one that echoed nothing and read no line (our council
+        /// 000135 of 10 December 2026). What was typed and not read
+        /// is kept, as it was before: a person types on while a
+        /// program starts again.
         pub(super) fn start(
             &self,
             command: tokio::process::Command,
             _size: Size,
         ) -> io::Result<tokio::process::Child> {
+            use rustix::termios::{OptionalActions, tcsetattr};
+            if let Some(modes) = &self.modes {
+                // A terminal that takes no modes starts its program
+                // as it is, which is what every start did before.
+                let _ = tcsetattr(&self.pts, OptionalActions::Now, modes);
+            }
             on_end(command, self.pts.as_fd())
         }
     }
