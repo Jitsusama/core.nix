@@ -209,3 +209,21 @@ async fn a_name_the_record_keeps_as_left_unanswered_this_week_proves_nothing_beg
         "its carry stands failed at its start and its session is owed none here"
     );
 }
+
+// And no longer: a line said over a week ago, by which time its
+// carry is looked for no more, counts for nothing, so the stop's
+// refusal of a start under that name began nowhere, as any first
+// ask's does.
+#[tokio::test]
+async fn a_name_left_unanswered_over_a_week_ago_counts_for_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = eased(dir.path());
+    let line = unanswered_line(jiff::SignedDuration::from_hours(8 * 24));
+    ordered::keep(&skiff.carries, &line).expect("the line is kept");
+    fails_at_a_start_the_stop_refused(&skiff, (&session, began)).await;
+    assert_eq!(
+        (stands_as(&skiff), held_kept(&skiff, began)),
+        ((json!("failed"), json!("start-unsent")), 1),
+        "its carry stands failed with no start sent and its session is owed one here"
+    );
+}
