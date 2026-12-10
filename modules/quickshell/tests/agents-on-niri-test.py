@@ -2570,6 +2570,56 @@ def test_a_later_act_a_terminal_does_runs_as_walked_as_the_catalogues_does(shell
         shell.launcher_until(lambda shown: shown["open"] and gone not in foot(shown))
 
 
+def gone_held(shell: Shell, *, hold: bool) -> str:
+    """Hold the rows waiting for the launcher to be gone from running, or let them run."""
+    return shell.as_account(shell.ipc("holdGone", "true" if hold else "false")).strip()
+
+
+def test_rows_held_once_the_launcher_is_gone_wait_together_and_run_when_let_go(
+    shell: Shell,
+) -> None:
+    """Two reopens asked from outside while held wait together, and both run once let go.
+
+    A case lays what happens between a row's asking and its run by holding the rows that
+    wait for the launcher to be gone (the launcher's holdGone), since their moment's length
+    gives it no time for a step of its own. Held, neither runs however long its moment has
+    been over, and let go, both run at once, each as walked. The word they tell is let go by
+    a key after, so no later case counts it. Not held here: that a row of his own still
+    waiting for the launcher's closed frame is never brought forward, which tests/pacing.qml
+    holds the rule and the launcher's source to.
+    """
+    gone = "~/trees/ebb-tide is gone"
+    asked = 2
+    with ebb_to_reopen(shell):
+        stood = shell.showing()
+        ebb = ebb_listed(shell)
+        EBB_FOLDER.rmdir()
+        held = gone_held(shell, hold=True)
+        try:
+            assert held == "held, 0 waiting, not due", f"holding the rows answered {held!r}"
+            for _ in range(asked):
+                did = json.loads(shell.as_account(shell.ipc("run", shlex.quote(ebb))))
+                assert did.get("done"), f"reopening Ebb Tide from outside wasn't done: {did}"
+            shell.launcher_until(lambda shown: shown["goneWaiting"] == asked and shown["goneDue"])
+            ran = shell.showing()["laterWalked"] - stood["laterWalked"]
+            assert ran == 0, f"{ran} rows ran while held, their moment over"
+        finally:
+            let = gone_held(shell, hold=False)
+        assert let == f"let go, {asked} waiting, due", f"letting the rows go answered {let!r}"
+        shell.launcher_until(
+            lambda shown: (
+                shown["goneWaiting"] == 0
+                and shown["laterWalked"] == stood["laterWalked"] + asked
+                and shown["toldWaiting"] > stood["toldWaiting"]
+            )
+        )
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda shown: shown["open"] and gone in foot(shown))
+        shell.send_chars("x")
+        shell.launcher_until(lambda shown: shown["open"] and gone not in foot(shown))
+
+
 # What the foot says of a look a link names before For You has heard its looks (on:waiting).
 UNHEARD = "the link's look opens once For You has heard its looks"
 

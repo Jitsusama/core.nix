@@ -100,6 +100,7 @@ import "launcher/Presented.js" as Presented
 import "launcher/ActsSaid.js" as ActsSaid
 import "launcher/ChangesPresented.js" as ChangesPresented
 import "launcher/Thrown.js" as Thrown
+import "launcher/OnceGone.js" as OnceGone
 import "launcher/Wanted.js" as Wanted
 import "launcher/Order.js" as Order
 import "launcher/PlaceRow.js" as PlaceRow
@@ -10004,14 +10005,19 @@ Scope {
     // the screenshot before the closed frame was drawn, the launcher in it
     // (2026-11-03: drawn 1.9 s after it closed). One closed already draws
     // nothing, so it waits that moment alone, and a frame that never comes
-    // is waited for a second at most.
+    // is waited for a second at most. Every row waiting runs together, so
+    // one asked with it shut joins a frame or a moment waited for already
+    // and begins neither again (launcher/OnceGone.js).
     function runOnceGone(choice, shown, walkedAs) {
         pending = pending.concat([{ choice, walkedAs: walkedAs ?? null }]);
-        closedFrame = false;
-        if (shown)
+        const waits = OnceGone.waitsOn(shown, undrawn.running, later.running);
+        if (waits === "frame") {
+            closedFrame = false;
+            later.stop();
             undrawn.restart();
-        else
-            later.restart();
+        } else if (waits === "moment") {
+            later.start();
+        }
     }
 
     // Whether a frame has begun since the launcher closed. A frame begun
@@ -10045,17 +10051,35 @@ Scope {
         id: later
         interval: Theme.motion.short
         onTriggered: {
-            // Let go before any runs, so one that asks for another to wait
-            // in turn keeps it, and each run though one before it threw.
-            const waited = root.pending;
-            root.pending = [];
-            Thrown.runEach(waited.map(one => () => {
-                if (one.walkedAs === null)
-                    one.choice.run();
-                else
-                    root.ranWalkedLater(one.choice, one.walkedAs);
-            }), said => console.warn(`launcher: a row run once it was gone threw: ${said}`));
+            if (root.goneHeld)
+                root.goneDue = true;
+            else
+                root.runGone();
         }
+    }
+
+    // Whether the rows waiting for the launcher to be gone are held from
+    // running, as a case asks (holdGone), and whether their moment ended
+    // while they were. A case lays what happens between a row's asking and
+    // its run, a launcher opened by chord or a link followed, which the
+    // moment's length gave it no time for, and judges no time by it.
+    property bool goneHeld: false
+    property bool goneDue: false
+
+    // Runs every row waiting for the launcher to be gone, in the order
+    // asked.
+    function runGone() {
+        // Let go before any runs, so one that asks for another to wait
+        // in turn keeps it, and each run though one before it threw.
+        const waited = pending;
+        pending = [];
+        goneDue = false;
+        Thrown.runEach(waited.map(one => () => {
+            if (one.walkedAs === null)
+                one.choice.run();
+            else
+                ranWalkedLater(one.choice, one.walkedAs);
+        }), said => console.warn(`launcher: a row run once it was gone threw: ${said}`));
     }
 
     // A copy closes with nothing else to show it worked, so the card
@@ -10501,6 +10525,24 @@ Scope {
         // only a shell that reports takes it, and another says it didn't.
         // It answers with how long a move now takes to be said, so a case
         // holds that it was set and set back without judging a move's time.
+        // Holds the rows waiting for the launcher to be gone from running,
+        // or lets them run, at once where their moment ended while they
+        // were held; only a shell that reports takes it, and another says
+        // it didn't. It answers with how many wait and whether their moment
+        // has ended, so a case lays its next step by what stands.
+        function holdGone(hold: bool): string {
+            if (!Options.reports) {
+                console.info("launcher: holdGone refused, as this shell doesn't report");
+                return "refused";
+            }
+            const waiting = `${root.pending.length} waiting, ${root.goneDue ? "due" : "not due"}`;
+            root.goneHeld = hold;
+            console.info(`launcher: rows run once it's gone ${hold ? "held" : "let go"}, ${waiting}`);
+            if (!hold && root.goneDue)
+                root.runGone();
+            return `${hold ? "held" : "let go"}, ${waiting}`;
+        }
+
         function arrowsSayEachMove(each: bool): string {
             if (!Options.reports) {
                 console.info("launcher: arrowsSayEachMove refused, as this shell doesn't report");
@@ -11844,6 +11886,10 @@ Scope {
             // How many acts a walk left for the launcher to be gone ran as
             // walked (ranWalkedLater).
             laterWalked: root.laterWalked,
+            // How many rows wait for the launcher to be gone, and whether
+            // their moment ended while a case held them (holdGone).
+            goneWaiting: root.pending.length,
+            goneDue: root.goneDue,
             lookLink: root.lookLanding === null ? ""
                 : root.lookLanding.heard === true ? "heard" : "waiting",
             // The places Ctrl+O and Ctrl+I go back and forward through.
