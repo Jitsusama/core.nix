@@ -1212,7 +1212,12 @@ or launchd, and [`home.nix`][2] the account's.
   the [disk-account daemon][5] holds ready on a socket for a page that
   watches, so the command and the page never say a disk differently;
   neither guard serves it. The daemon's record tells no path and no
-  folder's name, which the command says to whoever runs it.
+  folder's name, which the command says to whoever runs it. It tells a
+  class's name, a store kind's name and each `made_by` and `for` as the
+  words they are, so none may come to hold a path or a folder's name,
+  and each field the answer says is named in
+  `tests/guard/account_fields.txt`, which a case holds the answer to:
+  add a field there too, or no record tells it.
 - **The count.** A file's size says what it holds once read, and on a
   compressed disk that copies by reference it's several times what the
   file takes. What a thing takes is the runs of the disk its files name,

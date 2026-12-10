@@ -2,15 +2,46 @@
 //! `cli::account_kept_files` names, by which the disk-account daemon
 //! (../../../disk-account) sees when to read a disk again. A file the
 //! account came to read that the list didn't name would leave that
-//! daemon's records as they were until a tenth of a GiB moved.
+//! daemon's records as they were until a tenth of a GiB moved. And each
+//! field the answer then says, at every depth, is one a list beside
+//! this case names (`account_fields.txt`), which that daemon's table
+//! of what a record tells is held to: its records tell no path, so a
+//! field added here reaches a page only once the table decides it.
 
 use crate::accounting::counted;
 use crate::cli::{Machine, write_file};
 use disk_guard::cli::{account_answer, account_kept_files};
 use disk_guard::least::{Least, Place};
 use disk_guard::written::{Count, Reading, Written, note};
-use std::collections::BTreeMap;
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
+
+/// Each field the account answers, at every depth, one a line, with
+/// those the disk-account daemon's records leave out marked `untold`.
+const FIELDS: &str = include_str!("account_fields.txt");
+
+/// Notes in `into` each field `said` holds beneath `at`, as the list
+/// spells one: a member of a list of objects as `[]`, a field of an
+/// object after a dot.
+fn fields(said: &Value, at: &str, into: &mut BTreeSet<String>) {
+    match said {
+        Value::Object(inner) => {
+            for (name, said) in inner {
+                let dot = if at.is_empty() { "" } else { "." };
+                fields(said, &format!("{at}{dot}{name}"), into);
+            }
+        }
+        Value::Array(members) if members.iter().any(Value::is_object) => {
+            for member in members {
+                fields(member, &format!("{at}[]"), into);
+            }
+        }
+        _ => {
+            into.insert(at.to_owned());
+        }
+    }
+}
 
 /// Midnight in UTC as 9 December 2026 began.
 const DECEMBER_9: f64 = 1_796_774_400.0;
@@ -65,9 +96,19 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
     let machine = Machine::new();
     let (env, root) = (&machine.env, &machine.root);
     let disk = disk_guard::pool::pool(root).unwrap();
+    let holder = |name: &str, made_by: &str| disk_guard::store_kept::Said {
+        name: name.to_owned(),
+        roots: 1,
+        made_by: made_by.to_owned(),
+        what_for: made_by.to_owned(),
+        ..Default::default()
+    };
     let store = disk_guard::store_kept::Kept {
         at: 1.0,
         store: PathBuf::from("/nix/store"),
+        kinds: vec![holder("generations", "a switch")],
+        other_roots: vec![holder("/home/someone/result", "")],
+        keeps_outputs: true,
         ..Default::default()
     };
     let machines = |file: &str| env.system_state.join(file);
@@ -122,4 +163,39 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         );
         said = now;
     }
+    // With every file kept, the answer says its fields at their depths.
+    let named: Vec<&str> = FIELDS
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .filter_map(|line| line.split(' ').next())
+        .collect();
+    let mut answered = BTreeSet::new();
+    fields(&said, "", &mut answered);
+    for field in &answered {
+        // A list with no member, or an object said as nothing, is the
+        // field above those the list names.
+        let within = |line: &&str| {
+            line.strip_prefix(field.as_str())
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', '[']))
+        };
+        assert!(
+            named.iter().any(within),
+            "the account answers {field}, which tests/guard/account_fields.txt doesn't name: \
+             name it there, and have modules/disk-account/src/serve/told.rs tell it or \
+             leave it out, or no record of that daemon's tells it"
+        );
+    }
+    // What this case's disk can't say: a Btrfs pool's chunks and a swap
+    // file, on the folder a case runs in, and budgets that went unread.
+    let unsaid: Vec<&str> = named
+        .iter()
+        .copied()
+        .filter(|line| !answered.contains(*line))
+        .filter(|line| !line.starts_with("btrfs.") && !line.starts_with("swap_files[]."))
+        .collect();
+    assert_eq!(
+        unsaid,
+        ["budgets_unread"],
+        "the case's account no longer says each field the list names but those"
+    );
 }

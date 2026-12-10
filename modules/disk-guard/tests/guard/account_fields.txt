@@ -1,0 +1,88 @@
+# Each field `disk-guard account --json` answers, at every depth, one a
+# line: a member of a list as `[]`, a field of an object after a dot.
+# The guard's suite holds the command's answer to this list
+# (account_kept_files.rs), and the disk-account daemon's holds its
+# records to it (../../../disk-account/src/serve/told.rs): a line as it
+# stands is told in a record, and one marked `untold` is left out,
+# because it holds a path or a folder's name, or is told another way.
+# A field added to the answer is added here, and the daemon's table
+# decides it, or no record tells it.
+schema untold
+path untold
+size_bytes
+free_bytes
+used_bytes
+lines[].name
+lines[].bytes
+btrfs.devices_bytes
+btrfs.unallocated_bytes
+btrfs.data.chunks_bytes
+btrfs.data.stored_bytes
+btrfs.data.empty_bytes
+btrfs.metadata.chunks_bytes
+btrfs.metadata.stored_bytes
+btrfs.metadata.empty_bytes
+btrfs.system.chunks_bytes
+btrfs.system.stored_bytes
+btrfs.system.empty_bytes
+divided_bytes
+classes[].name
+classes[].own_bytes
+classes[].shared_bytes
+classes[].roots untold
+classes[].made_by
+classes[].for
+classes[].items[].name untold
+classes[].items[].own_bytes
+classes[].items[].shared_bytes
+counted_at
+count_notes
+shared_between_classes_bytes
+uncounted_bytes
+swap_files[].path untold
+swap_files[].bytes
+swap_files[].used_bytes
+swap_peaks[].day
+swap_peaks[].used_bytes
+swap_peaks[].on_disk_bytes
+swap_peaks[].programs_bytes
+written[].day
+written[].swapped_out_bytes
+written[].disks[].name
+written[].disks[].written_bytes
+written[].disks[].discarded_bytes
+written[].disks[].used_percent
+written[].disks[].written_in_life_bytes
+written[].disks[].hours_on
+store.at
+store.store untold
+store.paths
+store.bytes
+store.kinds[].name
+store.kinds[].roots
+store.kinds[].alone_bytes
+store.kinds[].shared_bytes
+store.kinds[].made_by
+store.kinds[].for
+store.other_roots[].name untold
+store.other_roots[].roots
+store.other_roots[].alone_bytes
+store.other_roots[].shared_bytes
+store.more_roots
+store.more_alone_bytes
+store.unrooted_paths
+store.unrooted_bytes
+store.shared_bytes
+store.keeps_outputs
+budgets[].on
+budgets[].class
+budgets[].item untold
+budgets[].bytes
+budgets[].budget_bytes
+budgets[].over_bytes
+budgets[].last_within
+budgets[].days_past_since
+budgets[].days_past
+budgets[].past_each_day_since
+budgets[].oldest_day_kept
+budgets_unread

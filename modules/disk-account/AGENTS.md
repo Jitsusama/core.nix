@@ -18,9 +18,11 @@ nothing and clears nothing.
   its own in the place of systemd's.
 - **What:** domain and kind `disk-account`, one record a disk, keyed
   `disk-account:<mount>`, so the laptop's is `disk-account:/`. A record is
-  `disk-guard.account/2` less what names a place (below), with `key`,
-  `kind` and `read_at`: the wall's seconds at the whole read that first
-  found the disk saying what the record says. A whole read that finds it
+  what `disk-guard.account/2` says less what names a place (below), with
+  `key`, `kind` and `read_at`: the wall's seconds at the whole read that
+  first found the disk saying what the record says. It's known by its
+  kind and says no `schema`, since two of its fields are of another type
+  than the command's. A whole read that finds it
   saying the same to the byte keeps the record and its time, so a watch
   is told a record only when it moved; health's `read_at` dates the last
   whole read.
@@ -38,17 +40,25 @@ nothing and clears nothing.
   `item` of a budget. `count_notes` is how many notes the count left and
   `budgets_unread` is true or false, where the command says sentences.
   Class names, `made_by`, `for`, the store's kinds and the drives' names
-  stay: they're the machine's declared words and the kernel's. A field
-  added to the command's answer is in no record until `told.rs` names
-  how it's told, and one added at the top fails a case until then.
+  stay: they're the machine's declared words and the kernel's. A word
+  that holds a `/` is told as nothing, as is text under a size's name.
+  A field added to the command's answer is in no record until `told.rs`
+  names how it's told, and one added at any depth fails a case until
+  then: the guard's suite holds its answer to one list of fields
+  (`modules/disk-guard/tests/guard/account_fields.txt`), and this
+  suite holds the table to that list.
 - **Which disks:** each mount named after the socket, or `/` alone. A
   mount is `/` or one the kernel lists (`/proc/self/mountinfo`), and
   the key is the kernel's spelling of it. A folder within a mount is
-  refused as usage: a path in a home is never a key.
+  refused as usage: a path in a home is never a key. A mount's own path
+  is its key and is said in health, so name none after the socket whose
+  path says more than a page may read; the unit names none.
 - **Health:** daemon-serve's own fields, `sources` keyed by each disk's
-  path (`answering`, or `not answering` with why; a disk that won't read
-  has no record that round), with `read_at`, `looked_at`, `watched` and
-  `disks`.
+  path (`answering`, or `not answering` with the kind of failure and
+  the kernel's number for it; a disk that won't read has no record that
+  round), with `read_at`, `looked_at`, `watched` and `disks`. The
+  guard's own words for a failure may name a file or a folder, so they
+  go to the daemon's log and never to health.
 
 ## What It Costs
 
@@ -76,8 +86,11 @@ held for them.
 
 - Neither guard serves the account, on purpose: root answers no page, and
   a guard busy clearing holds up none. Keep it so.
-- What the account says belongs to the guard. Change a field there, with
-  the command's schema, never here.
+- What the account says belongs to the guard: change a field there, with
+  the command's schema. A field added there is named in the guard's
+  list of them and in `told.rs` too, told or left out, or it's in no
+  record: the guard's suite fails until the first and this one until
+  the second.
 - The cases ([`src/serve/tests.rs`][tests]) ask over a real socket, each
   with a folder of its own for a disk, and set what the daemon reads:
   the time, what a disk holds at a glance and, where a case is of when

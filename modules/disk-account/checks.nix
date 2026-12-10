@@ -12,7 +12,9 @@
 }:
 onLinux {
   # Its cases run as it builds, each asked over a socket: a record is the
-  # guard's own answer with its key, its kind and when it was read; asks
+  # guard's own answer less what names a place, so no path and no
+  # folder's name reaches a record or health, with its key, its kind and
+  # when it was read, and tells each field the guard's list names; asks
   # in a burst, or that waited on a slow read, read the disk once; a kept
   # file that moved, by its time, its size or which file it is, is read
   # at the next look and told to a watch, as a tenth of a GiB on a disk

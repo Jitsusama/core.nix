@@ -308,7 +308,9 @@ impl Read {
 /// The account of the disk `path` is on as `disk-guard.account/2`, what
 /// `account --json` answers: read for whoever holds it ready, as the
 /// disk-account daemon does (../../../disk-account), so the two never
-/// say a disk differently.
+/// say a disk differently. That daemon's records tell no path and no
+/// folder's name, by a table of the fields named here: one added is
+/// named in `tests/guard/account_fields.txt` too, or no record tells it.
 ///
 /// # Errors
 ///

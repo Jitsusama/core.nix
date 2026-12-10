@@ -76,7 +76,7 @@ fn reads(set: &Arc<Mutex<Set>>) -> Reads {
                 let mut set = locked(&whole);
                 set.reads += 1;
                 if set.fails {
-                    return Err(io::Error::other("the case has it fail"));
+                    return Err(io::Error::other("/hidden/kept.json: the case has it fail"));
                 }
                 if let Some(kept) = set.writes.take() {
                     std::fs::write(kept, PEAKS)?;
@@ -207,20 +207,23 @@ fn a_record_is_what_the_command_answers_less_its_path_with_its_key_and_when_it_w
             .collect()
     };
     // Of a disk nothing was counted on, the command names one place,
-    // the disk's own path, which the record's key says. A field the
+    // the disk's own path, which the record's key says, and its schema,
+    // which a record of another shape doesn't claim. A field the
     // command comes to answer fails here until `told` names how it's
     // told, or this case names it as left out.
     let mut wanted = fields(&before);
-    assert!(
-        wanted.remove("path"),
-        "the command no longer says its disk's path"
-    );
+    for untold in ["path", "schema"] {
+        assert!(
+            wanted.remove(untold),
+            "the command no longer says its {untold}"
+        );
+    }
     wanted.extend(["key", "kind", "read_at", "budgets_unread"].map(str::to_owned));
     assert_eq!(
         fields(record),
         wanted,
-        "the record's fields aren't the command's less its path, whether its budgets were \
-         read and the daemon's three"
+        "the record's fields aren't the command's less its path and schema, whether its \
+         budgets were read and the daemon's three"
     );
     // A build beside this one moves what the disk holds between two
     // reads, so a field is held to the command's where the command said
@@ -418,8 +421,8 @@ fn a_disk_that_isnt_there_has_no_record_and_health_says_why() {
     );
     let reason = health["sources"][&gone]["reason"].as_str().unwrap_or("");
     assert!(
-        reason.starts_with(&gone),
-        "the reason doesn't name the disk that won't read: {reason:?}"
+        reason.starts_with("isn't there"),
+        "the reason doesn't say the disk isn't there: {reason:?}"
     );
     std::fs::create_dir(served.root.path().join("gone")).expect("the disk comes");
     assert!(

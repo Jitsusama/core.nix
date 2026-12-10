@@ -3,6 +3,7 @@
 //! (docs/daemons.md), one record a disk, keyed by where it's mounted:
 //! what `disk-guard account --json` answers, made by the guard's own
 //! function, less what names a place (`told`), with when it was read.
+//! Health tells no path either but the mounts it was started to serve.
 //!
 //! What it costs is what's asked of it:
 //!
@@ -57,6 +58,22 @@ const MOVED: u64 = (1 << 30) / 10;
 /// How many seconds after a whole read ended another is answered from
 /// it, so asks in a burst read the disk once.
 const BURST: f64 = 1.0;
+
+/// Why a disk gave a whole read nothing, as health says it: the kind of
+/// failure and the kernel's number for it, never the guard's words,
+/// which may name a kept file or a folder and reach whoever asks health.
+fn unread(why: &io::Error) -> String {
+    let kind = match why.kind() {
+        io::ErrorKind::NotFound => "isn't there",
+        io::ErrorKind::PermissionDenied => "may not be read",
+        io::ErrorKind::InvalidData => "says no account",
+        _ => "couldn't be read",
+    };
+    match why.raw_os_error() {
+        Some(number) => format!("{kind} (os error {number})"),
+        None => kind.to_owned(),
+    }
+}
 
 /// The flags its unit, or a hand, may give it.
 const FLAGS: [&str; 1] = ["--socket"];
@@ -256,7 +273,16 @@ impl Holder {
                     sources.insert(name, json!("answering"));
                 }
                 Err(why) => {
-                    sources.insert(name, json!({"state": "not answering", "reason": why}));
+                    // The guard's words may name a file or a folder, so
+                    // they go to the daemon's own log, which its account
+                    // alone reads, and health says what kind they are.
+                    let quoted = disk_guard::quoted(disk);
+                    disk_guard::tell(
+                        &mut io::stderr(),
+                        format_args!("disk-account: {quoted}: {why}"),
+                    );
+                    let reason = unread(&why);
+                    sources.insert(name, json!({"state": "not answering", "reason": reason}));
                 }
             }
         }
@@ -283,12 +309,12 @@ impl Holder {
         key: &str,
         now: f64,
         before: Option<&Value>,
-    ) -> Result<Value, String> {
-        let answer = (self.reads.whole)(&self.env, disk)
-            .map_err(|why| format!("{}: {why}", disk.display()))?;
+    ) -> io::Result<Value> {
+        let answer = (self.reads.whole)(&self.env, disk)?;
         let mut answer = told::told(&answer, &told::ACCOUNT);
         let Value::Object(fields) = &mut answer else {
-            return Err(format!("{}: its account is no object", disk.display()));
+            let unshaped = "its account is no object";
+            return Err(io::Error::new(io::ErrorKind::InvalidData, unshaped));
         };
         fields.insert("key".to_owned(), json!(key));
         fields.insert("kind".to_owned(), json!(KIND));

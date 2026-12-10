@@ -18,9 +18,11 @@ rustPlatform.buildRustPackage rec {
       ./Cargo.toml
       ./Cargo.lock
       ./src
-      # The guard as a library: its scenarios aren't built here.
+      # The guard as a library: its scenarios aren't built here, but
+      # the list of its answer's fields they hold is read by a case.
       ../disk-guard/Cargo.toml
       ../disk-guard/src
+      ../disk-guard/tests/guard/account_fields.txt
       ../daemon-client/Cargo.toml
       ../daemon-client/src
       ../daemon-serve/Cargo.toml

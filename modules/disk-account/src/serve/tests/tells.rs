@@ -5,10 +5,11 @@
 
 use super::*;
 
-/// An account with every field the command answers, each said. Every
-/// path in it, every folder's name and every sentence that holds one
-/// has the word `hidden`; a field the guard hasn't yet, `later`, is at
-/// each depth.
+/// An account with every field the command answers, each said but a
+/// second kind's `made_by` and `for`, which the guard leaves out where
+/// a kind declares none. Every path in it, every folder's name and
+/// every sentence that holds one has the word `hidden`; a field the
+/// guard hasn't yet, `later`, is at each depth.
 fn account() -> Value {
     let chunks = json!({"chunks_bytes": 9, "stored_bytes": 7, "empty_bytes": 2, "later": "x"});
     json!({
@@ -54,6 +55,8 @@ fn account() -> Value {
             "kinds": [{
                 "name": "generations", "roots": 4, "alone_bytes": 10, "shared_bytes": 5,
                 "made_by": "a switch", "for": "rollbacks", "later": "/hidden/kind",
+            }, {
+                "name": "running", "roots": 2, "alone_bytes": 1, "shared_bytes": 0,
             }],
             "other_roots": [{
                 "name": "/hidden/result", "roots": 1, "alone_bytes": 2, "shared_bytes": 1,
@@ -78,7 +81,6 @@ fn account() -> Value {
 fn tells() -> Value {
     let chunks = json!({"chunks_bytes": 9, "stored_bytes": 7, "empty_bytes": 2});
     json!({
-        "schema": "disk-guard.account/2",
         "size_bytes": 100, "free_bytes": 40, "used_bytes": 60,
         "lines": [{"name": "data stored", "bytes": 7}],
         "btrfs": {
@@ -114,6 +116,8 @@ fn tells() -> Value {
             "kinds": [{
                 "name": "generations", "roots": 4, "alone_bytes": 10, "shared_bytes": 5,
                 "made_by": "a switch", "for": "rollbacks",
+            }, {
+                "name": "running", "roots": 2, "alone_bytes": 1, "shared_bytes": 0,
             }],
             "other_roots": [{"roots": 1, "alone_bytes": 2, "shared_bytes": 1}],
             "more_roots": 1, "more_alone_bytes": 1,
@@ -171,22 +175,130 @@ fn budgets_that_werent_read_are_told_as_that_and_not_as_why() {
         (&Value::Null, &json!(true)),
         "budgets that weren't read aren't told as none and that they weren't"
     );
+    // A guard that came to say the field of budgets it did read, as no
+    // or as no words, says nothing went unread.
+    for read in [Value::Null, json!(false), json!("")] {
+        account["budgets_unread"] = read.clone();
+        let record = told::told(&account, &told::ACCOUNT);
+        assert_eq!(
+            record["budgets_unread"],
+            json!(false),
+            "budgets said as {read} are told as unread"
+        );
+    }
+}
+
+// A whole read that fails says why in the guard's words, which may name
+// a kept file or a folder. Health goes to whoever asks it, with nothing
+// trimmed, so it says the kind of failure and none of those words.
+#[test]
+fn a_read_that_failed_is_told_by_its_kind_and_not_in_the_guards_words() {
+    let served = Served::saying(&[], &account());
+    served.set(|set| set.fails = true);
+    assert!(
+        served.listed().is_empty(),
+        "a read that failed left a record"
+    );
+    let here = served.root.path().display().to_string();
+    let health = served.health();
+    assert_eq!(
+        health["sources"][&here],
+        json!({"state": "not answering", "reason": "couldn't be read"}),
+        "health doesn't say the disk's read failed, by the failure's kind alone"
+    );
+    assert!(
+        !health.to_string().contains("hidden"),
+        "the guard's words for a failed read reached health: {health}"
+    );
+}
+
+/// The guard's own list of each field its account answers, at every
+/// depth, which its suite holds to what the command says.
+const ANSWERED: &str = include_str!("../../../../disk-guard/tests/guard/account_fields.txt");
+
+/// Each field `how` tells, beneath `at`, as the guard's list spells one.
+fn named(how: &told::Told, at: &str, into: &mut Vec<String>) {
+    match how {
+        told::Told::Fields(fields) => {
+            for (name, how) in *fields {
+                let dot = if at.is_empty() { "" } else { "." };
+                named(how, &format!("{at}{dot}{name}"), into);
+            }
+        }
+        told::Told::Each(how) => named(how, &format!("{at}[]"), into),
+        _ => into.push(at.to_owned()),
+    }
+}
+
+// The table follows the guard's answer through one list both suites
+// read: the guard's fails when its command answers a field the list
+// doesn't name, at any depth, and this one until the table tells each
+// field the list names and none it marks as left out.
+#[test]
+fn each_field_the_command_answers_is_told_or_named_as_left_out() {
+    let mut tells = Vec::new();
+    named(&told::ACCOUNT, "", &mut tells);
+    tells.sort();
+    let lines = || {
+        ANSWERED
+            .lines()
+            .filter(|line| !line.starts_with('#') && !line.is_empty())
+    };
+    let mut listed: Vec<&str> = lines().filter(|line| !line.contains(' ')).collect();
+    listed.sort_unstable();
+    assert_eq!(
+        tells, listed,
+        "what the table tells isn't each field the guard's list names as told"
+    );
+    let untold: Vec<&str> = lines()
+        .filter_map(|line| line.strip_suffix(" untold"))
+        .collect();
+    assert_eq!(
+        untold,
+        [
+            "schema",
+            "path",
+            "classes[].roots",
+            "classes[].items[].name",
+            "swap_files[].path",
+            "store.store",
+            "store.other_roots[].name",
+            "budgets[].item",
+        ],
+        "what a record leaves out isn't the eight fields the guide names"
+    );
+    assert_eq!(
+        lines().count(),
+        listed.len() + untold.len(),
+        "a line of the guard's list is neither a field told nor one marked untold"
+    );
 }
 
 // A field named as a number or a word that came to hold a list or an
-// object would carry whatever that holds; one named as a list or an
-// object that holds another shape has nothing to tell by.
+// object would carry whatever that holds, as a size's name would carry
+// a sentence said under it and a word's a path; one named as a list or
+// an object that holds another shape has nothing to tell by.
 #[test]
 fn what_the_account_says_in_another_shape_than_is_named_is_told_as_nothing() {
     let mut account = account();
     account["size_bytes"] = json!({"path": "/hidden"});
-    account["schema"] = json!(["/hidden"]);
+    account["counted_at"] = json!("/hidden wasn't counted");
+    account["lines"] = json!([
+        {"name": "/hidden/line", "bytes": "/hidden"},
+        {"name": 7, "bytes": true},
+    ]);
     account["count_notes"] = json!("/hidden wasn't counted");
     account["classes"] = json!({"name": "/hidden"});
     account["store"] = Value::Null;
     account["swap_files"] = json!(["/hidden/swapfile"]);
     let record = told::told(&account, &told::ACCOUNT);
-    for name in ["size_bytes", "schema", "count_notes", "classes", "store"] {
+    for name in [
+        "size_bytes",
+        "counted_at",
+        "count_notes",
+        "classes",
+        "store",
+    ] {
         assert_eq!(
             record[name],
             Value::Null,
@@ -197,6 +309,11 @@ fn what_the_account_says_in_another_shape_than_is_named_is_told_as_nothing() {
         record["swap_files"],
         json!([null]),
         "a swap file said as a path was told"
+    );
+    assert_eq!(
+        record["lines"],
+        json!([{"name": null, "bytes": null}, {"name": null, "bytes": true}]),
+        "a word that is a path or a number, or text under a size's name, was told"
     );
     assert!(
         !record.to_string().contains("hidden"),
