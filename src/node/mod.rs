@@ -32048,6 +32048,8 @@ mod tests {
     mod begun_later;
     // And a folder a boot took, made again for its session.
     mod made_again;
+    // And a session that ran in a cut tree, begun again in it.
+    mod tree_again;
     // And a machine no way in names any more.
     mod unnamed;
     // And the end of a hold whose record is longer than is read.
