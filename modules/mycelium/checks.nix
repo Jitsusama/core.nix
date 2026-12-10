@@ -13027,6 +13027,26 @@ onLinux {
         # `frame Start`. What proves an end (`proved`,
         # `relays_as_end_of`) was not read again.
         "frame Unbegun"
+        # The machine that made this one handing its node a secret's
+        # value, with the one command the person approved for it.
+        # No end of this build sends one. The link's end hands it
+        # to its node only where it is no worker's end, something
+        # proved which machine the other end is, what it names is
+        # within its bounds and a node stands here. The node takes
+        # it only from the end of its link with the machine its own
+        # record says made this one, a client naming no sender
+        # refused, and then refuses every one in fixed words: it
+        # has no place to run a secret's command. Nothing is run
+        # and nothing kept; its log says who sent it, for which
+        # session and which want, never the value, and a line
+        # naming a value is overwritten once read. It came in at
+        # mycelium 70a30f3d; read at 20a538cd, the lock that brings
+        # it and names it in one change, in src/link/secret.rs,
+        # src/node/secret.rs and src/hidden.rs whole, in `secret`
+        # of src/link/starts.rs and in `Secret` of src/wire.rs.
+        # What proves an end (`proved`, `relays_as_end_of`) was not
+        # read again.
+        "frame Secret"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
         "frame Take"
