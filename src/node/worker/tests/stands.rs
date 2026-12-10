@@ -30,6 +30,7 @@ mod raced;
 mod refused;
 mod rouse;
 mod rouse_home;
+mod rouse_leads;
 mod roused;
 mod seated;
 mod stopped;

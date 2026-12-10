@@ -743,10 +743,13 @@ leads, on this room or another. A question to a named group wakes a
 parked seat on a room only from a session that leads it, by the
 seat's own presence: its `orchestratedBy` says the line's sender, in
 any case, or another name, the id or an address, of one session held
-here, running or parked, that goes by both. A session that ended goes
-by no name here, so its other names are none of a later session that
-takes its address up, and a word of more than 64 letters, or with a
-space in it, names no leader. A seat that says its leader anew, or
+here that goes by both: one that runs or parked on a machine in
+reach or, where none such goes by the name the seat says, one whose
+machine is out of reach. A session that ended goes by no name here,
+nor one whose park this machine wrote in an earlier boot, so its
+other names are none of a later session that takes its address up,
+and an empty word, one of more than 64 bytes or one with white space
+in it names no leader. A seat that says its leader anew, or
 whose leader this node comes to hold, is judged again for a question
 the node still holds to judge: each in its first five minutes after a
 start, each while readings of the presences come up short, and
@@ -754,12 +757,14 @@ otherwise each until a judgement of its sessions that began after the
 question landed has ended. Word the other way, news from a session a
 seat leads, is matched as at home: its sender is found by an address
 its presence lists, letter for letter, and the leader it names is the
-seat only by an address of the seat's, in any case. Where a session
-that ended and one that stands list one address, what the one that
-stands says of who leads it is read, also where it says none does.
-Where two that stand list one address, or two that ended, the word of
-one that names a leader is read over that of one that names none, and
-of two that each name one, that of the session whose id sorts last. At
+seat only by an address of the seat's, in any case. Where sessions
+list one address, what the one in nearest reach says of who leads it
+is read, also where it says none does: one that runs or parked on a
+machine in reach, then one whose machine is out of reach, then one
+that ended or whose park this machine wrote in an earlier boot. Of
+two in one reach, the word of one that names a leader is read over
+that of one that names none, and of two that each name one, that of
+the session whose id sorts last. At
 home a question to a named group wakes each member.
 That home and rooms differ here is a known
 difference, kept until a link marks a

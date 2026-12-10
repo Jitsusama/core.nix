@@ -78,6 +78,13 @@ helpers:
   stands; what gives no turn at home wakes none, nor a line to a group it
   is not in, nor one it sent; and a pivot to every session wakes
   six seats a minute and owes the rest.
+- `rouse_leads.rs`: which sessions that node reads a leader's
+  names and a leader's word from. A leader that parked lends its
+  names, and one out of reach where none in reach goes by the name
+  a seat says; one that ended lends none. Of the sessions that
+  list one address, the word of who leads it is read from one in
+  reach over one out of reach, and from either over one that
+  ended.
 - `roused.rs`: what that node keeps toward it, and how far. What
   it settled, kept beside its holds for the node started after
   it, with a floor no line holds back for good; what a seat is
