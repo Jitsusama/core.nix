@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
+use super::super::super::Shared;
 use super::{Client, alone_with, presence, worker_within};
 use crate::node::tests::P4242;
 use crate::store::memory::Memory;
@@ -67,6 +68,75 @@ async fn a_lane_s_own_record_is_whole_by_its_hold_s_wake() {
             "its folder is read where a cell's is: {another}"
         );
         assert_eq!(another.get("id"), None, "and its id is left out");
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+/// Lays the reading lane's own presence in `room` as the worker keeps
+/// it: with the wake of its hold 5e551011, by which alone its record
+/// is known as its own.
+pub(super) fn woken(room: &Shared<Memory>) {
+    let mut own = presence("01a1", "4UHC5Q");
+    own["wake"] = json!(crate::hold::wake(&room.held, "5e551011"));
+    room.store.start_here("01a1", own, true);
+    room.read_sessions();
+}
+// A reviewers' row of 10 December 2026: a record of this machine
+// whose presence said `heldAs` was read whole by the lane in the
+// hold it named. Only a link writes that word, and on another
+// machine's presence; the worker socket takes it out of what a lane
+// says. So a presence here that says it was written past the socket,
+// and another lane's that named the reader's hold was the reader's
+// to read whole.
+#[tokio::test]
+async fn another_lane_s_record_that_names_the_reader_s_hold_is_cut_as_any_other_lane_s() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let mut own = presence("01a1", "4UHC5Q");
+    let wake = crate::hold::wake(&dir.path().join("held"), "5e551011");
+    own["wake"] = json!(wake.to_str().expect("a wake"));
+    store.start_here("01a1", own, true);
+    let mut another = presence("01b2", "OTHER1");
+    another["prompt"] = json!("what it was told");
+    another[crate::mesh::HELD_AS] = json!("5e551011");
+    store.start_here("01b2", another, true);
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_within(dir.path(), Some(P4242)));
+    tokio::task::spawn_blocking(move || {
+        let began = Instant::now();
+        let sessions = loop {
+            let mut reader = Client::connect(&worker);
+            let read = reader.ask(&json!({"Cells": {}}));
+            let sessions = read["Ok"]["Cells"]["sessions"].as_array().cloned();
+            if let Some(sessions) = sessions.filter(|sessions| sessions.len() == 2) {
+                break sessions;
+            }
+            assert!(
+                began.elapsed() < Duration::from_secs(10),
+                "its sessions were never read: {read}"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        let another = sessions
+            .iter()
+            .find(|one| one["address"] == "OTHER1")
+            .expect("another lane's");
+        assert_eq!(
+            another.pointer("/presence/prompt"),
+            None,
+            "what another lane was told is not the reader's, whatever hold its presence \
+             names: {another}"
+        );
+        assert_eq!(another.get("id"), None, "nor its id: {another}");
+        let own = sessions.iter().find(|one| one["id"] == "01a1");
+        assert!(
+            own.is_some_and(|own| own.pointer("/presence/quest").is_some()),
+            "and the reader's own record is whole by its wake: {sessions:?}"
+        );
     })
     .await
     .expect("the worker's run");

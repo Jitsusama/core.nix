@@ -651,9 +651,8 @@ fn whole_for_its_own_alone(sessions: &[Value]) {
         .iter()
         .find(|one| one["id"] == "01a1")
         .expect("its own");
-    assert_eq!(
-        own.pointer("/presence/heldAs"),
-        Some(&json!("5e551011")),
+    assert!(
+        own.pointer("/presence/quest").is_some(),
         "its own record is whole: {own}"
     );
     let another = sessions
@@ -682,7 +681,7 @@ async fn a_session_in_a_hold_reads_the_cells_of_its_own_machine_alone() {
     // The reading lane's own session runs in hold 5e551011, as its pid
     // 4242 does; another lane's here says what it was told and said.
     let mut own = presence("01a1", "4UHC5Q");
-    own[mesh::HELD_AS] = json!("5e551011");
+    own["wake"] = json!(crate::hold::wake(&dir.path().join("held"), "5e551011"));
     store.start_here("01a1", own, true);
     let mut another = presence("01b2", "OTHER1");
     another["cwd"] = json!("/world/trees/other");
