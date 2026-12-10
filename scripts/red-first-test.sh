@@ -1390,6 +1390,54 @@ add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
 expect 1 main declared-in-tests "touches src/link/real.rs, which isn't a test's alone" \
   "a line in the declaring file's tests module declares nothing for tests alone"
+# A file's first line that opens `#!` with no attribute after it is
+# none of Rust's, and a comment it seems to open is none: each
+# reader of a whole file reads it so, as the reader of a change
+# does. Until the change after 10 December 2026's seventh four of
+# them read that line as code and all below it as a comment's: a
+# tests module there was no module, a stand-in its parent declares
+# there was code, a helper above a pin was among the pin's own
+# words, and a file that code there names for the compiler was
+# named by nothing, so a pin's commit could change it unsaid.
+git checkout -q -b banged-base main
+mkdir src/shut data
+printf '%s\n' '#!/bin/true /*' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' '}' \
+  > src/banged.rs
+printf '%s\n' '#!/bin/true /*' '#[cfg(test)]' 'mod stand_in;' > src/shut/mod.rs
+echo 'pub fn fake() {}' > src/shut/stand_in.rs
+printf '%s\n' '#!/bin/true /*' '#[allow(unused)]' 'fn helper() {}' > src/shut/tests.rs
+echo 'rows' > data/rows.txt
+printf '%s\n' '#!/bin/true /*' 'pub const ROWS: &str = include_str!("../data/rows.txt");' \
+  > src/rows.rs
+commit 'feat(src): files whose first line Rust drops'
+git checkout -q -b banged-unit banged-base
+printf '%s\n' '#!/bin/true /*' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
+  '    #[test]' '    fn plain() {}' '}' > src/banged.rs
+commit 'test(banged): pin that it is plain'
+expect 0 banged-base banged-unit "the change, 1 pin, touches tests alone" \
+  "a pin in the tests module of a file whose first line Rust drops is a pin"
+git checkout -q -b banged-stand-in banged-base
+echo 'pub fn fake() { let _ = 1; }' > src/shut/stand_in.rs
+commit 'test(shut): the stand-in says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 banged-base banged-stand-in "the change, 1 pin, touches tests alone" \
+  "a file declared for tests alone below a first line Rust drops is a test's"
+git checkout -q -b banged-helped banged-base
+printf '%s\n' '#[test]' 'fn plain() {}' >> src/shut/tests.rs
+commit 'test(shut): pin that it is plain'
+printf '%s\n' '#!/bin/true /*' '#[allow(unused)]' 'fn helper() { let _ = 1; }' '#[test]' \
+  'fn plain() {}' > src/shut/tests.rs
+commit 'test(shut): the helper says more'
+expect 0 banged-base banged-helped "the change, 1 pin, touches tests alone" \
+  "a pin below a first line Rust drops is as its commit left it where a helper above it changed"
+git checkout -q -b banged-named banged-base
+echo 'more rows' > data/rows.txt
+commit 'test(rows): the rows say more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 banged-base banged-named "touches data/rows.txt, which isn't a test's alone" \
+  "a file that code below a first line Rust drops names sets every pin aside"
 git checkout -q -b two-crates-base main
 printf '%s\n' '#[cfg(test)]' 'mod shared;' >> src/lib.rs
 printf '%s\n' 'mod shared;' 'fn main() {}' > src/main.rs

@@ -738,6 +738,27 @@ commit 'fix(src): make it hold'
 held_placed worded suffix-hashed \
   "a test below a raw string whose r# follows a suffix ending outside ASCII is named"
 
+# The `r` a raw name is named by opens no raw name of its own: in
+# `r#r#r"` the second `r` is the name the first `r#` opens, the `#`
+# after it stands alone and the `r"` after that opens a raw string,
+# as a `br"` there does. Until the change after 10 December 2026's
+# seventh that second `r#` was read as a raw name's opening and the
+# raw string after it as a plain one, whose close seemed to open a
+# comment that hid each test down to the next `*/`. A third `r#`
+# opens a raw name again, and so does one after a suffix of `r` and
+# its `#`: the string after each is plain.
+git checkout -q -b raw-named-twice worded
+printf '%s\n' 'const Q: &str = stringify!(r#r#r"\", "/*");' \
+  'const R: &str = stringify!(r#r#br"\", "/*");' \
+  'const S: &str = stringify!(r#r#r#r"\"/*");' \
+  'const T: &str = stringify!("a"r#r#r"\"/*");' \
+  '#[test]' 'fn holds() {}' '// */' '// */' >> src/tests.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+held_placed worded raw-named-twice \
+  "a test below a raw string that follows a raw name of r and a # is named"
+
 # A `'`, a letter outside ASCII, a space outside ASCII and a `'` are
 # a lifetime and the opening of a character, not one character; a
 # `'`, a letter outside ASCII and a `'` are one, and the `'` that
