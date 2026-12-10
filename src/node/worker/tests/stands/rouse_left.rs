@@ -267,3 +267,33 @@ async fn news_is_read_by_the_word_of_the_one_that_ended_later_under_its_senders_
         );
     }
 }
+
+// The same council: the word under a name told left was dropped
+// with it, in whatever letters, though the word of the one that
+// ended is kept under the letters it lists alone. So where the one
+// out of reach lists the sender's letters and the one that ended
+// later lists the address in others, news found no word under its
+// sender's letters and the seat slept on news of a session it
+// leads. What the one out of reach says of who leads an address is
+// read until one that ended later lists that address letter for
+// letter, whichever the node reads first.
+#[tokio::test]
+async fn news_under_letters_no_later_end_lists_is_read_by_the_word_of_the_one_out_of_reach() {
+    for far_as in ["0e99", "0011"] {
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _holdings) = grouped_room(room.path()).await;
+        let (_, wake, _) = hold_of(&shared);
+        let mut far = presence(far_as, "7WRKR1");
+        far["orchestratedBy"] = json!("3WRKR5");
+        out_of_reach(&shared, far_as, far);
+        let mut ended = presence("0a11", "7wrkr1");
+        ended["orchestratedBy"] = json!("OTHER1");
+        ended_here(&shared, "0a11", ended, Some(LATER));
+        let told = lands(&shared, &news(0)).await;
+        assert_eq!(
+            woken_for(&wake),
+            Some(told),
+            "news under letters {far_as} out of reach lists and the ended one does not"
+        );
+    }
+}
