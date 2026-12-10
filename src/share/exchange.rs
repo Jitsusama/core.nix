@@ -28,6 +28,7 @@ use super::aside::{
 use super::clones::{Clone, Cloning};
 use super::disk::{BESIDE_AT_MOST, Put, local};
 use super::ended::{Processes, Removal, Users, take_away_keeping_aside};
+use super::landed::{WEIGHED_BYTES, WEIGHED_PLACES, Weighed};
 use super::ledger::{
     Entry, Held, Ledger, Ledgers, Scan, Sight, Unseen, clock, is_quest, key_of, lasting,
     lies_under, shared_of,
@@ -11612,6 +11613,8 @@ impl Exchange {
             if self.passes_unseen((id, key.as_str()), &theirs, &held.ledger, of) {
                 continue;
             }
+            let weighed = (&theirs, &mut took.hashed);
+            took.changed |= self.heals((id, key.as_str()), of, &mut held.ledger, weighed);
             let ours = held.ledger.state_of(&key);
             match settle(&shared, &ours, &theirs) {
                 Settled::Keep if ours.hash.is_none() && theirs.hash.is_none() => {
@@ -11692,6 +11695,135 @@ impl Exchange {
             });
         }
         Ok(())
+    }
+
+    /// Weighs, once, file `key` of quest `id`, of the record, held
+    /// here under another hash than `theirs`, the one the other end
+    /// holds it under, and answers whether `ledger` holds anything
+    /// new for it; `hashed` counts the bytes hashed so as this
+    /// `Holds` is heard. A copy that landed before what a file landed
+    /// as was kept is held as changed here, under the hash of its
+    /// bytes marked whole, at a version one count of this machine's
+    /// past the text it took: it never asks for the file, and the
+    /// other end never reads it held. Such copies only grow fewer, so
+    /// a file is weighed once for as long as the ledger holds it
+    /// ([`Ledger::weighed`]), and never one the ledger keeps what it
+    /// landed as, which is read as it crossed; and only one held at
+    /// exactly one count of this machine's past what the other end
+    /// says of it, since a file further ahead holds a change truly
+    /// made here, which a lower count would give up. The journey
+    /// this end last took whole or joined is kept
+    /// ([`Ledger::journey`]): where the hash held is not that text's
+    /// and the bytes are that text as it landed, they prove it,
+    /// unless the other end holds another text at the very version
+    /// it would be held at. Any other file, and a journey that is
+    /// not that text, is weighed against `theirs` ([`Weighed`]),
+    /// though not against an end behind what landed here, which
+    /// holds no text these bytes are, nor against a word that is no
+    /// hash: where one way of reading the places in the bytes hashes
+    /// to it, they are that end's text. A file proved a text is
+    /// entered as its landing would have left it, with no byte
+    /// written: under that text's hash, with what it landed as kept,
+    /// at this end's version with its own count as the other end
+    /// says it, joined with that end's where the text is its own.
+    /// Every other machine's count stands, so a journey from a third
+    /// end is not held as older than it is. One that proved none is
+    /// left as it is and kept as weighed, which the log says of a
+    /// file that names a place under this home folder or is too long
+    /// to read. One that can't be read now is weighed as it is next
+    /// heard of; so is one past what is left of [`WEIGHED_BYTES`] for
+    /// this `Holds`, and no file after it is read for this one but a
+    /// journey held against the kept one. All of it only at the word
+    /// of an end that is no worker, nor a worker beside this one:
+    /// which text this end's own bytes are read as is how they cross
+    /// to every other machine, and a worker's word must choose none
+    /// of that.
+    fn heals(
+        &mut self,
+        (id, key): (&str, &str),
+        (quest, shared): (&Quest, &Shared),
+        ledger: &mut Ledger,
+        (theirs, hashed): (&State, &mut usize),
+    ) -> bool {
+        let ours = ledger.state_of(key);
+        let never = self.worker || self.sibling() || shared.place != Place::Record;
+        let own = ours.version.count_of(&self.machine);
+        let one_past = Some(own) == theirs.version.count_of(&self.machine).checked_add(1);
+        let (Some(here), Some(there)) = (ours.hash.as_deref(), theirs.hash.as_deref()) else {
+            return false;
+        };
+        let once = ledger.landed.contains_key(&shared.path) || ledger.weighed.contains_key(key);
+        if never || !one_past || here == there || !is_hash(there) || once {
+            return false;
+        }
+        let landing = ours.version.seen_of(&self.machine, &theirs.version);
+        let stands = landing.against(&theirs.version);
+        let base = ledger.journey.as_deref().filter(|_| key == JOURNEY);
+        let base = base.map(|base| (content(base.as_bytes()).hash, base));
+        // Two texts at one version: the kept journey is not what the
+        // other end's is a newer or an older text of.
+        let based = base.filter(|(hash, _)| hash != here);
+        let based = based.filter(|(hash, _)| hash == there || stands != Standing::Same);
+        let based = based.and_then(|(hash, base)| {
+            let landed = quest.stands_as(shared, base.as_bytes())?;
+            Some((hash, landed))
+        });
+        let said = (
+            crate::declared::controls_escaped(key),
+            crate::declared::controls_escaped(id),
+            self.other.clone(),
+        );
+        let left = WEIGHED_BYTES.saturating_sub(*hashed);
+        let (hash, landed) = match based {
+            Some(based) => based,
+            // An end behind what landed here says nothing of it, and
+            // nothing is read once this `Holds` has hashed its most.
+            None if stands == Standing::Newer || left == 0 => return false,
+            None => match quest.held_as(shared, there, left) {
+                Some((Weighed::Landed(landed), cost)) => {
+                    *hashed += cost;
+                    (there.to_owned(), landed)
+                }
+                Some((Weighed::Later, _)) => {
+                    *hashed = WEIGHED_BYTES;
+                    return false;
+                }
+                Some((weighed, cost)) => {
+                    *hashed += cost;
+                    ledger.weighed.insert(key.to_owned(), own);
+                    says_weighed(&said, &weighed);
+                    return true;
+                }
+                // One that can't be read costs no other file its turn.
+                None => return false,
+            },
+        };
+        let (version, what) = if hash == there {
+            (
+                landing.joined(&theirs.version),
+                "the text that machine holds",
+            )
+        } else {
+            (landing, "the journey this machine last took or joined")
+        };
+        let places = landed.named.len();
+        let entry = Entry {
+            hash: Some(hash),
+            ..standing_at(ledger, key, version)
+        };
+        ledger.weighed.insert(key.to_owned(), own);
+        ledger.landed.insert(shared.path.clone(), landed);
+        ledger.enter(key.to_owned(), entry);
+        self.unsay(id, key);
+        let (file, of, other) = said;
+        said!(
+            "{file} of {of}, held here under another hash than {other} holds it under, is \
+             {what} as it landed here, {places} of the places in it under this machine's \
+             home folder read as written by name: it is held as that text from now, with \
+             no byte of it written, and which places those are is kept with the quest's \
+             ledger"
+        );
+        true
     }
 
     /// Takes up the version the other end, a node, says it holds this
@@ -14786,6 +14918,9 @@ struct Took {
     changed: bool,
     /// The files that were here and went at the other end's word.
     deleted: Deleted,
+    /// The bytes hashed so far to weigh files held here as changed
+    /// ([`Exchange::heals`]): [`WEIGHED_BYTES`] a `Holds` at most.
+    hashed: usize,
 }
 
 /// How many folders a line of files deleted at another machine's word
@@ -15096,6 +15231,31 @@ fn true_to_hash(id: &str, key: &str, theirs: &State, body: Option<&[u8]>) -> io:
         io::ErrorKind::InvalidData,
         format!("{key} of {id} doesn't hold what its hash says"),
     ))
+}
+
+/// Says in the log what file `said.0` of quest `said.1`, held here
+/// under another hash than `said.2` holds it under, `weighed` as
+/// where it is not that end's text as it landed here: nothing of a
+/// file read that names no place under this home folder.
+fn says_weighed(said: &(String, String, String), weighed: &Weighed) {
+    let (file, of, other) = said;
+    match weighed {
+        Weighed::Apart(ways) => said!(
+            "{file} of {of}, held here under another hash than {other} holds it under, is \
+             not the text that machine holds as it landed here by any of the {ways} ways \
+             of reading the places in it under this machine's home folder as written by \
+             name: it is left held as it is, and is not weighed again"
+        ),
+        Weighed::Past => said!(
+            "{file} of {of}, held here under another hash than {other} holds it under, is \
+             not weighed as the text that machine holds as it landed here: it names more \
+             than {WEIGHED_PLACES} places under this machine's home folder, or reading \
+             them each way would hash more than {} MiB; it is left held as it is, and \
+             is not weighed again",
+            WEIGHED_BYTES >> 20
+        ),
+        Weighed::Landed(_) | Weighed::Plain | Weighed::Later => {}
+    }
 }
 
 /// This end's entry of file `key` as `ledger` holds it, at `version`: its

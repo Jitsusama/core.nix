@@ -185,6 +185,19 @@ pub struct Ledger {
     /// same, so the same bytes put back read as they crossed again.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub landed: BTreeMap<String, Landed>,
+    /// The files of the record weighed once, as held here under
+    /// another hash than an end that is no worker held them under
+    /// ([`super::landed::Weighed`]), by the key they are held by, each
+    /// with the count of this machine's the file was held at as it was
+    /// weighed. A file is weighed once for as long as this ledger holds
+    /// it or holds it deleted, whatever the weighing found, and through
+    /// a person's stop of the quest ([`Self::resume`]). One found to be
+    /// a text as it
+    /// landed is entered at a lower count of this machine's, and the
+    /// next change this machine makes of it counts from above the one
+    /// kept here, so no version is said of two texts.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub weighed: BTreeMap<String, u64>,
 }
 
 /// A shared file's key in a ledger and on a link: its place and its path.
@@ -412,9 +425,12 @@ impl Ledger {
                 if entry.hash.is_some() {
                     scan.away.push(key.clone());
                 }
-            } else if quest.may_be_removed(&shared) && gone(entry, machine) {
-                scan.changed.push(key.clone());
-                scan.is_new = true;
+            } else if quest.may_be_removed(&shared) {
+                let said = self.weighed.get(key).copied().unwrap_or_default();
+                if gone(entry, machine, said) {
+                    scan.changed.push(key.clone());
+                    scan.is_new = true;
+                }
             }
         }
         for key in &scan.away {
@@ -432,13 +448,14 @@ impl Ledger {
             return Ok(Sight::Same);
         }
         let key = key_of(shared);
+        let said = self.weighed.get(&key).copied().unwrap_or_default();
         match quest.seen_of(shared)? {
             Some(now) => self.saw(quest, shared, &key, now, machine),
             None if quest.may_be_removed(shared)
                 && self
                     .files
                     .get_mut(&key)
-                    .is_some_and(|entry| gone(entry, machine)) =>
+                    .is_some_and(|entry| gone(entry, machine, said)) =>
             {
                 Ok(Sight::Changed)
             }
@@ -512,8 +529,9 @@ impl Ledger {
         });
         let changed = entry.hash.as_deref() != Some(hash.as_str());
         if changed {
+            let said = self.weighed.get(key).copied().unwrap_or_default();
             entry.hash = Some(hash);
-            entry.version = entry.version.changed_on(machine);
+            entry.version = entry.version.changed_past(machine, said);
         }
         let seen = lasting(now, read_at);
         let settled = entry.seen != seen;
@@ -603,7 +621,9 @@ impl Ledger {
     /// left out, so one taken away while the quest was unshared is no
     /// deletion said to the machines sharing it, and comes back from one
     /// that holds it. What the other machines held isn't taken up: each
-    /// says it again.
+    /// says it again. The count a file taken up was weighed at comes
+    /// with it ([`Self::weighed`]), so its next change still counts from
+    /// above the count said before the stop.
     pub fn resume(&mut self, kept: Self, here: impl Fn(&str) -> bool) {
         for (key, entry) in kept.files {
             if entry.hash.is_none() || here(&key) {
@@ -627,6 +647,11 @@ impl Ledger {
         }
         for (path, landed) in kept.landed {
             self.landed.entry(path).or_insert(landed);
+        }
+        for (key, said) in kept.weighed {
+            if self.files.contains_key(&key) {
+                self.weighed.entry(key).or_insert(said);
+            }
         }
     }
 
@@ -846,7 +871,8 @@ impl Ledger {
     /// quest read and were sent, to the files this one holds, answering
     /// whether any dropped out. Of a file this one holds deleted, another
     /// machine's deletion is kept, so it is known when every machine
-    /// holds it deleted.
+    /// holds it deleted; so is the count it was weighed at
+    /// ([`Self::weighed`]), which goes only with the file's whole entry.
     pub fn bound_theirs(&mut self) -> bool {
         let mut dropped = false;
         for held in self.theirs.values_mut() {
@@ -879,6 +905,10 @@ impl Ledger {
             dropped |= sent.len() != before;
         }
         self.sent.retain(|_, sent| !sent.is_empty());
+        let before = self.weighed.len();
+        let files = &self.files;
+        self.weighed.retain(|key, _| files.contains_key(key));
+        dropped |= self.weighed.len() != before;
         dropped
     }
 
@@ -893,14 +923,16 @@ impl Ledger {
 }
 
 /// Enters a file as gone from this machine's disk, unless it was already,
-/// answering whether it was there before.
-fn gone(entry: &mut Entry, machine: &str) -> bool {
+/// answering whether it was there before: a change of `machine`'s, which
+/// counts from above `said`, the count it said of the file as it was
+/// weighed ([`Ledger::weighed`]).
+fn gone(entry: &mut Entry, machine: &str, said: u64) -> bool {
     if entry.hash.is_none() {
         return false;
     }
     entry.hash = None;
     entry.seen = None;
-    entry.version = entry.version.changed_on(machine);
+    entry.version = entry.version.changed_past(machine, said);
     true
 }
 
