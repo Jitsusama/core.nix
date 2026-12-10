@@ -163,8 +163,9 @@ reader.
   `holds self again` asked where no worker socket is named, as in a
   hold on the person's own machine: the end asked of the node for the
   hold its holder named, the parked mark and the next program written
-  where its holder said, and a terminal in no hold told so and what
-  ends, parks or names one
+  where its holder said, the mark of a run begun with no tree
+  (`holds self stood`) written beside the parked mark, and a terminal
+  in no hold told so and what ends, parks or names one
 - `onward.rs`: a take asked with `--onward` saying the word to its
   node, which answers a harness asked so that it goes onward to no
   machine

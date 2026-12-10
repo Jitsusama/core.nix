@@ -763,6 +763,24 @@ mod tests {
         );
     }
 
+    // The mark that a hold began with no tree is the node's word of
+    // it, which a holder that ended takes away with its other files:
+    // one killed outright leaves it, and the end of its hold takes it.
+    #[test]
+    fn a_hold_whose_holder_was_killed_outright_leaves_no_mark_that_it_began_with_no_tree() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let mut ran = Command::new("true").spawn().expect("it starts");
+        let holder = ran.id();
+        ran.wait().expect("it ends");
+        drop(holds(dir.path(), "killed2", holder, 0));
+        let stood = dir.path().join("killed2.stood");
+        fs::write(&stood, b"").expect("it is marked");
+
+        let error = end(dir.path(), "killed2", GRACE).expect_err("its holder has gone");
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert!(!stood.exists(), "its mark goes once it is ended");
+    }
+
     // Round council-20261205T185859974-000004 (F10, F16) on #1098: a
     // record past what is read is in no list, so its end took a running
     // hold's record and socket away as a gone holder's, and its program

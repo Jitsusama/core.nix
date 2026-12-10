@@ -198,6 +198,19 @@ pub fn listening() -> bool {
     true
 }
 
+/// `running`, told of no hold it runs in. The words that cut a
+/// start's tree ask the `mycelium` on their path to mark the hold
+/// they run in, and heed that mark ([`crate::node`]'s cut): a test of
+/// them run within a hold, as a session's own `cargo test` is, would
+/// have that hold marked as begun with no tree, or read its mark as
+/// the test's. So each test that runs them runs them through this.
+pub fn in_no_hold(running: &mut Command) -> &mut Command {
+    running
+        .env_remove("MYCELIUM_STOOD")
+        .env_remove("MYCELIUM_WORKER_SOCKET")
+        .env_remove("MYCELIUM_PARKED")
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::Read;

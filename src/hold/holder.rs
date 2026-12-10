@@ -5754,6 +5754,57 @@ mod tests {
         );
     }
 
+    // A lead's ruling of 10 December 2026: a session whose tree's cut
+    // failed began where it stood, and the words that cut a tree
+    // can't tell a later run of it so themselves, since on a room
+    // they may not write beside the hold. Its node marks the hold
+    // for them, `<id>.stood`, and the holder tells each start from
+    // then on, a wake's among them, in `MYCELIUM_STOOD`; the mark
+    // goes with the hold's other files as it ends.
+    #[tokio::test]
+    async fn a_hold_marked_as_begun_with_no_tree_tells_each_start_after_so() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window
+            .types("echo \"first ${MYCELIUM_STOOD-unsaid} $((6 * 7))\"\r")
+            .await;
+        window.sees("first unsaid 42").await;
+        fs::write(dir.join(format!("{}.stood", held.id)), b"").expect("its node marks it");
+        window
+            .types(concat!(
+                r#"printf '%s' '["sh","-c","echo woken ${MYCELIUM_STOOD-unsaid} $((6 * 7));"#,
+                r#" read -r _; exit 3"]' > "$MYCELIUM_AGAIN"; exit 75"#,
+                "\r",
+            ))
+            .await;
+        listed_parked(&dir, &mut changes, true).await;
+        fs::write(wake(&dir, &held.id), b"{}").expect("the wake is written");
+        window.sees("woken 1 42").await;
+        window.types("\r").await;
+        assert_eq!(exited(holder).await, Some(3), "the woken program ended");
+        assert_eq!(
+            left_of(&dir, &held.id),
+            Vec::<String>::new(),
+            "the mark goes with the hold's other files"
+        );
+    }
+
+    // And only that mark says so: what the person's environment, or
+    // the holder's own, holds under the name reaches no start.
+    #[tokio::test]
+    async fn a_hold_not_marked_tells_no_start_so_whatever_its_environment_holds() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let person = Given(vec![("MYCELIUM_STOOD", "1")]);
+        let (dir, held, _holder) = holding_sh_in(root.path(), Vec::new(), person).await;
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window
+            .types("echo \"told ${MYCELIUM_STOOD-nothing} $((6 * 7))\"\r")
+            .await;
+        window.sees("told nothing 42").await;
+    }
+
     // A pi on an old conversation, woken in its window, named itself as it
     // parked over the newer conversation named for it while it ran, and
     // each wake after started the old one again (2026-11-13).

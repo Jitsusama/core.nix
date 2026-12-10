@@ -706,8 +706,10 @@ fn cut_then_ran(given: &Path, cut: &Path, began: &Path) -> (bool, String, String
         .position(|word| Path::new(word) == cut)
         .expect("the cut's program among its words");
     assert_eq!(words[at - 4], "sh", "a shell runs the cut: {words:?}");
-    // `-c WORDS cut CUT NAME ZONE`, then the start's own command.
-    let out = std::process::Command::new("sh")
+    // `-c WORDS cut CUT NAME ZONE`, then the start's own command, told
+    // of no hold this test runs in.
+    let mut running = std::process::Command::new("sh");
+    let out = crate::stand_in::in_no_hold(&mut running)
         .args(&words[at - 3..at + 3])
         .args(["echo", "ran"])
         .current_dir(began)

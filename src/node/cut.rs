@@ -204,6 +204,7 @@ mod tests {
     use std::process::Command;
 
     use super::*;
+    use crate::stand_in::in_no_hold;
 
     /// What a start with nowhere else to begin says last where no tree
     /// is cut for its zone.
@@ -216,8 +217,7 @@ mod tests {
         let words =
             begun_in_a_tree_cut(cut, "sprout-1-0a1b2c3d", Path::new("areas/rows"), &command);
         let (program, arguments) = words.split_first().expect("a program");
-        let out = Command::new(program)
-            .args(arguments)
+        let out = in_no_hold(Command::new(program).args(arguments))
             .current_dir(began)
             .output()
             .expect("it runs");
@@ -235,8 +235,7 @@ mod tests {
         let zone = Path::new("areas/rows");
         let words = cut_by(CUTS_OR_ENDS, (cut, "sprout-1-0a1b2c3d", zone), &command);
         let (program, arguments) = words.split_first().expect("a program");
-        let out = Command::new(program)
-            .args(arguments)
+        let out = in_no_hold(Command::new(program).args(arguments))
             .current_dir(began)
             .output()
             .expect("it runs");
@@ -372,8 +371,7 @@ mod tests {
         let words =
             begun_in_a_tree_cut(cut, "sprout-1-0a1b2c3d", Path::new("areas/rows"), &command);
         let (program, arguments) = words.split_first().expect("a program");
-        let out = Command::new(program)
-            .args(arguments)
+        let out = in_no_hold(Command::new(program).args(arguments))
             .current_dir(began)
             .output()
             .expect("it runs");
@@ -479,6 +477,136 @@ mod tests {
         }
     }
 
+    /// What `words` did, run from `began` as their holder runs them:
+    /// told its hold is marked as begun with no tree as `stood` says,
+    /// where it says anything, with a stand-in `mycelium` first on
+    /// their path that keeps each ask of it, a line each ([`asked`]),
+    /// then says a word on each stream and fails, as a node that
+    /// refuses does: the words are to show none of it.
+    fn held(began: &Path, words: &[String], stood: Option<&str>) -> (bool, String, String) {
+        let bin = began.join("bin");
+        fs::create_dir_all(&bin).expect("a folder of programs");
+        crate::stand_in::program(
+            &bin.join("mycelium"),
+            &format!(
+                "#!/bin/sh\necho \"$*\" >> '{}'\necho {STAND_IN_SAID}\n\
+                 echo {STAND_IN_SAID} >&2\nexit 1\n",
+                began.join("asked").display()
+            ),
+        );
+        let path = std::env::var("PATH").unwrap_or_default();
+        let (program, arguments) = words.split_first().expect("a program");
+        let mut running = Command::new(program);
+        in_no_hold(running.args(arguments))
+            .current_dir(began)
+            .env("PATH", format!("{}:{path}", bin.display()));
+        if let Some(stood) = stood {
+            running.env("MYCELIUM_STOOD", stood);
+        }
+        let out = running.output().expect("it runs");
+        (
+            out.status.success(),
+            String::from_utf8(out.stdout).expect("text"),
+            String::from_utf8(out.stderr).expect("text"),
+        )
+    }
+
+    /// What the stand-in `mycelium` of [`held`] says on each stream.
+    const STAND_IN_SAID: &str = "stand-in-refuses";
+
+    /// What the stand-in `mycelium` of [`held`] was asked in `began`.
+    fn asked(began: &Path) -> String {
+        fs::read_to_string(began.join("asked")).unwrap_or_default()
+    }
+
+    /// `command`, begun in a tree `cut` cuts, as [`ran`] words it.
+    fn cutting(cut: &Path, command: &[&str]) -> Vec<String> {
+        let command: Vec<String> = command.iter().map(|&word| word.to_owned()).collect();
+        begun_in_a_tree_cut(cut, "sprout-1-0a1b2c3d", Path::new("areas/rows"), &command)
+    }
+
+    /// A command that resumes a session and says where it runs.
+    const RESUMES: [&str; 6] = ["sh", "-c", "pwd", "pi", "--session", "s-1"];
+
+    // A lead's ruling of 10 December 2026: a start whose first cut
+    // failed began where it stood, and once a resume was refused a
+    // failed cut its session ended at its first wake, the cut failing
+    // still. The words can't mark the hold themselves: on a room they
+    // run as an account that may not write the folder of holds. So a
+    // run that begins with no tree asks its node to, once, as a
+    // session there asks to be marked parked. A resume that is
+    // refused and a run that enters its tree ask nothing.
+    #[test]
+    fn a_run_begun_with_no_tree_asks_its_node_once_to_mark_its_hold() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let began = dir.path().canonicalize().expect("it resolves");
+        let failing = began.join("failing");
+        crate::stand_in::program(&failing, "#!/bin/sh\nexit 3\n");
+        let (well, out, err) = held(&began, &cutting(&failing, &["pwd"]), None);
+        assert_eq!(
+            (well, out),
+            (true, format!("{}\n", began.display())),
+            "it begins where it stood: {err}"
+        );
+        assert!(
+            !err.contains(STAND_IN_SAID),
+            "and shows nothing its ask said, which failed: {err}"
+        );
+        assert_eq!(
+            asked(&began),
+            "holds self stood\n",
+            "and asks its node once to mark its hold"
+        );
+        let (well, out, err) = held(&began, &cutting(&failing, &RESUMES), None);
+        assert_eq!(
+            (well, out.as_str(), err.lines().next_back()),
+            (false, "", Some(RESUMES_NOWHERE)),
+            "a resume in a hold not marked is refused as before: {err}"
+        );
+        let cut = began.join("cut");
+        crate::stand_in::program(
+            &cut,
+            "#!/bin/sh\nmkdir -p \"$PWD/w-$1/src/$2\" && echo \"$PWD/w-$1/src/$2\"\n",
+        );
+        let (well, _, err) = held(&began, &cutting(&cut, &["pwd"]), None);
+        assert!(well, "a run whose tree is cut begins: {err}");
+        assert_eq!(
+            asked(&began),
+            "holds self stood\n",
+            "a refused resume and a run in its tree ask nothing more"
+        );
+    }
+
+    // And a run told its hold is marked so cuts nothing and runs its
+    // command where it stands, a resume among them: its session began
+    // here, so pi finds its log under this folder and asks nothing,
+    // where in a tree cut since it would ask whether to fork it.
+    #[test]
+    fn a_run_of_a_hold_marked_as_begun_with_no_tree_cuts_nothing_and_runs_where_it_stands() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let began = dir.path().canonicalize().expect("it resolves");
+        let cut = began.join("cut");
+        crate::stand_in::program(
+            &cut,
+            "#!/bin/sh\n: > \"$PWD/cut-ran\"\nmkdir -p \"$PWD/w-$1/src/$2\" && echo \
+             \"$PWD/w-$1/src/$2\"\n",
+        );
+        let failing = began.join("failing");
+        crate::stand_in::program(&failing, "#!/bin/sh\n: > \"$PWD/cut-ran\"\nexit 3\n");
+        for (cut, named) in [(&cut, "would cut"), (&failing, "would fail")] {
+            for command in [RESUMES.as_slice(), ["pwd"].as_slice()] {
+                let (well, out, err) = held(&began, &cutting(cut, command), Some("1"));
+                assert_eq!(
+                    (well, out, err),
+                    (true, format!("{}\n", began.display()), String::new()),
+                    "{command:?}, whose cut {named}, runs where it stands and says nothing"
+                );
+            }
+        }
+        assert!(!began.join("cut-ran").exists(), "no cut is run");
+        assert_eq!(asked(&began), "", "and nothing is asked of its node");
+    }
+
     // A cut that asks something on its terminal would hold the session
     // back with nobody there to answer, so it reads nothing there.
     #[test]
@@ -498,8 +626,7 @@ mod tests {
             &["pwd".to_owned()],
         );
         let (program, arguments) = words.split_first().expect("a program");
-        let mut running = Command::new(program)
-            .args(arguments)
+        let mut running = in_no_hold(Command::new(program).args(arguments))
             .current_dir(&began)
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
