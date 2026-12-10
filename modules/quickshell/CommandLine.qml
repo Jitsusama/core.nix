@@ -75,11 +75,16 @@ Item {
     // Takes the keys, as : opens it, with the range it opens on written in,
     // as a count's .,.+2 or visual's '<,'>, and after it the command it
     // opens with, as Return on a row that ends something writes its own.
+    // Written each time, the empty line too: a line kept between openings, as
+    // the talk line's is, opened again on what its last had typed, so a plain
+    // : after `in PLACE` stood on that (a council, 2026-12-10); and its menu
+    // is back, where Ctrl+Y or Ctrl+E had put the last one away, with no
+    // register waited on.
     function take(range, typed) {
         input.forceActiveFocus();
-        const line = `${range}${typed ?? ""}`;
-        if (line !== "")
-            write(Commands.typing(line));
+        away = false;
+        register = false;
+        write(Commands.typing(`${range}${typed ?? ""}`));
     }
 
     function write(choosing) {

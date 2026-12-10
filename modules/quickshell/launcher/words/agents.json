@@ -145,6 +145,7 @@
         "startsNone": "starts nothing: no repository is listed to start in",
         "startsAsks": "asks which repository or zone to start it in",
         "startWhereAsked": "which repository or zone? Tab picks one, Return starts it there",
+        "startWhereWaits": "waits to hear where it may start, your words kept here",
         "startWhereNone": "starts nothing: {place} names no one repository or zone listed",
         "startWhereUnsaid": "starts nothing: no repository or zone was picked",
         "starting": "starting a cell of your own",

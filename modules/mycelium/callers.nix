@@ -216,11 +216,14 @@ in
     ]
   ))
   (holds ../quickshell/Sessions.qml [ "root.realm, \"place\"]" ] "place" (realm ++ [ "place" ]))
-  (holds ../quickshell/Sessions.qml
+  # The start's words are made in SessionStarts.js (elsewhere), which Sessions.qml's
+  # startOn runs: with a folder for one of his own machines, and with none for a room
+  # or wherever the node places it.
+  (holds ../quickshell/SessionStarts.js
     [
       "realm, \"start\"]"
       "[\"--need\", `machine="
-      "[\"--folder\", folder, \"--\"]"
+      "[\"--folder\", folder]"
     ]
     "start"
     (
@@ -234,6 +237,17 @@ in
       ]
     )
   )
+  (holds ../quickshell/SessionStarts.js [ "folder === \"\" ? []" ] "start" (
+    realm
+    ++ [
+      "start"
+      "--need"
+      "machine=somewhere"
+    ]
+  ))
+  (holds ../quickshell/Sessions.qml [ "SessionStarts.elsewhere(among || realm," ] "start" (
+    realm ++ [ "start" ]
+  ))
   # cadence's reading of the machines, sessions and holds.
   (holds ../cadence/src/hour.rs [ "&[\"--realm\", realm, \"machines\"]" ] "machines" (
     realm ++ [ "machines" ]

@@ -5319,6 +5319,14 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
     unplaced = shell.showing()["line"]
     assert unplaced["typed"] == words, f"an :in that named no place took his words: {unplaced}"
     assert unplaced["mode"] == "normal", f"an :in left the line in {unplaced['mode']}"
+    # His next : opens empty, never on the `in nowhere` the last one ran, which a bare
+    # Return would run again.
+    shell.send_chars(":")
+    shell.launcher_until(lambda shown: shown["line"]["commanding"])
+    again = shell.showing()["line"]
+    assert again["command"] == "", f"a second : opened on what the first ran: {again}"
+    shell.send_key("esc")
+    shell.launcher_until(lambda shown: not shown["line"]["commanding"])
     shell.send_chars("A")
     shell.launcher_until(lambda shown: shown["line"]["mode"] == "insert")
     shell.send_key("ctrl-u")

@@ -280,7 +280,9 @@ Provider {
     }
 
     // Starts a session there, in the same folder under its home as this
-    // machine's home, held by its node, its window opening here.
+    // machine's home, or with no folder named on a room, which its node
+    // begins at its home (RealmMachines.js's startsIn), held by its node,
+    // its window opening here.
     function startHere(record) {
         const id = "verb:machines:start";
         return thing({
@@ -290,7 +292,8 @@ Provider {
             glyph: Words.glyph(id),
             hue: "action",
             later: true,
-            run: () => Sessions.startOn(record.name, "", Quickshell.env("HOME"), record.realm)
+            run: () => Sessions.startOn(record.name, "",
+                Listed.startsIn(record, Quickshell.env("HOME")), record.realm)
         });
     }
 

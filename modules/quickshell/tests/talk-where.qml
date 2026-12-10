@@ -66,15 +66,36 @@ QtObject {
                 Where.picked(places, "//system/reef"), Where.picked(places, "//areas/shoal"),
                 Where.picked(["World", "World-tools"], "world")],
             ["core.nix", "World", "//system/reef", "//areas/shoal", "World"]);
-        Expect.same("a few letters pick the only place that goes by them",
+        Expect.same("a few letters pick the only place that goes by them, held inside it too",
             [Where.picked(places, "co"), Where.picked(places, "shoal"),
-                Where.picked(places, "reefer")],
-            ["core.nix", "//areas/shoal", "//system/reefer"]);
+                Where.picked(places, "reefer"), Where.picked(places, "nix")],
+            ["core.nix", "//areas/shoal", "//system/reefer", "core.nix"]);
+        Expect.same("a zone's own name picks it though another's starts the same",
+            [Where.picked(places, "reef"), Where.picked(places, "REEF"),
+                Where.picked(["//system/reef", "//areas/reef", "//system/reefer"], "reef")],
+            ["//system/reef", "//system/reef", ""]);
         Expect.same("and never one of several, nor one for nothing said or a word none holds",
-            [Where.picked(places, "reef"), Where.picked(places, "o"), Where.picked(places, ""),
+            [Where.picked(places, "ree"), Where.picked(places, "o"), Where.picked(places, ""),
                 Where.picked(places, "tern"), Where.picked(null, "core.nix"),
                 Where.picked(["core.nix"], " ")],
             ["", "", "", "", "", ""]);
+
+        const coming = { place: "", named: "", near: "", coming: true, listed: false };
+        const still = more => Object.assign({}, coming, more);
+        Expect.same("a Return waits while the places are coming and nothing says one",
+            [Where.waits(coming), Where.waits(still({ place: undefined, named: undefined }))],
+            [true, true]);
+        Expect.same("and never once they're heard or not to be, nor with a place held or named",
+            [Where.waits(still({ coming: false, listed: true })),
+                Where.waits(still({ coming: false })), Where.waits(still({ coming: undefined })),
+                Where.waits(still({ place: "core.nix" })), Where.waits(still({ named: "reef" })),
+                Where.waits(null), Where.waits(undefined)],
+            [false, false, false, false, false, false, false]);
+        Expect.same("an ask is let go in the mode his Return opened it from, his : in normal",
+            [Where.resumed(true, "insert"), Where.resumed(true, "normal"),
+                Where.resumed(false, "insert"), Where.resumed(false, "normal"),
+                Where.resumed(true, "visual"), Where.resumed(true, undefined)],
+            ["insert", "normal", "normal", "normal", "normal", "normal"]);
 
         const none = { place: "", named: "", near: "" };
         const at = place => ({ place, named: "", near: "" });
