@@ -76,6 +76,10 @@ let
     "--ssh"
     "two"
   ];
+  # The harness's here-or-away file in an account's own state folder,
+  # which each node is told of unless its machine says otherwise
+  # (here.nix).
+  hereOf = home: "${home.xdg.stateHome}/pi/agentic-harness.pi/away-workflow/here-mark";
   # home-manager keeps ExecStart as a list of its lines.
   linuxNode = toString (linux links).systemd.user.services.mycelium.Service.ExecStart;
   # The agent a unit's environment names, apart from the rest of it.
@@ -640,7 +644,7 @@ onLinux {
       "A machine's links, over SSH or through a provider's program, don't each get dialled in its realm, its providers' programs aren't each asked, a via or a provider naming its program by no path or a place it could misread evaluates, Linux's node signs in with a key that may ask for a PIN or not the one its realm names, or through an agent the account's SSH config names, a Mac's node starts sessions whose commits wait on its sensor or finds the system's ssh after the account's programs or none of them, Linux's node isn't given a soft 65536 and a hard 524288 open files, or a Mac's a soft 10240 and no hard limit of its own, the home realm's node doesn't write how it would ease the machine or a further realm's does, it doesn't name each machine lent for agents it may ease onto, or names one where none is set, in a further realm's node, or by a name it could misread, it asks the harness to park sessions or makes its carries though its machine doesn't say to or doesn't where it does, on Linux or a Mac, it isn't told the most it carries in a day as its machine set it, whether or not it carries, is told one where none is set or in a further realm's node, takes a count that is no whole number from 0 up, isn't warned and told all the same where its source names no such count, is warned where core's lock does, or the lock's own count a day isn't the 48 the option says, a machine in a realm naming none runs no node, or one in none runs one."
       (
         lib.hasInfix "--realm personal node --ssh one --ssh two" linuxNode
-        && lib.hasInfix "--health-socket %t/daemons/system.sock --pace-shares ${(linux links).xdg.configHome}/mycelium/pace-shares.json --eases" linuxNode
+        && lib.hasInfix "--health-socket %t/daemons/system.sock --pace-shares ${(linux links).xdg.configHome}/mycelium/pace-shares.json --here-mark ${hereOf (linux links)} --eases" linuxNode
         && !(lib.hasInfix "--eases" otherNode)
         && !(lib.hasInfix "--eases" (
           toString
@@ -765,6 +769,8 @@ onLinux {
             "${(mac links).xdg.stateHome}/daemons/system.sock"
             "--pace-shares"
             "${(mac links).xdg.configHome}/mycelium/pace-shares.json"
+            "--here-mark"
+            (hereOf (mac links))
             "--eases"
           ]
         && (mac links).launchd.agents.mycelium.enable
@@ -1559,8 +1565,9 @@ onLinux {
           # Whether a node's words hand it `file`, wherever among them.
           handedThe = file: words: lib.hasInfix " --here-mark ${file} " " ${words} ";
           handed = handedThe file;
-          # The harness's file in an account's own state folder.
-          harness = home: "${home.xdg.stateHome}/pi/agentic-harness.pi/away-workflow/here-mark";
+          # The harness's file, as a Linux account's node is told it.
+          atHome = "/home/someone/.local/state/pi/agentic-harness.pi/away-workflow/here-mark";
+          macWords = home: agent: toString home.launchd.agents.${agent}.config.ProgramArguments;
           start = home: unit: toString home.systemd.user.services.${unit}.Service.ExecStart;
           unsaid = linux (both // { hereMark = null; });
           named = both // {
@@ -1581,10 +1588,12 @@ onLinux {
         && handed (start namedOn "mycelium-other")
         && handed namedMac
         && warned namedOn == [ ]
-        && lib.hasSuffix "/.local/state/pi/agentic-harness.pi/away-workflow/here-mark" (harness bothOn)
-        && handedThe (harness bothOn) (start bothOn "mycelium")
-        && handedThe (harness bothOn) otherNode
-        && handedThe (harness (mac links)) (toString macNode)
+        && handedThe atHome (start bothOn "mycelium")
+        && handedThe atHome otherNode
+        && handedThe (hereOf (mac links)) (toString macNode)
+        && handedThe (hereOf (mac both)) (macWords (mac both) "mycelium-other")
+        && !(hands (macWords (mac (both // { hereMark = null; })) "mycelium"))
+        && !(hands (macWords (mac (both // { hereMark = null; })) "mycelium-other"))
         && !(hands (start unsaid "mycelium"))
         && !(hands (start unsaid "mycelium-other"))
         && !(hands (start without "mycelium"))

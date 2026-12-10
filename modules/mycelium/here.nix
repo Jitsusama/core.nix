@@ -13,10 +13,16 @@ let
   # The file the harness keeps the word in, beside its record of the
   # machine's away mode: `here` or `away`, written only by the harness,
   # by a new file renamed over the old, and only when the word changes.
-  # It lies in the harness's state, which its fence keeps read-only to
-  # the commands it runs. A harness from before the file writes none, so
-  # a node told it reads nothing and says nothing.
+  # It lies in the harness's state, which the harness's fence listed as
+  # read-only to the commands it runs when this was written; nothing in
+  # core holds it to that. A harness from before the file writes none,
+  # and one that is gone leaves its last word, so a node told it reads
+  # nothing, or that word.
   harnessMark = "${config.xdg.stateHome}/pi/agentic-harness.pi/away-workflow/here-mark";
+  # What a name must be: a whole path of plain words, so none a unit
+  # would rewrite (`%`) and none a Mac's agent, which rewrites nothing,
+  # would take as said.
+  plain = "/[A-Za-z0-9@_+=:,./-]+";
   # Whether the source the node is built from names the flag, read as
   # text: a node from before the flag would end as it starts if told.
   main = "${mycelium}/src/main.rs";
@@ -28,11 +34,11 @@ let
 in
 {
   options.hereMark = lib.mkOption {
-    # A whole path of plain words, so none a unit would rewrite (`%`)
-    # and none a Mac's agent, which rewrites nothing, would take as said.
-    type = lib.types.nullOr (lib.types.strMatching "/[A-Za-z0-9@_+=:,./-]+");
-    default = if knowsIt then harnessMark else null;
-    defaultText = lib.literalExpression ''"''${config.xdg.stateHome}/pi/agentic-harness.pi/away-workflow/here-mark", or null where the node is built from a mycelium that names no such flag'';
+    type = lib.types.nullOr (lib.types.strMatching plain);
+    # An account whose state folder is no such path names none, rather
+    # than fail over an option it never set.
+    default = if knowsIt && builtins.match plain harnessMark != null then harnessMark else null;
+    defaultText = lib.literalExpression ''"''${config.xdg.stateHome}/pi/agentic-harness.pi/away-workflow/here-mark", or null where the node is built from a mycelium that names no such flag or the path is not one of plain words'';
     example = "/home/someone/.local/state/a-harness/here";
     description = ''
       The file each of this machine's nodes reads whether the person is
