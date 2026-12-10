@@ -9,5 +9,8 @@
   packed only while they hold empty more than half of what's in them and more than 8 GiB,
   stopping at the first step that leaves a quarter of it, 4 GiB at least, or at chunks 70%
   full, ending well there or at 06:00, and failing when no step finished, the last one
-  didn't or the usage says nothing of them
+  didn't or the usage says nothing of them; and neither is balanced while someone is at the
+  machine, by the mark an account's session keeps: a step waits for them to go, one under way
+  is ended within seconds of their coming and run again after, and a night they stay until
+  06:00 says so and ends well
 ''

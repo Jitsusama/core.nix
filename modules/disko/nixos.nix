@@ -246,8 +246,16 @@ in
   # Deletes leave metadata chunks part empty too, and the room they hold
   # empty reads as used, so with enough of the disk in no chunk the same
   # script packs them and gives the emptied ones back. It runs at night,
-  # so a balance's reads and writes never land on a call:
-  # the timer fires at 03:00, and the script itself balances only from
+  # so a balance's reads and writes seldom land on someone's work, and
+  # where someone is at the machine it waits for them to go: it reads
+  # the mark an account's session keeps while its owner is there
+  # (`someone-at-the-machine` in the account's runtime folder), balances
+  # only with none, and ends a step under way within seconds of one
+  # appearing, to run it again once they have gone. A balance holds
+  # every write to the chunks it moves, which someone typing feels as
+  # the machine stopping. A night someone is there until 06:00 balances
+  # nothing, says so and ends well.
+  # The timer fires at 03:00, and the script itself balances only from
   # 01:00 to 06:00, ending a step still running at 06:00, since a laptop
   # asleep at 03:00 fires it on waking and a switch can fire it at any
   # hour. Its own 06:00 bounds it; systemd's bound is the longest night,
