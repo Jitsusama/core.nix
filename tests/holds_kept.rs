@@ -156,3 +156,27 @@ fn a_folder_whose_disk_isnt_there_is_made_nowhere_and_the_node_starts() {
     );
     drop(node);
 }
+
+// A node given the flag, whose unit says the variable too, keeps the
+// folder its flag names: the one its unit said is not made.
+#[test]
+fn a_flag_names_the_folder_over_what_the_unit_says() {
+    let home = home();
+    let home = home.path();
+    let flagged = home.join("kept-disk").join("flagged");
+    let said = home.join("kept-disk").join("said");
+    let flag = format!("--holds-kept={}", flagged.display());
+    let node = started(home, &[&flag], Some(&said));
+    assert_eq!(
+        open_to_others(&flagged),
+        Some(0),
+        "the folder its flag names is made: {}",
+        journal(home)
+    );
+    assert_eq!(
+        open_to_others(&said),
+        None,
+        "and the one its unit said is not"
+    );
+    drop(node);
+}

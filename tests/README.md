@@ -97,8 +97,9 @@ reader.
 - `holds_kept.rs`: a node told where to keep the lines of its holds,
   by `--holds-kept` or its unit's `MYCELIUM_HOLDS_KEPT`, making that
   folder and none above it for its account alone and saying so as it
-  starts; a name not whole from the root said and left out; and one
-  whose disk isn't there made nowhere, the node starting all the same
+  starts; a name not whole from the root said and left out; one
+  whose disk isn't there made nowhere, the node starting all the
+  same; and the flag's folder kept over the one its unit said
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
 - `hours.rs`: `balance --hours` saying, from the readings `--follow`
