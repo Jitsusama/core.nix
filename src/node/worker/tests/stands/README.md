@@ -103,8 +103,10 @@ helpers:
   session lends that seat none; its word of who leads the
   address gives way to the ended one's where that one lists the
   address letter for letter, and is read still under letters no
-  later end lists; and of two that ended the word is the later
-  written one's.
+  later end lists, name by name where it lists more than one;
+  and of two that ended the word is that of one that names a
+  leader over one that names none, and then the later written
+  one's.
 - `roused.rs`: what that node keeps toward it, and how far. What
   it settled, kept beside its holds for the node started after
   it, with a floor no line holds back for good; what a seat is
