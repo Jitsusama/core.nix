@@ -185,6 +185,16 @@ pub fn plan_in(state: &Path) -> Option<Result<Plan, String>> {
     }
 }
 
+/// Whether a run that says it ran on `machine` ran where it was
+/// `pinned`: the name is the pinned one whole, or ends with it past a
+/// dash, as a machine named for its kind and then its own word is. A
+/// name that merely ends in the same letters is another machine's.
+fn ran_where(machine: &str, pinned: &str) -> bool {
+    machine
+        .strip_suffix(pinned)
+        .is_some_and(|before| before.is_empty() || before.ends_with('-'))
+}
+
 /// Whether `word` is safe written as it stands into a script and a
 /// file's name: letters, digits and `. _ / : -` alone, and something.
 fn plain(word: &str) -> bool {
@@ -310,7 +320,7 @@ pub fn counted(
         return Err("it names no machine by a plain name".to_owned());
     }
     if let Some(pinned) = pinned
-        && !machine.ends_with(pinned)
+        && !ran_where(machine, pinned)
     {
         return Err(format!(
             "it ran on {machine}, where it was pinned to {pinned}"

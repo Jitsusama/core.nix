@@ -399,6 +399,17 @@ fn only_a_pass_of_the_run_asked_is_counted() {
         Ok("machine-one".to_owned()),
         "a pass of a run pinned nowhere"
     );
+    assert_eq!(
+        counted(
+            PASSED,
+            &said_with(Some(("machine", "one"))),
+            Some(HASH),
+            &asked(),
+            pinned
+        ),
+        Ok("one".to_owned()),
+        "a pass on a machine named as it was pinned, whole"
+    );
     let failure = counted(
         FAILED,
         &said_with(Some(("code", "1"))),
@@ -419,6 +430,11 @@ fn only_a_pass_of_the_run_asked_is_counted() {
         ("drv", "", "no derivation"),
         ("machine", "", "no machine"),
         ("machine", "machine-two", "a machine it wasn't pinned to"),
+        (
+            "machine",
+            "machine-none",
+            "a machine whose name only ends as the pinned one's",
+        ),
         ("machine", "one; passed", "a machine that is no plain name"),
         ("code", "1", "an exit its end doesn't say"),
         ("code", "", "no exit"),

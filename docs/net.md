@@ -722,8 +722,9 @@ folders that runs are asked through. The net lays a `run.sh` there, pinned to
 a machine the file names, and counts only a pass, and only where the run says
 the commit, the check, the machine, its exit, its log's hash and the
 derivation it built: the commit, the check and the derivation as the net
-asked and evaluated them itself, a machine whose name ends with the one it
-was pinned to, the exit written at its end, and the hash of the log as
+asked and evaluated them itself, a machine whose name is the one it was
+pinned to or ends with it past a dash, the exit written at its end, and the
+hash of the log as
 carried. A run that failed there, one that says less, and one not back within
 twice the quiet seconds the file gives its test are built on the net's own
 machine as before, and so is every later run of the test at that commit: a
