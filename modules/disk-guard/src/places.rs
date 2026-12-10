@@ -47,6 +47,13 @@ pub trait Trees {
     /// (`crate::tree_search::MOVES`): another once a balance or the like
     /// has begun to move a block of the disk, however briefly.
     fn moves(&self) -> io::Result<(u64, u64)>;
+    /// Has the disk commit what it has pending, so a stamp read after
+    /// is of all that was done by then. The kernel stamps a tree only
+    /// as it commits, and a relocation's last change to the tree of
+    /// moves, letting go of the file it made there, waits for the next
+    /// commit: up to half a minute after the disk's own line says
+    /// nothing moves it.
+    fn settle(&self) -> io::Result<()>;
     /// The folder `inode` lies in, in the subvolume `tree`, and its name
     /// there, or none where it has no name left.
     fn folder_of(&self, tree: u64, inode: u64) -> io::Result<Option<(u64, OsString)>>;
@@ -99,8 +106,10 @@ pub struct Placing<'a, T: Trees> {
     /// Every place met, by its number: its class and its item.
     places: Vec<(u32, Option<String>)>,
     numbers: HashMap<(u32, Option<String>), u32>,
-    /// The classes an item of which was given no number of its own.
+    /// The classes an item of which was given no number of its own,
+    /// and those of them cut short since last asked.
     unnamed: std::collections::BTreeSet<u32>,
+    cut: std::collections::BTreeSet<u32>,
 }
 
 impl<'a, T: Trees> Placing<'a, T> {
@@ -123,6 +132,7 @@ impl<'a, T: Trees> Placing<'a, T> {
             places: Vec::new(),
             numbers: HashMap::new(),
             unnamed: std::collections::BTreeSet::new(),
+            cut: std::collections::BTreeSet::new(),
         };
         // Place 0 is no class at all, whatever else is met.
         placing.number(0, None);
@@ -137,6 +147,7 @@ impl<'a, T: Trees> Placing<'a, T> {
         }
         if item.is_some() && self.places.len() >= PLACES {
             self.unnamed.insert(class);
+            self.cut.insert(class);
             return self.number(class, None);
         }
         let number = u32::try_from(self.places.len()).unwrap_or(u32::MAX);
@@ -161,6 +172,13 @@ impl<'a, T: Trees> Placing<'a, T> {
     /// class alone, every number a count gives being taken by then.
     pub fn unnamed(&self) -> impl Iterator<Item = u32> + '_ {
         self.unnamed.iter().copied()
+    }
+
+    /// The classes cut short so since this was last asked: what a
+    /// count asks around one subvolume's read, whose kept runs then
+    /// hold those items as their class for as long as they stand.
+    pub fn cut_short(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.cut).into_iter().collect()
     }
 
     /// Lets go of the folders found, which a count does between

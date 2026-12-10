@@ -343,6 +343,29 @@ fn a_count_under_way_stands_down_as_the_machine_comes_to_save_power() {
     assert!(begins(&mut guard, NIGHT), "and goes on once power is back");
 }
 
+#[test]
+fn a_count_under_way_stands_down_as_a_disk_comes_to_be_nearly_full() {
+    let home = Home::new();
+    // Nearly full at any use, once the guard has something of its own
+    // on the disk to read its band by.
+    let mut config = declaring(&home);
+    config.bands.nearly_full = Size::Percent(100.0);
+    let mut guard = home.guard(config);
+    let asked = Arc::new(AtomicUsize::new(0));
+    counting(&mut guard, &asked, true);
+    until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
+    let reads_on = walks(&home, "account").is_empty();
+    assert!(reads_on, "it reads on while the disk has room");
+    home.cold_scratch("old");
+    until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
+    let walk = &walks(&home, "account")[0];
+    assert_eq!(
+        walk["cut_short"], true,
+        "stood down, not run through: {walk}"
+    );
+    assert!(!begins(&mut guard, NIGHT), "nor begun again while it is");
+}
+
 /// Declares in `config` a class named `name` of the one root `root`.
 fn also(config: &mut Config, name: &str, root: &std::path::Path) {
     let class = Class {
@@ -478,9 +501,18 @@ fn a_count_by_hand_or_one_kept_by_a_clock_that_ran_ahead_costs_the_guard_no_nigh
     let after = begun(&home, declaring(&home), &CALM);
     assert!(after, "a count asked for by hand isn't the night's");
     let ahead = Home::new();
-    counted_whole(&ahead, NIGHT + 30.0 * 86400.0);
+    let later = NIGHT + 30.0 * 86400.0;
+    let mut guard = ahead.guard(declaring(&ahead));
+    counting(&mut guard, &Arc::new(AtomicUsize::new(0)), false);
+    until(&mut guard, later, &|| !walks(&ahead, "account").is_empty());
+    assert!(!begins(&mut guard, later), "counted, by its clock");
+    let set_back = begins(&mut guard, NIGHT);
+    assert!(
+        set_back,
+        "the guard that kept it counts once its clock is right"
+    );
     let back = begun(&ahead, declaring(&ahead), &CALM);
-    assert!(back, "a count begun after now was kept by a clock ahead");
+    assert!(back, "as does one started after, a month before that count");
 }
 
 #[test]
@@ -499,4 +531,9 @@ fn a_count_that_fails_is_said_journalled_as_cut_short_and_left_until_tomorrow() 
     let walk = &walks(&home, "account")[0];
     assert_eq!(walk["cut_short"], true, "{walk}");
     assert!(!begins(&mut guard, NIGHT), "not again this night");
+    let started_again = begun(&home, declaring(&home), &CALM);
+    assert!(
+        started_again,
+        "a guard started after tries at once: no disk was counted"
+    );
 }

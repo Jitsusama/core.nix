@@ -163,7 +163,10 @@
 # by 8 that day for what a count can't count as declared: only a mounted
 # disk has what a link leads to counted where it lies and a file two
 # classes declare counted once, and only the machine's unit keeps its
-# own note of the count it ran to its end.
+# own note of the count it ran to its end, then by 6 on 10 December for
+# a balance of data alone and one of the trees alone, and a file a class
+# declares by two of its names: only the kernel stamps its tree of moves
+# for either balance, and only a mounted disk gives one file two names.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -180,11 +183,11 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 47038;
+    vm-test-lines = 47044;
   };
   setOn = {
     duplicated-lines = "2026-12-07";
     suppressions = "2026-11-30";
-    vm-test-lines = "2026-12-09";
+    vm-test-lines = "2026-12-10";
   };
 }

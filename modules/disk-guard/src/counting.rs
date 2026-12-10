@@ -40,7 +40,7 @@ const READ: &str = "read.json";
 const LOCK: &str = "lock";
 
 /// What was read of one subvolume.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Read {
     /// Its stamp then: the transaction that last changed it, and where
     /// its tree's top block was.
@@ -55,6 +55,12 @@ struct Read {
     /// Where a marked one lay, by a number for that place's name: its
     /// files under no root of its own are that place's.
     lay: u64,
+    /// The classes, by number, an item of which its runs were kept as
+    /// the class alone, every number a count gives being taken as it
+    /// was read: so they stay until it is read again, and each count
+    /// until then says so.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    unnamed: Vec<u32>,
 }
 
 /// What a count is asked.
@@ -68,7 +74,8 @@ pub struct Asked<'a> {
     /// Where this disk's runs are kept.
     pub folder: &'a Path,
     /// Whether to stop, asked between files' runs and through the
-    /// tally: a writers' hold began.
+    /// tally: a writers' hold began, the night's hours ended, power ran
+    /// low, a disk came to be nearly full, or the disk was moved.
     pub stop: &'a dyn Fn() -> bool,
 }
 
@@ -105,7 +112,10 @@ pub fn may_go(hours: Option<&crate::hours::Hours>, now: f64, held: bool) -> bool
 /// having begun at `last`.
 #[must_use]
 pub fn due(last: Option<f64>, now: f64) -> bool {
-    last.is_none_or(|last| now - last >= EVERY)
+    // A count begun after now was kept by a clock that ran ahead, and
+    // is as none to the guard that kept it as to one started since:
+    // the count then made reads only what changed.
+    last.is_none_or(|last| !(0.0..EVERY).contains(&(now - last)))
 }
 
 /// A number for `text` that is the same on every run: FNV-1a.
@@ -329,7 +339,7 @@ pub fn count<T: Trees>(trees: &T, asked: &Asked) -> io::Result<Option<Count>> {
     for subvolume in &subvolumes {
         let tree = subvolume.root.id;
         let marked = placing.marked(tree);
-        let before = kept.get(&tree).copied();
+        let before = kept.get(&tree).cloned();
         // One deleted since the listing is counted no more.
         let lay = match lies(&mut placing, asked, tree, marked) {
             Ok(lay) => lay,
@@ -346,14 +356,20 @@ pub fn count<T: Trees>(trees: &T, asked: &Asked) -> io::Result<Option<Count>> {
             marked,
             declared: asked.declared ^ NAMES_ITS_OWN,
             lay,
+            unnamed: Vec::new(),
         };
-        if before.is_some_and(|read| fresh(&read, subvolume, &now, asked)) {
+        if let Some(read) = &before
+            && fresh(read, subvolume, &now, asked)
+        {
             continue;
         }
         if (asked.stop)() {
             return Ok(None);
         }
         let had = before.map_or(0, |read| read.files);
+        // What was cut short before this read is found again at every
+        // count; what is cut short in it is kept with its runs.
+        placing.cut_short();
         now.files = match read(trees, &mut placing, asked, tree, had) {
             Ok(Some(files)) => files,
             Ok(None) => return Ok(None),
@@ -364,6 +380,7 @@ pub fn count<T: Trees>(trees: &T, asked: &Asked) -> io::Result<Option<Count>> {
             Err(error) => return Err(error),
         };
         placing.forget();
+        now.unnamed = placing.cut_short();
         kept.insert(tree, now);
         // Kept after each, so a count stopped later goes on from here.
         crate::state::save_unflushed(&note, &kept)?;
@@ -384,10 +401,16 @@ pub fn count<T: Trees>(trees: &T, asked: &Asked) -> io::Result<Option<Count>> {
     let Some((tally, kept_bytes)) = tallied? else {
         return Ok(None);
     };
+    // Those cut short at this count, and those the runs kept of a
+    // subvolume read before still hold so.
+    let mut unnamed: Vec<u32> = placing.unnamed().collect();
+    unnamed.extend(kept.values().flat_map(|read| &read.unnamed));
+    unnamed.sort_unstable();
+    unnamed.dedup();
     Ok(Some(Count {
         tally,
         places: placing.places().to_vec(),
-        unnamed: placing.unnamed().collect(),
+        unnamed,
         subvolumes: subvolumes.len(),
         read: read_now,
         tree_bytes,
@@ -528,15 +551,29 @@ pub fn let_go(account: &Path, ours: &Path, now: std::time::SystemTime) {
             continue;
         }
         // One whose lock won't open or is held is left to its count. The
-        // lock is held until the folder is gone, so no count of that disk
-        // begins on runs being removed.
+        // lock is held while the rest goes and is itself left standing,
+        // an empty file in a folder: removed with the rest, a count of
+        // that disk could make another and begin on runs being removed.
         let Ok(lock) = fs::File::open(folder.join(LOCK)) else {
             continue;
         };
         let asked = rustix::fs::FlockOperation::NonBlockingLockExclusive;
         if rustix::fs::flock(&lock, asked).is_ok() {
-            // What stays is tried again after the next count.
-            let _ = fs::remove_dir_all(&folder);
+            emptied(&folder);
+        }
+    }
+}
+
+/// Removes all in a disk's `folder` but its lock. What stays is tried
+/// again after the next count.
+fn emptied(folder: &Path) {
+    // A folder that won't list holds nothing this could let go.
+    let Ok(kept) = fs::read_dir(folder) else {
+        return;
+    };
+    for entry in kept.flatten() {
+        if entry.file_name() != LOCK {
+            let _ = fs::remove_file(entry.path());
         }
     }
 }
@@ -580,12 +617,18 @@ fn marked(
         match crate::linux::rooted(root) {
             Ok(Rooted::At { pool, tree, inode }) if pool == disk => {
                 let mark = Mark { class, each };
-                if found.marks.insert((tree, inode), mark).is_some() {
-                    found.notes.push(format!(
-                        "{} is the root of more than one class, so it is counted as the \
-                         last of them alone: declare it in one",
-                        root.display()
-                    ));
+                let other = found.marks.insert((tree, inode), mark);
+                // One class naming a root twice, by two paths to it,
+                // marks it as the same both times.
+                if other.is_some_and(|other| other.class != class) {
+                    let counted = if swap {
+                        "is a swap file, so it is counted as that and not as the class \
+                         that declares it: declare it in none"
+                    } else {
+                        "is the root of more than one class, so it is counted as the \
+                         later of them by name alone: declare it in one"
+                    };
+                    found.notes.push(format!("{} {counted}", root.display()));
                 }
                 if swap {
                     found.swaps.push(root.clone());
@@ -702,8 +745,9 @@ pub fn disk(
     for class in &count.unnamed {
         let name = names.get(*class as usize).map_or("", String::as_str);
         notes.push(format!(
-            "{name} holds more than a count names apart, {} over every class, so some of \
-             it is counted in the class with no name of its own",
+            "some of what {name} holds is counted as the class with no name of its own: \
+             a count names {} places over every class, and its classes together hold \
+             more",
             crate::places::PLACES
         ));
     }

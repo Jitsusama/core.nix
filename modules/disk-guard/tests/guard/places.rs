@@ -64,6 +64,10 @@ pub(crate) struct Disk {
     /// and how many moves the disk's own tree for them has stamped.
     pub(crate) moved_in: Cell<Option<u64>>,
     pub(crate) moves: Cell<u64>,
+    /// A change to that tree not yet committed, as a relocation over
+    /// before the count leaves: stamped at the next commit, which the
+    /// count asks for or which lands as the first subvolume is read.
+    pub(crate) pending: Cell<bool>,
     /// A folder each search removes as it begins, as something taking
     /// the count's own files from under it would.
     pub(crate) removes: RefCell<Option<std::path::PathBuf>>,
@@ -150,6 +154,15 @@ impl Disk {
     }
 }
 
+impl Disk {
+    /// Stamps what was pending, as a commit does.
+    fn commit(&self) {
+        if self.pending.take() {
+            self.moves.set(self.moves.get() + 1);
+        }
+    }
+}
+
 impl Trees for Disk {
     fn subvolumes(&self) -> io::Result<Vec<Subvolume>> {
         Ok(self.subvolumes.clone())
@@ -157,6 +170,11 @@ impl Trees for Disk {
 
     fn moves(&self) -> io::Result<(u64, u64)> {
         Ok((self.moves.get(), 0))
+    }
+
+    fn settle(&self) -> io::Result<()> {
+        self.commit();
+        Ok(())
     }
 
     fn folder_of(&self, tree: u64, inode: u64) -> io::Result<Option<(u64, OsString)>> {
@@ -179,6 +197,7 @@ impl Trees for Disk {
         if self.stops_in.get() == Some(tree) {
             self.stopped.set(true);
         }
+        self.commit();
         if self.moved_in.get() == Some(tree) {
             self.moves.set(self.moves.get() + 1);
         }

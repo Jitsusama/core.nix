@@ -161,6 +161,7 @@ fn a_count_of_a_still_disk_is_whole_and_one_begun_beside_an_operation_reads_noth
     assert_eq!(told.unwrap(), None, "one told to stop stops as any does");
     // Begun after the watch was made, which no look as it goes meets.
     let disk = trees();
+    disk.pending.set(true);
     let watch = Watch::over(line.clone(), NEVER);
     fs::write(&line, "balance\n").unwrap();
     let unread = folder.path().join("unread");
@@ -170,24 +171,59 @@ fn a_count_of_a_still_disk_is_whole_and_one_begun_beside_an_operation_reads_noth
         "refused as busy: {said}"
     );
     assert_eq!(disk.scans.borrow().len(), 0, "before any subvolume is read");
+    assert!(disk.pending.get(), "or the disk is asked to commit");
 }
 
 #[test]
-fn an_operation_that_begins_and_ends_as_a_count_reads_fails_it_with_what_it_finished_kept() {
+fn a_move_over_before_a_count_whose_last_change_waits_for_a_commit_fails_no_count() {
     let (folder, line) = line("none\n");
     let kept = folder.path().join("kept");
     let disk = trees();
-    let asks = Cell::new(0);
-    // Begun as the first work tree is read, and over by the next ask.
+    // A relocation that ended a moment ago: the kernel's line says
+    // nothing moves the disk, and the tree of moves is stamped once
+    // more at the next commit.
+    disk.pending.set(true);
+    let watch = Watch::over(line, Duration::ZERO);
+    let whole = counted(&disk, &kept, &watch, &|| false).unwrap();
+    assert!(whole.is_some(), "the count has the disk commit first");
+    assert_eq!(disk.moves.get(), 1, "which stamped what was pending");
+}
+
+#[test]
+fn a_move_begun_between_a_counts_stamp_and_its_opening_look_is_found_by_the_stamp() {
+    let (folder, line) = line("none\n");
+    let kept = folder.path().join("kept");
+    let disk = Rc::new(trees());
+    let (began, readings) = (Instant::now(), Cell::new(0));
+    let moved = Rc::clone(&disk);
+    // A watch reads its clock twice as it is made and once at each
+    // look. Its fourth reading is the look a count makes once it has
+    // its stamp: the relocation begins there, and is over before any
+    // look after.
+    let clock = move || {
+        readings.set(readings.get() + 1);
+        if readings.get() == 4 {
+            moved.moves.set(moved.moves.get() + 1);
+        }
+        began
+    };
+    let watch = Watch::timed(line, NEVER, Box::new(clock));
+    let (moved, said) = busy(counted(&disk, &kept, &watch, &|| false));
+    assert!(
+        moved && said.contains("relocation"),
+        "the stamp was taken before that look: {said}"
+    );
+}
+
+#[test]
+fn an_operation_that_begins_as_a_count_reads_fails_it_with_what_it_finished_kept() {
+    let (folder, line) = line("none\n");
+    let kept = folder.path().join("kept");
+    let disk = trees();
+    // Begun as the first work tree is read.
     let balanced = || {
         if disk.scans.borrow().contains(&TREE_A) {
-            asks.set(asks.get() + 1);
-            let said = if asks.get() == 1 {
-                "balance\n"
-            } else {
-                "none\n"
-            };
-            fs::write(&line, said).unwrap();
+            fs::write(&line, "balance\n").unwrap();
         }
         false
     };
@@ -238,6 +274,23 @@ fn an_operation_met_only_by_the_look_as_a_count_ends_fails_it_whatever_else_did(
         moved && said.contains("balance"),
         "not its own failure: {said}"
     );
+    // Nor beside a move that only the stamp shows.
+    let (disk, third) = (trees(), folder.path().join("third"));
+    fs::write(&line, "none\n").unwrap();
+    disk.moved_in.set(Some(TREE_A));
+    let broke = || {
+        if disk.scans.borrow().contains(&TREE_A) && third.is_dir() {
+            fs::remove_dir_all(&third).unwrap();
+            fs::write(&third, "").unwrap();
+        }
+        false
+    };
+    let watch = Watch::over(line.clone(), NEVER);
+    let (moved, said) = busy(counted(&disk, &third, &watch, &broke));
+    assert!(
+        moved && said.contains("relocation"),
+        "not its own failure: {said}"
+    );
 }
 
 #[test]
@@ -245,15 +298,28 @@ fn a_disk_moved_as_it_was_read_with_no_look_meeting_it_fails_the_count() {
     let (folder, line) = line("none\n");
     let kept = folder.path().join("kept");
     let disk = trees();
-    disk.moved_in.set(Some(TREE_B));
-    let watch = Watch::over(line.clone(), Duration::ZERO);
+    disk.moved_in.set(Some(TREE_A));
+    // With no look as it goes, the stamp is compared as the count ends.
+    let watch = Watch::over(line.clone(), NEVER);
     let (moved, said) = busy(counted(&disk, &kept, &watch, &|| false));
     assert!(
         moved && said.contains("relocation"),
         "found by its stamp: {said}"
     );
+    assert_eq!(disk.scans.borrow().len(), 6, "having read to its end");
+    // A look as it goes compares the stamp too, and ends the count there.
+    let (disk, sooner) = (trees(), folder.path().join("sooner"));
+    disk.moved_in.set(Some(TREE_A));
+    let watch = Watch::over(line.clone(), Duration::ZERO);
+    let (moved, said) = busy(counted(&disk, &sooner, &watch, &|| false));
+    assert!(
+        moved && said.contains("relocation"),
+        "found by its stamp: {said}"
+    );
+    let last = *disk.scans.borrow().last().unwrap();
+    assert_eq!(last, TREE_A, "it reads no more");
     disk.moved_in.set(None);
     let watch = Watch::over(line, Duration::ZERO);
-    let whole = counted(&disk, &kept, &watch, &|| false).unwrap();
+    let whole = counted(&disk, &sooner, &watch, &|| false).unwrap();
     assert!(whole.is_some(), "and the count after it is whole");
 }

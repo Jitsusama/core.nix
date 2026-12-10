@@ -1,6 +1,7 @@
 //! Counting the machine's Btrfs disks for their account: the machine's
 //! guard, by night, on a thread of its own, and standing down as a
-//! writers' hold begins or the night's hours end.
+//! writers' hold begins, the night's hours end, power runs low or a
+//! disk comes to be nearly full.
 
 use super::Guard;
 
@@ -61,11 +62,18 @@ mod by_night {
     /// How a count of the disks ended.
     #[derive(Clone, Copy, PartialEq, Eq)]
     pub(super) enum Ended {
-        /// Every disk was tried, each counted or failed as another try
-        /// tonight wouldn't mend: the next count waits most of a day.
+        /// Every disk was tried and one at least counted, the rest
+        /// failed as another try tonight wouldn't mend: the next count
+        /// waits most of a day, whichever guard makes it.
         Whole,
-        /// The guard told it to stop, for a writers' hold or the end of
-        /// its hours: it goes on at the next step it may.
+        /// Every disk was tried and none counted: each failed, was of
+        /// another kind, or no root was there. This guard leaves it
+        /// until tomorrow, and one started after tries at once, so
+        /// starting the guard again is how a mended cause is counted.
+        Nothing,
+        /// The guard told it to stop, for a writers' hold, the end of
+        /// its hours, low power or a nearly full disk: it goes on at
+        /// the next step it may.
         Short,
         /// An operation moved a disk as it was read: it begins again
         /// once the disk has been still.
@@ -152,6 +160,7 @@ mod by_night {
             .map(|swap| swap.path)
             .collect();
         let mut lines = Vec::new();
+        let mut any = false;
         for root in first_on_each(classes).0 {
             let walk = Walk::start();
             let counted = by(root, classes, &swaps, state, stop);
@@ -164,6 +173,7 @@ mod by_night {
                     if let Err(error) = crate::accounting::keep(state, counted) {
                         say!("disk-guard: keeping the disks' account: {error}");
                     }
+                    any = true;
                     Some(spared)
                 }
                 Ok(None) => None,
@@ -180,7 +190,7 @@ mod by_night {
                 Err(error) => {
                     say!(
                         "disk-guard: counting the disk that {on} is on, which is tried \
-                         again tomorrow: {error}"
+                         again tomorrow, or now by `disk-guard account --count`: {error}"
                     );
                     None
                 }
@@ -200,7 +210,7 @@ mod by_night {
                 return (lines, Ended::Short);
             }
         }
-        (lines, Ended::Whole)
+        (lines, if any { Ended::Whole } else { Ended::Nothing })
     }
 
     impl Guard {
@@ -287,12 +297,18 @@ mod by_night {
             if let Some(thread) = &self.counts.thread
                 && !thread.is_finished()
             {
-                let goes_on = may && powered && self.worst_band() < Band::NearlyFull;
+                let roomy = self.worst_band() < Band::NearlyFull;
+                let goes_on = may && powered && roomy;
                 if !goes_on && !self.counts.stop.swap(true, Ordering::Relaxed) {
+                    let why = match (self.writers_held, may, powered) {
+                        (true, ..) => "a writers' hold",
+                        (_, false, _) => "the end of its hours",
+                        (.., false) => "low power",
+                        _ => "a nearly full disk",
+                    };
                     say!(
-                        "disk-guard: the count of the disks for their account stands down, for \
-                         a writers' hold, the end of its hours, low power or a nearly full \
-                         disk, keeping what it read"
+                        "disk-guard: the count of the disks for their account stands down \
+                         for {why}, keeping what it read"
                     );
                 }
                 return;
@@ -303,11 +319,9 @@ mod by_night {
             if !self.counts.looked {
                 // A guard started again counts again only once the last
                 // count a guard ran to its end is most of a day old. A
-                // note that won't read is as none, and so is one later
-                // than now, kept by a clock that ran ahead: the count
-                // then made reads only what changed.
+                // note that won't read is as none.
                 let noted = crate::state::load::<f64>(&self.state().join(LAST));
-                self.counts.last = noted.ok().flatten().filter(|last| *last <= now);
+                self.counts.last = noted.ok().flatten();
                 self.counts.looked = true;
             }
             let roomy = self.worst_band() < Band::NearlyFull;
@@ -343,9 +357,14 @@ mod by_night {
         /// Keeps when the count that just ended began, as the last that
         /// ran to its end, for this guard and the one started after it.
         fn ran_whole(&mut self) {
+            use std::os::unix::fs::DirBuilderExt;
             self.counts.last = Some(self.counts.began);
             let note = self.state().join(LAST);
-            let made = note.parent().map_or(Ok(()), std::fs::create_dir_all);
+            // The folder the runs are kept in, root's alone as a count
+            // makes it, where this is the first to.
+            let mut closed = std::fs::DirBuilder::new();
+            closed.recursive(true).mode(0o700);
+            let made = note.parent().map_or(Ok(()), |folder| closed.create(folder));
             if let Err(error) = made.and_then(|()| crate::state::save(&note, &self.counts.began)) {
                 say!("disk-guard: keeping when the disks were last counted: {error}");
             }
@@ -358,12 +377,14 @@ mod by_night {
         fn count_ended(&mut self, thread: JoinHandle<(Vec<Line>, Ended)>, now: f64) {
             let Ok((lines, ended)) = thread.join() else {
                 say!("disk-guard: the count of the disks ended without saying what it did");
-                // Not tried again until tomorrow, as one that ran through.
-                self.ran_whole();
+                // Not tried again until tomorrow by this guard, as one
+                // that counted nothing.
+                self.counts.last = Some(self.counts.began);
                 return;
             };
             match ended {
                 Ended::Whole => self.ran_whole(),
+                Ended::Nothing => self.counts.last = Some(self.counts.began),
                 Ended::Moved => self.counts.moved = Some(now),
                 Ended::Short => {}
             }

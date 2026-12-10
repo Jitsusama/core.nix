@@ -1190,8 +1190,10 @@ or launchd, and [`home.nix`][2] the account's.
   `account/`, the guard's working files and root's alone, a million runs
   to a file so the guard holds 24 MB of them at most, the tally 8 KiB of
   each file and the climb a quarter of a million folders before it lets
-  them go. A count names 32,768 places at most; past that a class counts
-  the next folders as itself, and the account says which class did. A
+  them go. A count names 32,768 places at most, over every class; past
+  that a class counts the next folders as itself, and the account says
+  which class did, at each count until the subvolume they were read in
+  is read again, since its kept runs hold them so. A
   file of runs names the places its own runs lie in and no others. Each
   file says how long its runs are, so
   one cut short, emptied or added to has its subvolume read again, and
@@ -1217,7 +1219,11 @@ or launchd, and [`home.nix`][2] the account's.
   runs low or a disk comes to be nearly full, through the tally too,
   and goes on from the subvolumes it finished. When it last ran a count
   to its end is the guard's own note, `account/last.json`, so a count
-  by hand or one that stood down costs no night.
+  by hand or one that stood down costs no night. A count that counted
+  no disk, each having failed or being of another kind, writes no note:
+  the guard that made it leaves it until tomorrow, and one started after
+  tries at once, so starting the guard again counts a mended disk. A
+  note later than now, kept by a clock that ran ahead, is as none.
   A count also watches the kernel's own word that the disk is under a
   balance or another operation that moves its blocks
   (`exclusive_operation`; a paused balance moves nothing), since a run
@@ -1227,8 +1233,14 @@ or launchd, and [`home.nix`][2] the account's.
   as frequent as its own asks whether to stop, so a move that begins
   and ends between two of them is found by what it leaves: every
   relocation makes a file in one tree of the disk before it moves a
-  run, and the count takes that tree's stamp first and compares it
-  last. An operation seen at any look, or a stamp that changed, ends
+  run, and the count takes that tree's stamp first and compares it at
+  each look and last. A relocation lets its file go only after the
+  kernel's word reads none, which restamps the tree at the commit
+  after, so the count has the disk commit what is pending, its trees
+  and no file's data, between its opening look and the stamp it takes:
+  a count begun on a disk just come still isn't stood down for a move
+  that ended before it. An operation seen at any look, or a stamp that
+  changed, ends
   the count failed, with nothing tallied or kept but the subvolumes it
   finished, and each of those is read again if what moved was its,
   since a relocation restamps the subvolume; the VM test holds a real
@@ -1258,7 +1270,9 @@ or launchd, and [`home.nix`][2] the account's.
   every class and every thing straight in an `each` root with its bytes,
   so declare `each` only where those names may be read by every account
   on the machine. A disk not counted for thirty days has its count and
-  its runs let go. A machine turns the count off with
+  its runs let go, its folder left with the `lock` alone: removed too, a
+  count of that disk could make another and begin on runs being
+  removed. A machine turns the count off with
   `account.classes = lib.mkForce { }`, and `/var/lib/disk-guard/account`
   and `account.json` may then be removed. `src/counting.rs` holds the
   count, `src/places.rs` the climb, `src/runs.rs` the files and the

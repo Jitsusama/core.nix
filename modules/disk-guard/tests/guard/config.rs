@@ -597,6 +597,10 @@ fn a_class_whose_root_isnt_a_plain_whole_path_or_that_says_more_is_refused() {
         (r#"{"hours": "sometime"}"#, "hours that aren't"),
         (r#"{"classes": {"": {"roots": ["/a"]}}}"#, "a class unnamed"),
         (
+            r#"{"classes": {"  ": {"roots": ["/a"]}}}"#,
+            "a class named in spaces alone",
+        ),
+        (
             r#"{"classes": {"in no class": {"roots": ["/a"]}}}"#,
             "a class named as what lies in none",
         ),

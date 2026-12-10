@@ -88,7 +88,7 @@ def laid_out(machine: BaseMachine) -> BaseMachine:
         " && head -c 2M /dev/urandom > trees/plain/file"
         " && head -c 3M /dev/urandom > scratch/quest-1/deep/out"
         " && head -c 1M /dev/urandom > notes"
-        " && head -c 1M /dev/urandom > lone"
+        " && head -c 1M /dev/urandom > lone && ln lone lone-again"
         " && mkdir linked-to && head -c 1M /dev/urandom > linked-to/file"
         " && ln -s linked-to linked && mkdir scratch/quest-2"
         f" && for n in $(seq {SMALL_FILES}); do"
@@ -156,6 +156,8 @@ def test_each_tree_and_quest_is_counted_in_what_only_it_holds_and_what_it_shares
     assert held(said, "A file twice")["own_bytes"] == 0, said
     twice = "/home/joel/lone is the root of more than one class"
     assert any(twice in note for note in said["count_notes"]), said
+    # One class declaring the file by both its names says nothing of the second.
+    assert not any("lone-again" in note for note in said["count_notes"]), said
     assert [each["name"] for each in said["classes"]].count("swap files") == 1, said
     words = as_account(laid_out, f"{GUARD} account /home")
     for line in (
@@ -263,9 +265,16 @@ def test_a_count_after_a_balance_reads_each_subvolume_again_and_counts_each_run_
     """A balance restamps what it moves, so runs kept from before one are never counted."""
     shares_as_laid(counted(laid_out))
     before = moves_stamp(laid_out)
-    laid_out.succeed("btrfs balance start --full-balance /home")
+    # Of data alone, which moves the runs a count reads and none of the trees it reads them in.
+    laid_out.succeed("btrfs balance start -d /home")
     # What a count takes first and compares last: another once the disk was moved.
-    assert moves_stamp(laid_out) != before, before
+    data = moves_stamp(laid_out)
+    assert data != before, before
+    shares_as_laid(counted(laid_out))
+    assert last_count(laid_out)["read"] == SUBVOLUMES, last_count(laid_out)
+    # Of the trees alone, which moves no run of a file's and is stamped all the same.
+    laid_out.succeed("btrfs balance start -m /home")
+    assert moves_stamp(laid_out) != data, data
     shares_as_laid(counted(laid_out))
     assert last_count(laid_out)["read"] == SUBVOLUMES, last_count(laid_out)
 
@@ -294,13 +303,15 @@ def test_no_count_is_kept_while_a_balance_moves_the_disk_by_hand_or_by_night(
         said = laid_out.succeed("cat /run/refused")
         assert "moves what a count reads" in said, said
         # The guard's own count, due at once with its note of the last one gone, outlasts the
-        # moment between two balances: it waits, or stands down as it is moved. The runs it
-        # kept stay, read at their places from before these balances.
-        laid_out.succeed(f"rm {KEPT} {LAST}")
+        # moment between two balances: begun in one, it stands down as it is moved, and at a
+        # step after, as at one that meets a balance first, the guard asks the kernel what
+        # moves the disk and says it waits. The runs it kept stay, read at their places from
+        # before these balances. The note is this unit's to write, so it may not be there yet.
+        laid_out.succeed(f"rm -f {KEPT} {LAST}")
+        since = laid_out.succeed("date +%s").strip()
         laid_out.succeed("systemctl restart disk-guard.service")
-        waits = "waits for the balance|stands down, to begin again once the disk is still"
-        said_so = f"{moved} && journalctl -u disk-guard.service --grep '{waits}'"
-        laid_out.wait_until_succeeds(said_so, timeout=SOON)
+        waits = f"journalctl -u disk-guard.service --since @{since} --grep 'waits for the balance'"
+        laid_out.wait_until_succeeds(f"{moved} && {waits}", timeout=SOON)
         laid_out.succeed(f"test ! -e {KEPT}")
         laid_out.succeed(moved)
     finally:

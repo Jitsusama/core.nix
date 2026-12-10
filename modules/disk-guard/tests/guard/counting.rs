@@ -5,12 +5,10 @@
 
 use crate::places::{
     ACCOUNT, CLASSES, DEEP, Disk, FIRST, HOME, NESTED, SCRATCH, SWAP, SWAPFILE, TREE_A, TREE_B,
+    TREES,
 };
 use disk_guard::config::Class;
-use disk_guard::counting::{
-    Asked, Count, KEPT_FOR, by_class, count, due, fingerprint, let_go, may_go,
-};
-use disk_guard::hours::Hours;
+use disk_guard::counting::{Asked, Count, by_class, count};
 use disk_guard::places::Mark;
 use disk_guard::runs::Held;
 use disk_guard::tree_search::{Root, TOP};
@@ -601,6 +599,95 @@ fn a_count_whose_own_files_are_taken_from_under_it_fails_rather_than_leaving_out
 }
 
 #[test]
+fn a_count_whose_folder_goes_as_it_keeps_part_of_a_subvolume_fails_as_that_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("runs");
+    let mut huge = Disk::new();
+    let many = (1 << 20) + 3;
+    let runs: Vec<(u64, u64)> = (0..many).map(|index| (index * 2 * BLOCK, BLOCK)).collect();
+    huge.file(TREE_A, 257, TOP, "huge", &runs);
+    // Gone once the work tree's read is under way, so the first file of
+    // its runs, written with more to read, has nowhere to go.
+    let taken = std::cell::Cell::new(false);
+    let take = || {
+        if !taken.get() && huge.scans.borrow().contains(&TREE_A) {
+            fs::remove_dir_all(&folder).unwrap();
+            taken.set(true);
+        }
+        false
+    };
+    let classes = classes();
+    let asked = Asked {
+        classes: &classes,
+        marks: Disk::marks(),
+        declared: 1,
+        folder: &folder,
+        stop: &take,
+    };
+    let failed = count(&huge, &asked).expect_err("its runs had nowhere to be kept");
+    let said = failed.to_string();
+    assert!(
+        said.contains("keeping the runs"),
+        "it says what failed: {said}"
+    );
+    assert_ne!(
+        failed.kind(),
+        std::io::ErrorKind::NotFound,
+        "not as a path gone"
+    );
+}
+
+#[test]
+fn a_class_cut_short_as_a_subvolume_was_read_is_said_at_each_count_until_it_is_read_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut disk = Disk::new();
+    // The work trees take all but a few of the names a count gives, and
+    // a subvolume whose top counts each file apart, as scratch, holds
+    // more than are left.
+    let trees = u64::try_from(disk_guard::places::PLACES).unwrap() - 10;
+    let leaked = |name: String| -> &'static str { Box::leak(name.into_boxed_str()) };
+    for tree in 0..trees {
+        let name = leaked(format!("tree-{tree}"));
+        disk.file(HOME, 1000 + tree, TREES, name, &[(tree * 2 * BLOCK, BLOCK)]);
+    }
+    for quest in 0..50 {
+        let name = leaked(format!("quest-{quest}"));
+        let at = (trees + quest) * 2 * BLOCK;
+        disk.file(TREE_B, 300 + quest, TOP, name, &[(at, BLOCK)]);
+    }
+    let mut marks = Disk::marks();
+    let each = Mark {
+        class: 3,
+        each: true,
+    };
+    marks.insert((TREE_B, TOP), each);
+    let count = |disk: &Disk| counted_by(disk, dir.path(), marks.clone(), 1).unwrap();
+    let first = count(&disk);
+    let cut = first.unnamed.contains(&3);
+    assert!(cut, "scratch is cut short as it is read: {first:?}");
+    // The trees go, so home is read again and every name fits; the
+    // subvolume cut short isn't, and its runs stay kept as they were.
+    disk.files.get_mut(&HOME).unwrap().truncate(3);
+    disk.touch(HOME);
+    scanned(&disk);
+    let second = count(&disk);
+    assert_eq!(scanned(&disk), [HOME], "only home changed");
+    assert_eq!(
+        second.unnamed,
+        [3],
+        "the runs kept still hold some of scratch as the class"
+    );
+    assert_eq!(held(&second, 3, None), held(&first, 3, None));
+    disk.touch(TREE_B);
+    let third = count(&disk);
+    assert_eq!(
+        third.unnamed, [0u32; 0],
+        "said no more once it is read whole"
+    );
+    assert_eq!(held(&third, 3, None), Held::default());
+}
+
+#[test]
 fn a_subvolume_a_root_lies_in_is_read_again_when_it_comes_to_lie_elsewhere() {
     let dir = tempfile::tempdir().unwrap();
     let mut disk = disk();
@@ -657,58 +744,4 @@ fn a_count_told_to_stop_once_every_subvolume_is_read_stops_in_the_tally() {
     let again = counted(&disk, dir.path());
     assert_eq!(scanned(&disk), [0u64; 0], "and nothing is read for it");
     assert_eq!(again.tally, first.tally);
-}
-
-#[test]
-fn the_runs_of_a_disk_not_counted_for_thirty_days_are_let_go_unless_one_counts_it() {
-    let dir = tempfile::tempdir().unwrap();
-    let now = std::time::SystemTime::now();
-    let folder = |name: &str| dir.path().join(name);
-    for (name, noted) in [
-        ("ours", Some(KEPT_FOR)),
-        ("gone", Some(KEPT_FOR)),
-        ("counting", Some(KEPT_FOR)),
-        ("counted", Some(KEPT_FOR / 2)),
-        ("first", None),
-    ] {
-        fs::create_dir(folder(name)).unwrap();
-        fs::write(folder(name).join("lock"), "").unwrap();
-        if let Some(ago) = noted {
-            let note = fs::File::create(folder(name).join("read.json")).unwrap();
-            note.set_modified(now - ago).unwrap();
-        }
-    }
-    let held = fs::File::open(folder("counting").join("lock")).unwrap();
-    rustix::fs::flock(&held, rustix::fs::FlockOperation::LockExclusive).unwrap();
-    let_go(dir.path(), &folder("ours"), now);
-    let stand = ["ours", "gone", "counting", "counted", "first"].map(|name| folder(name).exists());
-    assert_eq!(
-        stand,
-        [true, false, true, true, true],
-        "only the one counted thirty days ago that nothing counts now"
-    );
-}
-
-#[test]
-fn a_count_goes_only_in_its_hours_with_no_hold_and_most_of_a_day_after_the_last() {
-    // Local time is the test's own, so the hours are given as all or none.
-    let always = Hours::parse("00:00-23:59").unwrap();
-    let noon = 1_796_817_600.0;
-    assert!(may_go(None, noon, false), "with no hours, at any");
-    assert!(may_go(Some(&always), noon, false), "and within them");
-    assert!(!may_go(None, noon, true), "never while writers are held");
-    // Whatever the test's own time, noon there falls in one half of the day.
-    let (morning, evening) = ("00:00-12:00", "12:00-00:00");
-    let halves = [morning, evening].map(|half| Hours::parse(half).unwrap());
-    let goes = halves.map(|half| may_go(Some(&half), noon, false));
-    assert_ne!(goes[0], goes[1], "outside its hours it waits");
-    assert!(due(None, noon), "a disk never counted is due");
-    assert!(!due(Some(noon - 19.0 * 3600.0), noon), "not twice a night");
-    assert!(due(Some(noon - 20.0 * 3600.0), noon), "but each night");
-    assert_ne!(
-        fingerprint("[\"\", \"home\"]"),
-        fingerprint("[\"\", \"home\", \"trees\"]"),
-        "a declaration changed is told from the one before"
-    );
-    assert_eq!(fingerprint(""), 0xcbf2_9ce4_8422_2325, "FNV-1a's start");
 }
