@@ -32203,6 +32203,8 @@ mod tests {
     mod recall_start;
     // And why a recall leaves a session unread.
     mod unread_why;
+    // And a session's entries, said as data by a machine's reader.
+    mod entries_said;
     // And what the node takes under its own name.
     mod vouched;
     // And a take whose word names its rooms, every room, or none.

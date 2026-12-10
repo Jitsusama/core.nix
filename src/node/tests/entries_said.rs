@@ -1,0 +1,422 @@
+//! The tests of a session's entries said as data: the lines its
+//! log holds, which the person's own login asks a node for and the
+//! node has this machine's reader say, a piece at a time.
+//!
+//! Each asker here speaks the node's socket in JSON as written, so
+//! what a case holds is what a program of another kind would read.
+
+use super::recalled::{Node, began, socket_in};
+use super::*;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
+use tokio::net::UnixStream;
+
+/// What a node says on one connection, a line at a time.
+type Said = tokio::io::Lines<BufReader<UnixStream>>;
+
+/// The most bytes one piece of what a reader said carries.
+const PIECE_MOST: usize = 64 * 1024;
+
+/// Leaves skiff's node in `dir` a reader of entries, before it
+/// starts, that does `script`, a shell's words.
+fn reader_doing(dir: &Path, script: &str) {
+    let beside = dir.join("skiff");
+    // This account's alone to enter, as the node asks of its socket's.
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&beside)
+        .expect("the node's folder");
+    fs::write(beside.join("entries-with"), script).expect("the reader is left");
+}
+
+/// Leaves skiff's node in `dir` a reader that keeps the line it is
+/// handed as `asked` beside the socket, says `lines` as they are
+/// and then does `then`, a shell's words.
+fn reader_saying(dir: &Path, lines: &str, then: &str) {
+    let beside = dir.join("skiff");
+    let (asked, said) = (beside.join("asked"), beside.join("said"));
+    reader_doing(
+        dir,
+        &format!(
+            "read -r ask; printf '%s\\n' \"$ask\" > '{}'; cat '{}'; {then}",
+            asked.display(),
+            said.display()
+        ),
+    );
+    fs::write(said, lines).expect("what it says is left");
+}
+
+/// The line the reader of skiff's node in `dir` was handed, where
+/// it was handed one.
+fn handed(dir: &Path) -> Option<Value> {
+    let asked = fs::read_to_string(dir.join("skiff").join("asked")).ok()?;
+    Some(serde_json::from_str(&asked).expect("an ask is JSON"))
+}
+
+/// Skiff's node in `dir`, asked by this process as the person's own
+/// login, begun at 4242 by the kernel's word.
+fn skiff(dir: &Path) -> Node {
+    skiff_keeping(dir, &Memory::default())
+}
+
+/// [`skiff`], its node keeping what it knows in `store`.
+fn skiff_keeping(dir: &Path, store: &Memory) -> Node {
+    let socket = socket_in(dir);
+    let dials = Vec::<Piped>::new();
+    let node = node_sharing(store, "skiff", dials, None, &socket, None);
+    asks_as_the_person(&socket);
+    began(&socket, 4242);
+    node
+}
+
+/// Asks skiff's node in `dir` for `ask` on a connection of its own,
+/// a line as a client writes it, and answers what it says there.
+async fn asks(dir: &Path, ask: &Value) -> Said {
+    let mut asking = UnixStream::connect(socket_in(dir))
+        .await
+        .expect("the node's socket is open");
+    asking
+        .write_all(format!("{ask}\n").as_bytes())
+        .await
+        .expect("the ask is written whole");
+    BufReader::new(asking).lines()
+}
+
+/// An ask for the entries of the session `session`, whole.
+fn entries_of(session: &str) -> Value {
+    json!({"Entries": {"session": session}})
+}
+
+/// The next line `said` holds, as JSON.
+async fn next(said: &mut Said) -> Value {
+    let line = tokio::time::timeout(PATIENCE, said.next_line())
+        .await
+        .expect("the node says a line in time")
+        .expect("the node's line is read")
+        .expect("the node says a line before it hangs up");
+    serde_json::from_str(&line).expect("the node says JSON")
+}
+
+/// What `said` holds from here on: the bytes of each piece, in
+/// order, and the line that ends them. Each piece is held to the
+/// most one carries.
+async fn rest(said: &mut Said) -> (String, Value) {
+    let mut bytes = Vec::new();
+    loop {
+        let line = next(said).await;
+        let Some(piece) = line.get("Out").and_then(Value::as_str) else {
+            let text = String::from_utf8(bytes).expect("what the reader said is text");
+            return (text, line);
+        };
+        let piece = run::bytes(piece).expect("a piece is base64");
+        assert!(piece.len() <= PIECE_MOST, "a piece of {}", piece.len());
+        bytes.extend(piece);
+    }
+}
+
+/// What skiff's node in `dir` says of `ask` once it reads it there:
+/// the bytes of each piece and the line that ends them.
+async fn entered(dir: &Path, ask: &Value) -> (String, Value) {
+    let mut said = asks(dir, ask).await;
+    assert_eq!(
+        next(&mut said).await,
+        json!({"Ok": {"Entering": {"machine": "skiff"}}}),
+        "the node says first that skiff's reader reads them"
+    );
+    rest(&mut said).await
+}
+
+/// The line a reader says of the entry `id`, `more` bytes of text
+/// in it.
+fn entry(id: &str, more: usize) -> String {
+    let text = "t".repeat(more);
+    let line = json!({"type": "entry", "entry": {"type": "message", "id": id, "text": text}});
+    format!("{line}\n")
+}
+
+/// Whether the node's log on this thread says a reader of entries
+/// failed, and names the session s-a in no line of it.
+fn said_its_reader_failed() -> bool {
+    let said = crate::lines::said();
+    assert!(
+        !said.iter().any(|line| line.contains("s-a")),
+        "the log names the session: {said:?}"
+    );
+    said.iter()
+        .any(|line| line.contains("a reader of entries failed"))
+}
+
+// The row itself: the person's own login asks for a session's
+// entries after one it holds, the reader is handed that ask as one
+// line, and what it says comes whole and unchanged, then that it
+// ended well.
+#[tokio::test]
+async fn the_persons_own_login_is_said_a_sessions_entries_as_the_reader_says_them() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let header = "{\"type\":\"header\",\"header\":{\"id\":\"s-a\"}}\n";
+    let caught_up = "{\"type\":\"caught-up\",\"last\":\"e2\"}\n";
+    let lines = format!("{header}{}{}{caught_up}", entry("e1", 5), entry("e2", 5));
+    reader_saying(dir.path(), &lines, "true");
+    let _node = skiff(dir.path());
+
+    let ask = json!({"Entries": {"session": "s-a", "after": "e0"}});
+    let (said, ended) = entered(dir.path(), &ask).await;
+    assert_eq!(said, lines, "each line the reader said, unchanged");
+    assert_eq!(ended, json!("Ended"), "and then that it ended well");
+    assert_eq!(
+        handed(dir.path()),
+        Some(json!({"session": "s-a", "after": "e0"})),
+        "the reader is handed the ask on one line"
+    );
+}
+
+// What a session wrote is the person's: an agent's process is
+// refused in the words a recall's refusal has, and no reader is
+// run for it.
+#[tokio::test]
+async fn only_the_persons_own_login_is_said_a_sessions_entries() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    reader_saying(dir.path(), &entry("e1", 5), "true");
+    let _node = skiff(dir.path());
+    asks_below(&socket_in(dir.path()), P7003);
+
+    let mut said = asks(dir.path(), &entries_of("s-a")).await;
+    assert_eq!(
+        next(&mut said).await,
+        json!({"Err": "this asks from mycelium-pi-f3d9.scope, an agent's, so it can't read a \
+                       session's entries: only the person's own login does"}),
+        "an agent is said nothing a session wrote"
+    );
+    assert_eq!(handed(dir.path()), None, "and no reader heard its ask");
+}
+
+// An ask is held to ids before a reader hears it: a session or an
+// entry named by what could be a path is refused, saying which.
+#[tokio::test]
+async fn an_ask_that_names_what_is_no_id_is_refused_before_a_reader_hears_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    reader_saying(dir.path(), &entry("e1", 5), "true");
+    let _node = skiff(dir.path());
+
+    let mut said = asks(dir.path(), &entries_of("../s-a")).await;
+    let refused = next(&mut said).await;
+    let why = refused["Err"].as_str().unwrap_or_default();
+    assert!(why.starts_with("a session is named by its id"), "{refused}");
+    let ask = json!({"Entries": {"session": "s-a", "after": "e 1"}});
+    let mut said = asks(dir.path(), &ask).await;
+    let refused = next(&mut said).await;
+    let why = refused["Err"].as_str().unwrap_or_default();
+    assert!(
+        why.starts_with("the entry to read after is named by its id"),
+        "{refused}"
+    );
+    assert_eq!(handed(dir.path()), None, "and no reader heard either");
+}
+
+// No link carries entries yet, so a session the record shows on
+// another machine is refused, naming where it runs, and this
+// machine's reader is not asked of it.
+#[tokio::test]
+async fn a_session_another_machine_runs_is_refused_naming_where() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    reader_saying(dir.path(), &entry("e1", 5), "true");
+    let store = Memory::default();
+    let _node = skiff_keeping(dir.path(), &store);
+    // Once the node has started, as a link carries it, since a session
+    // of a machine no link claims as the node starts is let go.
+    let at = jiff::Timestamp::now().to_string();
+    let far = json!({"session": "s-far", "addresses": ["FARAWY"], "groups": [],
+                     "busy": true, "state": "working", "at": at});
+    store
+        .put_presence("s-far", "tern", &far)
+        .expect("tern's session is kept");
+    listed(socket_in(dir.path()), "s-far").await;
+
+    let mut said = asks(dir.path(), &entries_of("s-far")).await;
+    assert_eq!(
+        next(&mut said).await,
+        json!({"Err": "that session runs on tern, and no link carries a session's entries yet"}),
+    );
+    assert_eq!(handed(dir.path()), None, "and no reader heard its ask");
+}
+
+// A node given no reader says so, naming the flag that gives one.
+#[tokio::test]
+async fn a_node_given_no_reader_of_entries_says_so() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let _node = skiff(dir.path());
+
+    let mut said = asks(dir.path(), &entries_of("s-a")).await;
+    assert_eq!(
+        next(&mut said).await,
+        json!({"Err": "this machine's node was given no reader of entries (--entries-with)"}),
+    );
+}
+
+// A few are read at once and the next is refused at once, saying
+// the count, never held to wait; once an asker hangs up its turn
+// is another's.
+#[tokio::test]
+async fn a_fifth_ask_at_once_is_refused_at_once_saying_the_count() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    reader_saying(dir.path(), &entry("e1", 5), "sleep 30");
+    let _node = skiff(dir.path());
+
+    let mut held = Vec::new();
+    for _ in 0..4 {
+        let mut said = asks(dir.path(), &entries_of("s-a")).await;
+        let first = next(&mut said).await;
+        assert!(first["Ok"].get("Entering").is_some(), "{first}");
+        held.push(said);
+    }
+    let mut said = asks(dir.path(), &entries_of("s-a")).await;
+    assert_eq!(
+        next(&mut said).await,
+        json!({"Err": "4 asks for a session's entries are being answered here already, the \
+                       most at once: ask again once one has ended"}),
+        "the fifth is refused while four are answered"
+    );
+
+    drop(held.pop());
+    // Nothing tells an asker when a turn is free, so it asks again
+    // every few milliseconds until it is answered.
+    let taken = async {
+        loop {
+            let mut said = asks(dir.path(), &entries_of("s-a")).await;
+            if next(&mut said).await["Ok"].get("Entering").is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, taken)
+        .await
+        .expect("a turn an asker let go is taken by the next");
+}
+
+// An asker that hangs up ends the reader and all it started: a
+// process the reader left going in its group is gone soon after.
+#[tokio::test]
+async fn an_asker_that_hangs_up_ends_the_reader_and_all_it_started() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let left = dir.path().join("left");
+    let then = format!("sleep 300 & echo $! > '{}'; wait", left.display());
+    reader_saying(dir.path(), &entry("e1", 5), &then);
+    let _node = skiff(dir.path());
+
+    let mut said = asks(dir.path(), &entries_of("s-a")).await;
+    let first = next(&mut said).await;
+    assert!(first["Ok"].get("Entering").is_some(), "{first}");
+    let piece = next(&mut said).await;
+    assert!(piece.get("Out").is_some(), "{piece}");
+    let started = async {
+        loop {
+            let pid = fs::read_to_string(&left).unwrap_or_default();
+            if let Ok(pid) = pid.trim().parse::<i32>() {
+                break rustix::process::Pid::from_raw(pid).expect("a process's number");
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    let started = tokio::time::timeout(PATIENCE, started)
+        .await
+        .expect("the reader says what it started");
+    drop(said);
+
+    let gone = async {
+        while rustix::process::test_kill_process(started).is_ok() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, gone)
+        .await
+        .expect("what the reader started is ended with it");
+}
+
+// A reader the node ends at its time is cut after the last entry it
+// said whole, in a line that says to ask again after it; one that
+// had said no entry by then failed, and the log says so and names
+// no session.
+#[tokio::test]
+async fn a_reader_past_its_time_is_cut_after_the_last_entry_it_said_whole() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let lines = format!("{}{}", entry("e1", 5), entry("e2", 5));
+    reader_saying(dir.path(), &lines, "printf '{\"type\":\"ent'; sleep 30");
+    let _node = skiff(dir.path());
+
+    let (said, ended) = entered(dir.path(), &entries_of("s-a")).await;
+    assert_eq!(
+        said, lines,
+        "each whole line, and nothing of the one unended"
+    );
+    assert_eq!(ended["Cut"]["after"], json!("e2"), "{ended}");
+    let why = ended["Cut"]["why"].as_str().unwrap_or_default();
+    assert!(
+        why.starts_with("an ask for entries is answered for ")
+            && why.ends_with(" seconds at most: ask again after this entry"),
+        "{ended}"
+    );
+}
+
+#[tokio::test]
+async fn a_reader_past_its_time_that_said_no_entry_failed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let header = "{\"type\":\"header\",\"header\":{\"id\":\"s-a\"}}\n";
+    reader_saying(dir.path(), header, "sleep 30");
+    let _node = skiff(dir.path());
+
+    let (said, ended) = entered(dir.path(), &entries_of("s-a")).await;
+    assert_eq!(said, header, "the line that is no entry is said");
+    let why = ended["Failed"].as_str().unwrap_or_default();
+    assert!(
+        why.starts_with("an ask for entries is answered for ")
+            && why.ends_with(" seconds at most, and the reader had said no entry whole"),
+        "{ended}"
+    );
+    assert!(said_its_reader_failed(), "the log says a reader failed");
+}
+
+// A reader that says more than one ask is answered is ended at the
+// first entry that reaches the most, its line whole, and the asker
+// is told which entry to ask again after. A line longer than a
+// piece carries comes over more than one.
+#[tokio::test]
+async fn a_reader_that_says_past_the_most_is_cut_at_the_entry_that_reaches_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let header = "{\"type\":\"header\",\"header\":{\"id\":\"s-a\"}}\n";
+    let each = 100 * 1024;
+    let entries: Vec<String> = (1..=5).map(|nth| entry(&format!("e{nth}"), each)).collect();
+    reader_saying(dir.path(), &format!("{header}{}", entries.concat()), "true");
+    let _node = skiff(dir.path());
+
+    let (said, ended) = entered(dir.path(), &entries_of("s-a")).await;
+    assert_eq!(
+        said,
+        format!("{header}{}", entries[..3].concat()),
+        "the lines up to the entry that reached the most, each whole"
+    );
+    assert_eq!(ended["Cut"]["after"], json!("e3"), "{ended}");
+    let why = ended["Cut"]["why"].as_str().unwrap_or_default();
+    assert!(
+        why.starts_with("an ask for entries is answered ")
+            && why.ends_with(" bytes at most: ask again after this entry"),
+        "{ended}"
+    );
+}
+
+// A reader that ends badly is said to have, in the node's words
+// and its log, and what it wrote last and ended no line with is
+// said to nobody.
+#[tokio::test]
+async fn a_reader_that_ends_badly_failed_and_what_it_ended_no_line_with_is_unsaid() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let lines = entry("e1", 5);
+    reader_saying(dir.path(), &lines, "printf half; exit 3");
+    let _node = skiff(dir.path());
+
+    let (said, ended) = entered(dir.path(), &entries_of("s-a")).await;
+    assert_eq!(said, lines, "the whole line alone");
+    let why = ended["Failed"].as_str().unwrap_or_default();
+    assert!(why.ends_with(" ended as exit status: 3"), "{ended}");
+    assert!(said_its_reader_failed(), "the log says a reader failed");
+}

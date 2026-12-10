@@ -624,6 +624,18 @@ areas sharing one would hide one from a reader:
   saying a link's words, and any asker on a machine that keeps no
   maker, as the person's own keeps none. Four are read at once and
   a fifth is refused at once.
+- `entries_said.rs`: a session's entries said as data. Only the
+  person's own login is answered, and an agent's process refused
+  as a recall's is; an ask naming what is no id is refused before
+  a reader hears it, as is a session the record shows on another
+  machine and any ask of a node given no reader; what the reader
+  says comes whole and unchanged in pieces of a bounded size, then
+  how it ended; four are answered at once and a fifth refused at
+  once; an asker that hangs up ends the reader and all it started;
+  a reader past its time or past the most one ask is answered is
+  cut after the last entry it said whole, or failed where it said
+  none; one that ends badly failed, the log saying so and naming
+  no session.
 - `recall_start.rs`: a recall on a connection whose asker's start
   the node read none of as it took it up. It is refused in words of
   its own, told to connect again, and a connection made again is
