@@ -70,8 +70,9 @@ let
         scripts/merge-train-test.sh scripts/red-first.sh scripts/red-first-test.sh \
         scripts/merge-gate-ends-test.sh scripts/merge-gate-suites-test.sh \
         scripts/merge-gate-back-test.sh scripts/merge-gate-lists-test.sh \
-        scripts/writers-gate.sh scripts/writers-gate-test.sh
+        scripts/writers-gate.sh scripts/writers-gate-test.sh scripts/red-first-names-test.sh
       bash scripts/red-first-test.sh scripts/red-first.sh
+      bash scripts/red-first-names-test.sh scripts/red-first.sh
       bash scripts/merge-gate-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-gate-ends-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-gate-lists-test.sh scripts/merge-gate.sh nix/counts.sh
@@ -86,6 +87,7 @@ let
       [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
       PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh
       PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first-test.sh scripts/red-first.sh
+      PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first-names-test.sh scripts/red-first.sh
       cp -r . "$TMPDIR/read"
       git -C "$TMPDIR/read" init -q -b main
       git -C "$TMPDIR/read" add -A --force
