@@ -32,7 +32,7 @@ named. Where the code holds a number or a name, it is named beside it.
 | A node asking after an arrival (§10) | Q6MSGA | nothing: one ask over a link that stands | 60 s doubling to 15 min, a carry | none | one ask a machine a look, four carries a look, a day a carry | one listing of its holds, a look at its presences and records |
 | A room asking the room beside before it carries a seat there (an arrival weighed) | VTE40Q | nothing: one ask over the link between the two rooms, where it stands | none: asked once a carry, 10 s for its answer; a no, a silence, no link or a link too old refuses the carry with its seat still running | n/a | one ask a carry, and a carry is a seat's own ask, a program's on its maker (its own row) or the room's look | a read of what its maker told and gave; no mark made, its node asked nothing; its log says four refusals a link |
 | A node bringing a session back after its carry failed (since the 1091st, #2233) | Q6MSGA | nothing: one start of its own, on this machine | once more, at once, naming no folder, and only where the first start was refused because the folder its carry's line keeps is gone (`back_here` in `src/node/mod.rs`, by the start's own `lacks_folder`), which is said before anything starts; any other refusal is asked nothing again, and the second ask's answer stands whatever it is | none: nothing is dialled | one more start a bringing back | nothing far; one more start judged by this machine's own node, and one line in its log |
-| A node beginning again the sessions a boot ended (§14) | VTE40Q | nothing: starts of its own, on this machine | no retry: each kept line is asked once a boot, and a start that fails is said once and asked no more until the machine next boots | none: nothing is dialled | three starts a look, a look a minute, one look at a time, none while under a fifth of the machine's memory is free | nothing far; a read of the kept lines a look, and one start judged and held by this machine's own node for each |
+| A node beginning again the sessions a boot ended (§14) | VTE40Q | nothing: starts of its own, on this machine | one that began, or was refused for its line or its folder, is asked once a boot; one no machine takes now is asked again while the boot lasts, at the first look that finds what this machine declares or its room lacks changed, else after 1 min doubling to 16 min, with no count that ends it (the line begun or let go, or the boot's end, stops it); while the machine could run no session (a feed its room lacks) none is asked and no line is marked | none: nothing is dialled, and every ask is at a minute's look | three starts a look, a look a minute, one look at a time, none while under a fifth of the machine's memory is free or its room says a session would lack a thing | nothing far; a read of the kept lines a look, one start judged and held by this machine's own node for each, and where a line waits one reading of this machine's declaration and its room's record |
 
 9 Dec 17:49Z, guessed from the code and two times: the tunnel returning
 moved home's address; the hurry woke all 55 waiting links in one 3 s look;
@@ -667,19 +667,63 @@ up owing eighteen starts at once.
    finds enough, and the rest wait for a look that finds more free.
    Where memory can't be read, as on a Mac, it never holds a start
    back, and three a look is the only pace.
-3. ONCE A BOOT, NEVER AGAIN. What a start came to is kept on its
-   line with the boot it was asked in, and a line so marked is asked
-   nothing until the machine next boots. A start that fails is said
-   in the log once with why; nothing tries it again, so a failure
-   that would have passed stays ended until a hand begins it or the
-   machine boots.
-4. WHAT A TRY COSTS. One read of the folder of lines a look; for each
+3. ONCE A BOOT, FOR WHAT ANOTHER ASK WOULDN'T MEND. What a start
+   came to is kept on its line with the boot it was asked in. One
+   that began, or was refused for its line or its folder (a folder
+   that is gone, a fence that can't be told), is asked nothing more
+   until the machine next boots, and is said in the log once with
+   why.
+4. HELD BACK, NOT ASKED, WHILE THE MACHINE COULD RUN NONE. A return
+   is no new seat, so its start tolerates the marks this machine
+   declares to keep new work off itself. Before each start the node
+   reads the machine as placement does, and where its room says a
+   session there would lack a thing, or a condition of the machine
+   refuses every start, it asks for none at that look and marks no
+   line; the log says so once for a cause. THE EVENT that ends it is
+   the room's record saying nothing is lacked. The node watches no
+   file for it: it reads that record at each minute's look, so the
+   returns begin at the first look after the record clears, a minute
+   after at the most, three a look. On 10 December 2026 a room's node
+   asked both its sessions to begin 36 seconds before its room was
+   handed what they need, was refused, and by item 3 as it then
+   stood asked neither again.
+5. ASKED AGAIN WHILE THE BOOT LASTS, FOR WHAT MAY PASS. A start
+   refused because no machine takes it now (placement's `nowhere`,
+   as on a machine that holds as many sessions as it may) keeps on
+   its line how many times it was so refused, and one word made of
+   what the machine declares and what its room lacks. It is asked
+   again at the first look that finds that word changed, and else
+   after a wait of 1 minute that doubles with each refusal to 16
+   minutes (`WAITS_MOST`) and stays there. Sixteen, since a seat
+   freed is then taken within a quarter of an hour, and a line
+   refused a whole day costs ninety asks of this machine's own node
+   and nothing far. WHAT STOPS IT: the line begun; the line let go,
+   as one whose session runs, left or is resumed by a hold here; a
+   refusal for its line or its folder (item 3); and the boot's end,
+   after which the next boot asks it afresh. No count ends it while
+   the boot lasts: a count would make a cause that passes late a
+   lasting one. Asks stay three a look, the fewest times refused
+   first, so thirty such lines cost three asks a minute at the most
+   and, from their fifth refusal, thirty asks in sixteen minutes.
+   There is no jitter, since nothing is dialled and no two machines
+   share a look. The log says it once for a session and a cause, and
+   the line keeps the refusal's first 240 characters and a count of
+   the rest. A node started again in the same boot reads the pace
+   from the line.
+6. WHAT A TRY COSTS. One read of the folder of lines a look; for each
    line begun, one reading of this machine's sessions, one start
-   judged and held by this node, and the line written once.
+   judged and held by this node, and the line written once. Where a
+   line waits, one more reading of the machine's declaration and its
+   room's record a look.
 
 Red cases, in `src/node/tests/begins_again.rs`: three lines make
 three starts, in order, and none at the next look; four lines begin
 three at one look and the fourth at the next; a start that fails is
 kept on its line and not asked at the next look; and a machine short
 of memory begins none at two looks, says so once, and begins them
-when it is not.
+when it is not. In `src/node/tests/begun_later.rs`: a return is
+begun on a machine marked to take no new seat; one held back for
+what its room lacks marks no line and is begun at the look after the
+room lacks nothing; thirty held back are begun three a look; and one
+no machine takes now is asked again at the pace its line keeps, and
+at once when what the machine declares changes.

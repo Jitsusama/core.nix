@@ -168,16 +168,27 @@ pub(super) struct Line {
 }
 
 /// A start the node asked of a line's session after a boot, kept in
-/// the line so it is asked once a boot and no more.
+/// the line so it is asked once a boot and no more, but where it was
+/// refused for a cause that may pass (`waits`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Again {
     /// The boot it was asked in.
     pub boot: String,
-    /// When it was asked.
+    /// When it was last asked.
     pub at: String,
-    /// Why it began nothing, where it didn't.
+    /// Why it began nothing, where it didn't: the opening of the
+    /// refusal and a count of the rest, never the whole of it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+    /// How many times in that boot it was refused for a cause that
+    /// may pass, where the last ask was: such a line is asked
+    /// again, and one that says none is asked no more that boot.
+    #[serde(default)]
+    pub waits: u32,
+    /// What this machine declared and lacked at that refusal, as
+    /// one word a later look tells a change by.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
 }
 
 /// The words of `command` a line keeps: each of [`FLAGS`] that a

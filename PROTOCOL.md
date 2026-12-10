@@ -25547,11 +25547,40 @@ session came back from, and takes no line. A session two lines of
 an earlier boot keep is begun by neither until one stands alone,
 which the log says once. Before each start the node reads the
 machine's memory, and where under a fifth of it is free it begins
-none at that look and says so once (RETRIES.md §14). What a start
-came to is kept on its line as `"again"`, `{"boot", "at"}`
-with `"why"` where nothing began, so a line is asked once a boot
-whatever comes of it: a start that fails is said in the log once
-and is not asked again until the machine next boots.
+none at that look and says so once (RETRIES.md §14).
+
+A session begun again is no new seat: it stood on this machine when
+the boot took it. So its start tolerates every mark the machine
+declares to keep new work off itself, as a room kept for runs does,
+and none of them refuses it. What says the machine could run no
+session now is another matter. Where its room says a session there
+would lack a thing, or a condition of the machine refuses every
+start, the node begins none at that look, marks no line, and says
+once in the log `no session the boot before this one ended is begun
+again at this look, since this machine would run none now: WHY;
+each waits for the look that finds it so no longer`. A room is
+handed what its sessions need some seconds after its node starts,
+so a boot's first look is such a look. The node watches nothing for
+it: the minute's look that reads the room's record saying nothing
+is lacked begins them.
+
+What a start came to is kept on its line as `"again"`, `{"boot",
+"at", "waits"}`, with `"why"` where nothing began, which is the
+first 240 characters of a refusal and a count of the rest, and with
+`"state"` where the line waits. A start that began, or was refused
+for its line or its folder, is asked once a boot: it is said in the
+log once and is not asked again until the machine next boots. One
+refused because no machine takes it now, as on a machine that holds
+as many sessions as it may, is asked again while the boot lasts,
+the fewest times refused first. It is asked at the first look that
+finds what the machine declares or its room lacks changed since the
+refusal (`"state"` is one word made of both), and else after a wait
+of a minute that doubles with each refusal (`"waits"` counts them)
+to sixteen minutes, and no count ends it. The log says it once for
+a session and a cause, `SESSION, which the boot before this one
+ended in the hold ID, isn't begun again yet, and is asked again
+while this boot lasts: WHY`, and a node started again in the same
+boot takes the pace up from the line.
 
 A node's own state does not outlive every boot: a room's is on its
 boot disk, which an image swap replaces. A node told a folder, by
