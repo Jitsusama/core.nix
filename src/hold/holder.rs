@@ -4238,6 +4238,38 @@ mod tests {
         );
     }
 
+    // A holder told the echo is off has it off from the terminal's
+    // opening, before any start sets the modes: what is typed once a
+    // first start's wait is over and before that start is made is
+    // shown by nothing. A start told the echo is off sets it again
+    // itself, so a case that reads the modes after a start can't
+    // tell the set at the opening from that one: this one makes no
+    // start. The modes are read at the terminal's parent end, which
+    // on Linux reads the child end's; one opened as a holder told
+    // nothing opens it is left echoing.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_terminal_opened_told_the_echo_is_off_has_it_off_before_any_start() {
+        use rustix::termios::{LocalModes, tcgetattr};
+        let echoes = |first: Echo| {
+            let (pty, _end, _) = ChildEnd::open(FIRST_SIZE, first).expect("a terminal");
+            let modes = tcgetattr(&pty).expect("the terminal's modes");
+            (
+                modes.local_modes.contains(LocalModes::ECHO),
+                modes.local_modes.contains(LocalModes::ECHONL),
+            )
+        };
+        assert_eq!(
+            echoes(Echo::Off),
+            (false, false),
+            "told the echo is off, it is off as the terminal opens"
+        );
+        assert!(
+            echoes(Echo::AsOpened).0,
+            "told nothing, the terminal echoes as it was opened"
+        );
+    }
+
     // The modes are set before a start by a set that drops nothing
     // typed and not yet read, since a person types on while a
     // program starts again, and no case held that: a set that
