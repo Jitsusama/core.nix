@@ -3491,9 +3491,10 @@ The lines are:
     says that first, a way held as its maker's word counting so only
     once its machine has said the same way over this very link,
     and, for an end let in by a key pinned from a way passed on,
-    or reached by this node's own dial of a line of the file
-    written from the ways it holds, that nothing else held to
-    its name, only where the record of
+    or reached by this node's own dial of a line that was, as
+    the link opened, a line of the file written from the ways
+    it holds, that nothing else held to its name, only where
+    the record of
     that maker was laid as this machine was made: a way heard
     from a maker kept on an end's first word counts so for no
     such end, so on a machine that keeps its maker so it passes
@@ -4176,7 +4177,9 @@ Three seams shape a link:
   room being what its own dial of it is. And it says which record
   the key's way is looked for in, which decides whether a way NAME
   passes on is kept (`Ways`, above), where a line that names none
-  leaves that to whatever record stands. All above holds of such a key as of
+  leaves that to whatever record stands but a maker's kept on an
+  end's first word, which bears out nothing the end of such a key
+  passes on. All above holds of such a key as of
   any way's. A build from before the name reads any word as set.
   Nor is a session on another machine opened
   through HERE for it ([A Held Session](#a-held-session)): `attach
@@ -4612,7 +4615,8 @@ Three seams shape a link:
   passes it over as a comment. It is read as the destination's line
   is first dialled, in the file that line is dialled for, so one
   added beside a line already dialled holds from the node's next
-  start, or from the line's passing to another file (below).
+  start. A line that passes to another file is named from then
+  as that file names it (below).
   Whoever wrote the line so held its far end to that name
   before it said one: a far end that says it is heard as that
   machine's own node, as one at a place that is its name is
@@ -4627,7 +4631,8 @@ Three seams shape a link:
   were more of it written, is held to no name as it is first
   dialled, whatever else names it, said once in the log: the file
   may be a write caught part-way. Neither is said of a line
-  dialled already, which stays held as it was dialled.
+  dialled already, which stays held as it was dialled for as
+  long as it is that file's.
   A name once read stands for as long as its line stays that
   file's, whatever the file says after: a naming line taken out
   or changed moves no name. A line passed on to another file,
@@ -4639,10 +4644,15 @@ Three seams shape a link:
   anew by the passing: to the name it held, or to none, or
   waiting still on the name it opened waiting on, which the
   ways kept may yet bear out for it though the file that gave
-  it has let the line go. The next link over the
+  it has let the line go. One a way kept spoke against as it
+  opened is held, once none does, to the name its file gave as
+  it opened, whatever file has the line by then. The next link
+  over the
   line is the first held as the new file has it, which the log
   says once as that link opens: the file, what it gives, and
-  what the file the line passed from gave. A
+  what the file the line passed from gave. Nothing passes, and
+  nothing is said, where the file that takes a line gives what
+  the one before gave, by the same word. A
   line taken out of every file and put back, once two reads have
   missed it, is dialled afresh and named as its file then says,
   as every line is when the node starts. A name holds its far
