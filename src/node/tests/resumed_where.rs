@@ -104,3 +104,32 @@ async fn the_log_says_a_fresh_start_began_at_home_for_want_of_its_folder() {
         &said[before..]
     );
 }
+
+// What stays as it was. A resume naming a folder this machine has
+// begins in it. One bringing a session back that names no folder is
+// held to none: the node pins the folder the session ran in, and where
+// that one is gone it begins at home, as before, since a rescue that
+// is refused leaves its seat closed.
+#[tokio::test]
+async fn a_resume_naming_a_folder_here_or_none_is_refused_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let gone = dir.path().join("gone");
+    let link = skiff_knowing_one_ended(dir.path(), Some(&gone));
+    let resuming = ["pi", "--session", SESSION];
+    let there = link.started(on_skiff(&resuming, Some(dir.path())), 0).await;
+    let Ok(Response::Started(there)) = there else {
+        panic!("a resume naming a folder skiff has starts: {there:?}");
+    };
+    assert_eq!(there.folder, dir.path(), "it begins in the folder it names");
+    // Its holder stands in for none that runs on, so the session is
+    // the node's to bring back again.
+    let home = std::env::home_dir().expect("the tests run with a home");
+    let back = link.started(on_skiff(&resuming, None), 0).await;
+    let Ok(Response::Started(back)) = back else {
+        panic!("a session brought back naming no folder starts: {back:?}");
+    };
+    assert_eq!(
+        back.folder, home,
+        "one whose own folder is gone begins at home, as before"
+    );
+}

@@ -411,6 +411,60 @@ mod tests {
         }
     }
 
+    // What stays as it was: a resume whose tree is cut begins in it, a
+    // command that resumes nothing begins where it stood when the cut
+    // fails, and so does one whose script only holds the word, as a
+    // carried session's arrival does, which lays its own folder.
+    #[test]
+    fn a_resume_begins_in_its_tree_and_a_scripts_words_resume_nothing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let began = dir.path().canonicalize().expect("it resolves");
+        let cut = began.join("cut");
+        crate::stand_in::program(
+            &cut,
+            "#!/bin/sh\nmkdir -p \"$PWD/w-$1/src/$2\" && echo \"$PWD/w-$1/src/$2\"\n",
+        );
+        let resuming = ["sh", "-c", "pwd", "pi", "--session", "s-1"];
+        let (well, out, err) = ran_or_not(&began, &cut, &resuming);
+        assert_eq!(
+            (well, out, err),
+            (
+                true,
+                format!(
+                    "{}\n",
+                    began.join("w-sprout-1-0a1b2c3d/src/areas/rows").display()
+                ),
+                String::new()
+            ),
+            "a resume whose tree is cut begins in it"
+        );
+        let failing = began.join("failing");
+        crate::stand_in::program(&failing, "#!/bin/sh\nexit 3\n");
+        for fresh in [
+            ["sh", "-c", "pwd", "pi"].as_slice(),
+            [
+                "sh",
+                "-c",
+                "pwd; : exec pi --session \"$1\"",
+                "pi-carry",
+                "s-1",
+            ]
+            .as_slice(),
+            ["sh", "-c", "pwd", "pi", "--session-id", "s-1"].as_slice(),
+        ] {
+            let (well, out, err) = ran_or_not(&began, &failing, fresh);
+            assert_eq!(
+                (well, out),
+                (true, format!("{}\n", began.display())),
+                "{fresh:?} begins where it stood: {err}"
+            );
+            assert!(
+                err.contains("so it begins in") && !err.contains("nowhere"),
+                "{fresh:?} says where it begins: {err}"
+            );
+        }
+    }
+
     // A cut that asks something on its terminal would hold the session
     // back with nobody there to answer, so it reads nothing there.
     #[test]
