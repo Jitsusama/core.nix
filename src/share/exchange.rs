@@ -7210,6 +7210,7 @@ impl Exchange {
         turns.extend(self.hear_stopped_holds());
         self.says_let_go();
         turns.extend(self.hear_marked_since());
+        self.tells_anew();
         // Turns are taken after the look, so a quest it stops sharing has
         // none of its files asked.
         let looked = self.look_quests();
@@ -7676,6 +7677,140 @@ impl Exchange {
     /// holds of one this machine doesn't share is never asked of it.
     fn keeps_ungiven(&self, id: &str) -> bool {
         self.worker && !self.serves(id) && is_quest(id) && self.places.ledgers().shares(id)
+    }
+
+    /// Tells the sessions on quest `id` that the other end, a worker
+    /// given the quest only to read, says it changed files of its
+    /// record there, and says so in the log: each of `files` that a
+    /// worker given the quest to write may write ([`worker_writes`]),
+    /// held other than as this end holds it under a change of the
+    /// worker's own that this end's version hasn't seen. A copy it
+    /// only took from here carries no change of its own, and one it
+    /// wrote while it was given the quest to write, taken here since,
+    /// carries none this end lacks, so a room that reads a quest and
+    /// writes nothing has nothing said. Told once on a link while the
+    /// worker stays given the quest only to read, by how many files
+    /// that one Holds named, with those kept of it from before the
+    /// quest was given ([`Self::over_ungiven`]), which is the least
+    /// it changed: what it says after names only what changed since.
+    /// No file's name is
+    /// told, each being the worker's word, and the whole is the
+    /// worker's word, which the telling says. The copy of this end's
+    /// that the worker last said it held is only behind
+    /// ([`only_behind`]), whatever count of its own it comes under,
+    /// unless its version follows this end's, when it was written on
+    /// this end's copy and is a change: both as a file of a worker
+    /// that writes is judged ([`Self::written_by_worker`]).
+    ///
+    /// Nothing it wrote is taken, asked for or kept by this, and
+    /// nothing is given: the mark is this machine's to change, and
+    /// what is told names the word that changes it. The mark is read
+    /// once more holding this machine's gifts before anything is
+    /// told, since a hand that gives the quest to write writes its
+    /// mark in two steps, and read between them it says only to read.
+    /// Nothing is told of a quest shared here no longer, which has no
+    /// ledger to read. Where the gifts can't be held, as where
+    /// another holds them still, the log says so once a link and
+    /// nobody is told at that Holds; they are tried again for the
+    /// quest at a Holds heard after the link's next look, so a
+    /// worker's words cost the wait for them once a look. It asks
+    /// nothing again: a link made anew tells once more, at the first
+    /// such Holds.
+    ///
+    /// On 7 December 2026 the mark that gave a room its seat's quest
+    /// to write was written again empty, and three days of the seat's
+    /// journal stayed on the room under the one line this machine's
+    /// log says of every reader ([`Self::takes`]). Heard only of a
+    /// quest this end serves a worker that declared itself one and
+    /// hasn't given it to write ([`Self::heard_of_gate`]).
+    fn reader_wrote(&mut self, id: &str, files: &BTreeMap<String, State>) {
+        if self.untaken.wrote.contains(id) {
+            return;
+        }
+        // Read as kept, so one shared no longer has none to read.
+        let Ok(ledger) = self.places.ledgers().read(id) else {
+            return;
+        };
+        let changed = |(key, theirs): &(&String, &State)| {
+            let ours = ledger.state_of(key);
+            shared_of(key)
+                .filter(crosses)
+                .is_some_and(|shared| worker_writes(&shared))
+                && theirs.hash.as_deref().is_some_and(is_hash)
+                && ours.hash != theirs.hash
+                && !ours.version.holds(&theirs.version.of(&self.other))
+                && (ours.version.against(&theirs.version) == Standing::Older
+                    || !only_behind(&ledger, &self.other, key, theirs))
+        };
+        let wrote = files.iter().filter(changed).count();
+        if wrote == 0 {
+            return;
+        }
+        let (other, here) = (self.other.clone(), self.machine.clone());
+        // Gifts that can't be held are tried once a look, not at each
+        // word of the worker's, and said once a link.
+        if self.untaken.unheld.contains(id) {
+            return;
+        }
+        let gifts = match self.places.holds_gifts() {
+            Ok(gifts) => gifts,
+            Err(error) => {
+                self.untaken.unheld.insert(id.to_owned());
+                if !std::mem::replace(&mut self.untaken.unheld_said, true) {
+                    said!(
+                        "{other}, a worker given {id} only to read, says it changed files of \
+                         its record there, and its mark can't be read holding this machine's \
+                         gifts ({error}), so nobody is told at this word of it; said once on \
+                         this link"
+                    );
+                }
+                return;
+            }
+        };
+        let writes = self.writes(id);
+        drop(gifts);
+        if writes {
+            return;
+        }
+        self.untaken.wrote.insert(id.to_owned());
+        let says = format!(
+            "{other}, a worker given {id} only to read, says it changed at least {wrote} of \
+             the files of its record there"
+        );
+        said!("{says}, which stay there; said once on this link while it stays given so");
+        self.tell(
+            id,
+            &format!(
+                "{says}. That is {other}'s own word, which nothing here proves, and \
+                 telling it changes nothing: no file of {id}'s record comes to {here} \
+                 from {other} while it is given so, and none is taken by this. Whether \
+                 {other} should write {id} is the person's or the quest's owner's to say. \
+                 Only where a session was meant to write it there does `mycelium share \
+                 {id} --to {other} --seat`, said on {here}, give that writing a way to \
+                 {here}: each file as it next changes, and the rest when the link between \
+                 the two next begins anew."
+            ),
+        );
+    }
+
+    /// Forgets that the sessions of each quest were told on this
+    /// link of what the other end, a worker given the quest only to
+    /// read, changed there ([`Self::reader_wrote`]), where this look
+    /// finds it given the quest to write, or given it no longer: a
+    /// seat given and taken back with no word of the worker's
+    /// between, as a seat that sits idle has none, is then told of
+    /// anew, as is a gift taken back whole and given again. A gift
+    /// changed and changed back between two looks is not found. And
+    /// lets the gifts be tried again for each quest they couldn't be
+    /// held for since the last look.
+    fn tells_anew(&mut self) {
+        self.untaken.unheld.clear();
+        let told = self.untaken.wrote.iter();
+        let anew = |id: &&String| self.writes(id) || !self.serves(id);
+        let anew: Vec<String> = told.filter(anew).cloned().collect();
+        for id in anew {
+            self.untaken.wrote.remove(&id);
+        }
     }
 
     /// Keeps what a worker says it holds of quest `id`, which this machine
@@ -9313,7 +9448,11 @@ impl Exchange {
                 self.held_alike(quest, files);
                 let mut wants = self.gates_wanted(quest, files);
                 if self.writes(quest) {
+                    // Its writing taken back again, it is told of anew.
+                    self.untaken.wrote.remove(quest);
                     wants.extend(self.written_by_worker(quest, files));
+                } else if !self.undeclared {
+                    self.reader_wrote(quest, files);
                 }
                 Some(self.read_by_worker(quest, files.clone()).map(|()| wants))
             }
@@ -14439,6 +14578,22 @@ struct Untaken {
     /// which nothing is taken whatever the quest: what the log was
     /// told of it on this link. None for every other end.
     keeper: Option<Keeper>,
+    /// Each quest the worker was given only to read whose sessions
+    /// were told on this link that it changed files of the record
+    /// there ([`Exchange::reader_wrote`]): told once while it stays
+    /// given so, and taken out as the worker is heard given the
+    /// quest to write ([`Exchange::heard_of_gate`]), or is found so
+    /// or given it no longer at a look ([`Exchange::tells_anew`]).
+    wrote: BTreeSet<String>,
+    /// Each such quest whose mark couldn't be read holding this
+    /// machine's gifts since this link's last look
+    /// ([`Exchange::reader_wrote`]): not tried again until the next,
+    /// so gifts that can't be held cost a link their wait once a
+    /// look for a quest, and not at each word of the worker's.
+    unheld: BTreeSet<String>,
+    /// Whether the log was told on this link that the gifts couldn't
+    /// be held.
+    unheld_said: bool,
 }
 
 impl Untaken {

@@ -6569,6 +6569,53 @@ beside is said as that, with where it is, and never as taken: `put
 FILE of QUEST from WORKER, a worker given it to write, beside this
 machine's copy of it, as PATH`.
 
+A worker given a quest only to read has nothing of the quest's record
+taken, whatever it writes there; of its scratch, only the gates' and
+the outbox's files this machine asks for are. Where such a worker says
+it holds a file of the record that a worker given the quest to write
+may write, other than as this machine holds it and under a change of
+its own that this machine's version of the file hasn't seen, the node
+tells the quest's sessions so, as a finding, and its log says `WORKER,
+a worker given QUEST only to read, says it changed at least N of the
+files of its record there, which stay there; said once on this link
+while it stays given so`. Where the sessions' group can't be read, or
+a worker began the quest, the log says the finding's words too and
+nobody is told. Both say how many files that one `Holds` named so,
+with those the worker named while this machine shared the quest and
+hadn't given it, kept to be heard at the gift; that is the least the
+worker changed. Neither says a file's name, each name being the
+worker's word. The finding says that all of it is the worker's own
+word, which nothing proves, that telling it changes nothing, and that
+whether the worker should write the quest is the person's or the
+quest's owner's to say. It is told once on a link while the worker
+stays given the quest only to read: no later `Holds` on that link
+tells again, and one on a link begun anew tells once more. So does one
+heard after the link found the worker given the quest to write, by a
+`Holds` of the quest heard then or at one of its looks, each a second
+after the last ended, or found it given the quest no longer, at a
+look, and the worker was then given it only to read again; a gift
+changed and changed back between two looks, with no `Holds` heard
+between, is not found. Nothing is taken, asked for or kept by it, and
+nothing is given: the mark in `given` is this machine's to change, and
+is read once more, holding this machine's gifts, before anything is
+told, so a mark a hand is still writing tells nothing; where the gifts
+can't be held, as where another holds them still after five seconds,
+the log says so once a link, nobody is told at that `Holds`, and they
+are tried again for that quest at a `Holds` heard after the link's
+next look. The finding names the word that gives the worker a seat.
+After that word the worker's files come as it next says each, which is
+as each next changes, and all it holds as the link between the two
+next begins. A copy the worker only took from here carries no change
+of its own, so a room that reads a quest and writes nothing has
+nothing told of it; nor has the copy of this machine's that the worker
+last said it held, whatever count of its own it comes under, unless
+its version follows this machine's, when it was written on this
+machine's copy; nor has a quest this machine shares no longer, nor an
+end served as a worker that never said it is one. On 7 December 2026 a
+mark that gave a room its seat's quest to write was written again
+empty, and three days of the seat's journal stayed on the room, said
+only by the line the log says of every reader.
+
 A quest a worker began is taken up, so what a lane on a room makes
 reaches the machines this one shares with. One a worker names in
 `Shares`, for the first time on a link, under an id shaped as a
