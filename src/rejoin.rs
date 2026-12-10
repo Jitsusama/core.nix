@@ -6411,9 +6411,10 @@ mod tests {
     }
 
     // Where the watch of a try hears another session and its
-    // write fails, what was to write the older is let go all the
-    // same, and the try after writes the one heard (KP0L6A's row
-    // of 10 December 2026). The
+    // write fails, the try after writes the one heard (KP0L6A's
+    // row of 10 December 2026). That what was to write the older
+    // is let go as the other is heard is held by the case above
+    // and not here, where the try after lets it go too. The
     // seat's own name holds a folder here, so no seat can be named,
     // and the name a seat is written by first is a pipe this case
     // reads: what the join wrote there is waited for, on no clock,
