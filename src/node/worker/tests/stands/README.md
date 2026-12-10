@@ -36,6 +36,10 @@ helpers:
   the book alone, names an address past those kept of it, lists
   as its own a name another session answers to, names a lead no
   session answers to, or is read while the reading is short.
+- `named_here.rs`: what that telling reads of a presence that
+  names this machine itself as where its session runs: no machine's
+  word, so a lead only such a file lists is one no session answers
+  to, and the book is told alone.
 - `told_why.rs`: what that telling left its reader to guess: a
   presence that reads as no session's answers no lead, a notice
   names a lead passed over for the book and says a lead told alone
