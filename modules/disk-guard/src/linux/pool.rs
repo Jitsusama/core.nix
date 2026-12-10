@@ -212,7 +212,8 @@ pub fn held_disk(path: &Path) -> io::Result<Option<HeldDisk>> {
     let pool = pool_of_held(&held, path, true)?;
     if pool_held(&folder)? != pool {
         let apart = format!(
-            "{} lies in a folder on another disk, so no disk is counted through it",
+            "{} lies in a folder on another disk, so no disk is counted through it: \
+             declare a path on its own disk",
             path.display()
         );
         return Err(io::Error::other(apart));
@@ -229,7 +230,10 @@ pub fn held_disk(path: &Path) -> io::Result<Option<HeldDisk>> {
 /// read-only itself, as `mountinfo` has it in `/proc`: by the options
 /// of the filesystem, the last on its line, and not the mount's own
 /// before them, which a read-only view of a writable disk has, as a
-/// machine's Nix store is mounted. None where no line is that mount's.
+/// machine's Nix store is mounted. The kernel writes `ro` or `rw` first
+/// among them, and what follows holds names an account may choose, as
+/// a subvolume's, so only the first is read. None where no line is
+/// that mount's.
 #[must_use]
 pub fn filesystem_read_only(mountinfo: &str, mount: u64) -> Option<bool> {
     mountinfo.lines().find_map(|line| {
@@ -238,26 +242,38 @@ pub fn filesystem_read_only(mountinfo: &str, mount: u64) -> Option<bool> {
         let (own, filesystems) = line.split_once(" - ")?;
         let numbered: u64 = own.split(' ').next()?.parse().ok()?;
         let options = filesystems.split(' ').nth(2)?;
-        (numbered == mount).then(|| options.split(',').any(|option| option == "ro"))
+        (numbered == mount).then(|| options.split(',').next() == Some("ro"))
     })
 }
 
 /// Whether the disk the open folder `held` is on is read-only itself,
-/// whatever the mount it was reached through says. None where the
-/// kernel doesn't name the mount or its line can't be read, as in a
-/// sandbox with no `/proc`.
+/// whatever the mount it was reached through says. A folder that can
+/// be written through answers for itself, with no read of `/proc`. One
+/// that can't is on a read-only disk unless its mount's line says the
+/// disk itself is writable: where the kernel doesn't name the mount or
+/// the line isn't found, as in a sandbox with no `/proc` or while the
+/// table changes under the read, it is taken as read-only, as the
+/// folder says. A folder that won't say is taken as one that can be
+/// written, which says nothing more of the count than was so.
 #[must_use]
-pub fn held_read_only(held: &rustix::fd::OwnedFd) -> Option<bool> {
-    use rustix::fs::{AtFlags, StatxFlags};
-    let wanted = StatxFlags::MNT_ID;
-    let found = rustix::fs::statx(held, "", AtFlags::EMPTY_PATH, wanted).ok()?;
-    if found.stx_mask & wanted.bits() == 0 {
-        return None;
+pub fn held_read_only(held: &rustix::fd::OwnedFd) -> bool {
+    use rustix::fs::{AtFlags, StatVfsMountFlags, StatxFlags};
+    let closed = rustix::fs::fstatvfs(held)
+        .is_ok_and(|stats| stats.f_flag.contains(StatVfsMountFlags::RDONLY));
+    if !closed {
+        return false;
     }
-    // Unread, the disk is taken by its caller as one that can be
-    // written, which says nothing more of the count than was so.
-    let mountinfo = std::fs::read_to_string("/proc/self/mountinfo").ok()?;
-    filesystem_read_only(&mountinfo, found.stx_mnt_id)
+    let wanted = StatxFlags::MNT_ID;
+    let line = || {
+        let found = rustix::fs::statx(held, "", AtFlags::EMPTY_PATH, wanted).ok()?;
+        if found.stx_mask & wanted.bits() == 0 {
+            return None;
+        }
+        // Unread, the folder's own answer stands.
+        let mountinfo = std::fs::read_to_string("/proc/self/mountinfo").ok()?;
+        filesystem_read_only(&mountinfo, found.stx_mnt_id)
+    };
+    line().unwrap_or(true)
 }
 
 /// `STATX_SUBVOL`: asks statx for the Btrfs subvolume a file is in, since
@@ -401,8 +417,12 @@ fn btrfs_id(path: &Path) -> io::Result<[u8; 16]> {
 
 /// The 16-byte id of the Btrfs filesystem holding `found`, a handle
 /// opened without reading, named `path` in what it says. Read through
-/// that handle, so the name is never looked up again: a process's open
-/// file may be closed and its number reused between two lookups.
+/// that handle, so the file's name is never looked up again: a process's
+/// open file may be closed and its number reused between two lookups.
+/// Only the folder `path` names a file in is looked up by name once
+/// more, and answers only where it has the file's own device number
+/// (`folder_on_the_disk_of`), so whatever that name is aimed at since,
+/// the disk said is the file's.
 fn btrfs_id_of(found: &rustix::fd::OwnedFd, path: &Path) -> io::Result<[u8; 16]> {
     use rustix::fs::OFlags;
     let none = rustix::fs::Mode::empty();
@@ -440,14 +460,28 @@ fn btrfs_id_of(found: &rustix::fd::OwnedFd, path: &Path) -> io::Result<[u8; 16]>
 /// is on the file's own disk: Btrfs gives a subvolume a device number of
 /// its own, which a file shares with the folder it lies in, so a folder
 /// with the file's number is on its filesystem whatever the name is
-/// aimed at since. None for a file mounted from another disk, or one
-/// whose folder can't be opened, as the name alone of a file has none.
+/// aimed at since. None for a file mounted from another disk, as for
+/// a process's open file named through `/proc`, or one whose folder
+/// can't be opened: such a file is opened itself, which still asks a
+/// lease's holder to break it.
 fn folder_on_the_disk_of(found: &rustix::fd::OwnedFd, path: &Path) -> Option<rustix::fd::OwnedFd> {
     use rustix::fs::OFlags;
     let reading = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
-    let folder = rustix::fs::open(path.parent()?, reading, rustix::fs::Mode::empty()).ok()?;
+    let folder = rustix::fs::open(folder_named(path)?, reading, rustix::fs::Mode::empty()).ok()?;
     let device = |held: &rustix::fd::OwnedFd| rustix::fs::fstat(held).map(|found| found.st_dev);
     (device(&folder).ok()? == device(found).ok()?).then_some(folder)
+}
+
+/// The folder `path` names its last part in: the working folder for a
+/// name alone, as `lone`, whose parent is the empty path, which opens
+/// nothing. None for a path with no last part.
+fn folder_named(path: &Path) -> Option<&Path> {
+    let folder = path.parent()?;
+    Some(if folder.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        folder
+    })
 }
 
 /// The 16-byte id Btrfs gives for the filesystem `fd`, open to read,
@@ -621,10 +655,12 @@ mod tests {
     }
 
     /// A file its writer holds a lease on is asked through the folder it
-    /// is named in, which no lease refuses. Named with no folder to ask,
-    /// its own reopen is refused at once rather than once the lease is
-    /// broken, so the guard never waits on a writer. Both come before
-    /// Btrfs is asked, so they show on any filesystem.
+    /// is named in, which no lease refuses. Named in a folder on another
+    /// disk, as a process's open file is in `/proc`, it is opened itself,
+    /// and that reopen is refused at once rather than once the lease is
+    /// broken, so the guard never waits on a writer: were the folder's
+    /// disk not held against the file's, procfs would answer for it.
+    /// Both come before Btrfs is asked, so they show on any filesystem.
     #[test]
     fn a_leased_file_is_asked_through_its_folder_or_refused_at_once() {
         use rustix::fs::{Mode, OFlags};
@@ -657,15 +693,28 @@ mod tests {
             "a leased file asked through its folder, which the lease doesn't refuse: {read:?}"
         );
 
-        let alone = std::path::Path::new("leased");
-        let read = within_five_seconds(move || super::btrfs_id_of(&found, alone));
+        let open = std::path::PathBuf::from(format!("/proc/self/fd/{}", found.as_raw_fd()));
+        let read = within_five_seconds(move || super::btrfs_id_of(&found, &open));
         assert_eq!(
             read.as_ref()
                 .map(|read| read.as_ref().map_err(std::io::Error::kind)),
             Some(Err(WouldBlock)),
-            "a leased file's reopen, refused within five seconds: {read:?}"
+            "a leased file named in a folder on another disk is reopened itself, and \
+             refused within five seconds: {read:?}"
         );
         drop(held);
+    }
+
+    #[test]
+    fn a_file_named_alone_is_in_the_working_folder() {
+        use std::path::Path;
+        fn folder(path: &str) -> Option<&Path> {
+            super::folder_named(Path::new(path))
+        }
+        assert_eq!(folder("lone"), Some(Path::new(".")), "a name alone");
+        assert_eq!(folder("./lone"), Some(Path::new(".")), "said so");
+        assert_eq!(folder("/home/lone"), Some(Path::new("/home")), "a path");
+        assert_eq!(folder("/"), None, "the root has no folder to ask");
     }
 
     /// What `read` gives, on a thread of its own, or nothing if it takes

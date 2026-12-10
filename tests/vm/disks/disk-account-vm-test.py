@@ -259,15 +259,20 @@ def test_a_file_root_its_writer_holds_a_lease_on_is_counted_all_the_same(
         "fcntl.fcntl(held, fcntl.F_SETLEASE, fcntl.F_WRLCK); "
         f"open('{leased}', 'w').close(); time.sleep(600)"
     )
-    laid_out.succeed(f'systemd-run --unit=lease-holder python3 -c "{holder}"')
+    laid_out.succeed(f'systemd-run --collect --unit=lease-holder python3 -c "{holder}"')
     try:
-        laid_out.wait_until_succeeds(f"test -e {leased}", timeout=SOON)
-        # The lease stands: a reading open of the file is refused at once, as the guard's was.
-        reading = f"import os; os.open('{lone}', os.O_RDONLY | os.O_NONBLOCK)"
-        laid_out.fail(f'python3 -c "{reading}"')
+        # A lease refused, as while another has the file open, ends the holder: said, not waited.
+        ended = f"test -e {leased} || ! systemctl is-active --quiet lease-holder"
+        laid_out.wait_until_succeeds(ended, timeout=SOON)
+        granted, why = laid_out.execute(f"test -e {leased} || journalctl -u lease-holder -n 20")
+        assert granted == 0, why
         said = json.loads(laid_out.succeed(f"{GUARD} account --count --json {lone}"))
         assert said["counted_at"] > before, said
         shares_as_laid(said)
+        # The lease stood throughout: a reading open is refused at once still, as the guard's was.
+        # Asked only now, since the ask itself has the kernel break the lease within the minute.
+        reading = f"import os; os.open('{lone}', os.O_RDONLY | os.O_NONBLOCK)"
+        laid_out.fail(f'python3 -c "{reading}"')
     finally:
         laid_out.execute(f"systemctl stop lease-holder; rm -f {leased}")
 
@@ -489,6 +494,8 @@ def test_a_disk_mounted_read_only_is_counted_as_it_last_committed_and_says_so(
     laid_out: BaseMachine,
 ) -> None:
     """A disk that takes no commit is counted all the same, and its account notes why."""
+    # On the second disk this makes, two more: a writable disk counted through a read-only
+    # mount carries no such note, and a file mounted from another disk counts none.
     # The last of the module: from here on a second disk's count is kept beside /home's.
     image, at, view = "/root/read-only.img", "/mnt/read-only", "/mnt/read-only-view"
     lone = "/home/joel/lone"
@@ -507,6 +514,7 @@ def test_a_disk_mounted_read_only_is_counted_as_it_last_committed_and_says_so(
         # Nor does one counted through a read-only mount of it, as a machine's Nix store is
         # mounted: the disk takes its commit, whatever the mount it was reached through says.
         laid_out.succeed(f"mkdir -p {view} && mount -o bind,ro /home {view}")
+        laid_out.fail(f"touch {view}/probe")
         said = json.loads(laid_out.succeed(f"{GUARD} account --count --json {view}"))
         assert said["counted_at"] > home["counted_at"], said
         assert not any("read-only" in note for note in said["count_notes"]), said

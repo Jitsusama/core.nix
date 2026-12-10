@@ -710,7 +710,7 @@ pub fn disk(
     // Asked of the disk, through the handle its trees are read through,
     // and not of the mount: a writable disk reached through a read-only
     // mount takes its commit. One that won't say is taken as writable.
-    let read_only = crate::linux::held_read_only(&held.folder).unwrap_or(false);
+    let read_only = crate::linux::held_read_only(&held.folder);
     // Class 0 is no class; swap files are a class though none declares
     // them, since the kernel says where each is.
     let mut names = vec![String::new()];

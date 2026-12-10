@@ -100,6 +100,32 @@ fn peaks_in_words(peaks: &Peaks) -> Option<String> {
     ))
 }
 
+/// What a count of the disk `path` is on, asked by hand, says of the
+/// `error` it ended with. A disk of another kind is told by what the
+/// count says of it and not by the kind of error, which a call the
+/// kernel doesn't offer beneath a real count gives too: that one is a
+/// count that failed, as the guard's own by night says it.
+#[must_use]
+pub fn uncounted(error: &std::io::Error, path: &Path) -> Failure {
+    if crate::counting::said::is_another_kind(error) {
+        return Failure::new(Exit::Unavailable, error.to_string());
+    }
+    match error.kind() {
+        std::io::ErrorKind::WouldBlock => {
+            Failure::new(Exit::TryAgain, "a count of this disk is already under way")
+        }
+        std::io::ErrorKind::ResourceBusy => Failure::new(
+            Exit::TryAgain,
+            "this disk can't be counted until it's left still",
+        )
+        .because(error.to_string()),
+        std::io::ErrorKind::NotFound => {
+            Failure::new(Exit::NotFound, format!("{} isn't there", path.display()))
+        }
+        _ => Failure::new(Exit::Failed, "the disk couldn't be counted").because(error.to_string()),
+    }
+}
+
 /// Counts the classes of the disk `path` is on, as the machine's guard
 /// does by night, and keeps what it found where that guard does.
 #[cfg(target_os = "linux")]
@@ -127,21 +153,7 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
     let counted = real.and_then(|path| {
         crate::counting::disk(&path, classes, &swaps, &env.system_state, &|| false)
     });
-    let counted = counted.map_err(|error| match error.kind() {
-        std::io::ErrorKind::WouldBlock => {
-            Failure::new(Exit::TryAgain, "a count of this disk is already under way")
-        }
-        std::io::ErrorKind::ResourceBusy => Failure::new(
-            Exit::TryAgain,
-            "this disk can't be counted until it's left still",
-        )
-        .because(error.to_string()),
-        std::io::ErrorKind::NotFound => {
-            Failure::new(Exit::NotFound, format!("{} isn't there", path.display()))
-        }
-        std::io::ErrorKind::Unsupported => Failure::new(Exit::Unavailable, error.to_string()),
-        _ => Failure::new(Exit::Failed, "the disk couldn't be counted").because(error.to_string()),
-    })?;
+    let counted = counted.map_err(|error| uncounted(&error, path))?;
     match counted {
         Some(counted) => crate::accounting::keep(&env.system_state, counted).map_err(failed),
         None => Ok(()),

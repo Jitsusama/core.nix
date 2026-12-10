@@ -1228,12 +1228,21 @@ or launchd, and [`home.nix`][2] the account's.
   reads, the night ends the same way without a word: no line each
   night names a mend where none mends anything. A root on no disk, or
   a link in a root's place, may be all there is of a disk a count
-  reads, so a night with either isn't silent; and a disk is of
-  another kind by the count's own word for it, not by the kind of
-  error, which a call the kernel doesn't offer within a real count
-  gives too. The root a disk is counted through is looked for as its
-  own count begins, so a first root removed or made a link while the
-  disks before it were counted leaves the disk to its next root. A
+  reads, so a night with either isn't silent where the nearest folder
+  there above it is on Btrfs. Above a disk of another kind neither
+  is: a module declares folders for every machine that most never
+  make, and a machine with no Btrfs disk would hear of them each
+  night. A disk is of another kind by the count's own word for it,
+  not by the kind of error, which a call the kernel doesn't offer
+  within a real count gives too, by night and by hand alike. The
+  root a disk is counted through is looked for as its own count
+  begins, so a first root removed or made a link while the disks
+  before it were counted leaves the disk to its next root, and
+  whether a root is lost is read at the last look. Each root is asked
+  through once a night at most: whoever owns a folder above one can
+  have it name a new disk at each look, and the night ends all the
+  same. A count that failed names the command that counts now with
+  the root as a shell reads it back. A
   disk counted whose account couldn't be
   kept is none counted: it is said, journalled cut short and tried
   again. A note later than now, kept by a clock that ran ahead, is as
@@ -1267,7 +1276,13 @@ or launchd, and [`home.nix`][2] the account's.
   disk, none is asked and the count goes on the same way. A commit
   left so waits in the kernel, where nothing ends its thread, so a
   guard told to stop meanwhile is held until it lands, within the
-  disk's commit interval: only the sync left out would free it. A
+  disk's commit interval: only the sync left out would free it. The
+  machine's unit kills a guard five seconds into its stop, which a
+  thread waiting so takes only as the commit lands, so a stop that
+  meets a commit ten seconds from landing is said to have failed and
+  the guard started after runs beside what is left of the old one,
+  which does nothing more. Whatever a count kept is written whole or
+  is read again. A
   count by hand, at its caller's own priority, asks `syncfs` then,
   which writes files' data out too and frees the one waiting. A count
   told to stop before it asks for none. A disk the kernel has made
@@ -1275,9 +1290,11 @@ or launchd, and [`home.nix`][2] the account's.
   it stands, and a disk read-only itself as it is counted has that
   said in its account's notes: what it had still to write isn't in
   the count. That is read of the disk and not of the mount it was
-  reached through, by the filesystem's own options in the kernel's
-  list of mounts, so a writable disk counted through a read-only
-  mount, as a machine's Nix store is mounted, carries no such note.
+  reached through, by the first of the filesystem's own options in
+  the kernel's list of mounts, so a writable disk counted through a
+  read-only mount, as a machine's Nix store is mounted, carries no
+  such note. Only a folder that can't be written through is looked up
+  there, and where the list doesn't say, it is taken as read-only.
   Any other failure ends the count, said as the commit's. An
   operation seen at any look, or a stamp that
   changed, ends
@@ -1309,8 +1326,10 @@ or launchd, and [`home.nix`][2] the account's.
   disk's id is asked through that folder and the file itself is never
   opened, so a lease its writer holds on it refuses no count. The
   account of a file asks which disk it is on the same way, through
-  the folder it is named in where that is on the file's own disk,
-  and only a file mounted from another disk is opened itself. By
+  the folder it is named in, the working folder for a name alone,
+  where that has the file's own device number, and only a file
+  mounted from another disk is opened itself. Such a file as a root
+  counts no disk and says to declare a path on its own. By
   hand the path is resolved first, so root may
   name a link. A balance of the metadata gives every subvolume a new
   stamp, so the count after it reads them all once. It
@@ -1319,7 +1338,8 @@ or launchd, and [`home.nix`][2] the account's.
   next night. `sudo disk-guard account --count` counts at once: a count
   holds its disk's `lock`, so one asked for while another runs ends 75,
   as does one the disk is moved before or under, and a disk that
-  isn't Btrfs ends 69 with nothing made. The result is
+  isn't Btrfs ends 69 with nothing made, which no other failure of
+  a count does. The result is
   `account.json` in the machine's state folder, kept through a start of
   the guard and read by any account, as its status file is: it names
   every class and every thing straight in an `each` root with its bytes,
