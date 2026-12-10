@@ -502,6 +502,19 @@ pub fn begins_in(folder: Option<&Path>, home: &Path) -> PathBuf {
     found(folder, home).unwrap_or_else(|| home.to_owned())
 }
 
+/// The folder a run held to the `folder` it names runs in on `machine`,
+/// whose home is `home`: a full path as it is, or a path within home,
+/// as [`begins_in`] finds one. Home never stands in for it, since such
+/// a run asked for no home and its machine's is none of its asker's.
+///
+/// # Errors
+///
+/// That machine's refusal where it has no such folder
+/// ([`no_run_folder`]).
+pub fn runs_in(folder: &Path, home: &Path, machine: &str) -> Result<PathBuf, String> {
+    found(Some(folder), home).ok_or_else(|| no_run_folder(machine, folder, home))
+}
+
 /// The folder `folder` names on a machine whose home is `home`, where it
 /// is one there; one that can't be looked at is none.
 fn found(folder: Option<&Path>, home: &Path) -> Option<PathBuf> {
@@ -568,6 +581,24 @@ pub fn begins_strictly(
 pub fn no_folder(machine: &str, folder: &Path) -> String {
     format!(
         "{machine} has no folder {}, which the start names",
+        folder.display()
+    )
+}
+
+/// What `machine` answers a run held to the `folder` it names, which
+/// it hasn't or can't look at, as [`runs_in`] refuses it, before
+/// anything runs. One named from home says the `home` it was looked
+/// for under, which is the node's own and not that of the account its
+/// launcher runs it as.
+#[must_use]
+pub fn no_run_folder(machine: &str, folder: &Path, home: &Path) -> String {
+    let under = if folder.is_absolute() {
+        String::new()
+    } else {
+        format!(" under {}", home.display())
+    };
+    format!(
+        "{machine} has no folder {}{under}, which the run names",
         folder.display()
     )
 }

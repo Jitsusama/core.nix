@@ -13227,7 +13227,17 @@ this in /home/kestrel/src, since its launcher runs it as account 1001
 folder that account owns ``. An account its machine's records don't
 hold is never judged so, since its groups are unknown, and a node
 given no worker account, or its own, judges no folder. An agent's
-`"Run"` there is held to the same.
+`"Run"` there is held to the same. And one naming a `folder` that
+machine hasn't, or its node can't look at, is refused before anything
+runs, as `tern has no folder /srv/reef, which the run names`, or of
+one named from home as `tern has no folder src/reef under
+/home/mycelium, which the run names`, saying the home it was looked
+for under. The node's own home once
+stood in for such a folder, so the run was refused as unable to enter
+a home it never named, or ran there where that account could. Any
+other run naming a folder its machine hasn't still begins in that
+machine's home, as a start begun under its asker's own home does,
+until its caller names none.
 A start's holder runs as the node's own account and stands in the
 start's folder before any launcher runs. So a start is refused the
 same way, launcher or none, where the node's own account can't enter

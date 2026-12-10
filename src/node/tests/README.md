@@ -304,6 +304,9 @@ areas sharing one would hide one from a reader:
   a cell's fresh one begun under another account's home; any other
   fresh one begins at home with the log saying so, and one that brings
   a session back naming no folder is held to none.
+- `runs_where.rs`: a run that names a folder this machine hasn't. An
+  agent's that its launcher runs as another account is refused as
+  naming a folder that isn't there; any other still begins at home.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a
