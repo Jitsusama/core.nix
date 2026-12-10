@@ -8992,29 +8992,44 @@ fn sprout(socket: &Path, below: Option<&Path>, asked: Sprouting) -> io::Result<(
     }
 }
 
+/// The most characters `mycelium sprout` shows of an address that is
+/// none as one is typed, twice the longest a cell's address is: a
+/// presence may say megabytes, and the line is read by a person.
+const SHOWN_MOST: usize = 2 * mycelium::forage::ADDRESS_MOST;
+
 /// What `mycelium sprout` says last of the session it started: the
 /// `address` it is present as, which the node that answered proved
 /// off its watch, and the words that open it in the portal, from a
 /// terminal and from inside one. The person, 10 December 2026: "i
 /// don't like how the mycelium sprout command does not give me any
 /// output that helps me feed things into the portal". A node from
-/// before a sprout's answer said an address says none, and the line
-/// says so. An address that isn't letters and digits alone, which a
-/// session's own presence could say, is shown as it is and given no
-/// words to type: a line that tells the person what to run never
-/// carries a command a session wrote.
+/// before a sprout's answer said an address says none, as does one
+/// that lists more than one session in the start's hold, and the line
+/// says so of both, since the answer tells them apart by nothing. An
+/// address that isn't letters and digits alone, which a session's own
+/// presence could say, is shown as it is and given no words to type:
+/// a line that tells the person what to run never carries a command a
+/// session wrote. It is shown no longer than [`SHOWN_MOST`].
 fn opened_by(address: Option<&str>) -> String {
     match address {
         Some(address) if mycelium::forage::is_address(address) => format!(
             "it is present as {address}; open it with: portal {address} (inside the \
              portal: :e {address})"
         ),
-        Some(address) => format!(
-            "it is present as {address:?}, which is no cell's address as one is typed, so \
-             no words here open it; join it with the words above"
-        ),
-        None => "the node that answered is from before a sprout's answer says an address, so \
-                 none is said here; join it with the words above"
+        Some(address) => {
+            let shown: String = address.chars().take(SHOWN_MOST).collect();
+            let more = match address.len() - shown.len() {
+                0 => String::new(),
+                more => format!(" and {more} more bytes"),
+            };
+            format!(
+                "it is present as {shown:?}{more}, which is no cell's address as one is \
+                 typed, so no words here open it; join it with the words above"
+            )
+        }
+        None => "no address is said for it: the node that answered is from before a sprout's \
+                 answer says one, or lists more than one session in its hold; join it with \
+                 the words above"
             .to_owned(),
     }
 }
