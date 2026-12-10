@@ -28,12 +28,28 @@ const PATIENCE: Duration = Duration::from_secs(20);
 /// What a join that waits for a window says first.
 const WAITS: &str = "No window is open here, so this isn't joined on skiff until one is.";
 
-/// A process that is stopped when the test is done with it.
+/// How long a process asked to end has to, before it is killed.
+const ENDS_WITHIN: Duration = Duration::from_secs(5);
+
+/// A process that is stopped when the test is done with it: asked
+/// to end first, so that a holder ends what it started, which a
+/// kill would leave running on the machine, and killed only where it
+/// has not ended within [`ENDS_WITHIN`].
 struct Running(Child);
 
 impl Drop for Running {
     fn drop(&mut self) {
-        // One that ended already has nothing to stop.
+        // One that ended already has nothing to stop, and its number
+        // may be another's by now.
+        let pid = i32::try_from(self.0.id()).ok();
+        let pid = pid.and_then(rustix::process::Pid::from_raw);
+        if let (Ok(None), Some(pid)) = (self.0.try_wait(), pid) {
+            let _ = rustix::process::kill_process(pid, rustix::process::Signal::TERM);
+            let asked = Instant::now();
+            while asked.elapsed() < ENDS_WITHIN && matches!(self.0.try_wait(), Ok(None)) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
         let _ = self.0.kill();
         let _ = self.0.wait();
     }
@@ -74,7 +90,9 @@ fn program(dir: &Path, name: &str, body: &str) {
 /// An `ssh` in `home` that says each run in `asked`, shows `far
 /// joined`, starts a program of its own below it that says its
 /// process in `below`, as a provider's program starts an SSH, and
-/// stays until it is ended.
+/// stays until it is ended, or, where it reads a terminal, until
+/// that hangs up, when it ends what it started, as an SSH does: one
+/// that read nothing stood on the machine after its join was ended.
 fn ssh_that_stays(home: &Path) {
     program(
         home,
@@ -83,6 +101,7 @@ fn ssh_that_stays(home: &Path) {
             "echo run >> '{asked}'\n\
              sh -c 'echo $$ > \"{below}\"; exec sleep 1000' &\n\
              echo 'far joined'\n\
+             if [ -t 0 ]; then cat > /dev/null; kill $! 2> /dev/null; fi\n\
              wait\n",
             asked = home.join("asked").display(),
             below = home.join("below").display(),
@@ -225,6 +244,34 @@ fn runs(pid: &str) -> bool {
     let pid = pid.and_then(rustix::process::Pid::from_raw);
     let pid = pid.expect("a process's id");
     rustix::process::test_kill_process(pid) != Err(rustix::io::Errno::SRCH)
+}
+
+/// Whether the process `pid` has ended: gone, or ended and not yet
+/// waited for by what it fell to.
+fn ended(pid: &str) -> bool {
+    let waited_for = || {
+        let stat = fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+        let state = stat.rsplit_once(')').map(|(_, after)| after.trim_start());
+        state.is_some_and(|state| state.starts_with('Z'))
+    };
+    !runs(pid) || waited_for()
+}
+
+/// A process another started, killed when the test is done with it
+/// where it still runs, so a case that fails leaves nothing behind.
+/// One that ended is left be: its number may be another's by now.
+struct Swept(String);
+
+impl Drop for Swept {
+    fn drop(&mut self) {
+        if ended(&self.0) {
+            return;
+        }
+        let pid = self.0.parse::<i32>().ok();
+        if let Some(pid) = pid.and_then(rustix::process::Pid::from_raw) {
+            let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
+        }
+    }
 }
 
 /// An `ssh` in `home` that says each run in `asked` and ends 3, as a
@@ -639,13 +686,18 @@ fn node_watched(socket: &Path) -> (mpsc::Sender<String>, mpsc::Receiver<()>) {
 }
 
 /// An `ssh` in `home` that says each run in `asked` with the words it
-/// was given, shows `far joined` and stays until it is ended.
+/// was given, shows `far joined` and stays until it is ended, or,
+/// where it reads a terminal, until that hangs up, as an SSH does:
+/// one that read nothing stood on the machine after its join was
+/// ended.
 fn ssh_that_names(home: &Path) {
     program(
         home,
         "ssh",
         &format!(
-            "echo \"run $*\" >> '{asked}'\necho 'far joined'\nexec sleep 1000\n",
+            "echo \"run $*\" >> '{asked}'\necho 'far joined'\n\
+             if [ -t 0 ]; then exec cat > /dev/null; fi\n\
+             exec sleep 1000\n",
             asked = home.join("asked").display()
         ),
     );
@@ -1681,6 +1733,88 @@ fn a_join_that_cant_keep_the_session_it_saw_writes_it_again_after_its_wait_once_
     );
 }
 
+// WT3NC4 counted, and Z3U3FS passed on (10 December 2026), joins left
+// running on a room after these tests: 588 stood on one. A holder's
+// program leads a session of its own with no terminal that is its
+// own, so a holder killed outright hangs nobody up, and a join that
+// waits for a window reads nothing that would tell it: it stood for
+// ever, on a person's machine as here, for each holder killed while
+// its window was closed. It ends once its own terminal has hung up,
+// on Linux alone, as what tells it is: elsewhere it waits as before.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_join_waiting_for_a_window_ends_once_its_holder_is_killed() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    // The join itself is the hold's program, as a hold a node starts
+    // for a session elsewhere has it: a shell that became the join
+    // would have taken the terminal as its own on its way, and been
+    // hung up with it.
+    let words = kestrel_words(home.path());
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let mut holder = holder_of(home.path(), "killed1", &["--never-joined"], &words);
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches as it waits");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let record = fs::read_to_string(held.join("killed1.json")).expect("the hold's record");
+    let record: serde_json::Value = serde_json::from_str(&record).expect("a record");
+    let join = record["pid"].as_u64().expect("the record says its program");
+    let join = Swept(join.to_string());
+    assert!(runs(&join.0), "the join runs while its holder does");
+
+    // Killed, not asked to end: it ends nothing it started.
+    holder.0.kill().expect("the holder is killed");
+    holder.0.wait().expect("the holder has ended");
+    until("the join ends, its holder killed", || {
+        ended(&join.0).then_some(())
+    });
+}
+
+// Our council 000126: where an older session's seat was still kept
+// beside the hold, a newer one seen as its seat could not be written
+// was written no more, any seat kept being taken for the one in
+// hand; the join started next then followed the older session. Here
+// a seat of another id stands as the window opens, and a folder
+// stands at the name a seat is written under first, so the keep made
+// then fails with the older seat left whole. The folder goes, and
+// the seat comes to say the session the join saw.
+#[test]
+fn a_join_writes_the_session_it_saw_again_over_an_older_seat_once_it_can() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let _holder = holder_told(
+        home.path(),
+        "older1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let seat = held.join("older1.seat");
+    fs::write(&seat, "0e4f skiff 5e55\n").expect("an older seat is kept");
+    let writing = held.join(".older1.seat");
+    fs::create_dir(&writing).expect("a folder where a seat is written first");
+    let mut first = window(&held, "older1");
+    sees(&mut first, "far joined");
+    assert_eq!(
+        fs::read_to_string(&seat).ok().as_deref(),
+        Some("0e4f skiff 5e55\n"),
+        "the keep made as the window opened failed, the older seat left whole"
+    );
+
+    fs::remove_dir(&writing).expect("the folder goes");
+    until(
+        "the join writes the session it saw over the older seat",
+        || {
+            let kept = fs::read_to_string(&seat).ok();
+            (kept.as_deref() == Some("0e50 skiff 5e55\n")).then_some(())
+        },
+    );
+}
+
 // A hold a carry leaves here is given the join as its program while
 // the person's window is on it, so that join starts joined: it never
 // waits and sees no session in its hold as one that waited does. It
@@ -1712,6 +1846,14 @@ fn a_join_started_with_a_window_on_its_hold_keeps_the_session_the_node_lists_the
     record(&held, "open1", Some(1));
 
     let _join = join_of(home.path(), &held, "open1");
+    // The SSH it starts reads no terminal here, so nothing but this
+    // ends what that started.
+    let _below = Swept(until("the SSH says what it started", || {
+        fs::read_to_string(home.path().join("below"))
+            .ok()
+            .filter(|below| below.ends_with('\n'))
+            .map(|below| below.trim().to_owned())
+    }));
 
     let kept = until("the join keeps the session the node lists", || {
         fs::read_to_string(held.join("open1.seat"))

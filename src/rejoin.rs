@@ -705,6 +705,11 @@ const FOLLOWED_AFTER_PART: u32 = 300;
 /// process it started is killed.
 const HUNG_UP_WITHIN: Duration = Duration::from_secs(2);
 
+/// What a join that waits for a window ends with once its own
+/// terminal has hung up: as a shell says of a process a hang-up
+/// ended.
+const HUNG_UP: i32 = 129;
+
 impl Windows {
     /// Those of the hold this process was named: the one its holder
     /// named it ([`hold::HELD_SAID`]), in the folder of the mark it
@@ -1723,12 +1728,91 @@ fn started(words: &[String]) -> io::Result<tokio::process::Child> {
         .spawn()
 }
 
+/// Ends once the terminal this process reads has hung up, as a
+/// hold's has once its holder is gone. A holder's program leads a
+/// session of its own and no terminal ([`hold::holder`]), so a holder
+/// killed outright hangs nobody up, and a join that waits for a
+/// window reads nothing that would tell it: it stood for ever, one
+/// for each holder killed while its window was closed (Z3U3FS's
+/// finding of 10 December 2026, by WT3NC4's count). Told by the
+/// terminal's own hang-up, waited for once in this process on a
+/// thread nothing waits for, on no clock, and nothing is read from
+/// it: what a person types there is the next join's. Never ends
+/// where what this process reads is no terminal, or one whose
+/// hang-up can't be waited for, as none can be off Linux
+/// ([`terminal_hangs_up`]).
+async fn terminal_hung_up() {
+    static TOLD: std::sync::OnceLock<tokio::sync::watch::Receiver<bool>> =
+        std::sync::OnceLock::new();
+    let told = TOLD.get_or_init(|| {
+        let (tell, told) = tokio::sync::watch::channel(false);
+        // Where it can't be waited for, or the machine gives no
+        // thread to wait on, what tells is let go, and the wait
+        // below never ends.
+        let _ = std::thread::Builder::new().spawn(move || {
+            if terminal_hangs_up() {
+                let _ = tell.send(true);
+            }
+        });
+        told
+    });
+    if told.clone().wait_for(|hung_up| *hung_up).await.is_err() {
+        std::future::pending::<()>().await;
+    }
+}
+
+/// Waits, for as long as it takes, until the terminal this process
+/// reads has hung up: asked for nothing that can be read or written
+/// there, so only its hang-up, or a fault of it, ends the wait.
+/// False at once where what this process reads is no device, as a
+/// pipe whose writer has gone would read as hung up, and where the
+/// wait ends otherwise than by a hang-up. False at once off Linux
+/// too: no Mac has run this, and whether macOS's `poll` answers a
+/// hang-up where nothing is asked for went unread, so a join there
+/// waits as it did before rather than end on a hang-up that was
+/// none.
+fn terminal_hangs_up() -> bool {
+    use rustix::event::{PollFd, PollFlags, poll};
+    if !cfg!(target_os = "linux") {
+        return false;
+    }
+    let input = io::stdin();
+    let device = rustix::fs::fstat(&input)
+        .is_ok_and(|is| rustix::fs::FileType::from_raw_mode(is.st_mode).is_char_device());
+    if !device {
+        return false;
+    }
+    loop {
+        let mut asked = [PollFd::new(&input, PollFlags::empty())];
+        match poll(&mut asked, None) {
+            Ok(_) => {
+                let [answered] = &asked;
+                return answered.revents().contains(PollFlags::HUP);
+            }
+            Err(rustix::io::Errno::INTR) => {}
+            Err(_) => return false,
+        }
+    }
+}
+
+/// How a join's wait for a window ended.
+enum Waited {
+    /// A terminal joined its hold.
+    Opened,
+    /// The node said what became of its session.
+    Left(Leaves),
+    /// Its own terminal hung up.
+    HungUp,
+}
+
 impl Over {
     /// Waits, where this join is its hold's program and no terminal
     /// is joined to that hold, until one is, saying so before and
     /// after; or until this machine's node says the session has left,
     /// answering the code the join then ends with: a join that isn't
-    /// there hears of no end from the session's machine.
+    /// there hears of no end from the session's machine. Or until its
+    /// own terminal has hung up ([`terminal_hung_up`]), which ends it
+    /// with [`HUNG_UP`] and nothing said, nobody being there to read.
     async fn waits_for_a_window(&mut self) -> Option<i32> {
         let mut windows = self.windows.take()?;
         if !std::mem::replace(&mut windows.judged, true) && !windows.counts().await {
@@ -1752,7 +1836,7 @@ impl Over {
             // hold couldn't be pointed where its session went.
             let mut watches = true;
             let ended = loop {
-                let left = {
+                let waited = {
                     let waits = (self.watches_again, self.returns_within);
                     let leaving = async {
                         if watches {
@@ -1770,20 +1854,22 @@ impl Over {
                         // none, which the try that follows watches
                         // for ([`Windows::learns`]).
                         biased;
-                        left = leaving => Some(left),
-                        () = windows.turns(true) => None,
+                        left = leaving => Waited::Left(left),
+                        () = windows.turns(true) => Waited::Opened,
+                        () = terminal_hung_up() => Waited::HungUp,
                     }
                 };
-                match left {
-                    None => {
+                match waited {
+                    Waited::Opened => {
                         self.say(&joins_line(&on));
                         break None;
                     }
-                    Some(Leaves::Left(said)) => {
+                    Waited::HungUp => break Some(HUNG_UP),
+                    Waited::Left(Leaves::Left(said)) => {
                         self.say(&said);
                         break Some(0);
                     }
-                    Some(Leaves::Moved(moved, by)) => {
+                    Waited::Left(Leaves::Moved(moved, by)) => {
                         if self.follows(&moved, by) {
                             break Some(hold::holder::PARKED);
                         }
