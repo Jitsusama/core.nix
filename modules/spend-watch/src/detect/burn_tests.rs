@@ -1,5 +1,5 @@
-//! The tests of the burn: the minutes a daemon keeps, read whole only when
-//! an hour gone changes, and which hours burn and which don't.
+//! The tests of the burn: the minutes a daemon keeps, read whole once and
+//! then only the hours that moved, and which hours burn and which don't.
 
 use super::*;
 use crate::detect::tests::{NOW, config, turn};
@@ -32,11 +32,13 @@ fn burns(history: &History) -> Vec<Finding> {
     burns_at(history, NOW)
 }
 
-// A running daemon reads the hour under way on every pass, and the
-// hours gone only once one of them gains or loses a turn, so what it
-// has is what a fresh read finds, a write rolled back included.
+// A running daemon reads the hour under way on every pass, and of the
+// hours gone only the one that gains or loses a turn and the one that
+// just ended, so what it has is what a fresh read finds, a write rolled
+// back included. On 10 December the read of every hour gone at each new
+// hour was 2.5 GB of a 3 GB history, in the hour's first minute.
 #[test]
-fn kept_minutes_are_read_whole_only_when_an_hour_gone_changes() {
+fn kept_minutes_are_read_whole_once_and_then_by_the_hour_that_moved() {
     let history = ordinary();
     let from = NOW - 56.0 * DAY;
     let fresh = |now: f64| Minutes::default().read(&history, from, now).unwrap();
@@ -53,7 +55,11 @@ fn kept_minutes_are_read_whole_only_when_an_hour_gone_changes() {
         kept.read(&history, from, NOW + 2.0).unwrap(),
         fresh(NOW + 2.0)
     );
-    assert_eq!(kept.whole, 2, "a turn arriving late for an hour gone");
+    assert_eq!(
+        (kept.whole, kept.again),
+        (1, 1),
+        "a turn arriving late for an hour gone read more than its hour"
+    );
     history
         .db
         .execute("DELETE FROM turns WHERE session = 'late'", [])
@@ -62,7 +68,20 @@ fn kept_minutes_are_read_whole_only_when_an_hour_gone_changes() {
         kept.read(&history, from, NOW + 3.0).unwrap(),
         fresh(NOW + 3.0)
     );
-    assert_eq!(kept.whole, 3, "a turn forgotten from an hour gone");
+    assert_eq!(
+        (kept.whole, kept.again),
+        (1, 1),
+        "a turn forgotten from an hour gone read more than its hour"
+    );
+    assert_eq!(
+        kept.read(&history, from, NOW + 3.5).unwrap(),
+        fresh(NOW + 3.5)
+    );
+    assert_eq!(
+        (kept.whole, kept.again),
+        (1, 0),
+        "an hour gone was read again though none moved"
+    );
     history.db.execute_batch("BEGIN").unwrap();
     turn(&history, "undone", NOW - 5.0 * HOUR, 3.0);
     kept.read(&history, from, NOW + 4.0).unwrap();
@@ -73,10 +92,55 @@ fn kept_minutes_are_read_whole_only_when_an_hour_gone_changes() {
         fresh(NOW + 5.0),
         "a move handed out again after a rollback was missed"
     );
-    assert_eq!(kept.whole, 5, "a write not committed was kept as read");
+    assert_eq!(kept.whole, 2, "a write not committed was kept as read");
+    turn(&history, "last", NOW + 6.0, 2.0);
     let next = crate::time::hour_start(crate::time::hour_of(NOW) + 1);
-    assert_eq!(kept.read(&history, from, next).unwrap(), fresh(next));
-    assert_eq!(kept.whole, 6, "the next hour");
+    assert_eq!(
+        kept.read(&history, from, next).unwrap(),
+        fresh(next),
+        "the hour that just ended wasn't read as it ended"
+    );
+    assert_eq!(
+        (kept.whole, kept.again),
+        (2, 1),
+        "a new hour read more than the hour that just ended"
+    );
+    // The window moves on with the clock, and what falls out of it goes.
+    let later = next + 3.0 * DAY;
+    let from_later = later - 56.0 * DAY;
+    assert_eq!(
+        kept.read(&history, from_later, later).unwrap(),
+        Minutes::default()
+            .read(&history, from_later, later)
+            .unwrap(),
+        "a window moved on three days didn't read as a fresh one"
+    );
+    assert_eq!(kept.whole, 2, "a window moved on was read whole");
+    // A window reaching back before what was kept is read whole.
+    assert_eq!(
+        kept.read(&history, from, later).unwrap(),
+        Minutes::default().read(&history, from, later).unwrap(),
+        "a window reaching further back didn't read as a fresh one"
+    );
+    assert_eq!(
+        kept.whole, 3,
+        "a window reaching further back wasn't read whole"
+    );
+    // A window moved on past all that was kept, as after two months
+    // asleep, reads its own hours and none before them.
+    turn(&history, "woken", later + 30.0 * DAY, 4.0);
+    let far = later + 60.0 * DAY;
+    let from_far = far - 56.0 * DAY;
+    assert_eq!(
+        kept.read(&history, from_far, far).unwrap(),
+        Minutes::default().read(&history, from_far, far).unwrap(),
+        "a window moved on past all that was kept didn't read as a fresh one"
+    );
+    assert_eq!(
+        (kept.whole, kept.again),
+        (3, 56 * 24),
+        "a window moved on past all that was kept read hours before it"
+    );
 }
 
 #[test]
