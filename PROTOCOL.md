@@ -4324,7 +4324,12 @@ Three seams shape a link:
   all with `[cut]` between, a space on each side of it, beside
   its whole length as `why_chars`, which passes 2048 only
   where why was cut. A refusal says what was asked at one end of why
-  and the reason at the other, so both ends are kept. The
+  and the reason at the other, so both ends are kept. Each of
+  the three is so cut and then kept with each control
+  character, line or paragraph separator and format character
+  in it escaped as a refusal says it, so one may run past its
+  most by its escapes, and each length is of the words as
+  they came. The
   folder is made where it is not there yet, its account's
   alone to read.
   A node that such a machine dials may be told its name, alone, in
@@ -4613,8 +4618,8 @@ Three seams shape a link:
   to the far end and, as it is refused, kept as a JSON line in
   `refused-keys.jsonl` in mycelium's folder: the name said as
   `said`, and of the key that let the link in the machine its
-  line names as `from`, each to its first 200 characters, the
-  name said with each control character among them escaped as
+  line names as `from`, each to its first 200 characters and
+  then with each control character among them escaped as
   the refusal says it, and
   how the line came by that name as
   `pinned` (`hand`, `way` for a way passed on, or `copies`),
@@ -4622,7 +4627,9 @@ Three seams shape a link:
   kept in an hour for a name and a key so pinned, while the
   earlier line lies in the file's last 64 kilobytes and is not
   dated ahead of now; two links that refuse at one moment may
-  each keep one. Beside a node of
+  each keep one, and a line a build before this one kept holds
+  each name as it came, so a name with such a character in it
+  is kept once more in that line's hour. Beside a node of
   a build before this one, which says no name there, such a
   link goes by none, so the word is given only where the node
   is of this build or later. A link that came in under that
@@ -25872,7 +25879,8 @@ is kept on ROOM too, whose person is the one who can end it: a
 line in `refused-keys.jsonl` in the folder the key's line names or
 its login's own, the node's own folder being what went unasked. It
 holds the key's name as `from`, no `asked`, and as `why` all the
-key was told and then `(asked at SOCKET)`. A link refused is
+key was told and then `(asked at SOCKET)`, each cut and then
+escaped as that file's lines are. A link refused is
 dialled again within seconds, so no line is kept where an earlier
 one under that key's name, of that socket and that cause, whatever
 the key asked, lies in the file's last 64 kilobytes dated within
@@ -25884,8 +25892,11 @@ that changes at one socket in that hour is kept at once, one that
 answers there again within the hour of a line of it is kept no
 second time, and two asks refused at one moment may each keep
 one. A name is compared as the line holds it, its first 200
-characters, so two names alike that far keep one line between
-them.
+characters and then escaped, so two names alike that far keep
+one line between them, and the socket and the cause are compared
+escaped too. A line a build before this one kept holds each as
+it came, so a name, a socket or a cause with such a character in
+it is kept once more in that line's hour.
 
 Asked as a plain command with `--through-here` after them, ROOM
 runs those same words of its node's, made ready the same way, and

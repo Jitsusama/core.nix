@@ -6051,7 +6051,8 @@ const REFUSED_TAIL: u64 = 64 * 1024;
 /// only once it has gone or said more, so a line kept as the link
 /// ended would wait on the end it is about. The line says the name
 /// said and, of the key that let the link in (`keyed`), the machine
-/// its line names as `from` and how the line came by that name as
+/// its line names as `from`, as every line of the file holds a
+/// key's name ([`kept_name`]), and how the line came by that name as
 /// `pinned` ([`Keyed::kept_as`]), none of either where no key did:
 /// the name said is the one made out to be there and the key is who
 /// came, on a hand's word or a way's. No more than one is kept in
@@ -6060,8 +6061,7 @@ const REFUSED_TAIL: u64 = 64 * 1024;
 /// refusal is answered, so it reads the end of one file and writes
 /// one line, and waits on nothing else.
 fn refused_names_kept(state: PathBuf, keyed: &Keyed) {
-    let first = |far: &str| far.chars().take(REFUSED_FROM_MOST).collect::<String>();
-    let key = keyed.kept_as().map(|(far, pinned)| (first(far), pinned));
+    let key = (keyed.kept_as()).map(|(far, pinned)| (kept_name(far), pinned));
     link::copies::keep_refusals_by(move |said, why| {
         let now = jiff::Timestamp::now();
         let key = key.as_ref().map(|(far, pinned)| (far.as_str(), *pinned));
@@ -6177,20 +6177,29 @@ fn keep_anothers(state: &Path, from: &str, socket: &Path, refused: &io::Error) {
 /// 000113, F11 and F14, and the owner's order on it). So an account
 /// that changes there is kept at once, and one that answers again
 /// within the hour of a line of it is kept no second time. The
-/// name is held to what a line keeps of it ([`keep_refused`]), so
+/// name is held to what a line keeps of it ([`kept_name`]), so
 /// two names alike that far hush each other. A why cut in its
 /// middle ([`both_ends`]) keeps its end, where the socket stands,
 /// and its opening, where as much of the cause as is compared
-/// stands ([`REFUSED_CAUSE_MOST`]).
+/// stands ([`REFUSED_CAUSE_MOST`]). A line holds each with its
+/// controls escaped ([`keep_refused`]), so the socket and the cause
+/// are compared escaped as the name is: compared as given, a name
+/// or a socket with a control in it would find no line of its own
+/// and keep one a dial. A line kept by a build before 10 December
+/// 2026 holds them as given, so such a one is kept once more in
+/// that line's hour.
 fn told_lately(
     state: &Path,
     from: &str,
     (cause, asked_at): (&str, &str),
     now: jiff::Timestamp,
 ) -> bool {
-    let from: String = from.chars().take(REFUSED_FROM_MOST).collect();
+    let from = kept_name(from);
+    let escaped = mycelium::declared::controls_escaped;
+    let (cause, asked_at) = (escaped(cause), escaped(asked_at));
     refused_tail(state).iter().any(|kept| {
-        let judged_so = |why: &str| why.ends_with(asked_at) && why.contains(cause);
+        let judged_so =
+            |why: &str| why.ends_with(asked_at.as_str()) && why.contains(cause.as_str());
         kept["from"].as_str() == Some(from.as_str())
             && kept["asked"].is_null()
             && kept["why"].as_str().is_some_and(judged_so)
@@ -7122,18 +7131,36 @@ fn both_ends(words: &str, most: usize) -> String {
 /// its first [`REFUSED_ASK_MOST`] beside its whole length
 /// (`asked_chars`), and why whole or by its two ends
 /// ([`both_ends`]), [`REFUSED_WHY_MOST`] at most, beside its whole
-/// length (`why_chars`).
+/// length (`why_chars`). Each of the three is so cut and then kept
+/// with its control and format characters escaped, as a refusal
+/// says them, so one may run past its most by its escapes and each
+/// length is of the words as they came: a key asks any bytes it
+/// likes, a name may be one a way passed on, and whoever reads the
+/// file may print a line of it (the security seat's row of 10
+/// December 2026, and the owner's order on it). What reads a line
+/// compares each as kept ([`told_lately`]).
 fn keep_refused(state: &Path, from: &str, original: Option<&str>, why: &str) {
+    let escaped = mycelium::declared::controls_escaped;
     let first = |words: &str, most| words.chars().take(most).collect::<String>();
     let line = serde_json::json!({
         "at": jiff::Timestamp::now().to_string(),
-        "from": first(from, REFUSED_FROM_MOST),
-        "asked": original.map(|asked| first(asked, REFUSED_ASK_MOST)),
+        "from": kept_name(from),
+        "asked": original.map(|asked| escaped(&first(asked, REFUSED_ASK_MOST))),
         "asked_chars": original.map(|asked| asked.chars().count()),
-        "why": both_ends(why, REFUSED_WHY_MOST),
+        "why": escaped(&both_ends(why, REFUSED_WHY_MOST)),
         "why_chars": why.chars().count(),
     });
     refusal_kept(state, &line);
+}
+
+/// A key's name as a line of `refused-keys.jsonl` holds it, and as
+/// what reads a line for a name compares it ([`told_lately`],
+/// [`refused_lately`]): its first [`REFUSED_FROM_MOST`] characters,
+/// each control and format character among them escaped as a
+/// refusal says it.
+fn kept_name(from: &str) -> String {
+    let first: String = from.chars().take(REFUSED_FROM_MOST).collect();
+    mycelium::declared::controls_escaped(&first)
 }
 
 /// Adds `line` to `state`'s `refused-keys.jsonl`, making that

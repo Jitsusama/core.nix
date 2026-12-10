@@ -1666,7 +1666,8 @@ pub fn kit_said_at_start(kit: &Kit) -> String {
 /// escaped, so a name within it can't start a line of its own, and each
 /// format character too, so it can't turn the direction the rest of the
 /// line reads in; the rest, such as its apostrophes, as is.
-pub(crate) fn controls_escaped(text: &str) -> String {
+#[must_use]
+pub fn controls_escaped(text: &str) -> String {
     text.chars()
         .map(|c| {
             if escaped(c) {
