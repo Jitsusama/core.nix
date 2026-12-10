@@ -359,8 +359,10 @@ Programs run beside the repository rather than built into the command:
   as it lands on main, laid in a checkout of its own kept under
   `CARGO_TARGET_DIR`, so a test main gained since the head was cut
   is run against it. That checkout is named for the run's own, and
-  one run at a time holds it: a second with a tip in the same
-  checkout lays nothing, runs no step and ends `no-tip`. Its tests
+  one run with a tip at a time holds the run's own checkout, by
+  `writers-gate.held` in its git folder: a second with a tip in the
+  same checkout, wherever it keeps its targets, lays nothing, runs
+  no step and ends `no-tip`; a run with no tip takes no hold. Its tests
   are built in folders of that checkout's own, so no other tree's
   build is run as the tip's; `tip-*` and `tip-*.built` under `gate`
   may be removed while no run is going, and the next makes them
