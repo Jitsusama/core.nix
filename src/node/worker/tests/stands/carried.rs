@@ -8,6 +8,7 @@
 //! stands as it did.
 
 use std::fs;
+use std::time::Duration;
 
 use serde_json::json;
 
@@ -114,4 +115,150 @@ async fn a_seat_no_carry_took_from_here_stands_past_its_close_as_it_did() {
         holdings.let_go_ended(&shared);
         assert!(stands(&shared.store, SEAT), "and past a look, where {case}");
     }
+}
+
+// A row of 10 December 2026, read in source and seen on no room that
+// day: a pi its holder runs itself names the join of its carried
+// session as its hold's next command and leaves by a park woken at
+// once, so the hold lives and the presence stood. It is the node's
+// own, living while the node does, so the word of the machine the
+// session went to was refused for as long as the window was kept.
+// The node's reading of carried ends can't be asked as it is: seen
+// here, its done file written, the carry reads as back.
+#[tokio::test]
+async fn a_seat_whose_session_was_carried_from_here_is_let_go_as_it_closes_in_a_hold_that_lives() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = carrying_room(room.path());
+    let holdings = Holdings::default();
+    let present = connects(&shared, &holdings, Some(500));
+    let answer = present.be(presence(SEAT, "3WRKR5"));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    carried(&shared, SEAT, 0);
+    left(&shared, SEAT);
+    shared.read_sessions();
+    assert!(
+        !(shared.carried_away().expect("the carries read")).contains(SEAT),
+        "seen here with its done file written, its carry reads as back"
+    );
+    let said = says("is let go as its connection closes");
+    present.leave();
+    assert!(
+        !stands(&shared.store, SEAT),
+        "its presence is let go, though the hold it ran in lives"
+    );
+    (shared.store.put_presence(SEAT, "tern", &on_tern()))
+        .expect("the living word of the machine it went to is kept");
+    assert_eq!(
+        says("is let go as its connection closes") - said,
+        1,
+        "and the log says so"
+    );
+}
+
+// One that stood because the carries couldn't be read as it closed
+// is let go at the look that reads them.
+#[tokio::test]
+async fn a_carried_seat_that_stood_while_the_carries_were_unread_goes_at_the_look_that_reads_them()
+{
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = carrying_room(room.path());
+    let holdings = Holdings::default();
+    let present = connects(&shared, &holdings, Some(500));
+    let answer = present.be(presence(SEAT, "3WRKR5"));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    fs::create_dir(&shared.carries).expect("a folder where the carries are kept");
+    shared.read_sessions();
+    present.leave();
+    assert!(
+        stands(&shared.store, SEAT),
+        "it stands while what took it can't be read"
+    );
+    fs::remove_dir(&shared.carries).expect("the folder goes");
+    carried(&shared, SEAT, 0);
+    left(&shared, SEAT);
+    holdings.let_go_ended(&shared);
+    assert!(
+        !stands(&shared.store, SEAT),
+        "the look that reads its carry lets it go"
+    );
+}
+
+// A lead's term of that day, the gap this opens: a seat whose
+// program starts again in place while its own carry is in flight is
+// let go at that close and present again as it presents. Across the
+// gap nobody is told anything of it, past the five minutes at which
+// a seat nothing said again is told of; its carry still reads as on
+// its way, so nothing here reopens it; and back, it is the one seat.
+#[tokio::test(start_paused = true)]
+async fn a_seat_started_again_in_place_while_its_carry_is_in_flight_is_told_of_to_nobody_and_is_one_seat()
+ {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = carrying_room(room.path());
+    let holdings = Holdings::default();
+    let present = connects(&shared, &holdings, Some(500));
+    let answer = present.be(presence(SEAT, "3WRKR5"));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    carried(&shared, SEAT, 0);
+    shared.read_sessions();
+    present.leave();
+    assert!(!stands(&shared.store, SEAT), "it is let go at that close");
+    tokio::time::advance(Duration::from_secs(360)).await;
+    holdings.let_go_ended(&shared);
+    shared.read_sessions();
+    let sessions = shared.lock().state.sessions();
+    let later = jiff::Timestamp::now() + jiff::SignedDuration::from_mins(10);
+    shared.tell_lost(&sessions, later);
+    assert!(
+        shared.store.message_ids(0).is_empty(),
+        "nobody is told of it: no loss, and no seat nothing said again"
+    );
+    assert!(
+        (shared.carried_away().expect("the carries read")).contains(SEAT),
+        "its carry reads as on its way, so nothing here opens it again"
+    );
+    let again = connects(&shared, &holdings, Some(500));
+    let answer = again.be(presence(SEAT, "3WRKR5"));
+    assert!(answer.is_ok(), "it presents as itself: {answer:?}");
+    assert_eq!(seats(&shared, SEAT), 1, "and is the one seat");
+    shared.read_sessions();
+    let seen = shared.lock().state.sessions();
+    let seen: Vec<_> = seen.iter().filter(|one| one.id == SEAT).collect();
+    assert!(
+        matches!(seen.as_slice(), [one] if one.machine == "skiff"),
+        "which every read of this node's sessions sees once, here: {seen:?}"
+    );
+}
+
+// The same term's other half: where that carry then fails before a
+// start was asked where it went, the session is brought back and
+// presents as itself. Its peers' word of it is the one seat: tern's
+// is refused again, and a close in its hold stands as before, its
+// carry no end of it any more.
+#[tokio::test]
+async fn a_seat_brought_back_after_its_carry_failed_before_a_start_is_the_one_seat_and_stands() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = carrying_room(room.path());
+    let holdings = Holdings::default();
+    let present = connects(&shared, &holdings, Some(500));
+    let answer = present.be(presence(SEAT, "3WRKR5"));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    let at = carried(&shared, SEAT, 0);
+    left(&shared, SEAT);
+    shared.read_sessions();
+    present.leave();
+    assert!(!stands(&shared.store, SEAT), "it is let go as it closes");
+    failed(&shared, SEAT, at, "push");
+    let back = connects(&shared, &holdings, Some(500));
+    let answer = back.be(presence(SEAT, "3WRKR5"));
+    assert!(answer.is_ok(), "it presents as itself: {answer:?}");
+    assert_eq!(seats(&shared, SEAT), 1, "the one seat");
+    let refused = shared.store.put_presence(SEAT, "tern", &on_tern());
+    assert!(refused.is_err(), "and no word of tern's stands beside it");
+    shared.read_sessions();
+    back.leave();
+    assert!(
+        stands(&shared.store, SEAT),
+        "a close in its hold stands again, its carry failed with nothing started"
+    );
+    assert_eq!(seats(&shared, SEAT), 1, "still the one seat");
 }
