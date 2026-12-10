@@ -11,7 +11,7 @@
 
 use super::carried::{carried, heard};
 use super::carried_beside::{as_its_links_end, tells_its_seat};
-use super::carries_itself::{Seated, skiff_seated_alone, told_its_seat};
+use super::carries_itself::{Seated, listed, skiff_seated_alone, told_its_seat};
 use super::room_eases::its_seat_to_tern;
 use super::seated::QUEST;
 use super::*;
@@ -322,4 +322,175 @@ async fn a_room_beside_that_doesnt_declare_its_launcher_takes_an_arrival_is_carr
     assert!(untold(dir.path()), "its seat is told nothing by either");
     let asked = tokio::time::timeout(Duration::from_millis(200), asks.recv()).await;
     assert!(asked.is_err(), "and tern's end is asked nothing: {asked:?}");
+}
+
+/// What the refusal of a carry says where skiff can't read whether
+/// `to` is a room beside it, before what it couldn't read.
+fn unread(to: &str) -> String {
+    format!(
+        "whether {to} is a room beside this one couldn't be read, so {to} couldn't be \
+         asked first whether it would let its arrival: "
+    )
+}
+
+/// The faults a record skiff tells its rooms beside by may read
+/// with, each by its name here and what a refusal says couldn't be
+/// read: what the machine that made it last said was kept with a
+/// fault; the record of which machine made it is no file; and that
+/// record is there and names no machine.
+const FAULTS: [(&str, &str); 3] = [
+    ("unkept", "siblings-unkept"),
+    ("no file", "made-by: "),
+    ("unfit", "made-by: names no machine"),
+];
+
+/// Skiff with its seat and tern's end answering yes, where a
+/// record skiff tells its rooms beside by reads with `fault`, one
+/// of [`FAULTS`] by its name.
+async fn skiff_unread(dir: &Path, store: &Memory, fault: &str) -> Seated {
+    let room = skiff_seated_alone(dir, store).await;
+    drop(weighs_beside(&room, "tern", Some(WEIGHED)).await);
+    let state = dir.join("places").join("state");
+    match fault {
+        "unkept" => fs::write(state.join("siblings-unkept"), "").expect("the fault's mark"),
+        "unfit" => fs::write(state.join("made-by"), "no machine!").expect("written over"),
+        _ => {
+            fs::remove_file(state.join("made-by")).expect("the record is taken away");
+            fs::create_dir(state.join("made-by")).expect("and a folder stands in its place");
+        }
+    }
+    room
+}
+
+/// Stops skiff, so a carry it made where it should have refused
+/// goes no further and a test of a refusal ends where it fails.
+fn stopped(room: &Shared<Memory>) {
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+// A room that can't read which machine made it, or which rooms that
+// machine said stand beside it, can't tell a room beside from any
+// other machine. The judgement every carry a node keeps goes by
+// took the machine for no room then and asked nothing: it refuses
+// instead, saying what couldn't be read. This holds that judgement
+// itself: on a room a seat's own carry and a program's are refused
+// for two of these faults by reads ahead of it, and a made node that
+// serves a quests' record comes to it with nothing ahead.
+#[tokio::test]
+async fn a_room_that_cant_read_its_rooms_beside_lets_no_carry_go_unasked() {
+    for (fault, record) in FAULTS {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let room = skiff_unread(dir.path(), &store, fault).await;
+        let seat = listed(&room, "01b2");
+        let weighed = room
+            .weighed_there(&seat, "7WRKR1", (QUEST, "tern"), ("7WRKR1", WHY))
+            .await;
+        let why = weighed.expect_err("a carry it can't tell the room of is refused");
+        assert!(
+            why.starts_with("7WRKR1 isn't carried to tern, and still runs here: ")
+                && why.contains(&unread("tern"))
+                && why.contains(record),
+            "saying its seat still runs and which record didn't read ({fault}): {why}"
+        );
+    }
+}
+
+// The person's own carry of a seat to such a machine was left to
+// run where it was asked, held to nothing the room beside declares:
+// it is refused the same, with the seat told nothing.
+#[tokio::test]
+async fn the_persons_carry_from_a_room_that_cant_read_its_rooms_beside_tells_no_seat() {
+    for (fault, record) in FAULTS {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let room = skiff_unread(dir.path(), &store, fault).await;
+        let end = as_its_links_end(dir.path(), &room);
+        let told = tells_its_seat(&end, "tern").await;
+        stopped(&room);
+        let why = refused(&told);
+        assert!(
+            why.starts_with("7WRKR1 isn't carried to tern: ")
+                && why.contains(&unread("tern"))
+                && why.contains(record),
+            "refused, saying which record didn't read ({fault}): {told:?}"
+        );
+        assert!(untold(dir.path()), "its seat is told nothing ({fault})");
+    }
+}
+
+// Where the record of which machine made the room is what can't be
+// read, the room can't tell which machine is home either: the
+// person's carry there was told as any carry home is, and is refused
+// the same now, since a room beside would read as home by it.
+#[tokio::test]
+async fn the_persons_carry_home_from_a_room_that_cant_read_its_maker_tells_no_seat() {
+    for (fault, record) in &FAULTS[1..] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let room = skiff_unread(dir.path(), &store, fault).await;
+        let end = as_its_links_end(dir.path(), &room);
+        let told = tells_its_seat(&end, "kestrel").await;
+        stopped(&room);
+        let why = refused(&told);
+        assert!(
+            why.starts_with("7WRKR1 isn't carried to kestrel: ")
+                && why.contains(&unread("kestrel"))
+                && why.contains(record),
+            "refused, saying which record didn't read ({fault}): {told:?}"
+        );
+        assert!(untold(dir.path()), "its seat is told nothing ({fault})");
+    }
+}
+
+// Where the rooms' record is what can't be read, the record of which
+// machine made the room still reads, so home is told from every other
+// machine and a carry there is told as it was, by the machine the
+// person sits at.
+#[tokio::test]
+async fn the_persons_carry_home_from_a_room_that_cant_read_its_rooms_beside_goes_as_it_did() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_unread(dir.path(), &store, "unkept").await;
+    let end = as_its_links_end(dir.path(), &room);
+    let told = tells_its_seat(&end, "kestrel").await;
+    stopped(&room);
+    assert!(
+        matches!(
+            &told,
+            Answer::Ok(Response::Steered { machine, by: None, carries_on: false, carries_with: false })
+                if machine == "skiff"
+        ),
+        "its seat is told, and its node carries nothing on: {told:?}"
+    );
+}
+
+// A look reads the same answer of each machine it might carry a seat
+// to, and keeps the seat from one it can't tell of in the carry's
+// own words, so it never chooses a room its carry would refuse. On a
+// room two reads ahead of this one keep the seat for these faults;
+// a node that is held to no such read comes to it first, as here.
+#[tokio::test]
+async fn a_look_keeps_a_seat_from_a_machine_it_cant_tell_is_a_room_beside() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_unread(dir.path(), &store, "unkept").await;
+    let seat = (
+        "01b2".to_owned(),
+        "7WRKR1".to_owned(),
+        Some(QUEST.to_owned()),
+    );
+    let machines = vec![("tern".to_owned(), true), ("kestrel".to_owned(), true)];
+    let kept = room.eased_to_no_more(&(vec![seat], machines), &BTreeMap::new(), false);
+    let from = kept.get("01b2").cloned().unwrap_or_default();
+    let why = from.get("tern").cloned().unwrap_or_default();
+    assert!(
+        why.starts_with("7WRKR1 isn't carried to tern: ") && why.contains(&unread("tern")),
+        "its seat is kept from tern, which it can't tell of: {from:?}"
+    );
+    assert!(
+        (from.get("kestrel")).is_none_or(|why| !why.contains("couldn't be read")),
+        "and not so from the machine that made it, which is no room beside: {from:?}"
+    );
 }

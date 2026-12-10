@@ -9919,7 +9919,20 @@ the room's node then refuses to place and no mark that can't be
 made: those leave the seat ended with its arrival failed, which the
 node of the room it left mends by asking after the arrival
 (`Unbegun`). A carry from the machine that made a room, or from any
-machine that is no room, is asked neither.
+machine that is no room, is asked neither. A room that can't read
+which machine made it, or which rooms that machine named beside it,
+can't tell a room beside from any other machine, so it carries no
+seat to a machine it can't tell of: `ADDRESS isn't carried to ROOM:
+whether ROOM is a room beside this one couldn't be read, so ROOM
+couldn't be asked first whether it would let its arrival: WHAT`,
+WHAT being what couldn't be read, and `, and still runs here` after
+ROOM as above where the node had the carry to keep. Where the rooms'
+record is what can't be read, the machine that made the room is
+still told from them, and a carry to it goes as before. Where the
+record of its maker can't be read, or is there and names no machine,
+no carry goes to any machine, the one that made it among them. Its
+look keeps a seat from such a machine in the same words. It reads
+again at the next carry asked.
 
 ### A Machine Easing Itself
 
