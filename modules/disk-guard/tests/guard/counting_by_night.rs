@@ -53,7 +53,7 @@ pub(crate) fn found(root: &std::path::Path) -> std::io::Result<Option<Counted>> 
 /// Has `guard` count with a counter that notes each asking in
 /// `asked`. Its first count reads until it is told to stop where
 /// `held`, and says nothing then; every other counts at once.
-fn counting(guard: &mut Guard, asked: &Arc<AtomicUsize>, held: bool) {
+pub(crate) fn counting(guard: &mut Guard, asked: &Arc<AtomicUsize>, held: bool) {
     let asked = Arc::clone(asked);
     let counter: Counter = Arc::new(move |root, _, _, _, stop| {
         if asked.fetch_add(1, Ordering::Relaxed) > 0 || !held {

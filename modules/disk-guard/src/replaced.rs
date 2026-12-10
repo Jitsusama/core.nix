@@ -112,7 +112,8 @@ pub struct Uses {
 }
 
 /// A mark this guard placed on a folder: when, and on which folder, by
-/// the handle the watch read before marking it.
+/// the handle the watch answered as it marked it, which names the mount
+/// it was marked through too.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Heard {
     pub since: f64,
@@ -201,7 +202,8 @@ impl Uses {
     /// Since when this guard has heard every one of `dirs` without a gap:
     /// its mark on each, on the folder there now, and its last lost
     /// events. Nothing when one isn't marked, or was made anew since, or
-    /// there are none.
+    /// had its filesystem unmounted and mounted again since, or there are
+    /// none.
     pub fn heard_since(&self, dirs: &[PathBuf]) -> Option<f64> {
         if dirs.is_empty() {
             return None;
@@ -242,11 +244,51 @@ impl Uses {
 
     /// When a build was last used: its newest open, when it was written if
     /// later, and never before its `deps` was watched, since an open before
-    /// then went unseen. Nothing when nobody watches it.
+    /// then went unseen. Nothing when nobody watches it, nor when the
+    /// folder this guard marked there [`Uses::lost_its_mark`].
     pub fn last_used(&self, build: &Build) -> Option<f64> {
         let since = *self.watched.get(&build.deps)?;
+        if self.lost_its_mark(&build.deps) {
+            return None;
+        }
         let opened = build.files.iter().filter_map(|file| self.opened.get(file));
         Some(opened.fold(since.max(build.written), |last, &at| last.max(at)))
+    }
+}
+
+impl Uses {
+    /// Whether the folder this guard marked at `dir` is no longer the
+    /// one there, reached as it was: made anew, or its filesystem
+    /// unmounted and mounted again, either of which dropped the mark
+    /// with nothing said, so what was opened in it since went unheard.
+    /// The hour's walk marks it again and dates it from then; until it
+    /// does, a survey reads it as unwatched. A guard that holds no mark
+    /// there, as `plan` holds none, has nothing to judge by.
+    fn lost_its_mark(&self, dir: &Path) -> bool {
+        self.heard.get(dir).is_some_and(|heard| {
+            // One that can't be read is not known to be the one marked.
+            crate::opens::handle(dir).ok().as_ref() != Some(&heard.handle)
+        })
+    }
+
+    /// What the guard says of the folders among `marked`, each by its
+    /// path, when its mark landed and its handle, that it heard through
+    /// another mount than they are marked through now, or nothing where
+    /// there are none.
+    #[must_use]
+    pub fn mounted_again(&self, marked: &[(PathBuf, f64, Vec<u8>)]) -> Option<String> {
+        let mut again = marked.iter().filter(|(dir, _, handle)| {
+            let heard = self.heard.get(dir);
+            heard.is_some_and(|heard| crate::opens::mounted_again(&heard.handle, handle))
+        });
+        let (first, ..) = again.next()?;
+        Some(format!(
+            "disk-guard: {} build folders were mounted again since they were marked ({}, the \
+             first), so what was opened in them meanwhile went unheard and their builds are \
+             watched from now",
+            again.count() + 1,
+            crate::quoted(first)
+        ))
     }
 }
 

@@ -9,13 +9,16 @@ fn walked(world: &PageWorld, markdown: &str) -> String {
     walked_in(world, markdown, None)
 }
 
+/// The name a page walked in a folder is read by.
+const NOTES: &str = "notes.md";
+
 /// The same, for a page in the folder `base`, which its pictures' paths
 /// start from and which says whether it is a copy.
 fn walked_in(world: &PageWorld, markdown: &str, base: Option<&std::path::Path>) -> String {
     program(
         markdown,
         "notes",
-        base,
+        base.map(|base| base.join(NOTES)).as_deref(),
         &Pieces::new(),
         world,
         crate::page::Width::whole(),
@@ -282,8 +285,7 @@ fn a_picture_too_heavy_or_of_no_file_is_a_box_saying_why_on_his_own_page() {
 #[test]
 fn a_page_others_write_shows_a_picture_beside_it_and_fetches_none_until_he_asks() {
     let world = PageWorld::new(&[], std::path::Path::new("/nowhere"));
-    let theirs = crate::web::tests::others().join("walk-waits");
-    std::fs::create_dir_all(&theirs).expect("a folder others write in");
+    let theirs = crate::web::tests::theirs("walk-waits");
     std::fs::write(
         theirs.join("plate.svg"),
         "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
@@ -293,10 +295,15 @@ fn a_page_others_write_shows_a_picture_beside_it_and_fetches_none_until_he_asks(
     let page = format!("![A plate](plate.svg)\n\n![A chart]({named})\n");
     let waiting = walked_in(&world, &page, Some(&theirs));
     let unasked = !crate::web::asked(named);
-    crate::web::ask_of(&theirs);
+    crate::web::ask_of(&theirs.join(NOTES));
     let asked = walked_in(&world, &page, Some(&theirs));
-    // Gone before anything is judged, so a case that fails leaves no folder.
-    let _ = std::fs::remove_dir_all(crate::web::tests::others());
+    // What its writer adds after his ask is no part of it.
+    let added = "https://reader.invalid/added-by-others.png";
+    let later = walked_in(
+        &world,
+        &format!("{page}\n![A late one]({added})\n"),
+        Some(&theirs),
+    );
     assert!(
         waiting.contains("#pic(\"/pictures/0.svg\", \"A plate\""),
         "a page others write has the picture beside it shown: {waiting}"
@@ -310,6 +317,13 @@ fn a_page_others_write_shows_a_picture_beside_it_and_fetches_none_until_he_asks(
         asked.contains("#picture(\"A chart\")") && crate::web::asked(named),
         "once he asked, its picture on the web is asked for, its box saying only what it \
          shows: {asked}"
+    );
+    assert!(
+        later.contains("#picture(\"A chart\")")
+            && later.contains(&format!("#picture(\"A late one ({})\")", crate::web::WAITS))
+            && !crate::web::asked(added),
+        "a picture added after his ask waits for one of its own, beside the one he asked \
+         for: {later}"
     );
 }
 

@@ -163,7 +163,8 @@ pub enum Line {
         /// step, or where it was cut short.
         rested: Option<usize>,
         /// Whether a writers' hold beginning cut it short, as it does a
-        /// measure of the holders, which begins again as the hold ends.
+        /// measure of the holders, which begins again as the hold ends;
+        /// for `store`, whether the read failed or was stopped.
         cut_short: bool,
     },
     /// One of the costliest walks a measure of the holders made, of the

@@ -83,8 +83,7 @@ impl Walker<'_> {
         // and it's asked for where the page may ask (web.rs's Page).
         if crate::web::is_web(src) {
             let Some(bytes) = crate::web::cached(src) else {
-                self.page.want(src);
-                return Err(self.page.unasked());
+                return Err(self.page.want(src));
             };
             return self.put_picture(bytes).ok_or(None);
         }

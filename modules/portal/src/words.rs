@@ -145,9 +145,10 @@ pub fn first_letter<T>(screen: &Term<T>, from: Point) -> Point {
 }
 
 /// Where Vim's `w` takes a cursor: the start of the next word, or the
-/// next empty line; with neither left on the screen, the last square
-/// of the word it's on.
-pub fn on<T>(screen: &Term<T>, from: Point, word: Word) -> Point {
+/// next empty line; or, with neither left on the screen, the last
+/// square of the word it's on, said apart: Vim's Visual cursor goes
+/// a square past that one, where its Normal one stays on it.
+pub fn next<T>(screen: &Term<T>, from: Point, word: Word) -> Result<Point, Point> {
     let kind = |point: Point| word.kind(screen.grid()[point].c);
     let started = kind(from);
     let mut point = from;
@@ -155,7 +156,7 @@ pub fn on<T>(screen: &Term<T>, from: Point, word: Word) -> Point {
     // Past what's left of the word it's on.
     loop {
         let Some((next, ended)) = after(screen, point) else {
-            return held;
+            return Err(held);
         };
         point = next;
         if started == Kind::Blank || ended || kind(point) != started {
@@ -166,14 +167,14 @@ pub fn on<T>(screen: &Term<T>, from: Point, word: Word) -> Point {
     // Over the blanks to the next word, a line that ends being one.
     while kind(point) == Kind::Blank {
         if empty_line(screen, point) {
-            return point;
+            return Ok(point);
         }
         let Some((next, _)) = after(screen, point) else {
-            return held;
+            return Err(held);
         };
         point = next;
     }
-    point
+    Ok(point)
 }
 
 /// Where Vim's `b` takes a cursor: the start of the word it's in, or
@@ -204,18 +205,14 @@ pub fn back<T>(screen: &Term<T>, from: Point, word: Word) -> Point {
 }
 
 /// Where Vim's `e` takes a cursor: the last square of the word it's
-/// in, or of the next where it's at a word's end already; it stays
-/// where no word comes after.
-pub fn end<T>(screen: &Term<T>, from: Point, word: Word) -> Point {
+/// in, or of the next where it's at a word's end already; none where
+/// no word comes after, where Vim's Normal cursor stays and its
+/// Visual one goes a square past the last letter.
+pub fn ends<T>(screen: &Term<T>, from: Point, word: Word) -> Option<Point> {
     let kind = |point: Point| word.kind(screen.grid()[point].c);
-    let Some((mut point, _)) = after(screen, from) else {
-        return from;
-    };
+    let (mut point, _) = after(screen, from)?;
     while kind(point) == Kind::Blank {
-        match after(screen, point) {
-            Some((next, _)) => point = next,
-            None => return from,
-        }
+        point = after(screen, point)?.0;
     }
     let of = kind(point);
     while let Some((next, ended)) = after(screen, point) {
@@ -224,7 +221,7 @@ pub fn end<T>(screen: &Term<T>, from: Point, word: Word) -> Point {
         }
         point = next;
     }
-    point
+    Some(point)
 }
 
 /// Where Vim's `ge` takes a cursor: the last square of the word
@@ -333,6 +330,19 @@ mod tests {
 
     use super::*;
     use crate::written::screen;
+
+    /// Where Vim's `w` takes Normal's cursor, which with no word left
+    /// on the screen stays on the last square of the one it's on.
+    fn on<T>(screen: &Term<T>, from: Point, word: Word) -> Point {
+        let (Ok(point) | Err(point)) = next(screen, from, word);
+        point
+    }
+
+    /// Where Vim's `e` takes Normal's cursor, which stays where no
+    /// word comes after.
+    fn end<T>(screen: &Term<T>, from: Point, word: Word) -> Point {
+        ends(screen, from, word).unwrap_or(from)
+    }
 
     /// The squares a key visits pressed over and over from the
     /// screen's first, each as its row and column, until it moves no

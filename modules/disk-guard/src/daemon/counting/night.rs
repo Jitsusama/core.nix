@@ -40,6 +40,18 @@ pub(super) enum Ended {
     Held,
 }
 
+impl Ended {
+    /// Whether the night's count is over, as `night` stands: nothing
+    /// of it is tried again before tomorrow.
+    pub fn over(self, night: &Night) -> bool {
+        match self {
+            Ended::Whole | Ended::Nothing | Ended::OtherKinds => true,
+            Ended::Held => night.spent(),
+            Ended::Short | Ended::Moved => false,
+        }
+    }
+}
+
 /// How many passes of a night may find a disk held by another count
 /// before the night leaves it: the first and twelve more, each five
 /// minutes after the one before ended, so about an hour where the
