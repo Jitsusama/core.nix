@@ -556,6 +556,69 @@ expect 0 worded helper-cut "red: helper" \
   "a new test of the name of a function cut under a test attribute a comment holds is named"
 expect 0 worded helper-cut "1 red first, 0 pins that passed before." "and no other is"
 
+# A test added whole is read the same way, by the comments its own
+# lines open and close: the function a comment holds between the
+# attribute and the test's own is no test, and an attribute and a
+# function a comment holds whole are none.
+git checkout -q -b whole-over worded
+printf '%s\n' '#[test]' '/*' 'fn draft() {}' '*/' 'fn holds() {}' >> src/tests.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded whole-over "red: holds" \
+  "a test added whole, a comment between its attribute and its function, is named by its own"
+expect 0 worded whole-over "1 red first, 0 pins that passed before." \
+  "and the function the comment holds is no test added"
+
+git checkout -q -b whole-held worded
+printf '%s\n' '/*' '#[test]' 'fn draft() {}' '*/' >> src/tests.rs
+commit 'test(src): draft it'
+echo 'plain weak calm still spare more' > src/lib.rs
+commit 'fix(src): more'
+expect 0 worded whole-held "adds no test" "a test added whole inside a comment is no test added"
+
+# A comment whose lines changed is read on each side by that side's
+# own lines: the test under it, its line changed and its name kept,
+# is the one cut and no test added. The comment's opening line is
+# the second the file holds of those words, so both are laid over.
+git checkout -q -b said-anew worded
+relaid src/tests.rs '/* said' '/* told'
+relaid src/tests.rs '/* said' '/* told'
+relaid src/tests.rs '   of it' '   of that'
+relaid src/tests.rs 'fn spoken() {}' 'async fn spoken() {}'
+commit 'test(src): await in it'
+echo 'plain weak calm still spare more' > src/lib.rs
+commit 'fix(src): more'
+laid_under said-anew '-/* said' '-   of it' worded
+expect 0 worded said-anew "adds no test" \
+  "a test whose line changed under a comment whose lines changed too is no test added"
+
+# Nor does a comment BASE left open in one file reach into the next
+# on its side.
+git checkout -q -b opened worded
+echo '/* never closed' > src/ahead.rs
+commit 'test(src): leave one open'
+git checkout -q -b shut-signed opened
+echo '// closed' > src/ahead.rs
+relaid src/tests.rs 'fn spoken() {}' 'async fn spoken() {}'
+commit 'test(src): await in it'
+echo 'plain weak calm still spare more' > src/lib.rs
+commit 'fix(src): more'
+expect 0 opened shut-signed "adds no test" \
+  "a test whose line changed, in a file after one BASE ended inside a comment, is no test added"
+
+# A letter straight after a string's close is that string's suffix,
+# as a macro may be handed one, and opens no raw string: the plain
+# string after it ends where Rust ends it, and a test below is named.
+git checkout -q -b suffixed worded
+printf '%s\n' 'const A: &str = stringify!("a"r"\"/*");' \
+  'const B: &str = stringify!(r#"a"#br"\"/*");' '#[test]' 'fn holds() {}' >> src/tests.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded suffixed "red: holds" \
+  "a test added below a string that follows another's suffix of r is named"
+
 # A comment of either kind may stand between a test attribute and
 # its function: a test laid over a cut one's line there is named,
 # and one whose line changed there and kept its name is none added.

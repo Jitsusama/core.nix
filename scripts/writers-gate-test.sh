@@ -19,8 +19,9 @@ set -euo pipefail
 
 usage="writers-gate-test.sh RUN"
 gate=$(realpath "${1:?Name the run: ${usage}}")
-# A shell that names a main to red-first names none to these cases.
-unset RED_FIRST_MAIN
+# A shell that names a main or a cargo to red-first, or a place to
+# fetch main from, names none to these cases.
+unset RED_FIRST_MAIN RED_FIRST_CARGO WRITERS_GATE_FROM
 # shellcheck source=scripts/gate-test-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 
@@ -280,8 +281,8 @@ check 0 has "${log}" "at-tip-rc=0" "the tip's checks say how they ended"
 check 0 has "${log}" "at the tip: Cannot build said 0 times" "and how often nix could not build"
 check 0 has "${log}" "tests: programs 4 of 4 listed, passed 10, failed 0" "the tests are counted"
 check 0 has "${log}" "0 red first, 0 pins that passed before." "red-first's last line is kept"
-check 0 has "${log}" "${why}, since this stands in; it is judged."$'\n'"0 red first, 0 pins" \
-  "and its word of why a head isn't read as a taking back, said straight before that line"
+check 0 has "${log}" $'\n'"${why}, since this stands in; it is judged."$'\n' \
+  "and its word of why a head isn't read as a taking back, a line of its own"
 check 0 lacks "${log}" "a hook said so" "and no line that holds those words further along"
 check 0 lacks "${log}" "RED_FIRST_MAIN was set" "a run asked with no main named says nothing of one"
 check 0 lacks "${log}" "WRITERS_GATE_FROM" "nor of where main is fetched from, where it is origin"
@@ -323,9 +324,11 @@ fi
 orders
 mac_fetched
 shell_says
-RED_FIRST_MAIN=theirs ran "${work}/origin" "${plain}" "${tip}"
+RED_FIRST_MAIN=theirs RED_FIRST_CARGO="" ran "${work}/origin" "${plain}" "${tip}"
 check 0 has "${log}" "RED_FIRST_MAIN was set where this was asked, to «theirs», and is unset here" \
   "a run asked with a main named to red-first says which, and that it is unset"
+check 0 lacks "${log}" "RED_FIRST_CARGO" \
+  "and a cargo named as nothing, which red-first reads as none named, is not said"
 named="nothing kept"
 [[ ! -f ${work}/out/red-first.out ]] || named=$(< "${work}/out/red-first.out")
 check 0 has "${named}" "main named by nothing" "and red-first is named none"
