@@ -1077,6 +1077,37 @@ fn an_end_a_ways_key_naming_no_passer_let_in_passes_no_way_on() {
     );
 }
 
+// And the reach of that: a maker kept by a record laid as the
+// machine was made vouches for such an end as it did, so rooms
+// whose keys were written before a line named its passer still
+// pass ways on among themselves.
+#[test]
+fn an_end_a_ways_key_naming_no_passer_let_in_passes_ways_on_by_a_laid_makers_word() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let state = home.join("s").join("mycelium");
+    fs::create_dir_all(&state).expect("its state folder is made");
+    fs::write(state.join("made-by"), "skiff\n").expect("the record laid as it was made");
+    let (_node, ways) = kestrel(home);
+    let line = way("gull", "192.0.2.12");
+    heard(&ways, "gull", &line, "skiff", SignedDuration::from_hours(2));
+    let mut far = linked_by_a_way(home, "gull", "1");
+    far.declares_as_it_does("gull");
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (line, minute),
+        (way("tern", "192.0.2.10"), minute),
+    ]));
+
+    assert_eq!(
+        kept(home, &ways.join("tern")),
+        ("gull".to_owned(), way("tern", "192.0.2.10")),
+        "an end whose very way a laid maker said passes no way on"
+    );
+}
+
 #[test]
 fn an_end_a_siblings_word_let_in_passes_ways_on_once_its_maker_says_the_very_way() {
     let home = tempfile::tempdir().expect("the node's home");
