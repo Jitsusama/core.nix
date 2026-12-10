@@ -412,3 +412,28 @@ fn a_key_with_the_word_that_names_no_machine_it_is_pinned_to_is_refused_the_name
         "and one pinned to the name is let in, as it was"
     );
 }
+
+// Our council (000070): the name a key is pinned to is compared
+// letter for letter and said no longer than a name may be, and no
+// test held either.
+#[test]
+fn a_key_pinned_to_the_name_in_other_letters_is_refused_it_and_a_long_name_is_said_cut() {
+    let skiff = Memory::default();
+    told_dials_in(&skiff, "tern");
+    let other = copies::its_own_way_alone(&skiff, "tern", (true, Some("Tern")));
+    assert!(
+        other.as_ref().is_err_and(|why| {
+            why.contains("that key is pinned to Tern, which lets in no other name")
+        }),
+        "the name in other letters is another name: {other:?}"
+    );
+    let long = "o".repeat(5000);
+    let cut = copies::its_own_way_alone(&skiff, "tern", (true, Some(&long)))
+        .expect_err("a key pinned to another name");
+    let most = store::folders::COPIES_NAME_MOST;
+    assert!(
+        cut.contains(&format!("pinned to {}, which", "o".repeat(most))),
+        "the key's name is said to its first {most} letters, of {} in the refusal",
+        cut.chars().count()
+    );
+}

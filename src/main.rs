@@ -12340,6 +12340,34 @@ mod tests {
         assert_eq!(mode, Some(0o700), "in a folder its account alone reads");
     }
 
+    // The lead's row and our council's (000068): the edge of the cut
+    // was held by no test, so a why of exactly as many letters as
+    // are kept could be cut and every test pass; nor was the cut
+    // tried with letters of more bytes than one.
+    #[test]
+    fn words_are_kept_whole_to_the_most_they_may_be_and_cut_one_letter_past_it() {
+        let most = super::REFUSED_WHY_MOST;
+        for letter in ["w", "\u{e9}"] {
+            let (at, past) = (letter.repeat(most), letter.repeat(most + 1));
+            assert_eq!(
+                super::both_ends(&at, most),
+                at,
+                "{most} letters are kept whole"
+            );
+            let cut = super::both_ends(&past, most);
+            assert_eq!(
+                (
+                    cut.chars().count(),
+                    cut.contains(super::CUT),
+                    cut.starts_with(letter),
+                    cut.ends_with(letter)
+                ),
+                (most, true, true, true),
+                "one more is cut in its middle, to {most} in all"
+            );
+        }
+    }
+
     #[test]
     fn what_a_key_asked_is_cut_by_its_letters_however_many_bytes_each_is() {
         let state = refusals_of(&[]);

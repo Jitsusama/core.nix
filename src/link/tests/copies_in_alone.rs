@@ -463,12 +463,18 @@ async fn an_end_apart_the_machine_that_dials_in_reaches_stands_apart_from_no_lin
         asking: Some(Asking::Dialled),
         ..steering(dir.path())
     };
-    let (_skiff_end, far_reading, mut far_writing) =
+    let (skiff_end, far_reading, mut far_writing) =
         skiff_dialled_by_tern(skiff.clone(), None, Some(starting));
     let hello = Frame::Hello(realm("tern").hello());
     says(&mut far_writing, &[hello, machine_of("tern")]).await;
     let mut lines = BufReader::new(far_reading).lines();
     heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    // Past a keep, when an end apart with nothing to say says so
+    // (our council, 000072, and the tests' keeper: read at the one
+    // instant the link opened, a word said later passed). The
+    // clock is stopped here, so the wait costs no time of the day's.
+    tokio::time::pause();
+    tokio::time::sleep(KEEP_EVERY + Duration::from_secs(5)).await;
     assert_eq!(
         skiff.apart_until(),
         None,
@@ -478,6 +484,9 @@ async fn an_end_apart_the_machine_that_dials_in_reaches_stands_apart_from_no_lin
         heard.try_recv().is_err(),
         "and its node is said no word of how lines fare"
     );
+    far_writing.shutdown().await.expect("the far end closes");
+    let _ = skiff_end.await;
+    assert_eq!(skiff.apart_until(), None, "nor as the link ends");
 }
 
 // The same council: a session an earlier link kept here as that
@@ -591,4 +600,36 @@ async fn a_session_that_cant_be_let_go_is_said_so_and_not_as_let_go() {
             && said[0].contains("1 of tern's sessions an earlier link kept here can't be let go"),
         "and the one that stands is said: {said:?}"
     );
+}
+
+// The tests' keeper's rows on that change: where no session was
+// kept as that machine's nothing is said of any, and a session kept
+// as another machine's stands as its link is let in.
+#[tokio::test]
+async fn letting_that_machine_in_says_nothing_of_sessions_where_none_was_kept_as_its_own() {
+    let skiff = Memory::default();
+    let seat = json!({"session": "wren01", "addresses": []});
+    skiff
+        .put_presence("wren01", "wren", &seat)
+        .expect("a memory store puts");
+    let before = crate::lines::said().len();
+    let ends = skiff_dialled_by_tern(skiff.clone(), None, None);
+    let (kinds, ended) = heard_of(ends, "tern").await;
+    assert!(
+        ended.is_ok() && kinds.iter().any(|kind| kind == "Machine"),
+        "the link came up and skiff said its machine: {kinds:?}, {ended:?}"
+    );
+    let kept: Vec<(String, Option<String>)> = (skiff.presences().into_iter())
+        .map(|one| (one.session, one.elsewhere))
+        .collect();
+    assert_eq!(
+        kept,
+        [("wren01".to_owned(), Some("wren".to_owned()))],
+        "another machine's session stands"
+    );
+    let said: Vec<String> = (crate::lines::said()[before..].iter())
+        .filter(|line| line.contains("an earlier link kept"))
+        .cloned()
+        .collect();
+    assert!(said.is_empty(), "and nothing is said of any: {said:?}");
 }
