@@ -4054,6 +4054,41 @@ ShellRoot {
                 === JSON.stringify([["ROOMA1", "approval@2026-11-08T13:00:00.000Z",
                     "approval@2026-11-08T13:00:00.000Z", "yes", 7, "{\"raised\":7}"]]),
             JSON.stringify([wantLook?.id ?? null, refusedKept, wantAnswers]));
+        // A room's ask is a look of its own window with choices (LookWants.js's leadsThere):
+        // its row is under its title with its choice first, and ends with Put It Off, as
+        // what its session asks did, naming the ask it shows (#9511's round).
+        Sessions.wanting = [{ address: "ROOMB2", title: "Room B", presence: { wants: {
+            kind: "approval", since: "2026-11-08T13:30:00.000Z", said: "Look: Test Row",
+            asked: "It ran.\nOpen: 01a2-its-session",
+            ask: { look: { kind: "terminal", title: "Test Row", target: "01a2-its-session" },
+                choices: [{ value: "keep", label: "Keep It" }] } } } }];
+        Sessions.knowns = { ROOMB2: "approval@1" };
+        const ownAsk = now.looks.waiting.find(one => one.want?.address === "ROOMB2") ?? null;
+        const ownRow = ownAsk === null ? null : now.lookRow(ownAsk, Date.now());
+        const ownActs = ownRow?.verbs() ?? [];
+        const putOffBefore = Sessions.putOffAsked.length;
+        ownActs[ownActs.length - 1]?.run();
+        expect("a room's ask of its own window is a row under its title, its choice first, and"
+            + " ends with Put It Off, which puts off the ask it shows",
+            JSON.stringify([ownRow?.name, ownActs.map(act => act.name),
+                Sessions.putOffAsked.slice(putOffBefore)])
+                === JSON.stringify(["Test Row", ["Keep It", "Go To", "Put It Off"],
+                    ["ROOMB2 approval@1"]]),
+            JSON.stringify([ownRow?.name, ownActs.map(act => act.name),
+                Sessions.putOffAsked.slice(putOffBefore)]));
+        Sessions.putOffAsked = Sessions.putOffAsked.slice(0, putOffBefore);
+        Sessions.knowns = {};
+        // One that only shows him something is a thing to read, gone as he opens it, so its
+        // row ends with no Put It Off.
+        Sessions.wanting = [{ address: "ROOMC3", title: "Room C", presence: { wants: {
+            kind: "approval", since: "2026-11-08T13:40:00.000Z", said: "Look: Read C",
+            asked: "Open: https://example.com/c",
+            ask: { choices: [{ value: "seen", label: "Just See" }] } } } }];
+        const toRead = now.looks.reading.find(one => one.want?.address === "ROOMC3") ?? null;
+        const readActs = toRead === null ? null
+            : now.lookRow(toRead, Date.now()).verbs().map(act => act.name);
+        expect("a room's look that only shows him something has no Put It Off",
+            readActs !== null && !readActs.includes("Put It Off"), JSON.stringify(readActs));
         Sessions.wanting = [];
         now.lookAnswers = {};
         const answeredListed = agents.answered.length;
