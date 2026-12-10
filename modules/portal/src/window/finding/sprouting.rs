@@ -3,9 +3,10 @@
 //! command is asked on a thread of its own, and a key never waits
 //! on it: the line says it is asked, then where it started, and the
 //! window goes to the cell by itself only while he is where he was
-//! when he asked, the keys still the window's. Where he has gone to
-//! another cell since, or is typing, it says the cell's address and
-//! what opens it, and nothing moves under his hands.
+//! when he asked, in Normal with nothing selected and no other cell
+//! being opened. Where he has gone to another cell since, is typing
+//! or is over a list, it says the cell's address and what opens it,
+//! and nothing moves under his hands.
 //!
 //! A node that says the address its session was present as names
 //! the cell. One from before that says the hold alone, and the cell
@@ -91,7 +92,7 @@ impl<Out: Write> Window<Out> {
         for awaited in &mut self.awaited {
             if awaited.started == *started {
                 awaited.asked = false;
-                awaited.session = awaited.session.take().or_else(|| holder.map(str::to_owned));
+                awaited.session = holder.map(str::to_owned);
             }
         }
         self.awaits();
@@ -136,13 +137,14 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Opens a cell he had started, where he is still on the cell he
-    /// asked from with the keys the window's and nothing else being
-    /// opened; else says it by its address, which `:e` opens.
+    /// asked from in Normal, with nothing selected and nothing else
+    /// being opened; else says it by its address, which `:e` opens.
+    /// One he has opened himself meanwhile is neither opened nor said.
     fn shows_sprouted(&mut self, cell: Cell, from: &str) {
         if cell.address == self.cell.address {
             return;
         }
-        let his = matches!(self.modes.mode, Mode::Normal | Mode::Listed(_));
+        let his = self.modes.mode == Mode::Normal;
         let stayed = self.cell.address == from && self.modes.selects().is_none();
         if his && stayed && self.opening.is_none() {
             self.ask_to_open(cell, By::Back);

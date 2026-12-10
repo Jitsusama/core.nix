@@ -170,22 +170,20 @@ fn answer(answered: &str, erred: &str) -> Result<Started, Vec<String>> {
 /// The session that holds what was started, by the id the node keys
 /// it by, among its sessions as it lists them with each one's hold
 /// and machine (`node::holds`). A hold's name is its machine's own,
-/// so where two sessions say the same one, the one on the machine
-/// the start named is it, and where neither is, none.
+/// so it is the session that says that hold on the machine the
+/// start named: one that says it on another machine is another's,
+/// and the window's keys are never given to it.
 pub fn holder(sessions: &[Value], started: &Started) -> Option<String> {
     let said = |session: &Value, field: &str| {
         let said = session.get(field).and_then(Value::as_str);
         said.unwrap_or_default().to_owned()
     };
-    let holding: Vec<&Value> = sessions
-        .iter()
-        .filter(|session| !started.held.is_empty() && said(session, "held") == started.held)
-        .collect();
-    let there = |session: &&&Value| said(session, "machine") == started.machine;
-    let one = match holding.as_slice() {
-        [one] => one,
-        several => several.iter().find(there)?,
+    let holds = |session: &&Value| {
+        said(session, "held") == started.held && said(session, "machine") == started.machine
     };
+    // A start that names no hold is held by no session that says none.
+    let named = !started.held.is_empty();
+    let one = sessions.iter().find(holds).filter(|_| named)?;
     let key = said(one, "key");
     let id = key.strip_prefix("session:").filter(|id| !id.is_empty());
     id.map(str::to_owned)
@@ -340,7 +338,9 @@ mod tests {
             address: Some("GATE02".to_owned()),
             ..gate()
         };
-        assert_eq!(answer(&format!("a line before\n{present}"), ""), Ok(named));
+        // Nor is a line before it, though it be JSON: the last is.
+        let before = format!("{{\"note\":\"it began\"}}\nnot json\n{present}");
+        assert_eq!(answer(&before, ""), Ok(named));
         // An address that isn't one is no name to open a cell by.
         let odd = said.replace("\"held\"", "\"address\":\"--realm x\",\"held\"");
         assert_eq!(answer(&odd, ""), Ok(gate()));
@@ -402,13 +402,13 @@ mod tests {
         let sessions = [
             json!({"key": "session:s1", "held": "0a0a0a0a", "machine": "optimus"}),
             json!({"key": "session:s2", "held": "fc4a5671", "machine": "optimus"}),
-            json!({"key": "session:s3"}),
+            json!({"key": "session:s3", "machine": "optimus"}),
         ];
         assert_eq!(holder(&sessions, &gate()), Some("s2".to_owned()));
         assert_eq!(holder(&sessions[..1], &gate()), None);
         // A hold's name is its machine's own: of two that say it, the
-        // one on the machine the start named, and with neither there,
-        // none.
+        // one on the machine the start named, and with none there,
+        // none, though one alone says it.
         let twice = [
             json!({"key": "session:r1", "held": "fc4a5671", "machine": "room-1"}),
             json!({"key": "session:s2", "held": "fc4a5671", "machine": "optimus"}),
@@ -419,8 +419,7 @@ mod tests {
             ..gate()
         };
         assert_eq!(holder(&twice, &far), None);
-        // One alone is it whatever its machine is called there.
-        assert_eq!(holder(&twice[..1], &gate()), Some("r1".to_owned()));
+        assert_eq!(holder(&twice[..1], &gate()), None);
         // A session that says no hold holds no start that names none.
         let unheld = Started {
             held: String::new(),
@@ -428,9 +427,9 @@ mod tests {
         };
         assert_eq!(holder(&sessions, &unheld), None);
         // Nor is a record with no session's key one to open.
-        let unkeyed = [json!({"key": "cell:GATE01", "held": "fc4a5671"})];
+        let unkeyed = [json!({"key": "cell:GATE01", "held": "fc4a5671", "machine": "optimus"})];
         assert_eq!(holder(&unkeyed, &gate()), None);
-        let unnamed = [json!({"key": "session:", "held": "fc4a5671"})];
+        let unnamed = [json!({"key": "session:", "held": "fc4a5671", "machine": "optimus"})];
         assert_eq!(holder(&unnamed, &gate()), None);
     }
 }

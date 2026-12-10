@@ -4736,20 +4736,20 @@ mod tests {
         assert_eq!(opened.asked(), [""; 0], "it opened under his typing");
         notes(&opened, &["sprouted NEARBY", ":e NEARBY opens it"]);
         assert_eq!(opened.window.modes.mode, Mode::Cell);
-        // He goes to another cell before it is there: he is no
+        // He goes to another cell before it is there: while that one
+        // is being opened no other is, and once he is there he is no
         // longer where he asked from.
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
         runs(&mut opened, "Sprout mend the other");
-        let other = Started {
-            address: Some("LANES2".to_owned()),
-            ..started(None)
-        };
-        hears_sprouted(&mut opened, Ok(other));
+        hears_sprouted(&mut opened, Ok(started(Some("LANES2"))));
         runs(&mut opened, "e ROOMS1");
-        asked_for_and_shown(&mut opened, "ROOMS1");
         node_says(&mut opened, &[says("LANES2", "More Lanes", "quiet")]);
-        assert_eq!(opened.asked(), [""; 0], "it opened from another cell");
         notes(&opened, &["sprouted LANES2", ":e LANES2 opens it"]);
+        asked_for_and_shown(&mut opened, "ROOMS1");
+        hears_sprouted(&mut opened, Ok(started(Some("LANES4"))));
+        node_says(&mut opened, &[says("LANES4", "Lanes Anew", "quiet")]);
+        assert_eq!(opened.asked(), [""; 0], "it opened from another cell");
+        notes(&opened, &["sprouted LANES4", ":e LANES4 opens it"]);
         assert_eq!(opened.window.cell.address, "ROOMS1");
         // A start refused is said as the node said it, and awaits
         // nothing.
@@ -4762,6 +4762,46 @@ mod tests {
         let starts = sprouts_asked(&opened).len();
         runs(&mut opened, "Sprout");
         assert_eq!((starts, sprouts_asked(&opened).len()), (2, 0));
+    }
+
+    #[test]
+    fn a_sprout_s_cell_opens_under_no_selection_or_list_nor_where_he_is_in_it() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let joins = |opened: &Opened| {
+            let asked = opened.asked();
+            asked
+                .iter()
+                .filter(|asked| asked.starts_with("join"))
+                .count()
+        };
+        // A selection standing would end under his hands.
+        hears_sprouted(&mut opened, Ok(started(Some("LANES1"))));
+        opened.type_in("v");
+        node_says(&mut opened, &[says("LANES1", "The First Lanes", "quiet")]);
+        assert_eq!(joins(&opened), 0, "it opened under a selection");
+        notes(&opened, &["sprouted LANES1", ":e LANES1 opens it"]);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // Over a list the keys are the list's, where its row comes.
+        hears_sprouted(&mut opened, Ok(started(Some("LANES2"))));
+        runs(&mut opened, "Ex");
+        node_says(&mut opened, &[says("LANES2", "More Lanes", "quiet")]);
+        assert_eq!(joins(&opened), 0, "it opened under a list");
+        runs(&mut opened, "q");
+        assert_eq!(joins(&opened), 0, "it opened as the list closed");
+        assert_eq!(opened.window.modes.mode, Mode::Normal);
+        // A cell he opened himself before the node's command answered
+        // is where he is: it is neither opened again nor said.
+        node_says(&mut opened, &[says("LANES3", "Lanes Again", "quiet")]);
+        runs(&mut opened, "e LANES3");
+        asked_for_and_shown(&mut opened, "LANES3");
+        hears_sprouted(&mut opened, Ok(started(Some("LANES3"))));
+        assert_eq!(joins(&opened), 0, "the cell he is in was opened");
+        notes(
+            &opened,
+            &["sprouted on optimus", "its cell opens once it's here"],
+        );
     }
 
     #[test]
