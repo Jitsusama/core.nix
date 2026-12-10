@@ -10530,11 +10530,15 @@ impl<S: Store> Shared<S> {
     /// Judges every session again each time one comes to be held twice
     /// by a far machine, or no longer is ([`Asks::twice_moved`]),
     /// for as long as the node runs: what the record says of it moves
-    /// with no other change to wake it.
-    async fn judge_on_twice(self) {
+    /// with no other change to wake it. It watches from the moment it
+    /// is made, not from when it first runs, so a word a link says in
+    /// between is judged too.
+    fn judge_on_twice(self) -> impl Future<Output = ()> {
         let mut moved = self.asks.twice_moved();
-        while moved.changed().await.is_ok() {
-            drop(self.judge_sessions_apart());
+        async move {
+            while moved.changed().await.is_ok() {
+                drop(self.judge_sessions_apart());
+            }
         }
     }
 
