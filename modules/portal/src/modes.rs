@@ -1010,14 +1010,15 @@ impl Modes {
     /// Takes a pair's first key, which waits for its second. A count
     /// goes with it but after a bracket, whose pair with itself goes
     /// that many parts on, after `g`, whose pair with itself goes to
-    /// the line of that number, after a key to a letter of the line,
+    /// the line of that number, after `z`, whose keys that put a line
+    /// at a row put that one, after a key to a letter of the line,
     /// which goes to that many on, and after the key an object begins
     /// with, which takes that many. The key waiting is said where a
     /// count is, after the count it keeps, as his editor's `showcmd`
     /// says them.
     fn waits_on(&mut self, pair: char, count: Option<u32>, now: Instant) {
         self.pair = Some((pair, now));
-        self.count = count.filter(|_| "][gfFtTia".contains(pair));
+        self.count = count.filter(|_| "][gzfFtTia".contains(pair));
         let kept = self.count.map(|count| count.to_string());
         self.note = Some(vec![format!("{}{pair}", kept.unwrap_or_default())]);
     }
@@ -1152,12 +1153,10 @@ impl Modes {
                 vec![Does::Part { back, times }]
             }
             // Vim's own keys for where in the view the cursor's line
-            // is, the cursor left on it.
-            (Some('z'), KeyCode::Char(row)) if plain && Put::by(row).is_some() => Put::by(row)
-                .map(Move::Put)
-                .map(Does::Scroll)
-                .into_iter()
-                .collect(),
+            // is, the cursor left on it, or a count's line.
+            (Some('z'), KeyCode::Char(row)) if plain && Put::by(row).is_some() => {
+                placed(Put::by(row), count)
+            }
             // Vim's own keys for the folds of a page, which here are
             // the boxes of the cell's screen.
             (Some('z'), KeyCode::Char(fold)) if plain && Fold::by(fold).is_some() => {
@@ -1522,6 +1521,16 @@ fn moves(letter: char, count: Option<u32>) -> Does {
         ('%', Some(percent)) => Does::Scroll(Move::Percent(percent)),
         _ => Does::Go(Motion::of(letter), count.unwrap_or(1)),
     }
+}
+
+/// What a key that puts a line at a row of the view does: the line
+/// the cursor is on, or after a count the line of that number, which
+/// the cursor goes to first, as Vim's does, past the last the last.
+fn placed(at: Option<Put>, count: Option<u32>) -> Vec<Does> {
+    let line = count.map(Move::Line);
+    (line.into_iter().chain(at.map(Move::Put)))
+        .map(Does::Scroll)
+        .collect()
 }
 
 /// Where a key that moves normal's view moves it, as Vim's own do,
@@ -3387,7 +3396,47 @@ mod tests {
     }
 
     #[test]
-    fn a_count_before_g_waits_with_it_and_one_before_either_z_goes_with_it() {
+    fn a_count_before_z_and_a_second_key_puts_the_line_of_that_number_at_the_row() {
+        for (second, row) in [('t', Put::Top), ('z', Put::Middle), ('b', Put::Bottom)] {
+            // The count waits with z, said before it as his editor's
+            // `showcmd` says the two, and is the line the pair puts:
+            // the cursor goes to it, then the view about it.
+            let mut modes = normal();
+            let counted = [letter('1'), letter('4'), letter('z')];
+            assert_eq!(pressed(&mut modes, &counted), []);
+            assert_eq!(noted(&modes), ["14z"]);
+            let put = Does::Scroll(Move::Put(row));
+            let line = Does::Scroll(Move::Line(14));
+            assert_eq!(pressed(&mut modes, &[letter(second)]), [line, put.clone()]);
+            // The count is spent: the pair again puts the line the
+            // cursor is on, and a key after it is counted by none.
+            assert_eq!(pressed(&mut modes, &[letter('z'), letter(second)]), [put]);
+            assert_eq!(
+                pressed(&mut modes, &[letter('j')]),
+                [Does::Go(Motion::Down, 1)]
+            );
+        }
+        // A key that's no second of z's is spent with its count, and
+        // Escape ends the count with the wait.
+        for spent in [letter('j'), key(KeyCode::Esc, NONE)] {
+            let mut modes = normal();
+            assert_eq!(pressed(&mut modes, &[letter('3'), letter('z'), spent]), []);
+            assert_eq!(
+                pressed(&mut modes, &[letter('z'), letter('t')]),
+                [Does::Scroll(Move::Put(Put::Top))],
+                "a count outlived the pair"
+            );
+        }
+        // A fold's key takes no count: it does what it does bare.
+        let mut modes = normal();
+        let closes = pressed(&mut modes, &[letter('z'), letter('c')]);
+        assert!(!closes.is_empty(), "z c did nothing");
+        let counted = [letter('2'), letter('z'), letter('c')];
+        assert_eq!(pressed(&mut modes, &counted), closes);
+    }
+
+    #[test]
+    fn a_count_before_g_waits_with_it_and_one_before_the_capital_z_goes_with_it() {
         // One before g waits with it, said before it as his editor's
         // `showcmd` says the two, and names a line to its pair with
         // itself, as one before G does.
@@ -3415,19 +3464,17 @@ mod tests {
             top,
             "a count outlived Escape"
         );
-        // No pair those two begin takes a count here, and the key
-        // waiting is said alone.
-        for first in ['Z', 'z'] {
-            let mut modes = normal();
-            assert_eq!(pressed(&mut modes, &[letter('4'), letter(first)]), []);
-            assert_eq!(noted(&modes), [first.to_string()], "4 {first} waiting");
-            pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
-            assert_eq!(
-                pressed(&mut modes, &[letter('j')]),
-                [Does::Go(Motion::Down, 1)],
-                "a count ran on past {first}"
-            );
-        }
+        // No pair the capital Z begins takes a count here, and the
+        // key waiting is said alone.
+        let mut modes = normal();
+        assert_eq!(pressed(&mut modes, &[letter('4'), letter('Z')]), []);
+        assert_eq!(noted(&modes), ["Z"], "4 Z waiting");
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
+        assert_eq!(
+            pressed(&mut modes, &[letter('j')]),
+            [Does::Go(Motion::Down, 1)],
+            "a count ran on past Z"
+        );
     }
 
     #[test]

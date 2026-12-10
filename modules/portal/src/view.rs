@@ -1352,10 +1352,24 @@ mod tests {
     /// there.
     const PAGED_BY: &str = include_str!("view.paged.neovim.txt");
 
+    /// And at `z t`, `z z` and `z b` after a count of 1, 3, 5, 14,
+    /// 26, 28, 30 and 40 of its thirty lines, said the same way: the
+    /// cursor goes to the count's line, the last where it's past it,
+    /// and that line is put at the row.
+    const PLACED_BY: &str = include_str!("view.placed.neovim.txt");
+
+    /// A count's line gone to and then put at a row, as the keys do
+    /// the two: the count comes as the others' do, signed.
+    fn placed(screen: &mut Screen, bare: &Bare, count: i32, at: Put) {
+        to(screen, &Hidden::default(), bare, count.unsigned_abs());
+        put(screen, &Hidden::default(), bare, at);
+    }
+
     #[test]
     fn a_view_moved_by_a_count_shows_and_keeps_its_cursor_where_neovim_s_does() {
         let asks: Vec<&str> = (SCROLLED_BY.split_whitespace())
             .chain(PAGED_BY.split_whitespace())
+            .chain(PLACED_BY.split_whitespace())
             .collect();
         let differs = |ask: &str| {
             let said: Vec<&str> = ask.split(',').collect();
@@ -1363,6 +1377,9 @@ mod tests {
             let key: fn(&mut Screen, &Hidden, &Bare, i32) = match said[0] {
                 "e" | "y" => lines,
                 "d" | "u" => along,
+                "zt" => |screen, _, bare, count| placed(screen, bare, count, Put::Top),
+                "zz" => |screen, _, bare, count| placed(screen, bare, count, Put::Middle),
+                "zb" => |screen, _, bare, count| placed(screen, bare, count, Put::Bottom),
                 _ => pages,
             };
             let back = ["y", "u", "b"].contains(&said[0]);
@@ -1376,7 +1393,7 @@ mod tests {
         };
         let differ: Vec<&str> = (asks.iter().copied()).filter(|ask| differs(ask)).collect();
         assert!(differ.is_empty(), "Neovim's went elsewhere: {differ:?}");
-        assert_eq!(asks.len(), 650 + 980, "asks are missing");
+        assert_eq!(asks.len(), 650 + 980 + 1560, "asks are missing");
     }
 
     /// The line the same Neovim leaves its cursor on of twenty-four,
