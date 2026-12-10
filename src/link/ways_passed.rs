@@ -240,7 +240,11 @@ impl Passing {
     /// The ways to say to the other end as of `now`: each this machine
     /// holds, its own first, that the other end neither said nor is the
     /// machine of, and that differs from what was last said or was said
-    /// by its machine an hour or more after. The folder is read only
+    /// by its machine an hour or more after. To a machine this one
+    /// made, only a way held as its own machine's word: that machine
+    /// keeps what its maker says as the maker's word, the one end it
+    /// trusts for every name, and a way another end passed on to the
+    /// maker is that end's word and no more. The folder is read only
     /// where it changed since, or an hour on.
     pub fn say(&mut self, now: Timestamp) -> Vec<Said> {
         let changed = fs::metadata(&self.folder)
@@ -265,7 +269,8 @@ impl Passing {
         let mut says = Vec::new();
         for heard in held {
             let name = &heard.way.machine;
-            if *name == self.other || heard.from == self.other {
+            let passed_on = heard.from != *name;
+            if *name == self.other || heard.from == self.other || (self.made_it && passed_on) {
                 continue;
             }
             let said = self.told.get(name).is_some_and(|(way, at)| {
@@ -1467,6 +1472,57 @@ mod tests {
             ),
             ("tern".to_owned(), later),
             "the maker's word three hours old takes no record back"
+        );
+    }
+
+    /// Kestrel's passing over a link with osprey, which it made.
+    fn with_osprey_it_made(folder: &std::path::Path) -> Passing {
+        Passing {
+            made_it: true,
+            ..with_osprey(folder)
+        }
+    }
+
+    // Our council on the maker's word standing three hours (000024,
+    // G11), ruled by the owner's seat (20692036), 10 December 2026:
+    // a machine that made others said on to them every way it held,
+    // those another end had passed on to it among them. A machine it
+    // made keeps what its maker says as the maker's word, the one
+    // end it trusts for every name, so a room's word of a name the
+    // maker held no way for came back to the rooms beside it under
+    // the maker's name. A way the maker only passed on is no word of
+    // its own: to a machine it made it says a way only as that way's
+    // own machine said it.
+    #[test]
+    fn a_machine_says_on_to_one_it_made_only_what_a_ways_own_machine_said() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(1);
+        holds(dir.path(), "tern", "tern", said);
+        holds(dir.path(), "gull", "tern", said);
+        let mut passing = with_osprey_it_made(dir.path());
+        assert_eq!(
+            passing.say(now),
+            vec![says("tern", said)],
+            "the way tern passed on is said on to no machine this one made"
+        );
+    }
+
+    // Pinned beside it: to an end this machine did not make, a room
+    // beside it or the machine that made it, every way held is said
+    // on as before, whoever it was heard from but that end.
+    #[test]
+    fn a_machine_says_on_every_way_it_holds_to_an_end_it_did_not_make() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(1);
+        holds(dir.path(), "tern", "tern", said);
+        holds(dir.path(), "gull", "tern", said);
+        let mut passing = with_osprey(dir.path());
+        assert_eq!(
+            passing.say(now),
+            vec![says("gull", said), says("tern", said)],
+            "a way passed on is said on to an end this machine did not make"
         );
     }
 
