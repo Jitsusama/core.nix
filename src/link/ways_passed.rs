@@ -9,6 +9,9 @@
 //! made this one or from one that has said its own, only where none
 //! is held for its name, and never for that maker's name from
 //! another, so no machine's way is written over by another's word.
+//! The time of a way held moves on the word of the end it was heard
+//! from alone, so no end keeps another's name on a way
+//! ([`Passing::moved`]).
 //! A way under the maker's name is let go unsaid, past each refusal
 //! said of any name that is judged before a place is found for a
 //! way. An end other than the maker's that hasn't said its own way
@@ -60,19 +63,20 @@ const TIME_AT_MOST: usize = 64;
 /// The maker says a way on again each hour its machine says it to
 /// the maker, so a name older than this stands on no word the maker
 /// still says, as where it let the machine go; the way is then its
-/// machine's own word, and the maker's word of it takes the record
-/// back.
+/// machine's own word, or that of an end that says it as of later
+/// ([`Passing::moved`]), and the maker's word of it takes the
+/// record back.
 const MAKERS_WORD_STANDS: SignedDuration = SignedDuration::from_hours(3);
 
 /// Whether what the machine that made this one says of a way,
 /// `since` ago by the time it says, takes the record `held` back:
-/// `maker` is the other end, the one end trusted for that name, the
-/// record is its machine's own word, and the maker's is within
+/// `maker` is the other end, `other` by name, the one end trusted
+/// for every name, the record was heard from another, its machine
+/// or an end that passed it on, and the maker's word is within
 /// [`MAKERS_WORD_STANDS`]. The record is then the maker's at the
-/// time it says, though its machine's own word was later. No other
-/// end's word moves whom a way was heard from.
-fn takes_back(maker: &Maker, held: &Heard, since: SignedDuration) -> bool {
-    matches!(maker, Maker::TheOther) && held.from == held.way.machine && since < MAKERS_WORD_STANDS
+/// time it says, though the time held was later.
+fn takes_back(maker: &Maker, held: &Heard, other: &str, since: SignedDuration) -> bool {
+    matches!(maker, Maker::TheOther) && held.from != other && since < MAKERS_WORD_STANDS
 }
 
 /// What a link says where a way to `name` it heard can't be written.
@@ -399,17 +403,17 @@ impl Passing {
                 }
                 Ok(())
             }
-            // The maker's word of the very way held as its machine's
-            // own takes the record back ([`MAKERS_WORD_STANDS`]).
-            Some(held) if takes_back(maker, &held, now.duration_since(at)) => {
+            // The maker's word of the very way held as heard from
+            // another takes the record back ([`MAKERS_WORD_STANDS`]).
+            Some(held) if takes_back(maker, &held, &self.other, now.duration_since(at)) => {
                 self.told.insert(name.clone(), (way.clone(), at));
                 let from = self.other.clone();
                 keep_one(&file, &Heard { way, from, at }).map_err(written)
             }
             Some(held) => {
                 self.told.insert(name.clone(), (way, at.max(held.at)));
-                if at > held.at {
-                    keep_one(&file, &Heard { at, ..held }).map_err(written)?;
+                if let Some(moved) = self.moved(held, at, now) {
+                    keep_one(&file, &moved).map_err(written)?;
                 }
                 Ok(())
             }
@@ -433,6 +437,23 @@ impl Passing {
                 Ok(())
             }
         }
+    }
+
+    /// The record to keep in place of `held` once this link's end
+    /// has said the same way as of `at`, heard as of `now`; none
+    /// where the record stands as it is. A later time moves the time
+    /// of a way heard from this very end. Of a way heard from
+    /// another it moves nothing while the time held is under
+    /// [`MAKERS_WORD_STANDS`] old, so no end keeps another's name on
+    /// a way by saying it as of later: a name stands on its own
+    /// end's sayings alone. Past that the record is this end's, at
+    /// the time it says, so no way lapses for the silence of the
+    /// end it was first heard from.
+    fn moved(&self, held: Heard, at: Timestamp, now: Timestamp) -> Option<Heard> {
+        let its_own = held.from == self.other;
+        let aged = now.duration_since(held.at) >= MAKERS_WORD_STANDS;
+        let from = self.other.clone();
+        (at > held.at && (its_own || aged)).then(|| Heard { from, at, ..held })
     }
 
     /// Keeps `way`, the other end's machine's own word of its own

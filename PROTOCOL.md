@@ -3331,7 +3331,8 @@ The lines are:
     said it and never which machine it is to, whichever that
     is. The same way said as of
     later moves the time of any
-    other name's and never this one's, and an end is told a
+    other name's, where the end that says it is the one it was
+    heard from (below), and never this one's, and an end is told a
     way's time at its next link where another end said the way.
     And in letters of another case than the maker says its name
     in, on a volume that tells such names apart, a way that
@@ -3358,14 +3359,24 @@ The lines are:
     nothing, the name is unknown and none can be refused for it,
     which the log says once a link as a way is passed on. One kept so
     before the maker was known stands until its day is out or the
-    maker says its own. Where the same way is held, its time moves to
-    the later of the two; but where it is held as its machine's own
-    word and the end that says it made this machine, at a time
-    under three hours old, the record becomes the maker's at the
-    time the maker says, though its machine's own word was later:
-    the maker is the one end trusted for that name, so its word
-    takes the record back, and no other end's moves whom a way was
-    heard from. Where another is held, the one said is
+    maker says its own. Where the same way is held as heard from
+    the end that says it, its time moves to the later of the two.
+    Where it is held as heard from another, its machine or an end
+    that passed it on, and the end that says it made this machine,
+    at a time under three hours old, the record becomes the
+    maker's at the time the maker says, though the time held was
+    later: the maker is the one end trusted for every name, so
+    its word takes the record back. Any other end's word of a way
+    held as heard from another leaves the record as it is, its
+    name and its time, while the time held is under three hours
+    old: no end keeps another's name on a way by saying it as of
+    later, so a name stands on its own end's sayings alone, the
+    maker's among them. Once the time held is three hours old, a
+    later time said takes the record as heard from the end that
+    says it, at the time it says, so no way lapses for the
+    silence of the end it was first heard from, and no name
+    outlives three hours of that silence where another end still
+    says the way. Where another is held, the one said is
     refused, whoever said it, so only a machine's own word over its
     own link changes the way kept for its name. A way said from more
     than an
