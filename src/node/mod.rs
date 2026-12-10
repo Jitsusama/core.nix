@@ -593,6 +593,19 @@ impl Drop for Socket {
     }
 }
 
+/// Makes `folder` the one a node keeps the lines of its holds in
+/// ([`comes_back`]): the folder itself and none above it, for this
+/// account alone. What it gives: a node told where to keep them
+/// says as it starts whether it can.
+///
+/// # Errors
+///
+/// When the folder can't be made, or one there is no folder, is
+/// another account's or is open to others, saying which.
+pub fn holds_kept_in(folder: &Path) -> Result<(), String> {
+    (comes_back::Kept::named(folder).made()).map_err(|error| error.to_string())
+}
+
 /// Binds the socket at `path` in a folder only this account can enter,
 /// refusing a folder anyone else could, and refusing to take over a socket
 /// a live node still serves or a path that isn't a socket.
@@ -2669,6 +2682,10 @@ pub struct Given {
     /// of one: read each time it says its machine
     /// ([`facts::Machine::here_mark`]).
     pub here_mark: Option<PathBuf>,
+    /// The folder it keeps the lines of its holds in, if it is told
+    /// of one; told of none, it keeps them beside its record of
+    /// carries ([`holds_kept_in`]).
+    pub holds_kept: Option<PathBuf>,
     /// How it lets go of the trees a carry it ordered left here, once the
     /// carry has arrived, if it does (`carry::settle`).
     pub settles: Option<Settles>,
@@ -6759,6 +6776,9 @@ struct Shared<S> {
     /// The file that says whether the person is at this machine, if
     /// it was told of one ([`Given::here_mark`]).
     here_mark: Option<PathBuf>,
+    /// The folder it keeps the lines of its holds in, if it was told
+    /// of one ([`Given::holds_kept`]).
+    holds_kept: Option<PathBuf>,
     /// Whether it counts how busy its machine's processors are.
     counts_busy: bool,
     /// The queue's record it was told of, which another account than
@@ -10017,6 +10037,7 @@ impl<S: Store> Shared<S> {
             rests: _,
             eases_onto: _,
             here_mark,
+            holds_kept,
             settles,
             lends_from,
             feeds_to,
@@ -10157,6 +10178,7 @@ impl<S: Store> Shared<S> {
             starter: starter.map(Arc::new),
             fences_held,
             here_mark: watched_here(here_mark, &asks),
+            holds_kept,
             counts_busy,
             queue_record: queue_record.map(|file| {
                 Arc::new(ToldQueue {
@@ -31228,6 +31250,7 @@ mod tests {
             rests: None,
             eases_onto: None,
             here_mark: None,
+            holds_kept: None,
             lends_from: None,
             feeds_to: None,
             lend: None,
@@ -31663,6 +31686,7 @@ mod tests {
             rests: None,
             eases_onto: None,
             here_mark: None,
+            holds_kept: None,
             settles,
             lends_from: None,
             feeds_to: None,

@@ -38,6 +38,13 @@
 //! whatever begins those sessions again, and nothing here begins
 //! anything.
 //!
+//! A node told a folder keeps the lines there instead
+//! ([`Kept::named`]): on a machine whose state a boot may replace,
+//! as a room's is when its image is swapped, its unit names one on a
+//! disk that is kept. That folder lies where another account may
+//! write beside it, so the node makes it and none above it, and
+//! reads and writes it only while it is its own account's alone.
+//!
 //! The line holds no command. A hold's command may carry the first
 //! words its session was given, which can say anything, so of it
 //! only four flags and the plain name after each are kept; the id of
@@ -46,7 +53,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Read as _, Write as _};
-use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
+use std::os::unix::fs::{DirBuilderExt as _, MetadataExt as _, OpenOptionsExt as _};
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -171,12 +178,62 @@ fn hosted(session: &Session) -> bool {
 /// Where the lines are kept: a folder of the node's own, made for its
 /// account alone, a file a hold named by the hold's id.
 #[derive(Debug, Clone)]
-pub(super) struct Kept(PathBuf);
+pub(super) struct Kept(PathBuf, bool);
 
 impl Kept {
     /// The lines kept beside the record of carries at `carries`.
     pub(super) fn beside(carries: &std::path::Path) -> Self {
-        Self(carries.with_file_name(FOLDER))
+        Self(carries.with_file_name(FOLDER), false)
+    }
+
+    /// The lines kept in `folder`, one a node was told of: a folder
+    /// made alone, none above it, since the disk it is named on may
+    /// not be there yet and a folder made in its place would be
+    /// hidden once it is; and one read or written only while it is
+    /// this account's alone ([`Self::alone`]).
+    pub(super) fn named(folder: &std::path::Path) -> Self {
+        Self(folder.to_owned(), true)
+    }
+
+    /// Makes the folder, for this account alone: with what stands
+    /// above it where it lies beside the record of carries, and by
+    /// itself where it was named.
+    ///
+    /// # Errors
+    ///
+    /// When it can't be made, or a named one isn't this account's
+    /// alone.
+    pub(super) fn made(&self) -> io::Result<()> {
+        let named = self.1;
+        let made = (fs::DirBuilder::new().recursive(!named).mode(0o700)).create(&self.0);
+        match made {
+            Err(error) if named && error.kind() == io::ErrorKind::AlreadyExists => {}
+            made => made?,
+        }
+        if named { self.alone() } else { Ok(()) }
+    }
+
+    /// Whether the folder is this account's alone: a folder, no link
+    /// to one, this account's own, that no group and no other may
+    /// enter, read or write. A named folder lies where another
+    /// account may write beside it, as a room's worker may beside
+    /// its node's, so one made there by another, or opened since,
+    /// holds lines the node never wrote.
+    ///
+    /// # Errors
+    ///
+    /// When it isn't there or can't be looked at, or isn't so.
+    fn alone(&self) -> io::Result<()> {
+        let found = fs::symlink_metadata(&self.0)?;
+        let own = rustix::process::geteuid().as_raw();
+        // No bit below its owner's three: none for a group, none for others.
+        if found.is_dir() && found.uid() == own && found.mode().trailing_zeros() >= 6 {
+            return Ok(());
+        }
+        Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "what stands there is no folder of this account's alone",
+        ))
     }
 
     /// Every line that reads, at most [`KEPT_MOST`]: none where the
@@ -185,8 +242,15 @@ impl Kept {
     ///
     /// # Errors
     ///
-    /// When the folder is there and can't be listed.
+    /// When the folder is there and can't be listed, or is a named
+    /// one that isn't this account's alone.
     pub(super) fn lines(&self) -> io::Result<Vec<Line>> {
+        if self.1
+            && let Err(error) = self.alone()
+            && error.kind() != io::ErrorKind::NotFound
+        {
+            return Err(error);
+        }
         let entries = match fs::read_dir(&self.0) {
             Ok(entries) => entries,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -232,10 +296,7 @@ impl Kept {
                 "a hold's id names its line",
             ));
         }
-        fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(&self.0)?;
+        self.made()?;
         let writing = self.0.join(format!(".{}.new", line.id));
         let said = serde_json::to_vec(line).map_err(io::Error::other)?;
         let mut file = fs::OpenOptions::new()
@@ -263,10 +324,10 @@ impl Kept {
 }
 
 impl<S: Store> Shared<S> {
-    /// Where this node keeps the lines of its holds: beside its
-    /// record of carries.
+    /// Where this node keeps the lines of its holds: the folder it
+    /// was told of, else beside its record of carries.
     pub(super) fn kept_holds(&self) -> Kept {
-        Kept::beside(&self.carries)
+        (self.holds_kept.as_deref()).map_or_else(|| Kept::beside(&self.carries), Kept::named)
     }
 
     /// Keeps a line for each hold here that one of `sessions` stands

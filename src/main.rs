@@ -1574,6 +1574,28 @@ struct Node {
         )
     )]
     stops: Option<PathBuf>,
+    /// The folder this node keeps the lines of its holds in, a line
+    /// for each held session, so they come back after a boot, named
+    /// whole from the root. A unit says it as `MYCELIUM_HOLDS_KEPT`
+    /// in the node's environment, which a build from before this
+    /// flag reads past. It is for a machine whose state a boot may
+    /// replace, as a room's is when its image is swapped: name a
+    /// folder on a disk that is kept. The node makes that folder,
+    /// and none above it, for its account alone, and keeps no line
+    /// where it can't, or where the folder there is another
+    /// account's or open to others. Told of none, it keeps them in
+    /// `comes-back` in its own state.
+    #[arg(
+        long,
+        value_name = "DIR",
+        // As the stops folder: a unit that names none starts its
+        // node all the same.
+        value_parser = clap::builder::TypedValueParser::map(
+            clap::builder::OsStringValueParser::new(),
+            PathBuf::from
+        )
+    )]
+    holds_kept: Option<PathBuf>,
     /// The socket this machine's own health daemon answers on in the
     /// daemon interface, whose words its machine record carries as
     /// `health`; PROTOCOL.md says what is asked.
@@ -5182,6 +5204,39 @@ fn queue_unlooked_said(untold: bool) {
     }
 }
 
+/// The folder a node keeps the lines of its holds in, as it was told
+/// `named`, said on its standard error as it starts: made for its
+/// account alone where it can be; one not named whole from the root
+/// is said and left out, so the lines are kept in its state. A
+/// folder that can't be made is still the one it keeps them in, and
+/// it keeps none until it can: a disk that comes later isn't
+/// answered by lines kept elsewhere, which a later boot would begin
+/// sessions from beside the ones the disk holds.
+fn holds_kept_said(named: Option<&Path>) -> Option<PathBuf> {
+    let named = named?;
+    if !named.is_absolute() {
+        tell!(
+            "mycelium: this node keeps the lines of its holds in its own state: {} isn't named \
+             whole from the root, as `--holds-kept` and its unit's {HOLDS_KEPT_SAID} must \
+             name it",
+            named.display()
+        );
+        return None;
+    }
+    match node::holds_kept_in(named) {
+        Ok(()) => tell!(
+            "mycelium: this node keeps the lines of its holds, to come back after a boot, in {}",
+            named.display()
+        ),
+        Err(why) => tell!(
+            "mycelium: this node can't keep the lines of its holds in {}: {why}; it keeps \
+             none until that folder is one it can make or is its account's alone",
+            named.display()
+        ),
+    }
+    Some(named.to_owned())
+}
+
 /// Runs this machine's node on `socket`, as `node` says, until it is asked
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
@@ -5191,6 +5246,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     let state = node.here.state.clone().unwrap_or_else(place::state);
     let mut builds = builds_given(&node, &state, &realm);
     let (queue_record, stops) = (node.queue_record()?, node.stops_kept()?);
+    let holds_kept = holds_kept_said(node.holds_kept.as_deref());
     let (builders, copies) = (node.builders(), node.copies());
     queue_unlooked_said(queue_record.is_none());
     let (socket, former) = node_sockets(&realm, named);
@@ -5268,6 +5324,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         secret_asks: node.secret_asks_with.unwrap_or_default(),
         recalls: node.recalls_with.unwrap_or_default(),
         here_mark: node.here_mark,
+        holds_kept,
     };
     let said = mycelium::declared::said_at_start(&declared, &given.runs.declarers);
     tell!("mycelium: {said}");
@@ -5385,6 +5442,11 @@ const QUEUE_RECORD_SAID: &str = "MYCELIUM_QUEUE_RECORD";
 /// names it, for the same reason ([`QUEUE_RECORD_SAID`]).
 const STOPS_SAID: &str = "MYCELIUM_STOPS";
 
+/// The variable a node's unit names the folder of its holds' lines
+/// in, as `--holds-kept` names it, for the same reason
+/// ([`QUEUE_RECORD_SAID`]).
+const HOLDS_KEPT_SAID: &str = "MYCELIUM_HOLDS_KEPT";
+
 /// Where this node's unit said something of its start in its
 /// environment, starts the node again as it was asked for, with each
 /// said as its flag instead, unless `node` was given that flag too, and
@@ -5400,7 +5462,9 @@ const STOPS_SAID: &str = "MYCELIUM_STOPS";
 /// said as nothing is none, and the queue's record another account
 /// keeps ([`QUEUE_RECORD_SAID`]), which said as nothing, or as a name
 /// not whole from the root, is none, the node saying so of the name,
-/// and its stops folder ([`STOPS_SAID`]), read as that record is.
+/// and its stops folder ([`STOPS_SAID`]), read as that record is,
+/// and the folder of its holds' lines ([`HOLDS_KEPT_SAID`]), which
+/// said as nothing is none and is otherwise passed on as it is said.
 /// Whatever the node starts inherits its environment, and a node a
 /// session started with these there would take builds by the key,
 /// count no start of its own, let its link go for a build its own unit
@@ -5421,7 +5485,9 @@ fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
         std::env::var_os(QUEUE_RECORD_SAID),
     );
     let stops = std::env::var_os(STOPS_SAID);
+    let holds = std::env::var_os(HOLDS_KEPT_SAID);
     let unsaid = key.is_none() && also.is_none() && counted.is_none() && stops.is_none();
+    let unsaid = unsaid && holds.is_none();
     if unsaid && own.is_none() && record.is_none() {
         return Ok(());
     }
@@ -5433,7 +5499,15 @@ fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
         .env_remove(START_COUNTED)
         .env_remove(OWN_BUILD)
         .env_remove(QUEUE_RECORD_SAID)
-        .env_remove(STOPS_SAID);
+        .env_remove(STOPS_SAID)
+        .env_remove(HOLDS_KEPT_SAID);
+    // As the stops folder below: an empty name is none, and one not
+    // whole from the root is said by the node it starts.
+    if let Some(holds) = holds.filter(|holds| !holds.is_empty() && node.holds_kept.is_none()) {
+        let mut said = std::ffi::OsString::from("--holds-kept=");
+        said.push(holds);
+        again.arg(said);
+    }
     // As the queue's record below: a name not whole from the root is
     // said and left out, never what keeps the node down.
     match stops.filter(|stops| !stops.is_empty() && node.stops.is_none()) {
