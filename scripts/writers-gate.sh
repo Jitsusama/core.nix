@@ -237,8 +237,8 @@ aged=
 # may be a key: a log is carried to other rooms. `apart` reads one
 # by its shape, as git does, into `bare`, what is said of it, and
 # what is left out of every line: `key`, with its `@`; `plain`, the
-# same with its percent signs read as git reads them; `more`, a
-# tail of a key that git may say apart; and, where it is not said
+# same with its percent signs read as git reads them; `more` and
+# `past`, tails of a key that git may say apart; and, where it is not said
 # at all, `unsaid`, the address whole, and `also`, the address as
 # git says it once it has cut what it reads as a key.
 # - `NAME::rest` is handed to git's helper NAME, which reads the
@@ -254,6 +254,8 @@ aged=
 #   last `@` there. Git reads a percent sign and the two letters
 #   after it as one letter before it looks for that slash, so
 #   where one stands before it the host may be another: not said.
+#   Git asks the host that stands in brackets before an `@`, and
+#   not the one after it: not said where a bracket stands so.
 # - any other `scheme://` names nobody before its host, or is a
 #   helper's: not said where an `@` or a percent sign stands
 #   before its first slash.
@@ -261,7 +263,8 @@ aged=
 #   colon stands and no slash before it: the host after the last
 #   `@` before the first colon. Where no `@` stands before that
 #   colon and one stands past it, git asks the host before the
-#   colon, and what follows may be a key: not said.
+#   colon, and what follows may be a key: not said. A bracket
+#   before an `@` is read as in ssh's schemes: not said.
 # - anything else, a folder or a name, is said as handed.
 # A key in a path or after a question mark is still said as handed.
 # Until the change after 10 December 2026's sixth an address with a
@@ -273,6 +276,7 @@ apart() {
   key=
   plain=
   more=
+  past=
   unsaid=
   also=
   if [[ ${whole} =~ ^([A-Za-z0-9][A-Za-z0-9+.-]*)::(.*)$ ]]; then
@@ -306,6 +310,9 @@ apart() {
         if [[ ${host} == *%* ]]; then
           bare="an address not said: a percent sign stands before its host's end"
           unsaid=${whole}
+        elif [[ ${host} == *[][]*@* ]]; then
+          bare="an address not said: a bracket stands before an @ in its host"
+          unsaid=${whole}
         fi
         ;;
       *)
@@ -323,14 +330,20 @@ apart() {
       key=${whole%@*}@
       more=${rest%@*}@
       unsaid=${whole}
+    elif [[ ${host} == *[][]*@* ]]; then
+      bare="an address not said: a bracket stands before an @ in its host"
+      key=${host%@*}@
+      unsaid=${whole}
     else
       [[ ${host} != *@* ]] || key=${host%@*}@
       bare=${host##*@}:${rest}
     fi
   fi
+  [[ ${key} != @ ]] || key=
+  [[ ${more} != @ ]] || more=
   if [[ ${key} == *%* ]]; then
     plain=$(printf '%b' "${key//%/\\x}" 2> /dev/null) || plain=
-    [[ ${plain} != */* ]] || more=${plain#*/}
+    [[ ${plain} != */* ]] || past=${plain#*/}
   fi
 }
 apart "${from}"
@@ -338,6 +351,7 @@ named=${bare:0:200}
 key_named=${key}
 plain_named=${plain}
 more_named=${more}
+past_named=${past}
 unsaid_named=${unsaid}
 also_named=${also}
 if [[ ${from} != origin ]]; then
@@ -370,17 +384,17 @@ sieved() {
   for cut in "${unsaid_named}" "${unsaid_read}" "${also_named}" "${also_read}"; do
     [[ -z ${cut} ]] || words=${words//"${cut}"/an address not said}
   done
-  cuts=("${key_named}" "${plain_named}" "${more_named}"
-    "${key_read}" "${plain_read}" "${more_read}")
-  for _ in 0 1 2 3 4 5; do
+  cuts=("${key_named}" "${plain_named}" "${more_named}" "${past_named}"
+    "${key_read}" "${plain_read}" "${more_read}" "${past_read}")
+  for _ in 0 1 2 3 4 5 6 7; do
     cut=
-    for at in 0 1 2 3 4 5; do
+    for at in 0 1 2 3 4 5 6 7; do
       one=${cuts[at]}
       [[ ${#one} -le ${#cut} ]] || cut=${one}
     done
     [[ -n ${cut} ]] || break
     words=${words//"${cut}"/}
-    for at in 0 1 2 3 4 5; do
+    for at in 0 1 2 3 4 5 6 7; do
       [[ ${cuts[at]} != "${cut}" ]] || cuts[at]=
     done
   done
@@ -397,6 +411,7 @@ sieved() {
 key_read=
 plain_read=
 more_read=
+past_read=
 unsaid_read=
 also_read=
 reads=$(git ls-remote --get-url "${from}" 2> "${out}/fetch-$$.words") || reads=
@@ -408,6 +423,7 @@ else
   key_read=${key}
   plain_read=${plain}
   more_read=${more}
+  past_read=${past}
   unsaid_read=${unsaid}
   also_read=${also}
 fi
