@@ -624,3 +624,106 @@ async fn a_book_no_read_has_read_since_the_node_started_is_said_to_name_none() {
         "the line holds for a node that has read none: {said:?}"
     );
 }
+
+/// Takes skiff's book in `dir` away to a file beside it, which is
+/// named, and lays a pipe where it was.
+fn set_aside(dir: &Path) -> (PathBuf, Stalled) {
+    let aside = dir.join("aside.jsonl");
+    fs::rename(dir.join("made.jsonl"), &aside).expect("the book is set aside");
+    (aside, Stalled::laid(dir))
+}
+
+// What is named where the book isn't read is as old as the last
+// read: a room made since is not among them until a read reads the
+// book, which then names it.
+#[tokio::test]
+async fn a_room_made_since_the_last_read_is_named_only_once_the_book_is_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    made_here(&shared, "wren");
+    assert_eq!(
+        rooms(&person, "stop").await,
+        wren_ended("untold", "unreached")
+    );
+    let (aside, stalled) = set_aside(dir.path());
+    (Book::at(aside.clone()).made(&made_by("/nowhere/lend", "finch", a_day_out())))
+        .expect("the make is booked");
+    let answer = answered(&person, "list").await;
+    assert_eq!(answer["Ok"]["Starts"]["rooms_short"], json!("book-slow"));
+    assert_eq!(
+        answer["Ok"]["Starts"]["rooms"],
+        wren_ended("untold", "unreached")
+    );
+    // The pipe is let through and the book put back where it was.
+    drop(stalled);
+    fs::rename(&aside, dir.path().join("made.jsonl")).expect("the book is put back");
+    let until = tokio::time::Instant::now() + PATIENCE;
+    while short(&person, "list").await != Value::Null {
+        assert!(
+            tokio::time::Instant::now() < until,
+            "the book is read anew once the read that was out ends"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(
+        rooms(&person, "list").await,
+        json!([
+            {"machine": "finch", "stands": "untold", "ended": "unreached"},
+            {"machine": "wren", "stands": "untold", "ended": "unreached"},
+        ]),
+    );
+}
+
+// The last read's names are kept in memory alone: a node started
+// again where the stop stands has read none, and names none from a
+// book it can't read in time, though the node before it read them.
+#[tokio::test]
+async fn a_node_started_again_names_no_room_from_a_book_it_hasnt_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    made_here(&shared, "wren");
+    assert_eq!(
+        rooms(&persons(&shared), "stop").await,
+        wren_ended("untold", "unreached")
+    );
+    let _stalled = set_aside(dir.path());
+    let again = works_here(dir.path());
+    let answer = answered(&persons(&again), "list").await;
+    assert_eq!(answer["Ok"]["Starts"]["stopped"], json!(true));
+    assert_eq!(answer["Ok"]["Starts"]["rooms_short"], json!("book-slow"));
+    assert_eq!(answer["Ok"]["Starts"]["rooms"], Value::Null);
+}
+
+// A read that ends past its time and passed over a torn line keeps
+// what it could read, as one that read in time does.
+#[tokio::test]
+async fn a_read_that_ends_late_and_torn_keeps_what_it_could_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let stalled = Stalled::laid(dir.path());
+    assert_eq!(short(&person, "stop").await, json!("book-slow"));
+    let apart = tempfile::tempdir().expect("a temporary folder");
+    (Book::at(apart.path().join("made.jsonl")).made(&made_by(
+        "/nowhere/lend",
+        "wren",
+        a_day_out(),
+    )))
+    .expect("the make is booked");
+    torn(apart.path());
+    stalled.fed(&fs::read(apart.path().join("made.jsonl")).expect("the book is read"));
+    let until = tokio::time::Instant::now() + PATIENCE;
+    loop {
+        let answer = answered(&person, "list").await;
+        assert_eq!(answer["Ok"]["Starts"]["rooms_short"], json!("book-slow"));
+        if answer["Ok"]["Starts"]["rooms"] == wren_ended("untold", "unreached") {
+            break;
+        }
+        assert!(
+            tokio::time::Instant::now() < until,
+            "what the late read could read is named: {answer}"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
