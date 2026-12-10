@@ -261,6 +261,10 @@ mod search {
 
     /// `BTRFS_IOC_TREE_SEARCH_V2`, `_IOWR(0x94, 17)` on a 112-byte header.
     const TREE_SEARCH_V2: libc::c_ulong = 0xC070_9411;
+    /// `BTRFS_IOC_START_SYNC`, `_IOR(0x94, 24)`, and `BTRFS_IOC_WAIT_SYNC`,
+    /// `_IOW(0x94, 22)`, each on a transaction's number.
+    const START_SYNC: libc::c_ulong = 0x8008_9418;
+    const WAIT_SYNC: libc::c_ulong = 0x4008_9416;
     /// The search key's fields, then the buffer's size, before the buffer.
     const KEY: usize = 104;
     const ARGS: usize = KEY + 8;
@@ -287,6 +291,12 @@ mod search {
             let dir = rustix::fs::open(path, flags, Mode::empty())?;
             let small = RefCell::new(vec![0u8; ARGS + SMALL]);
             Ok(Search { dir, small })
+        }
+
+        /// The disk the folder searched through is on, by the handle
+        /// held.
+        pub fn disk(&self) -> io::Result<u64> {
+            crate::linux::pool_held(&self.dir)
         }
 
         /// Asks the kernel for at most `limit` items of `tree` from
@@ -393,6 +403,22 @@ mod search {
                      couldn't tell whether one was",
                 )
             })
+        }
+
+        /// Commits the transaction under way, where there is one, and
+        /// waits for it: its trees alone, with no file's data written
+        /// out for it, so far lighter than a sync of the disk.
+        fn settle(&self) -> io::Result<()> {
+            let mut transaction = 0u64;
+            for ask in [START_SYNC, WAIT_SYNC] {
+                // SAFETY: each ioctl reads or writes the one u64 given,
+                // which outlives the call.
+                let done = unsafe { libc::ioctl(self.dir.as_raw_fd(), ask, &raw mut transaction) };
+                if done < 0 {
+                    return Err(io::Error::last_os_error());
+                }
+            }
+            Ok(())
         }
 
         fn folder_of(&self, tree: u64, inode: u64) -> io::Result<Option<(u64, OsString)>> {

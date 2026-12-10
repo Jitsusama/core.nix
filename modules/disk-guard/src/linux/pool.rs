@@ -42,6 +42,13 @@ pub fn pool(path: &Path) -> io::Result<u64> {
     pool_of_held(&held, path, true)
 }
 
+/// The pool the open folder `held` is on, as `pool` gives one for a
+/// path: what a search through a folder asks of the handle it holds, so
+/// a name aimed elsewhere since says nothing of where it reads.
+pub fn pool_held(held: &rustix::fd::OwnedFd) -> io::Result<u64> {
+    pool_of_held(held, Path::new("."), true)
+}
+
 /// What `pool` reads of `held`, a handle to `path` opened without reading,
 /// read through it alone. Asked whether the kernel names a file's
 /// subvolume, and told not to, it reads as a kernel before 6.10 would

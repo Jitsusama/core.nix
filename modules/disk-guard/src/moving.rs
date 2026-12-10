@@ -7,7 +7,8 @@
 //! Its looks as it goes are only as frequent as its asks whether to
 //! stop, so a move too brief for any of them is found by what it
 //! leaves: every move goes through one tree of the disk, whose stamp a
-//! count takes first and compares last.
+//! count takes first, once the disk has committed what an earlier move
+//! left pending, and compares at each look after and last.
 
 use crate::counting::{Asked, Count};
 use crate::places::Trees;
@@ -122,9 +123,20 @@ impl Watch {
     /// Whether an operation has been seen moving the disk, looking again
     /// where the last look is old enough.
     pub fn seen(&self) -> bool {
+        self.seen_or(&|| false)
+    }
+
+    /// As `seen`, asking `unseen` at each look that finds the line
+    /// still: whether the disk was moved in a way its line no longer
+    /// shows, which is then seen as a relocation no look met.
+    pub fn seen_or(&self, unseen: &dyn Fn() -> bool) -> bool {
         let since = (self.clock)().saturating_duration_since(self.looked.get());
         if since >= self.every {
             self.look();
+            let mut seen = self.seen.borrow_mut();
+            if seen.is_none() && unseen() {
+                *seen = Some(UNSEEN.to_owned());
+            }
         }
         self.seen.borrow().is_some()
     }
@@ -137,6 +149,9 @@ impl Watch {
     }
 }
 
+/// What a watch names a move it found by the stamp alone.
+const UNSEEN: &str = "relocation, which no look met,";
+
 /// Counts the filesystem `trees` reads as `crate::counting::count`
 /// does, with `watch` over its disk: busy where an operation was moving
 /// the disk as the count began, went or ended, or where the disk was
@@ -144,6 +159,16 @@ impl Watch {
 /// read by then are kept, under the stamps they had as the count began,
 /// so each is read again if what moved was its.
 pub fn watched<T: Trees>(trees: &T, asked: &Asked, watch: &Watch) -> io::Result<Option<Count>> {
+    // A disk under an operation is left as it is: a commit asked for
+    // beside a balance would only wait on it.
+    if let Some(operation) = watch.ended() {
+        return Err(moved(&operation));
+    }
+    // Committed before the stamp is taken: a relocation over by now
+    // left its last change to the tree of moves for the next commit,
+    // and that commit landing beside this count would read as a move
+    // under it.
+    trees.settle()?;
     // Taken before the line is looked at: an operation under way at
     // the look is seen by it, and one that begins after it makes
     // another stamp before it moves a run.
@@ -151,7 +176,12 @@ pub fn watched<T: Trees>(trees: &T, asked: &Asked, watch: &Watch) -> io::Result<
     if let Some(operation) = watch.ended() {
         return Err(moved(&operation));
     }
-    let stopped = || (asked.stop)() || watch.seen();
+    // Compared at each look as it goes too, so a count moved under
+    // unseen ends within a look of the stamp changing rather than
+    // reading on to its end for nothing. A stamp that won't read is
+    // left to the compare as the count ends, which fails saying why.
+    let restamped = || trees.moves().is_ok_and(|stamp| stamp != before);
+    let stopped = || (asked.stop)() || watch.seen_or(&restamped);
     let looking = Asked {
         classes: asked.classes,
         marks: asked.marks.clone(),
@@ -166,7 +196,7 @@ pub fn watched<T: Trees>(trees: &T, asked: &Asked, watch: &Watch) -> io::Result<
         return Err(moved(&operation));
     }
     if trees.moves()? != before {
-        return Err(moved("relocation, which no look met,"));
+        return Err(moved(UNSEEN));
     }
     counted
 }
