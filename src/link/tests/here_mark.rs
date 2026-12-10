@@ -95,3 +95,86 @@ async fn what_any_other_machine_says_of_the_person_is_kept_in_no_record() {
         );
     }
 }
+
+/// `far`'s machine under the model `tag` as its end says it where
+/// its node did not answer: nothing declared, no word that it
+/// declares nothing, and no mark.
+fn unanswered(far: Far, tag: &str) -> Frame {
+    let mut said = serde_json::to_value(saying(far, tag, &Value::Null)).expect("a frame is JSON");
+    let machine = said["Machine"].as_object_mut().expect("a machine's words");
+    for word in ["declared", "declares_nothing", "here_mark"] {
+        machine.remove(word);
+    }
+    serde_json::from_value(said).expect("a machine as it crosses")
+}
+
+// The owner's seat, 10 December 2026 (eb50ded9): an end whose node
+// did not answer it in time says its machine as the end measures it,
+// which reads no mark. A room that took that as no mark would wipe
+// what it held, and none reads as «here» there: while the person is
+// away its seats would ask into nothing. So such a word says nothing
+// of the mark, and only one the node answered takes it back.
+#[tokio::test]
+async fn a_word_its_makers_node_did_not_answer_takes_back_no_mark() {
+    let (skiff, kept) = (Memory::default(), tempfile::tempdir().expect("a folder"));
+    let (_end, _lines, mut writing) = skiff_linking(&skiff, (kept.path(), true), HOME).await;
+    let away = json!({"mark": "away", "written": 1_796_835_000_000_i64});
+    says(&mut writing, &[saying(HOME, "first", &away)]).await;
+    let held = kept_once_said(&skiff, HOME, "first").await;
+    assert!(held.is_some(), "the mark its maker said is kept");
+
+    says(&mut writing, &[unanswered(HOME, "second")]).await;
+    assert_eq!(
+        kept_once_said(&skiff, HOME, "second").await,
+        held,
+        "a word the node did not answer says nothing of the mark: what was held stands, \
+         with when it was heard"
+    );
+
+    says(&mut writing, &[saying(HOME, "third", &json!("neither"))]).await;
+    assert_eq!(
+        kept_once_said(&skiff, HOME, "third").await,
+        None,
+        "a node that answered and read no word says there is none"
+    );
+}
+
+// Each word of the maker's machine is stamped with when it was
+// heard, so until 10 December 2026 each read as saying more than
+// the last written and was written as said: the machines the
+// record linked were no longer joined with those said, and a word
+// said again unchanged rewrote the whole record (eb50ded9, term 3).
+#[tokio::test]
+async fn a_mark_said_again_unchanged_moves_only_when_it_was_heard() {
+    let (skiff, kept) = (Memory::default(), tempfile::tempdir().expect("a folder"));
+    let (_end, _lines, mut writing) = skiff_linking(&skiff, (kept.path(), true), HOME).await;
+    let away = json!({"mark": "away", "written": 1_796_835_000_000_i64});
+    let Frame::Machine(mut machine) = saying(HOME, "first", &away) else {
+        panic!("a machine is said");
+    };
+    machine.links = vec!["gull".to_owned(), "wren".to_owned()];
+    says(&mut writing, &[Frame::Machine(machine.clone())]).await;
+    let heard = |mark: Option<Value>| mark.and_then(|mark| mark["heard"].as_i64());
+    let first = heard(kept_once_said(&skiff, HOME, "first").await).expect("when it was heard");
+
+    // Long enough that this end's clock reads another millisecond.
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    machine.links = vec!["wren".to_owned()];
+    says(&mut writing, &[Frame::Machine(machine)]).await;
+    let tern = |store: &Memory| {
+        (store.machines().into_iter())
+            .find(|one| one.name == HOME.machine)
+            .expect("its maker's machine is kept")
+    };
+    let heard_again = |store: &Memory| {
+        let kept = serde_json::to_value(tern(store)).expect("a machine is JSON");
+        heard(kept.get("here_mark").cloned()).is_some_and(|heard| heard > first)
+    };
+    until(&skiff, heard_again).await;
+    assert_eq!(
+        tern(&skiff).links,
+        ["gull", "wren"],
+        "the word is the last written's but for when it was heard, so the machines \
+         the record links are joined with those said, as for any word that says no more"
+    );
+}

@@ -9760,6 +9760,17 @@ impl Inner {
     }
 }
 
+/// The file that says whether the person is at this machine, where
+/// the node is told one, watched from here on so that a change of it
+/// has each link the node keeps say this machine anew at once
+/// ([`link::here_watch`]) rather than at its next keep.
+fn watched_here(file: Option<PathBuf>, asks: &Asks) -> Option<PathBuf> {
+    if let Some(file) = &file {
+        tokio::spawn(link::here_watch::keep(file.clone(), asks.clone()));
+    }
+    file
+}
+
 /// This machine's own health, kept as its health daemon at `socket`, if
 /// it has one, says it.
 fn keep_own_health(socket: Option<PathBuf>) -> own_health::Slot {
@@ -10077,7 +10088,7 @@ impl<S: Store> Shared<S> {
             realm: hello.realm,
             starter: starter.map(Arc::new),
             fences_held,
-            here_mark,
+            here_mark: watched_here(here_mark, &asks),
             counts_busy,
             queue_record: queue_record.map(|file| {
                 Arc::new(ToldQueue {

@@ -15,6 +15,7 @@ named. Where the code holds a number or a name, it is named beside it.
 | «My address moved» hurry | 20JEF4 | wakes EVERY waiting way together | at once or 2 s | none | the 4 above | all of the above, together |
 | A room's link home | 20JEF4 | nothing: it ends with its connection | none | n/a | n/a | nothing |
 | A start asked of a room whose node is away (section 9) | 20JEF4 | nothing: the room's own node's socket | no retry: a start is held once until a node answers the link's asking anew, no later than 10 s before its asker gives up as its frame says and 25 s at the most, then handed on once; from an end that says no wait, one that names itself is held 25 s and one that names nothing is refused at once; so is any where the node has been away a minute | none; handed on 250 ms apart | 8 held at once a link; a ninth is refused at once | nothing far; one ask of the room's own node a start |
+| The watch of the file that says whether the person is here (§11) | 20JEF4 | nothing: it wakes the ends of the links the node keeps in its own process, and a link at rest has none | no retry: a change of the file wakes them at once, and again no sooner than 1 s on however often the file changes; a change inside that second is said at its end. The keep, 60 s apart, stays beneath | none: every such link says it in the same instant, one frame each | one wake a second a node | one frame, the machine, and none where the word is the one that end said last; where it is heard, one record written |
 | A window's join | 3FF1KI | one ssh child a window | 1 s doubling to 30 s; back to 1 s after a 10 s try | none | NONE | TCP, sshd fork, key exchange, login shell, attach |
 | A join waiting for a window | EBA482F1 | home's own node only | fixed 30 s | none | none | nothing far; N asks of home's node in one instant |
 | A join with a window on its hold that knows no session (since the 1010th by one `Sessions` ask a try; by a watch since the 1040th, #2187; made again from #2195; the spread mixed, and a seat that can't be written written again, from 10 December 2026) | EBA482F1 | home's own node only | one `Watch` as a try of the window's join begins, while it knows no session and none is kept, held until the node lists one in its hold and then let go; never two at once. One that ENDED with none listed, the node or the watch gone, is made again after a fixed 30 s plus the spread, so the watch's task asks once in 30 to 59 s while the node stays away; for a node that serves no watch, not again before the join's next try. A session whose seat can't be written is written again after the same wait and spread while a window stays, of the id in hand: a write on this machine, the node asked nothing for it. A session kept ends it, as does the join's end or its coming to wait for a window, which watches by itself; no bound of time. Nothing is said of it: what shows it is the window opened next joining the machine its session has left. (The waiting join above has its fixed 30 s and no spread: a row for its next touch, not cured here.) | 0 to 29 s, set by the join's process number, mixed (the last step of MurmurHash3), so a like stride between numbers does not fold them onto a few instants: they fall as chance would have them, some still sharing one | none | nothing far; one watch of home's node, held while no session is known, which for a hold with no session is the window's whole life, what the node says to a watch that names no group sent to it; a connect refused costs the node nothing |
@@ -501,3 +502,48 @@ after by no look right after, nor short of its minute, nor then short of
 its two; a carry failed at another step, one whose session a hold here
 names and an end that doesn't say it carries the ask are each asked
 nothing; three asks answered alike are said in the log once.
+
+## 11. The Watch of the Here Mark
+
+A node told the file that says whether the person is at its machine
+(`mycelium node --here-mark FILE`) watches that file's folder, and a
+change that names the file wakes the end of each link the node keeps
+in its own process, which says its machine anew. Until then a link
+said the word as it began and at each keep, so a room learnt it up to
+a minute late. It dials nothing and asks nothing far. The numbers are
+in `src/link/here_watch.rs` and `src/facts.rs`.
+
+1. ONE WAKE A SECOND (`WAKES_APART`), however often the file changes. A
+   change heard inside that second is kept, one at the most, and wakes
+   the links at its end, so the word the file comes to hold is always
+   said. No jitter: nothing is dialled, and each link writes one frame
+   on a connection that stands.
+2. ONE FRAME A LINK A WAKE, AND OFTEN NONE. A woken end measures its
+   machine and says it only where its node answered and the word is
+   another than that end said last. A file written again with the word
+   it held says nothing, so nothing of the machine is rewritten where
+   it is heard; the next keep says when it was last heard.
+3. IT WAKES NO LINK THAT ISN'T THERE. A link at rest has no end, and
+   hears the word as it is dialled again for another reason. The end
+   of a link another machine dialled runs apart from the node and
+   isn't woken: it says the word at its next keep, as before.
+4. THE KEEP IS THE FLOOR. Where the folder can't be watched the node
+   says so once and each link says the word a minute apart, as before.
+5. NO MARK IS SAID ONLY WHERE THERE IS NONE. A file met empty within
+   100 ms of its writing is read once more that long after
+   (`EMPTY_AGAIN`), on the thread that measures, before it is said to
+   hold no word. An end whose node did not answer it says its machine
+   with no mark, and the end that hears that keeps the mark it held,
+   with when it heard it: only a word the node answered takes a mark
+   back. A room that kept none would read the person as there.
+
+Red cases: in `src/node/tests/here_mark.rs`, a change of the file is
+said on a link inside ten seconds, either way, and five writes inside a
+quarter of a second are said in three words of the machine at the most,
+the last of them the word the file came to hold; in
+`src/link/tests/here_mark.rs`, a word its maker's node did not answer
+takes back no mark, and a mark said again unchanged moves only when it
+was heard; in `src/facts.rs`, a file met empty as it is written is read
+once more. Pinned: a file written again with the word it held says
+nothing on a link, and a pipe laid at the file is no mark and holds
+nobody.

@@ -65,6 +65,7 @@ mod fared;
 mod filed;
 pub mod hands;
 mod held_once;
+pub mod here_watch;
 mod hyphae;
 mod interest;
 mod last_words;
@@ -797,6 +798,16 @@ fn exchange_with(
         );
     }
     exchange
+}
+
+/// What an end last said, with its machine, of whether the person
+/// is at it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum HereSaid {
+    /// Nothing yet: it has said no machine its node answered.
+    Unsaid,
+    /// This word, or that there is none.
+    Said(Option<facts::Here>),
 }
 
 /// What the way this end reached the other by makes of that end.
@@ -1987,6 +1998,8 @@ async fn run_paced(
         unended: BTreeSet::new(),
         told_first: HashSet::new(),
         health: health_of(starting.as_ref()),
+        moved: starts::moves_of(starting.as_ref()),
+        here_said: HereSaid::Unsaid,
         declared: declared_of(starting.as_ref()),
         heard_declared: declared_heard::DeclaredHeard::default(),
         build_said: build_said::BuildSaid::default(),
@@ -2166,6 +2179,7 @@ async fn run_paced(
                 () = own_health::moved(&mut end.health.told) => {
                     end.send_machine(&mut writing).await
                 }
+                () = starts::moved(&mut end.moved) => end.say_moved(&mut writing).await,
                 next = end.outbox.next() => match next {
                     Ok(outbox::Next::Goes(frame)) => send(&mut writing, &frame).await,
                     Ok(outbox::Next::Read(wanted)) => end.read(wanted, &mut writing).await,
@@ -5353,6 +5367,17 @@ struct End<S: Store> {
     /// moving has said again at once rather than with the next minute's
     /// keep.
     health: OwnHealth,
+    /// What tells this end that something else its machine says of
+    /// itself moved, where its node keeps it in its own process
+    /// ([`Asks::machine_moved`]): it says its machine again at once,
+    /// as for its health. None for an end that runs apart from the
+    /// node, which says it at its next keep.
+    moved: Option<watch::Receiver<u64>>,
+    /// Whether the person is at this machine, as this end last said
+    /// it with its machine. An end woken ([`Self::moved`]) that
+    /// reads the word it said last says nothing
+    /// ([`Self::say_moved`]).
+    here_said: HereSaid,
     /// Where this machine, and what its configuration declares, are
     /// measured from.
     declared: Declaring,
@@ -12431,12 +12456,25 @@ impl<S: Store> End<S> {
         // that made this one, over a link a key proved, with when
         // this end heard it, whatever it said of that; of any other
         // machine none is kept: a seat on a room reads its maker's
-        // alone ([`facts::Machine::here_mark`]).
+        // alone ([`facts::Machine::here_mark`]). A node too slow to
+        // answer its end has it say its machine as the end measures
+        // it, which reads no mark: that takes back none, and what
+        // was kept of its maker stands with when it was heard, since
+        // a room that kept no mark would read the person as here.
+        // Only a frame the node answered, one that declares or says
+        // it declares nothing, says there is none.
         let makers = self.homed.made && self.proven;
-        said.here_mark = (said.here_mark.take().filter(|_| makers)).map(|mark| facts::HereMark {
-            heard: Some(now()),
-            ..mark
-        });
+        let answered = said.declares_nothing || said.declared.is_some();
+        said.here_mark = match said.here_mark.take().filter(|_| makers) {
+            Some(mark) => Some(facts::HereMark {
+                heard: Some(now()),
+                ..mark
+            }),
+            None if makers && !answered => (self.store.machines().into_iter())
+                .find(|kept| kept.name == self.other)
+                .and_then(|kept| kept.here_mark),
+            None => None,
+        };
         // A node restarting, or too slow to answer its end, has it say its
         // machine with nothing declared; what the machine last declared
         // stands for a while, so a carry isn't refused for ground the
@@ -12544,12 +12582,38 @@ impl<S: Store> End<S> {
 
     /// Says what this end's machine is, measured now, to an end that hears
     /// it, and keeps whether it is a worker for an end that doesn't.
-    /// Measuring reads a few files, or runs `sysctl` on a Mac, so it runs
-    /// away from the link's own work.
     async fn send_machine(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        let machine = self.measured().await?;
+        self.say_machine(machine, writing).await
+    }
+
+    /// Says this end's machine anew, as its node woke it to
+    /// ([`Asks::machine_moved`]), where the node answered and the
+    /// word of whether the person is here is another than this end
+    /// said last. A file written again with the word it held says
+    /// nothing, so nothing of the machine is rewritten where it is
+    /// heard; nor does a node too slow to answer, whose end reads
+    /// no mark: the next keep says it.
+    async fn say_moved(
+        &mut self,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let machine = self.measured().await?;
+        let answered = machine.declares_nothing || machine.declared.is_some();
+        let here = machine.here_mark.as_ref().map(|mark| mark.mark);
+        if !answered || self.here_said == HereSaid::Said(here) {
+            return Ok(());
+        }
+        self.say_machine(machine, writing).await
+    }
+
+    /// This end's machine, measured now. Measuring reads a few files,
+    /// or runs `sysctl` on a Mac, so it runs away from the link's own
+    /// work.
+    async fn measured(&mut self) -> io::Result<Machine> {
         let (here, realm) = (self.here.clone(), self.realm.clone());
         let sources = match &self.declared {
             Declaring::Sources(sources) => (**sources).clone(),
@@ -12561,7 +12625,7 @@ impl<S: Store> End<S> {
                 // The node reads its own file, so a machine declaring
                 // nothing truly does, as one a node answers for.
                 machine.declares_nothing = machine.declared.is_none();
-                return self.say_machine(machine, writing).await;
+                return Ok(machine);
             }
             Declaring::Node(node) => match measured_by(node).await {
                 // The node answered, so a machine declaring nothing truly
@@ -12570,7 +12634,7 @@ impl<S: Store> End<S> {
                     machine.declares_nothing = machine.declared.is_none();
                     self.build_said
                         .said(machine.revision, tokio::time::Instant::now());
-                    return self.say_machine(machine, writing).await;
+                    return Ok(machine);
                 }
                 // Nothing the account's files declare is said for it:
                 // anything running as the account could have written them.
@@ -12588,15 +12652,14 @@ impl<S: Store> End<S> {
         // last said stands for a while, since a node restarting, or too
         // slow to answer, runs what it ran.
         let built = self.build_said.stands(tokio::time::Instant::now());
-        let machine = tokio::task::spawn_blocking(move || {
+        tokio::task::spawn_blocking(move || {
             let mut machine = facts::measure_in(&here, &realm, &sources);
             machine.declares_nothing = read_its_file && machine.declared.is_none();
             machine.revision = built;
             machine
         })
         .await
-        .map_err(io::Error::other)?;
-        self.say_machine(machine, writing).await
+        .map_err(io::Error::other)
     }
 
     /// Says `machine`, this end's own, with the health this end watches,
@@ -12653,6 +12716,11 @@ impl<S: Store> End<S> {
                 talked
             })
             .filter(|talked| !talked.is_empty());
+        // What a later wake is held against: a frame the node did
+        // not answer says nothing of the person, so it moves nothing.
+        if machine.declares_nothing || machine.declared.is_some() {
+            self.here_said = HereSaid::Said(machine.here_mark.as_ref().map(|mark| mark.mark));
+        }
         let said = Frame::Machine(Box::new(machine));
         send(writing, &said).await?;
         // Kept only by an end that says which machines it links, to
