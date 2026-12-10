@@ -210,3 +210,45 @@ async fn a_rooms_node_carries_its_seat_by_the_quest_the_seat_says_it_runs() {
         "kept as its node's own, made to ease its machine: {line}"
     );
 }
+
+// What a room is told by is the name of the machine that made it.
+// A node that keeps none and serves no quests' record is one set up
+// short: its look tells nobody as orchestrating and its carry
+// refuses, both as they did.
+#[tokio::test]
+async fn a_node_no_machine_made_that_serves_no_record_eases_nobody() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (room, _holdings, _seat) = skiff_over_with_a_seat_to_choose(dir.path(), &store).await;
+    let made_by = dir.path().join("places").join("state").join("made-by");
+    fs::remove_file(made_by).expect("the name of its maker is taken away");
+    let line = last_look_beside(&room, &[], as_a_room_beside(dir.path())).await;
+    assert_eq!(
+        (
+            &line["choice"],
+            &line["orchestrators_unknown"],
+            &line["orchestrators_by"]
+        ),
+        (
+            &json!("nothing"),
+            &json!("this node serves no quests' record"),
+            &Value::Null
+        ),
+        "its look can't tell who orchestrates, and says why: {line}"
+    );
+    let chosen = easing::Chosen {
+        session: "01b2".to_owned(),
+        to: "tern".to_owned(),
+        why: "skiff over at load 0.86 while tern has room".to_owned(),
+    };
+    assert_eq!(
+        room.carry_to_ease(&chosen, None).await,
+        Err("this node serves no quests' record, so 7WRKR1 isn't carried".to_owned()),
+        "and its carry refuses before its seat is told"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()),
+        Vec::<Value>::new(),
+        "which is told nothing"
+    );
+}
