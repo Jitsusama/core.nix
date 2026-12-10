@@ -1,11 +1,14 @@
 // The id an answer of his names its talk by, and how such an id is known: the
 // one place the shell holds the agents daemon's rule for it (modules/agents/
 // src/receipts.rs's is_answers), so the id Agents mints and the one the talks
-// pass over can't part. Imported as AnswerIds.
+// pass over can't part. No check holds it to the daemon's: change the two
+// together. Imported as AnswerIds.
 .pragma library
 
 // The most the agents daemon counts in, as its digits: 18446744073709551615,
-// joined of two halves since the linter reads twenty digits as a secret.
+// joined of two halves since the linter reads twenty digits as a secret, and
+// a line telling it otherwise is one more of the suppressions the tree holds
+// a count of.
 const MOST = ["1844674407", "3709551615"].join("");
 
 // An answer's id: `answer-<ms>-<n>`, each part a whole number written as

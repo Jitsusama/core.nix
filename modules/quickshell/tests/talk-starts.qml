@@ -120,21 +120,55 @@ QtObject {
         const nodes = Starts.zonesNamed([{ kind: "zone", name: "//areas/shoal" },
             { kind: "zone", name: "//pond" }, { kind: "checkout", name: "//not/a/zone" },
             { kind: "zone", name: "shoal" }, { kind: "zone", name: "//ends/so/" }, null,
+            { kind: "zone", name: "//two words/lagoon" },
+            { kind: "zone", name: "//un\u200bseen/lagoon" },
             { kind: "zone", name: "//system/scm/lagoon" }]);
-        Expect.same("the node's zones are the places it calls one and names by a //path",
+        Expect.same("the node's zones are the places it calls one and names by a plain //path",
             [nodes, Starts.zonesNamed(undefined)],
             [["//areas/shoal", "//pond", "//system/scm/lagoon"], []]);
-        const saidIn = (text, listed) => Starts.placeSaid(text, zones, listed ?? zones.length,
-            nodes);
+        const saidIn = (text, cut) => Starts.placeSaid(text, zones, cut, nodes);
         Expect.same("a zone's path put right after the thing started names the place, rounded",
             [saidIn("start a cell for the //system/scm/lagoon world zone to mend the merge"),
                 saidIn("Please start 2 new cells at //areas/reef: say hello"),
                 saidIn("start a cell in `//system/scm/lagoon`."),
                 saidIn("start a session //system/reef/ now"),
                 saidIn("start a cell under //pond"),
-                saidIn("start a cell on the //areas/shoal zone")].map(one => one.place),
+                saidIn("start a cell on the //areas/shoal zone"),
+                saidIn("START A CELL INSIDE //pond")].map(one => one.place),
             ["//system/scm/lagoon", "//areas/reef", "//system/scm/lagoon", "//system/reef",
-                "//pond", "//areas/shoal"]);
+                "//pond", "//areas/shoal", "//pond"]);
+        // Whose it is and what he calls it may stand before it, and a repository's name
+        // may lead to its zone: put one word later, a place named none, and one mistyped
+        // there started where the session works (a council, 2026-12-10).
+        Expect.same("a place put past whose it is, what he calls it or its repository is the place",
+            [saidIn("start a cell in zone //system/reef to mend it"),
+                saidIn("start a cell in my //system/reef"),
+                saidIn("start a cell for the zone //areas/shoal"),
+                saidIn("start a cell in the world zone //system/scm/lagoon now"),
+                saidIn("start a cell in world //system/reef"),
+                saidIn("start a cell in repo World"),
+                saidIn("start a cell in the repository core.nix, please"),
+                saidIn("start a cell in the zone //areas/scm/lagoon"),
+                saidIn("start a cell in this repo to mend //system/reef"),
+                saidIn("start a cell in world to mend //system/reef")]
+                .map(one => [one.place, one.named]),
+            [["//system/reef", "//system/reef"], ["//system/reef", "//system/reef"],
+                ["//areas/shoal", "//areas/shoal"],
+                ["//system/scm/lagoon", "//system/scm/lagoon"],
+                ["//system/reef", "//system/reef"], ["world", "world"],
+                ["core.nix", "core.nix"], ["", "//areas/scm/lagoon"], ["", ""],
+                ["world", "world"]]);
+        // A colon after the thing sets the task off, so a path it opens with is the
+        // task's, and a line that starts nothing names no place at all.
+        Expect.same("a task set off by a colon, and a line that starts nothing, put no place",
+            [saidIn("start a cell: //system/reef/main.rs won't build"),
+                saidIn("Start a cell: in //system/reef the gate is red"),
+                saidIn("start a cell: mend the merge in //system/reef"),
+                saidIn("mend the merge in //system/reef"),
+                saidIn("what would start a cell in //system/reef do?")]
+                .map(one => [one.place, one.named]),
+            [["", ""], ["//system/reef", "//system/reef"], ["//system/reef", "//system/reef"],
+                ["", ""], ["", ""]]);
         // Further on, in the task, only a listed zone right after "in" or "inside" is
         // the place: a path he mentions isn't where he said to start.
         Expect.same("in the task only a listed zone after in or inside names the place",
@@ -144,10 +178,15 @@ QtObject {
                 saidIn("start a cell to move //system/reef beside //areas/reef"),
                 saidIn("start a cell to mend the merge in //system/scm/lagoon/src/main.rs"),
                 saidIn("start a cell to read what's in //host/share and in //example.com/a"),
-                saidIn("start a cell to fix the merge in //areas/nowhere/at-all")]
+                saidIn("start a cell to fix the merge in //areas/nowhere/at-all"),
+                saidIn("start a cell to fix the merge in //areas/nowhere/at-all", true),
+                saidIn("start a cell to wait for //system/reef on //areas/reef under //pond"),
+                saidIn("start a cell to copy what's in //areas/reef and in //system/reef"),
+                saidIn("start a cell to look IN THE //pond")]
                 .map(one => [one.place, one.named]),
             [["//system/scm/lagoon", "//system/scm/lagoon"], ["//areas/shoal", "//areas/shoal"],
-                ["", ""], ["", ""], ["", ""], ["", ""], ["", ""]]);
+                ["", ""], ["", ""], ["", ""], ["", ""], ["", ""], ["", ""], ["", ""],
+                ["//areas/reef", "//areas/reef"], ["//pond", "//pond"]]);
         Expect.same("the place put first is the one, whatever the task goes on to name",
             [saidIn("start a cell in core.nix to copy what's in //system/reef"),
                 saidIn("start a cell for //areas/reef to mend what's in //system/reef")]
@@ -168,15 +207,35 @@ QtObject {
         Expect.same("a path put as the place that's the shape of no zone is named and no place",
             [saidIn("start a cell for //system/scm/lagoon@main"),
                 saidIn("start a cell in //lagoon"), saidIn("start a cell for //TODO cleanup"),
-                saidIn("start a cell for //system/scm/lagoon@main", 2000)]
+                saidIn("start a cell for //system/scm/lagoon@main", true)]
                 .map(one => [one.place, one.named, one.near]),
             [["", "//system/scm/lagoon@main", ""], ["", "//lagoon", "//system/scm/lagoon"],
                 ["", "//TODO", ""], ["", "//system/scm/lagoon@main", ""]]);
-        Expect.same("a list as long as any is may be cut short, so the node is left to say",
-            [saidIn("start a cell for the //areas/scm/lagoon world zone", 2000),
-                saidIn("start a cell for the //areas/scm/lagoon world zone", 1999)],
+        Expect.same("a list the node cut short may want his zone, so the node is left to say",
+            [saidIn("start a cell for the //areas/scm/lagoon world zone", true),
+                saidIn("start a cell for the //areas/scm/lagoon world zone", false),
+                saidIn("start a cell for the //areas/scm/lagoon world zone", 2000),
+                saidIn("start a cell for the //areas/scm/lagoon world zone")],
             [{ place: "//areas/scm/lagoon", named: "//areas/scm/lagoon", near: "" },
+                { place: "", named: "//areas/scm/lagoon", near: "//system/scm/lagoon" },
+                { place: "", named: "//areas/scm/lagoon", near: "//system/scm/lagoon" },
                 { place: "", named: "//areas/scm/lagoon", near: "//system/scm/lagoon" }]);
+        // What he named that's no place is said back and told the void, so a mark
+        // unseen in it is shown as one and a line's length of it is cut.
+        Expect.same("a named path that's no place is said plain and no longer than a line",
+            [saidIn("start a cell in //areas/re\u200bef").named,
+                saidIn("start a cell in //areas/\u202ereef").named,
+                saidIn(`start a cell in //${"a".repeat(400)}`).named.length,
+                saidIn("start a cell in //areas/re\u200bef").place],
+            ["//areas/re?ef", "//areas/?reef", 120, ""]);
+        // The one listed zone that ends as his does is told from the others by where
+        // it ends alone, a zone listed twice being one, and two that end alike none.
+        Expect.same("the zone near his is the one that ends alike, listed once or twice",
+            [Starts.placeSaid("start a cell in //x/pond", [{ start: "//pond" }], false,
+                ["//pond", "//a/pond"]).near,
+                Starts.placeSaid("start a cell in //x/shoal", [{ start: "//areas/shoal" }], false,
+                    ["//areas/shoal", "//areas/shoal", "//pond"]).near],
+            ["", "//areas/shoal"]);
         Expect.same("a comment's slashes, a link and bare slashes name no zone",
             [saidIn("start a cell to fix the //TODO in main"),
                 saidIn("start a cell to read https://example.com/a/b"),
@@ -198,7 +257,7 @@ QtObject {
         // What his words name comes first, and one that's no place listed never falls
         // back to where the session works: he said where.
         const begunBy = (text, session) => Starts.placeBy({ text, session, made }, zones,
-            zones.length, nodes);
+            false, nodes);
         Expect.same("his words' place comes before the session's, and an unlisted one is nowhere",
             [begunBy("start a cell for //areas/reef", { cwd: "/home/j/src/core.nix" }),
                 begunBy("start a cell to mend the gate", { cwd: "/home/j/src/core.nix" }),

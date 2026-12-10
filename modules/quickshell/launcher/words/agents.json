@@ -720,6 +720,7 @@
         "answeredAlready": "you answered this already, and {name} takes only your first answer",
         "answerMoved": "{name} asks something else now, so your answer to what it asked wasn't sent",
         "answerMovedWhy": "it asked something else by then",
+        "answerUntaken": "{name} took nothing of your answer",
         "answerUntakenWhy": "its session took nothing of it",
         "asks": "{name} asks you",
         "choices": "{choices}, or your own words",

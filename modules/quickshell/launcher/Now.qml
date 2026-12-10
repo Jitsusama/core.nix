@@ -250,14 +250,30 @@ Provider {
     // Its work as the launcher opens, felt whole: the bindings on when it
     // opened and the hour its looks are split by run as they're set. When
     // it opened is when the launcher did, however late Now woke, so a
-    // notice read since still holds still.
+    // notice read since still holds still. Each part is felt by its own
+    // name inside that, so a stall says which held it, "on opening's
+    // weather 9", and "on opening" keeps only what follows the launcher's
+    // open: in his journal "on opening" led the longest stalls of two of
+    // the 23 openings past 30 ms on 2026-12-09, 25 ms between them, with
+    // nothing saying which part, where a lab's whole turn is too short to
+    // tell. So Now's figure in a stall is those names added up, and "on
+    // opening" alone reads smaller than it did before them. Each is named
+    // for what's written, and holds all that the write runs: the moment
+    // it opened, the notices held still since and Lately placed again;
+    // the hour, the looks split by it and what's given judged at it, and
+    // only as an hour turns; the weather read; the time and the date
+    // placed, which the launcher makes Time's and Today's rows for.
     function opens() {
         // Taken before it's set, so what setting it runs finds none waiting.
         const kept = provider.openingAt;
         provider.openingAt = -1;
-        provider.openedAt = kept >= 0 ? kept : Date.now();
-        provider.looksHour = Math.floor(Date.now() / 3600000);
-        provider.reweather();
+        provider.felt("opening's moment", () => {
+            provider.openedAt = kept >= 0 ? kept : Date.now();
+        });
+        provider.felt("opening's hour", () => {
+            provider.looksHour = Math.floor(Date.now() / 3600000);
+        });
+        provider.felt("opening's weather", () => provider.reweather());
         // Placing the time and the date makes Time's and Today's rows, so
         // an opening into a place that shows none of Now's leaves them
         // stale until Now is wanted (H6EDLC, 2026-11-11), and one onto
@@ -269,7 +285,16 @@ Provider {
         // the minute, whenever it came before Now fell asleep, as a loaded
         // machine's openings into For You did (2026-11-12).
         if (provider.wanted)
-            provider.retimeIfStale();
+            provider.timePlacedIfStale();
+    }
+
+    // The time and the date placed if they're stale, felt by a name of its
+    // own on both roads to it, an opening onto Now's rows and Now's rows
+    // come to a turn later, so neither's placing is left unnamed in a
+    // stall: a kept opening at home may hear it's wanted only after its
+    // opening work has run.
+    function timePlacedIfStale() {
+        provider.felt("placing the time", () => provider.retimeIfStale());
     }
 
     // When the launcher last opened, so a notice read since stays where
@@ -369,7 +394,7 @@ Provider {
     }
     onWantedChanged: {
         if (wanted)
-            Qt.callLater(retimeIfStale);
+            Qt.callLater(timePlacedIfStale);
     }
 
     Connections {
@@ -1782,17 +1807,33 @@ Provider {
             const left = Object.assign({}, provider.lookAnswers);
             if (left[one.id]?.sent !== sent)
                 return;
-            // Refused here before it went (answerKept's walk or second answer): what it stood
-            // as before is kept, an earlier failure still said, so its choices stay, and the
-            // foot says the shell's why, as For You's own want answers do, never the node's.
+            // Refused here before it went (answerKept's walk or second answer): what it
+            // stood as before is kept, an earlier failure still said, so its choices stay,
+            // and the foot says the shell's why, as For You's own want answers do, never
+            // the node's. Or refused by its session, which said it took nothing of it
+            // before the node said it was put (`put` true): it went, so no earlier failure
+            // of the node's is said over it, and its why comes after the node's answer,
+            // when the launcher may have shut, so it's told as an act's word is
+            // (tellOnOpen). One sent since, at no Return of his, is then his to read
+            // again at once: said again as one that didn't go is, each try was a steer
+            // its session refused and an answer kept in the place of one of his.
             if (refused !== undefined) {
                 console.info(`Now: look ${Presented.quoted(one.id)} wasn't answered: ${refused}`);
-                if (before === undefined)
+                if (before === undefined || put)
                     delete left[one.id];
                 else
                     left[one.id] = before;
                 provider.lookAnswers = left;
-                if (refused !== "" && by === "press")
+                if (put && by === "later") {
+                    provider.looksSeenAway = LookWants.readAway(provider.looksSeenAway,
+                        one.id, null);
+                    console.info(`Now: look ${Presented.quoted(one.id)}, read while its `
+                        + "session's machine was out of reach, was refused by its session as "
+                        + "it was said so: it's on his list again");
+                }
+                if (refused !== "" && by === "press" && put)
+                    provider.launcher?.tellOnOpen([[refused, ""]], true, one.id);
+                else if (refused !== "" && by === "press")
                     provider.launcher?.say([[refused, ""]], true);
                 return;
             }
@@ -1837,7 +1878,10 @@ Provider {
     // every word, raised under the same id, is never answered by his answer to the first
     // (#9167's round); `heard(put, answer, reached,
     // refused)` hears it as a steer's is, one gone unheard as dropped, one the node refused
-    // with its why, and one answerKept refused before it went with the shell's own.
+    // with its why, and one answerKept refused before it went, or whose session took nothing
+    // of it first, with the shell's own, `put` saying which: true of one that went. A
+    // session's refusal heard after the node's word reaches no look here: it stays held as
+    // taken until its session lowers the want or raises another under its id.
     function wantAnswered(told, choice, heard) {
         const agents = provider.source("agents");
         if (!agents) {
@@ -1849,7 +1893,7 @@ Provider {
         const chose = { label: choice.label, typed: choice.label, answers: drawn };
         agents.answerKept(told.address, fields, chose, (put, why, unheard, refused) => {
             if (refused === true)
-                heard(false, null, true, String(why ?? ""));
+                heard(put === true, null, true, String(why ?? ""));
             else
                 heard(put, put || unheard ? null : { error: { message: String(why ?? "") } },
                     true);

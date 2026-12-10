@@ -340,8 +340,11 @@ def test_a_word_said_for_a_key_goes_as_the_launcher_shuts(shell: Shell) -> None:
     shell.launcher_closed()
     shell.as_account(shell.ipc("toggle"))
     shell.launcher_ready()
+    # Only q's own word is asked after: a tell due at this opening is the foot's to say.
     again = shell.showing()["saying"]
-    assert again == [], f"the foot said {said} again as it next opened: {again}"
+    assert not any(word in again for word in said), (
+        f"the foot said {said} again as it next opened: {again}"
+    )
     shell.close_launcher()
 
 

@@ -497,8 +497,31 @@ fn check_command(command: &[String]) -> Result<(), String> {
 
 /// Refuses a class of the account with a root that isn't a plain
 /// absolute path, or with no name or the name of the count's own row for
-/// what lies under no root, which is told from a class by its name.
-fn plain_classes(classes: &BTreeMap<String, Class>) -> Result<(), String> {
+/// what lies under no root, which is told from a class by its name, and
+/// a budget on a class the account doesn't declare, or on each folder
+/// of one that counts none apart.
+fn plain_classes(account: &Counting) -> Result<(), String> {
+    let Counting {
+        classes, budgets, ..
+    } = account;
+    // A budget on a class renamed or dropped would hold nothing, with
+    // nothing saying so. The count's own rows are held as classes are.
+    let own = [crate::accounting::NO_CLASS, crate::accounting::SWAP];
+    let held = |name: &&String| classes.contains_key(*name) || own.contains(&name.as_str());
+    if let Some(name) = budgets.classes.keys().find(|name| !held(name)) {
+        return Err(format!(
+            "a budget is on {name:?}, which is no class of the account"
+        ));
+    }
+    for name in budgets.each.keys() {
+        if !classes.get(name).is_some_and(|class| class.each) {
+            return Err(format!(
+                "a budget is on each of {name:?}, which is no class of the account that \
+                 counts each of its folders apart: only a class with `each` set does, \
+                 which a class of every home has on a machine of one account alone"
+            ));
+        }
+    }
     for (name, class) in classes {
         if name.trim().is_empty() || name == crate::accounting::NO_CLASS {
             return Err(format!("a class of the account can't be named {name:?}"));
@@ -770,6 +793,36 @@ pub struct Counting {
     /// null for any hour. A count reads every changed subvolume's tree.
     #[serde(default = "Counting::hours")]
     pub hours: Option<Hours>,
+    /// The most the disk and what it holds may come to, which the
+    /// account says each is within or past. With none, nothing is held
+    /// to one.
+    #[serde(default)]
+    pub budgets: Budgets,
+}
+
+/// What a disk's account is held to. A share is of the disk's size.
+/// Said apart from the classes, so a machine holds a class another
+/// module declares to a budget without declaring it again. The most of
+/// the disk that may be in use is the guard's own `budget`, which the
+/// account reads beside these.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Budgets {
+    /// The most that more than one class may hold between them.
+    #[serde(default)]
+    pub shared_between_classes: Option<Size>,
+    /// The most that no class may have counted.
+    #[serde(default)]
+    pub uncounted: Option<Size>,
+    /// The most a class may hold of its own, by the class's name, or
+    /// by the name of one of the count's own rows: `swap files`, or
+    /// `in no class` for what lies under no class's root.
+    #[serde(default)]
+    pub classes: BTreeMap<String, Size>,
+    /// The most each folder in a class's roots may hold of its own, by
+    /// the class's name, for a class that counts each apart.
+    #[serde(default)]
+    pub each: BTreeMap<String, Size>,
 }
 
 impl Counting {
@@ -784,6 +837,7 @@ impl Default for Counting {
         Counting {
             classes: BTreeMap::new(),
             hours: Counting::hours(),
+            budgets: Budgets::default(),
         }
     }
 }
@@ -954,7 +1008,7 @@ impl Config {
                 return Err(format!("{} is not a plain absolute path", path.display()));
             }
         }
-        plain_classes(&rendered.account.classes)?;
+        plain_classes(&rendered.account)?;
         for (path, reason) in &rendered.keep {
             if !plain_absolute(path) {
                 return Err(format!("{} is not a plain absolute path", path.display()));

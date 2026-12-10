@@ -189,6 +189,9 @@ ShellRoot {
         // takes it. Agents' own keeps one refused for its ask having moved, to show in its
         // Talk (TalkAnswers.refusedKept); this keeps none, since no case here reads a Talk.
         property string refuses: ""
+        // Why its session took nothing of an answer that went, said before the node's word of
+        // it, which Agents' answerKept tells as refused with `put` true; "" where none did.
+        property string untakes: ""
         // Whether, as Agents' answerKept, it takes no second answer to a session for `heldFor`
         // once one went there unheard, refusing it as answered already; and when each went.
         property bool holds: false
@@ -208,6 +211,10 @@ ShellRoot {
             chose.answers.says === undefined ? {} : { says: chose.answers.says })]);
             if (!puts && unheard)
                 unheardAt = Object.assign({}, unheardAt, { [address]: Date.now() });
+            if (untakes !== "") {
+                then(true, untakes, false, true);
+                return;
+            }
             then(puts, "", !puts && unheard);
         }
 
@@ -275,6 +282,17 @@ ShellRoot {
         // Nothing is drawn here, so what waits on a frame runs at once.
         function afterFrame(then) {
             then();
+        }
+        // Whether it's feeling an opening, and the work it was told of
+        // while it was, as Launcher.qml's feltSpan hears it: its name and
+        // when it began, with how many placings it had been asked for and
+        // whether Now said it had opened as that work ended.
+        property bool spansHeard: false
+        property var felt: []
+
+        function feltSpan(name, from) {
+            felt = felt.concat([{ name, from, placed: theLauncher.placed,
+                opened: now.openedAt < Number.POSITIVE_INFINITY }]);
         }
         // The rows it was asked to step into, by key (Launcher.qml's enter).
         property var entered: []
@@ -2039,6 +2057,7 @@ ShellRoot {
             now.lookAnswers = {};
             agents.puts = true;
             agents.refuses = "";
+            agents.untakes = "";
             agents.unheard = false;
             agents.holds = false;
             agents.unheardAt = {};
@@ -2244,6 +2263,46 @@ ShellRoot {
                 && JSON.stringify(sends(fromRefused)) === once
                 && JSON.stringify(tries()) === "[2]" && reads().length === 0,
             JSON.stringify([refusedOnce, sends(fromRefused), now.looksSeenAway]));
+
+        // One that went, which its session refused before the node said it was put: its
+        // why comes after the node's answer, so it's told as an act's word is, its choices
+        // are back, and no earlier failure of the node's is said over it. One sent since,
+        // at no Return of his, is his to read again at once and never said again: each
+        // try was a steer its session refused.
+        const tookNothing = "Room C took nothing of your answer";
+        fresh();
+        Sessions.wanting = [room("ROOMC1", "Room C")];
+        const pressed = reads()[0];
+        now.lookAnswers = { [pressed.id]: { label: "Seen", at: 1, sent: 0,
+            failed: "untaken" } };
+        agents.untakes = tookNothing;
+        const toldAtPress = theLauncher.toldShut.length;
+        const saidAtPress = JSON.stringify(theLauncher.said);
+        const fromPressed = agents.answered.length;
+        now.answerLook(pressed, seen);
+        const pressedTold = JSON.stringify(theLauncher.toldShut.slice(toldAtPress));
+        expect("an answer its session refused once it went leaves its look his to answer"
+            + " again, no earlier failure said, its why told as an act's word is",
+            sends(fromPressed).length === 1 && !(pressed.id in now.lookAnswers)
+                && pressedTold === JSON.stringify([[[[tookNothing, ""]], true, pressed.id]])
+                && JSON.stringify(theLauncher.said) === saidAtPress,
+            JSON.stringify([sends(fromPressed), now.lookAnswers, pressedTold,
+                theLauncher.said]));
+        const untook = readAway();
+        agents.untakes = tookNothing;
+        const toldAway = theLauncher.toldShut.length;
+        const fromUntook = agents.answered.length;
+        for (const title of ["Room C", "Room C, Again", "Room C"])
+            Sessions.wanting = [room("ROOMC1", title)];
+        expect("one sent since that its session refused once it went is said once, then is"
+            + " his to read again, with nothing told him",
+            JSON.stringify(sends(fromUntook)) === once
+                && JSON.stringify(now.looksSeenAway) === "{}" && reads().length === 1
+                && !(untook.id in now.lookAnswers) && now.looksBackOwed === false
+                && theLauncher.toldShut.length === toldAway,
+            JSON.stringify([sends(fromUntook), now.looksSeenAway, reads().length,
+                now.lookAnswers, theLauncher.toldShut.slice(toldAway)]));
+        agents.untakes = "";
 
         fresh();
         Sessions.shownBeyondReach = [away(room("ROOMC1", "Room C")),
@@ -2582,6 +2641,50 @@ ShellRoot {
             now.openedAt === keptOpening - 60000 && now.openingAt === -1,
             JSON.stringify([now.openedAt, keptOpening, now.openingAt]));
         theLauncher.open = false;
+        // Its opening work says each part by its own name, each around the
+        // work it names and inside the whole, so a stall's list says which
+        // part held it: it has opened by the end of its moment, the hour
+        // places nothing, the weather is placed once, and the time and the
+        // date, stale, are placed only where Now's rows are wanted. Each
+        // is said with how many placings were asked by its end; "began"
+        // marks what began before the moment did, as the whole must and
+        // what follows the launcher's open must not once the parts have run.
+        const partsFelt = wanted => {
+            theLauncher.wanting = wanted;
+            now.timeStale = true;
+            theLauncher.placed = 0;
+            theLauncher.felt = [];
+            theLauncher.spansHeard = true;
+            theLauncher.open = true;
+            theLauncher.spansHeard = false;
+            const felt = theLauncher.felt.filter(span => span.name.startsWith("on "));
+            theLauncher.open = false;
+            const moment = felt.find(span => span.name === "on opening's moment")?.from ?? -1;
+            return JSON.stringify(felt.map(span => `${span.name} ${span.placed}`
+                + (span.opened ? "" : " unopened") + (span.from <= moment ? " began" : "")));
+        };
+        const partsAlways = ["on opening 0 unopened began", "on opening's moment 0 began",
+            "on opening's hour 0", "on opening's weather 1"];
+        const intoAPlace = partsFelt(false);
+        expect("opened into a place, Now's opening says each part around its work, no time placed",
+            intoAPlace === JSON.stringify(partsAlways.concat(["on opening 1 began"])), intoAPlace);
+        const ontoNow = partsFelt(true);
+        expect("opened onto Now's rows, it says the time and the date placed too",
+            ontoNow === JSON.stringify(partsAlways.concat(["on placing the time 3",
+                "on opening 3 began"])), ontoNow);
+        // Come to a turn after it opened, as a kept opening at home may hear
+        // it's wanted, the placing is said by the same name.
+        theLauncher.wanting = false;
+        now.timeStale = true;
+        theLauncher.felt = [];
+        theLauncher.spansHeard = true;
+        now.timePlacedIfStale();
+        theLauncher.spansHeard = false;
+        expect("the time placed as Now's rows are come to is said by that name",
+            JSON.stringify(theLauncher.felt.map(span => span.name))
+                === JSON.stringify(["on placing the time"]) && !now.timeStale,
+            JSON.stringify([theLauncher.felt.map(span => span.name), now.timeStale]));
+        theLauncher.wanting = true;
         // A notice read while Now sleeps in an open launcher runs that
         // work then, so the read holds still from the launcher's opening,
         // not from none: Desktop still counts it unread until the launcher

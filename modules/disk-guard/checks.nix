@@ -167,6 +167,54 @@
         touch $out
       '';
 
+  # A machine holds the classes core declares to budgets of its own and
+  # names none of them again: the budgets are said apart from the
+  # classes, so the two merge, and the guard's own check-config takes
+  # the result at build. One on a name no module declares is refused
+  # there, so a class renamed doesn't leave its budget holding nothing.
+  disk-account-is-held-to-a-machines-budgets =
+    let
+      name = "disk-account-is-held-to-a-machines-budgets";
+      budgets = {
+        uncounted = "5%";
+        classes."agents' work trees" = "40GiB";
+        classes."in no class" = "1GiB";
+        each."quests' scratch" = "2GiB";
+      };
+      given =
+        budgets:
+        (bareNixos [
+          self.nixosModules.workstation
+          { jitsusama.disk-guard.settings.account = { inherit budgets; }; }
+        ]).config.jitsusama.disk-guard.configFile;
+      # One set to null is dropped, as a class is, so a budget another
+      # module set on a class this machine drops goes with it.
+      held = given (
+        lib.recursiveUpdate budgets {
+          shared_between_classes = null;
+          classes.caches = null;
+        }
+      );
+      # The text names store paths, which reading it as JSON refuses.
+      said = (builtins.fromJSON (builtins.unsafeDiscardStringContext held.text)).account;
+      refused = pkgs.testers.testBuildFailure (given {
+        classes."a class of no module's" = "1GiB";
+      });
+    in
+    if
+      (said.budgets or null) == budgets
+      && said.classes."agents' work trees".each
+      && said.classes."quests' scratch".each
+      && said.classes ? caches
+    then
+      pkgs.runCommandLocal name { inherit held; } ''
+        grep -F 'which is no class of the account' ${refused}/testBuildFailure.log
+        touch $out
+      ''
+    else
+      holds name "A machine's budgets on core's classes no longer reach the guard beside those classes."
+        false;
+
   # A workstation's account of its disks names what an account working
   # with agents fills its home with, each a class of its own, so a home
   # past its owner's line says which of them grew. Each folder is read
