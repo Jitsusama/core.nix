@@ -6,7 +6,9 @@ Listens on SOCKET and answers what the portal asks a node, a line of JSON for
 each line asked: its hello, the watch of its cells, the watch of what Joel
 said to cells from outside them, the get of a session by
 its key, whose words to join are COMMAND, run as given, the list of its
-sessions with since when each wants Joel, the list of what its cells
+sessions with since when each wants Joel, the list of them with how each
+stands, which says ended one a steer closed and the one whose session
+ended, and idle every other, the list of what its cells
 murmured, a recall of what sessions wrote, which it answers for one cell as
 a reader on another machine would, with the lines of that cell's that hold
 the words asked and a count of older ones, and says every other session
@@ -352,10 +354,27 @@ def holds() -> list[dict[str, object]]:
     return records
 
 
+def states() -> list[dict[str, object]]:
+    """Give each session with how it stands, as the node lists them cut to that.
+
+    A session keeps its record once its cell has gone, so one a steer closed is
+    listed still, ended as of now, as the one whose session ended is.
+    """
+    now = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    records: list[dict[str, object]] = []
+    for address, _, _, _ in CELLS:
+        state = "ended" if address in CLOSED or address == ENDED else "idle"
+        record: dict[str, object] = {"key": f"{SESSION}{address}", "kind": "session"}
+        records.append(record | {"state": state, "machine": MACHINE, "at": now})
+    return records
+
+
 def listed(fields: object, *, needing: bool) -> list[dict[str, object]]:
-    """Give the node's sessions cut to `fields`: their lines, their holds, or their waits."""
+    """Give the node's sessions cut to `fields`: lines, holds, states, or their waits."""
     if fields == ["presence.strip", "events"]:
         return lines()
+    if fields == ["state", "machine", "at", "presence.unreachableSince"]:
+        return states()
     return holds() if fields == ["held", "machine"] else waits(needing=needing)
 
 
