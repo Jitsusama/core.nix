@@ -8715,6 +8715,58 @@ fn carry_noted(from: &str, command: &[String]) -> Option<(String, arrival::Carri
         })
 }
 
+/// Whether `asked` resumes a session in a folder it names itself, so
+/// needs that folder as a strict start does ([`Start::strict`]): begun
+/// at home instead, pi finds the session's log under another folder
+/// and asks, of a terminal nobody may be at, whether to fork it into
+/// home, and the seat sits on that question. Only pi itself is read,
+/// as [`starts::reopens`] reads it, so no shell that lays its own
+/// folder first, as a carried session's arrival does
+/// ([`crate::carry::arrives`]), is one; and it is asked of a start as
+/// its asker named it, before this node pins the folder a session it
+/// brings back ran in ([`Shared::reopen_there`]), so one that names no
+/// folder is held to none and still begins at home where that folder
+/// is gone.
+fn resumes_where_it_names(asked: &Start) -> bool {
+    asked.folder.is_some() && starts::reopens(&asked.command).is_some()
+}
+
+/// `asked` by `by` as this node reads a start before it weighs it:
+/// marked a carry where its command is one ([`marks_a_carry`]), and
+/// made strict where it resumes a session in a folder it names
+/// ([`resumes_where_it_names`]) and was asked `here`, of this node. A
+/// start another node relayed comes as that node read it, so it is
+/// made strict by none but its asker's.
+fn read_as_asked(by: By, mut asked: Start, here: bool) -> Start {
+    asked.carries = marks_a_carry(by, &asked.command);
+    asked.strict |= here && resumes_where_it_names(&asked);
+    asked
+}
+
+/// Says in the log that a start naming `named`, a folder `machine`
+/// hasn't, begins in `home` all the same, in `folder`, as one that
+/// needs no folder does ([`start::begins_strictly`]), and whether it
+/// is an agent's: once a start, so a day's log counts how many would
+/// be refused were each held to the folder it names. Nothing where it
+/// names none, one that is there, or home itself. The folder is
+/// quoted, since its asker names it.
+fn says_it_fell_home(
+    machine: &str,
+    named: Option<&Path>,
+    (folder, home): (&Path, &Path),
+    agents: bool,
+) {
+    let Some(named) = named.filter(|named| folder == home && !home.join(named).is_dir()) else {
+        return;
+    };
+    let whose = if agents { "an agent's" } else { "the person's" };
+    said!(
+        "{machine} has no folder {named:?}, which a start names, so it begins in {}, its \
+         home: {whose} start",
+        home.display()
+    );
+}
+
 /// The machine an agent's start `asked` by `by` reopens a session on, and
 /// that session: pi's bare resume of it alone ([`starts::reopens`]), in
 /// no folder of the asker's, on the one machine the start needs. On
@@ -22013,12 +22065,12 @@ impl<S: Store> Shared<S> {
     async fn counted(
         &self,
         (by, charged): (By, Option<String>),
-        mut asked: Start,
+        asked: Start,
         waits: i64,
         whither: Whither,
         relayed: Option<(&str, bool)>,
     ) -> Reply {
-        asked.carries = marks_a_carry(by, &asked.command);
+        let mut asked = read_as_asked(by, asked, relayed.is_none());
         let reopening = reopening(by, &asked);
         let within = self.reopened_within(reopening.as_ref()).await;
         let Judged {
@@ -26719,16 +26771,16 @@ impl<S: Store> Shared<S> {
         // One whose tree is cut needs none of the folders its asker named,
         // since the cut gives it the one it works in (WCJQSG 1b1dd437);
         // what its fence needs of one, it still needs.
+        let cuts = cut::cuts_a_tree(declared.as_ref(), asked.zone.as_deref(), launched);
         let needs = match needs_its_folder(asked.strict, fences, fence, (&asked.command, &agent)) {
-            start::Needs::ItsFolder
-                if cut::cuts_a_tree(declared.as_ref(), asked.zone.as_deref(), launched) =>
-            {
-                start::Needs::Nothing
-            }
+            start::Needs::ItsFolder if cuts => start::Needs::Nothing,
             needs => needs,
         };
         let folder = start::begins_strictly(asked.folder.as_deref(), needs, &home, &machine)?;
         self.holdable(&machine, &folder, launched)?;
+        if !cuts {
+            says_it_fell_home(&machine, asked.folder.as_deref(), (&folder, &home), agents);
+        }
         // One carrying a zone begins in a tree cut for it, where this
         // machine declares how, within the same launcher, each run of it
         // (WCJQSG 3f5ed791). A strict one at home for want of a folder,
