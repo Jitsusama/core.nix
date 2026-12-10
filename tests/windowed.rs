@@ -1733,6 +1733,44 @@ fn a_join_that_cant_keep_the_session_it_saw_writes_it_again_after_its_wait_once_
     );
 }
 
+// WT3NC4 counted, and Z3U3FS passed on (10 December 2026), joins left
+// running on a room after these tests: 588 stood on one. A holder's
+// program leads a session of its own with no terminal that is its
+// own, so a holder killed outright hangs nobody up, and a join that
+// waits for a window reads nothing that would tell it: it stood for
+// ever, on a person's machine as here, for each holder killed while
+// its window was closed. It ends once its own terminal has hung up,
+// on Linux alone, as what tells it is: elsewhere it waits as before.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_join_waiting_for_a_window_ends_once_its_holder_is_killed() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    // The join itself is the hold's program, as a hold a node starts
+    // for a session elsewhere has it: a shell that became the join
+    // would have taken the terminal as its own on its way, and been
+    // hung up with it.
+    let words = kestrel_words(home.path());
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let mut holder = holder_of(home.path(), "killed1", &["--never-joined"], &words);
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches as it waits");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let record = fs::read_to_string(held.join("killed1.json")).expect("the hold's record");
+    let record: serde_json::Value = serde_json::from_str(&record).expect("a record");
+    let join = record["pid"].as_u64().expect("the record says its program");
+    let join = Swept(join.to_string());
+    assert!(runs(&join.0), "the join runs while its holder does");
+
+    // Killed, not asked to end: it ends nothing it started.
+    holder.0.kill().expect("the holder is killed");
+    holder.0.wait().expect("the holder has ended");
+    until("the join ends, its holder killed", || {
+        ended(&join.0).then_some(())
+    });
+}
+
 // Our council 000126: where an older session's seat was still kept
 // beside the hold, a newer one seen as its seat could not be written
 // was written no more, any seat kept being taken for the one in
