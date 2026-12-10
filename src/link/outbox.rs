@@ -83,7 +83,7 @@
 //! the parts the other end has asked for, nor past [`MOST_ASKED`], nor
 //! do the names those asks carry past [`MOST_ASKED_BYTES`].
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::io;
 use std::sync::Arc;
 use std::time::Duration;
@@ -209,6 +209,11 @@ pub(super) struct Outbox {
     /// an ask this end itself keeps.
     unheard: Vec<Asked>,
     first: First,
+    /// When each start kept here was kept, by its ask, where its
+    /// frame says how long its asker still waits: that was counted
+    /// as the frame was made, so what it waited here is taken off
+    /// as it goes ([`Self::as_it_goes`]).
+    waited_since: HashMap<u64, Instant>,
 }
 
 /// A line for asks let go while the asks kept are full: said as one is
@@ -339,6 +344,7 @@ impl Outbox {
             jumps: VecDeque::new(),
             unheard: Vec::new(),
             first: First::Unasked,
+            waited_since: HashMap::new(),
         }
     }
 
@@ -394,6 +400,14 @@ impl Outbox {
     /// find shares said before it heard, after all that was said
     /// before it, and any other ask after the asks said before it.
     pub(super) fn keep(&mut self, frame: Frame) {
+        if let Frame::Start {
+            ask,
+            within: Some(_),
+            ..
+        } = &frame
+        {
+            self.waited_since.insert(*ask, Instant::now());
+        }
         let pulls = self.pulls(&frame);
         if asks(&frame) && !pulls {
             self.jumps.push_back((self.pulls_kept, frame));
@@ -496,7 +510,7 @@ impl Outbox {
     pub(super) async fn next(&mut self) -> io::Result<Next> {
         self.count_unheard().await?;
         if let Some(goes) = self.jumped().or_else(|| self.sent_ahead()) {
-            return Ok(Next::Goes(goes));
+            return Ok(Next::Goes(self.as_it_goes(goes)));
         }
         loop {
             let Some(first) = self.said.front() else {
@@ -543,7 +557,28 @@ impl Outbox {
             .said
             .pop_front()
             .ok_or_else(|| io::Error::other("what waited to go went missing"))?;
-        Ok(Next::Goes(goes))
+        Ok(Next::Goes(self.as_it_goes(goes)))
+    }
+
+    /// `goes` as it is written now: a start that says how long its
+    /// asker still waits says that less what it waited here. The
+    /// far end holds a start for a node away no longer than the
+    /// wait its frame says, counted from when it hears it, so a
+    /// frame that waited here behind the shares said before it and
+    /// still said the wait as it was made would be held past its
+    /// asker by as long as it waited.
+    fn as_it_goes(&mut self, mut goes: Frame) -> Frame {
+        if let Frame::Start {
+            ask,
+            within: Some(within),
+            ..
+        } = &mut goes
+            && let Some(kept) = self.waited_since.remove(ask)
+        {
+            let waited = u64::try_from(kept.elapsed().as_millis()).unwrap_or(u64::MAX);
+            *within = within.saturating_sub(waited);
+        }
+        goes
     }
 
     /// The first ask kept that needs no file said before it, where the

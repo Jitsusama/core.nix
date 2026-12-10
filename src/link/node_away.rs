@@ -28,6 +28,7 @@
 //! for it. Not held, or past its bound, or where [`HELD_MOST`] are
 //! held already, a start is refused in the words it always was.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -115,6 +116,42 @@ pub(super) fn held_most(
         Err(Held::Brief(left))
     } else {
         Ok(most)
+    }
+}
+
+/// When the line of each start that says how long its asker still
+/// waits was read off the link, by its ask, until the link's loop
+/// hears that start ([`Self::heard`]). A frame waits its turn
+/// between the two, behind the shares said before it for seconds
+/// or minutes, and a wait counted from when it was heard would be
+/// longer than its asker's by that much.
+#[derive(Clone, Default)]
+pub(super) struct StartsRead(Arc<Mutex<HashMap<u64, tokio::time::Instant>>>);
+
+impl StartsRead {
+    /// The most starts kept so at once: a far end sets how many it
+    /// asks, and one past these is counted from when it is heard.
+    const MOST: usize = 1024;
+
+    /// Keeps that `frame` was read now, where it is such a start.
+    pub(super) fn read(&self, frame: &super::Frame) {
+        if let super::Frame::Start {
+            ask,
+            within: Some(_),
+            ..
+        } = frame
+            && let Ok(mut read) = self.0.lock()
+            && (read.len() < Self::MOST || read.contains_key(ask))
+        {
+            read.insert(*ask, tokio::time::Instant::now());
+        }
+    }
+
+    /// When the start asked as `ask` was read off the link, which is
+    /// kept no longer: now, for one not kept.
+    pub(super) fn heard(&self, ask: u64) -> tokio::time::Instant {
+        let read = (self.0.lock().ok()).and_then(|mut read| read.remove(&ask));
+        read.unwrap_or_else(tokio::time::Instant::now)
     }
 }
 
