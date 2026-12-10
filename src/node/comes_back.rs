@@ -45,6 +45,15 @@
 //! write beside it, so the node makes it and none above it, and
 //! reads and writes it only while it is its own account's alone.
 //!
+//! Either folder is opened once for each thing done in it, as a
+//! folder and never through a link, and it is that opened folder
+//! which is judged, listed, read and written ([`Kept::opened`]): a
+//! name looked at and then used again could be another's folder by
+//! the time it is used (a security reader's row of 10 December
+//! 2026). A line is written under its other name in a file made
+//! new, whatever lay under that name removed first, so a link laid
+//! there has nothing of the node's written over.
+//!
 //! The line holds no command. A hold's command may carry the first
 //! words its session was given, which can say anything, so of it
 //! only four flags and the plain name after each are kept; the id of
@@ -53,8 +62,12 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Read as _, Write as _};
-use std::os::unix::fs::{DirBuilderExt as _, MetadataExt as _, OpenOptionsExt as _};
+use std::os::unix::fs::DirBuilderExt as _;
 use std::path::PathBuf;
+
+use rustix::fd::OwnedFd;
+use rustix::fs::{AtFlags, Mode, OFlags};
+use rustix::io::Errno;
 
 use serde::{Deserialize, Serialize};
 
@@ -190,7 +203,7 @@ impl Kept {
     /// made alone, none above it, since the disk it is named on may
     /// not be there yet and a folder made in its place would be
     /// hidden once it is; and one read or written only while it is
-    /// this account's alone ([`Self::alone`]).
+    /// this account's alone ([`Self::opened`]).
     pub(super) fn named(folder: &std::path::Path) -> Self {
         Self(folder.to_owned(), true)
     }
@@ -204,36 +217,59 @@ impl Kept {
     /// When it can't be made, or a named one isn't this account's
     /// alone.
     pub(super) fn made(&self) -> io::Result<()> {
+        self.made_open().map(drop)
+    }
+
+    /// The folder, made where it wasn't there, and opened
+    /// ([`Self::opened`]).
+    fn made_open(&self) -> io::Result<OwnedFd> {
         let named = self.1;
         let made = (fs::DirBuilder::new().recursive(!named).mode(0o700)).create(&self.0);
         match made {
             Err(error) if named && error.kind() == io::ErrorKind::AlreadyExists => {}
             made => made?,
         }
-        if named { self.alone() } else { Ok(()) }
+        self.opened()
     }
 
-    /// Whether the folder is this account's alone: a folder, no link
-    /// to one, this account's own, that no group and no other may
-    /// enter, read or write. A named folder lies where another
-    /// account may write beside it, as a room's worker may beside
-    /// its node's, so one made there by another, or opened since,
-    /// holds lines the node never wrote.
+    /// The folder, opened as a folder and never through a link, and
+    /// where it was named, judged as it stands opened: this
+    /// account's own, that no group and no other may enter, read or
+    /// write. A named folder lies where another account may write
+    /// beside it, as a room's worker may beside its node's, so one
+    /// made there by another, or opened to others since, holds lines
+    /// the node never wrote. What is judged is what is then listed,
+    /// read and written, whatever its name is given to meanwhile.
     ///
     /// # Errors
     ///
-    /// When it isn't there or can't be looked at, or isn't so.
-    fn alone(&self) -> io::Result<()> {
-        let found = fs::symlink_metadata(&self.0)?;
+    /// When it isn't there, is no folder or can't be opened, or is a
+    /// named one that isn't this account's alone.
+    fn opened(&self) -> io::Result<OwnedFd> {
+        let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+        let folder = rustix::fs::open(&self.0, flags, Mode::empty())?;
+        if !self.1 {
+            return Ok(folder);
+        }
+        let found = rustix::fs::fstat(&folder)?;
         let own = rustix::process::geteuid().as_raw();
         // No bit below its owner's three: none for a group, none for others.
-        if found.is_dir() && found.uid() == own && found.mode().trailing_zeros() >= 6 {
-            return Ok(());
+        if found.st_uid == own && found.st_mode.trailing_zeros() >= 6 {
+            return Ok(folder);
         }
         Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
             "what stands there is no folder of this account's alone",
         ))
+    }
+
+    /// The folder opened, or none where it isn't there yet.
+    fn there(&self) -> io::Result<Option<OwnedFd>> {
+        match self.opened() {
+            Ok(folder) => Ok(Some(folder)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 
     /// Every line that reads, at most [`KEPT_MOST`]: none where the
@@ -245,45 +281,45 @@ impl Kept {
     /// When the folder is there and can't be listed, or is a named
     /// one that isn't this account's alone.
     pub(super) fn lines(&self) -> io::Result<Vec<Line>> {
-        if self.1
-            && let Err(error) = self.alone()
-            && error.kind() != io::ErrorKind::NotFound
-        {
-            return Err(error);
-        }
-        let entries = match fs::read_dir(&self.0) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(error) => return Err(error),
+        let Some(folder) = self.there()? else {
+            return Ok(Vec::new());
         };
         let mut lines = Vec::new();
-        for entry in entries {
+        for entry in rustix::fs::Dir::read_from(&folder)? {
             if lines.len() == KEPT_MOST {
                 break;
             }
-            let name = entry?.file_name();
-            let id = name.to_str().and_then(|name| name.strip_suffix(".json"));
-            if let Some(line) = id.and_then(|id| self.line(id)) {
+            let entry = entry?;
+            let name = entry.file_name().to_str().ok();
+            let id = name.and_then(|name| name.strip_suffix(".json"));
+            if let Some(line) = id.and_then(|id| Self::line(&folder, id)) {
                 lines.push(line);
             }
         }
         Ok(lines)
     }
 
-    /// The line kept of the hold `id`, where one reads.
-    fn line(&self, id: &str) -> Option<Line> {
+    /// The line kept in `folder` of the hold `id`, where one reads:
+    /// a plain file, read never through a link.
+    fn line(folder: &OwnedFd, id: &str) -> Option<Line> {
         if !hold::is_an_id(id) {
             return None;
         }
-        let file = fs::File::open(self.0.join(format!("{id}.json"))).ok()?;
+        let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+        let file = rustix::fs::openat(folder, format!("{id}.json"), flags, Mode::empty()).ok()?;
+        let file = fs::File::from(file);
+        if !file.metadata().ok()?.is_file() {
+            return None;
+        }
         let mut said = Vec::new();
         file.take(LINE_MOST).read_to_end(&mut said).ok()?;
         (serde_json::from_slice::<Line>(&said).ok()).filter(|line| line.id == id)
     }
 
     /// Keeps `line`, whole or not at all: written and synced under
-    /// another name beside its place, then renamed there, in a folder
-    /// and a file this account alone may read or write.
+    /// another name beside its place, in a file made new and never
+    /// through a link, then renamed there, in a folder and a file
+    /// this account alone may read or write.
     ///
     /// # Errors
     ///
@@ -296,18 +332,29 @@ impl Kept {
                 "a hold's id names its line",
             ));
         }
-        self.made()?;
-        let writing = self.0.join(format!(".{}.new", line.id));
+        let folder = self.made_open()?;
+        let (writing, kept) = (format!(".{}.new", line.id), format!("{}.json", line.id));
         let said = serde_json::to_vec(line).map_err(io::Error::other)?;
-        let mut file = fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(&writing)?;
+        // One left under that name, by a write that never ended or
+        // by another, goes first: a link there is removed, never
+        // followed, and the file is made new.
+        match rustix::fs::unlinkat(&folder, writing.as_str(), AtFlags::empty()) {
+            Ok(()) | Err(Errno::NOENT) => {}
+            Err(error) => return Err(error.into()),
+        }
+        let flags =
+            OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+        let file =
+            rustix::fs::openat(&folder, writing.as_str(), flags, Mode::from_raw_mode(0o600))?;
+        let mut file = fs::File::from(file);
         file.write_all(&said)?;
         file.sync_all()?;
-        fs::rename(&writing, self.0.join(format!("{}.json", line.id)))
+        Ok(rustix::fs::renameat(
+            &folder,
+            writing.as_str(),
+            &folder,
+            kept.as_str(),
+        )?)
     }
 
     /// Takes the line of the hold `id` away, if one is kept.
@@ -316,9 +363,12 @@ impl Kept {
     ///
     /// When a line is there and can't be removed.
     pub(super) fn take_away(&self, id: &str) -> io::Result<()> {
-        match fs::remove_file(self.0.join(format!("{id}.json"))) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-            _ => Ok(()),
+        let Some(folder) = self.there()? else {
+            return Ok(());
+        };
+        match rustix::fs::unlinkat(&folder, format!("{id}.json"), AtFlags::empty()) {
+            Ok(()) | Err(Errno::NOENT) => Ok(()),
+            Err(error) => Err(error.into()),
         }
     }
 }
