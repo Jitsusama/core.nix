@@ -149,9 +149,11 @@ Programs run beside the repository rather than built into the command:
   which the writers' gate fetches, or of what `RED_FIRST_MAIN`
   names, and never BASE's own, which for a head cut inside
   another's branch are that branch's; the merge stands under BASE.
-  Where neither names a commit, or the repository is cut short of
-  its history, the head is judged as any is, and a head with a
-  commit that says it reverts is told what it fell short by first.
+  Where the one asked names no commit, or the repository is cut
+  short of its history, the head is judged as any is, and a head
+  with a commit that says it reverts is told what it fell short by
+  first. That word, and the line that passes a head, name the main
+  that was read: the name asked and the commit it gave.
   Tests added by a `test` commit whose subject says it pins
   (`test(scope): pin that ...`) and which touches tests alone are
   pins: each is run on main's code with the rest and must pass there,
@@ -214,16 +216,16 @@ Programs run beside the repository rather than built into the command:
   and the last line says nothing was judged and why. A change that
   touches any line a node runs is never one of these, and one that
   adds a Rust file, an `#[ignore` or a `#[cfg` other than
-  `#[cfg(test)]`, or lays a pin over a cut test's line under such
-  an attribute of that test's own, is built as before, the check
-  saying why. Not said
+  `#[cfg(test)]`, or lays a pin, whole or over a cut test's line,
+  straight under such an attribute that stood, is built as before,
+  the check saying why. Not said
   of a change passed so: that a pin fails, which the suite at HEAD
   alone says, so its writer owes that run, rc 0, before the change
   merges and names its rc and the minute it ended in the landing
   line beside the `Nothing judged` line; that a pin never ran, in a
   file the build already left out or under an attribute that stood
-  before over more than the pin; and that tests of its name
-  elsewhere disagree.
+  before over the module or the file it is laid in; and that tests
+  of its name elsewhere disagree.
   A writer may run it beside the suite rather than after it where a
   third build slot is free, asking the cores through the door
   (`pick-room --cores N`): its own gate's order, and no rule.
@@ -295,7 +297,11 @@ Programs run beside the repository rather than built into the command:
   test programs that said a result against those cargo lists. Where
   the tip's checks hold the Mac's type-check the run's own isn't run;
   where the room can't fetch the Mac's library the step says `MAC
-  NOT RUN` and is no red. It lays the head in the checkout it stands
+  NOT RUN` and is no red. It unsets `RED_FIRST_MAIN`, saying so in
+  its log where it was set, so red-first reads main as the run
+  fetched it, and the log keeps red-first's word of why a head
+  wasn't read as one that only takes main back. It lays the head in
+  the checkout it stands
   in, so it refuses one standing on a branch at another commit. Run
   main's copy, as the gate is run; its opening comment says the rest.
 - `writers-gate-test.sh`: its cases, with stand-ins for nix,
