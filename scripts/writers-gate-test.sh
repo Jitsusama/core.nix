@@ -563,6 +563,23 @@ check 1 has "${log}" "main can't be fetched from https://127.0.0.1:1/main, so no
 check 1 has "${log}" "WRITERS_GATE_FROM names https://127.0.0.1:1/main: main is fetched from there" \
   "and the address is said without who it names"
 check 1 lacks "${log}" "a-key" "and the key is in no line of the log"
+# The host is read where curl reads it: after the last @ before the
+# first slash, question mark or hash. A key that holds an @ is so
+# left out whole by each line the gate itself says, and an address
+# whose @ stands past a question mark names no one before its host:
+# cut there, the log would name a host main was never asked of.
+orders
+WRITERS_GATE_FROM="https://someone:a-k@ey@127.0.0.1:1/main" ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" "main can't be fetched from https://127.0.0.1:1/main, so nothing here says" \
+  "a key that holds an @ is left out whole where the gate says main can't be fetched"
+check 1 has "${log}" "WRITERS_GATE_FROM names https://127.0.0.1:1/main: main is fetched from there" \
+  "and where it says what the asking shell named"
+orders
+WRITERS_GATE_FROM="https://127.0.0.1:1?@host.invalid/main" ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" "WRITERS_GATE_FROM names https://127.0.0.1:1?@host.invalid/main: main is" \
+  "an address whose @ stands past a question mark is said as handed, with the host it asks"
+check 1 lacks "${log}" "WRITERS_GATE_FROM names https://host.invalid/main" \
+  "and no line says main is fetched from a host it wasn't asked of"
 
 # With no tip the head's own gate names what is built at the head, but
 # clippy and the Mac's type-check, which cargo runs.
