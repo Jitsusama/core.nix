@@ -267,7 +267,12 @@ echo 'pub fn aged() {}' >> src/lib.rs
 git add src
 hour_ago=$(($(date +%s) - 3600))
 aged=$(GIT_COMMITTER_DATE="@${hour_ago} +0000" commit "a head an hour old")
-aged_said=$(TZ=UTC0 git log -1 --date=format-local:%FT%TZ --format=%cd "${aged}")
+TZ=UTC0 printf -v aged_said '%(%FT%TZ)T' "${hour_ago}"
+# One whose last commit is dated two hours after these cases began.
+cut_at ahead "${main}"
+echo 'pub fn ahead() {}' >> src/lib.rs
+git add src
+ahead=$(GIT_COMMITTER_DATE="@$((hour_ago + 10800)) +0000" commit "a head dated two hours on")
 # One whose gate can't say its list.
 cut_at mute "${main}"
 echo 'echo any check at all' > scripts/merge-gate.sh
@@ -568,19 +573,30 @@ check 0 has "${log}" "MAC NOT RUN: the cache lacks the Mac's rustc path" \
 # The log says how old the head was as the run began, from its last
 # commit's own date, and again as one figure beside the run's
 # seconds: how long a head waits for its gate is counted nowhere
-# else.
+# else. The date is this shell's own reading of the second the
+# commit was given, not git's, and the figure is held between this
+# clock's reading before the run and after it.
 orders
+ahead_of=$(date +%s)
 ran "${work}/origin" "${aged}"
+behind=$(date +%s)
 check 0 has "${log}" "the head's last commit is dated ${aged_said}, " \
   "the log says when the head's last commit was made"
 waited=none
 age_line=$'\n'"head-age=([0-9]+)"$'\n'
 [[ ! ${log} =~ ${age_line} ]] || waited=${BASH_REMATCH[1]}
-if [[ ${waited} == none ]] || ((waited < 3600 || waited > 3900)); then
-  echo "FAIL the log says the head's age as the run began, an hour and a little: ${waited}" >&2
+if [[ ${waited} == none ]] || ((waited < ahead_of - hour_ago || waited > behind - hour_ago)); then
+  echo "FAIL the log says the head's age as the run began, by the clock around it: ${waited}" >&2
   failed=1
 fi
 check 0 has "${log}" ", ${waited} seconds before this run began" "the same figure in words"
+# A head dated after the run began is said as that, and no figure
+# is given beside the run's seconds for a count to take as an age.
+orders
+ran "${work}/origin" "${ahead}"
+check 0 has "${log}" " seconds after this run began: its date or this machine's clock is wrong" \
+  "a head dated after the run began is said as dated wrongly"
+check 0 lacks "${log}" "head-age=" "and is given no age beside the run's seconds"
 # A head another commit stands in for in the checkout is read as it
 # is: git's replacing is set aside with the names it reads a
 # repository by, so the gate judges the head asked of and none laid
@@ -981,9 +997,11 @@ theirs_as_made "a repository a kept folder's .git linked to is left as it was"
 orders
 mac_fetched
 shell_says
-GIT_DIR="${work}/theirs/.git" attempt "${plain}" "${more_tip}"
+GIT_NO_REPLACE_OBJECTS=1 GIT_DIR="${work}/theirs/.git" attempt "${plain}" "${more_tip}"
 check 0 has "${log}" "set where this was asked, and unset here: GIT_DIR: git answers" \
   "a run asked with GIT_DIR set says so and runs in its own checkout"
+check 0 lacks "${log}" "GIT_NO_REPLACE_OBJECTS" \
+  "and the one of git's names the run sets itself is not said as unset"
 tests_at "${more_tip}" "and its tests run at the tip in its own tip's checkout"
 theirs_as_made "a repository GIT_DIR named where the run was asked is left as it was"
 # So is a setting the shell hands git, and a namespace it names: with
@@ -1036,12 +1054,15 @@ orders
 mac_fetched
 shell_says
 mkdir "${work}/run/.git/writers-gate.held"
-attempt "${plain}" "${more_tip}"
+LC_ALL=C attempt "${plain}" "${more_tip}"
 check 1 has "${log}" \
   "/run/.git/writers-gate.held, which a run with a tip holds this checkout by, can't be opened:" \
   "a run whose hold's file can't be opened ends, saying so"
 check 1 has "${log}" "can't be opened: nothing is laid and no step run" "and that nothing is laid"
-check 1 has "${log}" "writers-gate.held: Is a directory" "with the shell's own word of the open"
+filed=
+[[ ! -f ${work}/out/gate-${plain:0:8}.log ]] || filed=$(< "${work}/out/gate-${plain:0:8}.log")
+check 1 has "${filed}" "writers-gate.held: Is a directory" \
+  "with the shell's own word of the open, in the log's own file"
 check 1 lacks "${cargos}" "fmt" "with no lint run"
 stood=$(git -C "${work}/run" rev-parse HEAD)
 said_rc=$(< "${work}/out/rc")
