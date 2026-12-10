@@ -755,6 +755,84 @@ GIT_SSH="${work}/far/ssh" WRITERS_GATE_FROM="ssh://who@[kestrel.invalid]/main" \
   ran "${work}/origin" "${plain}" "${tip}"
 check 1 has "${log}" "WRITERS_GATE_FROM names ssh://[kestrel.invalid]/main: main is fetched from there" \
   "as is an ssh address whose brackets follow its @"
+# Git looks for the first @ with a bracket after it over the whole
+# address, its path too, and asks the host in those brackets, so an
+# address with one past its host's end is not said in either form,
+# and what stood before that @ is left out of ssh's words.
+orders
+GIT_SSH="${work}/far/ssh" \
+  WRITERS_GATE_FROM="ssh://who@osprey.invalid/a=k@[kestrel.invalid]/main" \
+  ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" \
+  "names an address not said: an @ stands before a bracket past its host's end: main is" \
+  "an ssh address with an @ and a bracket in its path is not said"
+check 1 has "${log}" $'\n'"kestrel.invalid: a word of ssh's own" \
+  "git having asked ssh for the host in those brackets"
+check 1 lacks "${log}" "osprey.invalid" "and no line names the host before the path"
+check 1 lacks "${log}" "a=k" "nor holds what stood before that @"
+orders
+GIT_SSH="${work}/far/ssh" \
+  WRITERS_GATE_FROM="who@osprey.invalid:a=k@[kestrel.invalid]:main" \
+  ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" \
+  "names an address not said: an @ stands before a bracket past its host's end: main is" \
+  "nor is a short form with an @ and a bracket past its first colon"
+check 1 has "${log}" $'\n'"kestrel.invalid: a word of ssh's own" \
+  "git having asked the bracketed host there too"
+check 1 lacks "${log}" "osprey.invalid" "and the host before the colon is in no line"
+check 1 lacks "${log}" "a=k" "nor what stood between the colon and that @"
+# A bracket that closes past the first colon holds the host git
+# asks to its close, a port in it or an address of numbers: the
+# short form is read to that close, so one with an @ after it is
+# not said, and one that ends there is said from its host. Whoever
+# stands before a bracketed host is left out of ssh's words.
+orders
+GIT_SSH="${work}/far/ssh" \
+  WRITERS_GATE_FROM="a=k@[kestrel.invalid:22]@osprey.invalid:main" \
+  ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" \
+  "names an address not said: a bracket stands before an @ in its host: main is" \
+  "a short form whose brackets hold a colon and stand before an @ is not said"
+check 1 has "${log}" $'\n'"kestrel.invalid: a word of ssh's own" \
+  "git having asked ssh for the host in the brackets, at the port there"
+check 1 lacks "${log}" "osprey.invalid" "and no line names the host after the @"
+check 1 lacks "${log}" "a=k" "nor holds what stood before the brackets"
+orders
+GIT_SSH="${work}/far/ssh" \
+  WRITERS_GATE_FROM="ssh://someone:a=k@[kestrel.invalid]@osprey.invalid/main" \
+  ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" $'\n'"kestrel.invalid: a word of ssh's own" \
+  "what ssh says of a bracketed host is kept, without who stood before the brackets"
+check 1 lacks "${log}" "a=k" "so no part of a key before them is in the log"
+orders
+GIT_SSH="${work}/far/ssh" WRITERS_GATE_FROM="who@[2001:db8::1]:main" \
+  ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" "WRITERS_GATE_FROM names [2001:db8::1]:main: main is fetched from there" \
+  "a short form whose brackets hold colons and follow its @ is said from its host"
+check 1 has "${log}" $'\n'"2001:db8::1: a word of ssh's own" \
+  "and what ssh says of it is kept, without who it was asked for"
+# A bracket that opens an ssh address's host and closes past its
+# first slash holds the host git asks, slash and all: not said.
+orders
+GIT_SSH="${work}/far/ssh" \
+  WRITERS_GATE_FROM="ssh://[kestrel.invalid/x]@osprey.invalid/main" \
+  ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" \
+  "names an address not said: a bracket is open at its host's end: main is" \
+  "an ssh address whose bracket closes past its first slash is not said"
+check 1 lacks "${log}" "osprey.invalid" "and no line names the host after its @"
+# Git reads the percent signs of an ssh address's path as well
+# before it looks for that @ and bracket, so one with a percent
+# sign past its host's end is not said either.
+orders
+GIT_SSH="${work}/far/ssh" \
+  WRITERS_GATE_FROM="ssh://osprey.invalid/x%40%5Bkestrel.invalid%5D/main" \
+  ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" \
+  "names an address not said: a percent sign stands past its host's end: main is" \
+  "an ssh address with a percent sign in its path is not said"
+check 1 has "${log}" "x@kestrel.invalid: a word of ssh's own" \
+  "git having asked ssh for the host those signs wrote"
 # Git reads a slash that a percent sign wrote before the @ as the
 # host's end: it asks the host before that slash and hands on the
 # rest as a path, the @ in it, so what stood between the slash and
@@ -785,6 +863,15 @@ check 1 has "${log}" "WRITERS_GATE_FROM names an address not said: an @ stands p
   "a short form with a colon and then an @ is not said"
 check 1 has "${log}" "who@far.invalid: an @ of ssh's own" \
   "and an @ in what git says of it stands, nothing having stood between the colon and the @"
+# Nor is an @ alone left out where a key ends in a slash that a
+# percent sign wrote: git hands on the @ as the path's first letter.
+orders
+GIT_SSH="${work}/far/ssh" WRITERS_GATE_FROM="ssh://some%2F@host.invalid/main" \
+  ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" $'\n'"some: a word of ssh's own" \
+  "an ssh address whose key ends in a slash so written asks the host before it"
+check 1 has "${log}" "who@far.invalid: an @ of ssh's own" \
+  "and an @ in what git says of that fetch stands, no key's tail being the @ alone"
 # Ssh's short form is handed on as it stands, a percent sign in it
 # no letter written otherwise: what stood between its colon and its
 # @ is left out of git's words whole, not from a slash so written.
@@ -796,21 +883,24 @@ check 1 has "${log}" "WRITERS_GATE_FROM names an address not said: an @ stands p
 check 1 lacks "${log}" "a%2F" "and git's word of its path holds no part of what stood before the @"
 # What git says is sieved as bytes: a word with a byte that is no
 # letter in the shell's tongue loses what stands before its host all
-# the same. The run is in a tongue of many-byte letters where this
-# machine has one; where it has none the case holds either way.
+# the same, and the key handed with it. The run is in a tongue of
+# many-byte letters where this shell has one, which it is asked
+# itself, no other program being sure to be here; where it has
+# none the case holds either way.
 letters=C
 for one in C.UTF-8 C.utf8 en_US.UTF-8 en_US.utf8; do
-  said=$(LC_ALL=${one} locale charmap 2> /dev/null) || said=
-  if [[ ${said} == UTF-8 ]]; then
+  # shellcheck disable=SC2016  # the shell asked reads its own words
+  if LC_ALL=${one} "${BASH}" -c 'one=$(printf "\303\251"); [[ ${#one} -eq 1 ]]' 2> /dev/null; then
     letters=${one}
     break
   fi
 done
 orders
-LC_ALL=${letters} GIT_SSH="${work}/far/ssh" WRITERS_GATE_FROM="ssh://host.invalid/main" \
+LC_ALL=${letters} GIT_SSH="${work}/far/ssh" WRITERS_GATE_FROM="ssh://a=k@ey@host.invalid/main" \
   ran "${work}/origin" "${plain}" "${tip}"
 check 1 has "${log}" $'\n'"ssh://far.invalid/ is told too" \
   "a word of a fetch that holds a byte of no letter is sieved all the same"
+check 1 lacks "${log}" "a=k" "and the key handed with it is cut from those words too"
 # A folder is no host: a colon past a slash opens no short form, so
 # a folder's path that holds an @ and then a colon is said whole.
 orders
