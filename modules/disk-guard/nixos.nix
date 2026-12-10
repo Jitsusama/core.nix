@@ -163,6 +163,8 @@ in
         # Where programs keep what they must not lose and what they
         # can't make again, by the folder each keeps it in: a program
         # that begins to grow is said by its name with no class added.
+        # The names are which programs an account runs, for any account
+        # to read, as its caches' are.
         "programs' state" = inHome {
           roots = inHomes [ ".local/state" ];
           each = named;
@@ -175,20 +177,9 @@ in
           made_by = "each program, in a folder of its name";
           for = "what a program was given or fetched to work with";
         };
-        # An account's own, shown and never cleared: nothing the guard
-        # reclaims from names either folder.
-        "backups" = inHome {
-          roots = inHomes [ "backups" ];
-          each = named;
-          made_by = "the accounts";
-          for = "copies of other machines and disks, kept while they are wanted";
-        };
-        "archives" = inHome {
-          roots = inHomes [ "archive" ];
-          each = named;
-          made_by = "the accounts";
-          for = "work put away whole, to read again";
-        };
+        # Where rustup and perf keep theirs unless told otherwise. What
+        # an account lays out for itself, as its backups, is its
+        # machine's to declare beside these, and to name or not.
         "toolchains" = inHome {
           roots = inHomes [
             ".rustup"

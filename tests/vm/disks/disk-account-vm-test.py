@@ -157,8 +157,11 @@ def test_each_tree_and_quest_is_counted_in_what_only_it_holds_and_what_it_shares
     assert held(said, "swap files")["own_bytes"] == 64 * MIB, said
     assert held(said, "swap files")["roots"] == ["/home/swap/swapfile"], said
     assert held(said, "A lone file")["own_bytes"] == MIB, said
-    # The account's notes, what the link leads to, and what its guard and manager keep there.
+    # The account's notes and what the link leads to: what its guard and manager keep is their
+    # programs' state, a class of its own.
     assert 2 * MIB <= held(said, "rest of home")["own_bytes"] < 8 * MIB, said
+    # A class a home is given without declaring it is counted on a real disk, folder by folder.
+    assert any(each["own_bytes"] for each in held(said, "programs' state")["items"]), said
     assert said["shared_between_classes_bytes"] == 0, said
     # What the classes hold is all but a little of what the disk stores.
     assert said["uncounted_bytes"] < 2 * MIB, said

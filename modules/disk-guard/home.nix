@@ -263,8 +263,12 @@ in
         );
         # pi's code as node compiled it, a folder for each version, made
         # again at a start: a folder nothing has written to for a day
-        # goes once the disk is filling, sooner as it fills further, at
-        # the cost of one compile where a session still ran from it. A
+        # goes once the disk is filling, sooner as it fills further. A
+        # folder is dated by its writes alone, and node only reads one
+        # it has filled, so the version in use goes too once it is a day
+        # unwritten, and the next pi to start compiles it again: about
+        # one compile a day on a disk that stays filling, where a cache
+        # emptied from that band on would cost one at every pass. A
         # healthy disk keeps them all. On 10 December nineteen versions'
         # folders held 4 GiB on one laptop.
         pi-compiled = lib.mkDefault {

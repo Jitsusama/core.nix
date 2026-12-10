@@ -1176,15 +1176,22 @@ or launchd, and [`home.nix`][2] the account's.
   rounds, compiled code, mesh records) and then `each`, so what grows
   there next, or a copy a move left beside its folder, is said by its
   name; every other program's state and data `each`, by the folder it
-  keeps them in; an account's backups and archives `each`; and its
-  toolchains whole. A class inside another's root takes its bytes out
-  of that class and out of the item it lies in. Every class counted
+  keeps them in; and an account's toolchains whole. What an account
+  lays out for itself, as a folder of backups, is its machine's to
+  declare beside these. A class inside another's root takes its bytes
+  out of that class and out of the item it lies in. A machine that
+  keeps one of these folders behind a link is told so by each count's
+  note: it sets that class to null, or declares where the link leads.
+  A root that comes to be after a count, as a folder a program first
+  makes, has the next count read its subvolume whole, once. Every class counted
   `each` is so only on a machine of one ordinary account, so
   the names of its checkouts, trees, quests and caches are its own to
   read; with more accounts each class is whole, over every home. The
   account's guard clears pi's compiled code as scratch: a version's
-  folder unwritten for a day goes once the disk is filling
-  (`home.nix`). The
+  folder unwritten for a day goes once the disk is filling, the
+  version in use too, since node only reads a folder it has filled, at
+  one compile by the next pi to start (`home.nix`). The folder is the
+  one pi's module has node compile into, which a check holds. The
   folders are where core's modules keep them, so a machine that moves
   one, or has declared one as a class of its own, replaces core's class
   by its name or sets it to null: of two classes on one root one counts
