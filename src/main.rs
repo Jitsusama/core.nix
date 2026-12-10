@@ -5644,8 +5644,8 @@ fn unserved(error: &io::Error) -> bool {
 /// to say where it keeps its folders ([`kept_by_node`]), then, for what
 /// is left of that, to settle its realm. It asks that only of what
 /// runs as `account`, its own. What it asks of its node after comes
-/// by connections of their own, which nothing judges but the
-/// socket's path.
+/// by connections of their own, which nothing judges: neither the
+/// account that answers nor the socket's folder is looked at again.
 fn run_link(
     mut here: Here,
     realm: String,
@@ -5843,37 +5843,58 @@ fn dated_lately(kept: &serde_json::Value, now: jiff::Timestamp) -> bool {
 /// machine's person is the one who can end it. The line holds the
 /// key's name, nothing it asked, and all it was told with the socket
 /// after. No more than one is kept in [`REFUSED_NAME_AGAIN`] for a
-/// key and a socket, whatever the key asked and was told
-/// ([`told_lately`]): a link refused is dialled again within
-/// seconds, and a line a dial would grow the file without bound.
+/// key's name, a socket and what was judged of what answered there
+/// ([`cause_of`]), by its first [`REFUSED_CAUSE_MOST`] characters,
+/// whatever the key asked ([`told_lately`]): a link refused is
+/// dialled again within seconds, and a line a dial would grow the
+/// file without bound. A refusal that says no cause is paced by its
+/// name and socket alone.
 fn keep_anothers(state: &Path, from: &str, socket: &Path, refused: &io::Error) {
     let asked_at = format!(" (asked at {})", socket.display());
-    if !told_lately(state, from, &asked_at, jiff::Timestamp::now()) {
+    let cause: String = (cause_of(refused).unwrap_or_default().chars())
+        .take(REFUSED_CAUSE_MOST)
+        .collect();
+    if !told_lately(state, from, (&cause, &asked_at), jiff::Timestamp::now()) {
         keep_refused(state, from, None, &format!("{refused}{asked_at}"));
     }
 }
 
 /// Whether `state`'s `refused-keys.jsonl` holds, in its last
-/// [`REFUSED_TAIL`] bytes, a line saying `from`'s key, quoting
-/// nothing it asked, was told something that ends `asked_at`, the
-/// socket asked at as [`keep_anothers`] ends why with it, less than
+/// [`REFUSED_TAIL`] bytes, a line under the name `from`, quoting
+/// nothing its key asked, whose why holds `cause`, what was judged
+/// of what answered ([`cause_of`]), and ends `asked_at`, the socket
+/// asked at as [`keep_anothers`] ends why with it, dated less than
 /// [`REFUSED_NAME_AGAIN`] before `now`, and not after it, as a
-/// refused name is paced ([`refused_lately`]). What it was told
-/// before that isn't compared: until 10 December 2026 it was, and it
-/// holds the road the key asked by and, for a session, the machine
-/// it asked one on, a word of the key's own choosing, so each name
-/// it asked kept a line of the one thing this machine's person can
-/// end (our council 000111 of that day, F4 and F22). A cause that
-/// changes at one socket within the hour is so kept no second time.
-/// The name is held to what a line keeps of it ([`keep_refused`]);
-/// a why cut in its middle ([`both_ends`]) keeps its end, longer
-/// than any path a socket can have.
-fn told_lately(state: &Path, from: &str, asked_at: &str, now: jiff::Timestamp) -> bool {
+/// refused name is paced ([`refused_lately`]). The rest of what the
+/// key was told isn't compared. Until 10 December 2026 it was: it
+/// holds the road the key asked by, so a link's refusal and a
+/// session's each kept a line of one cause, and, for the key of the
+/// machine that made this one where what answers changed inside one
+/// ask, the machine it asked a session on, a word of its own
+/// choosing (our council 000111 of that day, F4 and F22). For some
+/// minutes of that day the socket alone was compared, and an
+/// account that changed there within the hour kept no line; the
+/// cause holds no word of a key, so it is compared (our council
+/// 000113, F11 and F14, and the owner's order on it). So an account
+/// that changes there is kept at once, and one that answers again
+/// within the hour of a line of it is kept no second time. The
+/// name is held to what a line keeps of it ([`keep_refused`]), so
+/// two names alike that far hush each other. A why cut in its
+/// middle ([`both_ends`]) keeps its end, where the socket stands,
+/// and its opening, where as much of the cause as is compared
+/// stands ([`REFUSED_CAUSE_MOST`]).
+fn told_lately(
+    state: &Path,
+    from: &str,
+    (cause, asked_at): (&str, &str),
+    now: jiff::Timestamp,
+) -> bool {
     let from: String = from.chars().take(REFUSED_FROM_MOST).collect();
     refused_tail(state).iter().any(|kept| {
+        let judged_so = |why: &str| why.ends_with(asked_at) && why.contains(cause);
         kept["from"].as_str() == Some(from.as_str())
             && kept["asked"].is_null()
-            && (kept["why"].as_str()).is_some_and(|why| why.ends_with(asked_at))
+            && kept["why"].as_str().is_some_and(judged_so)
             && dated_lately(kept, now)
     })
 }
@@ -6214,9 +6235,15 @@ fn run_as_asked(
                 // is to a key that attaches: no key asked what it may
                 // not.
                 Err(Unopened::Missed(why)) => Err(not_found(why)),
-                Err(Unopened::Anothers(why)) => {
-                    Err(io::Error::new(io::ErrorKind::NotFound, Anothers(why)))
-                }
+                // No test reaches this arm: what answers would have
+                // to change account between two connections of one
+                // ask, and no seam is cut for that (the owner's
+                // ruling of 10 December 2026). What it is handed is
+                // held where it is made ([`through_here`]).
+                Err(Unopened::Anothers { said, cause }) => Err(io::Error::new(
+                    io::ErrorKind::NotFound,
+                    Anothers { said, cause },
+                )),
                 Err(Unopened::Refused { said, kept }) => {
                     // Beside the record just read, where its node said
                     // that is: this login's own state folder needn't
@@ -6281,7 +6308,12 @@ enum Unopened {
     /// account than the key's command, or as none the system says.
     /// It is told as [`Self::Missed`] is, and kept on this machine
     /// too ([`keep_anothers`]).
-    Anothers(String),
+    Anothers {
+        /// What it is told.
+        said: String,
+        /// What was judged of what answered ([`cause_of`]).
+        cause: String,
+    },
 }
 
 /// The words that join, from this machine, the session held as `id` on
@@ -6315,10 +6347,12 @@ fn through_here(
             "this machine's node didn't say {what} ({why}), so no session on {machine} is \
              opened through it now"
         );
-        if anothers(&why) {
-            Unopened::Anothers(said)
-        } else {
-            Unopened::Missed(said)
+        match cause_of(&why) {
+            Some(cause) => Unopened::Anothers {
+                said,
+                cause: cause.to_owned(),
+            },
+            None => Unopened::Missed(said),
         }
     })?;
     opened_through(maker, from, Some(&stands), (realm, machine, id))
@@ -6731,6 +6765,13 @@ impl Raw {
 const REFUSED_ASK_MOST: usize = 512;
 const REFUSED_WHY_MOST: usize = 2048;
 const REFUSED_FROM_MOST: usize = 200;
+/// How many characters of what was judged of what answered at a
+/// node's socket a kept refusal is paced by ([`keep_anothers`]):
+/// more than the words either judgement says before what the system
+/// gave it, and few enough that a why cut in its middle
+/// ([`both_ends`]) still holds them after whatever a refusal says
+/// first.
+const REFUSED_CAUSE_MOST: usize = 256;
 
 /// What stands between the two ends kept of words cut in their
 /// middle ([`both_ends`]).
@@ -9595,9 +9636,10 @@ fn judged(by: io::Result<u32>, account: u32) -> io::Result<()> {
              asked"
         ),
     };
+    let cause = said.clone();
     Err(io::Error::new(
         io::ErrorKind::PermissionDenied,
-        Anothers(said),
+        Anothers { said, cause },
     ))
 }
 
@@ -9606,11 +9648,18 @@ fn judged(by: io::Result<u32>, account: u32) -> io::Result<()> {
 /// it after ([`said_of`]): told apart from every other refusal, so
 /// a key's ask can keep it on this machine ([`keep_anothers`]).
 #[derive(Debug)]
-struct Anothers(String);
+struct Anothers {
+    /// All the refusal says.
+    said: String,
+    /// What [`judged`] said, whatever a caller says around it: which
+    /// account answered, or that the system says none, in words no
+    /// key chooses.
+    cause: String,
+}
 
 impl std::fmt::Display for Anothers {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&self.0)
+        formatter.write_str(&self.said)
     }
 }
 
@@ -9619,16 +9668,27 @@ impl std::error::Error for Anothers {}
 /// Whether `error` refuses for the account of what answered at a
 /// node's socket ([`Anothers`]).
 fn anothers(error: &io::Error) -> bool {
-    (error.get_ref()).is_some_and(<dyn std::error::Error + Send + Sync>::is::<Anothers>)
+    cause_of(error).is_some()
+}
+
+/// What was judged of what answered at a node's socket, as
+/// [`judged`] said it, where `error` refuses for that ([`Anothers`]):
+/// what a refusal kept on this machine is paced by
+/// ([`told_lately`]).
+fn cause_of(error: &io::Error) -> Option<&str> {
+    let anothers = error.get_ref()?.downcast_ref::<Anothers>()?;
+    Some(&anothers.cause)
 }
 
 /// `said` as an error of `kind`, still a refusal for the account of
 /// what answered where `of`, which it says again, is one.
 fn said_of(of: &io::Error, kind: io::ErrorKind, said: String) -> io::Error {
-    if anothers(of) {
-        io::Error::new(kind, Anothers(said))
-    } else {
-        io::Error::new(kind, said)
+    match cause_of(of) {
+        Some(cause) => {
+            let cause = cause.to_owned();
+            io::Error::new(kind, Anothers { said, cause })
+        }
+        None => io::Error::new(kind, said),
     }
 }
 
@@ -15342,10 +15402,11 @@ mod tests {
             )
             .expect_err("no words are said to run");
 
-            let Unopened::Anothers(said) = unopened else {
+            let Unopened::Anothers { said, cause } = unopened else {
                 panic!("its maker is missed a session for the account alone: {unopened:?}");
             };
             said_as_anothers(&said, &socket, &heard);
+            assert_eq!(cause, anothers_said(), "with what was judged, bare");
         }
 
         // The same finding and ruling: before those words are read, a
@@ -15517,9 +15578,11 @@ mod tests {
         // dialled again within seconds, and a line a dial would grow
         // the file without bound. Our council 000111 of 10 December
         // 2026 (F4, F22): it was paced by all the key was told, which
-        // holds the road it asked by and, for a session, the machine
-        // it asked one on, a word of its own choosing, so each name it
-        // asked kept a line. What answers at one socket is one thing
+        // holds the road it asked by, so a link's refusal and a
+        // session's kept a line each, and, for the key of the machine
+        // that made this one where what answers changed inside one
+        // ask, the machine it asked a session on, a word of its own
+        // choosing. One account answering at one socket is one thing
         // for this machine's person to end, whatever a key asked.
         #[test]
         fn a_key_refused_again_at_one_socket_is_kept_once_whatever_it_asked() {
