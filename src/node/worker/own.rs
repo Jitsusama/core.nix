@@ -241,6 +241,32 @@ fn reopens_a_session(command: &[String]) -> bool {
             .all(|[flag, word]| MODEL_FLAGS.contains(&flag.as_str()) && named(flag, word))
 }
 
+/// Whether `command` starts again a session of `seated`, those the
+/// node itself seated in the hold it is named for
+/// ([`crate::node::ended::seats`]), and nothing more: pi reopening
+/// that session ([`reopens_a_session`]) with each flag of its model
+/// ([`MODEL_FLAGS`]) said at most once, which is word for word what
+/// a room's seat names as its harness starts it again. Such a naming
+/// begins no other program, so it leaves its hold unmarked
+/// ([`named`]): until 9 December 2026 a seat's own restart marked
+/// its hold for good, and every seat so started again was told of no
+/// asker from then on (the owner's ruling of that day, on the desk's
+/// read). The session is held to the node's own seating and never to
+/// what a presence says, since a held program says a presence of any
+/// id it likes; a conversation a host runs there is no seat of the
+/// hold's. What runs is not the node's to hold here: the holder
+/// starts the bare `pi` in its own environment, as it started the
+/// hold's first program, whatever its asker's.
+fn resumes_its_own(command: &[String], seated: &[String]) -> bool {
+    let [_, _, session, model @ ..] = command else {
+        return false;
+    };
+    let said = |flag: &str| model.iter().step_by(2).filter(|one| *one == flag).count();
+    reopens_a_session(command)
+        && seated.contains(session)
+        && MODEL_FLAGS.iter().all(|flag| said(flag) <= 1)
+}
+
 /// Writes the node's mark ([`OWN`]) at `path`, whole, for the hold
 /// `id` kept in `held`, unless a file stands there already. One that
 /// stands is another's word, as a wake a steer wrote is: it does what
@@ -298,10 +324,13 @@ pub(super) fn named<S: Store>(
             // What a hold starts next may be its program's own word
             // from here on, so it seats no session: marked as the
             // hold and its fence are found, before anything of the
-            // naming is written.
+            // naming is written. But for the hold's own session
+            // named again and nothing more, which begins no other
+            // program ([`resumes_its_own`]).
             let said = |held: &str| {
                 let fence = reads::nodes_word(shared, held);
-                if matches!(fence, Ok(Some(Kind::Fence))) {
+                let its_own = || resumes_its_own(&naming.command, &shared.seats.of(held));
+                if matches!(fence, Ok(Some(Kind::Fence))) && !its_own() {
                     shared.named_own(held);
                 }
                 fence
@@ -518,7 +547,8 @@ enum Starter {
 /// that relays a start says who asked it at its own socket, which this
 /// one keeps only of its maker's relay and answers as `asked`, until
 /// the node marks the hold for a process below its program that
-/// asked to name what it starts next ([`Shared::is_marked`]), beside
+/// asked to name what it starts next, other than its own session
+/// again ([`Shared::is_marked`], [`resumes_its_own`]), beside
 /// a `by` that says of such a start what it always did. It writes
 /// nothing, and the log says nothing of a read.
 pub(super) fn started<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
@@ -535,7 +565,9 @@ pub(super) fn started<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) 
     // that one. The hold is marked once it and its agent fence are
     // found for a naming, before the command is judged as pi's or
     // anything is written, and no ask unmarks it: which naming
-    // began another program is not this node's to tell.
+    // began another program is not this node's to tell. Only a
+    // naming of the hold's own session again, and nothing more,
+    // marks none ([`resumes_its_own`]).
     let marked = shared.is_marked(&held);
     let asked = kept.as_ref().filter(|_| !marked).and_then(|one| {
         let said = one.asked.clone()?;

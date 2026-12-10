@@ -17463,7 +17463,8 @@ pi by a path, a session by its log's path, a prompt, `-e` and `-a`
 are each refused, whatever the hold's record says it runs: a
 sprout's or a harness's spawn opens with `sh` or `env`. Which
 session and which model it names are its asker's choice: the node
-holds neither to the hold's own.
+holds neither to the hold's own, though what is named decides
+whether the hold is marked (`StartedOwn`, below).
 With `at_once`, the hold's wake is written too, so its program's
 next exit as parked starts it again at once: whole, as
 `{"named":"own"}`, which no other writer leaves, unless a wake
@@ -17562,7 +17563,26 @@ and said the agent fence of it, it marks the hold, and the answer
 leaves `asked` out of a marked hold whatever became of the naming
 after: refused as no command of pi's, written, or taken back
 (`UnnameOwn`), since which of them began another session is not the
-node's to tell. An ask refused before that, as one whose command is
+node's to tell. One naming marks nothing: the hold's own session
+again and nothing more, word for word `pi`, `--session`, the bare id
+of a session the node itself seated in that hold (the `end` kind,
+The Daemon Interface), then each of `--model`, `--models`,
+`--provider` and `--thinking` at most once, each with one word. It
+is what a room's seat names as its harness starts it again, and
+until 9 December 2026 it marked the hold as any naming did, so
+every seat started again so was told of no asker for good. The
+session is held to the node's own seating,
+never to what a presence says, since a held program says a presence
+of any id it likes, and a conversation a host runs there is no seat
+of the hold's. Any other word, order or shape marks as before: a
+flag said twice, another seat's session, one the node never seated
+there. The holder starts what was named in its own environment, as
+it started the hold's first program: the person's environment as
+the service manager of the holder's account says it and the holder's
+own search path, never the asker's, so the bare `pi` is found as
+the first start found it and no command below the program moves
+that. A hold marked before its node took this rule stays marked.
+An ask refused before that, as one whose command is
 empty, too long or holds a NUL, or whose asker the node can't place
 in a hold, marks nothing. The mark is kept with the node's seats,
 past the node's own life once it is written there. So a seat reads
@@ -19990,10 +20010,12 @@ counts for any of this. Its seat is the hold the node first saw it in
 within a quarter of an hour of when its id, a UUID version 7, says it
 began, or the hold whose command, as its holder kept it, names it:
 after `--session` or `--session-id`, or as the session a carry's
-arrival brings. A command a hold's own program named for it, as a seat
-does to be started again in place, seats none: the node marks a hold
-as its program asks to name one, and where the seats it kept can't be
-read it takes no hold's command so. A session a living hold's command
+arrival brings. A command a hold's own program named for it seats
+none: the node marks a hold as its program asks to name one, and
+where the seats it kept can't be read it takes no hold's command so.
+A naming of a session seated in that hold already, and nothing more,
+as a seat does to be started again in place, marks none and moves
+no seat (`StartedOwn`, The Worker Socket). A session a living hold's command
 names, whose seat is another hold, is not ended by its seat's end
 while that hold lives, unless it is kept as having left, something
 says it went on, or another machine says anything of it. A turn asked
