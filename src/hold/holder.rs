@@ -3960,6 +3960,34 @@ mod tests {
         );
     }
 
+    // A program that reads each key itself has its terminal echo
+    // none, and draws what is typed where it wants it. Ended by a
+    // signal and started again, as a session moved in place is, it
+    // takes a while to say so again, and a person types on meanwhile.
+    // Since every start set the terminal echoing (10 December 2026),
+    // those keys were shown in the person's window as stray words,
+    // where before they waited unseen for the program to draw them.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn keys_typed_to_a_program_started_again_are_not_shown_where_the_last_showed_none() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, _holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window
+            .types("stty -echo; echo set $((40 + 2)); kill -USR2 $$\r")
+            .await;
+        window.sees("set 42").await;
+        runs_anew(&dir, &mut changes, held.pid).await;
+        window.types("echo across $((3 + 4))\r").await;
+        window.sees("across 7").await;
+        assert!(
+            !window.seen.contains("$((3 + 4))"),
+            "the line typed is read and run, and the terminal shows none of it: {:?}",
+            window.seen
+        );
+    }
+
     // The modes are set before a start by a set that drops nothing
     // typed and not yet read, since a person types on while a
     // program starts again, and no case held that: a set that
