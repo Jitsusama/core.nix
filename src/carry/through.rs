@@ -1189,6 +1189,20 @@ impl Hands for Through {
             .map_err(|error| error.to_string())
     }
 
+    fn going(&mut self, done: &[Done], to: &str) -> Result<(), String> {
+        for one in done {
+            let Some(from) = self.read.get(&one.session) else {
+                return Err(format!(
+                    "the done file of {} wasn't read here as this carry gathered them, so \
+                     no mark can say which done file goes",
+                    escaped_and_cut(&one.session, STRAY_NAMED)
+                ));
+            };
+            mark_going(&self.handover, &one.session, to, from)?;
+        }
+        Ok(())
+    }
+
     fn share(&mut self, quest: &str, to: &str) -> Result<(), String> {
         debug_assert_eq!(quest, self.quest, "a carry shares its own quest");
         self.gave = Gave::Nothing;
@@ -1469,6 +1483,10 @@ pub const DONE: &str = ".done.json";
 
 /// What the mark that a done file's session started ends with.
 pub const STARTED: &str = ".started";
+
+/// What the mark that a carry takes a done file's session to a
+/// machine ends with ([`mark_going`]).
+pub const GOING: &str = ".going";
 
 /// What a refusal's file name ends with, after its session's id.
 const REFUSED: &str = ".refused.json";
@@ -2485,6 +2503,57 @@ fn mark_started(
         _ => format!("{session}\n"),
     };
     fs::write(&mark, said).map_err(|error| format!("{}: {error}", mark.display()))
+}
+
+/// Marks `session`'s done file in `handover` as one a carry takes to
+/// `to`, with a mark beside it, before the quest is shared for that
+/// carry. A handover keeps every carry made through it, and what
+/// shares it sends a worker only what a carry going to that worker,
+/// or started on it, names, so the carry under way says where it
+/// goes before its files are asked for. A line each, as a start's
+/// mark holds them: the session, `to`, and `from`, the hash of the
+/// done file as the carry read it, so a mark an earlier carry left
+/// stands for no done file written since. A carry made again writes
+/// it again, for the machine it goes to then. It is written aside
+/// and renamed into place, so the share never reads half of one.
+///
+/// # Errors
+///
+/// Where `session` is no id a file can be named for, `to` or `from`
+/// is no plain line, or the mark can't be written: nothing is
+/// written then, since a mark that names no machine or no done file
+/// would have the carry wait for files its machine is never sent.
+fn mark_going(handover: &Path, session: &str, to: &str, from: &str) -> Result<(), String> {
+    let plain = |line: &str| !line.is_empty() && line.trim() == line && !controls(line);
+    if !names_a_mark(session) {
+        return Err(format!(
+            "{session:?} isn't a session's id a file can be named for"
+        ));
+    }
+    if !plain(to) || !plain(from) {
+        return Err(format!(
+            "{to:?} is no machine's name, or {from:?} no done file's hash, that a mark's \
+             line can hold"
+        ));
+    }
+    let mark = handover.join(format!("{session}{GOING}"));
+    let aside = handover.join(format!(".{session}{GOING}.part"));
+    // The handover is the sessions' to write too, so whatever stands
+    // at the aside name is taken away and the file made new, never
+    // written through.
+    let _ = fs::remove_file(&aside);
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&aside)
+        .and_then(|mut file| {
+            io::Write::write_all(&mut file, format!("{session}\n{to}\n{from}\n").as_bytes())
+        })
+        .and_then(|()| fs::rename(&aside, &mark))
+        .map_err(|error| {
+            let _ = fs::remove_file(&aside);
+            format!("{}: {error}", mark.display())
+        })
 }
 
 /// How the name of the word this machine's node leaves for a session

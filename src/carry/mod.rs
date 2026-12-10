@@ -459,6 +459,16 @@ pub trait Hands {
     ///
     /// When it may not, with why.
     fn shareable(&mut self, quest: &str) -> Result<(), String>;
+    /// Marks the done file of each of `done` as one this carry takes
+    /// to `to`, before the quest is shared for it: a handover keeps
+    /// every carry made through it, and what shares it sends a worker
+    /// only what a carry going to that worker, or started on it,
+    /// names.
+    ///
+    /// # Errors
+    ///
+    /// When a mark can't be made, with why.
+    fn going(&mut self, done: &[Done], to: &str) -> Result<(), String>;
     /// Shares the quest, with its handover, for the machine `to`: given
     /// to it alone where it is a worker that takes carries, once no file
     /// in the handover names a secret.
@@ -1217,7 +1227,12 @@ type Watched<'a> = (&'a [Done], &'a [Session]);
 /// ([`Hands::gift_stands`]), before any start is asked: a failed
 /// carry left `to` given the quest to write until a person took it
 /// back by hand, and a carry made by software has nobody to
-/// (KP0L6A's abb0a17b, 8 December 2026).
+/// (KP0L6A's abb0a17b, 8 December 2026). Before the quest is shared
+/// each done file is marked as going to `to` ([`Hands::going`]),
+/// and the step fails where one can't be: a worker is sent a
+/// carry's files only where the carry is marked as going to it, so
+/// a carry to one that went on unmarked would wait for files never
+/// sent.
 fn shared_there<F: FnMut(&Value)>(
     hands: &mut impl Hands,
     (quest, to): (&str, &str),
@@ -1229,6 +1244,15 @@ fn shared_there<F: FnMut(&Value)>(
         Stood::Doing,
         format!("sharing {quest} with its handover"),
     );
+    let going = hands.going(done, to).map_err(|why| {
+        format!(
+            "this carry shares nothing of {quest} with {to}, since no mark could be made \
+             that this carry goes there ({why}), and a worker is sent a carry's files \
+             only where the carry is marked as going to it; each session waits in the \
+             handover here, so carry again once one can be"
+        )
+    });
+    said.or_failed(Step::Share, going)?;
     said.or_failed(Step::Share, hands.share(quest, to))?;
     let first = hands.started_first(to);
     if !first {
@@ -3626,6 +3650,9 @@ mod tests {
         }
         fn lent(&mut self, to: &str) -> Result<Lent, String> {
             Ok(self.lent.get(to).copied().unwrap_or(Lent::Not))
+        }
+        fn going(&mut self, _done: &[Done], _to: &str) -> Result<(), String> {
+            Ok(())
         }
         fn share(&mut self, quest: &str, to: &str) -> Result<(), String> {
             self.pass(SHARING);

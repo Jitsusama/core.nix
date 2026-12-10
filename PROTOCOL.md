@@ -8095,7 +8095,22 @@ in order and says each step:
    it, so of itself it leaves the brought talk standing. A talk
    brought that counts none yields to that record once it is heard
    no earlier. Carried on again, it brings that cell.
-3. `share`: the quest is shared with `handover`, as `mycelium share
+3. `share`: first each done file gathered is marked as going to
+   the machine: `<session>.going` beside it, a line each, the
+   session, the machine and the hash of the done file as the carry
+   read it, written aside and renamed into place. A worker is sent
+   a carry's files only where the carry is so marked for it (A
+   Shared Quest), so a mark that can't be written, or a done file
+   the carry holds no hash of, fails the step before the quest is
+   shared, with nothing started, whatever the machine is, its line
+   saying that each session waits in the handover here; a mark
+   made before the one that failed stands. A carry made again writes
+   the mark again, for the machine it goes to then. Nothing takes a
+   mark away: the machine a failed carry went to, where that carry
+   is never made again, is sent its files for as long as its done
+   file stands as the mark names it: one machine by this mark, and
+   the one the start's mark names, where that is another. Then the
+   quest is shared with `handover`, as `mycelium share
    --scratch handover` does; to a worker, as `--to` with `--write`
    does, giving it the quest alone, none above it, to write as well
    as read, since the session arriving there writes the quest it came
