@@ -356,7 +356,11 @@ async fn a_node_started_again_lets_go_at_the_resume_the_room_the_one_before_stop
     let mut link = carried(&before, &carries()).await;
     assert_eq!(starts(&persons(&before), "stop").await, stand(true));
     stopped_with_ours(&mut link, 0).await;
+    // The first node ends: its link is gone, it asks no room as one
+    // links any more, and nothing of it is held.
     drop(link);
+    before.rooms.unwatched();
+    drop(before);
     // Another node on the same state folder, as after a restart: the
     // stop stands, and which room it reached is read back.
     let shared = works_here(dir.path());
@@ -507,10 +511,17 @@ async fn a_node_started_again_names_a_room_out_of_reach_as_not_known_stopped() {
     let mut link = carried(&before, &carries()).await;
     assert_eq!(starts(&persons(&before), "stop").await, stand(true));
     stopped_with_ours(&mut link, 0).await;
+    // The first node ends: its link is gone, it asks no room as one
+    // links any more, and nothing of it is held.
     drop(link);
+    before.rooms.unwatched();
+    drop(before);
     // Another node on the same state folder, as after a restart: it
     // reads that the one before asked wren to stop, and not how that
-    // ended, and no link reaches wren to ask.
+    // ended, and no link reaches wren to ask. The record is read as
+    // the node is made, before its first ask: were it read on a
+    // task of its own, the first list could name no room, and
+    // `lists` fails at once on that.
     let shared = works_here(dir.path());
     lists(&persons(&shared), &wren_ended("untold", "unreached")).await;
 }
