@@ -165,9 +165,9 @@ pub(super) struct Line {
     /// where it has: none on a line of the boot that keeps it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub again: Option<Again>,
-    /// Where its folder stood as a look first found it there, by
-    /// which a folder a boot took is made again
-    /// ([`made_again::made`]).
+    /// Where its folder stood, as this process learned it or a
+    /// line before kept it ([`made_again::stands`]), by which a
+    /// folder a boot took is made again ([`made_again::made`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stood: Option<made_again::Stood>,
 }
@@ -731,10 +731,9 @@ impl<S: Store> Shared<S> {
             flags,
             ended: None,
             again: None,
-            // The kept word first: a folder is asked of the system
-            // only until a look found it there once, since one on a
-            // mount that stopped answering would hold every look.
-            stood: (before.and_then(|line| line.stood)).or_else(|| made_again::stood(&hold.folder)),
+            // What this process learned, asked once a folder on a
+            // thread no look waits on; until then, the kept word.
+            stood: made_again::stands(&hold.folder).or(before.and_then(|line| line.stood)),
         }
     }
 
