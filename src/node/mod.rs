@@ -23040,7 +23040,10 @@ impl<S: Store> Shared<S> {
     /// ([`kept::unanswered`]), once an ask and only where no line is
     /// known to keep it ([`Self::named_before`]). Where it can't be
     /// kept the log says so, and the name is held by this node's
-    /// memory alone.
+    /// memory alone: for an hour, and for an ask by the asker and
+    /// cell the first was booked to ([`once::Name`]), so a carry
+    /// told beside it that answers as another reads its ask as a
+    /// first.
     fn keep_unanswered(&self) {
         let unkept = |starts: &Arc<CarryStarts>| starts.unkept();
         let Some(name) = self.carry_starts.as_ref().and_then(unkept) else {
@@ -23049,8 +23052,8 @@ impl<S: Store> Shared<S> {
         let line = kept::unanswered(&name, jiff::Timestamp::now());
         if let Err(error) = ordered::keep(&self.carries, &line) {
             said!(
-                "that a carry's start went to a link unanswered couldn't be kept, so its \
-                 name is held by this node's memory alone, for an hour: {error}"
+                "that a carry's start went to a link unanswered couldn't be kept, so a \
+                 carry told beside it may read a later ask of it as a first: {error}"
             );
         }
     }
