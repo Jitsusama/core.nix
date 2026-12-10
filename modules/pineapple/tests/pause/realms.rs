@@ -6,21 +6,27 @@ use serde_json::Value;
 
 use super::Machine;
 
+/// What a case sets as `unreached` to have the link to `room` down.
+pub(super) const LINK_DOWN: &str = "the room's link";
+
 /// What mycelium answers an act on the stops another machine's node
 /// keeps, `asked` after `stops keep` or `stops drop`, by the machine
 /// named, as its client ends and what it says (mycelium's design of
-/// the act, 13450ee5): `room` keeps a stops folder of its node's, which
-/// keeps each copy under its id and names where it came from; `full`
-/// holds as many as it may; `away` has no link up; `bare` was told no
-/// folder; and any other, as the Mac, is from before the act.
+/// the act): `room` keeps a stops folder of its node's, which keeps
+/// each copy under its id and names where it came from, while its link
+/// is up; `full` holds as many as it may; `away` has no link up; `bare`
+/// was told no folder; and any other, as the Mac, is one of Joel's own
+/// that this machine never made. Words set any other way than a realm, a `--`, the machine and
+/// one word more fail as nothing here reads, so no case passes on them.
 pub(super) fn stops(machine: &mut Machine, act: &str, asked: &[&str]) -> Result<String, String> {
-    let [.., at, last] = asked else {
-        return Err(format!(
-            "error: {asked:?} names no machine (exit status: 64)"
-        ));
-    };
     let ended = |said: &str, status: u8| Err(format!("mycelium: {said} (exit status: {status})"));
+    let (["--", at, last] | ["--realm", _, "--", at, last]) = asked else {
+        return ended(&format!("the fake can't read {asked:?}"), 1);
+    };
     match *at {
+        "room" if machine.unreached == Some(LINK_DOWN) => {
+            ended("unreached: no link reaches room now", 69)
+        }
         "room" if act == "keep" => {
             let mut copy: Value = serde_json::from_str(last).expect("a record as JSON");
             let id = copy["id"].as_str().expect("a copy names its id").to_owned();
@@ -36,9 +42,9 @@ pub(super) fn stops(machine: &mut Machine, act: &str, asked: &[&str]) -> Result<
         "full" => ended("refused: full holds 256 stops already", 65),
         "away" => ended("unreached: no link reaches away now", 69),
         "bare" => ended("no-folder: bare's node keeps no stops folder", 78),
-        old => ended(
-            &format!("too-old: {old}'s mycelium is too old to keep or drop a stop"),
-            76,
+        own => ended(
+            &format!("not-its-maker: {own} takes no machine's word as its maker's"),
+            77,
         ),
     }
 }

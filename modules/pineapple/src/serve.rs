@@ -123,8 +123,9 @@ const PAUSE: &str = "pause";
 const STEP: Duration = Duration::from_secs(6);
 
 /// How often the other machines are given the stops they lack: a stop
-/// heard reaches them within this and a [`CARRY_STEP`] for each sixteen
-/// lacking it, since they're given it sixteen at a time, each lot waiting
+/// heard reaches them within this and two [`CARRY_STEP`]s for each
+/// sixteen lacking it, since they're given it sixteen at a time, each
+/// lot's nodes asked and then the runs those leave, each lot waiting
 /// for the one before, and one that fails then waits a minute from when
 /// the last lot of its give answered before it's given a standing stop
 /// again, however long it has failed; for a mesh of

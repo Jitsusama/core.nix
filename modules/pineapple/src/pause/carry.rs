@@ -21,8 +21,11 @@
 //! in, as one a file stands in the place of. A folder that is gone
 //! holds no record, so each stop noted is kept no longer.
 //! The machines lacking a stop are given it sixteen at a time
-//! (src/pause/system.rs), so one that doesn't answer holds none of its
-//! lot up past their limit, and a later lot up by that limit at most. A
+//! (src/pause/system.rs): each lot's nodes are asked together, and
+//! then, together, the runs of those the act isn't for (`node.rs`).
+//! So one that doesn't answer holds its lot up by a limit for each of
+//! the two at most, and a later lot by as much; a machine that takes
+//! the run waits out the slowest node of its own lot first. A
 //! machine that couldn't take what it was given is tried again after a
 //! minute, never sooner, for every stop at once.
 //!
