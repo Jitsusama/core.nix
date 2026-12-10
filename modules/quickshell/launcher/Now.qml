@@ -1352,6 +1352,13 @@ Provider {
         if (one.kind === "terminal") {
             if (!goToCell(one))
                 return false;
+        } else if (one.want !== undefined && one.kind === "file") {
+            // A room's file, its words carried by its want (LookWants.js's carried): the
+            // room's path names nothing here, so they're written to a file of this
+            // machine's own and that is opened, once it's whole (lookCopy).
+            lookCopyAt = `${Quickshell.env("XDG_RUNTIME_DIR")}/${LookWants.filedAs(one)}`;
+            lookCopy.path = lookCopyAt;
+            lookCopy.setText(one.text);
         } else {
             Niri.spawn(["xdg-open", one.target]);
         }
@@ -1368,6 +1375,23 @@ Provider {
         if (one.state === "waiting" || one.state === "quiet")
             settleLook(one, "opened", waitingSaid("openedHow", {}));
         return true;
+    }
+
+    // The copy of a room's file a carried look opens, in the shell's runtime folder,
+    // which is his alone and emptied as he logs out, so a room's words are kept no
+    // longer than the sitting he read them in. Written whole before it's opened, the
+    // shell waiting on it, so what opens it never reads half and a second look opened
+    // at once never has its name changed under the first's write; one that couldn't be
+    // written opens nothing and says so in the journal.
+    property string lookCopyAt: ""
+    FileView {
+        id: lookCopy
+        preload: false
+        blockWrites: true
+        printErrors: false
+        onSaved: Niri.spawn(["xdg-open", provider.lookCopyAt])
+        onSaveFailed: error => console.warn("Now: a room's file wasn't written to open here"
+            + ` (${FileViewError.toString(error)})`)
     }
 
     // Which live session each cell is now, as the agents daemon serves it
@@ -1963,8 +1987,11 @@ Provider {
             fact("since", one.since === null ? "" : say.clock(one.since)),
             fact("resolved", waits ? "" : ForYou.historySide(one, say)),
             // What it points at, short; its whole address with its id in
-            // the nerdy bits, where y copies it (Y2YBTS, 2026-11-12).
-            fact("target", ForYou.pointsAt(one.kind, target, say))
+            // the nerdy bits, where y copies it (Y2YBTS, 2026-11-12). A
+            // room's file carried by its want points at nothing here, so
+            // it says what its Open opens: a copy, or only its start.
+            fact("target", one.text === undefined ? ForYou.pointsAt(one.kind, target, say)
+                : waitingSaid(one.cut ? "opensStart" : "opensCopy", {}))
         ]).filter(each => each.value !== "");
         return Object.assign(lookFrom(one, say), {
             title: one.title,
