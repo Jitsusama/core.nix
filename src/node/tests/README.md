@@ -661,7 +661,9 @@ areas sharing one would hide one from a reader:
   plain file saying its own hold is a line; the log says a line
   taken away; a carry at the instant a hold began takes its line;
   and a hold naming its session by its log's path keeps the id its
-  presence says.
+  presence says. A session a shell runs, which nothing seats, keeps
+  the line of the one empty hold whose command resumes it, and the
+  command's word seats nobody where another could be meant.
 - `begins_again.rs`: the sessions a boot ended, begun again from
   those lines. Each line of an earlier boot makes one start, once,
   three a look and none while memory is short: pi's bare resume of
