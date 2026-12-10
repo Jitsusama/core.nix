@@ -1169,10 +1169,22 @@ or launchd, and [`home.nix`][2] the account's.
   host each was fetched from and the stores beside them, pi's
   session logs whole, the package stores of go, npm and pnpm, its
   containers, the call transcriber's models, and the file behind cargo's
-  own filesystem where the machine gives it one (`nixos.nix`). The first
-  five are counted `each` only on a machine of one ordinary account, so
+  own filesystem where the machine gives it one (`nixos.nix`). What
+  programs keep beside their caches is named too, since on 10 December
+  91 GiB of one home read as the rest of it: pi's state folder by its
+  five largest keepers (tool results, hosted conversations, review
+  rounds, compiled code, mesh records) and then `each`, so what grows
+  there next, or a copy a move left beside its folder, is said by its
+  name; every other program's state and data `each`, by the folder it
+  keeps them in; an account's backups and archives `each`; and its
+  toolchains whole. A class inside another's root takes its bytes out
+  of that class and out of the item it lies in. Every class counted
+  `each` is so only on a machine of one ordinary account, so
   the names of its checkouts, trees, quests and caches are its own to
   read; with more accounts each class is whole, over every home. The
+  account's guard clears pi's compiled code as scratch: a version's
+  folder unwritten for a day goes once the disk is filling
+  (`home.nix`). The
   folders are where core's modules keep them, so a machine that moves
   one, or has declared one as a class of its own, replaces core's class
   by its name or sets it to null: of two classes on one root one counts

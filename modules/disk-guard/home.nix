@@ -261,6 +261,16 @@ in
         jetbrains = lib.mkDefault (
           cache 80 (if isDarwin then "${home}/Library/Caches/JetBrains" else "${cacheHome}/JetBrains")
         );
+        # pi's code as node compiled it, a folder for each version, made
+        # again at a start: a folder nothing has written to for a day
+        # goes once the disk is filling, sooner as it fills further, at
+        # the cost of one compile where a session still ran from it. A
+        # healthy disk keeps them all. On 10 December nineteen versions'
+        # folders held 4 GiB on one laptop.
+        pi-compiled = lib.mkDefault {
+          kind = "scratch";
+          path = "${stateHome}/pi/agentic-harness.pi/node-compile-cache";
+        };
         # Xcode's builds, which it makes again as a target is.
         derived-data = lib.mkIf isDarwin (
           lib.mkDefault (cache 50 "${home}/Library/Developer/Xcode/DerivedData")
