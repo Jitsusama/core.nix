@@ -14,7 +14,7 @@ named. Where the code holds a number or a name, it is named beside it.
 | A room's link to a room beside | 20JEF4 (EBA482F1 read it) | plain ssh, the first-sorting name dials | 2 s doubling to 60 s | none | NONE | an sshd child through a public-key login, then a `mycelium link` standing up to 20 s where no node serves yet |
 | «My address moved» hurry | 20JEF4 | wakes EVERY waiting way together | at once or 2 s | none | the 4 above | all of the above, together |
 | A room's link home | 20JEF4 | nothing: it ends with its connection | none | n/a | n/a | nothing |
-| A start asked of a room whose node is away (section 9) | 20JEF4 | nothing: the room's own node's socket | no retry: held once until the node takes the link's asks anew, 25 s at the most where the start names itself and 15 s where it names nothing, then handed on once | none; handed on 250 ms apart | 8 held at once a link; a ninth is refused at once | nothing far; one ask of the room's own node a start |
+| A start asked of a room whose node is away (section 9) | 20JEF4 | nothing: the room's own node's socket | no retry: a start that names itself is held once until a node answers the link's asking anew, 25 s at the most, then handed on once; one that names nothing, and any where the node has been away a minute, is refused at once | none; handed on 250 ms apart | 8 held at once a link; a ninth is refused at once | nothing far; one ask of the room's own node a start |
 | A window's join | 3FF1KI | one ssh child a window | 1 s doubling to 30 s; back to 1 s after a 10 s try | none | NONE | TCP, sshd fork, key exchange, login shell, attach |
 | A join waiting for a window | EBA482F1 | home's own node only | fixed 30 s | none | none | nothing far; N asks of home's node in one instant |
 | A join with a window on its hold that knows no session (since the 1010th by one `Sessions` ask a try; by a watch since the 1040th, #2187; made again from #2195) | EBA482F1 | home's own node only | one `Watch` as a try of the window's join begins, while it knows no session and none is kept, held until the node lists one in its hold and then let go; never two at once. One that ENDED with none listed, the node or the watch gone, is made again after a fixed 30 s plus the spread, so the watch's task asks once in 30 to 59 s while the node stays away; for a node that serves no watch, not again before the join's next try. A session kept ends it, as does the join's end or its coming to wait for a window, which watches by itself; no bound of time. Nothing is said of it: what shows it is the window opened next joining where the session went. (The waiting join above has its fixed 30 s and no spread: a row for its next touch, not cured here.) | 0 to 29 s, set by the join's process number | none | nothing far; one watch of home's node, held while no session is known, which for a hold with no session is the window's whole life, what the node says to a watch that names no group sent to it; a connect refused costs the node nothing |
@@ -379,38 +379,66 @@ that reached it then was refused at once, though nothing of it had left
 the link, and its asker lost the session to a restart it could not see
 (KP0L6A 82e4f99f, ruled ce94ba22; PUR3W9 d9338c43 read it on a room).
 
-1. WHAT WAITS. A start the other end asks, where connecting to the
-   node's socket finds no node: the socket is gone, or nothing listens
-   at it (`NoNode`). A start the node was asked is never held, whatever
-   came of it, since it may have begun. Nothing else waits: an end, a
-   steer, a carry and a take are answered as before.
-2. HOW LONG. A start that names itself (`once`) is held 25 s at the
-   most (`NAMED_HELD`), and one that names nothing 15 s
-   (`UNNAMED_HELD`). Its asker is not told of the hold and waits 30 s
-   at the least (`RELAYED_ANSWERED_LEAST`). A named start may land
-   after its asker gave up, and the same start asked again joins it. An
-   unnamed one landing late is a session nobody knows of, so it leaves
-   the node the 10 s a holder has to hold and 5 s to spare.
+1. WHAT WAITS. A start that names itself (`once`) which the other end
+   asks, where connecting to the node's socket finds no node: the
+   socket is gone, or nothing listens at it (`NoNode`). A start the
+   node was asked is never held, whatever came of it, since it may have
+   begun. A start that names nothing is never held either (KP0L6A
+   bfa76e77, on council 000007): held and handed on after its asker
+   gave up it would be a session nobody knows of, since nothing finds
+   it again, so it is refused at once as before this rule. Nothing else
+   waits: an end, a steer, a carry and a take are answered as before.
+2. HOW LONG. 25 s at the most (`NAMED_HELD`), to the handing: whatever
+   is not handed to the node by then is refused. Its asker is not told
+   of the hold. Most askers wait 30 s at the least
+   (`RELAYED_ANSWERED_LEAST`), but one that asks past every machine's
+   room waits what is left of its start's time, down to a second
+   (`past_room_within`). So A HELD START CAN BEGIN AFTER ITS ASKER WAS
+   TOLD IT FAILED. It is found by its name: the same start asked of
+   that machine again joins it. This stands until the asker's wait
+   crosses with the start, which is the next head on this rule.
 3. HOW MANY. Eight a link (`HELD_MOST`); a ninth is refused at once, in
    the words a start with no node always was. The eight are handed on
    250 ms apart (`HANDED_APART`), the last 2 s after the node came
    back, so a node seconds old is not handed all at once. The count is
    a link's: a room of several links may be handed one from each in the
    same instant.
-4. WHAT ENDS IT. The node taking this link's asks anew, which the link
-   asks for every 500 ms while its node is away (`ASKED_AGAIN_AFTER`);
-   the bound; or the link's end. HELD ONCE: a start handed on that
-   finds no node again is refused in those same words. The hold dials
-   nothing and asks the node nothing by itself.
+4. WHAT ENDS IT. A node answering this link's asking anew, whether it
+   takes the link's asks or refuses them, since a start goes to the
+   node over a connection of its own; the bound; or the link's end. The
+   link asks every 500 ms while its node is away (`ASKED_AGAIN_AFTER`),
+   but a link its node last refused asks only every 1 s to 30 s
+   (`REFUSED_AGAIN_WITHIN`), so a start held for a node that refused
+   the link and then went may run out its bound with the node back.
+   HELD ONCE: a start handed on that finds no node again is refused in
+   those same words. The hold dials nothing and asks the node nothing
+   by itself.
 5. WHERE IT DOES NOT HOLD. A link a node keeps in its own process holds
    nothing, since it ends with its node. An end built before this rule
-   answers at once, as before. A node away longer than the bound loses
-   the start as before, in the same words.
+   answers at once, as before. A node this link has found away for a
+   minute (`AWAY_MOST`, 60 s) has nothing held for it: a node that
+   restarts is back in seconds, one away a minute has stopped, and the
+   refusal at once is what lets an asker pass the machine over rather
+   than wait out each start's bound. A node away longer than the bound
+   loses a start held for it, in the same words.
+6. WHAT THE LOG SAYS. Each start that was held says one line as its
+   hold ends: handed on, refused with the node away, or refused with
+   the node back and its turn too late. Of starts refused with no hold
+   (one that names nothing, a node away a minute, a ninth) the first
+   says one line, and no more is said until a node answers the link
+   again, since the far end sets how many of those there are.
 
 Proved in `src/link/tests/node_away.rs`: a start asked with the node
-three seconds away is started once it is back; each kind is refused at
-its bound in the old words; of nine asked at once, one is refused and
-eight are handed on, no two in the same quarter second.
+three seconds away is started once it is back; it is refused at its
+bound in the old words; of nine asked at once, one is refused and
+eight are handed on, no two in the same quarter second; a node back a
+second before the bound is handed only the starts whose turn comes by
+it; a start that names nothing is refused at once and never handed
+on; a node back that refuses the link's asks is handed a held start;
+a node away a minute has none held; and the six pins of what was
+already so (never held once asked, held once, a socket left with
+nothing listening, a link that ends, a link begun with no node, a
+place given back).
 
 ## 10. Asking After an Arrival
 

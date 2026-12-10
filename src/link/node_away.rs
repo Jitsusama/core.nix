@@ -12,36 +12,40 @@
 //! handed on once: the hold asks nothing by itself and dials
 //! nothing.
 //!
-//! The asker isn't told how long it is held, and waits thirty
-//! seconds at the least, so the hold ends inside that: a start that
-//! names itself ([`crate::wire::Start::once`]) is held
-//! [`NAMED_HELD`], since one that lands after its asker gave up is
-//! joined by the same start asked again; one that names nothing is
-//! held [`UNNAMED_HELD`], which leaves its node the ten seconds a
-//! holder has to hold and a margin, since such a start landing late
-//! is a session nobody knows of. Past its bound, or where
-//! [`HELD_MOST`] are held already, a start is refused in the words
-//! it always was.
+//! The asker isn't told how long it is held, and most wait thirty
+//! seconds at the least, so the hold ends inside that
+//! ([`NAMED_HELD`]). Only a start that names itself
+//! ([`crate::wire::Start::once`]) is held: one that lands after its
+//! asker gave up is joined by the same start asked again, where a
+//! start that names nothing would be a session nobody knows of, and
+//! an asker past every machine's room waits as little as a second.
+//! A node away [`AWAY_MOST`] is not restarting, and nothing is held
+//! for it. Not held, or past its bound, or where [`HELD_MOST`] are
+//! held already, a start is refused in the words it always was.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tokio::sync::{Mutex, Semaphore, watch};
+use tokio::sync::{Semaphore, watch};
+
+use super::carried::Node;
 
 /// How long a start that names itself is held for its node to come
-/// back: five seconds short of the thirty every asker waits at the
+/// back: five seconds short of the thirty most askers wait at the
 /// least.
 pub(super) const NAMED_HELD: Duration = Duration::from_secs(25);
 
-/// How long a start that names nothing is held: half of what every
-/// asker waits at the least, so its node has ten seconds to hold it
-/// and five to spare before its asker gives up.
-pub(super) const UNNAMED_HELD: Duration = Duration::from_secs(15);
+/// How long a node may have been away for a start to be held for it
+/// still. A node that restarts is back in seconds; one away a
+/// minute has stopped, and a start held for it would only wait out
+/// its bound for the refusal it gets at once, which is also what
+/// tells its asker to pass the machine over.
+pub(super) const AWAY_MOST: Duration = Duration::from_secs(60);
 
 /// The most starts one link holds at once. A node seconds old is
 /// handed them one after another, [`HANDED_APART`] apart, so eight
 /// are all handed on two seconds after it came back, well inside
-/// the shorter hold.
+/// the hold.
 pub(super) const HELD_MOST: usize = 8;
 
 /// How long after its node came back, or after the start handed on
@@ -49,59 +53,110 @@ pub(super) const HELD_MOST: usize = 8;
 /// just started in the same instant.
 pub(super) const HANDED_APART: Duration = Duration::from_millis(250);
 
+/// How a start no node was there to take fared while it was held.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Held {
+    /// A node answered since and the start's turn came inside its
+    /// bound: it is handed on.
+    Back,
+    /// This link holds nothing: its node keeps it in its own
+    /// process, or its asking of the node has ended with the link.
+    Never,
+    /// It names nothing, so nothing would find it again.
+    Unnamed,
+    /// The node has been away this long, past [`AWAY_MOST`].
+    Gone(Duration),
+    /// [`HELD_MOST`] are held already.
+    Full,
+    /// Its bound ran out, with a node `back` by then or with none.
+    Late {
+        /// Whether a node had answered, so only its turn came late.
+        back: bool,
+    },
+}
+
 /// What a link holds a start by while its node is away.
 #[derive(Clone)]
 pub(super) struct Away {
-    /// How often this link's node has taken its asks, where the
-    /// link asks it for them; none for a link its node keeps in its
-    /// own process, which holds nothing.
-    took: Option<watch::Receiver<u64>>,
+    /// What this link's asking of its node knows of it, where the
+    /// link asks it for its asks; none for a link its node keeps in
+    /// its own process, which holds nothing.
+    node: Option<watch::Receiver<Node>>,
     /// A place for each start held.
     held: Arc<Semaphore>,
     /// The turn to be handed on, one start at a time.
-    turn: Arc<Mutex<()>>,
+    turn: Arc<tokio::sync::Mutex<()>>,
+    /// Which of the node's answers ([`Node::answered`]) a start was
+    /// last said refused at with no hold, so a far end that asks on
+    /// fills no log: one line until a node answers again.
+    said: Arc<Mutex<Option<u64>>>,
 }
 
 impl Away {
-    /// What holds starts for a link whose node's taking of its asks
-    /// is counted in `took`, or holds none where it is none.
-    pub(super) fn new(took: Option<watch::Receiver<u64>>) -> Self {
+    /// What holds starts for a link whose asking of its node says
+    /// what it knows of it in `node`, or holds none where it is
+    /// none.
+    pub(super) fn new(node: Option<watch::Receiver<Node>>) -> Self {
         Self {
-            took,
+            node,
             held: Arc::new(Semaphore::new(HELD_MOST)),
-            turn: Arc::new(Mutex::new(())),
+            turn: Arc::new(tokio::sync::Mutex::new(())),
+            said: Arc::new(Mutex::new(None)),
         }
     }
 
-    /// How often the node has taken this link's asks so far, read
+    /// How often a node has answered this link's asking so far, read
     /// before a start is handed on, so a node that came back between
     /// that handing and the hold is not waited on again.
     pub(super) fn seen(&self) -> Option<u64> {
-        self.took.as_ref().map(|took| *took.borrow())
+        self.node.as_ref().map(|node| node.borrow().answered)
     }
 
-    /// Holds a start no node was there to take until the node takes
-    /// this link's asks anew since `seen`, and then until its turn
-    /// among those held, and says whether it is to be handed on:
-    /// not where this link holds nothing, holds [`HELD_MOST`]
-    /// already, its asking of the node ended, or the hold ran past
-    /// what a start that is `named` or not may be held.
-    pub(super) async fn back(&self, seen: Option<u64>, named: bool) -> bool {
-        let (Some(mut took), Some(seen)) = (self.took.clone(), seen) else {
-            return false;
+    /// Holds a start no node was there to take, one that is `named`
+    /// or not, until a node answers this link's asking anew since
+    /// `seen`, and then until its turn among those held, and says
+    /// how it fared ([`Held`]): handed on only where both came
+    /// inside [`NAMED_HELD`].
+    pub(super) async fn back(&self, seen: Option<u64>, named: bool) -> Held {
+        let (Some(mut node), Some(seen)) = (self.node.clone(), seen) else {
+            return Held::Never;
         };
+        if !named {
+            return Held::Unnamed;
+        }
+        let away = node.borrow().away.map(|since| since.elapsed());
+        if let Some(away) = away.filter(|away| *away >= AWAY_MOST) {
+            return Held::Gone(away);
+        }
         let Ok(_held) = Arc::clone(&self.held).try_acquire_owned() else {
-            return false;
+            return Held::Full;
         };
-        let within = if named { NAMED_HELD } else { UNNAMED_HELD };
+        let mut back = false;
         let turn = async {
-            if took.wait_for(|count| *count != seen).await.is_err() {
-                return false;
+            if node.wait_for(|node| node.answered != seen).await.is_err() {
+                return Held::Never;
             }
+            back = true;
             let _turn = self.turn.lock().await;
             tokio::time::sleep(HANDED_APART).await;
-            true
+            Held::Back
         };
-        tokio::time::timeout(within, turn).await.unwrap_or(false)
+        let held = tokio::time::timeout(NAMED_HELD, turn).await;
+        held.unwrap_or(Held::Late { back })
+    }
+
+    /// Whether a start refused with no hold is still to be said on
+    /// the log: the first since a node last answered this link's
+    /// asking, and no other until one answers again.
+    pub(super) fn says(&self) -> bool {
+        let at = self.seen();
+        let mut said = self
+            .said
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *said != at && {
+            *said = at;
+            true
+        }
     }
 }
