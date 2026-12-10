@@ -14,6 +14,7 @@ use super::*;
 
 mod asked_again;
 mod draining;
+mod families;
 mod feeding;
 #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
 mod kept;

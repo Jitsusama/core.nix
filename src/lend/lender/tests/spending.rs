@@ -30,7 +30,7 @@ fn capped(usd_a_day: f64) -> Lending {
 }
 
 /// A model call asking `body`, as pi's shim hands it on.
-fn asking(body: &serde_json::Value) -> Lend {
+pub(super) fn asking(body: &serde_json::Value) -> Lend {
     Lend {
         body: STANDARD.encode(body.to_string()),
         ..lend("/v1/messages")
@@ -49,12 +49,12 @@ pub(super) fn used_whole() -> Vec<u8> {
 }
 
 /// One chunk of a chunked answer, holding `data`.
-fn chunk(data: &str) -> Vec<u8> {
+pub(super) fn chunk(data: &str) -> Vec<u8> {
     format!("{:x}\r\n{data}\r\n", data.len()).into_bytes()
 }
 
 /// The head of a streamed answer of events.
-const STREAMED: &[u8] = b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\n\
+pub(super) const STREAMED: &[u8] = b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\n\
                           transfer-encoding: chunked\r\n\r\n";
 
 #[tokio::test]
@@ -329,7 +329,7 @@ async fn a_stream_cut_after_it_states_its_tokens_asked_is_charged_those_and_its_
 /// A lend of `agents-` machines through `models`, uncapped a day, whose
 /// `a-model` costs $3 a million tokens asked, $3.75 a million written to
 /// its cache, $0.30 a million read from it and $15 a million answered.
-fn cached() -> Lending {
+pub(super) fn cached() -> Lending {
     let price = json!({"input": 3.0, "output": 15.0, "cache_write": 3.75, "cache_read": 0.3,
                        "most_output": 1000});
     Lending::with(&json!({

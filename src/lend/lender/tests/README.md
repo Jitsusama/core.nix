@@ -9,6 +9,11 @@ a module of `tests.rs` that shares its helpers:
 - `draining.rs`: the node's stop and the lends in flight. None is taken
   once it has begun, each in flight runs to its end, and what is left at
   the bound, or at a second stop, is cut and says so.
+- `families.rs`: what a model's lend takes and counts of each family of
+  models. A messages request, a chat completion's and a responses
+  request each name their most tokens, end their stream and count their
+  cache's tokens in their own way, and each is settled to what its
+  answer says it used, never under it.
 - `feeding.rs`: the tokens fed beside a lend. Each is minted when none is
   held or the one held runs short, fed only while its own `exp` says it
   stands, and written on a worker for its folder's group alone.
