@@ -314,10 +314,34 @@ fn linked(home: &Path, far: &str, maker: bool) -> Far {
 /// said its hello and before the far end says its own: ahead of
 /// anything the end asks its node about a link that stands.
 fn linked_after(home: &Path, far: &str, maker: bool, first: impl FnOnce()) -> Far {
+    linked_told(home, far, maker, &[], first)
+}
+
+/// A link's end as [`linked`] gives it, a maker's never, let in by a
+/// key whose line says it was pinned from a way `by` passed on: the
+/// word what writes a file of keys from the ways kept sets beside it.
+fn linked_by_a_way(home: &Path, far: &str, by: &str) -> Far {
+    linked_told(home, far, false, &[("MYCELIUM_FROM_A_WAY", by)], || ())
+}
+
+/// A link's end as [`linked_after`] gives it, started with each of
+/// `told` in its environment besides, as the line of a file of keys
+/// that lets it in may set them.
+fn linked_told(
+    home: &Path,
+    far: &str,
+    maker: bool,
+    told: &[(&str, &str)],
+    first: impl FnOnce(),
+) -> Far {
     let socket = home.join("r").join("mycelium").join("work.sock");
     made(&home.join("r"), &socket, PATIENCE);
     let mut end = Running(
         mycelium(home, &["ssh", "--from", far])
+            // Whatever runs the tests may say it; a link here says
+            // only what it is `told`.
+            .env_remove("MYCELIUM_FROM_A_WAY")
+            .envs(told.iter().copied())
             .env("SSH_ORIGINAL_COMMAND", "mycelium link --realm work")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -540,6 +564,67 @@ fn a_sibling_passes_on_ways_once_it_has_said_its_own() {
     assert!(
         far.ways().contains(&way("kestrel", "10.0.0.7")),
         "it says its own way to a sibling"
+    );
+}
+
+// The owner's ruling on our council 000027 (650b0f94, 10 December
+// 2026): a way kept as heard from its own machine is one the machine
+// that made rooms says on to each, which keeps it as its maker's
+// word. Any link whose hello said a name wrote such a record, so a
+// room let in by a key pinned from a way it had passed on itself,
+// under a name no machine holds, said that name's way as its own.
+// A machine's own word of its way is kept only over a link that
+// something held to its name before it said one.
+#[test]
+fn an_end_let_in_by_a_key_from_a_way_a_sibling_passed_on_says_no_way_as_its_own_word() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let mut far = linked_by_a_way(home, "gull", "osprey");
+    far.declares_as_it_does("gull");
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[(way("gull", "10.0.0.12"), minute)]));
+
+    let log = far.ended();
+    assert!(
+        !ways.join("gull").exists(),
+        "the way of a name only its hello and a sibling's word gave it is kept: {log}"
+    );
+    assert!(
+        log.contains("a way gull said is let go: it is gull's own, and a machine's own word"),
+        "and its log says nothing of why: {log}"
+    );
+}
+
+// The way such a key lets in is one another end passed on, held as
+// that end's word and no more. The end the key let in said the very
+// way as its own, and the record became its machine's own word,
+// under a name only a sibling's word gave it: the hole itself. Over
+// such a link the record stands as it was heard.
+#[test]
+fn an_end_let_in_by_a_key_from_a_way_a_sibling_passed_on_takes_no_record_that_sibling_said() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let minute = SignedDuration::from_mins(1);
+    heard(&ways, "gull", &way("gull", "10.0.0.12"), "osprey", minute);
+    let mut far = linked_by_a_way(home, "gull", "osprey");
+    far.declares_as_it_does("gull");
+
+    far.say(&saying(&[(way("gull", "10.0.0.12"), SignedDuration::ZERO)]));
+
+    let log = far.ended();
+    assert_eq!(
+        kept(home, &ways.join("gull")),
+        ("osprey".to_owned(), way("gull", "10.0.0.12")),
+        "a way a sibling passed on is taken as its machine's own word: {log}"
+    );
+    assert!(
+        log.contains("a way gull said is let go: it is gull's own, and a machine's own word"),
+        "and its log says nothing of why: {log}"
     );
 }
 
