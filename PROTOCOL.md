@@ -15206,8 +15206,8 @@ own, why on one line of its standard error, `mycelium: WORD: WHY`:
 | `kept` | 0 | the record stands in the room's folder, renamed into place and the folder synced |
 | `dropped` | 0 | no record of that id stands in the room's folder |
 | `unreached` | 69 | the ask reached this machine's node and was put nowhere that could act on it: no link reaches the room now, the link dropped as the ask was put to it, or the room's end couldn't reach its node. The record is as it was |
-| `unknown` | 75 | the ask was put to the room's link, or to a node, and went unanswered: the link dropped before it answered, the room didn't answer in time, or a node was asked and went. The record may be kept or dropped or as it was, and the ask is safe made again: a record kept twice is the same bytes, and one dropped twice is as gone |
-| `refused` | 65 | the ask reached the machine it names and was judged there and not done, for what asking again wouldn't mend: the record is none a room keeps, the record of its id there was sent later, the folder is full of stops that stand, the record couldn't be written or taken away, or a link's end named another machine than its own. That machine answered, so it is in reach |
+| `unknown` | 75 | the ask was put to the room's link, or to a node, and went unanswered: the link dropped before it answered, the room didn't answer in time, a node was asked and went, or the room's machine answered what is no ending of the ask. The record may be kept or dropped or as it was. It is said too where the room did what was asked and couldn't sync its folder after: the record is in place, or taken away, and may not stand so after a power cut. Either way the ask is safe made again: a record kept twice is the same bytes, and one dropped twice is as gone |
+| `refused` | 65 | the ask reached the machine it names and was judged there and not done, for what asking again wouldn't mend: the record is none a room keeps, the record of its id there was sent later, the folder is full of stops that stand, the record couldn't be written or taken away, or a link's end named another machine than its own. That machine answered, so it is in reach, and the record of that id there is as it was |
 | `unasked` | 64 | the ask was refused on the asker's own machine before any link was tried, by the command or by that machine's node: the record is none a room keeps, the asker isn't the person, or the node there takes no such ask from it. It says nothing of whether the room is in reach, and asked again the same way it ends the same |
 | `not-its-maker` | 77 | the machine asked takes the asking machine's word as no maker's of its own: its link's key isn't proved or was pinned by no hand, or its record names no maker or another |
 | `no-folder` | 78 | the room's node keeps no stops folder (below) |
@@ -15299,7 +15299,11 @@ machine's name is `refused`. It keeps a record by writing it as
 one line under a name of its own in the folder, mode 0644, syncing
 it, renaming it into place and syncing the folder, and answers
 `kept` only after: no session reads half a record, and one said
-kept stands after a power cut. It opens the folder and each name in
+kept stands after a power cut. Where the folder couldn't be synced
+once the record was in place, or once one was taken away, it
+answers `unknown` and never `refused`: what was asked is done, and
+read by every session there, so a refusal always says the record of
+that id is as it was. It opens the folder and each name in
 it through no link, so a link laid in the place of a record is
 written through to nothing, and one dropped is taken away itself,
 never what it names. It drops the record of an id whoever laid it:

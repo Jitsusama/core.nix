@@ -177,8 +177,12 @@ impl<S: Store> Shared<S> {
         }
         match self.asks.stops(machine, act).await {
             Ok(Ok(Response::Stops(Answered { ended, .. }))) => ended,
-            Ok(Ok(other)) => Ended::Refused {
-                why: format!("its machine answered {other:?}, not how its record stands"),
+            // It says nothing of the record, which may be kept by now.
+            Ok(Ok(_)) => Ended::Unknown {
+                why: format!(
+                    "{machine} answered something other than how a stop's record ended, so \
+                     its record may be kept or dropped or as it was"
+                ),
             },
             // Each says whose build is from before the ask, first.
             Ok(Err(why)) if why.starts_with(UNREAD_BY_AN_OLDER_NODE) => Ended::TooOld {
@@ -229,11 +233,16 @@ pub(super) const KEPT_UNSYNCED: &str = "its record was put in place and its fold
 pub(super) const DROPPED_UNSYNCED: &str = "its record was taken away and its folder couldn't                                            be synced, so it may stand again after a power cut";
 
 /// How an act that changed its folder ended: `done` where the folder
-/// was `synced` after it, and otherwise as `unsynced` says.
+/// was `synced` after it. Where it couldn't be, what was asked is
+/// done, and read by every session there, and may not stand after a
+/// power cut: that is no refusal, which says the record of that id
+/// is as it was, so it ends as an ask whose end isn't known
+/// ([`Ended::Unknown`]), `unsynced` saying which. What asks then
+/// asks again, and the same act done again is synced or says so.
 pub(super) fn settled(synced: rustix::io::Result<()>, done: Ended, unsynced: &str) -> Ended {
     match synced {
         Ok(()) => done,
-        Err(error) => Ended::Refused {
+        Err(error) => Ended::Unknown {
             why: format!("{unsynced}: {error}"),
         },
     }
@@ -332,6 +341,13 @@ fn overtaken(folder: &OwnedFd, name: &str, record: &Record) -> Result<(), String
 /// there says it was resumed, every one stands or can't be read:
 /// none is taken away for another, and the new one is kept beside
 /// them, since a stop the person said holds whatever the count.
+///
+/// Every record there is read for it, under the lock a record is
+/// written under: one read as resumed may stand again by a keep
+/// before it is taken away, and taking it away then would lift a
+/// stop the person said. So a keep of a new id past that count
+/// holds every other ask of this folder while it reads, and only
+/// those: it runs off the node's loop.
 ///
 /// # Errors
 ///

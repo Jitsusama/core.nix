@@ -302,9 +302,12 @@ pub enum Ended {
         why: String,
     },
     /// The ask was put to the room's link, or to a node, and never
-    /// answered, so the record may be kept or dropped or as it was.
-    /// An ask is safe made again: a record kept twice is the same
-    /// bytes, and one dropped twice is as gone.
+    /// answered, or answered by what is no ending of it, so the
+    /// record may be kept or dropped or as it was; or the room did
+    /// what was asked and couldn't sync its folder after, so it may
+    /// not stand after a power cut. An ask is safe made again: a
+    /// record kept twice is the same bytes, and one dropped twice is
+    /// as gone.
     Unknown {
         /// Why.
         why: String,
@@ -314,7 +317,7 @@ pub enum Ended {
     /// is none a room keeps, the one of its id there was sent later,
     /// its folder is full of stops that stand, or it couldn't be
     /// written or taken away. That machine answered, so it is in
-    /// reach.
+    /// reach, and the record of that id there is as it was.
     Refused {
         /// Why, on one line.
         why: String,
