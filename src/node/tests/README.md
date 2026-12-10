@@ -450,6 +450,16 @@ areas sharing one would hide one from a reader:
   ended. The address its orchestration was claimed by, once; the one
   its orderer goes by as the carry ends, where no other session goes
   by it; and nobody an order or a presence only names.
+- `seat_stopped.rs`: a seat's own carry under the person's stop of
+  agents' starts. Refused while the stop stands, before its room
+  beside is asked, and carried once the person resumes them; a stop
+  made while that room was asked is seen before the seat is told.
+- `ordered_stopped.rs`: an orchestrator's ordered carry under that
+  stop. Where the node would carry it on itself it is refused, its
+  session told nothing and kept in no carry, and carried on once
+  the person resumes them. One it leaves to its command, another
+  session of the quest standing beside, is refused the same, and
+  told and left to its command once they are resumed.
 - `shown_alone.rs`: a session a room tells of the room it links
   itself. Listed on that room as its teller said it, where this node
   links neither, holds no session of that id or address and the room

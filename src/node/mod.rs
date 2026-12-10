@@ -18609,15 +18609,17 @@ impl<S: Store> Shared<S> {
         Ok(())
     }
 
-    /// Refuses the carry of itself that the session by `address`
-    /// asks as an agent while the person's stop of agents' starts
-    /// stands, or whether it does can't be told, as
+    /// Refuses the carry of the session by `address` that an agent
+    /// asks, the session's own or one an orchestrator orders
+    /// ([`Self::ordered_carried_on`]), while the person's stop of
+    /// agents' starts stands, or whether it does can't be told, as
     /// [`Self::starts_as_an_agent`] refuses a look's: its start is
-    /// this node's, asked as that agent, and the stop refuses it.
-    /// Until this was asked the session was told to leave all the
-    /// same, ended, and ran nowhere. A session the node judges the
-    /// person's own is asked nothing here, since no stop holds the
-    /// person's start.
+    /// asked of this node as that agent, by the node itself where
+    /// it carries the carry on and by the agent's command where it
+    /// doesn't, and the stop refuses it. Until this was asked the
+    /// session was told to leave all the same, ended, and ran
+    /// nowhere. A session the node judges the person's own is asked
+    /// nothing here, since no stop holds the person's start.
     fn own_starts_as_an_agent(&self, address: &str) -> Result<(), String> {
         if self.starts.stopped() {
             return Err(format!(
@@ -19657,6 +19659,43 @@ impl<S: Store> Shared<S> {
         )))
     }
 
+    /// Whom this node carries on as the carry an orchestrator orders
+    /// of the session by `address`, and into which quests it shares
+    /// ([`Self::vouched_on`]), where it carries the quest `whole`;
+    /// none where it leaves the rest to the command that ordered it.
+    /// An agent's order is refused first, either way, while the
+    /// person's stop of agents' starts stands
+    /// ([`Self::own_starts_as_an_agent`]): read at each judging, so
+    /// a stop the person made while the room it goes to was asked is
+    /// seen before its session is told. One left to its command is
+    /// held to it too: the first of several a command orders is
+    /// left so and carried on by this node with the last, and the
+    /// start a command asks itself is an agent's, which the stop
+    /// refuses once its session has ended. The command looks ahead
+    /// at that start before it orders, which sees no stop made
+    /// since, and a client that never looked is held by nothing
+    /// else. Who asks is judged as the node would carry it on where
+    /// it does, and now where it doesn't.
+    async fn ordered_carried_on(
+        &self,
+        whole: bool,
+        address: &str,
+    ) -> Result<Option<(Arc<Places>, Vouched)>, String> {
+        let on = if whole {
+            self.vouched_on().await?
+        } else {
+            None
+        };
+        let by = match &on {
+            Some((_, vouched)) => vouched.by,
+            None => self.judged_charging().await?.0,
+        };
+        if matches!(by, By::Agent(_)) {
+            self.own_starts_as_an_agent(address)?;
+        }
+        Ok(on)
+    }
+
     /// The fence the agent whose command asks a carry now asks in
     /// ([`asks_in`]): as `vouched` judged it where the node carries the
     /// carry on, so the look and the start that follows rest on one
@@ -19694,7 +19733,9 @@ impl<S: Store> Shared<S> {
     /// [`Self::ordered_carry`], judged once from its beginning under
     /// the lock carries are made under, and made where nothing is
     /// owed the room it goes to: `first` says what is, and what that
-    /// room said yes to ([`Self::let_first`]).
+    /// room said yes to ([`Self::let_first`]). An agent's order is
+    /// refused first while the person's stop of agents' starts
+    /// stands ([`Self::ordered_carried_on`]).
     async fn ordered_carry_judged(
         &self,
         address: &str,
@@ -19755,11 +19796,7 @@ impl<S: Store> Shared<S> {
         // nowhere. One of several told goes on as before, the command
         // carrying the rest, unless the last names the others `with`,
         // since only the command knows which of them it told.
-        let carrying_on = if whole {
-            self.vouched_on().await?
-        } else {
-            None
-        };
+        let carrying_on = self.ordered_carried_on(whole, &address).await?;
         let extra = ordered_kept(&asker, &order);
         // Before it is told, so a refusal it writes at once is read as
         // this carry's, not passed over as an earlier one's.
@@ -31664,6 +31701,8 @@ mod tests {
     // And a seat's own carry under the person's stop of agents'
     // starts.
     mod seat_stopped;
+    // And an orchestrator's ordered carry under that stop.
+    mod ordered_stopped;
     // And the room beside asked before a seat is told its carry.
     mod weighed;
     // And what its maker gave that room, unread, said at a pace.

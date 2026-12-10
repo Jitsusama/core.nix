@@ -48,7 +48,7 @@ async fn orders(socket: &Path, more: Value) {
 
 /// HARBOR's session refuses its carry, as the harness writes it: whole,
 /// beside its name, and renamed into place.
-fn refuses(places: &Path) {
+pub(super) fn refuses(places: &Path) {
     let host = rustix::system::uname()
         .nodename()
         .to_string_lossy()
@@ -68,7 +68,7 @@ fn refuses(places: &Path) {
 /// in time it fails saying what the handover under `places` holds and
 /// every finding sent, since this once ran out of time under load
 /// with nothing left to say why (7 December 2026).
-async fn told_at(store: &Memory, places: &Path, most: usize) -> Vec<String> {
+pub(super) async fn told_at(store: &Memory, places: &Path, most: usize) -> Vec<String> {
     let told = || -> Vec<_> {
         store
             .message_ids(0)
@@ -138,7 +138,7 @@ type Held = (
 /// Skiff's node sharing HARBOR's quest from `dir`, the steward having
 /// claimed its orchestration as WCJQSG; what it answers on, where its
 /// quests lie, and what holds it up.
-async fn claimed(dir: &Path, store: &Memory) -> (PathBuf, PathBuf, Held) {
+pub(super) async fn claimed(dir: &Path, store: &Memory) -> (PathBuf, PathBuf, Held) {
     let socket = dir.join("skiff").join("work.sock");
     let places = dir.join("places");
     let sharing = Places {
