@@ -82,8 +82,8 @@ async fn the_list_names_a_room_released_while_the_stop_held_it_as_stopped_still(
 /// What the log says where the book of the machines skiff made
 /// can't be read as the person's answer is made, as it opens.
 const BOOK_UNREAD: &str = "the machines skiff made couldn't be read from its book, so the answer \
-                           to the person's stop of agents' starts names none of them that no \
-                           link reaches: ";
+                           to the person's stop of agents' starts names, of those no link \
+                           reaches, the ones the last read that read it named: ";
 
 /// Each line this thread's log holds of skiff's book unread.
 fn said_book_unread() -> Vec<String> {
@@ -299,6 +299,20 @@ impl Stalled {
         assert!(made.success(), "mkfifo made no pipe: {made}");
         Self(pipe)
     }
+
+    /// Lets the read waiting on the pipe through with `lines` to
+    /// read, and leaves the pipe where it is, so the next read
+    /// waits on it as that one did.
+    fn fed(&self, lines: &[u8]) {
+        use std::io::Write as _;
+        // Opened to read and to write, which waits on nothing; the
+        // read that waits finds the lines, and their end once this
+        // is closed.
+        let mut pipe = (fs::OpenOptions::new().read(true).write(true))
+            .open(&self.0)
+            .expect("the pipe is opened");
+        pipe.write_all(lines).expect("the lines are written");
+    }
 }
 
 impl Drop for Stalled {
@@ -386,4 +400,120 @@ fn an_answer_saying_its_rooms_too_few_by_a_word_of_tomorrow_is_read_whole() {
             "the word is said as it was given"
         );
     }
+}
+
+/// The rooms the node's answer names, or nothing where it names none.
+async fn rooms(person: &Shared<Memory>, act: &str) -> Value {
+    answered(person, act).await["Ok"]["Starts"]["rooms"].clone()
+}
+
+// A disk that stalls must hide no room the node already knew: where
+// the book isn't read in its time the answer names what the last
+// read that read it named, and says they may be too few.
+#[tokio::test]
+async fn a_book_that_stalls_names_the_rooms_its_last_read_named() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    made_here(&shared, "wren");
+    assert_eq!(
+        rooms(&person, "stop").await,
+        wren_ended("untold", "unreached")
+    );
+    fs::remove_file(dir.path().join("made.jsonl")).expect("the book is taken away");
+    let _stalled = Stalled::laid(dir.path());
+    let answer = answered(&person, "list").await;
+    assert_eq!(answer["Ok"]["Starts"]["rooms_short"], json!("book-slow"));
+    assert_eq!(
+        answer["Ok"]["Starts"]["rooms"],
+        wren_ended("untold", "unreached")
+    );
+}
+
+// So does one whose book can't be read now and could before.
+#[tokio::test]
+async fn a_book_that_cant_be_read_names_the_rooms_its_last_read_named() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    made_here(&shared, "wren");
+    assert_eq!(
+        rooms(&person, "stop").await,
+        wren_ended("untold", "unreached")
+    );
+    fs::remove_file(dir.path().join("made.jsonl")).expect("the book is taken away");
+    book_unreadable(dir.path());
+    let answer = answered(&person, "list").await;
+    assert_eq!(answer["Ok"]["Starts"]["rooms_short"], json!("book-unread"));
+    assert_eq!(
+        answer["Ok"]["Starts"]["rooms"],
+        wren_ended("untold", "unreached")
+    );
+}
+
+// A read that ends past the time its answer was held isn't thrown
+// away: what it read is what the next answer names where the book
+// stalls again, though no answer waited for it.
+#[tokio::test]
+async fn a_read_that_ends_past_its_time_keeps_what_it_read_for_the_next_answer() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let stalled = Stalled::laid(dir.path());
+    let answer = answered(&person, "stop").await;
+    assert_eq!(answer["Ok"]["Starts"]["rooms_short"], json!("book-slow"));
+    assert_eq!(answer["Ok"]["Starts"]["rooms"], Value::Null);
+    // A make is written as a book keeps one, and the read that is
+    // out is let through to read it.
+    let apart = tempfile::tempdir().expect("a temporary folder");
+    let kept = apart.path().join("made.jsonl");
+    (Book::at(kept.clone()).made(&made_by("/nowhere/lend", "wren", a_day_out())))
+        .expect("the make is booked");
+    stalled.fed(&fs::read(&kept).expect("the make is read"));
+    // Each ask from here meets that read out still, or begins one
+    // that waits on the pipe as the first did: neither reads wren.
+    let until = tokio::time::Instant::now() + PATIENCE;
+    loop {
+        let answer = answered(&person, "list").await;
+        assert_eq!(answer["Ok"]["Starts"]["rooms_short"], json!("book-slow"));
+        if answer["Ok"]["Starts"]["rooms"] == wren_ended("untold", "unreached") {
+            break;
+        }
+        assert!(
+            tokio::time::Instant::now() < until,
+            "what the late read named is named: {answer}"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
+/// Writes a line cut short at the end of skiff's book in `dir`.
+fn torn(dir: &Path) {
+    use std::io::Write as _;
+    let mut book = (fs::OpenOptions::new().append(true).create(true))
+        .open(dir.join("made.jsonl"))
+        .expect("the book is opened");
+    book.write_all(b"{\"at\": \"cut sh\n")
+        .expect("a line cut short");
+}
+
+// The log says a torn book once a cause, and the count of its torn
+// lines is no new cause: one more line torn between two asks says
+// nothing more.
+#[tokio::test]
+async fn a_torn_book_whose_count_of_lines_moves_is_said_in_the_log_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    made_here(&shared, "wren");
+    torn(dir.path());
+    assert_eq!(short(&person, "stop").await, json!("book-torn"));
+    torn(dir.path());
+    assert_eq!(short(&person, "list").await, json!("book-torn"));
+    let said = said_with("are read from a book with lines that couldn't be read");
+    assert_eq!(said.len(), 1, "said once, whatever its count: {said:?}");
+    assert!(
+        said[0].contains(", 1 of them,"),
+        "as it first read: {said:?}"
+    );
 }
