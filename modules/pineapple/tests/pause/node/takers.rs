@@ -1,8 +1,10 @@
 //! A machine whose run did an act it said itself wasn't for it is
 //! known to take the run: asked it at once from then on, beside its
-//! lot's acts, until a run there fails. One whose run failed is never
-//! known so, nor one the act was left to the run for by anything but
-//! the machine's own answer.
+//! lot's acts, until a run there fails, in whichever realm and
+//! whether or not an act was asked before it. One whose run failed is
+//! never known so, nor one the act was left to the run for by anything
+//! but the machine's own answer; and an act that fails, or another
+//! machine's run, forgets none.
 
 use std::fs;
 
@@ -29,6 +31,21 @@ type Refused = Option<(&'static str, &'static str)>;
 /// How many times `machine` was asked to keep a copy by its node.
 fn acts_of(here: &Machine, machine: &str) -> usize {
     asked_with(here, &format!("mycelium stops keep -- {machine} ")).len()
+}
+
+/// A plan that joins `realms` and names no machine.
+fn joining(realms: &[&str]) -> Plan {
+    Plan {
+        realms: realms.iter().map(|one| (*one).to_owned()).collect(),
+        ..naming(&[])
+    }
+}
+
+/// How many times the Mac was asked to keep a copy by its node in
+/// `realm`.
+fn acts_in(here: &Machine, realm: &str) -> usize {
+    let act = format!("mycelium stops keep --realm {realm} -- mac ");
+    asked_with(here, &act).len()
 }
 
 #[test]
@@ -201,17 +218,6 @@ fn a_run_that_couldnt_start_here_leaves_its_machine_known_to_take_a_run() {
 fn a_machine_is_known_in_the_realm_it_was_asked_in_and_forgotten_in_every_realm() {
     let state = scratch("node-takers-realms");
     let (first, second) = (heard("slack:C1:1.000000"), heard("slack:C2:2.000000"));
-    let joining = |realms: &[&str]| Plan {
-        realms: realms.iter().map(|one| (*one).to_owned()).collect(),
-        ..naming(&[])
-    };
-    let acts_in = |here: &Machine, realm: &str| {
-        asked_with(
-            here,
-            &format!("mycelium stops keep --realm {realm} -- mac "),
-        )
-        .len()
-    };
     let mut here = machine();
     let mut carrier = Carrier::default();
 
@@ -257,6 +263,89 @@ fn a_machine_is_known_in_the_realm_it_was_asked_in_and_forgotten_in_every_realm(
         (2, 2),
         "a run that failed there in one realm has its node asked first again in \
          each, the realm it was first known in too: {:?}",
+        here.asked
+    );
+}
+
+#[test]
+fn only_a_run_that_fails_there_forgets_a_machine_whichever_realm_it_failed_in() {
+    let unreached = "mycelium: unreached: no link reaches mac now (exit status: 69)";
+    // What fails of the second stop, given the Mac in another realm
+    // than it is known in, how, and how many acts the realm it is
+    // known in asks of it by the end.
+    let cases: [(&str, &str, Option<&'static str>, usize); 2] = [
+        (
+            "node-takers-act-elsewhere",
+            "mycelium stops keep --realm other -- mac ",
+            Some(unreached),
+            1,
+        ),
+        (
+            "node-takers-run-elsewhere",
+            "mycelium run --realm other --need machine=mac",
+            None,
+            2,
+        ),
+    ];
+    for (folder, refusing, refusal, acts) in cases {
+        let state = scratch(folder);
+        let (first, second) = (heard("slack:C1:1.000000"), heard("slack:C2:2.000000"));
+        let mut here = machine();
+        let mut carrier = Carrier::default();
+        keep(&state, NAME, &first);
+        look(&mut carrier, &joining(&["work"]), &state, 0, &mut here);
+
+        keep(&state, LATER, &second);
+        here.refusing = Some(refusing);
+        here.refusal = refusal;
+        let both = joining(&["other", "work"]);
+        let failed = look(&mut carrier, &both, &state, 5_000, &mut here);
+        here.refusing = None;
+        changed(&state, NAME, &first, "pr:owner/name#13");
+        look(&mut carrier, &both, &state, 5_000 + AGAIN_MS, &mut here);
+
+        assert_eq!(
+            (
+                failed.iter().filter(|one| one.failed.is_some()).count(),
+                acts_in(&here, "work"),
+                acts_in(&here, "other")
+            ),
+            (1, acts, 2),
+            "an act that fails in another realm says nothing of the machine's runs, \
+             so it is asked its run at once where it is known; a run that fails \
+             there, asked after its act, has its node asked first again in each \
+             ({folder}): {:?}",
+            here.asked
+        );
+    }
+}
+
+#[test]
+fn a_machines_failed_run_forgets_no_other_machine() {
+    let state = scratch("node-takers-others");
+    let record = heard("slack:C1:1.000000");
+    keep(&state, NAME, &record);
+    let named = naming(&["bare"]);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &named, &state, 0, &mut here);
+
+    here.refusing = Some("run --need machine=bare");
+    changed(&state, NAME, &record, "pr:owner/name#13");
+    look(&mut carrier, &named, &state, 5_000, &mut here);
+    here.refusing = None;
+    changed(&state, NAME, &record, "pr:owner/name#14");
+    look(&mut carrier, &named, &state, 5_000 + AGAIN_MS, &mut here);
+
+    assert_eq!(
+        (
+            acts_of(&here, "bare"),
+            acts_of(&here, "mac"),
+            runs_on(&here, "mac")
+        ),
+        (2, 1, 3),
+        "the one whose run failed is asked its node first again, and the Mac, \
+         known beside it, its run at once each time: {:?}",
         here.asked
     );
 }
