@@ -320,6 +320,10 @@ case "\$*" in
   echo "\$h:\$m:\$s \$((day + 10#\$h * 3600 + 10#\$m * 60 + 10#\$s))"
   ;;
 "-d 06:00 +%s") echo \$((day + 21600 + \$(cat "$work/shift"))) ;;
+"+%s")
+  IFS=: read -r h m s <"$work/clock"
+  echo "\$((day + 10#\$h * 3600 + 10#\$m * 60 + 10#\$s))"
+  ;;
 *)
   echo "the stand-in for date was asked: \$*" >&2
   exit 99
@@ -362,8 +366,14 @@ chmod +x "$work/bin/btrfs" "$work/bin/date" "$work/bin/timeout" "$work/bin/sleep
 # says otherwise, and its system chunks take 8 MiB and hold 16 KiB,
 # until system says otherwise.
 # Nobody is at the machine, whose one account has no mark up, until
-# someone or hold says otherwise.
+# someone or hold says otherwise. The unit's state folder is emptied,
+# unless KEPT says the word of the night before stays in it.
 disk() {
+  if [ -z "${KEPT:-}" ]; then
+    chmod -R u+w "$work/state" 2>/dev/null || true
+    rm -rf "$work/state"
+    mkdir -p "$work/state"
+  fi
   rm -f "$work/garbled" "$work/no-metadata" "$work/hold" "$work/outlived"
   rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes"
   rm -f "$work/overrun" "$work/misplaced" "$work/garbles" "$work/took"
@@ -466,11 +476,18 @@ $work/tmp:" ]; then
 
 # Runs the script at CLOCK (03:00:00 unless given), on a night whose
 # 06:00 is SHIFT seconds off the clock face's, and notes how it ended.
+# It runs with the state folder its unit gives it, or by hand with
+# none where STATELESS says so, and with what it says going to a
+# journal only where JOURNAL names one, as systemd names a unit's.
 give() {
-  local status=0
+  local status=0 state="$work/state"
+  if [ -n "${STATELESS:-}" ]; then
+    state=""
+  fi
   echo "${CLOCK:-03:00:00}" >"$work/clock"
   echo "${SHIFT:-0}" >"$work/shift"
-  "${as_given[@]}" >"$work/out" 2>"$work/err" || status=$?
+  JOURNAL_STREAM="${JOURNAL:-}" STATE_DIRECTORY="$state" "${as_given[@]}" \
+    >"$work/out" 2>"$work/err" || status=$?
   echo "$status" >"$work/status"
   expect_nothing_kept
   if [ -e "$work/overrun" ]; then
@@ -486,6 +503,21 @@ expect() {
   status=$(cat "$work/status")
   if [ "$steps" != "$1" ] || [ "$status" != "$2" ]; then
     echo "$3, but the steps run were '$steps' and it ended $status, not '$1' and $2"
+    cat "$work/err"
+    exit 1
+  fi
+}
+
+# The word a night that ended short keeps in its unit's state folder,
+# or nothing where none is kept, and no other file beside it.
+expect_kept() {
+  local kept="" beside
+  if [ -e "$work/state/short" ]; then
+    kept=$(cat "$work/state/short")
+  fi
+  beside=$(ls -A "$work/state")
+  if [ "$kept" != "$1" ] || [ "${beside:-short}" != short ]; then
+    echo "$2, but the state folder held '$beside' and its word was '$kept', not '$1'"
     cat "$work/err"
     exit 1
   fi

@@ -34,5 +34,11 @@
   before and after it, to a tenth of a GiB, a whole step under way as someone comes under
   the fifth ended and followed by such steps, and an ask btrfs doesn't answer within a wait
   said once and waited through, while metadata chunks are never packed with someone there,
-  their wait giving way to the data chunks once the room falls under the fifth
+  their wait giving way to the data chunks once the room falls under the fifth; and a night
+  that ends with under that fifth in no chunk, as it last read it, ends as it otherwise
+  would, by itself or by a signal, saying the room and the fifth once on standard error, to
+  a tenth of a GiB, at error priority where a journal hears it, and keeping them in bytes
+  with the second it ended in its unit's state folder, whole, which a later short night
+  writes over, a night that ends with the fifth or more removes and a start that read no
+  room leaves, a folder that takes or gives up no file said, and nothing kept by hand
 ''

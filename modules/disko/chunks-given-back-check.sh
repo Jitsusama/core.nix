@@ -43,12 +43,12 @@ disk 950 0 "0 fails" "5 fails" "10 60"
 give
 expect "0 5 10 " 0 "a step that fails is passed for the next"
 
-disk 950 10 "0 1"
+disk 950 0 "0 1"
 give
 expect "0 5 10 20 30 40 50 " 0 "balancing stops at half-full chunks and ends well short"
 expect_said "after chunks up to half full" "a night whose steps gave too little says files must go"
 
-disk 950 10 "0 fails" "5 1" "10 1" "20 1" "30 1" "40 1" "50 1"
+disk 950 0 "0 fails" "5 1" "10 1" "20 1" "30 1" "40 1" "50 1"
 give
 expect "0 5 10 20 30 40 50 " 0 "an early step's failure doesn't fail a night the rest finish"
 expect_said "needs files gone" "a night whose later steps finish short says files must go"
@@ -84,10 +84,10 @@ CLOCK=05:59:00 give
 expect "0 " 0 "a step begun a minute before 06:00 runs"
 expect_deadlines "60 " "a step begun a minute before 06:00 is given that minute"
 
-disk 950 10 "0 1 06:00:00" "5 50"
+disk 950 0 "0 1 06:00:00" "5 50"
 CLOCK=05:00:00 give
 expect "0 " 0 "a night that reaches 06:00 between steps stops and ends well short"
-expect_said "it's past 06:00 with 11 GiB in no chunk, so the rest waits for the next night" \
+expect_said "it's past 06:00 with 1 GiB in no chunk, so the rest waits for the next night" \
   "a night that reaches 06:00 between steps says the room as it just read it"
 
 disk 950 0 "0 1 05:00:00" "5 50"
@@ -95,13 +95,13 @@ give
 expect "0 5 " 0 "a step after the clock moves is run"
 expect_deadlines "10800 3600 " "each step is given only until 06:00, read again before it"
 
-disk 950 10 "0 ends" "5 50"
+disk 950 0 "0 ends" "5 50"
 CLOCK=05:30:00 give
 expect "0 " 0 "a step ended at 06:00 is the last, and the night ends well short"
 expect_said "was ended at 06:00" "a step ended at 06:00 says so"
 expect_said "the rest waits for the next night" "a night ended at 06:00 says when the rest runs"
 
-disk 950 10 "0 killed" "5 50"
+disk 950 0 "0 killed" "5 50"
 CLOCK=05:30:00 give
 expect "0 " 0 "a step killed a minute past 06:00 is the last, and the night ends short"
 expect_said "was killed after 06:00" "a step killed past 06:00 says so"
@@ -173,7 +173,7 @@ expect_said "no balance step finished" \
 expect_said_once "so the night ends failed: its unit must see every account's folder" \
   "a night that couldn't look in a folder and failed says the folder too"
 
-disk 950 10 "0 1" "5 1" "10 1" "20 1" "30 1" "40 1" "50 ends"
+disk 950 0 "0 1" "5 1" "10 1" "20 1" "30 1" "40 1" "50 ends"
 CLOCK=05:30:00 give
 expect "0 5 10 20 30 40 50 " 0 "a half-full step ended at 06:00 ends well short"
 expect_said "the rest waits for the next night" \
@@ -209,7 +209,7 @@ if grep -qF "next step is tried" "$work/out" "$work/err"; then
   exit 1
 fi
 
-disk 950 10 "0 1" "5 1" "10 1" "20 1" "30 1" "40 1" "50 fails-full"
+disk 950 0 "0 1" "5 1" "10 1" "20 1" "30 1" "40 1" "50 fails-full"
 give
 expect "0 5 10 20 30 40 50 " 0 "a night whose half-full step wants room ends well short"
 expect_said "needs files gone" "a half-full step failing for want of room says files must go"
@@ -234,12 +234,12 @@ fi
 
 # Only the last step's kill is told: an earlier one's, passed for the
 # next, leaves a half-full step that wants room saying files must go.
-disk 950 10 "0 killed-by-day" "5 1" "10 1" "20 1" "30 1" "40 1" "50 fails-full"
+disk 950 0 "0 killed-by-day" "5 1" "10 1" "20 1" "30 1" "40 1" "50 fails-full"
 give
 expect "0 5 10 20 30 40 50 " 0 "a night whose first step is killed and last wants room ends well"
 expect_said "needs files gone" "an early kill leaves a failing half-full step saying files must go"
 
-disk 950 10 "0 1" "5 1" "10 1" "20 1" "30 1" "40 1" "50 killed"
+disk 950 0 "0 1" "5 1" "10 1" "20 1" "30 1" "40 1" "50 killed"
 CLOCK=05:30:00 give
 expect "0 5 10 20 30 40 50 " 0 "a half-full step killed past 06:00 ends well short"
 expect_said "the rest waits for the next night" \
@@ -471,7 +471,7 @@ expect_said "balancing data chunks up to 0% full was ended as someone came to th
 disk 950 0 "0 lasts"
 echo 03:00:00 >"$work/clock"
 echo 0 >"$work/shift"
-"${as_given[@]}" >"$work/out" 2>"$work/err" &
+JOURNAL_STREAM="" STATE_DIRECTORY="$work/state" "${as_given[@]}" >"$work/out" 2>"$work/err" &
 script=$!
 tries=0
 until [ -e "$work/begun" ]; do
@@ -483,7 +483,8 @@ until [ -e "$work/begun" ]; do
   "$real_sleep" 0.05
 done
 kill -TERM "$script"
-wait "$script" || true
+status=0
+wait "$script" || status=$?
 tries=0
 until [ -s "$work/ended" ] || [ "$tries" -gt 1200 ]; do
   tries=$((tries + 1))
@@ -491,6 +492,17 @@ until [ -s "$work/ended" ] || [ "$tries" -gt 1200 ]; do
 done
 expect_ended "0 " "a script ended with a step under way ends the step"
 expect_nothing_kept
+# It ends by the signal still, under the floor as it is here, having
+# said and kept the room it last read.
+if [ "$status" -ne 143 ]; then
+  echo "a script ended by a signal under the floor ended $status, not by the signal (143)"
+  cat "$work/err"
+  exit 1
+fi
+expect_said_once "0.0 GiB was in no chunk when the night last read it, under the 10.0 GiB" \
+  "a script ended by a signal under the floor says the room it last read"
+expect_kept '{"ended":864010800,"free":0,"floor":10737418240}' \
+  "a script ended by a signal under the floor keeps the room it last read"
 
 disk 950 20 "0 comes+1 05:59:00" "5 30"
 give
@@ -580,16 +592,16 @@ expect_said_once "btrfs said no count of the chunks it moved" \
 expect_said "balancing data chunks up to 0% full finished, leaving 10 GiB in no chunk" \
   "a step that gives no count says none"
 
-disk 950 10 "0 1" "50 1xunsaid" "50 0xunsaid"
+disk 950 0 "0 1" "50 1xunsaid" "50 0xunsaid"
 give
 expect "0 5 10 20 30 40 50 50 " 0 "a half-full step that gives no count ends the night well"
-expect_said "12 GiB is in no chunk after a step of chunks up to half full that gave no count" \
+expect_said "2 GiB is in no chunk after a step of chunks up to half full that gave no count" \
   "a half-full step that gives no count says so, and that chunks as full may be left"
 expect_unsaid "needs files gone" "a half-full step that gives no count says nothing of files"
 
 # So does one that moved its most and left no more room: it ran out of
 # no chunks, and only one that did shows the chunks left are fuller.
-disk 950 10 "0 1" "50 0xmost"
+disk 950 0 "0 1" "50 0xmost"
 give
 expect "0 5 10 20 30 40 50 " 0 "a half-full step that moved its most for no room ends well"
 expect_said "so chunks as full may be left for the next night" \
@@ -623,9 +635,10 @@ for beside in "8388608 4194304" "100 10" unsaid; do
   read -r beside_held beside_filled <<<"$beside" || true
   system "$beside_held" "$beside_filled"
   give
-  expect "m10 m10 m25 " 0 "a metadata step that says its most with no system chunk didn't run out"
+  expect "m10 m10 m25 " 0 \
+    "a metadata step that says its most with no system chunk moved ($beside) didn't run out"
   expect_said "up to 10% full moved 4 chunks, counting any of the system's, leaving 18 GiB empty" \
-    "a metadata step with no system chunk moved says the chunks btrfs counted"
+    "a metadata step with no system chunk moved ($beside) says the chunks btrfs counted"
 done
 
 disk 950 50 "m10 1" "m70 0xmost"

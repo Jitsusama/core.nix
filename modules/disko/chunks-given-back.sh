@@ -57,12 +57,23 @@
 # it was built to meet, which deleting files or the next night answers,
 # and failing for it marked the unit failed every such night for nothing
 # it could mend. Metadata chunks packed as far as their last step goes
-# end well the same way. Not so a night that ends with under a fifth
-# of the room wanted in no chunk, as it last read it: that one ends
-# failed whichever of these it met, saying the room and the fifth,
-# since a disk that short fails writes as full while df shows room,
-# and the failed unit is the one place a machine says so unasked. A
-# night that began under the fifth and ended at or over it ends well.
+# end well the same way.
+#
+# A night that ends with under a fifth of the room wanted in no chunk,
+# as it last read it, ends as it otherwise would and says the room and
+# the fifth, at error priority where a journal hears it, since a disk
+# that short fails writes as full while df shows room. It keeps them,
+# with the second the night ended, in the file short of its unit's
+# state folder, whole or not at all, for whoever reads the machine's
+# disk: a night that ends with the fifth or more removes it, and a
+# start that read no room, as one outside the hours, leaves it. On the
+# disk, since the word must outlast a restart: where the disk takes no
+# new file the night says so. It doesn't end failed for it. A switch
+# that finds any unit failed as it ends exits 4, which an update takes
+# for its own switch failing and goes back from, so a failed night
+# would undo every switch until a better one; and the failed mark is
+# gone at the unit's next start, by day as by night, with the disk as
+# short.
 #
 # It balances only while nobody is at the machine: on 10 December a
 # night's packing, thirteen minutes of it, held a browser's drawing up
@@ -101,8 +112,10 @@
 # CHUNKS_GIVEN_BACK_RUNTIME names the folder of the accounts' runtime
 # folders, /run/user unless its check says another, and
 # RUNTIME_DIRECTORY the folder a step's words are kept in, as its unit
-# sets it, /run by hand. Its help and failures take the shape every
-# command of ours does (docs/commands.md), by hand.
+# sets it, /run by hand, and STATE_DIRECTORY the folder the word of a
+# night that ended short is kept in, as its unit sets it, and none by
+# hand. Its help and failures take the shape every command of ours
+# does (docs/commands.md), by hand.
 set -euo pipefail
 
 case "${1:-}" in
@@ -130,10 +143,8 @@ EXIT
       short only for full data chunks, or metadata
       packed as far as it goes
   1   no step finished, the last one was killed or
-      failed for anything but room before 06:00, an
-      account's folder couldn't be looked in, or the
-      night ended with under a fifth of the room
-      wanted in no chunk
+      failed for anything but room before 06:00, or
+      an account's folder couldn't be looked in
   65  btrfs's usage couldn't be read
   64  asked wrongly
 EOF
@@ -159,14 +170,13 @@ runtime=${CHUNKS_GIVEN_BACK_RUNTIME:-/run/user}
 # one with: left to run, it would yield to nobody. Only a step bash
 # still holds as running is signalled, never a number it has let go.
 # A night that met a folder it couldn't look in ends failed and says
-# so, however it ended otherwise. So does one that ends with under the
-# floor in no chunk, by its last reading, where it would have ended
-# well: a disk whose chunks are all taken fails writes as full with
-# room to spare by df, which nothing else on a machine says, and a
-# failed unit is seen where a line in a journal isn't. One that ends
-# failed by itself keeps its own exit and says the room too. All in
-# the trap's own words, since shellcheck takes a function a trap names
-# for one never called.
+# so, however it ended otherwise. One that ends with under the floor
+# in no chunk, by its last reading, says so and keeps the word, and
+# one that ends with the floor or more forgets it; neither changes how
+# the night ends, and one that read no room does neither. A journal
+# reads a line's priority from its opening, which a terminal would
+# only show. All in the trap's own words, since shellcheck takes a
+# function a trap names for one never called.
 gib=$((1024 * 1024 * 1024))
 heard=""
 unseen=0
@@ -175,23 +185,33 @@ unseen_said+=" ends failed: its unit must see every account's folder"
 floor=""
 free=""
 ended=0
-short=0
-trap 'ended=$?
-  short=0
-  kill -TERM %% 2>/dev/null || true
+state=${STATE_DIRECTORY:-}
+priority=""
+if [ -n "${JOURNAL_STREAM:-}" ]; then
+  priority="<3>"
+fi
+trap 'kill -TERM %% 2>/dev/null || true
   rm -f "$heard"
   say_under
   if [ -n "$floor" ] && [ -n "$free" ] && [ "$free" -lt "$floor" ]; then
-    echo "$((free / gib)).$((free * 10 / gib % 10)) GiB was in no chunk when the night" \
-      "last read it, under the $((floor / gib)).$((floor * 10 / gib % 10)) GiB that" \
-      "can'\''t wait, so the night ends failed: the disk is short of room in no chunk" >&2
-    short=1
+    echo "$priority$((free / gib)).$((free * 10 / gib % 10)) GiB was in no chunk" \
+      "when the night last read it, under the $((floor / gib)).$((floor * 10 / gib % 10)) GiB" \
+      "that can'\''t wait: the disk is short of room in no chunk" >&2
+    if [ -n "$state" ]; then
+      ended=$(date +%s) || ended=0
+      if ! {
+        printf "{\"ended\":%s,\"free\":%s,\"floor\":%s}\n" "$ended" "$free" "$floor" \
+          >"$state/short.new" && mv "$state/short.new" "$state/short"
+      } 2>/dev/null; then
+        echo "that couldn'\''t be kept in $state/short, so only these words hold it" >&2
+      fi
+    fi
+  elif [ -n "$floor" ] && [ -n "$free" ] && [ -n "$state" ]; then
+    rm -f "$state/short" 2>/dev/null ||
+      echo "the word of an earlier night couldn'\''t be removed from $state/short" >&2
   fi
   if [ "$unseen" -eq 1 ]; then
     echo "$unseen_said" >&2
-    exit 1
-  fi
-  if [ "$short" -eq 1 ] && [ "$ended" -eq 0 ]; then
     exit 1
   fi' EXIT
 
