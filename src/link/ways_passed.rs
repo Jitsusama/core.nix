@@ -1404,6 +1404,51 @@ mod tests {
         );
     }
 
+    // Pinned beside them: the end a way was heard from moves its
+    // time by its own later word, as before; no earlier word moves
+    // a record, though it is three hours old; and the maker's word
+    // three hours old takes no record back from another end.
+    #[test]
+    fn a_ways_source_moves_its_time_and_no_earlier_or_stale_word_moves_a_record() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let hour = SignedDuration::from_hours(1);
+        let maker = Maker::Another("heron".to_owned());
+        holds(dir.path(), "osprey", "tern", now - hour);
+        holds(dir.path(), "gull", "heron", now - hour * 4);
+        let mut passing = with_tern_vouched(dir.path(), now);
+        let later = now - SignedDuration::from_mins(5);
+        let said = vec![says("osprey", later), says("gull", now - hour * 5)];
+        passing.hear(said, now, &maker);
+        assert_eq!(
+            (
+                passer(dir.path(), "osprey", now).0,
+                dated(dir.path(), "osprey", now)
+            ),
+            ("tern".to_owned(), later),
+            "the end a way was heard from moves its time"
+        );
+        assert_eq!(
+            (
+                passer(dir.path(), "gull", now).0,
+                dated(dir.path(), "gull", now)
+            ),
+            ("heron".to_owned(), now - hour * 4),
+            "an earlier word leaves a record four hours old as it is"
+        );
+        let mut passing = linked_with(dir.path(), "heron");
+        let stale = vec![says("osprey", now - hour * 3)];
+        passing.hear(stale, now, &Maker::TheOther);
+        assert_eq!(
+            (
+                passer(dir.path(), "osprey", now).0,
+                dated(dir.path(), "osprey", now)
+            ),
+            ("tern".to_owned(), later),
+            "the maker's word three hours old takes no record back"
+        );
+    }
+
     // Our council on the maker staying a way's passer (000023, F7,
     // F19): a way held as the maker's word vouches for its machine
     // only where it is the very way that machine said over this
