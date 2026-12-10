@@ -981,6 +981,32 @@ mod tests {
         format!("no more of what the {FROM} says could be read: {why}")
     }
 
+    // Our council on a link's node going and coming (000060: F13)
+    // and the security desk (f8d60bd7): what a far end says of its
+    // node (`carried::from_node`) are the first lines one says as a
+    // matter of course on a link that stands, and each line it says
+    // is read here for a refusal for the link's whole life. «went
+    // away» sits a word from «turned this machine away», and each
+    // opens as a line held off does, so a rewording on either side
+    // could end a link as refused for a node that started again.
+    #[tokio::test]
+    async fn what_a_far_end_says_of_its_node_going_and_coming_is_no_refusal() {
+        for of_its_node in [
+            "its node went away",
+            "its node answers again, after 2000 ms",
+            "no node answers it yet",
+            "a node answers it, after 2000 ms",
+        ] {
+            let line =
+                format!("mycelium: this link carries its node's asks of tern, and {of_its_node}\n");
+            assert_eq!(
+                turned_away(line.as_bytes(), from()).await,
+                None,
+                "read as a refusal: {line}"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn a_line_is_said_behind_its_source_and_matched_as_it_came() {
         assert_eq!(
