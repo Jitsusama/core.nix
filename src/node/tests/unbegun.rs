@@ -660,3 +660,68 @@ async fn a_room_says_in_its_log_once_what_it_answers_asks_of_one_arrival_made_ag
         "with how many it left unsaid: {said:?}"
     );
 }
+
+// Only that node's yes acts, in the one word it is said by: an
+// answer that reads as an answer and is another word starts nothing,
+// and the carry waits as after a no.
+#[tokio::test]
+async fn an_answer_in_another_word_than_the_yes_brings_none_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, began) = failed_at_its_answer(dir.path(), "tern").await;
+    let (mut lines, mut writing) = carried(&skiff, &terns_end()).await;
+    skiff.settle_carries();
+    let asked = heard(&mut lines).await;
+    let other = json!({"Stays": {"machine": "tern", "stands": "as tern read it"}});
+    let answer = json!({"ask": asked["ask"], "reply": {"Ok": other}});
+    said(&mut writing, &answer).await;
+    assert!(
+        a_look_hands_nothing(&skiff, &mut lines).await,
+        "a look right after asks nothing again"
+    );
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start"
+    );
+    assert_eq!(
+        stands_as(&skiff),
+        (json!("failed"), json!("answer")),
+        "its carry stands failed at its answer step"
+    );
+    assert_eq!(told_kept(&skiff, began), 1, "and nobody is told again");
+}
+
+// The bound the retry page gives the asking: a carry answered no is
+// asked after again a minute on, and then two minutes on, never
+// sooner, so a machine that says no for good is asked ever less
+// often. The node's clock alone is moved, each time by a little less
+// than the wait and then past it.
+#[tokio::test]
+async fn a_carry_answered_no_is_asked_after_again_a_minute_on_and_then_two() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _) = failed_at_its_answer(dir.path(), "tern").await;
+    let (mut lines, mut writing) = carried(&skiff, &terns_end()).await;
+    let why = "tern can't say that arrival began no session: it stands here, running";
+    skiff.settle_carries();
+    for wait in [60, 120] {
+        let asked = heard(&mut lines).await;
+        assert!(
+            asked["asked"].get("Unbegun").is_some(),
+            "tern is asked after the arrival: {asked}"
+        );
+        let no = json!({"ask": asked["ask"], "reply": {"Err": why}});
+        said(&mut writing, &no).await;
+        asks_in(&skiff).await;
+        passes(Duration::from_secs(wait - 15)).await;
+        assert!(
+            a_look_hands_nothing(&skiff, &mut lines).await,
+            "short of {wait} seconds on it is asked after by no look"
+        );
+        passes(Duration::from_secs(16)).await;
+        skiff.settle_carries();
+    }
+    let asked = heard(&mut lines).await;
+    assert!(
+        asked["asked"].get("Unbegun").is_some(),
+        "and past each wait it is asked after again: {asked}"
+    );
+}
