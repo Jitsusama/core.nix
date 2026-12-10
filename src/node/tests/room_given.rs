@@ -148,8 +148,9 @@ async fn a_rooms_look_passes_over_a_room_whose_launcher_takes_no_arrival() {
 // stands beside skiff as tern does and was given the seat's quest
 // too, and both say their launcher takes an arrival: the look
 // chooses one of them. With that one saying no such thing, the other
-// is chosen; chosen each time, the first kept the seat from it for
-// as long as it stood so.
+// is chosen, and the first again once it says it does. Before the
+// look left such a room out it chose the first each time, so the
+// seat never reached the other for as long as the first stood so.
 #[tokio::test]
 async fn a_rooms_look_tries_the_next_room_past_one_whose_launcher_takes_no_arrival() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -176,6 +177,12 @@ async fn a_rooms_look_tries_the_next_room_past_one_whose_launcher_takes_no_arriv
         (&line["choice"], line["to"].as_str()),
         (&json!("carry"), Some(next)),
         "{next} is chosen past {first}, which takes no arrival: {line}"
+    );
+    let line = last_look_beside(&room, &["heron"], &beside).await;
+    assert_eq!(
+        (&line["choice"], line["to"].as_str()),
+        (&json!("carry"), Some(first.as_str())),
+        "and {first} again once it says it does, so what it declares moved the choice: {line}"
     );
 }
 
