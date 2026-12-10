@@ -199,16 +199,39 @@ function shutSaid({ outright, state, offered }, saying, showing, kept) {
 // late (a council, 2026-12-10): it waits as a tell does, about the mark its
 // words open with, and lapses as any tell does. Not one said while an act
 // `walked` from outside runs, which waits for no opening, `kept` given as it
-// stood: a notice would let any program put one on his screen, and a walk
-// could say one again each quarter hour so it never lapsed, one for each
-// session it named, as an answer to what a session asks, refused the walk,
-// said its why (a council, 2026-12-10). The walk's own answer says why it
-// wasn't done, and the journal.
+// stood (toldShut).
 function saidShut(kept, { up, walked }, given, at) {
     if (up || given.keys.length === 0) {
         return null;
     }
-    return walked ? kept : waiting(kept, tell(given.keys, given.loose, null, at));
+    return toldShut(kept, tell(given.keys, given.loose, null, at), walked);
+}
+
+// What waits once `one` (tell's) is told while the launcher is shut, given
+// what waits, `kept`: it beside them, to lapse as any does. Not one told
+// as an act `walked` from outside runs, which waits for no opening: a
+// notice would let any program put one on his screen in the launcher's own
+// voice, and a walk could tell one again each quarter hour so it never
+// lapsed, one for each row it named. The walk's own answer says why it
+// wasn't done, and the journal. Held by a word said outright alone, a
+// refusal told as the walked act ran, the commoner road, still waited (a
+// council, 2026-12-10). Only what's told as the act runs is known for a
+// walk's: a daemon's answer heard after the walk has answered, or what an
+// act put off until the launcher is gone tells, is told as any is, since
+// nothing says then whose act it answers, so a walk can still leave one
+// by those roads.
+function toldShut(kept, one, walked) {
+    return walked ? kept : waiting(kept, one);
+}
+
+// The tell kept as said outright on an open launcher, which the closing
+// leaves to wait as one unread where no key let it go (saidStill): `one`,
+// or none where an act `walked` from outside told it, so a program that
+// opens the launcher, walks an act refused there and shuts it again, no
+// key of his between, leaves nothing for his next opening (a council,
+// 2026-12-10).
+function outrightOf(one, walked) {
+    return walked ? null : one;
 }
 
 // Whether the foot, saying `saying`, says the tell whose words are `told`
