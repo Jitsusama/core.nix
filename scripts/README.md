@@ -114,7 +114,19 @@ Programs run beside the repository rather than built into the command:
   heads again onto main as it is and asks the gate whether the pass
   kept at the tip carries, as `--remade` says: it lands with no second
   run of the checks, or says which tip to build them at where a head
-  no longer merges cleanly or the pass grew old; where the gate refuses
+  no longer merges cleanly or the pass grew old. That pass was kept
+  before main gained what the tip made again holds, so before main
+  moves `land` type-checks that tip itself, laid as a folder in
+  `merge-train-check` in the checkout's git folder with the build
+  kept beside it: `nix develop path:TREE -c cargo check --locked
+  --all-targets`, about a minute with a build kept and three and a
+  half with none. A tip that doesn't type-check doesn't land, and
+  `land` says cargo's first error and its place; where cargo can't
+  be asked, as with no nix, nothing lands either and `land` names
+  the tip made again to build the checks at. Until the change after
+  10 December 2026 such a tip landed with nothing built at it, and
+  the checks at main were the first to say it didn't build. Where
+  the gate refuses
   the tip made again for more than its pass, as one raising a list
   that only shrinks, it says no build would change that. A gate that
   ends neither well nor as a refusal of its own, 1 or 3, judged
@@ -339,7 +351,7 @@ Programs run beside the repository rather than built into the command:
 - `merge-gate-test.sh`: the gate's cases, each in a repository made for
   it, which `nix/checks.nix` runs as `merge-gate-holds`
 - `merge-train-test.sh`: the train's cases, in a repository of its own,
-  run beside them
+  with a stand-in for the dev shell's cargo, run beside them
 - `merge-gate-rise-test.sh`: the gate's cases for a rise in what waits,
   with a dull stand-in for main's reader and for nix, run beside them
 - `merge-gate-ends-test.sh`: the gate's cases for how it ends, since
