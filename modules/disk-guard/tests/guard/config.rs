@@ -570,6 +570,71 @@ fn a_machine_declares_the_classes_its_disks_account_is_divided_by() {
     );
 }
 
+#[test]
+fn a_machine_holds_its_disks_account_to_budgets_said_apart_from_its_classes() {
+    use disk_guard::units::Size;
+    let held = with_account(
+        r#"{"classes": {"trees": {"roots": ["/t"], "each": true}, "store": {"roots": ["/nix"]}},
+            "budgets": {"shared_between_classes": "10GiB", "uncounted": "5%",
+                        "classes": {"trees": "100GiB", "store": "20%", "in no class": "1GiB",
+                                    "swap files": "128GiB"},
+                        "each": {"trees": "8GiB"}}}"#,
+    );
+    let budgets = Config::parse(&held).unwrap().account.budgets;
+    assert_eq!(budgets.shared_between_classes, Some(Size::Bytes(10 << 30)));
+    assert_eq!(budgets.uncounted, Some(Size::Percent(5.0)));
+    let classes: Vec<(&str, Size)> = budgets
+        .classes
+        .iter()
+        .map(|(name, most)| (name.as_str(), *most))
+        .collect();
+    let all = [
+        ("in no class", Size::Bytes(1 << 30)),
+        ("store", Size::Percent(20.0)),
+        ("swap files", Size::Bytes(128 << 30)),
+        ("trees", Size::Bytes(100 << 30)),
+    ];
+    assert_eq!(classes, all, "the count's own rows are held as classes are");
+    assert_eq!(budgets.each["trees"], Size::Bytes(8 << 30));
+    let none = Config::parse(&with_account(r#"{"classes": {"a": {"roots": ["/a"]}}}"#));
+    assert_eq!(
+        none.unwrap().account.budgets,
+        disk_guard::config::Budgets::default(),
+        "with none said, nothing is held to one"
+    );
+    for (budgets, why) in [
+        (
+            r#"{"classes": {"caches": "1GiB"}}"#,
+            r#"a budget is on "caches", which is no class of the account"#,
+        ),
+        (
+            r#"{"each": {"store": "1GiB"}}"#,
+            r#"on each of "store", which is no class of the account that counts each"#,
+        ),
+        (
+            r#"{"each": {"caches": "1GiB"}}"#,
+            r#"on each of "caches", which is no class of the account that counts each"#,
+        ),
+        (
+            r#"{"each": {"in no class": "1GiB"}}"#,
+            r#"on each of "in no class", which is no class"#,
+        ),
+        (r#"{"uncounted": "most"}"#, "most"),
+        (r#"{"free": "30%"}"#, "unknown field `free`"),
+        (r#"{"used": "70%"}"#, "unknown field `used`"),
+    ] {
+        let account = format!(
+            r#"{{"classes": {{"trees": {{"roots": ["/t"], "each": true}},
+                             "store": {{"roots": ["/nix"]}}}}, "budgets": {budgets}}}"#
+        );
+        let refused = Config::parse(&with_account(&account)).expect_err(why);
+        assert!(
+            refused.contains(why),
+            "{budgets} was refused for another reason: {refused}"
+        );
+    }
+}
+
 /// A machine's config whose account section is `account`.
 fn with_account(account: &str) -> String {
     format!(
