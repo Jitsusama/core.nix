@@ -141,6 +141,17 @@ if ! grep -qF "echo \"${why}, since " "${gate%/*}/red-first.sh"; then
   echo "FAIL red-first.sh beside the run opens its word of why as the run reads it: ${why}" >&2
   failed=1
 fi
+# So are the two lines the run keeps beside: the words a name the
+# plain reading alone has is said in, and those a file the reader
+# lost its place in is said in, are red-first's own.
+alone_said=' is named by the plain reading alone"'
+lost_said='" is read here with no place kept in it: '
+for words in "${alone_said}" "${lost_said}"; do
+  if ! grep -qF "${words}" "${gate%/*}/red-first.sh"; then
+    echo "FAIL red-first.sh beside the run says a line the run keeps as the run reads it: ${words}" >&2
+    failed=1
+  fi
+done
 cat > scripts/red-first.sh << EOF
 echo "a hook says: ${why}, since a hook said so."
 [[ -e \${STUB}/calm ]] || echo "${why}, since this stands in; it is judged." >&2
