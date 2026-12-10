@@ -233,32 +233,103 @@ aged=
 # after 10 December 2026's fourth neither stood in the log, so a
 # head read against another place's main, or tested by another
 # program, showed nowhere.
-# An address that opens with a scheme is said without whoever it
-# names before its host, who may be a key: a log is carried to other
-# rooms. The host is read where curl reads it, after the last `@`
-# before the first slash, question mark or hash: cut at an earlier
-# `@`, the tail of a key that holds one would be said, and cut past
-# a question mark, the log would name a host main was never asked
-# of. An address in ssh's short form, `who@host:path`, is said as
-# handed, as is a key in a path or after a question mark; and what
-# git itself says of a fetch is git's, which says the tail of a key
-# that holds an `@`. Until the change after 10 December 2026's sixth
-# an address handed with a key was said as handed.
-hostward() {
-  sed -E 's~^([A-Za-z][A-Za-z0-9+.-]*://)[^/?#]*@~\1~'
+# An address is said without whoever it names before its host, who
+# may be a key: a log is carried to other rooms. `apart` reads one
+# by its shape, as git does, into `bare`, what is said of it, and
+# `key`, what is left out, its `@` with it:
+# - `NAME::rest` is handed to git's helper NAME, which reads the
+#   rest as it likes, so it is not said at all but for the helper.
+# - `ssh://`, `git+ssh://` and `ssh+git://`: git hands ssh all that
+#   stands before the first slash, and ssh reads its host after the
+#   last `@` there.
+# - any other `scheme://`: the host is read where curl reads it,
+#   after the last `@` before the first slash, question mark or
+#   hash. Where an `@` stands past that and before the first slash,
+#   git and curl read two hosts, and a key that holds a question
+#   mark or a hash can't be told from none: it is not said.
+# - `who@host:path`, ssh's short form, which git reads where a
+#   colon stands and no slash before it: the host after the last
+#   `@` before that colon.
+# - anything else, a folder or a name, is said as handed.
+# A key in a path or after a question mark is still said as handed.
+# Until the change after 10 December 2026's sixth an address with a
+# key was said as handed; until the one after its seventh only
+# `scheme://` was read, by curl's reading whatever the scheme.
+apart() {
+  local whole=$1 kind rest host
+  bare=${whole}
+  key=
+  if [[ ${whole} =~ ^([A-Za-z][A-Za-z0-9+.-]*)::(.*)$ ]]; then
+    bare="an address not said: git hands it to its helper ${BASH_REMATCH[1]}"
+    rest=${BASH_REMATCH[2]}
+    [[ ${rest} != *@* ]] || key=${rest%@*}@
+  elif [[ ${whole} =~ ^([A-Za-z][A-Za-z0-9+.-]*)://(.*)$ ]]; then
+    kind=${BASH_REMATCH[1]}
+    rest=${BASH_REMATCH[2]}
+    case ${kind} in
+      ssh | git+ssh | ssh+git) host=${rest%%/*} ;;
+      *) host=${rest%%[/?#]*} ;;
+    esac
+    rest=${rest:${#host}}
+    [[ ${host} != *@* ]] || key=${host%@*}@
+    bare=${kind}://${host##*@}${rest}
+    if [[ ${rest%%/*} == *@* ]]; then
+      bare="an address not said: an @ stands past its host's end"
+      host+=${rest%%/*}
+      key=${host%@*}@
+    fi
+  elif [[ ${whole} == *:* && ${whole%%:*} != */* ]]; then
+    host=${whole%%:*}
+    [[ ${host} != *@* ]] || key=${host%@*}@
+    bare=${host##*@}:${whole#*:}
+  fi
 }
-named=$(hostward <<< "${from}")
-named=${named:0:200}
+apart "${from}"
+named=${bare:0:200}
+key_named=${key}
 if [[ ${from} != origin ]]; then
   echo "WRITERS_GATE_FROM names ${named}: main is fetched from there" >> "${L}"
 fi
+# What git itself says as it is asked of an address, or for a
+# fetch, reaches the log without the keys left out above, and
+# without whoever stands before a host in any `scheme://` it says:
+# git leaves out an address's key as far as its first `@`, so the
+# tail of a key that holds one stood in the log until the change
+# after 10 December 2026's seventh, and a shell that had git trace
+# its askings laid a handed address there whole. Git's words are
+# kept in a file beside the log until they are read, as they stood
+# in the log itself before, and not in a pipe, which a program git
+# left running could hold open without end.
+within() {
+  sed -E -e 's~((ssh|git\+ssh|ssh\+git)://)[^/[:space:]]*@~\1~g' \
+    -e 's~([A-Za-z][A-Za-z0-9+.-]*://)[^/?#[:space:]]*@~\1~g'
+}
+sieved() {
+  local words
+  words=$(< "${out}/fetch-$$.words") 2> /dev/null || words=
+  rm -f "${out}/fetch-$$.words"
+  [[ -z ${key_named} ]] || words=${words//"${key_named}"/}
+  [[ -z ${key_read} ]] || words=${words//"${key_read}"/}
+  [[ -z ${words} ]] || printf '%s\n' "${words}" | within >> "${L}"
+}
 # The address itself is said as git reads it, whatever names it:
 # what `origin` or a name handed stands for is the checkout's and
 # the account's settings' to say, one that rewrites another among
 # them, and until the change after 10 December 2026's sixth a main
 # fetched from another repository by such a setting showed nowhere.
-reads=$(git ls-remote --get-url "${from}" 2>> "${L}" | hostward) || reads=
-echo "main is fetched from ${reads:0:200}, as git reads ${named} by this checkout's" \
+# Where git can't say it, the line says that: until the change after
+# 10 December 2026's seventh it said main was fetched from nothing.
+key_read=
+reads=$(git ls-remote --get-url "${from}" 2> "${out}/fetch-$$.words") || reads=
+if [[ -z ${reads} ]]; then
+  reads="an address git couldn't say"
+else
+  apart "${reads}"
+  reads=${bare:0:200}
+  key_read=${key}
+fi
+sieved
+echo "main is fetched from ${reads}, as git reads ${named} by this checkout's" \
   "and this account's settings" >> "${L}"
 if [[ -n ${RED_FIRST_CARGO:-} ]]; then
   echo "RED_FIRST_CARGO names ${RED_FIRST_CARGO:0:200}: red-first runs that as cargo" >> "${L}"
@@ -278,7 +349,8 @@ if [[ -n ${RED_FIRST_MAIN+set} ]]; then
   unset RED_FIRST_MAIN
 fi
 # A folder used before says nothing of that run while this one runs.
-rm -f "${out}/rc" "${out}/rc.txt" "${out}"/at-tip-*.log "${out}"/at-head-*.log
+rm -f "${out}/rc" "${out}/rc.txt" "${out}"/at-tip-*.log "${out}"/at-head-*.log \
+  "${out}"/fetch-*.words
 end() {
   {
     date -u +%FT%TZ
@@ -311,8 +383,15 @@ mkdir -p "${K}"
 # The dev shell's cargo is cargo itself here: the run is on a lent room
 # already.
 export WORK_RUNS_ELSEWHERE=1
+# Git is told to begin no tidying after a fetch, so none outlives
+# it, by two settings a git of any age takes, and what it says of
+# the fetch is sieved as above.
 fetched() {
-  git fetch -q --no-tags "${from}" "$@" >> "${L}" 2>&1 9>&-
+  local code=0
+  git -c maintenance.auto=false -c gc.auto=0 fetch -q --no-tags "${from}" "$@" \
+    > "${out}/fetch-$$.words" 2>&1 9>&- || code=$?
+  sieved
+  return "${code}"
 }
 # A main that can't be fetched is read by nothing: until the change
 # after 10 December 2026's fourth the run went on with whatever main
