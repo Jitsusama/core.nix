@@ -1409,3 +1409,70 @@ async fn a_hold_with_a_session_and_no_line_is_told_as_unkept() {
         "a hold with no session, and one a line tells, is told by nothing: {told:?}"
     );
 }
+
+// A hold's command is its starter's own words, so one nobody stands
+// in could name a session that stands in another hold and, begun
+// before it, take that session's one `unkept` telling with its own
+// hold's id and folder: a hand that joined the hold said joined
+// another's program. The sessions that stand in holds are told
+// first, and a command is read only for a session none of them
+// tells.
+#[tokio::test]
+async fn a_hold_that_only_names_a_session_takes_no_telling_from_the_hold_it_stands_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    // Begun first, it names a session that stands in another hold.
+    let naming = json!({"since": "2026-12-10T04:00:00Z", "command": ["pi", "--session", "s-r1"]});
+    holds(dir.path(), "n1", &naming);
+    // Two stand in this one, so it keeps no line of either.
+    holds(dir.path(), "r1", &json!({}));
+    stands_in(&store, dir.path(), ("s-r1", "LANE21"), "r1", &json!({}));
+    stands_in(&store, dir.path(), ("s-r2", "LANE22"), "r1", &json!({}));
+    looks(&skiff);
+
+    let told = kept_told(&skiff).expect("it answers");
+    assert_eq!(
+        stood(&told, "r1"),
+        r#""unkept" "r1" null"#,
+        "it is told in the hold it stands in: {told:?}"
+    );
+    let named = |one: &&Value| one["session"] == json!("s-r1");
+    assert_eq!(
+        told.iter().filter(named).count(),
+        1,
+        "and told once: {told:?}"
+    );
+}
+
+// A command's word after `--session` is whatever its starter wrote,
+// and was told as a session's id as it stood: a person's sentence
+// reached whoever read the answer. A command is read only for a word
+// of an id's shape; one nobody stands in that names such an id is
+// told with no address, since none is known.
+#[tokio::test]
+async fn a_command_whose_word_is_no_id_tells_no_session_unkept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    for (id, word) in [("w1", "fix it; then rest"), ("w2", "s-w2")] {
+        holds(
+            dir.path(),
+            id,
+            &json!({"command": ["pi", "--session", word]}),
+        );
+    }
+    looks(&skiff);
+
+    let told = kept_told(&skiff).expect("it answers");
+    assert_eq!(
+        stood(&told, "w2"),
+        r#""unkept" "w2" null"#,
+        "an id is told: {told:?}"
+    );
+    assert!(
+        told[0].get("address").is_none(),
+        "with no address where nobody stands in its hold: {told:?}"
+    );
+    assert_eq!(told.len(), 1, "words that are no id tell nothing: {told:?}");
+}
