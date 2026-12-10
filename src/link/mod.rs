@@ -1764,7 +1764,7 @@ async fn run_paced(
     let arrived = Arc::new(AtomicI64::new(now()));
     let skipped_shares = Arc::new(AtomicBool::new(false));
     let came = Arc::new(AtomicU64::new(0));
-    let (mut frames, _reader) = read_frames(
+    let (mut frames, reader) = read_frames(
         reading,
         (Arc::clone(&arrived), Arc::clone(&came)),
         Arc::clone(&skipped_shares),
@@ -2067,6 +2067,7 @@ async fn run_paced(
         marks_in_hand: Arc::new(tokio::sync::Semaphore::new(MARKS_IN_HAND)),
         away: node_away::Away::new(took),
         start_until: None,
+        starts_read: reader.1.clone(),
         stood: stood::Turns::default(),
         unread: beside::Unread::default(),
         asks: HashMap::new(),
@@ -2975,7 +2976,7 @@ const fn jumps_shares(frame: &Frame) -> bool {
 
 /// The task reading a link's frames, stopped when this end of the link is,
 /// so the stream it reads is let go with the rest of the link.
-struct Reader(tokio::task::JoinHandle<()>);
+struct Reader(tokio::task::JoinHandle<()>, node_away::StartsRead);
 
 impl Drop for Reader {
     fn drop(&mut self) {
@@ -3003,6 +3004,8 @@ fn read_frames(
     skipped_shares: Arc<AtomicBool>,
 ) -> (mpsc::UnboundedReceiver<io::Result<Frame>>, Reader) {
     let (sender, frames) = mpsc::unbounded_channel();
+    let starts = node_away::StartsRead::default();
+    let starts_read = starts.clone();
     let task = tokio::spawn(async move {
         let mut lines = line::Lines::new(reading);
         // The machine the first frame named, once one has been read: the
@@ -3046,15 +3049,18 @@ fn read_frames(
                 });
             }
             let failed = frame.is_err();
-            if !failed {
+            if let Ok(frame) = &frame {
                 came.fetch_add(1, Ordering::Relaxed);
+                // Its asker's wait runs from here, not from when
+                // the link's own work reaches it.
+                starts_read.read(frame);
             }
             if sender.send(frame).is_err() || failed {
                 return;
             }
         }
     });
-    (frames, Reader(task))
+    (frames, Reader(task, starts))
 }
 
 /// How many kinds of skipped frame a link says, each once: past them a
@@ -5093,6 +5099,10 @@ struct End<S: Store> {
     /// made ([`Self::handing`]), in the same turn of the link's
     /// loop.
     start_until: Option<tokio::time::Instant>,
+    /// When each start that says its asker's wait was read off the
+    /// link, which that wait is counted from
+    /// ([`node_away::StartsRead`]).
+    starts_read: node_away::StartsRead,
     /// The asks of how this machine's take went it has with its node
     /// at once, and whether it said that it refused one.
     stood: stood::Turns,
@@ -11489,12 +11499,14 @@ impl<S: Store> End<S> {
     /// a sibling room asks ([`Self::answer_arrival`]) or any other
     /// ([`Self::answer_start`]), keeping first how long its asker
     /// still waits, where its frame said `within` in milliseconds,
-    /// for its handing to read ([`Self::handing`]). A wait too long
-    /// to count is kept as none said.
+    /// for its handing to read ([`Self::handing`]), counted from
+    /// when the frame was read off the link and not from now: it
+    /// may have waited its turn behind shares since. A wait too
+    /// long to count is kept as none said.
     fn hear_start(&mut self, ask: u64, start: Start, within: Option<u64>) {
+        let read = self.starts_read.heard(ask);
         let within = within.map(Duration::from_millis);
-        self.start_until =
-            within.and_then(|within| tokio::time::Instant::now().checked_add(within));
+        self.start_until = within.and_then(|within| read.checked_add(within));
         if self.asks_an_arrival(&start) {
             self.answer_arrival(ask, start);
         } else {
