@@ -332,20 +332,32 @@
       # The text names store paths, which reading it as JSON refuses.
       given =
         machine: builtins.unsafeDiscardStringContext machine.config.jitsusama.disk-guard.configFile.text;
-      classes =
+      read =
         account:
         (builtins.fromJSON (
           given (bareNixos [
             self.nixosModules.workstation
             { jitsusama.disk-guard.settings.account = account; }
           ])
-        )).account.classes;
+        )).account;
+      classes = account: (read account).classes;
       off = classes { classes = lib.mkForce { }; };
       less = classes { classes.caches = null; };
+      # The store's holders are let go the same two ways.
+      holders = account: (read account).store.holders;
+      unread = holders { store.holders = lib.mkForce { }; };
+      fewer = holders { store.holders."build results" = null; };
     in
     holds "disk-account-is-turned-off-as-the-guide-says"
-      "Forcing a machine's account classes to none no longer leaves it none to count, or a class set to null is still given to the guard."
-      (off == { } && !(less ? caches) && less ? checkouts);
+      "Forcing a machine's account classes, or its store's holders, to none no longer leaves it none, or a class or a kind of holder set to null is still given to the guard."
+      (
+        off == { }
+        && !(less ? caches)
+        && less ? checkouts
+        && unread == { }
+        && !(fewer ? "build results")
+        && fewer ? "the system's generations"
+      );
 
   # The guard reads each realm's ledgers where that realm's node keeps
   # them: the home realm's in mycelium's own state, a further realm's in

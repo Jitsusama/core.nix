@@ -112,6 +112,9 @@ mod socket;
 mod state;
 #[cfg(target_os = "linux")]
 mod steps;
+mod store_counted;
+mod store_holders;
+mod store_kept;
 mod store_roots;
 mod survey;
 mod survey_commands;

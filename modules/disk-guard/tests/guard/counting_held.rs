@@ -33,7 +33,7 @@ fn found_on(own: &Path, root: &Path) -> std::io::Result<Option<Counted>> {
 /// When a night's `pass`th pass begins, the first at `NIGHT` and each
 /// 400 seconds after the one before: past the five minutes a held
 /// disk is left.
-fn pass(pass: u32) -> f64 {
+pub(crate) fn pass(pass: u32) -> f64 {
     NIGHT + 400.0 * f64::from(pass - 1)
 }
 
@@ -61,7 +61,7 @@ fn held_at_first(
 }
 
 /// How many roots `asked` holds.
-fn tried(asked: &Asked) -> usize {
+pub(crate) fn tried(asked: &Asked) -> usize {
     asked.lock().unwrap().len()
 }
 

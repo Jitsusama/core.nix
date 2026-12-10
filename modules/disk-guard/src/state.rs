@@ -292,8 +292,8 @@ pub fn share_unflushed<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
 }
 
 /// Makes everything in the state folder `state` its owner's alone but the
-/// journal, the disks' count and each disk's least use by day, which
-/// every account reads, before the folder lets other accounts through
+/// journal, the disks' count, each disk's least use by day and the
+/// store's holders, which every account reads, before the folder lets other accounts through
 /// to it: an earlier guard saved under the umask, readable by anyone,
 /// which a folder of root's alone hid. A link is left as it is, since
 /// its mode means nothing.
@@ -306,6 +306,7 @@ pub fn private(state: &Path) -> io::Result<()> {
             crate::accounting::KEPT,
             crate::least::FILE,
             crate::written::FILE,
+            crate::store_kept::FILE,
         ];
         if name.starts_with("journal.jsonl") {
             continue;

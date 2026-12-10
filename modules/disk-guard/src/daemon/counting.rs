@@ -26,6 +26,8 @@ impl Guard {
 
 #[cfg(target_os = "linux")]
 mod night;
+#[cfg(target_os = "linux")]
+mod store;
 
 #[cfg(target_os = "linux")]
 mod by_night {
@@ -587,6 +589,11 @@ mod by_night {
             let hears = self.counts.hears.clone();
             let lost = self.counts.lost.clone();
             let placing = self.counts.placing.clone();
+            let store = super::store::Asked {
+                nix: self.config.nix.bin.clone(),
+                store: self.config.nix.store.clone(),
+                declared: self.config.account.store.clone(),
+            };
             let started = std::thread::Builder::new()
                 .name("account".to_owned())
                 .spawn(move || {
@@ -602,7 +609,13 @@ mod by_night {
                         stop: &|| stop.load(Ordering::Relaxed),
                         hears: hears.as_ref(),
                     };
-                    count_each(&classes, &swaps, &state, &with, now, night)
+                    let (mut lines, ended, night) =
+                        count_each(&classes, &swaps, &state, &with, now, night);
+                    // The store is read where the night's count is over.
+                    if ended.over(&night) {
+                        lines.extend(super::store::read(&store, &state, &stop, with.hears));
+                    }
+                    (lines, ended, night)
                 });
             match started {
                 Ok(thread) => self.counts.thread = Some(thread),

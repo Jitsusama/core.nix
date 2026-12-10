@@ -1558,6 +1558,39 @@ or launchd, and [`home.nix`][2] the account's.
   guard new to the disk. A day that dipped within a line by under
   64 MiB below a reading already kept may read as one that stayed
   past it.
+- **What keeps the store.** The count says the Nix store as one class
+  and nothing of why it is as large as it is: on 10 December a
+  workstation's store held 130 GB unpacked, a tool's cache alone kept
+  18 GB of it, and only a read by hand showed so. The machine's guard
+  reads what keeps the store once where a night's count is over:
+  counted whole, with nothing to count, or left for a disk held at
+  every pass; never where a hold or a move cut the count short, which
+  goes on. It reads on the count's thread at idle priority, by two of
+  Nix's listings and no lock of its: `nix-store --dump-db` for every
+  path's size and references, taken as it comes, then
+  `nix-store --gc --print-roots`. Each root is sorted by its link's own
+  path into the kinds the machine declares as `account.store.holders`:
+  a kind names `links`, patterns over the link's path, with `anywhere`
+  for a link wherever it lies, asked after the kinds bound to a place,
+  and `made_by` and `for`, said beside what it keeps. A process's root
+  is `running programs`, and one no kind names is `other roots`, the
+  forty of those that keep most alone said by their own links. Each
+  kind's closure is said as what it alone keeps and what it keeps with
+  another. Sizes are Nix's own, of each path unpacked, so they say
+  which holder to look at, not what letting one go would free. The
+  reading is kept in the state folder's `store.json` for every
+  account, and `disk-guard account` says it after what each disk was
+  written, its JSON as `store`, null where none is kept. A read that
+  fails, or is stopped with the guard, is said and journalled as a
+  `walk` of step `store` cut short, and the last reading stands until
+  the next night's. A machine with no classes counts nothing by night
+  and so reads no store; one that wants none read sets
+  `account.store.holders = lib.mkForce { }`, and drops one kind by
+  setting it to null. The guard clears no holder: this is said, never
+  acted on. `src/store_holders.rs` holds the sorting,
+  `src/store_kept.rs` the read and the file,
+  `src/daemon/counting/store.rs` the night's read and
+  `src/cli/store.rs` its words.
 - **Swap's most.** A swap file is real disk whether it's used or not, and
   what it needs to be is answered only by how much was in use at its
   most. The account's guard reads `/proc/meminfo` at each heartbeat and
@@ -1955,6 +1988,8 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/survey.rs`           | each source's candidates                                 |
 | `src/survey/`             | what builds and every other kind of source offer, what a survey read, and one narrowed to some folders |
 | `src/store_roots.rs`      | the links a tool keeps its builds by, found through Nix  |
+| `src/store_holders.rs`    | what keeps the Nix store, its roots sorted into declared kinds |
+| `src/store_kept.rs`       | the store's holders as read of Nix, kept for every account |
 | `src/surveyed.rs`         | the last pass's survey, kept for `disk-guard plan` to read |
 | `src/state.rs`            | what the guard keeps between runs, each file written whole |
 | `src/state/paths.rs`      | a path as those files keep it, and as the status tells it |
@@ -1991,6 +2026,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |
 | `src/daemon/counting.rs`  | the thread that counts the disks by night, and its standing down |
 | `src/daemon/counting/night.rs` | a night's count as far as it got, which a pass that didn't end it hands on |
+| `src/daemon/counting/store.rs` | the store's holders read where a night's count is over |
 | `src/daemon/deletes.rs`   | how a pass spaces Nix's deletes, and their rest after it |
 | `src/daemon/hearing.rs`   | marking builds for fanotify, and what says a path is in use |
 | `src/daemon/holds.rs`     | the writers' hold, by a mark or by a call an account hears |
