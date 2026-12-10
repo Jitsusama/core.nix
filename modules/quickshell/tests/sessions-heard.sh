@@ -60,7 +60,10 @@ heard "a portal's line whose pid runs nothing" 1 \
 heard "a portal's line whose pid runs under a name that only holds the portal's" 1 \
   "running portal-wrapped, no portal, so its window shows no cell"
 heard "a portal's line whose cell is no address" 1 "${unbelieved}its cell being no address, so"
-heard "a portal's file not believed, once for each reason as it changes and no more" 5 \
+heard "a portal's line the bell asked of, whose pid runs no portal, said as any is" 1 \
+  "sessions: the portal's file kitty-900 isn't believed, pid 1 running bash, no portal, so"
+# Five of the far one's rows and one of the bell's.
+heard "a portal's file not believed, once for each reason as it changes and no more" 6 \
   "sessions: the portal's file "
 
 if [ "$off" != 0 ]; then
