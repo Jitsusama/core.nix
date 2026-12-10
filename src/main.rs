@@ -8929,6 +8929,10 @@ fn sprout(socket: &Path, below: Option<&Path>, asked: Sprouting) -> io::Result<(
     let sprout::Sprouted {
         start, left_out, ..
     } = judged;
+    // Said before it asks, since the node answers only once a session
+    // of the start is present, or says why none is: minutes, where a
+    // room cuts a tree first.
+    tell!("mycelium sprout: asking the node, which answers once a session of it is present");
     let mut answer = Client::connect(socket)?.answer(&Request::Sprout(sprouting))?;
     // A node from before sprouts were its own to judge is asked for the
     // Start judged here, as it was then. It knows nothing of what the
@@ -8977,11 +8981,41 @@ fn sprout(socket: &Path, below: Option<&Path>, asked: Sprouting) -> io::Result<(
         started.machine,
         started.folder.display()
     );
+    // Last, and before a join takes the terminal: what the portal
+    // opens it by.
+    tell!("mycelium sprout: {}", opened_by(started.address.as_deref()));
     if asked.join && io::stdin().is_terminal() && io::stdout().is_terminal() {
         join_started(&started.attach)
             .map_err(|why| io::Error::other(format!("couldn't join it ({why}); it runs on")))
     } else {
         Ok(())
+    }
+}
+
+/// What `mycelium sprout` says last of the session it started: the
+/// `address` it is present as, which the node that answered proved
+/// off its watch, and the words that open it in the portal, from a
+/// terminal and from inside one. The person, 10 December 2026: "i
+/// don't like how the mycelium sprout command does not give me any
+/// output that helps me feed things into the portal". A node from
+/// before a sprout's answer said an address says none, and the line
+/// says so. An address that isn't letters and digits alone, which a
+/// session's own presence could say, is shown as it is and given no
+/// words to type: a line that tells the person what to run never
+/// carries a command a session wrote.
+fn opened_by(address: Option<&str>) -> String {
+    match address {
+        Some(address) if mycelium::forage::is_address(address) => format!(
+            "it is present as {address}; open it with: portal {address} (inside the \
+             portal: :e {address})"
+        ),
+        Some(address) => format!(
+            "it is present as {address:?}, which is no cell's address as one is typed, so \
+             no words here open it; join it with the words above"
+        ),
+        None => "the node that answered is from before a sprout's answer says an address, so \
+                 none is said here; join it with the words above"
+            .to_owned(),
     }
 }
 
