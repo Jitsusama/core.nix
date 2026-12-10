@@ -116,6 +116,7 @@ onLinux {
   # turns the pointer's wheel over it: the window is titled by the cell
   # that needs him, the wheel scrolls its lines, Shift+Escape gives Normal, a
   # search, V and y put the line searched for on the desktop's clipboard,
+  # and w, v, $ and y the rest of it from its second word with its end,
   # a finder's row says how long ago its cell took a turn, Page Up
   # reaches a cell as kitty spells it, [ and b open the cell over the
   # one shown in that list, and :q closes the window; then, opened again with no cell named and

@@ -34,6 +34,9 @@ Singleton {
     property var wentTo: null
     // Whether Go To goes, false as the real one says where it told why it couldn't.
     property bool goes: true
+    // What a Go To that doesn't go does besides, as Agents says its
+    // refusal: to a walk, or by opening the launcher.
+    property var refuses: null
     property var woke: null
     property var steered: []
     property bool puts: true
@@ -85,6 +88,8 @@ Singleton {
     function goTo(session) {
         visit(session.address);
         wentTo = session;
+        if (!goes)
+            refuses?.(session);
         return goes;
     }
 

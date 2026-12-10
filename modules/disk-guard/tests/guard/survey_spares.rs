@@ -49,6 +49,8 @@ pub fn surveyed_marking(
     sizes.began(at);
     let mut finished = |dir: &Path| finished(dir);
     let said = BTreeMap::new();
+    // As the daemon does as each survey begins.
+    let parks = disk_guard::parks::read_each(config, (BOOT.wall, at), awake);
     let mut world = World {
         processes,
         me: std::process::id(),
@@ -70,6 +72,8 @@ pub fn surveyed_marking(
         walked: 0,
         spared: 0,
         reads: Reads::default(),
+        parks: &parks,
+        parked: (0, Vec::new()),
         only,
         marks,
         pressed,

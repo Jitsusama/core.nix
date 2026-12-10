@@ -136,6 +136,27 @@ pub(super) fn asking() -> Value {
     json!("asking")
 }
 
+/// What a machine is noted as holding once a give of `gift` failed
+/// there, having been noted as holding `before`. It answered it
+/// couldn't and may still have written it, so it is noted as holding
+/// something no record equals, given again and given whatever
+/// follows: null, which names it as lacking the stop
+/// ([`unreached`]), but for a resume that failed at a machine known
+/// to hold a copy, which holds one still, standing or resumed. That
+/// is noted as a copy no record equals, so an answer after it that
+/// the act isn't for the machine still warns that a copy may stand
+/// (src/pause/carry/left.rs). A stop that failed is noted as null
+/// whatever was noted before: the copy held may be a resumed one,
+/// and a row saying agents there may not have stopped errs on the
+/// side of telling.
+pub(super) fn after_failing(gift: Gift, before: Option<&Value>) -> Value {
+    if gift == Gift::Resume && before.is_some_and(Value::is_object) {
+        json!({})
+    } else {
+        Value::Null
+    }
+}
+
 /// Forgets what is noted of the stop `name`, once no machine holds it,
 /// and what a write of its note that failed left beside it, which no
 /// write after this would put in place.
@@ -191,7 +212,33 @@ mod tests {
     use std::ffi::OsString;
     use std::fs;
 
-    use super::{CARRIED, forget};
+    use serde_json::{Value, json};
+
+    use super::{CARRIED, Gift, after_failing, asking, forget};
+
+    #[test]
+    fn only_a_resume_that_failed_where_a_copy_was_held_is_noted_as_a_copy() {
+        let record = json!({ "id": "n-1.5" });
+        let asked = asking();
+        let noted = [
+            (Gift::Resume, Some(&record), json!({})),
+            (Gift::Resume, Some(&Value::Null), Value::Null),
+            (Gift::Resume, Some(&asked), Value::Null),
+            (Gift::Resume, None, Value::Null),
+            (Gift::Stop, Some(&record), Value::Null),
+        ];
+
+        for (gift, before, after) in noted {
+            assert_eq!(
+                after_failing(gift, before),
+                after,
+                "{gift:?} failing at a machine noted as holding {before:?}: only a resume \
+                 where a copy was known held leaves one noted, which a later answer that \
+                 the act isn't for the machine warns of; anything else is noted as null, \
+                 so the row names the machine as one whose agents may not have stopped"
+            );
+        }
+    }
 
     #[test]
     fn forgetting_a_note_takes_away_what_a_failed_write_of_it_left_beside_it() {

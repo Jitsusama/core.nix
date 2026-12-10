@@ -6,6 +6,7 @@
 
 use serde_json::Value;
 
+use crate::address::{entries, kept, listed};
 use crate::joels::{JoelCan, asks_joel, only_shows};
 use crate::standing::{self, Stands};
 
@@ -34,12 +35,34 @@ impl<'a> Session<'a> {
         self.presence()?.get(field)?.as_str()
     }
 
-    /// The address it goes by first, or none.
+    /// Every address it answers to: those its presence names that have
+    /// an address's shape (address.rs), so the daemon's rows, cells and
+    /// routes match, show and send to no other.
+    pub fn addresses(self) -> impl Iterator<Item = &'a str> {
+        let id = self.id();
+        self.listing()
+            .iter()
+            .filter_map(move |entry| listed(id, entry))
+    }
+
+    /// The entries of its presence's `addresses`, where they're a list.
+    fn listing(self) -> &'a [Value] {
+        entries(
+            self.id(),
+            self.presence()
+                .and_then(|presence| presence.get("addresses")),
+        )
+    }
+
+    /// Its own address, the first its presence names, or none: none too
+    /// where that first has no address's shape, since one it only lists
+    /// after is a weaker claim (cells.rs) and may be another session's
+    /// own, which it would then be keyed, shown and closed as. The first
+    /// of the same list `addresses` reads, so it's always one of those.
     pub fn address(self) -> &'a str {
-        self.presence()
-            .and_then(|presence| presence.get("addresses"))
-            .and_then(|addresses| addresses.get(0))
-            .and_then(Value::as_str)
+        self.listing()
+            .first()
+            .and_then(|entry| listed(self.id(), entry))
             .unwrap_or("")
     }
 
@@ -47,15 +70,7 @@ impl<'a> Session<'a> {
     /// of the quest it has loaded, as the mesh reaches a quest's session by.
     pub fn goes_by(self, name: &str) -> bool {
         !name.is_empty()
-            && (self
-                .presence()
-                .and_then(|presence| presence.get("addresses"))
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .any(|address| address == name)
-                || short_id(self.quest()) == name)
+            && (self.addresses().any(|address| address == name) || short_id(self.quest()) == name)
     }
 
     /// The address of the session orchestrating it, or none. One standing
@@ -65,7 +80,19 @@ impl<'a> Session<'a> {
         if self.at_top().is_some() {
             return "";
         }
-        self.said("orchestratedBy").unwrap_or("")
+        self.led_by()
+    }
+
+    /// The address its presence says orchestrates it, wherever it
+    /// stands, or none: none too where that has no address's shape, as
+    /// it's the session's own word and is shown and matched as one. What
+    /// stands there that's no string is said as a name out of the shape
+    /// is, so a list isn't passed over as a field left out.
+    pub fn led_by(self) -> &'a str {
+        let named = self
+            .presence()
+            .and_then(|presence| presence.get("orchestratedBy"));
+        kept(self.id(), "orchestratedBy", named).unwrap_or("")
     }
 
     /// What it stands at Agents' top as, if its presence says it does
@@ -418,6 +445,55 @@ mod tests {
         );
         let none = json!({"presence": {"addresses": ["P"]}});
         assert!(!Session(&none).goes_by(""), "no quest names nothing");
+    }
+
+    #[test]
+    fn a_session_goes_by_no_address_out_of_its_shape() {
+        let odd = ["AB\nCD", "\u{17f}KIFF", "", "A-B", "A B", "ABCDEFGHIJKLM"];
+        let record = json!({"presence": {"addresses": [odd[0], odd[1], odd[2], 7, odd[3],
+            odd[4], odd[5], "skiff7", "ABCDEFGHIJKL"]}});
+        let session = Session(&record);
+        assert_eq!(
+            session.addresses().collect::<Vec<_>>(),
+            ["skiff7", "ABCDEFGHIJKL"],
+            "only letters and digits, twelve at most, as written"
+        );
+        assert_eq!(
+            session.address(),
+            "",
+            "its own is its first, so one it only lists after isn't taken for it"
+        );
+        for name in odd {
+            assert!(!session.goes_by(name), "it doesn't go by {name:?}");
+        }
+        let first = json!({"presence": {"addresses": ["skiff7", odd[0]],
+            "orchestratedBy": odd[1]}});
+        assert_eq!(
+            (Session(&first).address(), Session(&first).under()),
+            ("skiff7", ""),
+            "a first of the shape is its own, and it's under no name out of it"
+        );
+        let listed = json!({"presence": {"addresses": ["skiff7"], "orchestratedBy": ["REEF"]}});
+        assert_eq!(
+            Session(&listed).under(),
+            "",
+            "nor under what's no string, a list of one address too"
+        );
+        // Its own is the first of the list it goes by, and of nothing
+        // else that reads as a first: an object's key "0" is none.
+        for named in [
+            json!(["", "skiff7"]),
+            json!([7, "skiff7"]),
+            json!({"0": "skiff7"}),
+            json!("skiff7"),
+        ] {
+            let record = json!({"presence": {"addresses": named}});
+            assert_eq!(
+                Session(&record).address(),
+                "",
+                "its own isn't skiff7 where {named} is what it names"
+            );
+        }
     }
 
     #[test]

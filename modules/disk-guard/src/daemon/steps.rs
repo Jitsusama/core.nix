@@ -51,7 +51,6 @@ impl Guard {
         let answers_path = state.join("finished.json");
         let mut answers: Answers = loaded(&answers_path);
         answers.forget_gone();
-        let uses_path = state.join("uses.json");
         // Started again, it says what held the disks when it last measured
         // until its own first measure ends, rather than nothing for minutes.
         let measured = crate::ledger::last(state, crate::holders::places(&config));
@@ -116,8 +115,8 @@ impl Guard {
             left_by_collect: BTreeSet::new(),
             dedupe_out: None,
             dedupe_failed: None,
-            uses: Arc::new(Mutex::new(uses_kept(&uses_path))),
-            uses_path,
+            uses: Arc::new(Mutex::new(uses_kept(&state.join(USES)))),
+            uses_path: state.join(USES),
             opens: None,
             marks: marks_kept(state),
             marks_saved: None,
@@ -137,9 +136,10 @@ impl Guard {
             ledgers_said: BTreeMap::new(),
             unoffered: BTreeMap::new(),
             survey_said: None,
+            lingering: crate::parks::Lingering::default(),
             offered: None,
             sizes: crate::sizes::Sizes::load(state),
-            remeasure: false,
+            remeasure: super::measuring::Again::default(),
             measured: Arc::new(Mutex::new(measured)),
             measuring: None,
             #[cfg(target_os = "linux")]
@@ -445,6 +445,8 @@ impl Guard {
                 }
                 Ok(())
             })();
+            // Emptied or not, it may have taken from the place it is in.
+            self.remeasure.took(&path, tick.wall);
             self.journal.write(&Line::Action {
                 at: tick.wall,
                 band: Band::Healthy,
@@ -546,6 +548,10 @@ fn memory_kept(path: &Path) -> io::Result<(Memory, bool, Option<f64>)> {
         .map(|measure| measure.at);
     Ok((memory, damaged, unfinished))
 }
+
+/// The file in the guard's state that keeps which builds were used, read
+/// as a guard starts and saved at the same name.
+const USES: &str = "uses.json";
 
 /// Which builds were used and when, as the last guard kept them at
 /// `path`, less those whose folders are gone.

@@ -185,6 +185,55 @@
 # then by 10 that day for each disk's least use by day: only the machine's
 # own unit shows the file kept where an account that isn't root reads it,
 # and the account is asked again once it is, so its answer is of days kept,
+# then by 34 that day for what a second review of the count found: only a
+# real mount shows a read-only view of a writable disk counted with no
+# note of it, only a real lease shows a file its writer holds counted all
+# the same, and only a file mounted from another disk shows it refused,
+# with a lease that wasn't granted said rather than waited out,
+# then by 15 that day for a yes walked on a shut launcher: only a drawn
+# shell shows a walk's refusal left for no opening where a program shuts
+# the launcher with no key of his and walks the same act again,
+# then by 1 that day, since only a real kernel's own lines show the day's
+# most of programs' memory, which a hibernation must hold, read from them,
+# then by 59 that day for what a third review of the count found: only a
+# disk that is Btrfs shows a root never made, under a link aimed off it,
+# lying where it was declared, so the night says it counted nothing; only
+# a real pipe shows it refused as neither a file nor a folder; and the
+# read-only mount, the file from another disk and the read-only disk are
+# a subtest each, so a red names the one that failed,
+# then by 89 that day for a swap file cut down where it stands: only the
+# kernel says whether a file whose header was written for less and whose
+# end was cut off is one it swaps to, and only a real Btrfs gives back
+# the room cut off and makes the file a start grows,
+# then lowered by 4 that day to the 47346 counted, an account asked a
+# second time for a since it could never have had being cut,
+# then by 95 that day for cargo's image copied afresh: only a real Btrfs
+# shows the disk still storing every byte of an image whose holes were
+# punched, which the file's own blocks never say, and letting go of them
+# once the image is another file,
+# then by 5 that day for a kept copy no move removes: only on a real
+# Btrfs is a moved folder a subvolume's root, which a second move must
+# find before it leaves a copy past its days where it stands, and only
+# an account's own manager shows the hour's timer armed,
+# then by 182 that day for a mounted image copied where it stands: only a
+# real mount shows a build that holds the folder stopping the unmount,
+# the folder mounted again with what it held once none does, a verb
+# waiting on the lock another holds, a filesystem still live under
+# another mount namespace or a lazy unmount keeping its one loop device,
+# a device nothing has open let go, one over a part of the file left,
+# one another driver has claimed failing a start, and a let-go ended
+# while it copies, by a signal or its unit's stop, waiting that out and
+# mounting the folder as it was, through a device opened meanwhile,
+# then by 30 that day for a swap file's size held by its header: only the
+# kernel says whether it swaps to a cut that ends inside an extent, only
+# a real Btrfs shows the header it writes as it makes a swap file read as
+# the size asked, only a kernel that read an image back from the file
+# shows the header that leaves, and only a machine started with a bigger
+# file than it asks for shows the unit cutting it before swap takes it
+# and staying active after,
+# then by 8 that day for what keeps the store read of a real Nix: only
+# Nix itself shows its dump and its roots read as it prints them, and a
+# system's roots found by the links a real machine gives them,
 # and duplicated lines lowered that day to the 10762 counted, below the
 # figure they were held at.
 # `held` is the most each may count, and `setOn` the day it was set, so a
@@ -203,7 +252,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47152;
+    vm-test-lines = 47666;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

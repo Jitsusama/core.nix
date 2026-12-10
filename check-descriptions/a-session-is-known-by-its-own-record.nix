@@ -27,5 +27,9 @@
   than open another, and joins it as any Go To does where no Portal is installed; and a Go
   To, and an act of his steered to a session, say he was at it; and a session's line heard
   while the launcher listens is noted as the node's for sessions, with its sorting and what
-  Sessions worked out and then set each a part of their own under it
+  Sessions worked out and then set each a part of their own under it; and a want's bell is
+  held, the journal saying so, while the node says his desktop marks him away, and rung as
+  ever before that and once it marks him here, told as a change, that watch asking only
+  for a mark's moves; and marked here, a call a session holds until he's back rings as
+  any want does
 ''

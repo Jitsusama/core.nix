@@ -114,6 +114,9 @@ pub(crate) struct Incoming {
     opens: Option<std::path::PathBuf>,
     /// The window's title once it shows.
     title: String,
+    /// The file's words it was set from, which an ask for its pictures
+    /// is for once it shows.
+    source: String,
     /// Whether the file was edited since the page before was set, which
     /// may have renumbered its blocks.
     edited: bool,
@@ -155,12 +158,11 @@ pub(crate) enum Reload {
 }
 
 /// A page the reloader set, of the file it names, whether the file was
-/// edited since the last, with the window's title for it, or why it
-/// couldn't.
+/// edited since the last, with what it was set from, or why it couldn't.
 type Reset = (
     String,
     bool,
-    Result<(typst_layout::Page, f64, Vec<text::Line>, String), String>,
+    Result<(typst_layout::Page, f64, Vec<text::Line>, page::SetFrom), String>,
 );
 
 /// What the loader is told of a band, to know it again when its texture

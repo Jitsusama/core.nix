@@ -4,8 +4,10 @@
 //! is asked, so a resume undoes it. By then the stop holds here, with
 //! agents' work frozen, so a record that can't be kept no longer fails
 //! the stop: what it would have named isn't asked, and that is said.
-//! Where there is nothing to name, no other machine or no starts
-//! standing open, nothing is written and so nothing of it can fail.
+//! Where no starts stand open nothing is written of them, and so
+//! nothing of it can fail. Where there is no other machine, only that
+//! the press reached none is noted, which the carrier gives the stop
+//! by to a machine listed after (src/pause/carry/every.rs).
 
 use std::io;
 
@@ -16,6 +18,15 @@ use super::reach::{self, Reached};
 use super::system::{Runs, unstarted};
 use super::words::{both, couldnt};
 use super::{Plan, Took, file_of};
+
+/// Where a stop's record names each machine that answered that it
+/// holds the stop, by a keep of its node's or a run: the carrier leaves
+/// those to the press, and gives the stop itself to every other whose
+/// own node keeps its stops (src/pause/carry/every.rs). `asked` beside
+/// a machine says less, only that its resume is owed: it is true before
+/// the machine is asked, and after an ask that failed where it may
+/// have landed.
+pub(super) const HELD: &str = "held";
 
 /// Asks what the stop `said` on `host` asks beyond it, keeping each in
 /// `paused` with `keep` before it is asked, and answers how each other
@@ -46,7 +57,12 @@ pub(super) fn asked(
     // clock reads by then (src/pause/undoing.rs).
     let sent = reach::now_from(runs, paused["at"].as_u64().unwrap_or_default());
     let mut unkept = if asked.is_empty() {
-        None
+        // With no machine to ask, none listed or the list not read, the
+        // press's note of whom it reached is whole now: it reached none, and
+        // asks none after this, so a copy the carrier gives a machine
+        // listed since lands ahead of none of the press's.
+        paused[HELD] = json!([]);
+        keep(paused).err()
     } else {
         paused["sent"] = json!(sent);
         keep(paused).err()
@@ -59,15 +75,27 @@ pub(super) fn asked(
         unkept = if noted { None } else { keep(paused).err() };
     }
     if let Some(why) = unkept {
-        failed.push(format!(
-            "couldn't note which machines it asks, so no other machine was asked to stop, \
-             and a later look asks each, one that takes the stop by a run only once it \
-             can be noted: {why}"
-        ));
+        // Either way a later look asks: a machine whose own node keeps
+        // its stops by the carrier, any other by the press's road, which
+        // notes it in this record first (src/pause/later.rs).
+        let later = "only by a look that finds no stop or resume under way, one that takes \
+                     the stop by a run only once that can be noted";
+        failed.push(if asked.is_empty() {
+            format!(
+                "couldn't note that it asked no other machine, so one listed after this \
+                 is given the stop {later}: {why}"
+            )
+        } else {
+            format!(
+                "couldn't note which machines it asks, so no other machine was asked to \
+                 stop, and each is given the stop {later}: {why}"
+            )
+        });
         return Vec::new();
     }
     let mut took = Vec::new();
     let mut kept = Vec::new();
+    let mut held = Vec::new();
     // Each run is stamped as it is sent, and no sooner than the stop's
     // own moment, which its resume's comes after.
     let since_ms = paused["at"].as_u64().unwrap_or_default();
@@ -88,14 +116,20 @@ pub(super) fn asked(
             }
             .kept(),
         );
+        if one.recorded {
+            held.push(machine.machine.clone());
+        }
         took.push(one);
     }
     if asked.is_empty() {
         return took;
     }
     paused["machines"] = json!(kept);
+    paused[HELD] = json!(held);
     // The stop is done by now, so failing to note this keeps the record
-    // above, where every machine is resumed until it can be.
+    // above, where every machine is resumed until it can be and none
+    // is named as holding the stop, so the carrier gives it to each
+    // whose own node keeps its stops.
     if let Err(why) = keep(paused) {
         failed.push(format!(
             "couldn't note which machines it reached, so each is resumed until it can be: {why}"

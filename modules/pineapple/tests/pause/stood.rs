@@ -118,8 +118,9 @@ fn a_stop_that_never_wrote_what_it_pauses_says_it_stands_and_that_no_look_freeze
             "the stop itself is written and stands with nothing stopped or frozen and \
              agents' starts not refused, so sessions park, and no look freezes agents' \
              work or refuses their starts for it, and no other machine was asked to \
-             stop: a stop said again does all of that once it can be written, and \
-             pineapple resume all ends each"
+             stop, though one whose own node keeps its stops is given this one while \
+             it stands: a stop said again does all of that once it can be written, \
+             and pineapple resume all ends each"
         ),
         "the failure says what it leaves standing: {why}"
     );

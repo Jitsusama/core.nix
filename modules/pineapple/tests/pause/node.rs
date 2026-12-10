@@ -17,13 +17,15 @@ use serde_json::{Value, json};
 
 use super::carry::{gave, heard, keep};
 use super::realms::LINK_DOWN;
-use super::{Machine, asked_with, json, machine, plan, scratch};
+use super::{FORKS, Machine, asked_with, json, machine, plan, scratch};
 
 mod all;
 mod ended;
 mod every;
 mod far;
 mod later;
+mod left_out;
+mod pressing;
 mod refused;
 mod sent;
 mod takers;
@@ -48,7 +50,9 @@ fn naming(machines: &[&str]) -> Plan {
     }
 }
 
-/// One look of `carrier` under `named` at `at`, and what it gave.
+/// One look of `carrier` under `named` at `at`, and what it gave. No
+/// case starts a program meanwhile: a look asks the pause folder's
+/// lock, which a child holds a copy of until it runs its program.
 fn look(
     carrier: &mut Carrier,
     named: &Plan,
@@ -56,6 +60,9 @@ fn look(
     at: u64,
     here: &mut Machine,
 ) -> Vec<Carried> {
+    let _held = FORKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let (gives, listing) = carrier.carry(named, state, "here", at, here);
     assert!(listing.is_empty(), "every machine was listed: {listing:?}");
     gives

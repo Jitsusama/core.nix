@@ -6,6 +6,8 @@
 //! `gates`, and a run of marks wherever it is, as Vim seeks each. It
 //! is sought whatever its case, capitals and all: his editor's
 //! `smartcase` is for a pattern he typed and not for these two keys.
+//! After `g` the two seek the same word wherever it is, so `gate` is
+//! found in `gates` and in `agate`, as Vim's `g*` and `g#` find it.
 //!
 //! The screen's own search reads a word's edge by ASCII's letters
 //! alone, so the edge isn't written in the pattern: the word is sought
@@ -54,7 +56,20 @@ impl Sought {
     /// does when `back`. It's said as Vim says the pattern it keeps
     /// for one; none where the search can't read it.
     pub fn word(word: &str, back: bool) -> Option<Self> {
-        let whole = word.chars().next().is_some_and(words::lettered);
+        Self::worded(word, back, true)
+    }
+
+    /// The same word sought as `g*` seeks it, or as `g#` does when
+    /// `back`: wherever it is, inside a longer word too, and said as
+    /// Vim says that pattern, with no mark for a word's ends.
+    pub fn part(word: &str, back: bool) -> Option<Self> {
+        Self::worded(word, back, false)
+    }
+
+    /// A word sought whatever its case: whole where `bounded` and it
+    /// is one of letters, wherever it is otherwise.
+    fn worded(word: &str, back: bool, bounded: bool) -> Option<Self> {
+        let whole = bounded && word.chars().next().is_some_and(words::lettered);
         let finds = RegexSearch::new(&format!("(?i){}", written(word, READ))).ok()?;
         let said = if whole {
             format!(r"\<{}\>", written(word, VIMS))
@@ -90,7 +105,7 @@ impl Sought {
     /// The same pattern sought the same way, for another screen.
     pub(super) fn anew(&self) -> Option<Self> {
         match (&self.word, &self.picked) {
-            (Some(word), _) => Self::word(word, self.back),
+            (Some(word), _) => Self::worded(word, self.back, self.whole),
             (_, Some(text)) => Self::picked(text, self.back),
             _ => Self::new(&self.said, self.back),
         }
@@ -109,11 +124,35 @@ impl Seeking {
         back: bool,
         times: u32,
     ) -> Found {
+        self.under(screen, Sought::word, back, times)
+    }
+
+    /// Seeks the word under the cursor as Vim's `g*` does, or its
+    /// `g#` when `back`: as [`Self::word`] seeks it, but wherever it
+    /// is, inside a longer word too.
+    pub fn part<T: EventListener>(
+        &mut self,
+        screen: &mut Term<T>,
+        back: bool,
+        times: u32,
+    ) -> Found {
+        self.under(screen, Sought::part, back, times)
+    }
+
+    /// Seeks the word under the cursor as `sought` makes a pattern of
+    /// it, from the word's first square.
+    fn under<T: EventListener>(
+        &mut self,
+        screen: &mut Term<T>,
+        sought: fn(&str, bool) -> Option<Sought>,
+        back: bool,
+        times: u32,
+    ) -> Found {
         let stood = screen.vi_mode_cursor.point;
         let Some((start, word)) = words::under(screen, stood) else {
             return Found::Wordless;
         };
-        let Some(sought) = Sought::word(&word, back) else {
+        let Some(sought) = sought(&word, back) else {
             return Found::Unread(word);
         };
         self.kept = Some(sought);
@@ -214,6 +253,58 @@ mod tests {
         assert_eq!(on((1, 8), 1), ((1, 8), Some(End::Bottom)));
         assert_eq!(on((1, 13), 1), ((1, 13), Some(End::Bottom)));
         assert_eq!(on((3, 0), 1), ((3, 0), Some(End::Bottom)));
+    }
+
+    /// Where the same Neovim's `g*` and `g#` left its cursor over
+    /// that buffer, and the pattern it kept: the key, the count before
+    /// it, the line and column it was pressed on, the two it came to
+    /// and the pattern, lines and columns from none.
+    const PARTS: &str = include_str!("word.neovim.txt");
+
+    #[test]
+    fn g_star_and_g_hash_go_to_the_word_wherever_it_is_as_neovim_s_do() {
+        let differs = |ask: &&str| {
+            let said: Vec<&str> = ask.split(' ').collect();
+            let number = |at: usize| said[at].parse::<usize>().expect("a number");
+            let mut screen = screen(ASKED);
+            let line = i32::try_from(number(2)).expect("a line");
+            screen.vi_mode_cursor.point = at(line, number(3));
+            let mut seeking = Seeking::default();
+            let times = u32::try_from(number(1)).expect("a count");
+            seeking.part(&mut screen, said[0] == "g#", times);
+            let stands = screen.vi_mode_cursor.point;
+            let came = (usize::try_from(stands.line.0).ok(), stands.column.0);
+            let kept = seeking.kept.map(|kept| kept.said).unwrap_or_default();
+            (came, kept.as_str()) != ((Some(number(4)), number(5)), said[6])
+        };
+        let differ: Vec<&str> = PARTS.lines().filter(differs).collect();
+        assert!(differ.is_empty(), "Neovim's went elsewhere: {differ:?}");
+        assert_eq!(PARTS.lines().count(), 136, "asks are missing");
+    }
+
+    #[test]
+    fn a_word_sought_wherever_it_is_is_kept_so_for_n_and_for_another_screen() {
+        let mut first = screen("gate gates");
+        first.vi_mode_cursor.point = at(0, 0);
+        let mut seeking = Seeking::default();
+        assert_eq!(seeking.part(&mut first, false, 1), Found::At(None));
+        assert_eq!(first.vi_mode_cursor.point, at(0, 5));
+        // Each part of a longer word is lit, and n goes on to them.
+        assert_eq!(seeking.lights(&first, 0).len(), 2, "a part wasn't lit");
+        let round = Found::At(Some(End::Bottom));
+        assert_eq!(seeking.again(&mut first, false, 1), round);
+        // Another cell's screen takes the pattern up as it was
+        // sought, where the whole word's passes every part.
+        let mut parts = screen("x\r\ngates agate");
+        let mut carried = seeking.carried();
+        assert_eq!(carried.again(&mut parts, false, 1), Found::At(None));
+        assert_eq!(parts.vi_mode_cursor.point, at(1, 0));
+        assert_eq!(carried.again(&mut parts, false, 1), Found::At(None));
+        assert_eq!(parts.vi_mode_cursor.point, at(1, 7));
+        // With no word to seek it says so, as the whole word's does.
+        let mut blank = screen("a\r\n\r\n");
+        blank.vi_mode_cursor.point = at(1, 0);
+        assert_eq!(seeking.part(&mut blank, true, 1), Found::Wordless);
     }
 
     #[test]

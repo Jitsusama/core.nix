@@ -292,8 +292,8 @@ pub fn share_unflushed<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
 }
 
 /// Makes everything in the state folder `state` its owner's alone but the
-/// journal, the disks' count and each disk's least use by day, which
-/// every account reads, before the folder lets other accounts through
+/// journal, the disks' count, each disk's least use by day and the
+/// store's holders, which every account reads, before the folder lets other accounts through
 /// to it: an earlier guard saved under the umask, readable by anyone,
 /// which a folder of root's alone hid. A link is left as it is, since
 /// its mode means nothing.
@@ -302,17 +302,32 @@ pub fn private(state: &Path) -> io::Result<()> {
         let entry = entry?;
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        let shared = [crate::accounting::KEPT, crate::least::FILE];
-        if name.starts_with("journal.jsonl") || shared.contains(&&*name) {
+        let shared = [
+            crate::accounting::KEPT,
+            crate::least::FILE,
+            crate::written::FILE,
+            crate::store_kept::FILE,
+        ];
+        if name.starts_with("journal.jsonl") {
             continue;
         }
         let kind = entry.file_type()?;
         let mode = if kind.is_dir() {
             0o700
-        } else if kind.is_file() {
-            0o600
-        } else {
+        } else if !kind.is_file() {
             continue;
+        } else if shared.contains(&&*name) {
+            // Made every account's again, not left as found: a guard
+            // from before the file was shared, run over this folder
+            // since, made it its owner's alone. Set by the name, a
+            // moment after its kind was read: only this folder's
+            // owner makes or renames an entry here, the machine's
+            // folder being root's, so none aims the name elsewhere
+            // between the two. A folder others may write to would
+            // need the file's own handle for this.
+            0o644
+        } else {
+            0o600
         };
         fs::set_permissions(entry.path(), fs::Permissions::from_mode(mode))?;
     }

@@ -14,9 +14,9 @@
 //! next to open after it, each closing bracket on the way one more
 //! to pass; an inside of one letter isn't grown; and where only its
 //! line's indent stands before the closing bracket, the inside ends
-//! with the line before. There Vim takes that line's end too, a
-//! square past its last letter, which no screen has: the cursor
-//! rests on the letter.
+//! with the line before and takes that line's end too: the cursor
+//! goes to its break, a square past its last letter, or rests on
+//! the letter where the row's letters reach the window's edge.
 
 use alacritty_terminal::index::Point;
 use alacritty_terminal::term::Term;
@@ -33,7 +33,7 @@ impl<T> Place<'_, T> {
 
     /// Whether it's in its line's indent: on a blank with nothing
     /// but blanks before it.
-    fn in_the_indent(&self) -> bool {
+    pub(super) fn in_the_indent(&self) -> bool {
         let blank = |square: &Point| Word::Big.kind(self.screen.grid()[*square].c) == Kind::Blank;
         self.at < self.held.len() && self.held[..=self.at].iter().all(blank)
     }
@@ -93,8 +93,25 @@ pub(super) fn taken<T>(
     } else {
         (stood, began)
     };
+    let (start, end) = round(&low, low.stands() == high.stands(), (opens, closes), times)?;
+    if around {
+        return Some((start.square(), end.square()));
+    }
+    inside((start, end), (&low, &high), (opens, closes))
+}
+
+/// The two brackets of the block `times` out from a place, or of the
+/// next to open after it where none is round it: `alone` is whether
+/// no more than its square is selected. None where the screen holds
+/// no such block.
+pub(super) fn round<'a, T>(
+    low: &Place<'a, T>,
+    alone: bool,
+    (opens, closes): (char, char),
+    times: u32,
+) -> Option<(Place<'a, T>, Place<'a, T>)> {
     let mut cursor = low.clone();
-    if low.stands() == high.stands() {
+    if alone {
         // A curly block is sought from past the indent, and a cursor
         // on the bracket that opens one is inside it.
         while opens == '{' && cursor.in_the_indent() {
@@ -111,10 +128,7 @@ pub(super) fn taken<T>(
     }
     let start = cursor;
     let end = start.finds((closes, opens), false)?;
-    if around {
-        return Some((start.square(), end.square()));
-    }
-    inside((start, end), (&low, &high), (opens, closes))
+    Some((start, end))
 }
 
 /// The two ends of what a block holds between its brackets, or of
@@ -129,9 +143,13 @@ fn inside<'a, T>(
     loop {
         let mut cursor = end.clone();
         start.steps_on_a_letter();
+        // Whether its line's indent alone stands before the bracket
+        // that closes it: the bracket that opens it stands before
+        // any indent here.
+        let mut ends_a_line = cursor.at == 0;
         cursor.steps_back_a_letter();
-        // The bracket that opens it stands before any indent here.
         while cursor.in_the_indent() {
+            ends_a_line = true;
             cursor.steps_back_a_letter();
         }
         if start.stands() == end.stands() {
@@ -139,7 +157,10 @@ fn inside<'a, T>(
         }
         let more = start.stands() < low.stands() || high.stands() < cursor.stands();
         if more || start.stands() == cursor.stands() {
-            return Some((start.square(), cursor.square()));
+            if ends_a_line {
+                cursor.at = cursor.held.len();
+            }
+            return Some((start.square(), cursor.rests()));
         }
         // It's no more than was selected: the block round that one.
         let mut before = low.clone();

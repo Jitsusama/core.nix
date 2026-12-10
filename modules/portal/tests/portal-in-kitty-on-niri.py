@@ -24,7 +24,12 @@ by its deadline:
   sending the chord as the portal reads it;
 - after a search, V and y the desktop's clipboard holds the line searched
   for, which takes the portal reading Vim's keys and kitty passing on what
-  was copied;
+  was copied; and after w, v and $ the portal's line says letters are
+  selected, and after y the clipboard holds that line from its second word
+  with the end of line, which takes Visual's cursor standing a square past
+  the line's last letter, as Vim's does; and after "+yy it holds the whole
+  line again, which takes the portal reading a register's mark and name as
+  Vim does, where the + alone would take the cursor a line down;
 - after Space and f the finder's preview says what the cell that needs Joel
   does now, and the row of a cell that took a turn five and a half hours
   before says so, and then, no key pressed, the preview says what the node
@@ -166,10 +171,14 @@ OPENED = "T h e   M i r r o r   B u i l d s   E v e r y   H o u r"
 # lines takes with it as Vim's does, and words only that line holds.
 YANKED = "waits on  rooms link to rooms\n"
 SOUGHT = "waits on"
-# What the portal's line opens with in Normal, and while whole lines are
-# selected.
+# That line from its second word, with the end of line a yank by letters
+# takes where it ends on the square past the line's last letter.
+TO_ITS_END = "on  rooms link to rooms\n"
+# What the portal's line opens with in Normal, while whole lines are
+# selected, and while letters are.
 NORMAL = "NOR"
 LINES = "V-L"
+LETTERS = "VIS"
 # What the stand-in node says the cell that needs Joel does now: the first
 # when the finder comes to rest on it, and the second a few seconds on.
 DOES = ("Reading what the build said", "Cutting the next build")
@@ -399,6 +408,8 @@ SHIFT_ESCAPE = ("-M", "shift", "-k", "Escape", "-m", "shift")
 CTRL_F = ("-M", "ctrl", "f", "-m", "ctrl")
 # Ctrl held around e, the key his editor moves its window a line on by.
 CTRL_E = ("-M", "ctrl", "e", "-m", "ctrl")
+# Ctrl held around o, the key his editor goes back through its jumps by.
+CTRL_O = ("-M", "ctrl", "o", "-m", "ctrl")
 # Ctrl held around 6, the key his editor goes to the buffer before by, as
 # a terminal says Ctrl+^ where no Shift is told beside it.
 CTRL_6 = ("-M", "ctrl", "6", "-m", "ctrl")
@@ -595,6 +606,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: clipboard() == YANKED, f"the line yanked, {YANKED!r}, wasn't on the clipboard")
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
     shot(pictures, "5-y")
+    to_a_line_s_end(desk, pictures)
     out_and_in(desk, pictures)
     through_the_keys(desk, pictures)
     through_the_outline(desk, pictures)
@@ -620,6 +632,26 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: opens(NORMAL), "Shift+Escape hadn't taken the keys from the chosen cell")
     among_buffers(desk, pictures, title, left)
     desk.closed()
+
+
+def to_a_line_s_end(desk: Desk, pictures: Path) -> None:
+    """Copy a line from its second word with its end, then whole for a register."""
+    held, opens = desk.held, desk.opens
+    press("wv$")
+    held(lambda: opens(LETTERS), "w, v and $ hadn't selected letters")
+    shot(pictures, "5a-w-v-dollar")
+    press("y")
+    held(
+        lambda: clipboard() == TO_ITS_END,
+        f"the line's rest with its end, {TO_ITS_END!r}, wasn't on the clipboard",
+    )
+    held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
+    press('"+yy')
+    held(
+        lambda: clipboard() == YANKED,
+        f"the line copied for a register, {YANKED!r}, wasn't on the clipboard",
+    )
+    press("0")
 
 
 def listed_as_buffers(desk: Desk) -> None:
@@ -800,7 +832,10 @@ def from_part_to_part(desk: Desk, pictures: Path) -> None:
 
 
 def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
-    """Go down from the oldest line to one midway, put it first, between and last, and page on."""
+    """Go down from the oldest line to one midway, put it first, between and last, and page on.
+
+    On the way, go to the oldest line and back through the places jumped from.
+    """
     held, opens = desk.held, desk.opens
 
     def rows() -> list[str]:
@@ -810,16 +845,36 @@ def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
         shown = rows()
         return MIDWAY in shown and shown.index(MIDWAY) == row % len(shown)
 
+    def midway() -> bool:
+        # Of an even count of rows the lower middle row or the upper, by how
+        # far under the view the line was, as his editor's window has it.
+        return at(len(rows()) // 2) or at((len(rows()) - 1) // 2)
+
+    def oldest() -> bool:
+        return rows()[:1] == [OLDEST]
+
     press("[[")
-    held(lambda: rows()[:1] == [OLDEST], "[ twice hadn't brought the view to the oldest line")
+    held(oldest, "[ twice hadn't brought the view to the oldest line")
     press("99j")
-    # Of an even count of rows the lower middle row or the upper, by how
-    # far under the view the line was, as his editor's window has it.
-    held(
-        lambda: at(len(rows()) // 2) or at((len(rows()) - 1) // 2),
-        "99 and j hadn't brought a line far under the view midway",
-    )
+    held(midway, "99 and j hadn't brought a line far under the view midway")
     shot(pictures, "22-brackets-back-99-j")
+    # The oldest line again is a jump, and so is going back from it: the
+    # places jumped from are gone back through and on as his editor's are.
+    press("gg")
+    held(oldest, "g twice hadn't brought the view to the oldest line")
+    press("''")
+    held(midway, "the mark's key twice hadn't gone back to the line g twice left")
+    press(*CTRL_O)
+    held(oldest, "Ctrl+O hadn't gone back to the oldest line")
+    press("-k", "Tab")
+    held(midway, "Tab hadn't gone on again to the line Ctrl+O went back from")
+    shot(pictures, "22a-jumps-back-and-on")
+    # A mark of his own names that line, and is gone back to by its letter.
+    press("ma")
+    press("gg")
+    held(oldest, "g twice hadn't brought the view to the oldest line after a mark")
+    press("'a")
+    held(midway, "a quote and the letter hadn't gone back to the line m named by it")
     press("zt")
     held(lambda: at(MARGIN), "z and t hadn't put the cursor's line first but for his margin")
     shot(pictures, "23-z-t")

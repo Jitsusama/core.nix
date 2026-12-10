@@ -25,7 +25,7 @@ mod swapping;
 mod wont_run;
 
 #[cfg(target_os = "linux")]
-pub use counting::{Counter, Hears, Moving};
+pub use counting::{Counter, Hears, Lost, Moving, Placing};
 
 use crate::band::{Band, Space};
 use crate::config::{Config, GARBAGE, Source};
@@ -414,20 +414,20 @@ pub struct Guard {
     /// or the keep that held it off. For the daemon's own surveys to
     /// say: a plan's survey finds them too, and says nothing.
     unoffered: BTreeMap<String, String>,
-    /// What the last whole survey did, as its journal line, until a
-    /// daemon's own survey says it.
+    /// The last whole survey's journal line, until a daemon's own says it.
     survey_said: Option<crate::journal::Line>,
+    /// What parked sessions' markers held lately, held past their going.
+    lingering: crate::parks::Lingering,
     /// What the last survey offered, less what passes took since, so a
     /// holder can say how much of it the guard may clear, and how much a
     /// clear would take now; none before the first survey, which a disk
     /// well under its budget may not make for six hours.
     offered: Option<crate::holders::Offers>,
-    /// What surveys sized, so the next sizes again only what changed
-    /// since.
+    /// What surveys sized, so the next sizes only what changed since.
     sizes: crate::sizes::Sizes,
     /// Whether the holders are to be measured again on the next step,
-    /// since a clear has just changed them.
-    remeasure: bool,
+    /// a clear having just changed them, and what clears took from since.
+    remeasure: measuring::Again,
     /// What holds the disks, as last measured and when, in wall seconds,
     /// and how much each grew in the day before.
     measured: Measured,

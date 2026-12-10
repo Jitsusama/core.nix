@@ -5,8 +5,9 @@
 # handed over again with no word of a window while the walk has it queued to open none is
 # said to open none, as the walk has it, and no other is said left by the walk, queued or
 # begun; and one handed over to open no window that's parked here is said woken as it is,
-# its window with it. Every count that's off is said before the log, and a log that can't
-# be read fails as that, not as an empty count.
+# its window with it; and a want's bell is said held once, while his desktop marks him away,
+# and rung twice, before that and after. Every count that's off is said before the log, and
+# a log that can't be read fails as that, not as an empty count.
 set -euo pipefail
 said=$1
 off=0
@@ -41,6 +42,12 @@ woken="sessions: s-DOZER4 was handed over to open no window, but it's parked her
 heard "one parked here handed over to open none" 1 "${woken}woken as it is, its window with it"
 heard "a hand-over's word to open none left, for the one above and no other" 1 \
   "was handed over to open no window, but"
+heard "the want bell held each time his desktop marks him away" 2 \
+  "sessions: held the want bell for LIVE01 (a want), since his desktop marks him away"
+heard "the want bell rung, as first heard and each time he's marked here again" 3 \
+  "sessions: rang the want bell for LIVE01 (a want)"
+heard "the want bell rung for a call held until he's back, him marked here, its kind said" 2 \
+  "sessions: rang the want bell for LIVE01 (approval)"
 
 if [ "$off" != 0 ]; then
   echo "what the shell said:"

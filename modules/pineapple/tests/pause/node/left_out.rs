@@ -1,0 +1,485 @@
+//! A machine left out of Joel's stop on everything, its node having
+//! answered that the act isn't for it: its node asked nothing more of
+//! the stop for an hour, noted as holding nothing, run nowhere by the
+//! carrier, and kept for the journal to tell, with whether it was
+//! noted as holding a copy it took from here, which nothing here then
+//! resumes or ends. A stop pressed here is asked of such a machine by
+//! the press's own road (tests/pause/node/later.rs).
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use pineapple::pause::carry::{
+    AGAIN_MOST_MS, AGAIN_MS, Carrier, Gift, LeftOut, Looking, WAITS, unreached,
+};
+use pineapple::pause::{self, Plan};
+use serde_json::{Value, json};
+
+use super::super::carry::{gave, keep};
+use super::super::realms::NO_LINKS;
+use super::super::{Machine, machine, resumed, scratch};
+use super::every::{ALL, keeps_at};
+use super::pressing::ONLY_HERE;
+use super::{look, naming, runs_on};
+
+/// What the node of the machine that keeps no stops says of the act.
+const NO_FOLDER: &str = "its node, asked first, said mycelium: no-folder: bare's node keeps \
+                         no stops folder (exit status: 78)";
+
+/// `machine` as left out of `gift` of the stop on everything, its node
+/// having said `said`, noted as holding a copy from here where `held`.
+fn left_out(machine: &str, gift: Gift, said: Option<&str>, held: bool) -> LeftOut {
+    LeftOut {
+        name: ALL.to_owned(),
+        machine: machine.to_owned(),
+        realm: None,
+        gift,
+        said: said.map(str::to_owned),
+        held,
+    }
+}
+
+/// What a look of the daemon's from this machine at `at` journals.
+fn told(
+    looking: &mut Looking,
+    named: &Plan,
+    state: &Path,
+    at: u64,
+    here: &mut Machine,
+) -> Vec<String> {
+    let mut lines = Vec::new();
+    looking.look(named, state, "here", at, here, &mut |line| {
+        lines.push(line);
+    });
+    lines
+}
+
+/// A note under `state` of a stop on everything that `machine` holds
+/// a copy of, taken from here.
+fn noted_as_holding(state: &Path, machine: &str) -> PathBuf {
+    noted(state, machine, &json!({"id": ALL}))
+}
+
+/// A note under `state` of a stop on everything that names `machine`
+/// as holding `holds`.
+fn noted(state: &Path, machine: &str, holds: &Value) -> PathBuf {
+    let note = state.join(format!("carried/{ALL}.json"));
+    fs::create_dir_all(state.join("carried")).expect("a folder for the note");
+    let held = json!({"machines": [
+        {"machine": machine, "realm": null, "asked": false, "holds": holds},
+    ], "sent": 5});
+    fs::write(&note, held.to_string()).expect("a note of the stop");
+    note
+}
+
+#[test]
+fn a_machine_a_stop_on_everythings_act_isnt_for_is_asked_once_and_never_run() {
+    let state = scratch("node-every-unkept");
+    let mut here = machine();
+    here.says.insert("sessions", vec![ONLY_HERE.to_owned()]);
+    // Pressed on another machine, whose press's road is what runs the
+    // stop where a node takes none: a stop pressed here is asked of
+    // such a machine by this press's road (tests/pause/node/later.rs).
+    keep(&state, ALL, &pause::record(ALL, "mac", 1));
+    let named = naming(&["bare", "odd"]);
+    let mut carrier = Carrier::default();
+
+    let gives = look(&mut carrier, &named, &state, 1_000, &mut here);
+
+    assert_eq!(
+        (
+            gives,
+            keeps_at(&here, "bare"),
+            keeps_at(&here, "odd"),
+            runs_on(&here, "bare"),
+            runs_on(&here, "odd"),
+            state.join(format!("carried/{ALL}.json")).exists(),
+            unreached(&state, ALL),
+        ),
+        (vec![], 1, 1, 0, 0, false, Vec::<String>::new()),
+        "a machine whose node keeps no stops, and one that takes no word of this \
+         machine's, are each asked once and run nothing: the run is the press's \
+         own, on the machine it was pressed on, so neither is noted, told of as \
+         given or named as lacking the stop"
+    );
+    assert_eq!(
+        carrier.take_left_out(),
+        vec![
+            left_out("bare", Gift::Stop, Some(NO_FOLDER), false),
+            left_out("odd", Gift::Stop, None, false),
+        ],
+        "each is kept for the journal as left out, the one whose node said why \
+         with its words"
+    );
+
+    let again = look(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
+
+    assert_eq!(
+        (again, keeps_at(&here, "bare"), keeps_at(&here, "odd")),
+        (vec![], 1, 1),
+        "and neither is asked again a minute on"
+    );
+    let within = 1_000 + AGAIN_MOST_MS - 1;
+    look(&mut carrier, &named, &state, within, &mut here);
+    assert_eq!(
+        (keeps_at(&here, "bare"), carrier.take_left_out()),
+        (1, vec![]),
+        "nor within the hour, and nothing more is kept for the journal"
+    );
+
+    look(&mut carrier, &named, &state, within + 1, &mut here);
+
+    assert_eq!(
+        (keeps_at(&here, "bare"), keeps_at(&here, "odd")),
+        (2, 2),
+        "an hour after each was left out it is asked once more, since a name can \
+         be made again as a machine for agents"
+    );
+    assert_eq!(
+        carrier.take_left_out().len(),
+        2,
+        "and is kept for the journal again when it answers the same"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_noted_machine_whose_node_takes_no_act_at_a_stop_on_everythings_end_is_forgotten() {
+    let state = scratch("node-every-end-unkept");
+    let note = noted_as_holding(&state, "bare");
+    let (mut here, unnamed) = (machine(), naming(&[]));
+    let mut carrier = Carrier::default();
+
+    let told = look(&mut carrier, &unnamed, &state, 9_000, &mut here);
+
+    assert_eq!(
+        (
+            told,
+            keeps_at(&here, "bare"),
+            runs_on(&here, "bare"),
+            note.exists()
+        ),
+        (vec![], 1, 0, false),
+        "its node is asked the end once and nothing is run there: the machine itself \
+         now says the act isn't for it, as one made anew under the name does, so it \
+         is forgotten with nothing told as given or failed"
+    );
+    assert_eq!(
+        carrier.take_left_out(),
+        vec![left_out("bare", Gift::Removal, Some(NO_FOLDER), true)],
+        "and is kept for the journal as one noted as holding a copy from here, \
+         which may stand there with nothing left here to end it"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_out_of_reach_that_then_says_the_act_isnt_for_it_waits_on_nothing() {
+    let state = scratch("node-every-woke");
+    let mut here = machine();
+    pause::stop(&naming(&[]), &state, ALL, "here", 1, &mut here).expect("stops");
+    let named = naming(&["odd"]);
+    let mut carrier = Carrier::default();
+    here.unreached = Some(NO_LINKS);
+    look(&mut carrier, &named, &state, 1_000, &mut here);
+    carrier.keep(&state).expect("keeps who waits");
+    let waits = || fs::read_to_string(state.join(WAITS)).unwrap_or_default();
+    assert_eq!(
+        (unreached(&state, ALL), waits().contains("\"odd\"")),
+        (vec!["odd".to_owned()], true),
+        "with no link, the machine is named as lacking the stop and waits a minute"
+    );
+    here.unreached = None;
+
+    let gives = look(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
+    carrier.keep(&state).expect("keeps who waits");
+
+    assert_eq!(
+        (
+            gives,
+            unreached(&state, ALL),
+            state.join(format!("carried/{ALL}.json")).exists(),
+            waits().contains("\"odd\""),
+        ),
+        (vec![gave(ALL, "odd", Gift::Stop)], vec![], false, false),
+        "once it answers that the act isn't for it, it is left out of the carrier's \
+         copies and, having answered, waits on nothing; the press's own road asks \
+         it at that look, so it is named as lacking the stop no longer: {}",
+        waits()
+    );
+    assert_eq!(
+        carrier.take_left_out(),
+        vec![left_out("odd", Gift::Stop, None, false)],
+        "which the journal is told in its place"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_noted_machine_out_of_reach_at_its_end_that_then_says_the_act_isnt_for_it_waits_on_nothing() {
+    let state = scratch("node-every-end-woke");
+    let note = noted_as_holding(&state, "odd");
+    let (mut here, unnamed) = (machine(), naming(&[]));
+    let mut carrier = Carrier::default();
+    here.unreached = Some(NO_LINKS);
+    look(&mut carrier, &unnamed, &state, 1_000, &mut here);
+    carrier.keep(&state).expect("keeps who waits");
+    let waits = || fs::read_to_string(state.join(WAITS)).unwrap_or_default();
+    assert_eq!(
+        (note.exists(), waits().contains("\"odd\"")),
+        (true, true),
+        "with no link its end stays owed and the machine waits"
+    );
+    here.unreached = None;
+
+    let told = look(&mut carrier, &unnamed, &state, 1_000 + AGAIN_MS, &mut here);
+    carrier.keep(&state).expect("keeps who waits");
+
+    assert_eq!(
+        (told, note.exists(), waits().contains("\"odd\"")),
+        (vec![], false, false),
+        "once it answers that the act isn't for it, it is forgotten and, having \
+         answered, waits on nothing: {}",
+        waits()
+    );
+    assert_eq!(
+        carrier.take_left_out(),
+        vec![left_out("odd", Gift::Removal, None, true)],
+        "an end no link carried left it noted as holding the copy, so it is kept \
+         for the journal as one whose copy may stand"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_noted_machine_whose_node_takes_no_act_at_a_stop_on_everythings_resume_is_forgotten() {
+    let state = scratch("node-left-out-resume");
+    keep(&state, ALL, &pause::record(ALL, "mac", 1));
+    resumed(&state, 2_000);
+    let note = noted_as_holding(&state, "bare");
+    let (mut here, unnamed) = (machine(), naming(&[]));
+    let mut carrier = Carrier::default();
+
+    let told = look(&mut carrier, &unnamed, &state, 9_000, &mut here);
+
+    assert_eq!(
+        (
+            told,
+            carrier.take_left_out(),
+            keeps_at(&here, "bare"),
+            runs_on(&here, "bare"),
+            note.exists()
+        ),
+        (
+            vec![],
+            vec![left_out("bare", Gift::Resume, Some(NO_FOLDER), true)],
+            1,
+            0,
+            false
+        ),
+        "a machine noted as holding the stop that says, at its resume, that the act \
+         isn't for it is asked once, run nothing and forgotten, and is kept for the \
+         journal as one whose copy may stand"
+    );
+
+    look(
+        &mut carrier,
+        &unnamed,
+        &state,
+        9_000 + AGAIN_MOST_MS,
+        &mut here,
+    );
+
+    assert_eq!(
+        (keeps_at(&here, "bare"), carrier.take_left_out()),
+        (1, vec![]),
+        "and it is asked no more of the resume, the note naming it no longer"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_noted_machine_out_of_reach_at_its_resume_that_then_says_the_act_isnt_for_it_is_warned_of() {
+    let state = scratch("node-left-out-resume-woke");
+    keep(&state, ALL, &pause::record(ALL, "mac", 1));
+    resumed(&state, 2_000);
+    let note = noted_as_holding(&state, "bare");
+    let (mut here, unnamed) = (machine(), naming(&[]));
+    let mut carrier = Carrier::default();
+    here.unreached = Some(NO_LINKS);
+    look(&mut carrier, &unnamed, &state, 9_000, &mut here);
+    assert_eq!(
+        (carrier.take_left_out(), note.exists()),
+        (vec![], true),
+        "with no link its resume stays owed and it is noted still"
+    );
+    here.unreached = None;
+
+    look(&mut carrier, &unnamed, &state, 9_000 + AGAIN_MS, &mut here);
+
+    assert_eq!(
+        (carrier.take_left_out(), note.exists()),
+        (
+            vec![left_out("bare", Gift::Resume, Some(NO_FOLDER), true)],
+            false
+        ),
+        "a resume that failed at a machine noted as holding a copy leaves it noted \
+         as holding one, so once it answers that the act isn't for it, it is kept \
+         for the journal as one whose copy may stand"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_left_out_in_a_realm_is_kept_with_the_realm_it_was_asked_in() {
+    let state = scratch("node-left-out-realm");
+    keep(&state, ALL, &pause::record(ALL, "mac", 1));
+    let joined = Plan {
+        realms: vec!["personal".to_owned()],
+        ..naming(&[])
+    };
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+
+    look(&mut carrier, &joined, &state, 1_000, &mut here);
+
+    let builder: Vec<LeftOut> = carrier
+        .take_left_out()
+        .into_iter()
+        .filter(|left| left.machine == "builder")
+        .collect();
+    assert_eq!(
+        builder,
+        vec![LeftOut {
+            realm: Some("personal".to_owned()),
+            ..left_out("builder", Gift::Stop, None, false)
+        }],
+        "a machine listed in a realm and left out is kept with that realm, which \
+         the drop its line names is typed in"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_noted_only_as_asked_that_says_at_the_end_the_act_isnt_for_it_is_told_plainly() {
+    let state = scratch("node-left-out-asked");
+    let note = noted(&state, "odd", &Value::Null);
+    let (mut here, unnamed) = (machine(), naming(&[]));
+    let mut carrier = Carrier::default();
+
+    look(&mut carrier, &unnamed, &state, 9_000, &mut here);
+
+    assert_eq!(
+        (carrier.take_left_out(), note.exists()),
+        (vec![left_out("odd", Gift::Removal, None, false)], false),
+        "a machine the note names as holding nothing known, as one whose give \
+         failed, is forgotten at the end as any, and is not kept as one whose \
+         copy stands"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_left_out_while_the_clock_ran_ahead_is_asked_again_an_hour_from_the_step() {
+    let state = scratch("node-left-out-ahead");
+    let mut here = machine();
+    here.says.insert("sessions", vec![ONLY_HERE.to_owned()]);
+    keep(&state, ALL, &pause::record(ALL, "mac", 1));
+    let named = naming(&["odd"]);
+    let mut carrier = Carrier::default();
+    let ahead = 10 * AGAIN_MOST_MS;
+    look(&mut carrier, &named, &state, ahead, &mut here);
+
+    // The clock steps back.
+    look(&mut carrier, &named, &state, 1_000, &mut here);
+    look(&mut carrier, &named, &state, 999 + AGAIN_MOST_MS, &mut here);
+    assert_eq!(
+        keeps_at(&here, "odd"),
+        1,
+        "a machine left out by a clock that then stepped back is asked nothing \
+         within the hour after the step"
+    );
+
+    look(
+        &mut carrier,
+        &named,
+        &state,
+        1_000 + AGAIN_MOST_MS,
+        &mut here,
+    );
+
+    assert_eq!(
+        keeps_at(&here, "odd"),
+        2,
+        "and is asked again an hour from the first look after it, not an hour \
+         from a time yet to come"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_on_everything_kept_again_under_its_name_is_asked_of_each_machine_afresh() {
+    let state = scratch("node-left-out-again");
+    let record = pause::record(ALL, "mac", 1);
+    keep(&state, ALL, &record);
+    let named = naming(&["odd"]);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &named, &state, 1_000, &mut here);
+    fs::remove_file(state.join(format!("stops/{ALL}.json"))).expect("kept here no longer");
+    look(&mut carrier, &named, &state, 2_000, &mut here);
+    assert_eq!(
+        keeps_at(&here, "odd"),
+        1,
+        "a machine left out of a stop is asked nothing of its end"
+    );
+    keep(&state, ALL, &record);
+
+    look(&mut carrier, &named, &state, 3_000, &mut here);
+
+    assert_eq!(
+        keeps_at(&here, "odd"),
+        2,
+        "a stop kept here no longer is forgotten with whom it left out, so one \
+         kept again under its name is asked of the machine within the hour"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn each_machine_left_out_is_journalled_in_one_line_when_it_is_left_out() {
+    let state = scratch("node-left-out-told");
+    let mut here = machine();
+    pause::stop(&naming(&[]), &state, ALL, "here", 1, &mut here).expect("stops");
+    let named = naming(&["bare", "odd"]);
+    let mut looking = Looking::default();
+    let lines = told(&mut looking, &named, &state, 1_000, &mut here);
+
+    let then = "so no copy is given it from here: a stop pressed here is asked of it by \
+                the press's own road, and its node again in an hour while the stop stands";
+    assert_eq!(
+        lines,
+        vec![
+            format!("<4>left bare out of the stop {ALL}: {NO_FOLDER}, {then}"),
+            format!(
+                "left odd out of the stop {ALL}: its node takes no word of this \
+                 machine's, {then}"
+            ),
+            format!("gave bare the stop {ALL}"),
+            format!("gave odd the stop {ALL}"),
+        ],
+        "a look journals each machine it left out: as a warning the one that \
+         takes this machine's word and keeps no stop, plainly the one that takes \
+         no word of this machine's, and after them what the press's road, which \
+         asked each at that look, gave"
+    );
+
+    let lines = told(&mut looking, &named, &state, 1_000 + AGAIN_MS, &mut here);
+
+    assert_eq!(
+        lines,
+        Vec::<String>::new(),
+        "and says nothing more of either while it is asked nothing"
+    );
+    let _ = fs::remove_dir_all(&state);
+}

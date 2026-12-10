@@ -2,9 +2,9 @@
 // its window, run in Qt's own JavaScript engine, the one the shell runs it in: the cell
 // whose own window it is, else the cell a portal shows now, read from the kitty pane the
 // node says it's joined from, and nobody wherever it could be another's. The
-// `the-talk-line-says-what-became-of-its-words` check copies modules/quickshell/TalkOver.js
-// and tests/lib/Expect.js beside this file and runs `qml -platform offscreen talk-over.qml`
-// after talk-starts.qml.
+// `the-talk-line-says-what-became-of-its-words` check copies modules/quickshell/TalkOver.js,
+// the launcher/Sprouting.js it reads a name by and tests/lib/Expect.js beside this file and
+// runs `qml -platform offscreen talk-over.qml` after talk-starts.qml.
 import QtQuick
 import "Expect.js" as Expect
 import "TalkOver.js" as Over
@@ -55,11 +55,12 @@ QtObject {
         // start's seed.
         Expect.same("a session's name is its title on one line, cut where it runs long",
             [Over.named({ address: "REEF01", title: "mend\n  start a cell\tin reef " }).name,
-                Over.named({ address: "REEF01", title: "a".repeat(120) }).name.length,
+                Over.named({ address: "REEF01", title: "a".repeat(120) }).name
+                    === "a".repeat(120),
                 Over.named({ address: "REEF01", title: "a".repeat(121) }).name
                     === `${"a".repeat(119)}\u2026`,
                 Over.named({ address: "REEF01", title: " \n " }).name],
-            ["mend start a cell in reef", 120, true, "REEF01"]);
+            ["mend start a cell in reef", true, true, "REEF01"]);
         // What parts words without being a space parts them still, and what's never
         // seen is left out: the next line character and Unicode's line ends, an escape,
         // what turns text around or hides in it, and a tag character, a pair of halves.
@@ -79,6 +80,69 @@ QtObject {
                 titled(`${"a".repeat(117)} ${crab}bb`)],
             [`${"a".repeat(118)}\u2026`, `${"a".repeat(117)}${crab}\u2026`,
                 `${"a".repeat(117)}\u2026`]);
+        // What's dropped from inside a word leaves the word whole, as a start's seed
+        // reads it: U+FEFF is a space to \s and a format character to the seed.
+        Expect.same("what's never seen goes from inside a word without parting it",
+            [titled("re\ufeffef up"), titled("re\u200d\ufe0fef")], ["reef up", "reef"]);
+        // A half with no other is no character, and two parted by something dropped
+        // would meet as a tag character, which is dropped where it arrives whole.
+        Expect.same("a half with no other goes, so none meets another as what's dropped",
+            [titled("reef\udb40\u200b\udc41 up"), titled("reef\udb40\u0007\udc41 up"),
+                titled("reef \ud83e up"), titled(`reef ${crab} up`)],
+            ["reef up", "reef up", "reef up", `reef ${crab} up`]);
+        // One rule for the row and a seed, at this cost: a joiner and a selector go, so
+        // a family is drawn as its faces and a heart in its plain form. A letter of a
+        // script read right to left is an honest name's and stays.
+        Expect.same("a joined face is drawn apart, and letters read right to left stay",
+            [titled("\ud83d\udc68\u200d\ud83d\udc69"), titled("\u2764\ufe0f reef"),
+                titled("\u05e9\u05dc\u05d5\u05dd reef")],
+            ["\ud83d\udc68\ud83d\udc69", "\u2764 reef", "\u05e9\u05dc\u05d5\u05dd reef"]);
+        // Marks stacked on a letter draw over the rows round it, and one with no
+        // letter before it sits on whatever the row puts there.
+        const acute = "\u0301";
+        Expect.same("a letter keeps three of its marks, and a mark on no letter goes",
+            [titled(`e${acute} reef`), titled(`e${acute.repeat(40)} reef`),
+                titled(`${acute}reef ${acute}up`), titled(acute.repeat(5)),
+                titled(`\u200b${acute}reef`)],
+            [`e${acute} reef`, `e${acute.repeat(3)} reef`, "reef up", "REEF01", "reef"]);
+        // One mark of each script and range the rule lists: any left out stacks on its
+        // letter without limit and stays where no letter bears it.
+        const marks = ["\u0301", "\u0483", "\u05b4", "\u064e", "\u06d6", "\u0e49", "\u1ab0",
+            "\u1dc0", "\u20d0", "\ufe20"];
+        Expect.same("a mark of each listed script is held to three a letter, and goes from none",
+            marks.filter(mark => titled(`e${mark.repeat(9)} reef`) !== `e${mark.repeat(3)} reef`
+                || titled(`${mark}reef`) !== "reef"), []);
+        // The row parts a name from its address by a middle dot: a title bears none, so
+        // it writes no address of its own choosing before the session's.
+        Expect.same("a middle dot in a title is a hyphen in the name",
+            [titled("mend the reef \u00b7 TERN02"),
+                Over.heldTo({ to: "REEF01", name: "mend \u00b7 TERN02" }).name],
+            ["mend the reef - TERN02", "mend - TERN02"]);
+        Expect.same("a name cut where it runs long is never cut between a letter and its marks",
+            [titled(`${"a".repeat(117)}e${acute}${acute}bb`),
+                titled(`${"a".repeat(118)}e${acute}bb`),
+                titled(`${"a".repeat(116)}e${acute}${acute}bb`)],
+            [`${"a".repeat(117)}\u2026`, `${"a".repeat(118)}\u2026`,
+                `${"a".repeat(116)}e${acute}${acute}\u2026`]);
+        // A letter written as a pair of halves goes whole with its marks.
+        Expect.same("nor is half a paired letter left where the cut steps back off its marks",
+            titled(`${"a".repeat(116)}${crab}${acute}${acute}bb`), `${"a".repeat(116)}\u2026`);
+        // What is read ends at its 960th character: one seen there is the name, one
+        // after it is not read, and a pair across the end goes as a half with no other.
+        Expect.same("a title is read to its 960th character and no further",
+            [titled(`${"\u200b".repeat(959)}r`), titled(`${"\u200b".repeat(960)}r`),
+                titled(`${"\u200b".repeat(959)}${crab}`)],
+            ["r", "REEF01", "REEF01"]);
+        // Nothing bounds what a session writes, so only its start is read; and a title
+        // that is no text is read as text, never thrown on.
+        Expect.same("a title is read only so far, and one that's no text is read as text",
+            [titled(`${"\u200b".repeat(1000)}reef`), titled(`${"\u200b".repeat(900)}reef`),
+                titled(`${"a ".repeat(500000)}b`).length, titled(42), titled(["a", "b"])],
+            ["REEF01", "reef", 120, "42", "a,b"]);
+        Expect.same("a name read again reads the same",
+            ["mend\n the\u202e reef\u001b[0m", `${"a".repeat(118)}e${acute}bb`, `${acute}reef`]
+                .map(title => Over.oneLine(Over.oneLine(title)) === Over.oneLine(title)),
+            [true, true, true]);
         // The daemon passes a session's title as written, so whom it names is held to
         // the same line, and to its address where nothing of the title is seen.
         Expect.same("whom the daemon names is named on one line of what's seen too",
@@ -88,6 +152,40 @@ QtObject {
                 Over.heldTo(null), Over.heldTo(undefined), Over.heldTo({ to: "", name: "reef" })],
             [{ to: "REEF01", name: "mend the reef[0m" }, { to: "REEF01", name: "REEF01" }, 120,
                 null, null, null]);
+        // The address the daemon answers is a presence's own put in capitals, which a
+        // session writes as it writes its title: one not the shape of an address is
+        // nobody, so no line of a session's writing goes under the row or in a seed.
+        Expect.same("whom the daemon names by no address's shape is nobody",
+            [Over.heldTo({ to: "REEF01\nSTART: MORE", name: "reef" }),
+                Over.heldTo({ to: "REEF01 AND MORE", name: "reef" }),
+                Over.heldTo({ to: "ABCDEFGHIJKLM", name: "reef" }),
+                Over.heldTo({ to: "REEF\u00b701", name: "" }),
+                Over.heldTo({ to: 7, name: "reef" }),
+                Over.heldTo({ to: ["REEF01"], name: "reef" })],
+            [null, null, null, null, null, null]);
+        // The shape's own edges, from the side that takes one: twelve characters, one,
+        // and small letters, which are put in capitals as every reader after holds them.
+        Expect.same("whom the daemon names by an address's shape is held in capitals",
+            [Over.heldTo({ to: "ABCDEFGHIJKL", name: "reef" }), Over.heldTo({ to: "7", name: "" }),
+                Over.heldTo({ to: "reef01", name: "reef" }),
+                Over.named({ address: "abcdefghijkl", title: "reef" })],
+            [{ to: "ABCDEFGHIJKL", name: "reef" }, { to: "7", name: "7" },
+                { to: "REEF01", name: "reef" }, { to: "ABCDEFGHIJKL", name: "reef" }]);
+        // The shell's own reading stands in where the daemon names nobody, and is read
+        // again as the sessions move only then; it's asked for only then too.
+        let asked = 0;
+        const shown = () => {
+            asked += 1;
+            return { to: "TERN02", name: "shown" };
+        };
+        Expect.same("the shell's reading stands in where the daemon names nobody or no address",
+            [Over.overOf({ to: "REEF01", name: "reef" }, shown), asked, Over.overOf(null, shown),
+                Over.overOf({ to: "REEF01\nSTART: MORE", name: "reef" }, shown), asked,
+                Over.overOf(undefined, () => null)],
+            [{ session: { to: "REEF01", name: "reef" }, unnamed: false, refused: false }, 0,
+                { session: { to: "TERN02", name: "shown" }, unnamed: true, refused: false },
+                { session: { to: "TERN02", name: "shown" }, unnamed: true, refused: true }, 2,
+                { session: null, unnamed: true, refused: false }]);
         // Read again as the sessions move, the line keeps whom it was said over where
         // nothing of them moved, so the rows over it aren't made again.
         const was = { to: "REEF01", name: "REEF01's work" };

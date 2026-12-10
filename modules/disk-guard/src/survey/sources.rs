@@ -11,6 +11,7 @@ use crate::activity;
 use crate::band::Band;
 use crate::config::{CacheProtocol, Nix, Source};
 use crate::git;
+use crate::parks::Parks;
 use crate::plan::{Candidate, Class};
 use crate::shared::{Ledgers, Shared};
 use crate::units::Span;
@@ -249,11 +250,32 @@ pub(super) enum Worked {
 }
 
 impl Worked {
-    pub(super) fn read(sessions: Option<&Path>, rosters: Option<&Path>, world: &World) -> Self {
+    /// Reads the sessions' records in `sessions` and the hosts' rosters,
+    /// with what the markers of parked sessions said as the survey began,
+    /// `parks`, where the source names them, counting in `world` what
+    /// they held and which told less. A source that names markers and no
+    /// records still holds the quests the markers name, and those its
+    /// hosts' rosters do, as one whose records' folder isn't there.
+    pub(super) fn read(
+        sessions: Option<&Path>,
+        (rosters, parks): (Option<&Path>, Option<&Parks>),
+        world: &mut World,
+    ) -> Self {
+        let none = Parks::default();
+        let named = parks.is_some();
+        let parks = parks.unwrap_or(&none);
+        world.parked.0 += parks.quests.len();
+        world.parked.1.extend(parks.untold.iter().cloned());
         let Some(sessions) = sessions else {
-            return Worked::Unknown;
+            return if named {
+                let mut live = rosters.map_or_default(workspaces::hosted);
+                live.extend(parks.quests.iter().cloned());
+                Worked::These(live)
+            } else {
+                Worked::Unknown
+            };
         };
-        workspaces::worked_on(sessions, rosters, world.processes, &world.boot)
+        workspaces::worked_on(sessions, (rosters, parks), world.processes, &world.boot)
             .map_or(Worked::Any, Worked::These)
     }
 }

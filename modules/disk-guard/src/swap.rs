@@ -7,6 +7,16 @@
 //! account's guard reads it at each heartbeat and keeps each day's most,
 //! both of swap in use and of the part truly written to the disk, which
 //! leaves out what zswap still holds compressed in memory.
+//!
+//! What a swap file must hold at its most is a hibernation: every page
+//! of programs' memory is by then either swapped or in the image, and
+//! the image is written to the file too. So each day's most of programs'
+//! memory, in RAM and swapped at one moment with each page counted once,
+//! is kept beside the other two. It isn't the whole of what the file
+//! must hold: the image keeps other pages beside, the page cache and the
+//! kernel's own, which the kernel holds to its `image_size`, two fifths
+//! of memory unless set, where it can free down to that, and to half of
+//! memory at the most.
 
 use crate::state;
 use serde::{Deserialize, Serialize};
@@ -32,6 +42,11 @@ pub struct Reading {
     /// The part of that written to the disk: zswap keeps the rest
     /// compressed in memory, though each page of it has its place in swap.
     pub on_disk: u64,
+    /// Programs' memory, each page once: what is in RAM, which the kernel
+    /// lists as anonymous and tmpfs's is among, and swap in use, less
+    /// the swap cache, whose pages are in both. None where the kernel
+    /// doesn't say all three.
+    pub programs: Option<u64>,
 }
 
 /// What `/proc/meminfo` says of swap, or none where it has none, or isn't
@@ -51,9 +66,20 @@ pub fn reading(meminfo: &str) -> Option<Reading> {
     let used = total.checked_sub(bytes("SwapFree")?)?;
     // A kernel without zswap says nothing of it, and writes all it swaps.
     let held = bytes("Zswapped").unwrap_or(0);
+    // A page read back from swap keeps its place there while it sits in
+    // memory, and the kernel counts it in both: a hibernation holds it
+    // once, so the swap cache comes off the sum.
+    let in_memory = bytes("Active(anon)").zip(bytes("Inactive(anon)"));
+    let programs = in_memory
+        .zip(bytes("SwapCached"))
+        .and_then(|((active, inactive), cached)| {
+            let both = active.checked_add(inactive)?.checked_add(used)?;
+            Some(both.saturating_sub(cached))
+        });
     Some(Reading {
         used,
         on_disk: used.saturating_sub(held),
+        programs,
     })
 }
 
@@ -62,6 +88,9 @@ pub fn reading(meminfo: &str) -> Option<Reading> {
 pub struct Peak {
     pub used: u64,
     pub on_disk: u64,
+    /// None for a day a guard from before it was read kept.
+    #[serde(default)]
+    pub programs: Option<u64>,
 }
 
 /// Each day's most, by the day in UTC as `2026-12-09`.
@@ -107,6 +136,14 @@ pub fn note(peaks: &mut Peaks, now: f64, reading: Reading) -> bool {
             *kept = read;
             changed = true;
         }
+    }
+    if let Some(read) = reading.programs
+        && peak
+            .programs
+            .is_none_or(|kept| read >= kept.saturating_add(STEP))
+    {
+        peak.programs = Some(read);
+        changed = true;
     }
     changed
 }

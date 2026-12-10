@@ -295,7 +295,11 @@ at what the head lands as, the head itself where it holds main and else
 the commit merging it into main makes, and refuses a head they fail at:
 each judges the whole tree, so two changes that touch no file of each
 other's can fail one together, as two did the held count of repeated
-lines on 7 December. They are built on the asking machine, in seconds
+lines on 7 December. On 10 December a lock's new rows of
+`modules/mycelium/callers.nix` and a change that rewrote the calls they
+marked did the same to the check that reads those rows, so
+`every-call-to-mycelium-is-where-its-row-says`, which reads the rows'
+marks and builds no mycelium, is on the list. They are built on the asking machine, in seconds
 where its store holds code-health as the tree builds it and in minutes
 where it doesn't, the build stopped at fifteen minutes, or at thirty
 seconds for each check it builds where that is longer, up to an hour, however
@@ -737,6 +741,22 @@ log says each of these, and a round's line names the machine each such pass
 was counted from. With no file, nothing is sent, and a file that names
 machines with no line pinning a run to one, or two machines a run on one of
 which would be taken for the other's, is refused whole.
+
+A pass counted so says the other machine was asked for the net's own build,
+not that the two build alike. So the net builds one counted pass in ten on
+its own machine too, and the first from a machine it hasn't held against its
+own yet, each known by its name and its own id, so a machine made anew is
+another. The run is made beside the rounds and holds none. One that fails
+there is made once more: a pass then is said as a pass on a second run, and
+a second failure says the machines build apart, with the three logs' hashes,
+and takes `elsewhere.json` away, kept as `elsewhere.differs.json`, so nothing
+more is sent until its keeper lays it again. A run no builder took, or that
+never ended, is no failure: it is tried again later, three times at most. A
+failure only in subtests main lists as quarantined counts as a pass, as in a
+round, and a run that built nothing, its build in the store already, is said
+as no run made. A paused or held net starts none. Each run's note under
+`elsewhere/` keeps what became of its pass, and `again/` keeps the count, the
+machines a pass was made again between and the logs of two runs that failed.
 
 A search with no room asks there, not in the round, whether main's
 newest head fixed its test. A switch leaves the net running, since stopping

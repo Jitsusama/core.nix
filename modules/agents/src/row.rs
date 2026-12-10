@@ -11,6 +11,7 @@
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::address;
 use crate::figures::{self, Item};
 use crate::joels::JoelCan;
 use crate::said::{Said, fill};
@@ -576,25 +577,13 @@ fn machine_shaped(name: &str) -> bool {
 
 /// A cell's place on the realm's map, as the map reads one from its
 /// address (modules/mycelium/site/view.js's fromHash): the cell's address
-/// after `#cell=`, encoded as the map's own links encode one
-/// (`encodeURIComponent`), so an address with anything a link reads as its
-/// own, a receptor's name with a space or a slash, still names that cell.
-/// None where the daemon was told of no map, or for one with no address,
-/// which is no cell the map could find.
+/// after `#cell=`, as it stands: a session's address is letters and
+/// digits (address.rs), none of which a link reads as its own. None
+/// where the daemon was told of no map, or for a name that's no address,
+/// whoever hands it one, which is no cell the map could find.
 fn on_map(map: Option<&str>, address: &str) -> Option<String> {
-    const HEX: &[u8; 16] = b"0123456789ABCDEF";
-    let map = map.filter(|_| !address.is_empty())?;
-    let mut link = format!("{map}#cell=");
-    for byte in address.bytes() {
-        if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
-            link.push(char::from(byte));
-        } else {
-            link.push('%');
-            link.push(char::from(HEX[usize::from(byte >> 4)]));
-            link.push(char::from(HEX[usize::from(byte & 15)]));
-        }
-    }
-    Some(link)
+    let map = map.filter(|_| address::shaped(address))?;
+    Some(format!("{map}#cell={address}"))
 }
 
 /// How a session stands to Joel, how it would stand wanting nothing when
@@ -1146,20 +1135,18 @@ mod tests {
     }
 
     #[test]
-    fn told_of_a_map_it_opens_its_place_there_by_its_address_encoded_and_none_untold() {
+    fn told_of_a_map_it_opens_its_place_there_by_its_address_and_none_untold() {
         let mapped = Given {
             map: Some("http://sites.localhost:8484/mycelium/"),
             ..given()
         };
         let mut record = working();
-        // A receptor's name may hold what a link reads as its own.
-        record["presence"]["addresses"] = json!(["reef watch/2#é"]);
         let row = made(&record, Place::default(), &mapped);
         assert_eq!(row.acts.join(" "), "switch talk map pause stop close");
         assert_eq!(
             row.act("map"),
             json!({"key": "verb:agent:map",
-                "open": "http://sites.localhost:8484/mycelium/#cell=reef%20watch%2F2%23%C3%A9"}),
+                "open": "http://sites.localhost:8484/mycelium/#cell=P"}),
             "it asks the daemon nothing, and says its link whole"
         );
         assert_eq!(
@@ -1168,13 +1155,21 @@ mod tests {
             "no other act opens anything"
         );
         // Told of no map, none is offered, so there's never a dead link;
-        // nor for one with no address, which is no cell the map finds.
+        // nor for one with no address, which is no cell the map finds:
+        // a name with what a link reads as its own is none (address.rs).
         let untold = made(&record, Place::default(), &given());
         assert_eq!(untold.acts.join(" "), "switch talk pause stop close");
         assert_eq!(untold.act("map").get("open"), None);
-        record["presence"]["addresses"] = json!([]);
-        let unnamed = made(&record, Place::default(), &mapped);
-        assert_eq!(unnamed.acts.join(" "), "switch talk pause stop close");
+        for none in [json!([]), json!(["reef watch/2#é"])] {
+            record["presence"]["addresses"] = none;
+            let unnamed = made(&record, Place::default(), &mapped);
+            assert_eq!(unnamed.acts.join(" "), "switch talk pause stop close");
+        }
+        assert_eq!(
+            on_map(mapped.map, "reef watch/2#é"),
+            None,
+            "nor is a link made of one handed it any other way"
+        );
     }
 
     /// Joel, 2026-12-08, told to type `mycelium carry` at a prompt to

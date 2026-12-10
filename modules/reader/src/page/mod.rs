@@ -829,20 +829,25 @@ pub fn set_first(file: &str, reach: Option<usize>, width: Width) -> Result<First
     let start = Instant::now();
     let mut parts = Vec::new();
     let markdown = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+    // The first set is the page that shows first, so these are the words
+    // an ask for its pictures is for until another takes its place.
+    crate::web::shows(std::path::Path::new(file), &markdown);
     let mut world = timed(&mut parts, "world", new_world);
     let pieces = timed(&mut parts, "pieces", Pieces::new);
     let mut costs = Costs::default();
-    let base = std::path::Path::new(file).parent().map(|dir| {
-        if dir.as_os_str().is_empty() {
-            std::path::Path::new(".")
-        } else {
-            dir
-        }
-    });
-    let about = about(std::path::Path::new(file), &markdown);
+    let path = std::path::Path::new(file);
+    let about = about(path, &markdown);
     let title = crate::title::of(std::path::Path::new(file), &markdown);
     let program = timed(&mut parts, "walk", || {
-        walk::program(&markdown, &about, base, &pieces, &world, width, &mut costs)
+        walk::program(
+            &markdown,
+            &about,
+            Some(path),
+            &pieces,
+            &world,
+            width,
+            &mut costs,
+        )
     });
     let (head, blocks) = walk::blocks(&program, &world, width);
     let mut first = head;
@@ -899,10 +904,19 @@ pub struct Setter {
     pieces: Pieces,
     width: Width,
     title: String,
+    /// The file's words as it last set them.
+    source: String,
     /// The words it last set, hashed, and whether they had changed from
     /// the set before.
     words: Option<u64>,
     edited: bool,
+}
+
+/// What a page was set from: the window's title for its file, and the
+/// file's words as they were read for it.
+pub struct SetFrom {
+    pub title: String,
+    pub words: String,
 }
 
 impl Setter {
@@ -913,6 +927,7 @@ impl Setter {
             pieces: Pieces::new(),
             width: Width::whole(),
             title: String::new(),
+            source: String::new(),
             words: None,
             edited: false,
         }
@@ -941,16 +956,24 @@ impl Setter {
         &self.file
     }
 
-    /// The window's title for the file, as it was last set.
-    pub fn title(&self) -> &str {
-        &self.title
+    /// What the file was last set from.
+    pub fn set_from(&self) -> SetFrom {
+        SetFrom {
+            title: self.title.clone(),
+            words: self.source.clone(),
+        }
     }
 
     /// The whole file as it is now, as one tall page, and how long that took.
     pub fn set(&mut self) -> Result<(Page, f64), String> {
         let start = Instant::now();
-        let markdown =
-            std::fs::read_to_string(&self.file).map_err(|e| format!("{}: {e}", self.file))?;
+        let markdown = std::fs::read_to_string(&self.file).map_err(|e| {
+            // No words were read, so none an ask for its pictures could
+            // be for: left standing, it was taken whenever the file next
+            // read as it had, no key pressed then.
+            crate::web::ask_over(std::path::Path::new(&self.file));
+            format!("{}: {e}", self.file)
+        })?;
         let mut words = std::hash::DefaultHasher::new();
         std::hash::Hash::hash(&markdown, &mut words);
         let words = std::hash::Hasher::finish(&words);
@@ -958,23 +981,17 @@ impl Setter {
         self.words = Some(words);
         let path = std::path::Path::new(&self.file);
         self.title = crate::title::of(path, &markdown);
-        let base = path.parent().map(|dir| {
-            if dir.as_os_str().is_empty() {
-                std::path::Path::new(".")
-            } else {
-                dir
-            }
-        });
         let mut costs = Costs::default();
         let program = walk::program(
             &markdown,
             &about(path, &markdown),
-            base,
+            Some(path),
             &self.pieces,
             &self.world,
             self.width,
             &mut costs,
         );
+        self.source = markdown;
         let page = set_page(&mut self.world, &program)?;
         Ok((page, start.elapsed().as_secs_f64() * 1000.0))
     }

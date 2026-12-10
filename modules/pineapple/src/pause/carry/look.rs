@@ -1,7 +1,8 @@
 //! One look of the carrier as the daemon runs it every few seconds, and
 //! the journal lines it makes: each stop given or not, told as [`Told`]
-//! says, why the machines couldn't all be listed, told as [`Unlisted`]
-//! says, and why the waits couldn't be kept when that changes. It hands
+//! says, each machine left out of a stop on everything, why the
+//! machines couldn't all be listed, told as [`Unlisted`] says, and why
+//! the waits couldn't be kept when that changes. It hands
 //! its lines to the caller rather than printing them, and takes its clock
 //! and its runs from the caller, so a case can step the clock between two
 //! looks and see what each says, and when, and what each leaves on disk.
@@ -88,6 +89,12 @@ impl Looking {
         let unkept = self.keep_waits(state);
         for line in self.unlisted.tells(&listing, at) {
             tell(line);
+        }
+        // Told ahead of what was given: a machine left out of a stop
+        // pressed here is asked it by the press's road in the same
+        // look, which reads rightly only after why no copy was given.
+        for one in self.carrier.take_left_out() {
+            tell(one.line());
         }
         for one in gives {
             if self.told.tells(&one, at) {

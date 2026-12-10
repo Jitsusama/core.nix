@@ -159,6 +159,14 @@ def test_a_hibernated_machine_comes_back_as_it_was(swapping: QemuMachine) -> Non
     assert swapping.succeed("swapon --show=NAME --noheadings").count("/swap/swapfile") == 1
 
 
+def test_the_swap_file_read_back_from_is_still_the_size_it_was(swapping: QemuMachine) -> None:
+    """The header a kernel leaves once it has read its image back says the file's size."""
+    # The kernel keeps the mark it replaced beside the one it put back. Read
+    # as another size, the file would be said to wait on a header.
+    said = swapping.succeed("swap-file-sized /swap/swapfile 1536M")
+    assert said == "", f"the program that sizes a swap file said: {said}"
+
+
 def test_coming_back_through_the_disk_prompt_lets_the_lock_go(swapping: QemuMachine) -> None:
     """The PIN typed at the disk is the one prompt: hibernate-unlock lets the lock go."""
     swapping.wait_until_succeeds(f"journalctl --boot --grep '{LET_GO}'", timeout=30)

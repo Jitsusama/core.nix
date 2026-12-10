@@ -17,15 +17,7 @@
 }:
 let
   cfg = config.jitsusama.disk;
-  swapFileGrows = pkgs.writeShellApplication {
-    name = "swap-file-grows";
-    runtimeInputs = [
-      pkgs.btrfs-progs
-      pkgs.coreutils
-      pkgs.gnugrep
-    ];
-    text = builtins.readFile ./swap-file-grows.sh;
-  };
+  swapFileSized = pkgs.callPackage ./swap-file-sized.nix { };
   chunksGivenBack = pkgs.writeShellApplication {
     name = "chunks-given-back";
     runtimeInputs = [
@@ -152,7 +144,18 @@ in
     swapSize = lib.mkOption {
       type = lib.types.str;
       example = "64G";
-      description = "The size of the swap file, at least the memory's, so the machine can hibernate.";
+      description = ''
+        The size of the swap file, at least the memory's, so the machine can
+        hibernate: what programs hold that doesn't fit in the image is swapped
+        first and the image is written beside it, so the file has to hold a
+        memory full of programs and whatever is swapped already. A machine
+        that changes it has its file made this size as it next starts: bigger
+        where the disk has room for the new file beside the old one and
+        20 GiB more, and smaller where the size is still at least the
+        memory's. A smaller size than that, or too little room, changes
+        nothing: the file stays as it was and the unit that sizes it fails,
+        saying so, at the switch that set the size and at each start after.
+      '';
     };
     installKey = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
@@ -213,29 +216,11 @@ in
   # the disk opens as it would with the plugins.
   config.environment.systemPackages = [ cryptsetup ];
 
-  # disko makes the swap file only when it installs, so a machine whose
-  # swapSize grew since grows its file as it next starts, before anything
-  # swaps to it (swap-file-grows.sh says when it won't). Never on a switch,
-  # since the file is in use then. Swap starts before local-fs.target, so
-  # this does too, without the default dependencies that would order it
-  # after basic.target and make a loop systemd breaks by dropping jobs.
-  config.systemd.services.swap-file-grows = {
-    description = "Grow the swap file to ${cfg.swapSize}";
-    wantedBy = [ "swap-swapfile.swap" ];
-    before = [
-      "swap-swapfile.swap"
-      "shutdown.target"
-    ];
-    unitConfig = {
-      DefaultDependencies = false;
-      RequiresMountsFor = "/swap";
-    };
-    conflicts = [ "shutdown.target" ];
-    restartIfChanged = false;
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${swapFileGrows}/bin/swap-file-grows /swap/swapfile ${cfg.swapSize}";
-    };
+  # The swap file is made the machine's size as it starts, before anything
+  # swaps to it (swap-file-unit.nix says how and why).
+  config.systemd.services.swap-file-sized = import ./swap-file-unit.nix {
+    sized = swapFileSized;
+    size = cfg.swapSize;
   };
 
   # Deletes leave data chunks part empty, and Btrfs never gives one back
@@ -244,23 +229,66 @@ in
   # Deletes leave metadata chunks part empty too, and the room they hold
   # empty reads as used, so with enough of the disk in no chunk the same
   # script packs them and gives the emptied ones back. It runs at night,
-  # so a balance's reads and writes never land on a call:
-  # the timer fires at 03:00, and the script itself balances only from
+  # so a balance's reads and writes seldom land on someone's work, and
+  # where someone is at the machine it waits for them to go: it reads
+  # the mark an account's session keeps while its owner is there
+  # (`someone-at-the-machine` in the account's runtime folder), balances
+  # only with none, and ends a step under way within seconds of one
+  # appearing, to run it again once they have gone. A balance holds
+  # every write to the chunks it moves, which someone typing feels as
+  # the machine stopping. A night someone is there until 06:00 balances
+  # nothing, says so and ends well, and each wait is said as it begins
+  # and as it ends. The mark is narrower than what a
+  # followed switch waits on (an unlocked session too): hands off the
+  # keys two minutes reads as gone, which a balance may take since it
+  # ends at the next key, and a session left unlocked all night doesn't
+  # keep the disk from being mended.
+  # A step moves a few chunks, ten of data or four of metadata, and is
+  # gone over again while it moved that many and left more room, so one
+  # ended for someone loses little, and each says what it moved; a
+  # count btrfs doesn't say is said once and taken as that many. Only a
+  # half-full step that ran out of chunks, or of room, says files must
+  # go. Under
+  # a fifth of the room wanted in no chunk the disk can't wait for
+  # whoever is there: data chunks are then balanced with them there, a
+  # chunk at a time with ten seconds between, until a GiB past that
+  # fifth is in no chunk, and the night says what was in no chunk before
+  # and after. Metadata chunks are packed only with nobody there, and
+  # a wait of theirs gives way to the data chunks once the room falls
+  # under the fifth. A night that ends with under that fifth in no chunk
+  # says the room it last read and the fifth at error priority, and
+  # keeps them with when it ended in the folder it is named until a night
+  # ends with the fifth or more: the disk is then short of room in no
+  # chunk, which df doesn't show. It ends as it otherwise would, since
+  # a unit left failed fails every switch that ends while it is, and
+  # its failed mark is gone at its next start with the disk as short.
+  # The timer fires at 03:00, and the script itself balances only from
   # 01:00 to 06:00, ending a step still running at 06:00, since a laptop
   # asleep at 03:00 fires it on waking and a switch can fire it at any
   # hour. Its own 06:00 bounds it; systemd's bound is the longest night,
   # six hours from 01:00 when the clocks go back, and the minute a step
-  # is given to die, so it never fails a night the script would end well. Stopping it cancels
-  # the balance, as the kernel does for a balance whose process is dying. The weights put
-  # it behind other work wherever io.cost or the processor's shares hold;
-  # an NVMe disk's own scheduler honours no I/O class.
+  # is given to die, so it never fails a night the script would end well.
+  # Stopping it cancels the balance, as the kernel does for a balance
+  # whose process is dying. The weights put it behind other work wherever
+  # io.cost or the processor's shares hold; an NVMe disk's own scheduler
+  # honours no I/O class. What a step says is kept in the unit's runtime
+  # folder, in memory, since a disk short of room may take no new file.
+  # The unit reads the accounts' runtime folders as root, so it sets
+  # nothing that hides them, maps root to another account or runs it
+  # as one: a folder it couldn't look in is taken for someone there,
+  # and the night ends failed for it. It names the folder the word of a
+  # night that ended short is kept in, which the night makes: asked of
+  # systemd as a state folder, one it couldn't make on a disk with no
+  # room for it would fail the unit before it balanced anything.
   config.systemd.services.chunks-given-back = {
     description = "Give back the chunks Btrfs holds empty";
     restartIfChanged = false;
+    environment.CHUNKS_GIVEN_BACK_STATE = "/var/lib/chunks-given-back";
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${chunksGivenBack}/bin/chunks-given-back /";
       TimeoutStartSec = "6h 5min";
+      RuntimeDirectory = "chunks-given-back";
       Slice = "background.slice";
       CPUWeight = 1;
       IOWeight = 1;

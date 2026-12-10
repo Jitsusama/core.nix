@@ -597,13 +597,13 @@ impl<Out: Write> Window<Out> {
                         Does::Send(bytes) => self.joined.write(bytes),
                         Does::Go(motion, times) => self.joined.go(motion, times),
                         Does::Point { column, row } => self.joined.point(column, row),
-                        Does::Scroll(by) => self.joined.scroll(by),
+                        Does::Scroll(by) => self.scrolls(by),
                         Does::Fold(fold) => self.folds(fold),
                         Does::Seek(seek) => self.seeks(&seek),
                         Does::Select(span) => self.selects(span, selecting),
                         Does::Yank => self.yanks()?,
-                        Does::OtherEnd => self.joined.other_end(),
-                        Does::Object(object, times) => self.takes(object, times),
+                        Does::Yanks(taken, times) => self.yanks_from_normal(taken, times)?,
+                        Does::OtherEnd | Does::Reselect | Does::Object(..) => self.reselects(&does),
                         Does::Pick => self.picks(),
                         Does::Repick => self.picks_again(),
                         Does::Copy(count) => self.copies(count)?,
@@ -617,6 +617,7 @@ impl<Out: Write> Window<Out> {
                         Does::Outline => self.outlines(),
                         Does::Keys => self.lists_keys(),
                         Does::Part { back, times } => self.joined.part(back, times),
+                        Does::Jump(_) | Does::Mark(_) => self.jumps(&does),
                         Does::Out => self.out(),
                         Does::Back => self.back(),
                         Does::Next => self.next(),
@@ -5294,7 +5295,7 @@ mod tests {
     }
 
     #[test]
-    fn the_realm_s_next_window_opens_with_the_buffers_the_last_kept_that_the_node_holds() {
+    fn the_realm_s_next_window_opens_with_the_buffers_the_last_kept_held_by_the_node_or_not() {
         let script = "echo ready; sleep 30";
         let (opens, state) = keeping("buffers", script, Came::Named);
         let kept = state.last("home").beside("buffers").expect("a file");
@@ -5325,20 +5326,83 @@ mod tests {
         runs(&mut opened, "bd 1");
         assert_eq!(read(), "MIRROR\n", "a buffer taken off is kept");
         drop(opened);
-        // A cell the node holds no more is no buffer of the next
-        // window's, which numbers those kept from one and lists the
-        // cell it opens on after them.
+        // A cell the node doesn't hold, as none of his is just after
+        // a reboot, is a buffer of the next window's still, as a
+        // buffer of his editor's leaves its list by `:bd` alone: the
+        // window numbers those kept from one, lists the cell it
+        // opens on after them, and says the one not held gone, with
+        // no mark of a buffer loaded.
         std::fs::write(&kept, "CLOSED\nMIRROR\n").expect("it's written");
         let mut opened = window_on(next(&state), (60, 14));
         opened.until("ready");
-        assert_eq!(read(), "MIRROR\nGATE01\n", "the list isn't kept anew");
+        assert_eq!(read(), "CLOSED\nMIRROR\nGATE01\n", "one not held is let go");
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
         runs(&mut opened, "ls");
-        assert!(lists(&opened, "Buffers", "2 of 2"), "{:?}", opened.rows());
+        assert!(lists(&opened, "Buffers", "3 of 3"), "{:?}", opened.rows());
         let gate = row_of(&opened, "Gate on a Room");
-        assert!(gate.contains("2 %a"), "{gate:?} isn't after those kept");
+        assert!(gate.contains("3 %a"), "{gate:?} isn't after those kept");
         let mirror = row_of(&opened, "The Mirror Builds");
-        assert!(mirror.contains("1 #h"), "{mirror:?} isn't numbered anew");
+        assert!(mirror.contains("2 #h"), "{mirror:?} isn't numbered anew");
+        let closed = row_of(&opened, "CLOSED");
+        assert!(closed.contains("1    gone"), "{closed:?} isn't said gone");
+        // It is found again once the node holds it, as a cell begun
+        // again after a boot is: under its name, a buffer hidden.
+        node_says(&mut opened, &[says("CLOSED", "shut Doors Open", "quiet")]);
+        opened.type_in("j");
+        let closed = row_of(&opened, "CLOSED");
+        assert!(closed.contains("1  h"), "{closed:?} isn't found again");
+        assert!(!closed.contains("gone"), "{closed:?} is said gone still");
+        runs(&mut opened, "b closed");
+        let asked = opened.asked();
+        assert!(asked.contains(&"join CLOSED".to_owned()), "{asked:?}");
+    }
+
+    #[test]
+    fn a_buffer_the_node_holds_no_cell_for_is_listed_gone_opens_nothing_and_goes_by_dd() {
+        let script = "echo ready; sleep 30";
+        let (opens, state) = keeping("buffers-gone", script, Came::Named);
+        let kept = state.last("home").beside("buffers").expect("a file");
+        let read = || std::fs::read_to_string(&kept).unwrap_or_default();
+        std::fs::create_dir_all(kept.parent().expect("a folder")).expect("it's made");
+        let before = "CLOSED\nSTALE1\nSPENT1\nENDED1\nMIRROR\n";
+        std::fs::write(&kept, before).expect("it's written");
+        let mut opened = window_on(opens, (60, 16));
+        opened.until("ready");
+        assert_eq!(
+            read(),
+            format!("{before}GATE01\n"),
+            "one not held is let go"
+        );
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        runs(&mut opened, "ls");
+        assert!(lists(&opened, "Buffers", "6 of 6"), "{:?}", opened.rows());
+        let _looked = opened.asked();
+        // On its row no session is watched, there being none, and
+        // Return opens nothing and asks the node nothing.
+        opened.type_in("gg");
+        assert_eq!(opened.asked(), ["look away"], "a cell not held was watched");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        notes(&opened, &["nothing to open: CLOSED is gone"]);
+        assert_eq!(opened.asked(), [""; 0], "a cell not held was asked for");
+        // By its address it is said gone as by its number, though a
+        // buffer the node holds is called by a name that holds it.
+        node_says(&mut opened, &[says("MIRROR", "the Closed Mirror", "quiet")]);
+        runs(&mut opened, "b closed");
+        notes(&opened, &["gone: CLOSED"]);
+        assert_eq!(opened.asked(), [""; 0], "another was opened for it");
+        // `dd` on its row takes it off for good, and says of no cell
+        // that it runs on; nor do rows that are each gone.
+        opened.type_in("dd");
+        notes(&opened, &["buffer 1 deleted"]);
+        assert_eq!(read(), "STALE1\nSPENT1\nENDED1\nMIRROR\nGATE01\n");
+        opened.type_in("2dd");
+        notes(&opened, &["2 buffers deleted"]);
+        assert_eq!(read(), "ENDED1\nMIRROR\nGATE01\n", "they are kept off");
+        // Of rows one of which the node holds, that one's runs on.
+        opened.type_in("2dd");
+        notes(&opened, &["2 buffers deleted", "their cells run on"]);
+        assert_eq!(read(), "GATE01\n", "they are kept off");
+        assert!(lists(&opened, "Buffers", "1 of 1"), "{:?}", opened.rows());
     }
 
     #[test]
@@ -7835,6 +7899,101 @@ mod tests {
     }
 
     #[test]
+    fn g_v_selects_again_what_was_last_selected_on_the_cell_or_the_line_says_why_not() {
+        let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
+        opened.until("five");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("gv");
+        let none = (" NOR", "nothing selected here yet");
+        assert_eq!(sides(&opened.rows()[7]), none);
+        assert_eq!(lit(&opened), vec![], "it lit something all the same");
+        // One by letters that Escape ended, from wherever he's gone.
+        opened.type_in("2k0vej");
+        let was = lit(&opened);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("jgv");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "2 lines"));
+        assert_eq!(lit(&opened), was);
+        // The keys move the end the cursor was at.
+        opened.type_in("k");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "3 characters"));
+        // One by lines that y ended is by lines again, over what the
+        // copy left lit.
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        opened.type_in("jygv");
+        assert_eq!(sides(&opened.rows()[7]), (" V-L", "2 lines"));
+        assert_eq!(lit(&opened).len(), 8 + 11);
+        // And Escape ends it as it ends any.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        assert_eq!(at_left(&opened.rows()[7]), " NOR");
+        assert_eq!(lit(&opened), vec![], "ended, it's lit still");
+    }
+
+    /// The row the cursor is on, by the line a V lights.
+    fn lit_row(opened: &mut Opened) -> Option<u16> {
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        let row = lit(opened).first().map(|(_, row)| *row);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        row
+    }
+
+    #[test]
+    fn m_and_a_letter_names_the_cursor_s_place_and_a_quote_and_the_letter_goes_back_to_it() {
+        let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
+        opened.until("five");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("'a");
+        assert_eq!(sides(&opened.rows()[7]), (" NOR", "mark not set"));
+        opened.type_in("makk");
+        assert_eq!(lit_row(&mut opened), Some(0));
+        opened.type_in("'a");
+        assert_eq!(lit_row(&mut opened), Some(2));
+        // Going to it was a jump, from the first line.
+        opened.type_in("``");
+        assert_eq!(lit_row(&mut opened), Some(0));
+        // And with a mark's key after it, m keeps where he is as one.
+        opened.type_in("jm'k''");
+        assert_eq!(lit_row(&mut opened), Some(1));
+    }
+
+    #[test]
+    fn the_keys_through_the_places_jumped_from_go_there_or_the_line_says_why_not() {
+        let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
+        opened.until("five");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("''");
+        let none = (" NOR", "no jump made here yet");
+        assert_eq!(sides(&opened.rows()[7]), none);
+        let said = opened.window.modes.note.as_deref().map(<[String]>::len);
+        assert_eq!(said, Some(1), "one line of why");
+        opened.press(KeyCode::Char('o'), KeyModifiers::CONTROL);
+        let older = (" NOR", "no older place jumped from");
+        assert_eq!(sides(&opened.rows()[7]), older);
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        let newer = (" NOR", "no newer place jumped from");
+        assert_eq!(sides(&opened.rows()[7]), newer);
+        // The keys given to the cell take the view to its newest,
+        // which is no jump of his.
+        opened.type_in("kki");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("``");
+        assert_eq!(sides(&opened.rows()[7]), none);
+        // To the first line is one, and back from it another.
+        opened.type_in("gg");
+        assert_eq!(lit_row(&mut opened), Some(0));
+        opened.type_in("''");
+        assert_eq!(lit_row(&mut opened), Some(2));
+        opened.press(KeyCode::Char('o'), KeyModifiers::CONTROL);
+        assert_eq!(lit_row(&mut opened), Some(0));
+        opened.press(KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(lit_row(&mut opened), Some(2));
+        // A selection's end goes where the cursor does.
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        opened.press(KeyCode::Char('o'), KeyModifiers::CONTROL);
+        assert_eq!(sides(&opened.rows()[7]), (" V-L", "3 lines"));
+    }
+
+    #[test]
     fn v_and_capital_v_select_on_the_cell_as_vim_s_visual_mode_and_the_line_says_how_much() {
         let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
         opened.until("five");
@@ -8008,18 +8167,15 @@ mod tests {
             (caret.column, caret.row)
         };
         // Where Normal first stands is a square past the cell's last
-        // letter: selected, it holds nothing, and his clipboard is
-        // left as it was.
+        // letter, the line's break: selected, it holds no letter, and
+        // `y` takes the line's end alone, as his editor's does.
         opened.type_in("v");
         assert_eq!(sides(&opened.rows()[7]), (" VIS", "0 characters"));
         let before = opened.window.aside.len();
         opened.type_in("y");
         let wrote = String::from_utf8_lossy(&opened.window.aside[before..]).into_owned();
-        assert!(
-            !wrote.contains("\u{1b}]52;"),
-            "nothing was copied: {wrote:?}"
-        );
-        assert_eq!(at_right(&opened.rows()[7]), "nothing selected to yank");
+        // A line's end alone, as the clipboard is handed it.
+        assert!(wrote.contains("\u{1b}]52;c;Cg==\u{1b}\\"), "{wrote:?}");
         opened.type_in("k0lve");
         assert_eq!(stands(&opened), (4, 1));
         let before = opened.window.aside.len();
@@ -8063,6 +8219,127 @@ mod tests {
         opened.type_in("v");
         assert_eq!(sides(&opened.rows()[7]), (" VIS", "1 character"), "v");
         assert_eq!(lit(&opened), [(0, 0)], "v took up what was copied");
+    }
+
+    #[test]
+    fn y_on_the_break_of_the_screen_s_last_line_copies_nothing_and_says_so() {
+        let mut opened = opened("printf '1\\n2\\n3\\n4\\n5\\n6\\nlast'; sleep 30");
+        opened.until("last");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        // The square past the letters of the screen's last line has
+        // no line's end after it to take, as the last line of a
+        // buffer of his editor's has none: his clipboard is left be.
+        opened.type_in("v");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "0 characters"));
+        let before = opened.window.aside.len();
+        opened.type_in("y");
+        let wrote = String::from_utf8_lossy(&opened.window.aside[before..]).into_owned();
+        assert!(
+            !wrote.contains("\u{1b}]52;"),
+            "nothing was copied: {wrote:?}"
+        );
+        assert_eq!(at_right(&opened.rows()[7]), "nothing selected to yank");
+    }
+
+    #[test]
+    fn y_from_normal_copies_an_object_or_lines_with_nothing_selected_and_lights_them_a_moment() {
+        let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
+        opened.until("five");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let stands = |opened: &Opened| {
+            let caret = opened.window.frame().caret.expect("a cursor is shown");
+            (caret.column, caret.row)
+        };
+        let wrote = |opened: &Opened, before: usize| {
+            String::from_utf8_lossy(&opened.window.aside[before..]).into_owned()
+        };
+        opened.type_in("k0ll");
+        // The keys that wait are said as his editor says them, and
+        // nothing is selected while they do.
+        let before = opened.window.aside.len();
+        opened.type_in("yi");
+        assert_eq!(sides(&opened.rows()[7]), (" NOR", "yi"));
+        assert_eq!(lit(&opened), vec![], "y i selected something");
+        let copied = Instant::now();
+        opened.pressed_at(KeyCode::Char('w'), copied);
+        // "three", as the clipboard is handed it, in OSC 52.
+        let word = "\u{1b}]52;c;dGhyZWU=\u{1b}\\";
+        assert!(
+            wrote(&opened, before).contains(word),
+            "y i w wrote otherwise"
+        );
+        // The mode is Normal still, nothing is said of a word, and
+        // the cursor is where what he copied starts.
+        let line = opened.rows().swap_remove(7);
+        assert_eq!(sides(&line), (" NOR", "W 1 needs you"));
+        assert_eq!(stands(&opened), (0, 1), "the cursor isn't at its start");
+        // What was copied is lit for the language's moment.
+        assert_eq!(lit(&opened), [(0, 1), (1, 1), (2, 1), (3, 1), (4, 1)]);
+        let until = copied + language::yank_flash();
+        assert_eq!(opened.window.modes.wakes(), Some(until));
+        opened.window.hear(Told::Woke(until)).expect("it hears");
+        assert_eq!(lit(&opened), vec![], "it's lit past its moment");
+        assert_eq!(sides(&opened.rows()[7]).0, " NOR", "the mode after it");
+        // Lines from the cursor's, which stays where it is; of three
+        // or more it's said how many, as his editor says it.
+        opened.type_in("ggl");
+        let before = opened.window.aside.len();
+        opened.type_in("3yy");
+        // "one two\nthree four\nfive\n", as the clipboard is handed it.
+        let lines = "\u{1b}]52;c;b25lIHR3bwp0aHJlZSBmb3VyCmZpdmUK\u{1b}\\";
+        assert!(
+            wrote(&opened, before).contains(lines),
+            "3 y y wrote otherwise"
+        );
+        assert_eq!(at_right(&opened.rows()[7]), "3 lines yanked");
+        assert_eq!(lit(&opened).len(), 8 + 11 + 5);
+        assert_eq!(stands(&opened), (1, 0), "y y moved the cursor");
+        // Where the screen holds none of what's named, his clipboard
+        // is left as it was, which is said, and nothing stays lit.
+        let before = opened.window.aside.len();
+        opened.type_in("ya\"");
+        let after = wrote(&opened, before);
+        assert!(
+            !after.contains("\u{1b}]52;"),
+            "nothing was there: {after:?}"
+        );
+        assert_eq!(at_right(&opened.rows()[7]), "nothing there to yank");
+        assert_eq!(lit(&opened), vec![], "what the last copy lit is lit still");
+    }
+
+    #[test]
+    fn y_and_a_motion_copies_what_the_key_crosses_and_capital_y_the_lines_selected() {
+        let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
+        opened.until("five");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("k0ll");
+        // The keys, what the clipboard is handed after them in OSC 52,
+        // where the cursor then stands and how many squares are lit:
+        // "ree ", "ree four", "th", and the last two lines whole.
+        let copies = [
+            ("yw", "cmVlIA==", (2, 1), 4),
+            ("Y", "cmVlIGZvdXI=", (2, 1), 8),
+            ("y0", "dGg=", (0, 1), 2),
+            ("llvjY", "dGhyZWUgZm91cgpmaXZlCg==", (0, 1), 11 + 5),
+        ];
+        for (keys, copied, stands, squares) in copies {
+            let before = opened.window.aside.len();
+            opened.type_in(keys);
+            let wrote = String::from_utf8_lossy(&opened.window.aside[before..]).into_owned();
+            let asked = format!("\u{1b}]52;c;{copied}\u{1b}\\");
+            assert!(wrote.contains(&asked), "{keys} wrote {wrote:?}");
+            let caret = opened.window.frame().caret.expect("a cursor is shown");
+            assert_eq!((caret.column, caret.row), stands, "after {keys}");
+            assert_eq!(lit(&opened).len(), squares, "lit after {keys}");
+            assert_eq!(sides(&opened.rows()[7]).0, " NOR", "the mode after {keys}");
+        }
+        // A motion with nowhere to go copies nothing, which is said.
+        opened.type_in("gg");
+        let before = opened.window.aside.len();
+        opened.type_in("yk");
+        let wrote = String::from_utf8_lossy(&opened.window.aside[before..]).into_owned();
+        assert!(!wrote.contains("\u{1b}]52;"), "y k wrote {wrote:?}");
+        assert_eq!(at_right(&opened.rows()[7]), "nothing there to yank");
     }
 
     /// A window whose finder lists the mirror, the gate and the rooms,

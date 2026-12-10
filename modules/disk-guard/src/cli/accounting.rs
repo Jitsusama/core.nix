@@ -78,13 +78,18 @@ fn peaks_said(peaks: &Peaks) -> Vec<Value> {
     peaks
         .iter()
         .map(|(day, peak)| {
-            json!({"day": day, "used_bytes": peak.used, "on_disk_bytes": peak.on_disk})
+            json!({
+                "day": day, "used_bytes": peak.used, "on_disk_bytes": peak.on_disk,
+                "programs_bytes": peak.programs,
+            })
         })
         .collect()
 }
 
 /// The most swap in use and the most written to the disk over the days
-/// kept, each with its day, or nothing where no day is kept.
+/// kept, each with its day, or nothing where no day is kept; and the most
+/// of programs' memory, which a hibernation must hold, where a day kept
+/// says, with how many do where not every day does.
 fn peaks_in_words(peaks: &Peaks) -> Option<String> {
     let (used_on, used) = peaks.iter().max_by_key(|(_, peak)| peak.used)?;
     let (disk_on, disk) = peaks.iter().max_by_key(|(_, peak)| peak.on_disk)?;
@@ -92,12 +97,59 @@ fn peaks_in_words(peaks: &Peaks) -> Option<String> {
         1 => "On the one day kept".to_owned(),
         days => format!("Over the {days} days kept"),
     };
+    let said: Vec<_> = peaks
+        .iter()
+        .filter_map(|(day, peak)| Some((peak.programs?, day)))
+        .collect();
+    let held = said.iter().max().map_or_else(String::new, |(most, on)| {
+        // A day kept before it was read says none, and a most over a few
+        // days isn't evidence of all of them.
+        let by = match said.len() {
+            all if all == peaks.len() => String::new(),
+            1 => ", by the one of those days that holds it".to_owned(),
+            some => format!(", by the {some} of those days that hold it"),
+        };
+        format!(
+            " Programs' memory at one moment, in memory and swapped, was at its most {} \
+             ({on}){by}. A hibernation has the swap file hold that, and its image's other \
+             pages beside: up to two fifths of the machine's memory, more only where the \
+             kernel can't free it.",
+            size(*most)
+        )
+    });
     Some(format!(
         "{over}, the most swap in use was {} ({used_on}) and the most written to the \
-         disk was {} ({disk_on}).",
+         disk was {} ({disk_on}).{held}",
         size(used.used),
         size(disk.on_disk),
     ))
+}
+
+/// What a count of the disk `path` is on, asked by hand, says of the
+/// `error` it ended with. A disk of another kind, and a count already
+/// under way, are told by what the count says and not by the kind of
+/// error, which a call beneath a real count gives too, as where the
+/// kernel doesn't offer it or a file's lease refuses its open: that one
+/// is a count that failed, as the guard's own by night says it.
+#[must_use]
+pub fn uncounted(error: &std::io::Error, path: &Path) -> Failure {
+    use crate::counting::said::Answer;
+    match crate::counting::said::answer(error) {
+        Some(Answer::AnotherKind) => return Failure::new(Exit::Unavailable, error.to_string()),
+        Some(Answer::UnderWay) => return Failure::new(Exit::TryAgain, error.to_string()),
+        Some(Answer::NoRoot) | None => {}
+    }
+    match error.kind() {
+        std::io::ErrorKind::ResourceBusy => Failure::new(
+            Exit::TryAgain,
+            "this disk can't be counted until it's left still",
+        )
+        .because(error.to_string()),
+        std::io::ErrorKind::NotFound => {
+            Failure::new(Exit::NotFound, format!("{} isn't there", path.display()))
+        }
+        _ => Failure::new(Exit::Failed, "the disk couldn't be counted").because(error.to_string()),
+    }
 }
 
 /// Counts the classes of the disk `path` is on, as the machine's guard
@@ -127,21 +179,7 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
     let counted = real.and_then(|path| {
         crate::counting::disk(&path, classes, &swaps, &env.system_state, &|| false)
     });
-    let counted = counted.map_err(|error| match error.kind() {
-        std::io::ErrorKind::WouldBlock => {
-            Failure::new(Exit::TryAgain, "a count of this disk is already under way")
-        }
-        std::io::ErrorKind::ResourceBusy => Failure::new(
-            Exit::TryAgain,
-            "this disk can't be counted until it's left still",
-        )
-        .because(error.to_string()),
-        std::io::ErrorKind::NotFound => {
-            Failure::new(Exit::NotFound, format!("{} isn't there", path.display()))
-        }
-        std::io::ErrorKind::Unsupported => Failure::new(Exit::Unavailable, error.to_string()),
-        _ => Failure::new(Exit::Failed, "the disk couldn't be counted").because(error.to_string()),
-    })?;
+    let counted = counted.map_err(|error| uncounted(&error, path))?;
     match counted {
         Some(counted) => crate::accounting::keep(&env.system_state, counted).map_err(failed),
         None => Ok(()),
@@ -246,9 +284,18 @@ pub(super) fn account(
     })?;
     // What the account's guard kept of swap's most each day, if it runs.
     let peaks = crate::swap::load(&env.state);
+    // What the machine's guard kept of its disks' writes each day: the
+    // machine's, whichever disk was asked about.
+    let written = crate::written::load(&env.system_state);
+    // What the machine's guard kept of what keeps the store, if it
+    // read it.
+    let store = crate::store_kept::load(&env.system_state);
     if context.format().is_json() {
         let mut answer = account.json();
         answer["swap_peaks"] = peaks_said(&peaks).into();
+        answer["written"] = super::written::json(&written).into();
+        // None kept is said as null, as one that won't be said is.
+        answer["store"] = serde_json::to_value(&store).unwrap_or_default();
         super::budgets::json(env, &account, &mut answer);
         return context.answer_to(out, &answer).map_err(failed);
     }
@@ -323,6 +370,8 @@ pub(super) fn account(
     if let Some(most) = peaks_in_words(&peaks).filter(|_| !account.swap.is_empty()) {
         blocks.push(layout::paragraph(&most, 0, context.room.for_prose()));
     }
+    blocks.extend(super::written::blocks(&written, context));
+    blocks.extend(super::store::blocks(store.as_ref(), context));
     out.write_all(layout::joined(blocks).as_bytes())
         .map_err(failed)
 }

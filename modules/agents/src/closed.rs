@@ -17,6 +17,7 @@ use std::hash::BuildHasher;
 
 use serde_json::{Value, json};
 
+use crate::address::shaped;
 use crate::clock;
 use crate::served::{PLACE, SPACING};
 use crate::session::{Lives, Session};
@@ -75,13 +76,7 @@ fn live_at(resume: &Value) -> i64 {
 pub fn live<'a>(sessions: impl Iterator<Item = Session<'a>>) -> HashSet<&'a str> {
     sessions
         .filter(|one| matches!(one.lives(), Lives::Running | Lives::Parked))
-        .flat_map(|one| {
-            one.presence()
-                .and_then(|presence| presence["addresses"].as_array())
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-        })
+        .flat_map(Session::addresses)
         .collect()
 }
 
@@ -96,7 +91,9 @@ pub struct Known<'a> {
 /// equally live in the order the harness lists them: of those `listed`
 /// (orchestrators.json's `orchestrators`), each whose address no session
 /// `live` answers to, with what its quest says (`quests`, the node's
-/// `quest` records, by quest id).
+/// `quest` records, by quest id). One listed at no address of an
+/// address's shape is none: `live` holds no such, so it would read as
+/// closed while it runs, keyed by a name no session goes by.
 pub fn closed<S: BuildHasher, T: BuildHasher>(
     listed: &[Value],
     quests: &HashMap<&str, &Value, S>,
@@ -108,7 +105,7 @@ pub fn closed<S: BuildHasher, T: BuildHasher>(
         .enumerate()
         .filter(|(_, one)| {
             let address = one["address"].as_str().unwrap_or("");
-            !address.is_empty() && !live.contains(address)
+            shaped(address) && !live.contains(address)
         })
         .map(|(given, one)| {
             let quest = one["quest"].as_str().unwrap_or("");
@@ -184,6 +181,7 @@ mod tests {
             json!({"quest": "QEST-LAMPLT", "address": "LAMPLT", "title": "Keep the lamp lit",
                 "short": "Lamplight"}),
             json!({"quest": "QEST-UNSAID", "address": "UNSAID", "title": "Never resumed"}),
+            json!({"quest": "QEST-ODDONE", "address": "ODD-ONE", "title": "No address"}),
         ]
     }
 
@@ -228,7 +226,8 @@ mod tests {
         assert_eq!(
             names(&records),
             ["Lamplight", "Beacon", "Never resumed"],
-            "the closed, the one last live first, though the harness lists Beacon first"
+            "the closed, the one last live first, though the harness lists Beacon first, and \
+             none listed at a name that's no address"
         );
         let orders: Vec<i64> = records
             .iter()
@@ -332,7 +331,8 @@ mod tests {
     #[test]
     fn live_takes_every_address_of_those_running_or_parked() {
         let sessions = [
-            json!({"standing": "running", "presence": {"addresses": ["BOSSES", "b0sses"]}}),
+            json!({"standing": "running",
+                "presence": {"addresses": ["BOSSES", "b0sses", "BOSS-ES"]}}),
             json!({"standing": "parked", "presence": {"addresses": ["NAPPER"]}}),
             json!({"standing": "closed", "presence": {"addresses": ["LAMPLT"]}}),
         ];
@@ -340,7 +340,7 @@ mod tests {
         assert_eq!(
             live,
             HashSet::from(["BOSSES", "b0sses", "NAPPER"]),
-            "the running and parked, by every address"
+            "the running and parked, by every address of an address's shape"
         );
     }
 }

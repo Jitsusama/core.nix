@@ -5,6 +5,7 @@ use serde_json::json;
 
 use super::*;
 use crate::state::Scratch;
+mod id;
 
 const COMMIT: &str = "87913b900ef466a5c189a534aecc854587c48d5d";
 const OTHER: &str = "5a6aeab210e67ffe495c01ee9e54c2e81bb54bbd";
@@ -56,6 +57,7 @@ fn said_with(change: Option<(&str, &str)>) -> String {
         ("commit", COMMIT),
         ("check", CHECK),
         ("machine", "machine-one"),
+        ("id", "id-of-one"),
         ("drv", DRV),
         ("log", HASH),
         ("code", "0"),
@@ -320,7 +322,7 @@ fn run_of(state: &Scratch, script: &str, drv: &str, code: i32) -> (Option<i32>, 
   eval) printf '%s' "$STUB_DRV" ;;
   build) echo "building $4"; return "$STUB_CODE" ;;
 esac; }
-hostname() { echo machine-one; }
+hostname() { echo machine-one; }; cat() { [ "$1" = /etc/machine-id ] && echo id-of-one; }
 . ./run.sh"#;
     let ran = Command::new("bash")
         .args(["-c", stubs])

@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use serde_json::{Value, json};
 
 use crate::acts;
+use crate::address::{capitals, shaped};
 use crate::session::{Lives, Session};
 use crate::windows;
 
@@ -119,14 +120,7 @@ impl Routes {
                 .filter(|one| matches!(one.lives(), Lives::Running | Lives::Parked))
                 .filter(|one| one.reachable() && !one.address().is_empty())
                 .map(|one| Hears {
-                    addresses: one
-                        .presence()
-                        .and_then(|presence| presence["addresses"].as_array())
-                        .into_iter()
-                        .flatten()
-                        .filter_map(Value::as_str)
-                        .map(str::to_uppercase)
-                        .collect(),
+                    addresses: one.addresses().map(capitals).collect(),
                     quest: one.quest().to_owned(),
                     name: one.named().0,
                     top: one.at_top().is_some(),
@@ -139,9 +133,9 @@ impl Routes {
                 .filter_map(|quest| {
                     let id = quest["id"].as_str()?.to_owned();
                     let quest = Quest {
-                        address: text(&quest["address"]).to_uppercase(),
+                        address: capitals(&text(&quest["address"])),
                         parent: text(&quest["parent"]),
-                        orchestrator: text(&quest["orchestrator"]).to_uppercase(),
+                        orchestrator: capitals(&text(&quest["orchestrator"])),
                     };
                     Some((id, quest))
                 })
@@ -182,16 +176,30 @@ impl Routes {
 
 impl Map {
     fn by_address(&self, address: &str, why: &'static str) -> Option<Heard> {
-        let address = address.to_uppercase();
-        let one = self
-            .sessions
-            .iter()
-            .find(|one| one.addresses.contains(&address))?;
+        // What's asked for is a session's own word too, as the shell reads
+        // a presence itself, so one out of an address's shape reaches none.
+        let address = Some(address)
+            .filter(|address| shaped(address))
+            .map(capitals)?;
+        let one = self.going_by(&address)?;
         Some(Heard {
             to: one.addresses[0].clone(),
             name: one.name.clone(),
             why,
         })
+    }
+
+    /// The session going by `address`: the one whose own it is, its
+    /// first, before any that only lists it, since a listed name is a
+    /// weaker claim (cells.rs) and a session writes its own presence: one
+    /// listing another's own would else be sent that one's words wherever
+    /// it came earlier among the sessions.
+    fn going_by(&self, address: &str) -> Option<&Hears> {
+        let lists = |one: &&Hears| one.addresses.iter().any(|own| own == address);
+        self.sessions
+            .iter()
+            .find(|one| one.addresses[0] == address)
+            .or_else(|| self.sessions.iter().find(lists))
     }
 
     /// The session standing at Agents' top, the void.
@@ -211,9 +219,7 @@ impl Map {
         let mut id = self
             .quests
             .iter()
-            .find(|(id, quest)| {
-                id.eq_ignore_ascii_case(named) || quest.address == named.to_uppercase()
-            })
+            .find(|(id, quest)| id.eq_ignore_ascii_case(named) || quest.address == capitals(named))
             .map_or_else(|| named.to_owned(), |(id, _)| id.clone());
         // A quest the node doesn't list is named by its address, which is
         // the address of the session working on it.
@@ -221,11 +227,12 @@ impl Map {
             let address = self
                 .quests
                 .get(id)
-                .map_or_else(|| named.to_uppercase(), |quest| quest.address.clone());
+                .map_or_else(|| capitals(named), |quest| quest.address.clone());
             let one = self
                 .sessions
                 .iter()
-                .find(|one| one.quest == id || one.addresses.contains(&address))?;
+                .find(|one| one.quest == id || one.addresses[0] == address)
+                .or_else(|| self.going_by(&address))?;
             Some(Heard {
                 to: one.addresses[0].clone(),
                 name: one.name.clone(),
@@ -483,6 +490,114 @@ mod tests {
             )["error"]["code"],
             "unheard",
             "nobody to hear it says so"
+        );
+    }
+
+    #[test]
+    fn a_name_reaches_one_that_only_lists_it_until_its_owner_is_held() {
+        // A successor lists the name of the session it took over from, so
+        // a line by that name reaches it while no session owns the name.
+        let lister = session(&["KELP", "REEF"], "QEST-1-KELP", "running");
+        let owner = session(&["REEF"], "QEST-1-ELSE", "running");
+        let to = |held: &[Value]| {
+            let routes = routes(held, &[], &[]);
+            (
+                routes.by_address("reef").map(|heard| heard.to),
+                routes.heard("reef").map(|heard| heard.to),
+            )
+        };
+        assert_eq!(
+            to(std::slice::from_ref(&lister)),
+            (Some("KELP".to_owned()), Some("KELP".to_owned())),
+            "with no owner held, the one listing it hears, by address or as a quest's name"
+        );
+        assert_eq!(
+            to(&[lister, owner]),
+            (Some("REEF".to_owned()), Some("REEF".to_owned())),
+            "and its owner once held, though the lister came first and the node lists no \
+             quest by the name"
+        );
+    }
+
+    #[test]
+    fn a_line_is_answered_to_no_address_out_of_its_shape() {
+        // A session writes its own presence, and `to` goes into the talk
+        // line's sent row: a line break would split it, and the long s
+        // capitalises to another session's S.
+        let odd = |addresses: &[&str], quest: &str| {
+            let mut one = session(addresses, quest, "running");
+            one["presence"]["standsAtTop"] = json!({"name": "Odd"});
+            one
+        };
+        let routes = routes(
+            &[
+                odd(&["BU\nOY", "Buoy"], "QEST-1-BUOY"),
+                session(&["DORY", "\u{17f}KIFF"], "QEST-1-DORY", "running"),
+                session(&["SKIFF"], "QEST-1-SKIFF", "running"),
+                session(&["KELP", "SHOAL"], "QEST-1-KELP", "running"),
+                session(&["SHOAL"], "QEST-1-SHOAL", "running"),
+            ],
+            &[
+                json!({"id": "QEST-1-ODD", "address": "\u{17f}hoal",
+                    "orchestrator": "\u{17f}hoal"}),
+                json!({"id": "QEST-1-REEF", "address": "SHOAL"}),
+                json!({"id": "QEST-1-SKIFF", "address": "SKIFF"}),
+            ],
+            &[],
+        );
+        assert_eq!(
+            (
+                routes.by_address("shoal").map(|heard| heard.to),
+                routes.heard("QEST-1-REEF").map(|heard| heard.to),
+                routes.heard("shoal").map(|heard| heard.to),
+                routes.by_address("kelp").map(|heard| heard.to)
+            ),
+            (
+                Some("SHOAL".to_owned()),
+                Some("SHOAL".to_owned()),
+                Some("SHOAL".to_owned()),
+                Some("KELP".to_owned())
+            ),
+            "an address reaches the session whose own it is, by itself or as a quest's, past \
+             one that came first and only lists it"
+        );
+        let routes = self::routes(
+            &[
+                odd(&["BU\nOY", "Buoy"], "QEST-1-BUOY"),
+                session(&["DORY", "\u{17f}KIFF"], "QEST-1-DORY", "running"),
+                session(&["SKIFF"], "QEST-1-SKIFF", "running"),
+                session(&["SHOAL"], "QEST-1-SHOAL", "running"),
+            ],
+            &[
+                json!({"id": "QEST-1-ODD", "address": "\u{17f}hoal",
+                    "orchestrator": "\u{17f}hoal"}),
+                json!({"id": "QEST-1-SKIFF", "address": "SKIFF"}),
+            ],
+            &[],
+        );
+        assert_eq!(
+            routes.heard(""),
+            None,
+            "one whose own address has no shape hears nothing, though it stands at the top and \
+             lists one that has"
+        );
+        let to = |asked: &str| routes.by_address(asked).map(|heard| heard.to);
+        assert_eq!(
+            (to("dory"), to("\u{17f}kiff"), to("buoy"), to("skiff")),
+            (
+                Some("DORY".to_owned()),
+                None,
+                None,
+                Some("SKIFF".to_owned())
+            ),
+            "one is reached by its own, never by a long s read as SKIFF's S, nor by a name \
+             listed after one refused, and SKIFF's own reaches SKIFF past one listing the long s"
+        );
+        assert_eq!(
+            (routes.heard("QEST-1-ODD"), routes.heard("\u{17f}kiff")),
+            (None, None),
+            "nor does a quest whose record names a long s reach the session at the S, by its \
+             address or its orchestrator, nor a line naming a quest by one"
         );
     }
 }

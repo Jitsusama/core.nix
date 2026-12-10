@@ -1107,7 +1107,8 @@ in
       first stands stopped on Joel's keys, a question or a yes, so he hears
       it from across the room, with a notice that takes him to it; never
       for a blocked run or an item, while notices are held, nor for a want
-      he's already looking at. Where the machine has pi it's pi's low bell
+      he's already looking at; nor while the machine's node marks him
+      away from it (`jitsusama.mycelium.hereMark`). Where the machine has pi it's pi's low bell
       struck twice (modules/pi/chime.nix), since the theme's message sits
       at 840 Hz to 5 kHz, where it scared Joel's dog. Null makes none.
     '';

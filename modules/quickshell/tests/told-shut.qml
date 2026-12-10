@@ -274,6 +274,24 @@ QtObject {
                 ToldShut.saidShut(cameSince, { up: false, walked: true }, { keys: [] },
                     2 * minute)],
             [true, null, null]);
+        // Told as a walked act runs (Launcher.qml's tellOnOpen), its refusal the
+        // commoner road.
+        const refusal = ToldShut.tell([["Ebb Tide", "not reopened"]], true, "Ebb Tide",
+            2 * minute);
+        Expect.same("one told shut as a walked act runs waits for none, where his own waits",
+            [ToldShut.toldShut(cameSince, refusal, true) === cameSince,
+                ToldShut.toldShut(cameSince, refusal, false).map(one => [one.about, one.at])],
+            [true, [["Quest B", minute], ["Ebb Tide", 2 * minute]]]);
+        Expect.same("and one a walked act told on an open launcher isn't kept as said outright",
+            [ToldShut.outrightOf(refusal, true), ToldShut.outrightOf(refusal, false) === refusal],
+            [null, true]);
+        // A walker that opens the launcher, walks an act refused there and
+        // shuts it again, no key of his between.
+        const shutOnWalked = walked => ToldShut.shutSaid({ state: noneSaid, offered: null,
+            outright: ToldShut.outrightOf(refusal, walked) }, refusal.told, true, cameSince);
+        Expect.same("so the launcher shut on it leaves nothing, where his own waits again",
+            [shutOnWalked(true) === cameSince, shutOnWalked(false).map(one => one.about)],
+            [true, ["Ebb Tide", "Quest B"]]);
         Expect.same("a lapsed tell counts its words",
             opened([{ told: tally(1, 3), at: 0, about: "reopen them all" }],
                 15 * minute + 1).lapsed,

@@ -6,7 +6,13 @@
   says it isn't heard yet, a served look settles only once it opened, and a
   look a session raised as its want is read back as a look leading to that session, keeping
   the count of its raising where its session says one, by which a look raised again alike
-  in every word reads as another, an answer
+  in every word reads as another, a room's file whose want carries its words read as a
+  look of a file with none of the room's to open, cut where the want says, kept with its
+  choices, never one of no words, more than the harness sends or no title, its file here
+  named by its id alone with all but plain characters as dashes, markdown read by the
+  reader's own program and plain text where there is none, a copy said to open only
+  for a file whose want carries its words and never for a look's file naming a text, in
+  the words For You ships, such a look told from another under its id by its words, an answer
   or a read kept for one being named to let go once another look is heard under its id, an
   answer to a look read from its file once the look names another showing than it was
   given to, never for a look named as a member every object has, a row drawn before read

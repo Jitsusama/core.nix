@@ -21,6 +21,10 @@ mod coredumps;
 mod counting;
 #[cfg(target_os = "linux")]
 mod counting_by_night;
+#[cfg(target_os = "linux")]
+mod counting_held;
+#[cfg(target_os = "linux")]
+mod counting_kinds;
 mod counting_said;
 mod counting_times;
 #[cfg(target_os = "linux")]
@@ -45,6 +49,8 @@ mod garbage_delete;
 mod generations;
 mod git;
 mod holders;
+mod holders_clears;
+mod holders_rest;
 #[cfg(target_os = "linux")]
 mod host;
 #[cfg(target_os = "linux")]
@@ -52,6 +58,9 @@ mod host_deletes;
 mod journal;
 mod keeps;
 mod least;
+#[cfg(target_os = "linux")]
+mod least_beats;
+mod least_turns;
 mod ledger;
 #[cfg(target_os = "linux")]
 mod linux;
@@ -62,6 +71,8 @@ mod macos;
 #[cfg(target_os = "linux")]
 mod marks;
 mod memorystatus;
+#[cfg(target_os = "linux")]
+mod mounted_again;
 mod moving;
 mod nix_builds;
 #[cfg(target_os = "linux")]
@@ -71,6 +82,8 @@ mod notices;
 #[cfg(target_os = "linux")]
 mod opens;
 mod pace;
+mod parked;
+mod parked_wakes;
 mod pass;
 #[cfg(target_os = "linux")]
 mod pass_keeps;
@@ -103,6 +116,9 @@ mod socket;
 mod state;
 #[cfg(target_os = "linux")]
 mod steps;
+mod store_counted;
+mod store_holders;
+mod store_kept;
 mod store_roots;
 mod survey;
 mod survey_commands;
@@ -128,6 +144,7 @@ mod words;
 mod workspaces;
 #[cfg(target_os = "linux")]
 mod writers;
+mod written;
 
 /// A config whose passes never rest, so a scenario never waits out a
 /// commit. How a pass rests is `pace.rs`'s to show, on a clock of its own.
