@@ -1256,4 +1256,33 @@ mod tests {
             "another end's word moves its time and leaves it its machine's"
         );
     }
+
+    // Our council on the maker staying a way's passer (000023, F7,
+    // F19): a way held as the maker's word vouches for its machine
+    // only where it is the very way that machine said over this
+    // link, so one the record holds otherwise since vouches for
+    // none.
+    #[test]
+    fn a_way_held_as_the_makers_that_its_machine_said_otherwise_vouches_for_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(1);
+        let maker = Maker::Another("heron".to_owned());
+        holds(dir.path(), "osprey", "heron", said);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says("osprey", now)], now, &maker);
+        // The record then holds another way, as the maker's word.
+        let another: Way = says_another("osprey", now).way.parse().expect("a way");
+        let heard = Heard {
+            way: another,
+            from: "heron".to_owned(),
+            at: said,
+        };
+        keep_one(&dir.path().join("osprey"), &heard).expect("the way is kept");
+        passing.hear(vec![says("tern", now)], now, &maker);
+        assert!(
+            !dir.path().join("tern").exists(),
+            "it passes none on while the way held is not the one it said"
+        );
+    }
 }
