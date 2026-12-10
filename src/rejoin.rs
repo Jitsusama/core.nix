@@ -5247,6 +5247,66 @@ mod tests {
         }
     }
 
+    // A carry ordered from where the last led was taken to have
+    // moved the session though it never did: one whose step failed
+    // reads carrying, then stuck, once the session is seen on a
+    // third machine, since a node judges it from that listing. A
+    // carry ordered again from the same machine to another was then
+    // passed over, and a window stayed that main had followed (our
+    // council 000139 of 10 December 2026). Where none from where
+    // the last led itself led on, the newest of them takes the
+    // session on.
+    #[tokio::test]
+    async fn a_carry_ordered_again_from_where_the_last_led_takes_the_session_on() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let records = serde_json::json!([
+            carry("2026-11-16T09:00:00Z", "skiff", "kestrel", "stuck"),
+            carry("2026-11-16T09:20:00Z", "kestrel", "tern", "stuck"),
+            carry("2026-11-16T09:40:00Z", "kestrel", "osprey", "arrived"),
+        ]);
+        let (to, _) = led(dir.path(), "again", records).await;
+        assert_eq!(
+            to.as_deref(),
+            Some("osprey"),
+            "the carry to tern never took it there"
+        );
+        // Only a carry ordered after one shows that one led on: a
+        // carry from tern ordered before the one to tern shows
+        // nothing of it (our council 000143).
+        let records = serde_json::json!([
+            carry("2026-11-16T09:00:00Z", "skiff", "kestrel", "stuck"),
+            carry("2026-11-16T09:10:00Z", "tern", "wren", "stuck"),
+            carry("2026-11-16T09:20:00Z", "kestrel", "tern", "stuck"),
+            carry("2026-11-16T09:40:00Z", "kestrel", "osprey", "arrived"),
+        ]);
+        let (to, _) = led(dir.path(), "again-past-an-older", records).await;
+        assert_eq!(
+            to.as_deref(),
+            Some("osprey"),
+            "a carry from tern ordered before it took nothing on"
+        );
+    }
+
+    // When each carry was ordered was read as the letters its
+    // record says, and a node stamps to the part of a second it
+    // reads: of two in one second, one on the second read as the
+    // newer, whichever it was (KP0L6A and our council 000140 of 10
+    // December 2026). A carry on ordered half a second after the
+    // one it follows then led nowhere; and where the one it
+    // follows read stuck, as a node says it half an hour on, no
+    // carry was seen to take the session at all (our council
+    // 000142).
+    #[tokio::test]
+    async fn carries_ordered_within_one_second_lead_in_the_order_of_their_times() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let records = serde_json::json!([
+            carry("2026-11-16T09:00:00Z", "skiff", "kestrel", "stuck"),
+            carry("2026-11-16T09:00:00.5Z", "kestrel", "tern", "arrived"),
+        ]);
+        let (to, _) = led(dir.path(), "within", records).await;
+        assert_eq!(to.as_deref(), Some("tern"), "the carry on is the newer");
+    }
+
     // A window is moved at once only on the word of the join's own
     // account, and nothing failed with that taken out (KP0L6A and our
     // council 000139 of 10 December 2026). No test can answer as
