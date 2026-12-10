@@ -427,6 +427,8 @@ struct Files {
     ending: PathBuf,
     /// Where its node says, once it holds, which fence it started it in.
     fenced: PathBuf,
+    /// Where its node marks that a run of it began with no tree.
+    stood: PathBuf,
     /// Where a join that is its program keeps the session it last saw
     /// in the hold it joins.
     seat: PathBuf,
@@ -447,6 +449,7 @@ impl Files {
             reached: reached(dir, id),
             ending: ending(dir, id),
             fenced: fenced(dir, id),
+            stood: super::stood::stood(dir, id),
             seat: seat(dir, id),
         };
         files.take_away();
@@ -491,6 +494,7 @@ impl Files {
             &self.reached,
             &self.ending,
             &self.fenced,
+            &self.stood,
             &self.seat,
         ] {
             let _ = fs::remove_file(left);
@@ -568,6 +572,13 @@ fn starting(
         .env(GONE_SAID, &files.gone)
         .env(PARKED_SAID, &files.parked)
         .env(REACHED_SAID, &files.reached);
+    // Only the mark its node wrote says a run of this hold began with
+    // no tree, never what the person's environment holds.
+    if files.stood.try_exists().unwrap_or(false) {
+        command.env(super::stood::STOOD_SAID, "1");
+    } else {
+        command.env_remove(super::stood::STOOD_SAID);
+    }
     for variable in WINDOW_VARIABLES {
         command.env_remove(variable);
     }

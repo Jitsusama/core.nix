@@ -2223,6 +2223,8 @@ struct Holds {
     /// `self again` names that hold's next program, and `self park`
     /// marks it parked just before its program quits to park, each by
     /// its node at that worker socket or in the file its holder named.
+    /// `self stood` marks it as begun with no tree, as the words that
+    /// cut a start's tree ask where a cut failed.
     #[arg(requires = "id")]
     act: Option<HoldAct>,
     /// For `self again`: starts it at once when the program running
@@ -2262,6 +2264,10 @@ enum HoldAct {
     /// Marks the hold this command runs in as parked, so its holder
     /// keeps it however its program's run ends: `self park` alone.
     Park,
+    /// Marks the hold this command runs in as begun with no tree, so
+    /// its holder tells each later start of it to cut none and run
+    /// where it stands: `self stood` alone.
+    Stood,
 }
 
 /// How the tree a held session worked in stands, as its ender says.
@@ -2327,6 +2333,9 @@ enum Tree {
     /// The hold this command runs in, marked parked through that
     /// worker socket by the node, which alone may write there.
     ParkOwn,
+    /// The hold this command runs in, marked as begun with no tree
+    /// through that worker socket, or beside its parked mark.
+    StoodOwn,
 }
 
 /// What `action` asks of the machines or the holds, its old spellings
@@ -2425,6 +2434,11 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
         (Some(id), Some(HoldAct::Park)) => Err(format!(
             "a hold is marked parked from within it, by holds self park: {id}'s program \
              says it itself, in the file MYCELIUM_PARKED names"
+        )),
+        (Some(_), Some(HoldAct::Stood)) if own => Ok(Tree::StoodOwn),
+        (Some(id), Some(HoldAct::Stood)) => Err(format!(
+            "a hold is marked as begun with no tree from within it, by holds self stood, \
+             and {id} isn't the hold this runs in"
         )),
         (Some(id), None) => Ok(Tree::Held(id.clone())),
         (None, _) => Ok(Tree::Holds),
@@ -4550,6 +4564,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
         Tree::End(id, tree) => print_reply(socket, &Request::End { held: id, tree }),
         Tree::EndOwn => end_own(socket),
         Tree::ParkOwn => park_own(),
+        Tree::StoodOwn => stood_own(),
         Tree::AgainOwn { command, at_once } => again_own(&command, at_once),
         Tree::Again { id, command } => hold::name_next(&held, &id, &command)
             .and_then(|woke| print_line(&serde_json::json!({"id": id, "woke": woke}))),
@@ -10290,6 +10305,33 @@ fn park_own() -> io::Result<()> {
     ))
 }
 
+/// How long `holds self stood` waits on its node's answer: the words
+/// that cut a start's tree run it before the start's command, so a
+/// node that takes the ask and never answers holds that start no
+/// longer than this, and the run then goes on unmarked.
+const STOOD_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Has the node mark the hold this command runs in as begun with no
+/// tree, by asking the worker socket it named, once and for no longer
+/// than [`STOOD_WITHIN`]: the words that cut a start's tree run this
+/// where a cut failed and the command begins where it stood, and on a
+/// room they may not write in the folder of holds. Where no socket is
+/// named, the mark is written beside the parked mark its holder
+/// named ([`hold::stood::say_stood`]).
+fn stood_own() -> io::Result<()> {
+    if let Some(worker) = std::env::var_os(hold::start::WORKER_SOCKET_SAID) {
+        let ask = serde_json::json!({"StoodOwn": {}});
+        return asked_of_worker_within(Path::new(&worker), &ask, Some(STOOD_WITHIN));
+    }
+    if hold::stood::say_stood()? {
+        return print_line(&serde_json::json!({"Ok": "Stood"}));
+    }
+    Err(io::Error::other(
+        "this terminal runs in no hold, so there is none to mark as begun with no tree: \
+         holds self stood is asked from within the hold it marks",
+    ))
+}
+
 /// Has the node carry the seat this command runs in to `to`, a room
 /// beside its own, for `quest` and the reason `why`, by asking the
 /// worker socket it named: the node tells the seat to carry its work
@@ -10326,8 +10368,20 @@ fn asked_of_own(ask: &serde_json::Value, instead: &str) -> io::Result<()> {
 /// Asks `ask` of the worker socket at `socket` and prints the answer,
 /// as [`asked_of_own`] says of the one named to this process.
 fn asked_of_worker(socket: &Path, ask: &serde_json::Value) -> io::Result<()> {
+    asked_of_worker_within(socket, ask, None)
+}
+
+/// As [`asked_of_worker`], waiting no longer than `within`, where one
+/// is given, to write the ask and again to read its answer.
+fn asked_of_worker_within(
+    socket: &Path,
+    ask: &serde_json::Value,
+    within: Option<std::time::Duration>,
+) -> io::Result<()> {
     use std::io::BufRead as _;
     let mut stream = std::os::unix::net::UnixStream::connect(socket)?;
+    stream.set_write_timeout(within)?;
+    stream.set_read_timeout(within)?;
     stream.write_all(format!("{ask}\n").as_bytes())?;
     let mut answer = String::new();
     io::BufReader::new(&stream).read_line(&mut answer)?;

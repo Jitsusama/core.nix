@@ -25,7 +25,17 @@
 //! log under another folder and ask, of a terminal nobody may be at,
 //! whether to fork it there, so the seat would sit on that question.
 //! Such a command isn't run either, whoever asked it, at its first run
-//! or at one after a park (a lead's order of 9 December 2026).
+//! or at one after a park (a lead's order of 9 December 2026). But a
+//! session that itself began where it stood, its first cut having
+//! failed, keeps its log under that folder, and must wake there: so
+//! a run that begins with no tree has its hold marked, once, by
+//! asking its node (`mycelium holds self stood`), and a run its
+//! holder tells so (`MYCELIUM_STOOD`, [`crate::hold::stood`]) cuts
+//! nothing and runs its command where it stands, a resume among them.
+//! Once marked a hold cuts no tree again, for a command named afresh
+//! either: nothing takes the mark back, since a taking back that
+//! failed would leave a session begun in a tree to resume outside it
+//! (a lead's ruling of 10 December 2026).
 
 use std::path::{Component, Path};
 use std::time::Duration;
@@ -50,12 +60,14 @@ pub(super) fn waits_for(start: &Start, patience: Duration) -> Duration {
 }
 
 /// The shell words that cut a tree and begin in it, given what they do
-/// `$otherwise`, where the program fails or prints no folder they
-/// enter: one opening and one close, so the two kinds differ in that
-/// alone and what proves one's cut and command proves the other's.
+/// `$first` and what they do `$otherwise`, where the program fails or
+/// prints no folder they enter: one cut and one close, so the two
+/// kinds differ in those alone and what proves one's cut and command
+/// proves the other's.
 macro_rules! cuts_or {
-    ($otherwise:literal) => {
+    ($first:literal, $otherwise:literal) => {
         concat!(
+            $first,
             "here=$(\"$1\" \"$2\" \"$3\" </dev/null) && [ \"${here#/}\" != \"$here\" ] \
              && cd -P -- \"$here\" || ",
             $otherwise,
@@ -78,18 +90,26 @@ macro_rules! cuts_or {
 /// escapes as some `echo`s do. The program reads nothing from the
 /// session's terminal, where nobody may be to answer what it asks, and
 /// only a whole folder it prints is entered, never one found through
-/// `CDPATH`.
+/// `CDPATH`. Told their hold is marked as begun with no tree, in a
+/// `MYCELIUM_STOOD` that isn't empty, they run no program and enter
+/// nothing: the command is run where they began, whatever its words.
+/// And where they run a command with no tree cut, they first ask
+/// `mycelium holds self stood`, by their path, once, reading and
+/// saying nothing of it: an ask that fails leaves the run as it was.
 const CUTS_AND_ENTERS: &str = cuts_or!(
+    "[ -z \"${MYCELIUM_STOOD:-}\" ] || { shift 3; exec \"$@\"; }; ",
     "{ for word in \"$@\"; do case $word in --session | --session=*) printf 'mycelium: no \
      tree was cut for %s, so the session it resumes begins nowhere\\n' \"$3\" >&2; exit 1 ;; \
      esac; done; printf 'mycelium: no tree was cut for %s, so it begins in %s\\n' \"$3\" \
-     \"$PWD\" >&2; }"
+     \"$PWD\" >&2; mycelium holds self stood </dev/null >/dev/null 2>&1 || :; }"
 );
 
 /// As [`CUTS_AND_ENTERS`], for a start with nowhere else to begin:
 /// where the program fails or prints no folder they enter, they say so
-/// last and end badly, running no command.
+/// last and end badly, running no command. They heed no mark: at
+/// home such a start runs nothing, whatever its hold is told.
 const CUTS_OR_ENDS: &str = cuts_or!(
+    "",
     "{ printf 'mycelium: no tree was cut for %s, so it begins nowhere\\n' \"$3\" >&2; exit 1; }"
 );
 
