@@ -109,6 +109,8 @@ impl Shows {
             return;
         };
         for file in self.files() {
+            // A file gone, or one that can't be read, isn't known to
+            // hold this portal's line, and is left as it is.
             if fs::read_to_string(&file).is_ok_and(|holds| holds == said) {
                 // One that can't be removed names a process that the
                 // shell finds gone once this portal is.
