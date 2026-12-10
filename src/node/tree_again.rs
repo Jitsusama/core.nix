@@ -8,10 +8,22 @@
 //! worker's home. A line kept that folder alone, so a boot's return
 //! began pi's resume there: pi found the session's log under another
 //! folder and asked, of a terminal nobody was at, whether to fork
-//! it. The node now says the tree beside each hold it cuts one for
-//! ([`crate::hold::tree`]), the line keeps it, and the start that
-//! brings the session back goes within the cut by the kept name, so
-//! the cut takes up the tree that stands and pi resumes in it.
+//! it. The node now keeps the tree of each hold it cuts one for
+//! with the lines of its holds ([`Kept::say_tree`]), the line keeps
+//! it, and the start that brings the session back goes within the
+//! cut by the kept name, so the cut takes up the tree that stands
+//! and pi resumes in it.
+//!
+//! The tree is written before the holder starts, `<id>.tree` in the
+//! folder the lines are kept in, opened and judged as a line's
+//! folder is, and read from nowhere else. Until 10 December 2026 it
+//! lay beside the hold, in a folder a fenced command of the node's
+//! own account can write on a machine where a session writes its
+//! own files there: a tree laid there for any hold was believed
+//! after a boot. It goes at the look that finds its hold lying here
+//! no longer, [`UNHELD_SPARED`] or more after it was written
+//! ([`Kept::trees_gone`]): the line carries the tree by then, or no
+//! line was ever kept to begin.
 //!
 //! The kept name is given to a program run as the session's account,
 //! so it is believed only of a line no other account could have
@@ -30,14 +42,141 @@
 //! line begun in a tree whose session isn't here [`UNENTERED`] on
 //! ([`Shared::tree_unentered`]); it delays and retries nothing.
 
-use std::path::{Component, PathBuf};
+use std::io::{self, Read as _, Write as _};
+use std::path::{Component, Path, PathBuf};
+use std::time::Duration;
+
+use rustix::fs::{AtFlags, Mode, OFlags};
+use serde::{Deserialize, Serialize};
 
 use super::comes_back::{Kept, Line};
 use super::{Shared, cut, stands};
 use crate::carry::easing;
-use crate::hold::Tree;
+use crate::hold;
 use crate::record::Session;
 use crate::store::Store;
+
+/// The tree the runs of a hold are cut, as its node gave it to the
+/// program that cuts one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Tree {
+    /// The tree's name, which the node made for the hold's first
+    /// start or kept from the hold its session stood in before.
+    pub name: String,
+    /// The zone checked out in it, a path within its checkout.
+    pub zone: PathBuf,
+}
+
+/// The most bytes read of what is kept of a tree: a name and a zone
+/// of plain parts, with room to spare.
+const TREE_MOST: u64 = 8 << 10;
+
+/// How long a tree kept for a hold that doesn't lie here is left:
+/// far longer than a holder is given to hold, since a tree is kept
+/// before its holder starts.
+const UNHELD_SPARED: Duration = Duration::from_secs(600);
+
+/// The name the tree of the hold `id` is kept under.
+fn file(id: &str) -> String {
+    format!("{id}.tree")
+}
+
+impl Kept {
+    /// Keeps `cut` as the tree the runs of the hold `id` are cut,
+    /// with the lines, for [`Self::tree_of`] to read back: over
+    /// nothing, through no link, in the folder as a line's write
+    /// opens and judges it, its owner's alone to read and write.
+    /// One that can't be written whole is taken away, so a part of
+    /// it never names a tree.
+    ///
+    /// What it gives: the node knows which tree a hold's session
+    /// runs in from before its holder starts, by its own word, kept
+    /// where no fenced command writes.
+    ///
+    /// # Errors
+    ///
+    /// When `id` is none a hold could have, or the folder or the
+    /// file can't be written, so nothing says which tree it is.
+    pub(super) fn say_tree(&self, id: &str, cut: &Tree) -> io::Result<()> {
+        if !hold::is_an_id(id) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "a hold's id names its tree",
+            ));
+        }
+        let said = serde_json::to_vec(cut)?;
+        let folder = self.made_open()?;
+        let flags =
+            OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+        let made = rustix::fs::openat(&folder, file(id), flags, Mode::from_raw_mode(0o600))?;
+        let written = std::fs::File::from(made).write_all(&said);
+        if written.is_err() {
+            let _ = rustix::fs::unlinkat(&folder, file(id), AtFlags::empty());
+        }
+        written
+    }
+
+    /// Takes away what [`Self::say_tree`] kept of the hold `id`, as
+    /// where its holder never held.
+    pub(super) fn unsay_tree(&self, id: &str) {
+        if let (true, Ok(Some(folder))) = (hold::is_an_id(id), self.there()) {
+            let _ = rustix::fs::unlinkat(&folder, file(id), AtFlags::empty());
+        }
+    }
+
+    /// The tree kept of the hold `id` ([`Self::say_tree`]); none
+    /// where none was kept, as of a hold cut no tree, or where what
+    /// lies there is no plain file of at most [`TREE_MOST`] bytes
+    /// that reads as one, or the folder isn't one this node reads
+    /// lines from.
+    pub(super) fn tree_of(&self, id: &str) -> Option<Tree> {
+        let folder = self.there().ok()?.filter(|_| hold::is_an_id(id))?;
+        let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+        let kept = rustix::fs::openat(&folder, file(id), flags, Mode::empty()).ok()?;
+        let kept = std::fs::File::from(kept);
+        let about = kept.metadata().ok()?;
+        if !about.is_file() || about.len() > TREE_MOST {
+            return None;
+        }
+        let mut said = Vec::new();
+        kept.take(TREE_MOST).read_to_end(&mut said).ok()?;
+        serde_json::from_slice(&said).ok()
+    }
+
+    /// Takes away each tree kept of a hold that doesn't lie in
+    /// `held` and was written [`UNHELD_SPARED`] ago or longer: its
+    /// line carries the tree by then, or it never had a line. A
+    /// younger one may be of a start whose holder has yet to hold,
+    /// and one whose hold or age can't be looked at is left, as it
+    /// may stand.
+    pub(super) fn trees_gone(&self, held: &Path) {
+        let Ok(Some(folder)) = self.there() else {
+            return;
+        };
+        let Ok(entries) = rustix::fs::Dir::read_from(&folder) else {
+            return;
+        };
+        for entry in entries.filter_map(Result::ok) {
+            let name = entry.file_name().to_str().ok();
+            let id = name.and_then(|name| name.strip_suffix(".tree"));
+            let gone = |id: &&str| hold::is_an_id(id) && matches!(hold::lies(held, id), Ok(false));
+            let Some(id) = id.filter(gone) else {
+                continue;
+            };
+            let old = rustix::fs::statat(&folder, file(id), AtFlags::SYMLINK_NOFOLLOW)
+                .ok()
+                .and_then(|about| u64::try_from(about.st_mtime).ok())
+                .and_then(|at| {
+                    let written = std::time::UNIX_EPOCH + Duration::from_secs(at);
+                    written.elapsed().ok()
+                })
+                .is_some_and(|age| age >= UNHELD_SPARED);
+            if old {
+                let _ = rustix::fs::unlinkat(&folder, file(id), AtFlags::empty());
+            }
+        }
+    }
+}
 
 /// The tree a start this node asks of itself is cut by name: the one
 /// its line kept, for the start whose command is `command` word for
@@ -115,6 +254,27 @@ fn uncut(machine: &str, name: &str) -> String {
 }
 
 impl<S: Store> Shared<S> {
+    /// What the line of `hold` keeps of its tree, given the line
+    /// `before` of the same session there, if any: the tree that
+    /// line kept, else the one this node kept as it started the
+    /// hold ([`Kept::tree_of`]), and whether the hold was marked as
+    /// begun with no tree ([`hold::stood`]) at this look or one
+    /// before.
+    pub(super) fn tree_kept_of(
+        &self,
+        hold: &hold::Held,
+        before: Option<&Line>,
+    ) -> (Option<Tree>, bool) {
+        let tree = (before.and_then(|line| line.tree.clone()))
+            .or_else(|| self.kept_holds().tree_of(&hold.id));
+        let marked = || {
+            hold::stood::stood(&self.held, &hold.id)
+                .symlink_metadata()
+                .is_ok()
+        };
+        (tree, before.is_some_and(|line| line.treeless) || marked())
+    }
+
     /// The name the tree of a start of `command` on `machine` is
     /// cut by, where this is the node's own ask to begin a session
     /// again in the tree its line kept: none for every other start,

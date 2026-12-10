@@ -84,7 +84,7 @@ use rustix::io::Errno;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Shared, made_again, ran_in, record_own, shown_since, stands, views};
+use super::{Shared, made_again, ran_in, record_own, shown_since, stands, tree_again, views};
 use crate::carry::{easing, kept};
 use crate::declared::Kind;
 use crate::hold;
@@ -170,11 +170,11 @@ pub(super) struct Line {
     /// folder a boot took is made again ([`made_again::made`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stood: Option<made_again::Stood>,
-    /// The tree its runs were cut, as its node said beside the hold
-    /// ([`hold::tree`]), by which its session is begun again in it
-    /// ([`super::tree_again`]).
+    /// The tree its runs were cut, as its node kept it with these
+    /// lines ([`tree_again`]), by which its session is begun again
+    /// in it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tree: Option<hold::Tree>,
+    pub tree: Option<tree_again::Tree>,
     /// Whether the hold was marked as begun with no tree
     /// ([`hold::stood`]), so its session's log lies where it began.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -282,7 +282,7 @@ impl Kept {
 
     /// The folder, made where it wasn't there, and opened
     /// ([`Self::opened`]).
-    fn made_open(&self) -> io::Result<OwnedFd> {
+    pub(super) fn made_open(&self) -> io::Result<OwnedFd> {
         let named = self.1;
         let made = (fs::DirBuilder::new().recursive(!named).mode(0o700)).create(&self.0);
         match made {
@@ -324,7 +324,7 @@ impl Kept {
     }
 
     /// The folder opened, or none where it isn't there yet.
-    fn there(&self) -> io::Result<Option<OwnedFd>> {
+    pub(super) fn there(&self) -> io::Result<Option<OwnedFd>> {
         match self.opened() {
             Ok(folder) => Ok(Some(folder)),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -544,6 +544,7 @@ impl<S: Store> Shared<S> {
             Err(error) => return self.holds_unkept(&format!("they can't be listed: {error}")),
         };
         self.lines_unread(&unread);
+        folder.trees_gone(&self.held);
         let mut kept: HashMap<String, Line> =
             (kept.into_iter().map(|line| (line.id.clone(), line))).collect();
         let seated = self.seat_holds(&folder, &boot, sessions, &mut kept);
@@ -723,6 +724,7 @@ impl<S: Store> Shared<S> {
             Err(_) => known.into_iter().flatten().max(),
         };
         let named = flags(&hold::turn::words(&hold.command));
+        let (tree, treeless) = self.tree_kept_of(hold, before);
         let flags = match before {
             Some(line) if named.is_empty() => line.flags.clone(),
             _ => named,
@@ -744,12 +746,8 @@ impl<S: Store> Shared<S> {
             // What this process learned, asked once a folder on a
             // thread no look waits on; until then, the kept word.
             stood: made_again::stands(&hold.folder).or(before.and_then(|line| line.stood)),
-            tree: (hold::tree_of(&self.held, &hold.id))
-                .or_else(|| before.and_then(|line| line.tree.clone())),
-            treeless: before.is_some_and(|line| line.treeless)
-                || hold::stood::stood(&self.held, &hold.id)
-                    .symlink_metadata()
-                    .is_ok(),
+            tree,
+            treeless,
         }
     }
 
