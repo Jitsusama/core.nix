@@ -19,29 +19,33 @@
 //! size, so the size a holder says is older by the wait for the next
 //! measure, and it says the day and minute it is of.
 
-use crate::anchor::{Counted, Dir, Ended};
+use crate::anchor::{Counted, Dir, NoSize, fault};
+use crate::subvolume::Stamp;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
 /// What walks an open place for its size, until told to stop.
-pub type Walk<'a> = dyn Fn(&Dir, &mut Counted, &dyn Fn() -> bool) -> Result<u64, Ended> + 'a;
+pub type Walk<'a> = dyn Fn(&Dir, &mut Counted, &dyn Fn() -> bool) -> Result<u64, NoSize> + 'a;
 
 /// The walk a measure makes of a place: its size as `Dir::size_until`
 /// gives it.
-pub fn size(dir: &Dir, counted: &mut Counted, stop: &dyn Fn() -> bool) -> Result<u64, Ended> {
+pub fn size(dir: &Dir, counted: &mut Counted, stop: &dyn Fn() -> bool) -> Result<u64, NoSize> {
     dir.size_until(counted, stop)
 }
 
 /// Why a walk gave its place no size, or one short of what lies there,
-/// in words for the guard's log; none where it sized the place whole. A
-/// place whose own folder won't list is said to hold nothing until a
-/// measure lists it, and one short by a folder is said at that size, so
-/// the log is where either shows.
+/// in words for the guard's log; none where it sized the place whole,
+/// or where its own folder went, or may not be read, since it was
+/// opened: that is no fault, as `anchor::fault` has it. A place whose
+/// own folder won't list has no size until a measure lists it, and one
+/// short by a folder is said at that size, so the log and the
+/// journal's `walk` line are where either shows.
 #[must_use]
 pub fn short(bytes: &io::Result<u64>, counted: &Counted) -> Option<String> {
     match (bytes, counted.faults()) {
+        (Err(error), _) if !fault(error) => None,
         (Err(error), _) => Some(format!("its own folder wouldn't list: {error}")),
         (Ok(_), Some((1, first))) => Some(format!("it left out {first}")),
         (Ok(_), Some((faults, first))) => {
@@ -51,10 +55,17 @@ pub fn short(bytes: &io::Result<u64>, counted: &Counted) -> Option<String> {
     }
 }
 
+/// Why a place that wouldn't open has no size, in the same words; none
+/// where it is gone, as most that won't open are, or may not be read.
+#[must_use]
+pub fn unopened(error: &io::Error) -> Option<String> {
+    fault(error).then(|| format!("it wouldn't open: {error}"))
+}
+
 /// What the guard's log says of a measure's places that weren't sized
-/// whole: how many, and the first with why; none where each was. Said
-/// there alone: a place's size says nothing of what a fault hid from
-/// its walk, and a walk's line counts none.
+/// whole: how many, and the first with why; none where each was. A
+/// place is quoted, as a folder left out is, since any process of the
+/// account may name one.
 #[must_use]
 pub fn left_short(short: &[(PathBuf, String)]) -> Option<String> {
     let (place, why) = short.first()?;
@@ -62,8 +73,28 @@ pub fn left_short(short: &[(PathBuf, String)]) -> Option<String> {
         "the measure of what holds the disks couldn't size {} of its places whole; the \
          first, {}: {why}",
         short.len(),
-        place.display()
+        crate::quoted(place)
     ))
+}
+
+/// What a place's size is kept as: by the stamp read before its walk,
+/// where one was told and the walk gave a size, unless a fault had the
+/// walk leave something out, as `counted` says; or why it's kept by
+/// none. Short by a folder a failed read hid, the size would be taken
+/// again for as long as the subvolume rests, which moves no stamp when
+/// the fault passes.
+pub(super) fn keeps(
+    stamped: Result<Stamp, Unkept>,
+    bytes: &io::Result<u64>,
+    counted: &Counted,
+) -> Result<(Stamp, u64), Unkept> {
+    let Ok(bytes) = bytes else {
+        return Err(Unkept::Failed);
+    };
+    if counted.missed() {
+        return Err(Unkept::Missed);
+    }
+    stamped.map(|stamp| (stamp, *bytes))
 }
 
 /// How much a walk read from the disk, in bytes, from which its place is
@@ -232,10 +263,13 @@ pub fn costliest(mut walks: Vec<(PathBuf, LastWalk)>) -> Vec<(PathBuf, LastWalk)
 
 #[cfg(test)]
 mod tests {
-    use super::{COSTLY, LastWalk, SAID, SLOW, costliest, left_short, short};
+    use super::{
+        COSTLY, LastWalk, SAID, SLOW, Unkept, costliest, keeps, left_short, short, unopened,
+    };
     use crate::anchor::Counted;
+    use crate::subvolume::Stamp;
     use std::ffi::OsStr;
-    use std::io::Error;
+    use std::io::{Error, ErrorKind};
     use std::path::PathBuf;
 
     #[test]
@@ -252,13 +286,13 @@ mod tests {
         counted.miss(OsStr::new("Caches"), &interrupted());
         let one = short(&Ok(7), &counted).unwrap_or_default();
         assert!(
-            one.starts_with("it left out Caches: ") && one.contains("os error 4"),
+            one.starts_with("it left out \"Caches\": ") && one.contains("os error 4"),
             "a size short by a folder doesn't name it and what its call answered: {one}"
         );
         counted.miss(OsStr::new("Logs"), &Error::from_raw_os_error(libc::EIO));
         let two = short(&Ok(7), &counted).unwrap_or_default();
         assert!(
-            two.starts_with("it left out 2 names, the first Caches: "),
+            two.starts_with("it left out 2 names, the first \"Caches\": "),
             "a size short by two folders doesn't count them and name the first: {two}"
         );
         assert_eq!(
@@ -267,15 +301,33 @@ mod tests {
             "a measure that sized each place whole"
         );
         let places = [
-            (PathBuf::from("/home/a/Library"), unlisted),
+            (PathBuf::from("/home/a/Lib\nrary"), unlisted),
             (PathBuf::from("/home/a/src"), two),
         ];
         let line = left_short(&places).unwrap_or_default();
+        let first = "the first, \"/home/a/Lib\\nrary\": its own folder wouldn't list: ";
         assert!(
             line.contains("couldn't size 2 of its places whole")
-                && line.contains("the first, /home/a/Library: its own folder wouldn't list: ")
-                && line.contains("os error 4"),
-            "the log's line doesn't count the places and say the first with why: {line}"
+                && line.contains(first)
+                && line.contains("os error 4")
+                && !line.contains('\n'),
+            "the log's line doesn't count the places and say the first, on its line, \
+             with why: {line:?}"
+        );
+        // A place gone since it was named, or since it was opened, holds
+        // nothing, and one this account may not read is left out by every
+        // walk: neither is a fault to say.
+        for quiet in [ErrorKind::NotFound, ErrorKind::PermissionDenied] {
+            assert_eq!(
+                (short(&Err(quiet.into()), &counted), unopened(&quiet.into())),
+                (None, None),
+                "a place gone or refused is said as a fault: {quiet:?}"
+            );
+        }
+        let closed = unopened(&interrupted()).unwrap_or_default();
+        assert!(
+            closed.starts_with("it wouldn't open: ") && closed.contains("os error 4"),
+            "a place whose open a fault failed doesn't say what the call answered: {closed}"
         );
     }
 
@@ -318,5 +370,48 @@ mod tests {
             walk("slowest", None, 60.0),
         ];
         assert_eq!(named(untold), ["slowest", "slow"], "by seconds alone");
+    }
+
+    #[test]
+    fn a_size_a_fault_cut_into_is_kept_by_no_stamp() {
+        let stamp = Stamp {
+            id: 258,
+            transaction: 40,
+            seconds: 1_796_688_000,
+            nanos: 0,
+        };
+        let mut whole = Counted::default();
+        assert_eq!(
+            keeps(Ok(stamp), &Ok(7), &whole),
+            Ok((stamp, 7)),
+            "a size that left nothing out, by the stamp told"
+        );
+        for why in [Unkept::Unstamped, Unkept::Unsettled] {
+            assert_eq!(
+                keeps(Err(why), &Ok(7), &whole),
+                Err(why),
+                "no stamp to go by"
+            );
+        }
+        let failed = Err(Error::from_raw_os_error(libc::EIO));
+        assert_eq!(
+            keeps(Ok(stamp), &failed, &whole),
+            Err(Unkept::Failed),
+            "the walk failed"
+        );
+        whole.miss(
+            std::ffi::OsStr::new("target"),
+            &Error::from_raw_os_error(libc::EIO),
+        );
+        assert_eq!(
+            keeps(Ok(stamp), &Ok(7), &whole),
+            Err(Unkept::Missed),
+            "short of what a failed read hid, it would be taken again at this stamp"
+        );
+        assert_eq!(
+            keeps(Err(Unkept::Unstamped), &Ok(7), &whole),
+            Err(Unkept::Missed),
+            "a fault is said before a stamp untold: it is the one to mend"
+        );
     }
 }

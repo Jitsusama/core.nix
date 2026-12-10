@@ -48,10 +48,12 @@ impl Again {
 }
 
 /// What a whole measure did: how many places it spared the walk, how
-/// many it rested, and the costliest of the walks it made.
+/// many it rested, how many a fault left short or with no size, and
+/// the costliest of the walks it made.
 struct Ended {
     spared: usize,
     rested: usize,
+    short: usize,
     costliest: Vec<(PathBuf, LastWalk)>,
 }
 
@@ -107,6 +109,7 @@ impl Handed {
         let ended = Ended {
             spared: whole.spared,
             rested: whole.rested.len(),
+            short: whole.short.len(),
             costliest: whole.costliest,
         };
         let noted = Noted {
@@ -255,6 +258,11 @@ impl Guard {
             read: walked.read,
             spared: ended.as_ref().map(|ended| ended.spared),
             rested: ended.as_ref().map(|ended| ended.rested),
+            // Said where a fault left any so, as the log's line is.
+            short: ended
+                .as_ref()
+                .map(|ended| ended.short)
+                .filter(|short| *short > 0),
             cut_short: ended.is_none(),
         }];
         let costliest = ended.map(|ended| ended.costliest).unwrap_or_default();

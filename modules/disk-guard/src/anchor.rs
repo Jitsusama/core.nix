@@ -22,7 +22,7 @@ use std::path::{Component, Path};
 
 mod counted;
 use counted::beneath;
-pub use counted::{Counted, Ended};
+pub use counted::{Counted, NoSize, fault};
 
 pub struct Dir {
     fd: OwnedFd,
@@ -413,9 +413,9 @@ impl Dir {
     pub fn size_counted(&self, counted: &mut Counted) -> io::Result<u64> {
         match self.size_until(counted, &|| false) {
             Ok(bytes) => Ok(bytes),
-            Err(Ended::Failed(error)) => Err(error),
+            Err(NoSize::Failed(error)) => Err(error),
             // Nothing tells this walk to stop.
-            Err(Ended::Stopped) => Err(io::Error::other("a walk nothing stops was stopped")),
+            Err(NoSize::Stopped) => Err(io::Error::other("a walk nothing stops was stopped")),
         }
     }
 
@@ -425,7 +425,11 @@ impl Dir {
     /// call that fails at this directory's own listing ends it as failed,
     /// and one that fails beneath is a miss in `counted`, an interrupted
     /// call as any other.
-    pub fn size_until(&self, counted: &mut Counted, stop: &dyn Fn() -> bool) -> Result<u64, Ended> {
+    pub fn size_until(
+        &self,
+        counted: &mut Counted,
+        stop: &dyn Fn() -> bool,
+    ) -> Result<u64, NoSize> {
         self.size_into(counted, stop)
     }
 
@@ -660,9 +664,9 @@ impl Dir {
         Ok(rustix::fs::chmod(link.as_str(), Mode::from_raw_mode(mode))?)
     }
 
-    fn size_into(&self, counted: &mut Counted, stop: &dyn Fn() -> bool) -> Result<u64, Ended> {
+    fn size_into(&self, counted: &mut Counted, stop: &dyn Fn() -> bool) -> Result<u64, NoSize> {
         if stop() {
-            return Err(Ended::Stopped);
+            return Err(NoSize::Stopped);
         }
         let mut total = 0;
         for name in self.names()? {
@@ -694,13 +698,8 @@ impl Dir {
             if kind != FileType::Directory {
                 continue;
             }
-            // A folder on another filesystem is no part of this one's size.
-            let within = match self.entry(name) {
-                Ok(Some(child)) => child.size_into(counted, stop),
-                Ok(None) => Ok(0),
-                Err(error) => Err(Ended::Failed(error)),
-            };
-            total += beneath(within, name, counted)?;
+            let walked = |folder: &Dir, counted: &mut Counted| folder.size_into(counted, stop);
+            total += beneath(self.entry(name), name, counted, walked)?;
         }
         Ok(total)
     }

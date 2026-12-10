@@ -1982,13 +1982,21 @@ or launchd, and [`home.nix`][2] the account's.
   minutes at 70 MB a second, and would have read on through a call
   begun under it. Its `walk` line says `cut_short`. Only a stop cuts
   a measure short: a walk told to stop ends with a word of its own
-  (`anchor::Ended`) and never with an error's kind, since the kernel
+  (`anchor::NoSize`) and never with an error's kind, since the kernel
   answers a call it interrupted with the kind a stop once ended as.
   Such a call beneath a walk leaves its folder out of the size, as any
-  fault does, and one at a place's own listing leaves the place
-  unsized, said to hold nothing until a measure lists it. The guard's
-  log says, once a measure, how many places weren't sized whole and
-  the first of them with what its call answered. On 10 December a
+  fault does (`anchor::fault`: anything but a name gone or refused).
+  One at a place's own listing, or its open, leaves the place with no
+  size: it is among no holders and in no ledger entry until a measure
+  sizes it, since a nought kept for it would read as all it holds
+  having gone and, at the next measure, as all of it grown. A place
+  short by a folder keeps its size, so a folder a fault hid from one
+  measure reads as growth at the next. The guard's log says, once a
+  measure, how many places weren't sized whole and the first of them
+  with what its call answered, a folder left out named by its path
+  beneath the place; each name is quoted, since any process of the
+  account may write one. The measure's `walk` line counts those
+  places as `short`, where any were. On 10 December a
   Mac's guard had taken an interrupted call for a hold 3,153 times,
   each some six seconds into a measure, and finished none, so the
   fullest disk had nothing said of what held it.
