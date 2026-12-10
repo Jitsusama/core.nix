@@ -410,3 +410,158 @@ async fn a_node_away_a_minute_has_no_start_held_for_it() {
         "and at once, though it names itself: {after:?}"
     );
 }
+
+// Council 000007's rows, 10 December 2026: what the page says most
+// firmly of the hold had no test. Each case below pins one of them
+// as #2190 left it.
+
+// A start the node was asked may have begun, so it is never held,
+// whatever came of it: a node that takes the start and goes without
+// a word is asked it once, and the start is refused then and there.
+#[tokio::test(start_paused = true)]
+async fn a_start_the_node_was_asked_is_never_held_though_the_node_went_without_a_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("node.sock");
+    let (_node, mut relayed, _took) = node_that(&socket, true, false);
+    let (mut lines, mut far) = dialled_by_skiff(dir.path(), socket).await;
+    let asked = tokio::time::Instant::now();
+    asks_starts(&mut far, &[1], true).await;
+    let answers = answered(&mut lines, asked, 1).await;
+    let [(1, Err(why), after)] = answers.as_slice() else {
+        panic!("a start its node hung up on is refused: {answers:?}");
+    };
+    assert!(
+        why.starts_with("its node didn't answer: "),
+        "in the words of a node that didn't answer: {why}"
+    );
+    assert!(
+        *after < Duration::from_secs(1),
+        "and at once, held for nothing: {after:?}"
+    );
+    tokio::time::sleep(Duration::from_secs(30)).await;
+    assert!(relayed.recv().await.is_some(), "the node was asked it");
+    assert!(relayed.try_recv().is_err(), "once, and never again");
+}
+
+// Held once: a node that came back and went again before a held
+// start's turn leaves that start refused, not held a second time.
+#[tokio::test(start_paused = true)]
+async fn a_held_start_whose_node_went_again_before_its_turn_is_refused_and_not_held_twice() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("node.sock");
+    let (mut lines, mut far) = linked_with_its_node_away(dir.path()).await;
+    let asked = tokio::time::Instant::now();
+    asks_starts(&mut far, &[2], true).await;
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let (node, mut relayed, mut took) = node_that(&socket, true, true);
+    took.recv().await.expect("the node takes the link's asks");
+    // Gone again inside the quarter second before the handing.
+    goes(node, &socket).await;
+    let answers = answered(&mut lines, asked, 1).await;
+    let [(2, Err(why), after)] = answers.as_slice() else {
+        panic!("the start finds no node again and is refused: {answers:?}");
+    };
+    assert_eq!(why, &no_node_at(&socket), "in the words it always was");
+    assert!(
+        (Duration::from_secs(3)..Duration::from_secs(5)).contains(after),
+        "as its turn came, and not at the end of a second hold: {after:?}"
+    );
+    assert!(relayed.try_recv().is_err(), "no node heard of it");
+}
+
+// A node killed outright leaves its socket's file with nothing
+// listening at it, which reads as no node as a socket gone does.
+#[tokio::test(start_paused = true)]
+async fn a_start_is_held_too_where_the_nodes_socket_stands_and_nothing_listens_at_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("node.sock");
+    let (node, _relayed) = node_at(&socket);
+    let (mut lines, mut far) = dialled_by_skiff(dir.path(), socket.clone()).await;
+    node.abort();
+    let _ = node.await;
+    assert!(socket.exists(), "its socket's file is left behind");
+    let asked = tokio::time::Instant::now();
+    asks_starts(&mut far, &[2], true).await;
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    std::fs::remove_file(&socket).expect("the node that starts clears the file");
+    let (_node, mut relayed) = node_at(&socket);
+    let answers = answered(&mut lines, asked, 1).await;
+    let [(2, Ok(Response::Started(_)), after)] = answers.as_slice() else {
+        panic!("the start is started once the node is back, not refused: {answers:?}");
+    };
+    assert!(
+        *after >= Duration::from_secs(3),
+        "and answered only then: {after:?}"
+    );
+    assert!(relayed.recv().await.is_some(), "the node was handed it");
+}
+
+// The hold is the link's: once the other end hangs up, a start held
+// for it is handed to nobody, though the node comes back inside its
+// bound.
+#[tokio::test(start_paused = true)]
+async fn a_start_held_as_its_link_ends_is_handed_to_no_node() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (lines, mut far) = linked_with_its_node_away(dir.path()).await;
+    asks_starts(&mut far, &[2], true).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    drop((lines, far));
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let (_node, mut relayed) = node_at(&dir.path().join("node.sock"));
+    tokio::time::sleep(Duration::from_secs(30)).await;
+    assert!(
+        relayed.try_recv().is_err(),
+        "the node, back, hears nothing of a start whose link is gone"
+    );
+}
+
+// A link dialled while its node is away has had its asks taken by
+// no node yet, and holds a start all the same until one takes them.
+#[tokio::test(start_paused = true)]
+async fn a_link_begun_while_its_node_is_away_holds_a_start_until_the_node_comes() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("node.sock");
+    let (mut lines, mut far) = dialled_by_skiff(dir.path(), socket.clone()).await;
+    let asked = tokio::time::Instant::now();
+    asks_starts(&mut far, &[1], true).await;
+    tokio::time::sleep(Duration::from_secs(8)).await;
+    let (_node, mut relayed) = node_at(&socket);
+    let answers = answered(&mut lines, asked, 1).await;
+    let [(1, Ok(Response::Started(_)), after)] = answers.as_slice() else {
+        panic!("the start is started once a node is there, not refused: {answers:?}");
+    };
+    assert!(
+        *after >= Duration::from_secs(8),
+        "and answered only then: {after:?}"
+    );
+    assert!(relayed.recv().await.is_some(), "the node was handed it");
+}
+
+// A place is given back as a held start ends, so eight more are held
+// once eight were refused at their bound.
+#[tokio::test(start_paused = true)]
+async fn the_places_of_starts_refused_at_their_bound_hold_the_next_eight() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut lines, mut far) = linked_with_its_node_away(dir.path()).await;
+    let asked = tokio::time::Instant::now();
+    asks_starts(&mut far, &[2, 3, 4, 5, 6, 7, 8, 9], true).await;
+    let first = answered(&mut lines, asked, 8).await;
+    assert!(
+        (first.iter()).all(|(_, reply, after)| reply.is_err() && *after >= Duration::from_secs(25)),
+        "the first eight are refused at their bound: {first:?}"
+    );
+    let again = tokio::time::Instant::now();
+    asks_starts(&mut far, &[12, 13, 14, 15, 16, 17, 18, 19], true).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let (_node, mut relayed) = node_at(&dir.path().join("node.sock"));
+    let answers = answered(&mut lines, again, 8).await;
+    assert!(
+        (answers.iter()).all(|(_, reply, _)| matches!(reply, Ok(Response::Started(_)))),
+        "the next eight are held and started once the node is back: {answers:?}"
+    );
+    let mut heard = 0;
+    while relayed.try_recv().is_ok() {
+        heard += 1;
+    }
+    assert_eq!(heard, 8, "the node was handed those eight and no other");
+}
