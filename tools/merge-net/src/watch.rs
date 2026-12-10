@@ -2929,6 +2929,14 @@ mod tests {
         pairs: Vec<String>,
         /// How long each run takes, as a VM test takes minutes.
         runs_for: Duration,
+        /// How many runs begin at main's newest head before the first of
+        /// them ends: each waits for that many to have begun there, or
+        /// after a while without, when it's put in `waited_out`. With
+        /// none, no run there waits.
+        full_at_newest: usize,
+        /// How many runs begin at merges before the round's last before
+        /// the first of them ends, as `full_at_newest` is at the head.
+        full_before: usize,
         /// Checks whose each run at main's newest head waits for every one
         /// of them to start there, or after a while without, when it's put
         /// in `waited_out`.
@@ -3016,6 +3024,27 @@ mod tests {
             drop(built);
             if waited.timed_out() {
                 self.waited_out.lock().unwrap().push(what.to_owned());
+            }
+        }
+        /// Waits for as many runs to have begun as `full_at_newest` says
+        /// of the head, or `full_before` of the merges before it,
+        /// whichever `commit` is, putting `check` in `waited_out` when
+        /// the time runs out.
+        fn wait_to_fill(&self, commit: &str, check: &str) {
+            let at_newest = commit == self.head;
+            let full = if at_newest {
+                self.full_at_newest
+            } else {
+                self.full_before
+            };
+            if full > 0 {
+                let short = |built: &mut Vec<(String, String)>| {
+                    let begun = built
+                        .iter()
+                        .filter(|(at, _)| (*at == self.head) == at_newest);
+                    begun.count() < full
+                };
+                self.wait_while(short, check);
             }
         }
     }
@@ -3163,6 +3192,13 @@ mod tests {
             Ok(format!("{commit}-{check}"))
         }
         fn build(&self, commit: &str, check: &str, log: &Path) -> Option<i32> {
+            // Counted before it's listed as begun, so every run `built`
+            // holds is one `going` has counted already.
+            {
+                let mut going = self.going.lock().unwrap();
+                going.0 += 1;
+                going.1 = going.1.max(going.0);
+            }
             self.built
                 .lock()
                 .unwrap()
@@ -3171,11 +3207,7 @@ mod tests {
             if let Some(happens) = &self.as_it_builds {
                 happens();
             }
-            {
-                let mut going = self.going.lock().unwrap();
-                going.0 += 1;
-                going.1 = going.1.max(going.0);
-            }
+            self.wait_to_fill(commit, check);
             // Long enough for a second asker to come while a run goes.
             std::thread::sleep(self.runs_for);
             self.going.lock().unwrap().0 -= 1;
@@ -4422,6 +4454,8 @@ mod tests {
         // On 5 December a machine with less room was to say three, and no
         // test ran a round at any count but twelve: a reader of the count
         // that took twelve whatever was said would have gone unseen.
+        // Each run waits for as many as were told to have begun, so a
+        // loaded machine that starts them slowly counts them all the same.
         for count in [3, 6] {
             let state = state("count-round").at_once(count);
             let tests: Vec<String> = (0..=2 * count).map(|n| format!("vm-{n}")).collect();
@@ -4430,12 +4464,18 @@ mod tests {
                 merges: names("h"),
                 changed: changed(&tests.join(" ")),
                 runs_for: Duration::from_millis(100),
+                full_at_newest: count,
                 ..Stand::default()
             };
             round(&world, &state, "s").unwrap();
             assert_eq!(world.built().len(), tests.len(), "every test ran once");
             let most = world.going.lock().unwrap().1;
             assert_eq!(most, count, "a round told {count} ran {most} at once");
+            assert!(
+                world.waited_out.lock().unwrap().is_empty(),
+                "a round told {count} never had as many begun before one ended: {:?}",
+                world.waited_out.lock().unwrap()
+            );
         }
     }
 
@@ -4443,7 +4483,11 @@ mod tests {
     fn a_search_alone_tries_as_many_merges_a_step_as_its_state_says() {
         // A search alone takes the round's room for its step, two runs to
         // a merge: at three, three merges of the twelve behind the head.
-        // Past 24 it takes 24, of the 29 behind the head.
+        // Past 24 it takes 24, of the 29 behind the head. On 10 December
+        // a machine at a load of 225 on 96 cores had begun 46 of the 48
+        // runs when the first ended, a tenth of a second in, and the test
+        // failed a change that touched none of this: each run of a step
+        // now waits for the step's whole count to have begun.
         for (count, behind, tries) in [(3, 13, 3), (6, 13, 6), (32, 30, 24)] {
             let state = state("count-search").at_once(count);
             state.set_heads("s", "s").unwrap();
@@ -4453,6 +4497,7 @@ mod tests {
                 merges: merges.clone(),
                 changed: changed("vm-a"),
                 runs_for: Duration::from_millis(100),
+                full_before: FAILURES * tries,
                 ..Stand::default()
             };
             for commit in &merges {
@@ -4467,6 +4512,11 @@ mod tests {
                 most,
                 FAILURES * tries,
                 "a search told {count} ran {most} at once"
+            );
+            assert!(
+                world.waited_out.lock().unwrap().is_empty(),
+                "a search told {count} never had a step's runs begun before one ended: {:?}",
+                world.waited_out.lock().unwrap()
             );
         }
     }
