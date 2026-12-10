@@ -14721,6 +14721,20 @@ impl<S: Store> Shared<S> {
         machines.iter().map(seen).collect()
     }
 
+    /// The cell this node's book says started each session held here
+    /// under one of `held` ([`Request::StartedBy`]), shared starts
+    /// left to whoever claims them; a hold it says no starter of is
+    /// left out.
+    fn started_by(&self, held: Vec<String>) -> Response {
+        let sessions = self.lock().state.sessions();
+        let starters = self.starts.starters().but_shared(claims(&sessions));
+        let by = |held: String| {
+            let by = starters.of(&self.machine, &held)?.to_owned();
+            Some((held, by))
+        };
+        Response::StartedBy(held.into_iter().filter_map(by).collect())
+    }
+
     fn answer(&self, request: Request) -> Reply {
         #[cfg(test)]
         ANSWERED_HERE.set(ANSWERED_HERE.get() + 1);
@@ -14739,18 +14753,7 @@ impl<S: Store> Shared<S> {
             Request::Builders => Ok(Response::Builders(self.builders.builders())),
             Request::Fared(_) => Err("how lines fared is answered by `fared`".to_owned()),
             Request::Stands(asked) => self.stands(&asked).map(Response::Stands),
-            Request::StartedBy(held) => {
-                let sessions = self.lock().state.sessions();
-                let starters = self.starts.starters().but_shared(claims(&sessions));
-                Ok(Response::StartedBy(
-                    held.into_iter()
-                        .filter_map(|held| {
-                            let by = starters.of(&self.machine, &held)?.to_owned();
-                            Some((held, by))
-                        })
-                        .collect(),
-                ))
-            }
+            Request::StartedBy(held) => Ok(self.started_by(held)),
             Request::Place(_) | Request::PlaceToStart(_) => {
                 Err("a placement is answered by `place_asked`".to_owned())
             }
@@ -15104,6 +15107,37 @@ impl<S: Store> Shared<S> {
         .await?;
         said!("updated {machine}: {ending}");
         Ok(Response::Updated(ending))
+    }
+
+    /// [`Self::take_build`] as `asked`, a take, asks it at this node's
+    /// socket, `from`, `passed` and `vouched` as the ask said them.
+    async fn take_said(&self, asked: Request) -> Reply {
+        let Request::Take {
+            machine,
+            kind,
+            path,
+            from,
+            passed,
+            vouched,
+            onward,
+        } = asked
+        else {
+            return Err("only a take is answered so".to_owned());
+        };
+        let take = crate::take::Take {
+            kind,
+            path,
+            onward,
+            named: false,
+        };
+        // What the end knows of who vouched is read beside the
+        // word that holds the take, and of nothing else. It is
+        // believed of whoever says it here, as `passed` is: a
+        // process that reaches this socket can have the node
+        // keep that a room vouched for a take none did, which
+        // PROTOCOL.md says of `passed_on` (council 000192, F9).
+        let said = (from, passed.then_some(crate::take::Passed::of(vouched)));
+        self.take_build(&machine, take, said).await
     }
 
     /// Has `machine` take the signed build `take` names, and logs who
@@ -29096,30 +29130,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(of @ (Request::Unbegun(_) | Request::Secret(_) | Request::Stops(_))) => {
             shared.of_an_end(of).await.into()
         }
-        Ok(Request::Take {
-            machine,
-            kind,
-            path,
-            from,
-            passed,
-            vouched,
-            onward,
-        }) => {
-            let take = crate::take::Take {
-                kind,
-                path,
-                onward,
-                named: false,
-            };
-            // What the end knows of who vouched is read beside the
-            // word that holds the take, and of nothing else. It is
-            // believed of whoever says it here, as `passed` is: a
-            // process that reaches this socket can have the node
-            // keep that a room vouched for a take none did, which
-            // PROTOCOL.md says of `passed_on` (council 000192, F9).
-            let said = (from, passed.then_some(crate::take::Passed::of(vouched)));
-            shared.take_build(&machine, take, said).await.into()
-        }
+        Ok(take @ Request::Take { .. }) => shared.take_said(take).await.into(),
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
         Ok(Request::Found { source, lines }) => shared.found(source, lines).await.into(),
         Ok(Request::Sensed { cell, after }) => shared.sensed(cell, after).await.into(),

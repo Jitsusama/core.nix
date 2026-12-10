@@ -7548,6 +7548,23 @@ impl<S: Store> End<S> {
         (self.gates.is_some() && self.hears_a_worker()) || self.starts_for_a_sibling()
     }
 
+    /// Refuses a worker's ask to follow `talks` here, which would read
+    /// what this machine's sessions say in them. An end says its talks
+    /// once, as the link opens, so those of one yet to say what it
+    /// declares wait for that word ([`Self::follow_awaited`]) rather
+    /// than go unfollowed for as long as the link stands.
+    fn follow_refused(&mut self, talks: &[crate::steer::Talk]) -> Refused {
+        let other = &self.other;
+        if self.hears_a_worker() {
+            return Refused::Dropped(format!("{other}, a worker, asked to follow talks here"));
+        }
+        let waits = format!(
+            "{other} asked to follow talks here, which waits until it says what it declares"
+        );
+        self.awaited_follow = Some(talks.to_vec());
+        Refused::Dropped(waits)
+    }
+
     /// Why a worker may not say `frame`, if it may not: it is asked and
     /// asks nothing back, and speaks only for its own sessions
     /// ([`Self::hears_a_worker`]). Every frame is named, so one added
@@ -7591,21 +7608,7 @@ impl<S: Store> End<S> {
             // that made this machine.
             Frame::Run { .. } if self.asks_as_a_sibling() => None,
             Frame::Run { ask, .. } => Some(self.run_refused(*ask)),
-            // Following a talk here would read what this machine's
-            // sessions say in it. An end says its talks once, as the
-            // link opens, so those of one yet to say what it declares
-            // wait for that word ([`Self::follow_awaited`]) rather
-            // than go unfollowed for as long as the link stands.
-            Frame::Follow { talks } if !self.hears_a_worker() => {
-                self.awaited_follow = Some(talks.clone());
-                Some(Refused::Dropped(format!(
-                    "{other} asked to follow talks here, which waits until it says what it \
-                     declares"
-                )))
-            }
-            Frame::Follow { .. } => Some(Refused::Dropped(format!(
-                "{other}, a worker, asked to follow talks here"
-            ))),
+            Frame::Follow { talks } => Some(self.follow_refused(talks)),
             // Only a home node tells of another machine's session, so a
             // worker's presence marked as one is a word it can't say:
             // one a home node hears is kept for its list alone where

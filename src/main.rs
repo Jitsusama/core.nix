@@ -5162,6 +5162,16 @@ fn keeps(declared: PathBuf, ways: Option<link::ways::Given>) {
     }
 }
 
+/// Says that a node told of no queue's record (`untold`) looks for
+/// none in its data home, and why, where it doesn't.
+fn queue_unlooked_said(untold: bool) {
+    if untold && let Some(why) = place::found_queue_unlooked() {
+        tell!(
+            "mycelium: this node is told of no queue's record and looks for none in its data home: {why}"
+        );
+    }
+}
+
 /// Runs this machine's node on `socket`, as `node` says, until it is asked
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
@@ -5172,13 +5182,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     let mut builds = builds_given(&node, &state, &realm);
     let (queue_record, stops) = (node.queue_record()?, node.stops_kept()?);
     let (builders, copies) = (node.builders(), node.copies());
-    if queue_record.is_none()
-        && let Some(why) = place::found_queue_unlooked()
-    {
-        tell!(
-            "mycelium: this node is told of no queue's record and looks for none in its data home: {why}"
-        );
-    }
+    queue_unlooked_said(queue_record.is_none());
     let (socket, former) = node_sockets(&realm, named);
     // The node names its machine for every command there: what it was
     // given, else the system's, recorded as its realm is settled, below.
