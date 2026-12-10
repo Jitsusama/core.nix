@@ -2613,7 +2613,9 @@ mod tests {
         let file = folder.path().join("declared.json");
         configured(&file, &serde_json::json!({"carry_takes": "its own word"}));
         let beside = folder.path().join("takes");
-        let says_none = |what: &str| {
+        // Each says its own why, which the path alone never showed: a
+        // socket told of as a link would have passed.
+        let says_none = |what: &str, why: &str| {
             let before = crate::lines::said().len();
             assert_eq!(
                 carry_takes_at(&file),
@@ -2622,15 +2624,15 @@ mod tests {
             );
             let said = crate::lines::said()[before..].join("\n");
             assert!(
-                said.contains(&beside.display().to_string()),
-                "and the log names {what}: {said}"
+                said.contains(&format!("{} {why}", beside.display())),
+                "and the log says of {what} that it {why}: {said}"
             );
         };
         fs::create_dir(&beside).expect("a folder is made");
-        says_none("a folder");
+        says_none("a folder", "is no plain file");
         fs::remove_dir(&beside).expect("removed");
         let bound = std::os::unix::net::UnixListener::bind(&beside).expect("a socket is bound");
-        says_none("a socket");
+        says_none("a socket", "can't be opened as a file of its own: ");
         drop(bound);
         fs::remove_file(&beside).expect("removed");
         fs::write(&beside, "a line nobody may read").expect("written");
@@ -2638,8 +2640,68 @@ mod tests {
         // Whoever reads every file all the same, as root does, reads
         // its line, which is no case of this.
         if fs::read(&beside).is_err() {
-            says_none("a file nobody may read");
+            says_none(
+                "a file nobody may read",
+                "can't be opened as a file of its own: ",
+            );
         }
+    }
+
+    // The same round found no test of what is kept across a reading
+    // cut short: a configuration gone or misshapen ends the reading
+    // before the file beside it is looked at, so what was said of
+    // that file stands, and its fault isn't said anew once the
+    // configuration reads again.
+    #[test]
+    fn a_reading_cut_short_leaves_what_was_said_of_the_file_standing() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({}));
+        let beside = folder.path().join("takes");
+        let named = beside.display().to_string();
+        let said_of_it = || {
+            crate::lines::said()
+                .iter()
+                .filter(|line| line.contains(&named))
+                .count()
+        };
+        fs::write(&beside, "").expect("written");
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        assert_eq!(said_of_it(), 1, "the fault is said");
+        fs::remove_file(&file).expect("removed");
+        assert_eq!(read(&file), None, "no configuration, no reading");
+        fs::write(&file, "{").expect("written");
+        assert_eq!(read(&file), None, "nor of one misshapen");
+        configured(&file, &serde_json::json!({}));
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        assert_eq!(
+            said_of_it(),
+            1,
+            "and the fault that stood through is not said anew"
+        );
+    }
+
+    // And every case of a line's length was of one byte a character,
+    // so nothing told the most apart as bytes: 200 characters of two
+    // bytes are a line and 201 are none.
+    #[test]
+    fn the_most_a_line_holds_is_counted_in_bytes() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({}));
+        let beside = folder.path().join("takes");
+        let most = "\u{e9}".repeat(200);
+        fs::write(&beside, &most).expect("written");
+        assert_eq!(carry_takes_at(&file), serde_json::json!(most));
+        fs::write(&beside, "\u{e9}".repeat(201)).expect("written");
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        let said = crate::lines::said();
+        assert!(
+            said.iter()
+                .any(|line| line
+                    .contains(&format!("{} holds a line past 400 bytes", beside.display()))),
+            "201 characters of two bytes are past the most: {said:?}"
+        );
     }
 
     // And nothing held the most a file holds from above: a line of
