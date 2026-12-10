@@ -339,7 +339,8 @@ fn take_back(held: &Path, id: &str) -> std::io::Result<Vec<&'static str>> {
 /// this node said of the fence it started that hold in
 /// ([`reads::nodes_word`]); asked `UnnameOwn`, that naming was taken
 /// back ([`unnamed`]); asked `ParkOwn`, that hold marked parked
-/// ([`park`]); asked `HeldOwn`, that hold's record ([`held`]). It
+/// ([`park`]); asked `StoodOwn`, that hold marked as begun with no
+/// tree ([`stood`]); asked `HeldOwn`, that hold's record ([`held`]). It
 /// takes the ask whole, since the connection's one reader has no line
 /// to spare for an arm each.
 pub(super) fn named<S: Store>(
@@ -368,6 +369,7 @@ pub(super) fn named<S: Store>(
         }
         Asked::UnnameOwn {} => unnamed(shared, client),
         Asked::ParkOwn {} => park(shared, client),
+        Asked::StoodOwn {} => stood(shared, client),
         Asked::HeldOwn {} => held(shared, client),
         _ => Err("a hold's next program is named or taken back, and nothing else".to_owned()),
     }
@@ -507,6 +509,31 @@ pub(super) fn park<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> 
     }
     said!("{id}, held here, was marked parked by the worker's session in it");
     Ok(Said::Parked)
+}
+
+/// What a connection that asks its own hold marked as begun with no
+/// tree is answered, as its first ask or after a presence: the mark
+/// ([`crate::hold::stood::stood`]) is written by the node for the one
+/// hold it keeps that the process `client` runs in, found as
+/// [`park`] finds it, so that hold's holder tells each start after
+/// that it cuts no tree and runs where it stands. The words that cut
+/// a start's tree ask it, once, where a cut failed and the command
+/// begins where it stood (`super::super::cut`): on a room they run as
+/// an account that may not write the folder of holds. Any process in
+/// the hold may ask, and marks no hold but its own. Nothing takes the
+/// mark back while the hold lasts: it goes with the hold's other
+/// files. Its log says which hold was marked.
+pub(super) fn stood<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
+    let held = &shared.held;
+    let id = asker_hold(held, client, &shared.processes)?;
+    if let Err(error) = crate::hold::stood::mark(&crate::hold::stood::stood(held, &id)) {
+        said!("{id}, held here, couldn't be marked as begun with no tree: {error}");
+        return Err(format!(
+            "{id} couldn't be marked as begun with no tree: {error}"
+        ));
+    }
+    said!("{id}, held here, was marked as begun with no tree by a process in it");
+    Ok(Said::Stood)
 }
 
 /// Who started a hold, as its node's book of starts keeps it

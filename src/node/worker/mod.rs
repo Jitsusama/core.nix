@@ -87,6 +87,8 @@ enum Asked {
     UnnameOwn {},
     /// The asker's own hold marked parked by the node ([`own::park`]).
     ParkOwn {},
+    /// That hold marked as begun with no tree ([`own::stood`]).
+    StoodOwn {},
     /// Who its book says started the asker's hold ([`own::started`]).
     StartedOwn {},
     /// The record its holder keeps of the asker's hold ([`own::held`]).
@@ -100,8 +102,7 @@ enum Asked {
     /// A run on a room beside this one ([`run::Running`]).
     Run(run::Running),
     /// The asker's own seat carried to a room beside this one, as the
-    /// first and only ask of a connection of its own
-    /// ([`carry::Carrying`]).
+    /// first and only ask of a connection of its own ([`carry::Carrying`]).
     CarryOwn(carry::Carrying),
     /// A builder borrowed of the machine this one borrows from, for the
     /// quest the asking process's session says it works on, on a
@@ -116,9 +117,8 @@ enum Asked {
     /// own that more of the same may follow, taken only by a node
     /// started to ([`sensed`]).
     Found(sensed::Found),
-    /// What the cell at an address was told of what it senses, as the
-    /// first and only ask of a connection of its own, for the hold
-    /// that runs that cell.
+    /// What the cell at an address was told of what it senses, as the first
+    /// and only ask of a connection of its own, for the hold that runs it.
     Sensed(sensed::Read),
     /// As `Sensed`, held open until a record of the cell's own moves.
     SensedWithin(sensed::Read),
@@ -177,16 +177,16 @@ enum Said {
     Tidies { kinds: &'static [&'static str] },
     /// Its watch has begun.
     Watching,
-    /// The hold it runs in is ending, as it asked: its program is told
-    /// to end next.
+    /// The hold it runs in is ending, as it asked: its program ends next.
     Ending,
     /// The hold it runs in, `held`, starts next with what it named.
     Named { held: String },
-    /// The hold it runs in, `held`, starts next as it would have had
-    /// it named nothing.
+    /// The hold it runs in, `held`, starts next as if it named nothing.
     Unnamed { held: String },
     /// The hold it runs in is marked parked, as its program would.
     Parked,
+    /// The hold it runs in is marked as begun with no tree.
+    Stood,
     /// Who started the hold it runs in, as this node's book says.
     StartedOwn(own::Started),
     /// The record of the hold it runs in, as its holder keeps it.
@@ -221,8 +221,7 @@ enum Said {
     /// One quest's record, and the document asked for of it, if one
     /// was: sent whole, or kept and why.
     Hypha(hyphae::One),
-    /// The cover, each unit as it is written, and nothing of which
-    /// cell wants one.
+    /// The cover, each unit as written, and nothing of which cell wants one.
     Wanted { units: Vec<String> },
     /// How each session asked of stands here, by its id.
     Stands(BTreeMap<String, crate::wire::Stands>),
@@ -353,8 +352,7 @@ impl Holdings {
         Ok(connection.holding.replace(holding))
     }
 
-    /// Has connection `id` hold `was` again, as it did before a presence
-    /// that couldn't be kept.
+    /// Has connection `id` hold `was` again, as before a presence not kept.
     fn restore(&self, id: u64, was: Option<Holding>) {
         if let Some(connection) = self.lock().connections.get_mut(&id) {
             connection.holding = was;
@@ -450,6 +448,7 @@ pub(super) async fn serve<S: Store>(
             asked @ (Asked::AgainOwn(_)
             | Asked::UnnameOwn {}
             | Asked::ParkOwn {}
+            | Asked::StoodOwn {}
             | Asked::HeldOwn {}),
         ) => {
             let _ = write(&mut writing, &own::named(&shared, client, &asked)).await;
@@ -544,6 +543,7 @@ impl<S: Store> Present<'_, S> {
                         reply
                     }
                     Ok(Asked::ParkOwn {}) => own::park(self.shared, (self.pid, self.started)),
+                    Ok(Asked::StoodOwn {}) => own::stood(self.shared, (self.pid, self.started)),
                     Ok(Asked::StartedOwn {}) => own::started(self.shared, (self.pid, self.started)),
                     Ok(Asked::HeldOwn {}) => own::held(self.shared, (self.pid, self.started)),
                     Ok(Asked::Stands(asked)) => stands::asked(self.shared, &asked),

@@ -34,13 +34,13 @@
 //! - [`kept_path`]: which folders of a plain run's path it keeps
 //! - [`modes`]: what the program asked of its terminal, for one joining
 //! - [`title`]: the window title the program set last, for one joining
-//! - [`environment`]: the person's environment as it is now, which each
-//!   start of a held program is given
+//! - [`environment`]: the person's environment now, given to each start
 //! - [`journal`]: where a holder says how each run of its program ended
 //! - [`outcome`]: how a hold ended, and the last its program showed, kept
 //!   once it is gone as `<id>.ended`
 //! - [`named`]: the commands a held session may start again by
 //! - [`steering`]: the steers a parked program wakes for
+//! - [`stood`]: the mark that a hold's run began with no tree
 //! - [`turn`]: a resuming program's wait for its node to give it a turn
 //!
 //! What a joined terminal sends its holder is framed, as [`Said`]; what
@@ -60,6 +60,7 @@ pub mod named;
 pub mod outcome;
 pub mod start;
 pub mod steering;
+pub mod stood;
 pub mod title;
 pub mod turn;
 

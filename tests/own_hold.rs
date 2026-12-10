@@ -147,6 +147,106 @@ fn a_hold_told_no_worker_socket_is_marked_parked_where_its_holder_said() {
     );
 }
 
+// A lead's ruling of 10 December 2026: the words that cut a start's
+// tree ask `holds self stood` where a run begins with no tree, so its
+// holder tells each later run so. Where no worker socket is named the
+// folder of holds is this account's own, and the mark is written
+// beside the parked mark its holder named, under the hold's own name.
+#[test]
+fn a_hold_told_no_worker_socket_is_marked_as_begun_with_no_tree_beside_its_parked_mark() {
+    let home = tempfile::tempdir().expect("a home");
+    let parked = home.path().join("5e551011.parked");
+    let mark = home.path().join("5e551011.stood");
+
+    let ran = held(
+        home.path(),
+        &["holds", "self", "stood"],
+        &[("MYCELIUM_PARKED", &parked)],
+    );
+
+    let why = said(&ran.stderr);
+    assert!(ran.status.success(), "it is marked: {why}");
+    assert_eq!(
+        std::fs::read(&mark).expect("the mark is written"),
+        b"",
+        "the mark its holder reads stands, empty"
+    );
+    assert!(!parked.exists(), "and it isn't marked parked");
+    assert!(
+        said(&ran.stdout).contains("Stood"),
+        "it says so, as a room's node does: {}",
+        said(&ran.stdout)
+    );
+
+    // A terminal in no hold at all has none to mark, and is told so.
+    let nowhere = held(home.path(), &["holds", "self", "stood"], &[]);
+    let why = said(&nowhere.stderr);
+    assert!(
+        !nowhere.status.success() && why.contains("runs in no hold"),
+        "no hold, so none is marked: {why}"
+    );
+    assert!(said(&nowhere.stdout).is_empty(), "and prints nothing");
+}
+
+// The words run `holds self stood` before a start's command, so a
+// node that takes the ask and never answers may not hold the start:
+// the ask is made once, answered or given up within seconds, and
+// never made again.
+#[test]
+fn a_hold_told_a_worker_socket_asks_its_node_once_and_waits_on_no_answer_for_long() {
+    let home = tempfile::tempdir().expect("a home");
+    let socket = home.path().join("worker.sock");
+    let listener = UnixListener::bind(&socket).expect("the node's socket binds");
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::clone(&asked);
+    std::thread::spawn(move || {
+        // The first ask is answered; every later one is taken and
+        // held open, unanswered, for as long as the test runs.
+        let mut unanswered = Vec::new();
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            let mut line = String::new();
+            let read = BufReader::new(&stream).read_line(&mut line);
+            if read.is_ok_and(|read| read > 0) {
+                let mut kept = kept.lock().expect("kept");
+                kept.push(line.trim().to_owned());
+                if kept.len() == 1 {
+                    let _ = stream.write_all(b"{\"Ok\":\"Stood\"}\n");
+                } else {
+                    unanswered.push(stream);
+                }
+            }
+        }
+    });
+    let told = [("MYCELIUM_WORKER_SOCKET", socket.as_path())];
+
+    let ran = held(home.path(), &["holds", "self", "stood"], &told);
+    assert!(ran.status.success(), "{}", said(&ran.stderr));
+    assert!(
+        said(&ran.stdout).contains("Stood"),
+        "what its node answered is printed: {}",
+        said(&ran.stdout)
+    );
+
+    let began = std::time::Instant::now();
+    let unanswered = held(home.path(), &["holds", "self", "stood"], &told);
+    let waited = began.elapsed();
+    assert!(
+        !unanswered.status.success() && said(&unanswered.stdout).is_empty(),
+        "an ask never answered marks nothing: {}",
+        said(&unanswered.stderr)
+    );
+    assert!(
+        waited < std::time::Duration::from_secs(30),
+        "and holds its start no longer than seconds: {waited:?}"
+    );
+    assert_eq!(
+        *asked.lock().expect("kept"),
+        [r#"{"StoodOwn":{}}"#, r#"{"StoodOwn":{}}"#],
+        "each run asked its node once"
+    );
+}
+
 // KP0L6A 5b10b930, 8 December 2026, on Joel's word of the day before
 // that every machine does every thing: `holds self again` typed in a
 // hold on his own machine answered "no worker socket is named here, so

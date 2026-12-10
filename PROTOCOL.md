@@ -11643,7 +11643,22 @@ would ask whether to fork that session into the folder, of a terminal
 nobody may be at. It ends non-zero, its last words `mycelium: no tree
 was cut for ZONE, so the session it resumes begins nowhere`. Only a
 whole word of the command is read, never the words of a script it
-runs. An agent's is one an
+runs. But a session that itself began where it stood, its first cut
+having failed, keeps its log under that folder and must wake there.
+So where the command is run with no tree cut, the words first run
+`mycelium holds self stood`, by their path, once, reading and saying
+nothing of it, which has the node mark the hold, `<id>.stood` (The
+Worker Socket); an ask that fails, or isn't answered within five
+seconds, leaves the run as it was. A run whose holder tells it the
+hold is marked, `MYCELIUM_STOOD=1` (A Held Session), runs no `cut`
+and enters nothing: its command is run where it stands, a resume
+among them. Once marked, a hold cuts no tree again, so a hold whose
+first cut failed never gets a tree for a later fresh command; and
+nothing takes the mark back, since a taking back that failed would
+leave a session begun in a tree to resume outside it. A start with
+nowhere else to begin heeds no mark. A hold keeps the words its
+holder was started with, so one made by an earlier build is as that
+build made it. An agent's is one an
 agent asked of this node, one this node placed in a fence, or a relay
 it took as an agent's; a relay taken as the person's, a room's
 maker's among them, begins where it would have whatever fence it
@@ -17853,6 +17868,21 @@ run has ended: a seat whose quit then fails stays marked until its
 program next ends. `MYCELIUM_PARKED` is told as before, for a
 program that may write there. A node from before this answers it
 `{"Err": "not an ask of the worker socket: ..."}`.
+`{"StoodOwn": {}}` marks the hold its asker runs in as one whose run
+began with no tree, found as `EndOwn` finds it and naming none: the
+node writes `<id>.stood` (see A Held Session), empty, over nothing,
+so that hold's holder tells each start after `MYCELIUM_STOOD=1`. The
+words that cut a start's tree ask it, by `mycelium holds self stood`,
+where a cut failed and the command is run where it stood: on a room
+they run as an account that can't write the folder of holds.
+Any process in the hold may ask it, and marks no hold but its own.
+It is answered `{"Ok": "Stood"}`, also where the mark stands
+already, or `{"Err": "why"}` as `ParkOwn` is, and may open a
+connection or be asked on the one that holds a presence, as
+`ParkOwn` may. The node's log says which hold was marked. No ask
+takes the mark back. A node from before this answers it
+`{"Err": "not an ask of the worker socket: ..."}`, and the run that
+asked goes on unmarked.
 `{"StartedOwn": {}}` asks who started the hold its asker runs in,
 found as `EndOwn` finds it and naming none, so a session tells an
 agent's start from another's by nothing it was handed as it
@@ -24166,6 +24196,22 @@ its answer and fails where it is refused or answered neither; told
 no worker socket it writes the file its holder named it, as the
 program would, over nothing, and prints `{"Ok": "Parked"}`; in no
 hold at all it marks nothing and says so.
+
+A hold whose run began with no tree, the cut of its start's tree
+having failed (see `trees`), is marked `<id>.stood`, empty, by its
+node or by `mycelium holds self stood`. The holder reads only that
+the file stands, before each start of its program, and tells that
+start `MYCELIUM_STOOD=1`; where it doesn't stand the start is told
+no `MYCELIUM_STOOD` at all, whatever the person's environment or the
+holder's own holds under the name. The file is kept from run to run
+and goes with the hold's other files as the hold ends.
+`mycelium holds self stood` asks the node to write it,
+`{"StoodOwn": {}}` of the worker socket, waiting no longer than five
+seconds to send the ask and again for its answer, prints the answer
+and fails where it is refused, answered neither or not answered in
+time; told no worker socket it writes the file beside the one
+`MYCELIUM_PARKED` names, over nothing, and prints `{"Ok": "Stood"}`;
+in no hold at all it marks nothing and says so.
 
 A joined terminal sends frames of a tag byte, a two-byte big-endian
 length and what it carries: tag 0 is bytes typed, and tag 1 is its size,
