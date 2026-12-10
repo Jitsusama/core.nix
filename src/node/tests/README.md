@@ -478,9 +478,11 @@ areas sharing one would hide one from a reader:
   ask went out by and was never answered. The first ask may have
   begun where it went, so the name stays one to ask again under
   however often this node refuses the ask again, and the record of
-  carries keeps that it went unanswered: a later carry this node
-  refuses or places nowhere, by a node started again too, leaves
-  the carry failed at its start and brings no session back.
+  carries keeps that it went unanswered: a carry that began before
+  then, which this node refuses or places nowhere past the hour its
+  memory holds the name, is left failed at its start and brings no
+  session back. A carry that began after the name was left so reads
+  nothing in it, and its session is owed its start here.
 - `told_ordered.rs`: whom a node tells how a carry it carried on
   ended. The address its orchestration was claimed by, once; the one
   its orderer goes by as the carry ends, where no other session goes

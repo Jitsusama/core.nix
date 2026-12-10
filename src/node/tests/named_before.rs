@@ -213,16 +213,41 @@ async fn a_name_the_record_keeps_as_left_unanswered_since_the_carry_began_proves
     );
 }
 
-// And no longer: a line said over a week ago, by which time its
-// carry is looked for no more, counts for nothing, so the stop's
-// refusal of a start under that name began nowhere, as any first
-// ask's does.
+// Our council on the kept name (000267, 10 December 2026): a carry
+// this node carries on takes only a done file written since that
+// carry began, so a line said before a carry began speaks of an
+// older leaving, since which the session ran here again. Counted
+// for a week, it left such a session closed where the stop refused
+// its start, though bringing it back only puts back what stood a
+// minute before. A line said before this carry began counts for
+// nothing.
 #[tokio::test]
-async fn a_name_left_unanswered_over_a_week_ago_counts_for_nothing() {
+async fn a_name_left_unanswered_before_this_carry_began_counts_for_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
+    let line = unanswered_line(jiff::SignedDuration::from_mins(1));
     let (skiff, session, began) = eased(dir.path());
-    let line = unanswered_line(jiff::SignedDuration::from_hours(8 * 24));
     ordered::keep(&skiff.carries, &line).expect("the line is kept");
+    fails_at_a_start_the_stop_refused(&skiff, (&session, began)).await;
+    assert_eq!(
+        (stands_as(&skiff), held_kept(&skiff, began)),
+        ((json!("failed"), json!("start-unsent")), 1),
+        "its carry stands failed with no start sent and its session is owed one here"
+    );
+}
+
+// The same by the road itself: the line this node keeps as a start
+// goes unanswered says nothing to a carry that begins after it, so
+// the stop's refusal of that carry's start began nowhere, as any
+// first ask's does, and its session is owed its start here.
+#[tokio::test]
+async fn a_carry_begun_after_a_name_went_unanswered_is_owed_its_start_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = eased(dir.path());
+    tern_stands_fenced(&skiff);
+    first_ask_goes_unanswered(&skiff).await;
+    // A carry that begins now, the memory's hour gone by.
+    skiff.onces = Arc::default();
+    skiff.carry_starts = Some(Arc::default());
     fails_at_a_start_the_stop_refused(&skiff, (&session, began)).await;
     assert_eq!(
         (stands_as(&skiff), held_kept(&skiff, began)),
