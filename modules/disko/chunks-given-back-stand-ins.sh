@@ -336,6 +336,10 @@ case "\$*" in
   ;;
 "-d 06:00 +%s") echo \$((day + 21600 + \$(cat "$work/shift"))) ;;
 "+%s")
+  if [ -s "$work/clockless" ]; then
+    cat "$work/clockless"
+    exit 0
+  fi
   if [ -e "$work/clockless" ]; then
     exit 1
   fi
@@ -352,6 +356,17 @@ EOF
 # The step is run in timeout's place, so the script's signal reaches
 # the step itself, but where a case asks for the real timeout: the
 # signal then passes through it as it does on a machine.
+# The machine's own stat, but for a night whose standard error can't
+# be looked at, which a file named streamless says.
+looks=$(command -v stat)
+cat >"$work/bin/stat" <<EOF
+#!$BASH
+if [ -e "$work/streamless" ]; then
+  exit 1
+fi
+exec "$looks" "\$@"
+EOF
+
 cat >"$work/bin/timeout" <<EOF
 #!$BASH
 if [ "\$1" != --kill-after=60 ] || ! [[ \$2 =~ ^[0-9]+$ ]] || [ "\$3" != btrfs ]; then
@@ -366,6 +381,7 @@ shift 2
 exec "\$@"
 EOF
 chmod +x "$work/bin/btrfs" "$work/bin/date" "$work/bin/timeout" "$work/bin/sleep"
+chmod +x "$work/bin/stat"
 
 # A disk of SIZE GiB with FREE GiB in no chunk, whose steps give what
 # each line of the rest says: a step's fullness, then GiB, "fails",
@@ -392,7 +408,7 @@ disk() {
     chmod -R u+w "$work/state" 2>/dev/null || true
     rm -rf "$work/state"
   fi
-  rm -f "$work/clockless"
+  rm -f "$work/clockless" "$work/streamless"
   rm -f "$work/garbled" "$work/no-metadata" "$work/hold" "$work/outlived"
   rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes"
   rm -f "$work/overrun" "$work/misplaced" "$work/garbles" "$work/took"

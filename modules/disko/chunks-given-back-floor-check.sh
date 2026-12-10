@@ -301,6 +301,14 @@ expect "0 5 10 20 30 40 50 " 0 "a night that can't read the second it ended ends
 expect_kept '{"ended":0,"free":9663676416,"floor":10737418240}' \
   "a night that can't read the second it ended keeps the room with no second"
 
+# Nor is a second read as words kept as one.
+disk 950 9 "0 0xmost"
+echo soon >"$work/clockless"
+give
+expect "0 5 10 20 30 40 50 " 0 "a night told its second in words ends as it would"
+expect_kept '{"ended":0,"free":9663676416,"floor":10737418240}' \
+  "a night told its second in words keeps the room with no second"
+
 # And one that ends with the floor or more removes it: having begun
 # under the floor, or with enough in no chunk from the start.
 KEPT=1 disk 950 8 "0 1" "50 1x0"
@@ -385,6 +393,14 @@ disk 950 9 "0 0xmost"
 JOURNAL=8:1 give
 expect_said_once "$whole" "a night told of a stream that isn't its own says the room"
 expect_unsaid "<3>" "a night told of a stream that isn't its own opens no line with a priority"
+
+# Nor where it is told of none and its standard error can't be looked
+# at: nothing read is no stream named.
+disk 950 9 "0 0xmost"
+: >"$work/streamless"
+give
+expect_said_once "$whole" "a night whose standard error can't be looked at says the room"
+expect_unsaid "<3>" "a night whose standard error can't be looked at opens no line with a priority"
 
 # Run by hand it is named no folder, and says the room all the same.
 disk 950 9 "0 0xmost"
