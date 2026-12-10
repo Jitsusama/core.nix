@@ -120,7 +120,7 @@ const WAITS_MOST: i64 = 16 * 60;
 const WHY_MOST: usize = 240;
 
 /// What asking a line's session to begin again came to.
-enum Came {
+pub(super) enum Came {
     /// It began, as the hold named.
     Began(String),
     /// Nothing began, for a cause that may pass while this boot
@@ -646,7 +646,8 @@ impl<S: Store> Shared<S> {
     /// than strict is believed only where no other account could
     /// have written it ([`Kept::own`]). The start is booked as the
     /// node's own bringing back of a session nobody is known to have
-    /// started ([`BroughtBack`]).
+    /// started ([`BroughtBack`]). A folder that is gone is made
+    /// again first where it may be ([`super::made_again`]).
     async fn begin(&self, kept: &Kept, line: &Line, here: &facts::Machine) -> Came {
         let ran = line.ran.unwrap_or(Kind::Strict);
         if ran != Kind::Strict && !kept.own(&line.id) {
@@ -661,6 +662,7 @@ impl<S: Store> Shared<S> {
         if starts::reopens(&start.command) != Some(line.session.as_str()) {
             return Came::Ended(UNNAMED.to_owned());
         }
+        super::made_again::made(kept, line, &folder);
         let (by, charged) = match ran {
             Kind::None => (By::Person, None),
             fenced => (By::Agent(fenced), Some(line.session.clone())),
@@ -680,7 +682,7 @@ impl<S: Store> Shared<S> {
             starter: None,
         }));
         let why = match answered(&asking, Ok(Request::Start(start))).await {
-            Answer::Ok(Response::Started(started)) => return Came::Began(started.held),
+            Answer::Ok(Response::Started(started)) => return self.began(line, &folder, started),
             Answer::Ok(other) => return Came::Ended(format!("its start was answered {other:?}")),
             Answer::Err(why) => why,
             Answer::Refused(refused) => refused.why,

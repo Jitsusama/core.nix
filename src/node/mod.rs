@@ -73,6 +73,7 @@ mod begins_again;
 mod cell;
 mod comes_back;
 mod kept_told;
+mod made_again;
 #[cfg(target_os = "linux")]
 mod viewed;
 pub use cell::{KIND as CELL_KIND, records as cell_records};
@@ -31618,6 +31619,8 @@ mod tests {
     mod begins_again;
     // And a return that can't be begun at the boot's first look.
     mod begun_later;
+    // And a folder a boot took, made again for its session.
+    mod made_again;
     // And a machine no way in names any more.
     mod unnamed;
     // And the end of a hold whose record is longer than is read.
