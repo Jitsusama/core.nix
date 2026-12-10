@@ -1882,7 +1882,8 @@ const CLOSES: &str = "Ctrl+C or Ctrl+D closes this window.";
 // that never lists the session left a window its person could do
 // nothing at (Joel, 9 December 2026: "i need to intract with
 // them"). It now waits twice as long as a session is given to
-// return, says it waits no more, and stays until a key closes it.
+// return, says the session is still listed nowhere, and stays until
+// a key closes it.
 #[test]
 fn a_join_that_waits_on_a_carry_that_never_lists_its_session_says_so_and_stays_for_a_key() {
     let home = short_home();
@@ -1901,13 +1902,17 @@ fn a_join_that_waits_on_a_carry_that_never_lists_its_session_says_so_and_stays_f
     ends_far(home.path());
 
     let said = home.path().join("said");
-    let over = "Harbour work is still listed nowhere, so this window waits for it no more.";
-    until("the join says it waits no more", || {
-        (lines_of(&said, over) == 1).then_some(())
+    until("the join says it is listed nowhere", || {
+        (lines_of(&said, NOWHERE) == 1).then_some(())
     });
     until("it says again what the keys do", || {
         (lines_of(&said, CLOSES) == 2).then_some(())
     });
+    assert_eq!(
+        lines_of(&said, "No carry takes"),
+        0,
+        "and not that no carry takes it"
+    );
     assert!(
         holder.0.try_wait().ok().flatten().is_none(),
         "the window stays where its person can read it"
@@ -2003,6 +2008,164 @@ fn a_join_that_waits_on_a_carry_closes_its_window_at_a_key() {
     );
     closes_by_key(&mut first);
     until("the hold ends at the key", || {
+        holder.0.try_wait().ok().flatten()
+    });
+}
+
+/// What a window that waited on a carry as long as it does says of
+/// a session still listed nowhere.
+const NOWHERE: &str = "Harbour work is still listed nowhere. This window still follows it once \
+                       this machine's node lists it.";
+
+// A window whose wait on a carry was over watched its node no more,
+// so a carry that listed its session later was never followed, and
+// the case above that follows one raced that end by a few
+// milliseconds (our council 000131, 10 December 2026). While a
+// carry is still said to take the session the window follows it
+// whenever the node lists it, its wait over or not.
+#[test]
+fn a_carry_that_lists_its_session_once_the_wait_is_over_is_followed_all_the_same() {
+    let home = short_home();
+    let words = join_words(home.path(), true);
+    let (node, _holder, mut first) = open_on_skiff(home.path(), "late1", &words);
+    let carries = serde_json::json!([carry_of(
+        "2026-11-16T10:04:00Z",
+        "0e50",
+        "skiff",
+        "kestrel",
+        "carrying"
+    )]);
+    *node.carries.lock().expect("no thread panicked") = listing(&carries);
+    let unlisted = serde_json::json!({"SessionsChanged": {"sessions": []}});
+    *node.lists.lock().expect("no thread panicked") = unlisted.to_string();
+    ends_far(home.path());
+
+    let said = home.path().join("said");
+    until("the join says it is listed nowhere", || {
+        (lines_of(&said, NOWHERE) == 1).then_some(())
+    });
+
+    // The session arrives: the node lists it on kestrel to each watch
+    // that begins, and ends those that stood, as a node replaced does.
+    let there = kestrel_words(home.path());
+    let seat = seat_on("kestrel", "0e50", "idle", &there);
+    let all = serde_json::json!({"SessionsChanged": {"sessions": [seat]}});
+    *node.lists.lock().expect("no thread panicked") = all.to_string();
+    node.hangs_up();
+
+    sees(&mut first, "far joined");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let pointed = says(&held.join("late1.json"), |said| {
+        said["command"] == serde_json::json!(there)
+    });
+    assert_eq!(pointed["joined"], 1, "its window still on it: {pointed}");
+    assert_eq!(
+        lines_of(&said, "Harbour work moved to kestrel."),
+        1,
+        "saying where it went"
+    );
+}
+
+/// The words of a join of `5e55` on skiff that is its hold's own
+/// program, no shell before it, as a node's hold of a window runs
+/// one: it asks the node at `home`'s `node.sock`, its first wait
+/// `first_wait` milliseconds, and what it says shows in its window.
+fn own_words(home: &Path, first_wait: &str) -> Vec<String> {
+    let node = home.join("node.sock");
+    let node = node.to_string_lossy();
+    [
+        env!("CARGO_BIN_EXE_mycelium"),
+        "--realm",
+        "harbour",
+        "--socket",
+        &*node,
+        "attach",
+        "--on",
+        "skiff",
+        "5e55",
+        "--first-wait",
+        first_wait,
+        "--",
+        "ssh",
+        "-t",
+        "--",
+        "skiff",
+        "mycelium",
+        "attach",
+        "5e55",
+    ]
+    .map(str::to_owned)
+    .to_vec()
+}
+
+/// Types Ctrl+C at `window`.
+fn interrupts(window: &mut UnixStream) {
+    window
+        .write_all(&Said::Typed(vec![3]).encode())
+        .expect("Ctrl+C is typed");
+}
+
+// A hold's own program has no terminal that sends it signals, and a
+// terminal an SSH that ended put back takes Ctrl+C as its signal's
+// key and hands no byte on: at a window that waited on a carry,
+// which says Ctrl+C closes it, Ctrl+C did nothing (our council
+// 000131, 10 December 2026). The cases before this one ran the join
+// under a shell and typed Ctrl+D alone. The wait now has its
+// terminal hand each key over as it is typed.
+#[test]
+fn a_join_that_is_its_holds_own_program_closes_its_waiting_window_at_ctrl_c() {
+    let home = short_home();
+    ssh_that_ends_well_once_told(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let words = own_words(home.path(), "300000");
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let mut holder = holder_of(home.path(), "ctrlc1", &["--never-joined"], &words);
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let mut first = window(&held, "ctrlc1");
+    sees(&mut first, "far joined");
+    until("the join keeps the session it saw", || {
+        held.join("ctrlc1.seat").exists().then_some(())
+    });
+    let carries = serde_json::json!([carry_of(
+        "2026-11-16T10:04:00Z",
+        "0e50",
+        "skiff",
+        "kestrel",
+        "carrying"
+    )]);
+    *node.carries.lock().expect("no thread panicked") = listing(&carries);
+    let unlisted = serde_json::json!({"SessionsChanged": {"sessions": []}});
+    *node.lists.lock().expect("no thread panicked") = unlisted.to_string();
+    ends_far(home.path());
+
+    sees(&mut first, CLOSES);
+    interrupts(&mut first);
+    until("the hold ends at Ctrl+C", || {
+        holder.0.try_wait().ok().flatten()
+    });
+}
+
+// The same held of a window that stays on a join that ended while
+// its session runs on: it says Ctrl+C closes it, and at a hold's
+// own program Ctrl+C did nothing.
+#[test]
+fn a_window_that_stays_on_its_holds_own_join_closes_at_ctrl_c() {
+    let home = short_home();
+    ssh_that_ends(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let words = own_words(home.path(), "5");
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let mut holder = holder_of(home.path(), "ctrlc2", &["--never-joined"], &words);
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let mut first = window(&held, "ctrlc2");
+
+    sees(&mut first, CLOSES);
+    interrupts(&mut first);
+    until("the hold ends at Ctrl+C", || {
         holder.0.try_wait().ok().flatten()
     });
 }
