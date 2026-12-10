@@ -143,10 +143,11 @@ pub const LED: &str = "not fetched: a page others wrote led to this one; :pictur
 /// set it brought was of other words than the ones shown as he asked.
 pub const LAPSED: &str = "No picture asked for: the page is no longer as it was shown; \
                           :pictures asks again";
-/// What he is told where it ended since the set it brought read no words.
-/// It names no ask to make: one made while the file can't be read ends
-/// the same way.
-pub const UNREAD: &str = "No picture asked for: the page's file could not be read";
+/// What he is told where it ended since the set it brought read no words,
+/// or could not be set. It names when to ask: one made while the page
+/// can't be read ends the same way, and nothing asks for him once it can.
+pub const UNREAD: &str = "No picture asked for: the page could not be read; \
+                          :pictures asks once it can be";
 /// What he is told where it ended since he opened another file first.
 pub const LEFT: &str = "No picture asked for: another page was opened first";
 
@@ -286,10 +287,14 @@ fn leads(path: &Path) -> PathBuf {
 /// for whichever set came next (a council, 2026-12-10).
 fn kept_by(file: &Path) -> PathBuf {
     let named = written(file);
+    // Followed before the lock is taken: a name may lead through a
+    // folder others write, slow to answer, and the window and the
+    // reloader both wait on this lock (a council, 2026-12-10).
+    let led = std::fs::canonicalize(file);
     let Ok(mut led_before) = NAMED.lock() else {
-        return leads(file);
+        return led.unwrap_or_else(|_| file.to_path_buf());
     };
-    if let Ok(led) = std::fs::canonicalize(file) {
+    if let Ok(led) = led {
         led_before.retain(|(of, _)| *of != named);
         led_before.push((named, led.clone()));
         return led;
@@ -483,7 +488,11 @@ fn set_from(led: &Path, words: &str) -> bool {
 /// whether one stood, for the window to say so there: nothing is kept
 /// to tell later, when another page shows.
 pub fn ask_over(file: &Path) -> bool {
-    let led = kept_by(file);
+    over(&kept_by(file))
+}
+
+/// Ends his ask of the page kept by `led`, giving whether one stood.
+fn over(led: &Path) -> bool {
     let mut stood = false;
     if let Ok(mut asks) = ASKS.lock() {
         asks.retain(|(of, _)| {
@@ -498,8 +507,11 @@ pub fn ask_over(file: &Path) -> bool {
 /// words, and keeps why for him to be told: the reloader finds it, and
 /// only the window speaks.
 pub fn ask_unread(file: &Path) {
-    if ask_over(file) {
-        lapse(&kept_by(file), Lapse::Unread);
+    // Led once: followed again for the keeping, a name turned between
+    // the two kept the lapse by another page than the ask it ended.
+    let led = kept_by(file);
+    if over(&led) {
+        lapse(&led, Lapse::Unread);
     }
 }
 
@@ -518,6 +530,28 @@ pub fn take_lapse(file: &Path) -> Option<Lapse> {
         });
     }
     why
+}
+
+/// What he is told as another file is opened in place of the page
+/// `file`: that his ask of it, standing, ended there; or why one a set
+/// ended already, kept for a page that never took the screen. Left
+/// kept, that one was said whenever he next came back, of words long
+/// gone (a council, 2026-12-10). Nothing where he asked for none.
+pub fn left_said(file: &Path) -> Option<&'static str> {
+    let kept = take_lapse(file);
+    if ask_over(file) {
+        Some(LEFT)
+    } else {
+        kept.map(Lapse::said)
+    }
+}
+
+/// What he is told as a set of the page `file` fails, where an ask of
+/// it ended with nothing asked for. Whatever ended it, the page could
+/// not be read: asking again, as the line for changed words advises,
+/// ends the same way while its sets fail.
+pub fn unset_said(file: &Path) -> Option<&'static str> {
+    take_lapse(file).map(|_| UNREAD)
 }
 
 /// Says the page `from` led to `file`, by a link or a name in its words:

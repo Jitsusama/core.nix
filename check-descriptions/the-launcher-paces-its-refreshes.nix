@@ -8,12 +8,13 @@
   sees builds none; and a key's act is said shown by the first frame begun after its refresh,
   which another act refreshed while that frame is drawn never holds back, and the helper the
   launcher hands what waits on a frame runs each in turn, one that throws said in a line by
-  its kind and where, never its message, and the rest run still; and a row asked to run once
+  its kind and where, never its message, and the rest run still, how many threw given, by
+  which Return over a selection keeps the launcher and counts as opened only the rows that
+  didn't throw, the launcher's source held to that; and a row asked to run once
   the launcher is gone waits with the rows asked before it, one asked with the launcher shut
   joining a closed frame or a moment waited for already and beginning neither again, one
-  asked with it up waiting for a closed frame afresh, rows held by a case left due to run
-  only by a row that joins their wait, the launcher's source held to ask that
-  rule and to begin the moment again nowhere but at the frame's swap and at the end of the
+  asked with it up waiting for a closed frame afresh, the launcher's source held to ask that
+  rule, to leave no held row due once a row is asked and to begin the moment again nowhere but at the frame's swap and at the end of the
   second a frame is waited for; and an opening says what its
   own work went on slowest first, and weighs the foot's room for Return's verbs again only once
   the words file or the face has changed; and a daemon's changes are timed from the first line

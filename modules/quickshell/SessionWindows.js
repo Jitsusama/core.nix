@@ -49,3 +49,17 @@ function named(windows, pid) {
     const drawn = pid ? windows.filter(window => String(window.pid) === String(pid)) : [];
     return drawn.length === 1 ? drawn[0] : null;
 }
+
+// What a portal's file says its window shows (modules/portal writes one
+// line, whole: the cell it shows now, then its own pid), as `{ cell, pid }`,
+// or null for anything else, a file of two lines or a pid of no digits
+// among them: a line half believed would spare a bell for a cell nobody
+// is looking at, and a pid that is a word would be read as a path.
+// Whether the cell has an address's shape is its reader's to say, where
+// that shape is kept (Sessions.qml's portalShowing).
+const PID = /^[1-9]\d*$/u;
+const BLANKS = /\s+/u;
+function shown(text) {
+    const words = String(text ?? "").trim().split(BLANKS);
+    return words.length === 2 && PID.test(words[1]) ? { cell: words[0], pid: words[1] } : null;
+}
