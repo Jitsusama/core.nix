@@ -75,13 +75,7 @@ fn live_at(resume: &Value) -> i64 {
 pub fn live<'a>(sessions: impl Iterator<Item = Session<'a>>) -> HashSet<&'a str> {
     sessions
         .filter(|one| matches!(one.lives(), Lives::Running | Lives::Parked))
-        .flat_map(|one| {
-            one.presence()
-                .and_then(|presence| presence["addresses"].as_array())
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-        })
+        .flat_map(Session::addresses)
         .collect()
 }
 
