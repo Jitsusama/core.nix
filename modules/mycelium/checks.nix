@@ -1540,61 +1540,56 @@ onLinux {
       );
 
   # A machine's nodes say whether the person is at it only from a file
-  # (here.nix): by default the one the desktop's shell writes, on a Linux
-  # account that runs that shell, handed to the home realm's node and to
-  # each further realm's, since the word is of the machine. A machine
-  # that names another file is handed that one, and one told to say none,
-  # a Mac, or a node built from a source without the flag is handed
-  # none, as is an account without the shell; a source without the flag
-  # has the switch warn of it. It proves what a node is handed, not that
-  # the shell writes the file or what a node reads of it.
-  mycelium-says-here-from-the-shell-s-file =
-    holds "mycelium-says-here-from-the-shell-s-file"
-      "A Linux account that runs the desktop's shell doesn't hand each of its nodes --here-mark with the shell's file; or a machine naming another file isn't handed it; or one without the shell, one told to say none, a Mac, or a node built from a source without the flag is handed one."
+  # (here.nix), and only where the machine names it: the file is then
+  # handed to the home realm's node and to each further realm's, since
+  # the word is of the machine, on Linux and on a Mac. A machine that
+  # names none hands none, and a node built from a source without the
+  # flag is handed none and the switch warns of it. A name that is no
+  # whole path of plain words is refused, one a unit would rewrite among
+  # them. It proves what a node is handed, not who writes the file nor
+  # what a node reads of it.
+  mycelium-says-here-only-where-told =
+    holds "mycelium-says-here-only-where-told"
+      "A machine that names the file saying whether the person is at it doesn't hand each of its nodes --here-mark with it; or one that names none, or a node built from a source without the flag, is handed one; or a name that is no whole path of plain words is taken."
       (
         let
           hands = lib.hasInfix " --here-mark ";
-          # Whether a node's words hand it `file`, wherever among them.
-          handed = file: words: lib.hasInfix " --here-mark ${file} " "${words} ";
-          shells = handed "%t/quickshell-away";
+          file = "/a/state/here";
+          # Whether a node's words hand it the file, wherever among them.
+          handed = words: lib.hasInfix " --here-mark ${file} " "${words} ";
           start = home: unit: toString home.systemd.user.services.${unit}.Service.ExecStart;
-          elsewhere = both // {
-            hereMark = "/run/a-file";
+          named = both // {
+            hereMark = file;
           };
-          # An account with a unit of the shell's name, standing in for
-          # the shell, which no account built here runs; told no file
-          # itself, and then told to say none.
-          beside =
-            settings:
-            account (bareNixos [
-              self.nixosModules.workstation
-              {
-                home-manager.users.someone = {
-                  jitsusama.mycelium = settings;
-                  systemd.user.services.quickshell.Service.ExecStart = "/a-shell";
-                };
-              }
-            ]);
-          shelled = beside both;
-          unsaid = beside (both // { hereMark = null; });
-          without = withoutAs elsewhere;
+          namedOn = linux named;
+          namedMac =
+            toString
+              (mac (links // { hereMark = file; })).launchd.agents.mycelium.config.ProgramArguments;
+          without = withoutAs named;
           warned = home: lib.filter (lib.hasInfix "hereMark") home.warnings;
+          # Whether a machine naming `name` is refused as its node's
+          # words are read.
+          refused =
+            name: !(builtins.tryEval (start (linux (both // { hereMark = name; })) "mycelium")).success;
         in
-        shells (start shelled "mycelium")
-        && shells (start shelled "mycelium-other")
-        && warned shelled == [ ]
-        && !(bothLinux ? quickshell)
+        handed (start namedOn "mycelium")
+        && handed (start namedOn "mycelium-other")
+        && handed " ${namedMac}"
+        && warned namedOn == [ ]
         && !(hands (start bothOn "mycelium"))
         && !(hands otherNode)
-        && handed "/run/a-file" (start (linux elsewhere) "mycelium")
-        && !(hands (start unsaid "mycelium"))
-        && !(hands (start unsaid "mycelium-other"))
         && !(lib.elem "--here-mark" macNode)
         && !(hands (start without "mycelium"))
         && map (lib.hasInfix "(stand-in-without)") (warned without) == [ true ]
         && warned (withoutAs both) == [ ]
         && lib.elem "    here_mark: Option<PathBuf>," (lockedLines "main.rs")
-        && !(builtins.tryEval (start (linux (both // { hereMark = "%h/a-file"; })) "mycelium")).success
+        && lib.all refused [
+          "%t/here"
+          "/a/%t/here"
+          "a/state/here"
+          "/a state/here"
+          ""
+        ]
       );
 
   # The home realm's node on Linux shows the Nix builders nix-offload's
@@ -2382,6 +2377,10 @@ onLinux {
           )
           # The node of a machine told to pack, which reads its loop's file.
           (toString (linux (both // { packs = true; })).systemd.user.services.mycelium.Service.ExecStart)
+          # The node of a machine told the file that says the person is here.
+          (toString
+            (linux (links // { hereMark = "/a/state/here"; })).systemd.user.services.mycelium.Service.ExecStart
+          )
           # The node of a machine told a reader of what its sessions wrote.
           (toString
             (linux (links // { recallsWith = [ "/bin/reader" ]; }))
@@ -11635,8 +11634,8 @@ onLinux {
         # pass it, and no check holds it. That was so
         # at that lock and at each since, as their
         # records say; core hands it from here.nix on,
-        # where an account runs the desktop's shell, held
-        # by mycelium-says-here-from-the-shell-s-file.
+        # only where a machine names the file, held
+        # by mycelium-says-here-only-where-told.
         # An end keeps it
         # only of the machine that made its own, as the
         # record of who a link lends to says of

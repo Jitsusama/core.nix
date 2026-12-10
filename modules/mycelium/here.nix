@@ -7,22 +7,11 @@
   config,
   lib,
   mycelium,
-  isLinux,
 }:
 let
   cfg = config.jitsusama.mycelium;
-  # The file the desktop's shell keeps the word in, `here` or `away`
-  # (../quickshell's Away.qml), in the account's runtime folder, which a
-  # unit names `%t`. That shell is its one writer in core, and its unit
-  # removes the file as the shell stops, so a dead shell says nothing.
-  shellsMark = "%t/quickshell-away";
-  # Whether this account runs that shell, by its unit. An account
-  # without it keeps no such file, and a file nothing of core writes is
-  # one any program of the account could lay there.
-  shellRuns = config.systemd.user.services ? quickshell;
   # Whether the source the node is built from names the flag, read as
-  # text as recalls.nix reads its own: a node from before the flag would
-  # end as it starts if told.
+  # text: a node from before the flag would end as it starts if told.
   main = "${mycelium}/src/main.rs";
   knowsIt =
     mycelium ? outPath
@@ -32,12 +21,11 @@ let
 in
 {
   options.hereMark = lib.mkOption {
-    # A whole path, or one in the unit's runtime folder, of plain words:
-    # the only `%` a unit would rewrite is the `%t` it opens with.
-    type = lib.types.nullOr (lib.types.strMatching "(%t)?/[A-Za-z0-9@_+=:,./-]+");
-    default = if isLinux && shellRuns && knowsIt then shellsMark else null;
-    defaultText = lib.literalExpression ''"%t/quickshell-away" on a Linux machine whose account runs the desktop's shell, else null'';
-    example = "%t/quickshell-away";
+    # A whole path of plain words, so none a unit would rewrite (`%`)
+    # and none a Mac's agent, which rewrites nothing, would take as said.
+    type = lib.types.nullOr (lib.types.strMatching "/[A-Za-z0-9@_+=:,./-]+");
+    default = null;
+    example = "/home/someone/.local/state/a-harness/here";
     description = ''
       The file each of this machine's nodes reads whether the person is
       at the machine from: one word, `here` or `away`. A node told it
@@ -45,15 +33,16 @@ in
       one made keeps it, so a seat on such a room can tell the person
       here from away. The node reads it each time it says its machine,
       sixteen bytes at most; a file that isn't there, isn't a plain file
-      or holds another word is said as nothing. By default the file the
-      desktop's shell writes, on a Linux machine whose account runs that
-      shell and whose node is built from a mycelium that names the flag;
-      null elsewhere, which says nothing. Name only a file one program
-      writes and no fenced command can: whatever writes it says where
-      the person is to every room this machine made. A source that names
-      no such flag is not told and the switch warns, rather than the node
-      ending as it starts. On Linux, where no switch restarts a node, it
-      takes hold at each node's next start.
+      or holds another word is said as nothing. Null, the default, tells
+      no node a file, and each says nothing. Name the file that says the
+      person left or is back, not one that marks a quiet keyboard: a
+      room's seats go away with it. Name only a file one program writes,
+      by a new file renamed over the old, and no fenced command can:
+      whatever writes it says where the person is to every room this
+      machine made. A source that names no such flag is not told and the
+      switch warns, rather than the node ending as it starts. On Linux,
+      where no switch restarts a node, it takes hold at each node's next
+      start.
     '';
   };
 
@@ -62,9 +51,7 @@ in
     cfg.hereMark
   ];
 
-  # A warning and the node not told, as recalls.nix does, and only where
-  # a machine said the file itself: the default names none for a source
-  # without the flag.
+  # A warning and the node not told, as recalls.nix does.
   warnings = lib.optional (told && !knowsIt) (
     "jitsusama.mycelium.hereMark is set, but the mycelium the nodes are built from ("
     + (mycelium.rev or mycelium.dirtyRev or "a source with no revision")
