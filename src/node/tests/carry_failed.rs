@@ -4192,3 +4192,56 @@ async fn a_session_brought_back_that_no_machine_takes_asks_no_provider_for_an_of
     );
     assert!(!run.exists(), "and no provider's program was run for it");
 }
+
+// A machine that declares a mark to keep new work off itself, as a
+// room about to be swapped does, refused the start that brings back
+// a session whose carry from it failed before anything started: it
+// names this machine alone and tolerated nothing, so the session,
+// closed here for its carry, then ran nowhere. A return is no new
+// seat, as a boot's is none, so that start tolerates each such mark.
+#[tokio::test]
+async fn a_session_brought_back_begins_on_a_machine_marked_against_new_work() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "HARBOR");
+    runs_commands(&mut skiff, dir.path());
+    begun_later::declares(&skiff, |said| {
+        said.taints = vec![crate::declared::Taint {
+            key: "stepping".to_owned(),
+            effect: crate::declared::Effect::Never,
+            why: "takes no new seat until swapped".to_owned(),
+        }];
+    });
+    let marks = skiff.measure().declared.map(|declared| declared.taints);
+    assert!(
+        matches!(marks.as_deref(), Some([mark]) if mark.effect == crate::declared::Effect::Never),
+        "skiff says the mark of itself, and it refuses: {marks:?}"
+    );
+    let before = crate::lines::said().len();
+    let failing = carry_fails(&skiff, (&session, began), "HARBOR", ("push", "it failed"));
+    let mut failing = Box::pin(failing);
+    let given = tokio::time::timeout(PATIENCE, async {
+        loop {
+            tokio::select! {
+                () = &mut failing => break None,
+                () = tokio::time::sleep(Duration::from_millis(10)) => {}
+            }
+            if let Ok(said) = fs::read_to_string(dir.path().join("given")) {
+                break Some(said.lines().map(str::to_owned).collect::<Vec<_>>());
+            }
+        }
+    })
+    .await
+    .expect("its carry's failure is settled");
+    let logged = crate::lines::said()[before..].join("\n");
+    let given = given.unwrap_or_else(|| panic!("it is started here again: {logged}"));
+    let (holder, program) = holds_for_real(&dir.path().join("held"), given_after(&given, "--id"));
+    let _let_go = LetGo(vec![holder, program]);
+    tokio::time::timeout(PATIENCE, failing)
+        .await
+        .expect("it ends once its start is held");
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "by pi's bare resume: {given:?}"
+    );
+}
