@@ -9,16 +9,19 @@
 # head, when the Mac's type-check is run, falls away or is said as not
 # run, that a red lint ends the run before anything else, that a red
 # test or a test program that said nothing is a red, what the run
-# refuses, and that red-first is handed no main but the one fetched
-# and its word of why a head isn't read as a taking back is kept.
+# refuses, that red-first is handed no main but the one fetched, that
+# a main that can't be fetched ends the run, that the log says what
+# the shell that asked named for it, and that red-first's own word of
+# why a head isn't read as a taking back is kept, and no other's.
 #
 #   writers-gate-test.sh RUN
 set -euo pipefail
 
 usage="writers-gate-test.sh RUN"
 gate=$(realpath "${1:?Name the run: ${usage}}")
-# A shell that names a main to red-first names none to these cases.
-unset RED_FIRST_MAIN
+# A shell that names a main or a cargo to red-first, or a place to
+# fetch main from, names none to these cases.
+unset RED_FIRST_MAIN RED_FIRST_CARGO WRITERS_GATE_FROM
 # shellcheck source=scripts/gate-test-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 
@@ -126,11 +129,22 @@ cd "${work}/origin"
 mkdir -p nix scripts src/share tests
 printf '%s\n' 'exit 0' > nix/counts.sh
 printf '%s\n' 'exit 0' > nix/tree.sh
-# The stand-in for red-first says which main it was named, a word of
-# why as red-first says one, on the other stream, and its last line.
-cat > scripts/red-first.sh << 'EOF'
-echo "red-first: HEAD isn't read as one that only takes main back, since this stands in; it is judged." >&2
-echo "main named by ${RED_FIRST_MAIN-nothing}"
+# The stand-in for red-first says which main and which cargo it was
+# named, a word of why as red-first opens one, on the other stream,
+# unless the case orders it calm, and its last line. A shell's hook
+# says the same words first, further along its line. The opening is
+# red-first's own, which the script beside the run must hold: until
+# the change after 10 December 2026's fourth nothing tied these words
+# to those, and the run kept the first line that held them anywhere.
+why="red-first: HEAD isn't read as one that only takes main back"
+if ! grep -qF "echo \"${why}, since " "${gate%/*}/red-first.sh"; then
+  echo "FAIL red-first.sh beside the run opens its word of why as the run reads it: ${why}" >&2
+  failed=1
+fi
+cat > scripts/red-first.sh << EOF
+echo "a hook says: ${why}, since a hook said so."
+[[ -e \${STUB}/calm ]] || echo "${why}, since this stands in; it is judged." >&2
+echo "main named by \${RED_FIRST_MAIN-nothing}, cargo by \${RED_FIRST_CARGO-nothing}"
 echo "0 red first, 0 pins that passed before."
 EOF
 printf '%s\n' '[package]' 'name = "fixture"' > Cargo.toml
@@ -267,9 +281,12 @@ check 0 has "${log}" "at-tip-rc=0" "the tip's checks say how they ended"
 check 0 has "${log}" "at the tip: Cannot build said 0 times" "and how often nix could not build"
 check 0 has "${log}" "tests: programs 4 of 4 listed, passed 10, failed 0" "the tests are counted"
 check 0 has "${log}" "0 red first, 0 pins that passed before." "red-first's last line is kept"
-check 0 has "${log}" "isn't read as one that only takes main back, since this stands in" \
-  "and its word of why a head isn't read as a taking back, said before that line"
+check 0 has "${log}" $'\n'"${why}, since this stands in; it is judged."$'\n' \
+  "and its word of why a head isn't read as a taking back, a line of its own"
+check 0 lacks "${log}" "a hook said so" "and no line that holds those words further along"
 check 0 lacks "${log}" "RED_FIRST_MAIN was set" "a run asked with no main named says nothing of one"
+check 0 lacks "${log}" "WRITERS_GATE_FROM" "nor of where main is fetched from, where it is origin"
+check 0 lacks "${log}" "RED_FIRST_CARGO" "nor of a cargo named to red-first"
 kept=$(sha256sum "${XDG_STATE_HOME}/nix-offload/passed/${tip}" | cut -d' ' -f1)
 carried="not carried"
 summed="no sum"
@@ -307,12 +324,50 @@ fi
 orders
 mac_fetched
 shell_says
-RED_FIRST_MAIN=theirs ran "${work}/origin" "${plain}" "${tip}"
-check 0 has "${log}" "RED_FIRST_MAIN was set where this was asked and is unset here" \
-  "a run asked with a main named to red-first says it is unset"
+RED_FIRST_MAIN=theirs RED_FIRST_CARGO="" ran "${work}/origin" "${plain}" "${tip}"
+check 0 has "${log}" "RED_FIRST_MAIN was set where this was asked, to «theirs», and is unset here" \
+  "a run asked with a main named to red-first says which, and that it is unset"
+check 0 lacks "${log}" "RED_FIRST_CARGO" \
+  "and a cargo named as nothing, which red-first reads as none named, is not said"
 named="nothing kept"
 [[ ! -f ${work}/out/red-first.out ]] || named=$(< "${work}/out/red-first.out")
 check 0 has "${named}" "main named by nothing" "and red-first is named none"
+
+# A red-first that says no word of why leaves its last line alone in
+# the log, and the run ends as its steps did. And what the shell
+# that asked names for the run is said: a cargo for red-first, which
+# is handed on, a main named as nothing, and where main is fetched
+# from. A place main can't be fetched from ends the run before a
+# step: until the change after 10 December 2026's fourth it went on,
+# reading the head against the main its checkout last held.
+orders
+mac_fetched
+shell_says
+: > "${STUB}/calm"
+RED_FIRST_MAIN="" RED_FIRST_CARGO=cargo WRITERS_GATE_FROM="${work}/origin" \
+  ran "${work}/origin" "${plain}" "${tip}"
+check 0 has "${log}" "0 red first, 0 pins that passed before." \
+  "a red-first that says no word of why has its last line kept"
+check 0 lacks "${log}" "isn't read as one that only takes main back" "and no word of why beside it"
+check 0 has "${log}" "RED_FIRST_MAIN was set where this was asked, to «», and is unset here" \
+  "a main named as nothing is said as set and unset"
+check 0 has "${log}" "RED_FIRST_CARGO names cargo: red-first runs that as cargo" \
+  "a cargo named to red-first is said"
+check 0 has "${log}" "WRITERS_GATE_FROM names ${work}/origin: main is fetched from there" \
+  "and so is where main is fetched from, where it isn't origin"
+named="nothing kept"
+[[ ! -f ${work}/out/red-first.out ]] || named=$(< "${work}/out/red-first.out")
+check 0 has "${named}" "main named by nothing, cargo by cargo" "and the cargo is handed on"
+orders
+WRITERS_GATE_FROM="${work}/nowhere" ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" "main can't be fetched from ${work}/nowhere, so nothing here says what main holds" \
+  "a main that can't be fetched ends the run"
+check 1 lacks "${log}" "fmt-rc=" "before any step of it"
+said_rc=$(< "${work}/out/rc")
+if [[ ${said_rc} != rc=no-main ]]; then
+  echo "FAIL a run that couldn't fetch main says so in its rc file: ${said_rc}" >&2
+  failed=1
+fi
 
 # With no tip the head's own gate names what is built at the head, but
 # clippy and the Mac's type-check, which cargo runs.

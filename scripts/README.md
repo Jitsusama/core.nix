@@ -139,6 +139,9 @@ Programs run beside the repository rather than built into the command:
   that stands, is one added whole, as git lays a new test over one
   cut beside it, unless the file's patch cuts a test of its name,
   a function under a test attribute that stands or is cut with it.
+  A comment between an attribute and its function parts neither,
+  whatever its lines hold, and what a comment holds is neither an
+  attribute nor a function.
   So a test given a new name is a test added, and where it
   passes on main's code it goes in a commit that says it pins.
   A head that only takes main back owes it nothing and ends 0: each
@@ -152,8 +155,9 @@ Programs run beside the repository rather than built into the command:
   Where the one asked names no commit, or the repository is cut
   short of its history, the head is judged as any is, and a head
   with a commit that says it reverts is told what it fell short by
-  first. That word, and the line that passes a head, name the main
-  that was read: the name asked and the commit it gave.
+  first. The line that passes a head names the main that was read,
+  the name asked and the commit it gave, and so does that word
+  where a main was read.
   Tests added by a `test` commit whose subject says it pins
   (`test(scope): pin that ...`) and which touches tests alone are
   pins: each is run on main's code with the rest and must pass there,
@@ -299,11 +303,16 @@ Programs run beside the repository rather than built into the command:
   where the room can't fetch the Mac's library the step says `MAC
   NOT RUN` and is no red. It unsets `RED_FIRST_MAIN`, saying so in
   its log where it was set, so red-first reads main as the run
-  fetched it, and the log keeps red-first's word of why a head
-  wasn't read as one that only takes main back. It lays the head in
-  the checkout it stands
-  in, so it refuses one standing on a branch at another commit. Run
-  main's copy, as the gate is run; its opening comment says the rest.
+  fetched it, and ends `no-main` where main can't be fetched: a run
+  that ended so judged no head, so its writer lays it again, and it
+  is no second run of a program that was red at a bar of time. The
+  log says where main was fetched from where `WRITERS_GATE_FROM`
+  names another place than origin, what `RED_FIRST_CARGO` names
+  where it names a program, and red-first's word of why a head
+  wasn't read as one that only takes main back. It lays the head
+  in the checkout it stands in, so it refuses one standing on a
+  branch at another commit. Run main's copy, as the gate is run;
+  its opening comment says the rest.
 - `writers-gate-test.sh`: its cases, with stand-ins for nix,
   nix-offload, cargo, rumdl and rustc that keep what they were asked,
   which `merge-gate-holds` runs

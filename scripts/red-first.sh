@@ -366,6 +366,86 @@ if [[ -n ${taking} ]]; then
   exit 0
 fi
 
+# What a line of Rust leaves open for the next, in awk: nothing where
+# it ends in code, `s` in a plain string, `c` and how deep in block
+# comments, which nest, or the mark that closes the raw string it ends
+# in. A `//` comment runs to the line's end, a `'` opens a character
+# only where its close stands two or more along, or as far along as
+# the bytes of one character outside ASCII run under an awk that
+# counts bytes, which read such a character's close as another's
+# opening until a council of 7 December 2026; and a string is raw
+# where `r`, after `b` or `c` or no letter, and any `#` come before
+# its quote: after a `'` it is a lifetime's name, and opens none,
+# and where it stands straight after a string's close, on the line
+# that closed it, it is that string's suffix, as a macro may be
+# handed one, and the string after it is plain. Until the change
+# after 10 December 2026's fourth that one was read raw, so
+# `"a"r"\"/*"` left a comment open that Rust never opened.
+# What of the line stands outside every comment is left in `bare`, a
+# space where a block comment stood, with its strings as they are.
+reads_rust='
+  function left_open(line, state,    i, j, c, depth, mark, kept, shut) {
+    i = 1
+    shut = 0
+    bare = ""
+    kept = state ~ /^c/ ? 0 : 1
+    while (i <= length(line)) {
+      if (state == "") {
+        if (!match(substr(line, i), /["\047\/]/)) break
+        i += RSTART - 1
+        c = substr(line, i, 1)
+        if (c == "/") {
+          if (substr(line, i, 2) == "//") {
+            bare = bare substr(line, kept, i - kept)
+            return ""
+          }
+          if (substr(line, i, 2) == "/*") {
+            bare = bare substr(line, kept, i - kept) " "
+            kept = 0
+            state = "c1"
+            i++
+          }
+          i++
+        } else if (c == "\"") {
+          mark = ""
+          for (j = i - 1; j >= 1 && substr(line, j, 1) == "#"; j--) mark = mark "#"
+          if (shut && (shut == j || (shut == j - 1 && substr(line, shut, 1) ~ /[bc]/))) state = "s"
+          else if (substr(line, 1, j) ~ /(^|[^A-Za-z0-9_\047])[bc]?r$/) state = "\"" mark
+          else state = "s"
+          i++
+        } else if (substr(line, i + 1, 1) == "\\") {
+          j = index(substr(line, i + 3), "\047")
+          i += j ? j + 3 : 1
+        } else {
+          j = i + 2
+          if (substr(line, i + 1, 1) !~ /[\t -~]/)
+            while (j <= i + 4 && substr(line, j, 1) != "" && substr(line, j, 1) !~ /[\t -~]/) j++
+          i = substr(line, j, 1) == "\047" ? j + 1 : i + 1
+        }
+      } else if (state == "s") {
+        if (!match(substr(line, i), /["\\]/)) break
+        i += RSTART - 1
+        if (substr(line, i, 1) == "\\") i += 2
+        else { state = ""; i++; shut = i }
+      } else if (state ~ /^c/) {
+        if (!match(substr(line, i), /\*\/|\/\*/)) return state
+        i += RSTART + 1
+        depth = substr(state, 2) + (substr(line, i - 2, 2) == "/*" ? 1 : -1)
+        state = depth ? "c" depth : ""
+        if (state == "") kept = i
+      } else {
+        j = index(substr(line, i), state)
+        if (!j) break
+        i += j - 1 + length(state)
+        state = ""
+        shut = i
+      }
+    }
+    if (kept) bare = bare substr(line, kept)
+    return state
+  }
+'
+
 # A function added under an added test attribute, the added lines between
 # them (more attributes, each over as many lines as it takes) skipped. A
 # test attribute reaching an unchanged line, another test attribute or the
@@ -387,13 +467,16 @@ fi
 # cut, more attributes, each over as many lines as it takes, lines
 # of comment and empty ones: any other line ends the wait, as the
 # end of a file's patch does, so a line of a string that reads as a
-# test attribute names no function further down. A line of comment
-# opens `//`, or opens `/*` or a `*` with nothing but space or `/`
-# after it, as a comment of many lines is written, and holds
-# nothing after the `*/` that ends one: until the change after 10
-# December 2026's third only `//` was one, and a `/* */` line under
-# a test attribute ended the wait, so the test laid there was named
-# by nothing. These are said
+# test attribute names no function further down. A line is read as
+# what of it stands outside every comment, by what the lines before
+# it left open on its own side of the patch: one inside a comment of
+# many lines is an empty one whatever it opens with, an attribute or
+# a function written inside one is neither, and a line of code that
+# opens `*` is code. Until the change after 10 December 2026's
+# fourth a line of comment was told by how it opened, so one inside
+# `/* */` that opened no `*` ended the wait and let the bar below
+# fall, and a function cut inside one read as a test cut, which kept
+# a new test of its name unnamed. These are said
 # once a file's patch ends, after the rest. Asked as `named barred`
 # it says, of the tests added whole and of these, only the ones
 # whose own attributes, those that stand straight over the function
@@ -404,7 +487,7 @@ fi
 # over a cut one's line, and a pin added whole straight under such
 # an attribute that stood was passed unbuilt.
 named() {
-  awk -v only="${1:-}" '
+  awk -v only="${1:-}" "${reads_rust}"'
   function of(line) {
     line = substr(line, 2)
     sub(/^[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
@@ -423,26 +506,47 @@ named() {
     return opened - gsub(/\]/, "", line)
   }
   function quiet(line) {
-    if (line ~ /^.[[:space:]]*(\/\/.*)?$/) return 1
-    if (line !~ /^.[[:space:]]*(\/\*|\*([[:space:]\/]|$))/) return 0
-    return line !~ /\*\/.*[^[:space:]]/
+    return line ~ /^.[[:space:]]*$/
   }
-  /^[+ ]/ {
+  # `adds` is the line as the head holds it and `cuts` as BASE did,
+  # each less its comments; a line of one side alone is itself on
+  # the other, where its mark matches nothing asked of that side.
+  # What a side left open is dropped where the lines of a file
+  # begin, at its `@@`, the patch holding every line of the file
+  # as one run of them. So the lines that name the file are read
+  # by whatever the file before left and open nothing for it, and
+  # a rule one of them matches finds nothing set, the `diff` line
+  # above them having cleared it.
+  {
+    adds = cuts = $0
+    if (/^[+ ]/) {
+      open_adds = left_open(substr($0, 2), open_adds)
+      adds = substr($0, 1, 1) bare
+    }
+    if (/^[- ]/) {
+      open_cuts = left_open(substr($0, 2), open_cuts)
+      cuts = substr($0, 1, 1) bare
+    }
+  }
+  /^@@/ {
+    open_adds = open_cuts = ""
+  }
+  adds ~ /^[+ ]/ {
     bars = guard
-    if (within > 0 || $0 ~ /^.[[:space:]]*#/) {
-      line = $0
+    if (within > 0 || adds ~ /^.[[:space:]]*#/) {
+      line = adds
       gsub(/#\[cfg\(test\)\]/, "", line)
       if (line ~ /#!?\[[[:space:]]*(ignore|cfg)/) guard = 1
-      within += spans($0)
-    } else if (!quiet($0)) guard = 0
+      within += spans(adds)
+    } else if (!quiet(adds)) guard = 0
   }
-  /^\+[[:space:]]*#\[(tokio::)?test([](]|$)/ {
+  adds ~ /^\+[[:space:]]*#\[(tokio::)?test([](]|$)/ {
     if (armed && only == "") print "?"
     armed = 1
     next
   }
-  armed && /^\+[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
-    line = $0
+  armed && adds ~ /^\+[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
+    line = adds
     sub(/^\+[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
     sub(/[^A-Za-z0-9_].*$/, "", line)
     if (only == "" || bars) print line
@@ -461,32 +565,32 @@ named() {
     guard = 0
     within = 0
   }
-  stood && /^-[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
-    cut[of($0)] = 1
+  stood && cuts ~ /^-[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
+    cut[of(cuts)] = 1
     stood = 0
   }
-  stood && /^[ -]/ {
-    if (was > 0 || $0 ~ /^.[[:space:]]*#/) was += spans($0)
-    else if (!quiet($0)) stood = 0
+  stood && cuts ~ /^[ -]/ {
+    if (was > 0 || cuts ~ /^.[[:space:]]*#/) was += spans(cuts)
+    else if (!quiet(cuts)) stood = 0
   }
-  /^[ -][[:space:]]*#\[(tokio::)?test([](]|$)/ {
+  cuts ~ /^[ -][[:space:]]*#\[(tokio::)?test([](]|$)/ {
     stood = 1
-    was = spans($0)
+    was = spans(cuts)
   }
-  /^ [[:space:]]*#\[(tokio::)?test([](]|$)/ {
+  adds ~ /^ [[:space:]]*#\[(tokio::)?test([](]|$)/ {
     held = 1
-    deep = spans($0)
+    deep = spans(adds)
     next
   }
-  held && /^\+[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
-    over[++laid] = of($0)
+  held && adds ~ /^\+[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
+    over[++laid] = of(adds)
     if (bars) barred[laid] = 1
     held = 0
     next
   }
-  held && /^[+ ]/ {
-    if (deep > 0 || $0 ~ /^.[[:space:]]*#/) deep += spans($0)
-    else if (!quiet($0)) held = 0
+  held && adds ~ /^[+ ]/ {
+    if (deep > 0 || adds ~ /^.[[:space:]]*#/) deep += spans(adds)
+    else if (!quiet(adds)) held = 0
   }
   END {
     if (armed && only == "") print "?"
@@ -507,7 +611,9 @@ own_patch=("${patch_as[@]}" --unified=0)
 # And for a patch tests are named from: the same with every line
 # that stands kept, a million being more than any file here holds,
 # so a test attribute that stands is seen however far above the
-# function laid under it.
+# function laid under it, and a comment that opened however far
+# above a line is known where the line is read: `named` drops what
+# is open at each `@@`, which is right only where a file is one.
 names_patch=("${patch_as[@]}" --unified=1000000)
 
 # A git that failed listing or showing what changed from `$1` to `$2`
@@ -553,78 +659,6 @@ if [[ -z ${names} && -z ${reads} ]]; then
   echo "HEAD adds no test over BASE, so there's nothing to judge."
   exit 0
 fi
-
-# What a line of Rust leaves open for the next, in awk: nothing where
-# it ends in code, `s` in a plain string, `c` and how deep in block
-# comments, which nest, or the mark that closes the raw string it ends
-# in. A `//` comment runs to the line's end, a `'` opens a character
-# only where its close stands two or more along, or as far along as
-# the bytes of one character outside ASCII run under an awk that
-# counts bytes, which read such a character's close as another's
-# opening until a council of 7 December 2026; and a string is raw
-# where `r`, after `b` or `c` or no letter, and any `#` come before
-# its quote: after a `'` it is a lifetime's name, and opens none.
-# What of the line stands outside every comment is left in `bare`, a
-# space where a block comment stood, with its strings as they are.
-reads_rust='
-  function left_open(line, state,    i, j, c, depth, mark, kept) {
-    i = 1
-    bare = ""
-    kept = state ~ /^c/ ? 0 : 1
-    while (i <= length(line)) {
-      if (state == "") {
-        if (!match(substr(line, i), /["\047\/]/)) break
-        i += RSTART - 1
-        c = substr(line, i, 1)
-        if (c == "/") {
-          if (substr(line, i, 2) == "//") {
-            bare = bare substr(line, kept, i - kept)
-            return ""
-          }
-          if (substr(line, i, 2) == "/*") {
-            bare = bare substr(line, kept, i - kept) " "
-            kept = 0
-            state = "c1"
-            i++
-          }
-          i++
-        } else if (c == "\"") {
-          mark = ""
-          for (j = i - 1; j >= 1 && substr(line, j, 1) == "#"; j--) mark = mark "#"
-          if (substr(line, 1, j) ~ /(^|[^A-Za-z0-9_\047])[bc]?r$/) state = "\"" mark
-          else state = "s"
-          i++
-        } else if (substr(line, i + 1, 1) == "\\") {
-          j = index(substr(line, i + 3), "\047")
-          i += j ? j + 3 : 1
-        } else {
-          j = i + 2
-          if (substr(line, i + 1, 1) !~ /[\t -~]/)
-            while (j <= i + 4 && substr(line, j, 1) != "" && substr(line, j, 1) !~ /[\t -~]/) j++
-          i = substr(line, j, 1) == "\047" ? j + 1 : i + 1
-        }
-      } else if (state == "s") {
-        if (!match(substr(line, i), /["\\]/)) break
-        i += RSTART - 1
-        if (substr(line, i, 1) == "\\") i += 2
-        else { state = ""; i++ }
-      } else if (state ~ /^c/) {
-        if (!match(substr(line, i), /\*\/|\/\*/)) return state
-        i += RSTART + 1
-        depth = substr(state, 2) + (substr(line, i - 2, 2) == "/*" ? 1 : -1)
-        state = depth ? "c" depth : ""
-        if (state == "") kept = i
-      } else {
-        j = index(substr(line, i), state)
-        if (!j) break
-        i += j - 1 + length(state)
-        state = ""
-      }
-    }
-    if (kept) bare = bare substr(line, kept)
-    return state
-  }
-'
 
 # The lines a file's own tests module opens and closes on, as commit
 # `$1` holds file `$2`: its `#[cfg(test)]` over `mod tests {`, and the
