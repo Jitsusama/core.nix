@@ -3695,9 +3695,12 @@ The lines are:
     left out. `fences` is the fence the cell that senses each unit
     runs in on the room, by the unit, `"none"`, `"fence"` or
     `"strict"`, none where left out; no end says it yet, and an end
-    built before the word reads past it. An end sends it only to one saying `senses`, and one
-    heard from an end that didn't say it is dropped unanswered, which
-    the log says once a link. An end sends it as its own node asks,
+    built before the word reads past it. A fence of any other word
+    fails the frame whole, so a fence named later is to come with a
+    word of its own that an older end reads past. An end sends it
+    only to one saying `senses`, and one heard from an end that
+    didn't say it is dropped unanswered, which the log says once a
+    link. An end sends it as its own node asks,
     a room's of the machine that made it. Where the other end didn't
     say `senses`, the first ask over the link whose asker still
     waits is answered that its mycelium is too old to tell a room
