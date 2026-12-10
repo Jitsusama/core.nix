@@ -94,6 +94,7 @@ fn node(dir: &Path, realm: &str, to: &[&str], from: &[&str], heard: &[&str]) -> 
         eases: None,
         eases_onto: None,
         here_mark: None,
+        holds_kept: None,
         settles: None,
         lends_from: None,
         feeds_to: None,

@@ -94,6 +94,11 @@ reader.
   whether the person is at it, as the file named holds the one word,
   with when the file was last written; and nothing where the file
   isn't there, is no plain file or holds any other word
+- `holds_kept.rs`: a node told where to keep the lines of its holds,
+  by `--holds-kept` or its unit's `MYCELIUM_HOLDS_KEPT`, making that
+  folder and none above it for its account alone and saying so as it
+  starts; a name not whole from the root said and left out; and one
+  whose disk isn't there made nowhere, the node starting all the same
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
 - `hours.rs`: `balance --hours` saying, from the readings `--follow`

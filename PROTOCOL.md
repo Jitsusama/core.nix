@@ -25197,6 +25197,21 @@ is begun from these lines yet; `"again"`, `{"boot", "at", "why"}`,
 is where what begins a session again will keep that it asked, and in
 which boot, so one is asked once a boot and no more.
 
+A node's own state does not outlive every boot: a room's is on its
+boot disk, which an image swap replaces. A node told a folder, by
+`--holds-kept DIR` or by `MYCELIUM_HOLDS_KEPT` in its unit's
+environment, which a build from before the flag reads past, keeps the
+lines there instead, and says so as it starts. The name is whole from
+the root; one that isn't is said and left out. The node makes that
+folder and none above it, since a disk that isn't there yet must not
+have a folder made in its place, and reads or writes it only while it
+is a folder of its own account's that no other may enter: another
+account may write beside it, as a room's worker may. Where it can't
+make it, or what stands there is another's or open to others, it
+keeps no line and says why, once, and keeps none in its state either:
+lines in two places would have a later boot begin sessions from
+both.
+
 ## Coming Next
 
 Each lands behind a seam above, or as a seam of its own:
