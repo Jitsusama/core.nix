@@ -80,8 +80,10 @@ fn a_sprout_says_last_the_address_it_is_present_as_and_what_opens_it() {
     );
 }
 
-/// A node from before a sprout's answer said an address says none:
-/// the last line says so, and that the words above join it.
+/// A node from before a sprout's answer said an address says none,
+/// and so does one that lists more than one session in the start's
+/// hold: the last line says so of both, since the answer tells them
+/// apart by nothing, and that the words above join it.
 #[test]
 fn a_sprout_answered_no_address_says_last_that_none_is_said() {
     let (home, rows) = checkout_on_tern();
@@ -92,8 +94,9 @@ fn a_sprout_answered_no_address_says_last_that_none_is_said() {
     assert_eq!(
         said.last().map(String::as_str),
         Some(
-            "mycelium sprout: the node that answered is from before a sprout's answer says \
-             an address, so none is said here; join it with the words above"
+            "mycelium sprout: no address is said for it: the node that answered is from \
+             before a sprout's answer says one, or lists more than one session in its hold; \
+             join it with the words above"
         ),
         "{said:?}"
     );
@@ -120,6 +123,33 @@ fn an_address_that_is_no_address_as_typed_is_given_no_words_to_type() {
         Some(
             "mycelium sprout: it is present as \"TEA; rm -r ~\", which is no cell's address \
              as one is typed, so no words here open it; join it with the words above"
+        ),
+        "{said:?}"
+    );
+}
+
+/// A presence may say megabytes as its address, and the last line is
+/// read by a person: one that is no address is shown by its first
+/// characters, twice the longest a cell's address is, and the line
+/// says how many bytes more there were.
+#[test]
+fn an_address_that_is_none_is_shown_by_its_first_characters_alone() {
+    let (home, rows) = checkout_on_tern();
+    let socket = home.path().join("long.sock");
+    let long = "x;".repeat(200);
+
+    let said = said_of(home.path(), &rows, &socket, present_as(&rows, Some(&long)));
+
+    let shown = "x;".repeat(32);
+    assert_eq!(
+        said.last().map(String::as_str),
+        Some(
+            format!(
+                "mycelium sprout: it is present as \"{shown}\" and 336 more bytes, which is \
+                 no cell's address as one is typed, so no words here open it; join it with \
+                 the words above"
+            )
+            .as_str()
         ),
         "{said:?}"
     );
