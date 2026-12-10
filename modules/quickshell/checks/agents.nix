@@ -31,7 +31,11 @@
   # drawn already, by the counts, frames and word it says. The daemon is
   # told of the realm's map, so a session's Map act, a step inside it,
   # has a link, and a stand-in for xdg-open, which the sandbox has none
-  # of, writes what it was asked to open where the cases read it.
+  # of, writes what it was asked to open where the cases read it. The
+  # reader's provider, which the account's shell holds, is given a
+  # stand-in for its program, which writes what it was asked to read
+  # there too, marked as the reader's, so the markdown copy of a room's
+  # file is seen read by it.
   an-agents-return-does-its-harmless-act-on-niri = launcherOnNiri {
     name = "an-agents-return-does-its-harmless-act-on-niri";
     tests = ../tests/agents-on-niri-test.py;
@@ -44,7 +48,13 @@
     ];
     inputs = [
       (pkgs.writeShellScriptBin "xdg-open" ''printf '%s\n' "$@" >> "$XDG_RUNTIME_DIR/opened"'')
+      (pkgs.writeShellScriptBin "read-in-the-reader" ''
+        printf 'reader:%s\n' "$@" >> "$XDG_RUNTIME_DIR/opened"
+      '')
     ];
+    # Over the account's own (../../reader/home.nix), which would open a
+    # window no case looks for.
+    shell.launcher.providers.reader.reader = lib.mkForce "read-in-the-reader";
     given = [
       "MYCELIUM=${lib.getExe self.inputs.mycelium.packages.x86_64-linux.default}"
       "AGENTS=${lib.getExe (pkgs.callPackage ../../agents/package.nix { })}"

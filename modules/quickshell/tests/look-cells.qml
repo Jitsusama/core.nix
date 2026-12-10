@@ -660,15 +660,28 @@ QtObject {
                 LookWants.asking([posting]).length],
             ["file", true, ["post", "hold"], null, 1, 0]);
         expect("its file here is named by its id alone, all but plain characters as dashes",
-            [LookWants.filedAs(copy),
-                LookWants.filedAs({ id: "want:../../etc/x y:approval@$(id)", form: "md" }),
-                LookWants.filedAs({ id: "a/b\n\u202ec", form: "sh; rm" }), LookWants.filedAs({}),
-                LookWants.filedAs(null),
-                LookWants.filedAs({ id: "x".repeat(400), form: "txt" }).length],
+            [LookWants.copied(copy, "/bin/reader").name,
+                LookWants.copied({ id: "want:../../etc/x y:approval@$(id)", form: "md" },
+                    "reader").name,
+                LookWants.copied({ id: "a/b\n\u202ec", form: "sh; rm" }, "reader").name,
+                LookWants.copied({}, "reader").name, LookWants.copied(null, "reader").name,
+                LookWants.copied({ id: "x".repeat(400), form: "txt" }, "reader").name.length],
             ["quickshell-look-want-F8BA0979-approval-2026-11-08T13-10-00.000Z.md",
                 "quickshell-look-want-..-..-etc-x-y-approval---id-.md",
                 "quickshell-look-a-b--c.txt", "quickshell-look-.txt", "quickshell-look-.txt",
                 140]);
+        // What opens the copy is said with its name, so the two can't part: markdown is the
+        // reader's, by its own program, and a file opened by its ending alone went to what
+        // the desktop took its first bytes for (#9420's round).
+        const plain = Object.assign({}, copy, { form: "txt" });
+        expect("a markdown copy is read by the reader's own program, and plain text, or"
+            + " markdown on a machine with no reader, is plain text opened as that",
+            [LookWants.copied(copy, "/bin/reader"), LookWants.copied(copy, ""),
+                LookWants.copied(copy, undefined), LookWants.copied(copy, " "),
+                LookWants.copied(plain, "/bin/reader")]
+                .map(one => [one.name.split(".").pop(), one.by]),
+            [["md", ["/bin/reader"]], ["txt", ["xdg-open"]], ["txt", ["xdg-open"]],
+                ["txt", ["xdg-open"]], ["txt", ["xdg-open"]]]);
         // Its drawer says a copy opens, and its Open writes one, by one test: a look's file,
         // which any session writes, naming a text had the drawer say a copy where Open
         // opened what the file points at (#9420's round).
@@ -685,6 +698,10 @@ QtObject {
             ["opensCopy", "opensStart", "opensCopy", "", ""]);
         const shippedOn = Beside.json(Qt.resolvedUrl("on.json")).things
             .find(one => one.id === "on:waiting").said;
+        expect("what its drawer is told to say is a word For You ships, each its own",
+            [copy, sent({ cut: true })].map(one => shippedOn[LookWants.opensSaid(one)]),
+            ["a copy of its file, written here",
+                "the start of its file, cut short where it was sent"]);
         expect("each in words For You ships, the copy's claiming no day it's gone by, and one"
             + " that couldn't be written said as that",
             [shippedOn.opensCopy, shippedOn.opensStart, shippedOn.copyUnwritten],
@@ -698,13 +715,16 @@ QtObject {
             { text: words.replace("Two", "Six") }), choices: posting.presence.wants.ask.choices };
         const keptTexts = { [texts.id]: { sent: 1, taken: true, says: LookWants.saysOf(texts) } };
         expect("a file's words tell it from another under its id, as long or with two letters"
-            + " changed about, and no other look says more than it did",
+            + " changed about, traded one up and thirty-one down or in the other case, and no"
+            + " other look says more than it did",
             [LookWants.look(revised).id === texts.id,
                 LookWants.saysOf(LookWants.look(revised)) === LookWants.saysOf(texts),
                 sent({ text: "ab" }).reads === sent({ text: "ba" }).reads,
+                sent({ text: "Aa" }).reads === sent({ text: "BB" }).reads,
+                sent({ text: "ab" }).reads === sent({ text: "AB" }).reads,
                 sent({ text: "ab" }).reads, JSON.parse(LookWants.saysOf(texts)).length,
                 JSON.parse(LookWants.saysOf(seen)).length],
-            [true, false, false, "2:9832", 7, 6]);
+            [true, false, false, false, false, "2:187ef4436122d1cc2f40dc2b92f0eba0", 7, 6]);
         expect("so an answer kept for the one is let go once the other is heard, and stands"
             + " while the same words are",
             [otherNow([revised], keptTexts, {}), otherNow([posting], keptTexts, {})],

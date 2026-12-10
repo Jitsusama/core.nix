@@ -160,6 +160,14 @@ Provider {
         return (provider.launcher?.sources ?? []).find(one => one.settings.name === name) ?? null;
     }
 
+    // The reader's program, as the reader's own provider is given it and falls back
+    // (ReaderProgram.qml), "" on a machine that has no reader: what reads the markdown
+    // copy of a room's file (openLook).
+    readonly property string readerProgram: {
+        const reads = source("reader");
+        return reads === null ? "" : String(reads.settings.reader ?? "reader");
+    }
+
     // The weather here, as its answer says it, kept from one asking to the
     // next: read when the launcher opens, so it's there before Joel steps
     // into Now, and again whenever the weather hears from Open-Meteo. Its
@@ -1360,13 +1368,16 @@ Provider {
             // to open: answered as seen, its session was told he read words that never
             // reached his screen, and the look left his list (#9420's round). His foot
             // says so, as an act's word is said once the launcher is gone (tellOnOpen).
-            const at = `${Quickshell.env("XDG_RUNTIME_DIR")}/${LookWants.filedAs(one)}`;
+            // Written, it's opened by what LookWants.js's copied names for it: the reader
+            // by its own program for markdown, never what the desktop takes the file for.
+            const copy = LookWants.copied(one, readerProgram);
+            const at = `${Quickshell.env("XDG_RUNTIME_DIR")}/${copy.name}`;
             if (!lookCopied(one, at)) {
                 provider.launcher?.tellOnOpen([[waitingSaid("copyUnwritten", {}), ""]], true,
                     one.id);
                 return false;
             }
-            Niri.spawn(["xdg-open", at]);
+            Niri.spawn(copy.by.concat([at]));
         } else {
             Niri.spawn(["xdg-open", one.target]);
         }
