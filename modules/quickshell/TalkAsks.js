@@ -8,36 +8,54 @@
 .pragma library
 .import "TalkPuts.js" as Puts
 
-// A mark that asks, wherever it stands in a word but against a plain letter
-// or figure after it, where it is the word's own, as in a link's "?q=1": his
-// keyboard's, and those a pasted line may bear, the wide and the small ones,
-// the doubled ones, the Arabic one and the two drawn as pictures. Read only
-// at a word's end, "start a cell or wait?(y/n)" started a paid cell (a
-// council, 2026-12-10).
-const ASKS = /[?\uff1f\ufe56\ufe16\u2047\u2048\u2049\u2753\u2754\u061f](?![A-Za-z0-9])/u;
+// A mark that asks, wherever it stands in a word: his keyboard's, and those
+// a pasted line may bear, the wide and the small ones, the doubled ones,
+// the one that stresses as it asks, the turned one, the Arabic and the
+// Greek ones and the two drawn as pictures. Read only at a word's end,
+// "start a cell or wait?(y/n)" started a paid cell, and so did a line
+// ending in a mark the list lacked (councils, 2026-12-10).
+const ASKS = /[?\uff1f\ufe56\ufe16\u2047\u2048\u2049\u2753\u2754\u061f\u203d\u2e2e\u037e]/u;
+
+// A link, and his own mark in one against a plain letter or figure after
+// it, where it is the link's and asks nothing, as "?q=1" is. In any other
+// word a mark against a letter asks: taken as the word's own there, a
+// question with its space missed, "start a cell or not?i can't tell",
+// started a paid cell (a council, 2026-12-10).
+const LINK = /:\/\//u;
+const QUERY = /\?(?=[A-Za-z0-9])/gu;
 
 // How many words after the thing a colon may stand on and still set what
 // follows off as the task, as "now:" and "to review this:" do, and how many
-// must follow the thing in all before one does: with so few, the line is
-// only how it begins, and "start a cell now: gate red?" asks. Words of marks
-// alone, a dash or a face, are none of them.
+// must stand past it, up to and with the first that asks, before it does:
+// with so few, what it sets off is the question and no task, and "start a
+// cell now: gate red?" asks. Words of marks alone, a dash or a face, are
+// none of them. Counted from the thing to the line's end, a word after the
+// question made a start of it, "start a cell now: gate red? thanks", and a
+// colon on the third word left one word to ask it, "start a cell for the
+// gate: thoughts?" (a council, 2026-12-10).
 const AFTER = 3;
 
 // The word that turns a line into a choice between starting and not: with
-// one between the thing and a colon, that colon sets no task off, so "start
-// a cell or wait: what do you think?" asks. And the word a colon only
-// spells, "re:", which sets none off either. Each started a paid cell in a
-// line of more than six words (a council, 2026-12-10).
+// one between the thing and a colon, or first after it, that colon sets no
+// task off, so "start a cell or wait: what do you think?" asks and "start
+// a cell now: or should I wait?" does. And the words a colon only spells,
+// "re:" and its like, which set none off either. Each started a paid cell
+// (councils, 2026-12-10).
 const TURNS = ["or"];
-const SPELT = ["re"];
+const SPELT = ["re", "wrt", "fyi", "ps", "nb"];
 
-// What rounds a word.
+// What rounds a word, and the longest word read for it: none of TURNS or
+// SPELT is near so long with what rounds it, and rounding a pasted run of
+// marks a line long, at every letter typed, is the read TalkPuts.js's TAIL
+// stops (a council, 2026-12-10).
 const ROUND = /^[^a-z0-9]+|[^a-z0-9]+$/gu;
+const LONGEST = 24;
 
-// Whether a word as typed asks (ASKS): "cell?", "cell?!", "wait?(y/n)" and
-// a mark standing alone.
+// Whether a word as typed asks (ASKS): "cell?", "cell?!", "wait?(y/n)",
+// "not?i" and a mark standing alone, never a link's own (QUERY).
 function asking(typed) {
-    return ASKS.test(String(typed ?? ""));
+    const word = String(typed ?? "");
+    return ASKS.test(LINK.test(word) ? word.replace(QUERY, "") : word);
 }
 
 // His words `typed` with each mark standing alone that is the word before's
@@ -59,9 +77,31 @@ function joined(typed) {
 }
 
 // A word of his, in the small letters his words are read in, bare of what
-// rounds it, as TURNS and SPELT hold theirs.
+// rounds it, as TURNS and SPELT hold theirs: "" for one too long to be any
+// of them (LONGEST).
 function bare(word) {
-    return String(word ?? "").replace(ROUND, "");
+    const typed = String(word ?? "");
+    return typed.length > LONGEST ? "" : typed.replace(ROUND, "");
+}
+
+// Whether a word of his turns the line into a choice (TURNS), alone or as
+// a half of two joined by a stroke: "or", "(or", "and/or".
+function turns(word) {
+    return bare(word).split("/").some(half => TURNS.includes(half));
+}
+
+// Where the first word of `said` from `at` on stands that he typed a colon
+// after (TalkPuts.js's endsAt, the one rule a start's place is read by
+// too) which doesn't only spell its word (SPELT): `said.length` where none
+// does. Weighed by the line's first colon alone, "start a session re: the
+// gate: is it red?" went to the void for its "re:", past a colon that set
+// its task off (a council, 2026-12-10).
+function colonAt(said, at) {
+    let ends = Puts.endsAt(said, at);
+    while (ends < said.length && SPELT.includes(bare(said[ends]))) {
+        ends = Puts.endsAt(said, ends + 1);
+    }
+    return ends;
 }
 
 // How many of `words` are words, none of marks alone (TalkPuts.js's
@@ -73,24 +113,27 @@ function counted(words) {
 
 // Where the word stands whose colon sets the task off in `said`, joined,
 // whose thing to start is its word `at`: `said.length` where none does. A
-// colon on the thing always does. One further on (TalkPuts.js's endsAt, the
-// one rule a start's place is read by too) does where it stands on one of
-// the AFTER words after the thing, more than AFTER words follow the thing,
-// nothing between turns the line (TURNS) and the colon isn't its word's
-// spelling (SPELT). Both counts are taken from the thing: taken from the
-// line's first word, "please spin up a cloud cell now: gate red?" started a
-// paid cell where "start a cell now: gate red?" asked (a council,
-// 2026-12-10).
+// colon on the thing does, whatever follows but a word that turns the line
+// (TURNS). One further on (colonAt) does where it stands on one of the
+// AFTER words after the thing, AFTER words or more stand past it up to
+// and with the first that asks, and nothing between the thing and the
+// word after the colon turns the line. The first count is taken from the
+// thing: taken from the line's first word, "please spin up a cloud cell
+// now: gate red?" started a paid cell where "start a cell now: gate red?"
+// asked (a council, 2026-12-10).
 function taskAt(said, at) {
-    const ends = Puts.endsAt(said, at);
-    if (ends === at || ends === said.length) {
+    const ends = colonAt(said, at);
+    if (ends === said.length || turns(said[ends + 1])) {
+        return said.length;
+    }
+    if (ends === at) {
         return ends;
     }
     const led = said.slice(at + 1, ends + 1);
-    const reaches = counted(led) <= AFTER && counted(said.slice(at + 1)) > AFTER;
-    const turned = led.some(word => TURNS.includes(bare(word)))
-        || SPELT.includes(bare(said[ends]));
-    return reaches && !turned ? ends : said.length;
+    const asked = said.findIndex((word, here) => here > ends && asking(word));
+    const past = said.slice(ends + 1, asked < 0 ? said.length : asked + 1);
+    const reaches = counted(led) <= AFTER && (asked < 0 || counted(past) >= AFTER);
+    return reaches && !led.some(turns) ? ends : said.length;
 }
 
 // Whether a line whose thing to start is its word `at` asks rather than

@@ -420,6 +420,11 @@ Scope {
         agents()?.askOffers();
         agents()?.askPlaces(true);
     }
+    // What the foot says over a line that names a thing to start yet asks, which is the
+    // void's (TalkStarts.js's saidAsking), "" over any other: so a task that only bears a
+    // mark is seen to go to the void before his Return, and what would start it.
+    readonly property string asksVoid: up && thread === null && hears !== null
+        ? Starts.saidAsking(prompt.text, said) : ""
     // Where the session a line is said over (`over`, or null) works as it says now,
     // null for none (TalkStarts.js's worked): read for the foot, and kept at his Return.
     function worksAt(over) {
@@ -1255,10 +1260,12 @@ Scope {
                 // ends in an ellipsis, never over the keys or past the card. So do the words
                 // over a line that begins a start: they are the only telling that Return
                 // starts a cell, and giving way to Tab and :take beside a line he could take
-                // back they'd have gone unsaid (`leads`; a council, 2026-12-09).
+                // back they'd have gone unsaid (`leads`; a council, 2026-12-09). And so do
+                // those over a start that asks, the only telling that it starts none.
                 Text {
                     id: foot
                     readonly property bool leads: root.refused !== "" || root.starts
+                        || root.asksVoid !== ""
                     x: body.textAt
                     // At the frame's foot, as the launcher's status line is, whatever stands
                     // above it; lower only when what's typed outgrows the frame.
@@ -1268,9 +1275,10 @@ Scope {
                     visible: leads || implicitWidth <= width
                     // Who hears it alone: what goes with it is its own rows above. Over a
                     // line that begins a start, that Return starts it instead, and where
-                    // (startsSaid).
+                    // (startsSaid); over one that would but for asking, that (asksVoid).
                     text: root.refused !== "" ? root.refused : root.hears === null ? ""
-                        : root.starts ? root.startsSaid : root.said.hearer ?? ""
+                        : root.starts ? root.startsSaid
+                        : root.asksVoid !== "" ? root.asksVoid : root.said.hearer ?? ""
                     textFormat: Text.PlainText
                     // A start's place ends its words and is what he reads them for, so
                     // cut for room they lose their middle, never the place's end, which
