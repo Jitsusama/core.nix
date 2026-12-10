@@ -4,6 +4,20 @@
 
 use super::Guard;
 use crate::journal::Line;
+use crate::survey::World;
+
+/// What the survey of `world`, begun at `at`, has to say in the journal,
+/// taking from it what it read and couldn't.
+pub(super) fn line(world: &mut World, at: f64) -> Line {
+    Line::Survey {
+        at,
+        walked: world.walked,
+        spared: world.spared,
+        reads: std::mem::take(&mut world.reads),
+        unread: std::mem::take(&mut world.unread),
+        parked: world.parked,
+    }
+}
 
 impl Guard {
     /// Journals what the last whole survey did, once: the roots it

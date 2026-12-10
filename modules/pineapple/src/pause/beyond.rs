@@ -218,8 +218,8 @@ pub(super) fn elsewhere(
         return took(vec![super::undoing::NO_MYCELIUM_THERE.to_owned()], false);
     };
     let there = format!("{act} there");
-    let (args, done) = node::asked(Act::Keep(said), &file_of(&stop), at, sent);
-    let node = match node::read(runs.run(mycelium, &args), done, &unstarted(mycelium)) {
+    let args = node::asked(Act::Keep(said), &file_of(&stop), at, sent);
+    let node = match node::read(runs.run(mycelium, &args), &unstarted(mycelium)) {
         Answer::Done => return took(Vec::new(), true),
         Answer::Failed(failed) => {
             return took(vec![couldnt(&there, &failed.why)], failed.may_have_landed());
@@ -248,9 +248,10 @@ pub(super) fn elsewhere(
                 None => run,
             };
             // A run the client here couldn't start sent nothing, as
-            // one mycelium never ran there did nothing.
-            let unsent = reach::didnt_run(&why) || why.starts_with(&unstarted(mycelium));
-            took(vec![told], !unsent)
+            // one mycelium never ran there did nothing: the carrier's
+            // reading of a failed run, which a heard stop goes by too.
+            let failed = node::run_failed(&why, None, &unstarted(mycelium));
+            took(vec![told], failed.may_have_landed())
         }
     }
 }

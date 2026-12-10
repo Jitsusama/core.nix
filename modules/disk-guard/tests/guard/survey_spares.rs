@@ -70,6 +70,7 @@ pub fn surveyed_marking(
         walked: 0,
         spared: 0,
         reads: Reads::default(),
+        parked: [0; 2],
         only,
         marks,
         pressed,

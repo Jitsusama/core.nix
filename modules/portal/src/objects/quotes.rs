@@ -203,7 +203,7 @@ pub(super) fn taken<T>(
         }
         stood.at = ends();
     }
-    Some((began.square(), stood.square()))
+    Some((began.rests(), stood.square()))
 }
 
 #[cfg(test)]

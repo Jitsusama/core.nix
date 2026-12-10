@@ -560,7 +560,7 @@ impl Guard {
         let seen = Owners {
             boot: tick.boot.clone(),
             guard: std::env::current_exe().ok(),
-            spent: spent_trees(&self.config, running, (&tick.boot, &boot))
+            spent: spent_trees(&self.config, running, (&tick.boot, &boot, tick.wall))
                 .into_iter()
                 .filter(|tree| tree.exists())
                 .collect(),
