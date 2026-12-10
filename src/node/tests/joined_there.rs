@@ -573,3 +573,29 @@ async fn of_two_presences_that_say_one_session_the_later_is_listed_whichever_mov
         );
     }
 }
+
+// And of two living presences that say one session, one this
+// machine's and one another's, the one listed is this machine's,
+// whichever the store lists later: a lead's word of 9 December 2026
+// holds a claimant by rule, never by the order it came in.
+#[tokio::test]
+async fn of_two_living_presences_that_say_one_session_the_one_here_is_listed_whichever_is_later() {
+    let says = |title: &str| {
+        json!({"session": "s-9", "addresses": ["OAR009"], "groups": [], "busy": false,
+               "state": "listening", "title": title, "at": "2026-12-08T17:00:00Z",
+               "owner": {"pid": 7009}})
+    };
+    for (here, there) in [("k-1", "k-2"), ("k-2", "k-1")] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        store.start_here(here, says("Rowing"), true);
+        store.start_elsewhere(there, "kestrel", says("Bailing"));
+        let skiff = judging_skiff(dir.path(), &store);
+        let held = listed(&skiff, "s-9");
+        assert_eq!(
+            (held.machine.as_str(), held.title.as_deref()),
+            ("skiff", Some("Rowing")),
+            "this machine's own, kept as {here}, over kestrel's as {there}"
+        );
+    }
+}

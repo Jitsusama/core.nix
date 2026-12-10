@@ -513,4 +513,118 @@ mod tests {
         let stood = moved.set_moved(|_| true, Vec::new());
         assert!(stood.is_empty(), "and nothing is told where none moved");
     }
+
+    /// A session of `id` on `machine` as `state` says it stands.
+    fn claimant(id: &str, machine: &str, state: Standing) -> Session {
+        Session {
+            machine: machine.to_owned(),
+            ..session(id, state)
+        }
+    }
+
+    /// Which machine's claimant of `id` `state` holds.
+    fn held_on(state: &State, id: &str) -> Option<String> {
+        (state.each_session())
+            .find(|session| session.id == id)
+            .map(|session| session.machine.clone())
+    }
+
+    #[test]
+    fn two_sessions_of_one_id_judged_again_as_they_were_say_nothing() {
+        // A lead's word of 9 December 2026: each judgement while both
+        // stood wrote each over the other, so a watch was told of the
+        // session twice every judgement though nothing had moved.
+        let mut state = State::default();
+        let both = || {
+            vec![
+                claimant("a", "kestrel", Standing::Busy),
+                claimant("a", "skiff", Standing::Idle),
+            ]
+        };
+        state.set_sessions(both());
+        assert_eq!(
+            state.set_sessions(both()),
+            Vec::new(),
+            "the same two judged again move nothing"
+        );
+    }
+
+    #[test]
+    fn of_two_sessions_of_one_id_the_living_one_is_held_whichever_comes_first() {
+        let parked = Session {
+            presence: serde_json::json!({"state": "parked"}).into(),
+            ..claimant("a", "kestrel", Standing::Idle)
+        };
+        for (gone, how) in [
+            (claimant("a", "kestrel", Standing::Ended), "ended"),
+            (parked, "parked"),
+        ] {
+            let living = claimant("a", "skiff", Standing::Busy);
+            for given in [
+                vec![living.clone(), gone.clone()],
+                vec![gone.clone(), living.clone()],
+            ] {
+                let mut state = State::default();
+                state.set_sessions(given);
+                assert_eq!(
+                    held_on(&state, "a").as_deref(),
+                    Some("skiff"),
+                    "the living one stands over one {how} on kestrel"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn of_two_living_sessions_of_one_id_on_one_machine_the_later_said_is_held() {
+        let stamped = |at: &str| Session {
+            at: at.to_owned(),
+            ..claimant("a", "kestrel", Standing::Idle)
+        };
+        let (earlier, later, unread) = (
+            stamped("2026-12-09T17:00:00Z"),
+            stamped("2026-12-09T17:00:05Z"),
+            stamped("not a time"),
+        );
+        for (one, other, held) in [
+            (&earlier, &later, &later.at),
+            (&unread, &earlier, &earlier.at),
+        ] {
+            for given in [
+                vec![one.clone(), other.clone()],
+                vec![other.clone(), one.clone()],
+            ] {
+                let mut state = State::default();
+                state.set_sessions(given);
+                let at = (state.each_session())
+                    .find(|session| session.id == "a")
+                    .map(|session| session.at.clone());
+                assert_eq!(
+                    at.as_ref(),
+                    Some(held),
+                    "the one said last stands, and one whose stamp reads as no time stands under any"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn of_two_living_sessions_of_one_id_the_least_by_machine_is_held_whichever_comes_first() {
+        let (kestrel, skiff) = (
+            claimant("a", "kestrel", Standing::Idle),
+            claimant("a", "skiff", Standing::Busy),
+        );
+        for given in [
+            vec![kestrel.clone(), skiff.clone()],
+            vec![skiff.clone(), kestrel.clone()],
+        ] {
+            let mut state = State::default();
+            state.set_sessions(given);
+            assert_eq!(
+                held_on(&state, "a").as_deref(),
+                Some("kestrel"),
+                "the least by machine, by rule and not by order"
+            );
+        }
+    }
 }
