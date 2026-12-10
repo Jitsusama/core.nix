@@ -3475,6 +3475,135 @@ mod tests {
         );
     }
 
+    /// HARBOR's session as a carry is told it, and hands of a carry
+    /// of its quest whose node answers no ask, each ask kept: its
+    /// handover is made, with the done file the session left there
+    /// holding `text` beside its id.
+    fn hands_with_one_left(
+        places: super::Places,
+        text: &str,
+    ) -> (
+        super::Through,
+        crate::record::Session,
+        Arc<Mutex<Vec<String>>>,
+    ) {
+        let quest = "QEST-20261115-HARBOR";
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let heard = asked.clone();
+        let socket = places.state.join("work.sock");
+        let hands = super::Through::new(socket, places, quest, Duration::from_secs(5)).asking(
+            Box::new(move |request| {
+                heard.lock().expect("kept").push(format!("{request:?}"));
+                Err("this test's node answers nothing".to_owned())
+            }),
+        );
+        fs::create_dir_all(&hands.handover).expect("its handover");
+        let at = jiff::Timestamp::now().to_string();
+        let done = json!({"session": "s-harbor", "at": at, "text": text});
+        let file = hands.handover.join("s-harbor.done.json");
+        fs::write(file, done.to_string()).expect("it left");
+        let session = serde_json::from_value(json!({
+            "id": "r-HARBOR", "address": "HARBOR", "machine": "skiff", "groups": [],
+            "state": "busy", "quest": quest, "at": "2026-11-07T21:00:00Z",
+            "presence": {"session": "s-harbor"},
+        }));
+        (hands, session.expect("a session"), asked)
+    }
+
+    /// Carries on HARBOR's `session`, told, to `to` by `hands`, as
+    /// the person's, and answers the step it failed at and why.
+    fn carried_on_to(
+        hands: &mut super::Through,
+        session: &crate::record::Session,
+        to: &str,
+    ) -> Option<(String, String)> {
+        let mut failed = None;
+        let carried = crate::carry::carry_told(
+            hands,
+            ("QEST-20261115-HARBOR", "skiff", to),
+            (std::slice::from_ref(session), false),
+            &crate::carry::Ordered::by_the_person(),
+            &mut |line: &Value| failed = crate::carry::failed_at(line).or(failed.take()),
+        );
+        carried.is_err().then_some(failed).flatten()
+    }
+
+    /// Places under `dir`, as a carry's hands are given them.
+    fn places_under(dir: &Path) -> super::Places {
+        super::Places {
+            quests: dir.join("quests"),
+            scratch: dir.join("scratch"),
+            home: dir.join("home"),
+            state: dir.join("state"),
+        }
+    }
+
+    // The crossing cell's terms (bbc24ee3, 10 December 2026) for the
+    // mark of where a carry goes: a worker is sent a carry's files
+    // only where the carry is marked as going to it, so a carry that
+    // went on with no mark would wait for files never sent. One that
+    // can't make the mark fails at its share step, saying that the
+    // sessions wait here, and asks its node nothing of the share, so
+    // nothing is given.
+    #[test]
+    fn a_carry_that_cant_mark_where_it_goes_fails_its_share_and_asks_its_node_nothing() {
+        let dir = tempfile::tempdir().expect("places");
+        let (mut hands, session, asked) = hands_with_one_left(places_under(dir.path()), "once");
+        // A folder where the mark goes: no file is renamed over one.
+        let mark = hands.handover.join("s-harbor.going");
+        fs::create_dir(&mark).expect("in the mark's way");
+        let (step, why) = carried_on_to(&mut hands, &session, "tern").expect("the carry fails");
+        assert_eq!(step, "share", "at its share step: {why}");
+        assert!(
+            why.contains("no mark could be made that this carry goes there")
+                && why.contains("waits in the handover here"),
+            "saying what stopped it and where the session's work is: {why}"
+        );
+        assert_eq!(
+            *asked.lock().expect("kept"),
+            Vec::<String>::new(),
+            "its node is asked nothing of the share, so nothing is given"
+        );
+        assert!(
+            mark.is_dir() && !hands.handover.join(".s-harbor.going.part").exists(),
+            "and nothing is left where the mark was being written"
+        );
+    }
+
+    // The same terms: a carry that failed and is made again to
+    // another room marks its done file for the room it goes to then,
+    // and a session carried again, its done file written anew, is
+    // marked by that file's hash, so the earlier mark stands for
+    // neither.
+    #[test]
+    fn a_carry_made_again_marks_its_done_file_for_the_room_it_goes_to_then() {
+        let dir = tempfile::tempdir().expect("places");
+        let marked = |hands: &super::Through| {
+            let done = fs::read(hands.handover.join("s-harbor.done.json")).expect("its done file");
+            let mark = fs::read_to_string(hands.handover.join("s-harbor.going")).ok();
+            (mark, content(&done).hash)
+        };
+        let (mut hands, session, _) = hands_with_one_left(places_under(dir.path()), "once");
+        let failed = carried_on_to(&mut hands, &session, "tern");
+        let (mark, first) = marked(&hands);
+        assert_eq!(
+            mark,
+            Some(format!("s-harbor\ntern\n{first}\n")),
+            "marked as going to tern before its node is asked to share: {failed:?}"
+        );
+        drop(hands);
+
+        let (mut hands, session, _) = hands_with_one_left(places_under(dir.path()), "again");
+        let failed = carried_on_to(&mut hands, &session, "gull");
+        let (mark, second) = marked(&hands);
+        assert_ne!(first, second, "the done file written anew is another");
+        assert_eq!(
+            mark,
+            Some(format!("s-harbor\ngull\n{second}\n")),
+            "made again to gull, the mark names gull and the done file as it stands: {failed:?}"
+        );
+    }
+
     #[test]
     fn a_node_too_old_to_know_the_ask_is_said_as_this_machines() {
         // A node from before the ask reads requests as this one, with no

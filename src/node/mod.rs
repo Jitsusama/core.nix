@@ -41506,31 +41506,7 @@ esac
         let (shared, handover) = easing_a_room_beside_a_room(&socket).await;
         let _stops = Stops(shared.stopped.clone());
         let _tern = harbours_own_tern_starting_one(&shared, dir.path()).await;
-        let sessions = shared.lock().state.sessions();
-        let target = sessions
-            .iter()
-            .find(|one| easing::id(one) == "s-harbour")
-            .expect("HARBOR's session stands here");
-        let carried = shared
-            .own_carrys_quest(target, "HARBOR")
-            .expect("its quest is read");
-        let vouched = Vouched {
-            by: By::Agent(crate::declared::Kind::Strict),
-            charged: Some("s-harbour".to_owned()),
-            unfenced: None,
-            sprouted_from: None,
-        };
-        let said = json!({"act": ordered::ACT, "to": "tern", "why": "skiff is short of memory"});
-        shared
-            .carry_its_own(
-                (&sessions, target, None),
-                ("HARBOR", &said),
-                carried,
-                vouched,
-                None,
-            )
-            .await
-            .expect("its carry is kept and told");
+        harbour_asks_its_own_carry(&shared).await;
         let line = carry_kept(&socket);
         assert_eq!(
             (&line["by"], &line["address"], &line["itself"], &line["to"]),
@@ -41562,6 +41538,64 @@ esac
             1,
             "nothing failed, so nothing is kept beside its line"
         );
+    }
+
+    // The crossing cell's term (bbc24ee3, 10 December 2026) for a
+    // handover kept home unless a carry needs it: the room a carry
+    // goes to is sent of this machine's handover only what a carry
+    // going to it names, so the carry says where it goes, in a mark
+    // beside each done file, before it shares the quest. Driven as
+    // the carry above is, to its end, where the stand-in tern says
+    // it holds each file: the mark names tern and the done file the
+    // carry read.
+    #[tokio::test]
+    async fn a_carry_marks_its_done_file_as_going_to_the_room_it_is_shared_for() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, handover) = easing_a_room_beside_a_room(&socket).await;
+        let _stops = Stops(shared.stopped.clone());
+        let _tern = harbours_own_tern_starting_one(&shared, dir.path()).await;
+        harbour_asks_its_own_carry(&shared).await;
+        harbour_lands_on_tern(&shared, dir.path(), &handover).await;
+        let done = fs::read(handover.join("s-harbour.done.json")).expect("its done file");
+        let done = crate::share::tree::content(&done).hash;
+        let mark = fs::read_to_string(handover.join("s-harbour.going"));
+        assert_eq!(
+            mark.ok(),
+            Some(format!("s-harbour\ntern\n{done}\n")),
+            "the mark beside its done file names where it goes and the done file it is of"
+        );
+    }
+
+    /// HARBOR's session asks `shared`, skiff's node, to carry it to
+    /// tern, as a session carrying itself does, and the node keeps
+    /// the carry and tells the session.
+    async fn harbour_asks_its_own_carry(shared: &Shared<Memory>) {
+        let sessions = shared.lock().state.sessions();
+        let target = sessions
+            .iter()
+            .find(|one| easing::id(one) == "s-harbour")
+            .expect("HARBOR's session stands here");
+        let carried = shared
+            .own_carrys_quest(target, "HARBOR")
+            .expect("its quest is read");
+        let vouched = Vouched {
+            by: By::Agent(crate::declared::Kind::Strict),
+            charged: Some("s-harbour".to_owned()),
+            unfenced: None,
+            sprouted_from: None,
+        };
+        let said = json!({"act": ordered::ACT, "to": "tern", "why": "skiff is short of memory"});
+        shared
+            .carry_its_own(
+                (&sessions, target, None),
+                ("HARBOR", &said),
+                carried,
+                vouched,
+                None,
+            )
+            .await
+            .expect("its carry is kept and told");
     }
 
     // The node owner's word of 9 December 2026: the node's own carry

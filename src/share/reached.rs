@@ -952,6 +952,66 @@ mod tests {
         }
     }
 
+    // The owner seat's ruling of 10 December 2026 (a06137f0): a file
+    // of over 256 KiB straight under a folder of the handover that
+    // no done file names stays home from a worker, and what stays is
+    // said where the cell that waits reads it. The wait counts
+    // none such, names each as left out, the largest first, with
+    // how many there are and the size they are past; a small one
+    // beside them is waited for as any.
+    #[test]
+    fn a_wait_for_a_worker_names_a_handed_file_past_256_kib_that_no_done_file_names() {
+        const TAR: &str = "scratch/handover/run/src.tar";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = kestrel(dir.path());
+        let run = places.scratch.join(QUEST).join("handover/run");
+        put(run.join("BRIEF.md"), "small\n");
+        places
+            .give_to_write("skiff", QUEST)
+            .expect("given to write");
+        says_skiff_holds(
+            &places,
+            holds_here(&places, QUEST, "kestrel").expect("read"),
+        );
+        for (name, len) in [("src.tar", (256 << 10) + 1), ("zed.tar", 1 << 20)] {
+            let tar = fs::File::create(run.join(name)).expect("made");
+            tar.set_len(len).expect("sized");
+        }
+        let waited = || {
+            let mut to_worker = clock(true);
+            to_worker.worker = true;
+            let wait = Duration::from_secs(10);
+            reach(&places, QUEST, ("kestrel", "skiff"), wait, &mut to_worker).expect("waited")
+        };
+        let reached = waited();
+        assert!(reached.held, "held without it: {reached:?}");
+        let line = serde_json::to_value(&reached).expect("a line");
+        assert_eq!(
+            (&line["withheld"], &line["withheld_in_all"]),
+            (
+                &serde_json::json!(["scratch/handover/run/zed.tar", TAR]),
+                &serde_json::json!(2)
+            ),
+            "the files left out are named, the largest first, and counted: {line}"
+        );
+        assert_eq!(
+            line["larger_than"],
+            serde_json::json!(256 << 10),
+            "with the size it is past: {line}"
+        );
+
+        put(run.join("later.md"), "later\n");
+        let reached = waited();
+        assert_eq!(
+            (reached.reason, &*reached.lacking),
+            (
+                Some(Reason::Behind),
+                &["scratch/handover/run/later.md".to_owned()][..]
+            ),
+            "a small one no done file names is waited for as any: {reached:?}"
+        );
+    }
+
     #[test]
     fn a_handover_is_shared_unnamed() {
         let dir = tempfile::tempdir().expect("a temporary folder");
