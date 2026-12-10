@@ -4393,10 +4393,11 @@ Three seams shape a link:
   end only as far as the options that file's dial gives SSH hold
   that end to a host key, which the node neither sets nor checks.
   Any file of links a node is given may name. One written from
-  the ways a node keeps must name none, since a way passed on is
-  no word of which machine a line reaches: that is its writer's
-  to keep, and nothing a node can hold a file to. Or a provider's
-  program
+  the ways a node keeps names a line only where its way was heard
+  from the machine that made this one, since a way another
+  machine passed on is no word of which machine a line reaches:
+  that is its writer's to keep, and nothing a node holds a file
+  to yet. Or a provider's program
   (`--via PROGRAM:PLACE`, or a line of `--vias-file PATH`, which the
   node reads again every 30 seconds and dials each line it hasn't
   dialled yet, so a machine added there links without the node
