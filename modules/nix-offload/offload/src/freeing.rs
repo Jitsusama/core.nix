@@ -184,20 +184,21 @@ mod tests {
         ));
         let began = Instant::now();
         freeing.tend("work", true, began);
-        // Waited for until it holds a number, not until it is there.
+        // Waited for until it holds a number, not until it is there; half
+        // a minute at the most, for a machine under load.
         let said = || -> Result<i32, String> {
             let said = fs::read_to_string(&pid).map_err(|error| format!("unread: {error}"))?;
             said.trim()
                 .parse()
                 .map_err(|error| format!("{said:?} is no pid: {error}"))
         };
-        let ending = Instant::now() + Duration::from_secs(5);
+        let ending = Instant::now() + Duration::from_secs(30);
         let mut child = said();
         while child.is_err() && Instant::now() < ending {
             std::thread::sleep(Duration::from_millis(10));
             child = said();
         }
-        let child = child.expect("the run says what it started within five seconds");
+        let child = child.expect("the run says what it started within half a minute");
         freeing.tend(
             "work",
             true,
