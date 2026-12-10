@@ -26311,14 +26311,25 @@ a terminal's own settings hold (`termios`), as whether keys are
 echoed, read by the line and taken for signals. In those a start
 is a fresh terminal, so a program that set some of its own, on
 purpose or not, finds none of them where it is started again,
-but one: where the last run left the echo off it stays off. A
-program that draws each key itself takes a while, started again,
-to turn the echo off again, and a terminal set echoing meanwhile
-showed each key typed in that while in the person's window, as
-stray words nothing draws over (10 December 2026). So a program
-that reads by the line and sets no modes of its own, started
-after one that left the echo off, reads each line and shows none
-of it.
+but one: at every start after a hold's first the echo is set off,
+whatever the last run left. A program that draws each key itself
+takes a while, started again, to turn the echo off again, and a
+terminal set echoing meanwhile showed each key typed in that
+while in the person's window, as stray words nothing draws over
+(10 December 2026). What the last run left says nothing of it:
+the runtime under a pi sets the modes it found at its own start
+again as it exits, so one that drew its own keys throughout left
+the echo on, and for some hours of that day the echo was kept off
+only where it was left off. A start after the first is most often
+the same hold's program coming back, since a holder starts again
+only after an end it starts again on; but it runs the command its
+program named, or one named for it, where there is one, and that
+one starts with the echo off too. The cost: a program that reads by
+the line and sets no modes of its own, started after the first, a
+shell named to run next among them, reads each line and shows none
+of it until it or a hand turns the echo on (`stty echo`). A hold's
+first start is on the modes as opened, and where a terminal's modes
+couldn't be read as it was opened none is set at any start.
 They are set once, as a start begins, and the holder ends nothing
 the last run left: anything that run started that outlives it
 reads the same terminal still, and may set modes of its own under
