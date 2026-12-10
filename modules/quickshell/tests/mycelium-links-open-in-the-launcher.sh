@@ -201,16 +201,68 @@ only_calls() {
 only_calls 'carryTo(said)' "$launcher" carryTo "$shown_by"
 only_calls 'carryWalk(said)' "$agents" "Agents' carryWalk" "$walked_by"
 only_calls 'carryless(unlisted)' "$agents" "Agents' carryless" "$told_by"
-# toldGone, which carryTo asks for a session no longer here, is held the
-# same way: it words that the session is gone, tells it and asks the
-# launcher's one rule who hears (heardNothing), and asks nothing else. It
-# asked inUse itself once, and so threw away the word of a Go To Joel
-# pressed himself where he had opened the launcher again by the time it
-# ran (Y2YBTS's ruling, 2026-12-10 [fd69d5aa]). No check runs that press:
-# it lands within a motion's length of the launcher shutting, so a case
-# of it would judge a time.
-gone_by='goneSaid heardNothing toldGone toldThat'
-only_calls 'toldGone(moved)' "$launcher" toldGone "$gone_by"
+# toldGone, which carryTo asks for a session no longer here, is held
+# whole, each statement as it stands: it words that the session is gone,
+# asks the launcher's one rule who hears, tells the word where that
+# hearer is him and nowhere else (Reached.saidAt, whose rows are
+# tests/catalogue.qml's), and gives who heard. It asked inUse itself
+# once, and so threw away the word of a Go To Joel pressed himself where
+# he had opened the launcher again by the time it ran; then it told
+# before it asked, and so wrote a program's late Go To on his foot, and
+# his own over a launcher a link had opened (Y2YBTS's rulings,
+# 2026-12-10 [fd69d5aa], [fe2dd214]). Held by the calls it makes alone,
+# the same check put back as three reads passed (#9482's round). No
+# check runs that press: it waits on the launcher's closed frame and a
+# motion's length, nothing a test lays, so a case of it would judge a
+# time.
+# Whether what stands from the line "$1" to the next closing brace alone
+# on a line, in the file "$2", reads as what's given on its input, each
+# line's indent apart; says "$3" and what stands there where it doesn't.
+stands_as() {
+  local body wanted
+  wanted=$(cat)
+  body=$(sed -n "/^ *$1\$/,/^ *}\$/p" "$2" | sed 's/^ *//')
+  if [ "$body" != "$wanted" ]; then
+    echo "$3: $body"
+    failed=1
+  fi
+}
+unasked="the launcher's toldGone no longer asks who hears a gone session's word before it"
+unasked="$unasked tells it, tells it where that says and gives who heard, so a Go To Joel"
+unasked="$unasked pressed may say nothing, or a program's be written on his foot"
+stands_as 'function toldGone(moved) {' "$launcher" "$unasked" << 'WANTED'
+function toldGone(moved) {
+const gone = goneSaid(moved);
+const hears = hearsNothing(gone.why, gone.gone, prompt.returnWaits);
+goneTold(Reached.saidAt(hears.by), gone);
+return heardBy(hears);
+}
+WANTED
+elsewhere="the launcher's goneTold no longer tells a gone session's word only where its"
+elsewhere="$elsewhere hearer is Joel, as the launcher is or comes open or at his next opening"
+stands_as 'function goneTold(where, gone) {' "$launcher" "$elsewhere" << 'WANTED'
+function goneTold(where, gone) {
+if (where === "open")
+toldThat(gone.gone, gone.why);
+else if (where === "next")
+toldNext(gone.gone, gone.why);
+}
+WANTED
+# Agents' Go To for a session not heard yet asks toldGone and journals who
+# heard, and asks nothing of what is up itself: the same check put back
+# there threw his word away as surely.
+unheard="Agents' Go To for a session not heard yet no longer asks the launcher's toldGone"
+unheard="$unheard alone and journals who heard"
+stands_as 'if (going.unheard === true) {' "$agents" "$unheard" << 'WANTED'
+if (going.unheard === true) {
+const heard = provider.launcher?.toldGone?.() ?? "nobody, with no launcher";
+console.info("launcher: Go To found no session at "
++ `${JSON.stringify(String(session.address).toUpperCase())},`
++ ` the sessions here ${Sessions.heard ? "heard" : "not heard yet"},`
++ ` heard by: ${heard}`);
+return;
+}
+WANTED
 shows=$(sed -n '/^    function carryTo(said) {$/,/^    }$/p' "$launcher")
 # On the row that offers the act, only his first keys being held stands
 # between a page's click and a Return meant for another window, and no VM

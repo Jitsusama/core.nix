@@ -149,7 +149,11 @@ Scope {
     // that went, the why went with it to wait for his next opening: his
     // press showed nothing and said nothing, and a word not read within a
     // quarter hour lapsed (#9430's round). Only while it's up, so asked by
-    // an act run once it had shut it keeps nothing for a later Return. One
+    // an act run once it had shut it keeps nothing for a later Return. An
+    // act run late over a launcher he has opened again sets it with no
+    // Return to read it (heardNothing, for a Go To made before its
+    // session was heard): safe only because the next Return clears it
+    // before its act runs (run), which no case holds. One
     // still opening counts, as his keys are the launcher's before its first
     // frame: read by `open` alone, a Return taken in that window shut it
     // on the why, which waits for the fill to be said (#9446's round).
@@ -1959,13 +1963,36 @@ Scope {
     // pressed himself, so over a launcher he has opened again by then the foot says it
     // once and nothing he typed or selected moves, and over his talk line it waits for his
     // next opening. Asking inUse itself, it threw his word away there, only the journal
-    // hearing (Y2YBTS's ruling, 2026-12-10 [fd69d5aa]). As an act asked from outside runs,
-    // its walk is told why and nothing opens: the word waits for no opening then
-    // (tellOnOpen), so the launcher came up saying nothing.
+    // hearing (Y2YBTS's ruling, 2026-12-10 [fd69d5aa]). Who hears is decided before the
+    // word is told, and it is told only where he hears it (Reached.saidAt): a late word
+    // takes his foot only where the press was his own and the launcher up is one he
+    // opened. As an act asked from outside runs, its walk is told why and nothing is said
+    // to him or opens, whether or not he has the launcher up by then; told first, a
+    // program's Go To run late wrote on a foot he had opened since. Over a launcher that
+    // isn't his yet, one a link opened in the gap with no key of his taken since
+    // (Prompt.qml's returnWaits), the word waits for his next opening and that foot
+    // stands; told first, it took the place of what the foot said of the link (the same
+    // owner's ruling, 2026-12-10 [fe2dd214]). Only this teller gives the rule that fact:
+    // heardNothing's other callers tell their word first, so over such a launcher theirs
+    // is on its foot already, and they are heard as before. One that lands while a
+    // link's launcher is still opening is said beside what that opening says. No check
+    // runs a late press: it waits on the launcher's closed frame and a motion's length,
+    // nothing a test can lay, so the rule's rows and this function's source row hold it
+    // (tests/mycelium-links-open-in-the-launcher.sh).
     function toldGone(moved) {
         const gone = goneSaid(moved);
-        toldThat(gone.gone, gone.why);
-        return heardNothing(gone.why, gone.gone);
+        const hears = hearsNothing(gone.why, gone.gone, prompt.returnWaits);
+        goneTold(Reached.saidAt(hears.by), gone);
+        return heardBy(hears);
+    }
+
+    // Tells that a Go To's session is `gone` (goneSaid's) `where` he hears it
+    // (Reached.saidAt): as the launcher is or comes open, at his next opening, or nowhere.
+    function goneTold(where, gone) {
+        if (where === "open")
+            toldThat(gone.gone, gone.why);
+        else if (where === "next")
+            toldNext(gone.gone, gone.why);
     }
 
     // Decides who hears that an act did nothing, and says which. Its word
@@ -1988,8 +2015,20 @@ Scope {
     // over his talk line was answered done for a look that opened nothing
     // (#9452's round; Y2YBTS's ruling, 2026-12-10 [1c1cdd1f]).
     function heardNothing(why, what) {
-        const hears = Reached.heard({ walking, late: walkedLate, why, what, open, opening,
-            talk: talkLine.up });
+        return heardBy(hearsNothing(why, what, false));
+    }
+
+    // Who hears that an act did nothing, as the launcher stands now (Reached.heard's
+    // answer), `linked` where its teller says whether the launcher up is his yet.
+    function hearsNothing(why, what, linked) {
+        return Reached.heard({ walking, late: walkedLate, why, what, open, opening,
+            talk: talkLine.up, linked });
+    }
+
+    // Does what who `hears` (hearsNothing's) asks of the launcher, and gives who. No check
+    // runs the unworded arm: every caller's words come from the words file, so it takes
+    // both edited away to reach it.
+    function heardBy(hears) {
         if (hears.by === "walk" || hears.by === "late") {
             walkRefused(hears.word);
         } else if (hears.by === "unworded") {
@@ -7231,6 +7270,13 @@ Scope {
     function toldThat(what, why) {
         tellOnOpen(failedTold(what, why), true, what);
     }
+    // As toldThat, but kept for his next opening whatever is up, the foot left as it
+    // stands: what waits through an open launcher waits on past its closing
+    // (ToldShut.shutSaid's kept), to lapse as any tell does.
+    function toldNext(what, why) {
+        toldOnOpen = ToldShut.waiting(toldOnOpen,
+            ToldShut.tell(failedWords(what, why), true, what, Date.now()));
+    }
     // As toldThat, but beside what the opening said, where the foot says
     // it still (tellBeside).
     function toldBeside(what, why) {
@@ -7244,6 +7290,10 @@ Scope {
     function failedTold(what, why) {
         operatorSaid = null;
         failedFor = actsBegun;
+        return failedWords(what, why);
+    }
+    // The words a failure is said in, which touch nothing the foot says now.
+    function failedWords(what, why) {
         return Becoming.told({ mark: Theme.glyph.failed, what, why },
             { what: Theme.alert, why: Theme.muted });
     }
