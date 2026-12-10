@@ -181,10 +181,12 @@ areas sharing one would hide one from a reader:
   cases above. A room that said its starts are allowed still reads
   as not known stopped; the names come in the order of their bytes;
   a room released while kept is named stopped still. Of the book's
-  makes, the person's own and one past its time are named, another
-  realm's and one naming no realm are not. A book that can't be
-  read is said in the log while the stop stands, and is not read
-  where none does.
+  makes, the person's own, one past its time and one naming no
+  realm are named, another realm's is not. A book that can't be
+  read, holds a torn line or stalls has the answer say its rooms
+  may be too few, held no longer than its time and with one read
+  out at a time; the log says it once a cause, while the stop
+  stands, and the book is not read where none does.
 - `said_held.rs`: what a session says of the hold it is in, which
   proves nothing of it. One that only says it is joined in a hold
   is not the session a lost lane is told by, though a hold only

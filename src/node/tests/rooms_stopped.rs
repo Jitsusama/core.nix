@@ -80,11 +80,13 @@ pub(super) async fn answered(person: &Shared<Memory>, act: &str) -> Value {
 
 /// What the node answers the person's own login asking `act` of the
 /// starts agents ask of it, of its own starts: the rooms it names
-/// beside them are taken out, which [`lists`] reads.
+/// beside them are taken out, which [`lists`] reads, and with them
+/// the word that says they may be too few.
 pub(super) async fn starts(person: &Shared<Memory>, act: &str) -> Value {
     let mut answer = answered(person, act).await;
     if let Some(own) = (answer.pointer_mut("/Ok/Starts")).and_then(Value::as_object_mut) {
         own.remove("rooms");
+        own.remove("rooms_short");
     }
     answer
 }
@@ -692,7 +694,8 @@ async fn the_stops_answer_names_no_room_the_node_released() {
 }
 
 // The person's stop is done and answered whatever the book is: where
-// it can't be read the answer names what the links reach.
+// it can't be read the answer names what the links reach, and says
+// the names may be too few.
 #[tokio::test]
 async fn the_persons_stop_is_answered_though_the_book_of_makes_cant_be_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -704,6 +707,6 @@ async fn the_persons_stop_is_answered_though_the_book_of_makes_cant_be_read() {
         answered(&person, "stop").await,
         json!({"Ok": {"Starts": {"stopped": true, "newest": [], "rooms": [
             {"machine": "wren", "stands": "asking"},
-        ]}}}),
+        ], "rooms_short": "book-unread"}}}),
     );
 }

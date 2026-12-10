@@ -16726,12 +16726,40 @@ another of the person's own machines, reads `untold` with
 `not-its-maker`: the stop said here doesn't stop its starts, and
 the answer says so.
 
+The machines the node made are read from its book of makes, a
+file, as the person asks, and only while the stop stands. Where
+the names may be fewer than the machines made, the answer says so
+beside `rooms`, as `rooms_short`: one word, left out where the
+book read whole and always where no stop stands, so a reader from
+before it drops it unread. It is one of three words today:
+
+| `rooms_short` | What it says |
+|---------------|--------------|
+| `book-unread` | the book couldn't be read, so no machine made there that no link reaches is named |
+| `book-slow` | the book wasn't read in the two seconds the answer is held for it, or a read begun at an earlier answer is out still, so no machine made there that no link reaches is named |
+| `book-torn` | a line of the book was passed over, as one cut short by a crash, so a make it kept may be hidden: each make the book could say is named |
+
+The answer is never held longer than those two seconds for the
+book: the person's stop is done before the book is read, and a
+read past its time is left to end by itself. One read is out at a
+time, so while one is out each answer says `book-slow` at once
+and begins none beside it. Nothing reads the book again by time,
+only at the person's next ask. Where more than one would hold,
+the first in the table's order is said, so one word may stand for
+more than one cause: a book not read in time may be unreadable or
+torn too. The why stays in the node's log, said once a cause and
+again once the book has read whole between. A later node may say
+another word: a reader shows it as it was given and fails no
+answer for one. A make kept before makes named their realm is
+named with the realm's own.
+
 Known wrong: the `list` and the `stop` are two asks, so a room
 stopped by name between them is kept as stopped by the node; a
 room the machine made that no link has reached since the stop was
-said is named nowhere where the node's book of its makes can't be
-read, which its log says at each such answer; a room released
-while it is kept stays in the record, and
+said is named nowhere where `rooms_short` says `book-unread` or
+`book-slow`, and may be hidden where it says `book-torn`: the
+word says the names may be too few, and names no room; a room
+released while it is kept stays in the record, and
 so in `rooms`, with no link to ask it through; nothing but
 `mycelium starts` reads `rooms` yet, so whatever shows the person
 their stop from `stopped` alone says nothing of a room it hasn't
