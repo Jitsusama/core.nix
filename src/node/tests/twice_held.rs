@@ -186,6 +186,34 @@ async fn a_session_a_link_says_held_twice_that_isnt_held_here_is_on_no_record() 
     );
 }
 
+// A test lead's row of 10 December 2026, beside the case before: a
+// session this node holds by another machine's word alone isn't held
+// here, so a link's word of it is on no record either.
+#[tokio::test(start_paused = true)]
+async fn a_session_held_here_by_another_machines_word_alone_is_on_no_record() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = skiff_holding(dir.path());
+    let wren = json!({"session": "lane-9", "addresses": ["LANE9"], "groups": [],
+                      "busy": false, "state": "listening",
+                      "at": jiff::Timestamp::now().to_string()});
+    shared.store.start_elsewhere("lane-9", "wren", wren);
+    let carry = json!({"Carry": {"machine": "kestrel", "reopens": true}});
+    let (_lines, mut writing) = carried(&shared, &carry).await;
+    said(&mut writing, &json!({"twice": ["lane-7", "lane-9"]})).await;
+
+    let seven = twice_by(&["lane-7"], &["kestrel"]);
+    let held = held_twice_comes_to(&shared, &seven, PATIENCE).await;
+    assert_eq!(held, seven, "lane-7 alone, since lane-9 is wren's");
+    let nine = (shared.lock().state.sessions().iter())
+        .find(|session| session.id == "lane-9")
+        .map(|session| session.machine.clone());
+    assert_eq!(
+        nine.as_deref(),
+        Some("wren"),
+        "though skiff's record holds lane-9, as wren's"
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_link_that_takes_the_place_of_another_to_its_machine_takes_its_word_with_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
