@@ -588,11 +588,13 @@ mod said {
         assert!(out.contains(last), "{out}");
         assert!(!out.contains("what leaves it healthy"), "{out}");
         // A day no guard ran has no reading: the days kept since are
-        // counted, so a week's gap among them shows.
+        // counted, so a gap among them shows. No day here is after
+        // the newest the cases before it read, so the clock they need
+        // is no later.
         let gap = [
             ("2026-12-01", 1024),
             ("2026-12-02", u64::MAX),
-            ("2026-12-09", u64::MAX),
+            ("2026-12-05", u64::MAX),
         ];
         kept_least(&machine, &gap);
         assert_eq!(since(&machine), [none.clone(), within(2)], "two kept since");

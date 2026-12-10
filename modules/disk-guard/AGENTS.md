@@ -1419,13 +1419,16 @@ or launchd, and [`home.nix`][2] the account's.
   standing debt reads as a day's spike does. So each guard keeps the
   least each disk it watches had in use each day, thirty days of them
   by the day in UTC, in its state folder's `least.json`
-  (`src/least.rs`): read at each heartbeat from the status it just
-  wrote, and written at a day's first reading and then only 64 MiB
-  under its least, so a disk being cleared writes a few times. It is
-  written unflushed, as swap's most is: the heartbeat's thread never
-  waits on a disk that's filling, and a write that fails is said once
-  for as long as it fails the same way and tried again at the next
-  beat. Both guards keep it, each once it has a status of its own,
+  (`src/least.rs`): each place its status names is measured at each
+  heartbeat, with its disk asked before the measure and after, so
+  the bytes of one disk are never kept as a day of another where a
+  mount lands between them: no reading is kept at such a beat. It is
+  written at a day's first reading and then only 64 MiB under its
+  least, so a disk being cleared writes a few times, and unflushed,
+  as swap's most is: the heartbeat's thread never waits on a disk
+  that's filling. A read or a write that fails is said once for as
+  long as it fails the same way, each as its own, and tried again at
+  the next beat. Both guards keep it, each once it has a status of its own,
   since the status names only the disks a guard's own sources lie on
   and a home on a disk of its own is its account's alone; the account
   reads both and takes the lesser of a day both kept. The machine's
@@ -1439,10 +1442,16 @@ or launchd, and [`home.nix`][2] the account's.
   has its days set by, those of the three disks it was on last, and
   takes them up again once it is back: a beat can meet a place
   between its disk's unmounting and the guard's next look, when the
-  folder left is on the disk beneath. Sixteen places are kept. A new
-  one takes the room of one the guard no longer watches, the one
-  whose newest day is oldest, and with sixteen watched at once the
-  rest have no day kept, which is said once. The days kept are the
+  folder left is on the disk beneath. Only a Btrfs disk's days are
+  set by, since its number is made from the filesystem's own id: a
+  device's, and a container's on a Mac, are let go as the place is
+  read on another, or the same number met again could have another
+  disk take them up. Sixteen places are kept. A new one takes the
+  room of one the guard no longer watches, the one whose newest day
+  up to today is oldest and of those the first by its path, and with
+  sixteen watched at once the rest have no day kept, which is said
+  once with how many. A place whose disk won't say which it is for a
+  beat is watched all the same, and keeps its room. The days kept are the
   thirty newest up to today, by their count and not the calendar,
   and the account reads none after today: a clock set far ahead for
   a beat so costs one day, not thirty, and the day it leaves isn't
@@ -1456,15 +1465,22 @@ or launchd, and [`home.nix`][2] the account's.
   another reason is left as it is, and nothing is kept or written
   until a beat reads it, since a write would take its days. What a
   later guard keeps there beside what this one knows is written back
-  as it was read, so going back a release loses none of it.
+  as it was read, so going back a release loses none of it: beside
+  a place's days it goes with them, set by and taken up as they
+  are, and is let go where they are. The release before this one
+  knows no days set by, and drops them at its first write.
   Under the table the account says, of each of the disk's two lines
   the use is past, the last day kept that the disk was within it and
   on how many days kept since it was past it, or, where no day kept
   had it within, on how many it was past it and the oldest of them,
   and that days are UTC's; the JSON's row has them as `last_within`
   and `days_past`, with `oldest_day_kept` beside them, null where
-  they don't hold. It doesn't say "since before": the oldest day was
-  read from when its guard started, and a day no guard ran has no
+  they don't hold. `days_past` beside a `last_within` is the days
+  kept since it, which may be none, and beside a null `last_within`
+  it is every day kept: a reader tells a disk within its line on no
+  day kept by the null `last_within`, never by a `days_past`. It
+  doesn't say "since before": the oldest day was read from when its
+  guard started, and a day no guard ran has no
   reading, so the count of days is what tells a standing debt from a
   guard new to the disk. A day that dipped within a line by under
   64 MiB below a reading already kept may read as one that stayed

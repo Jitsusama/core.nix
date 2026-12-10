@@ -73,12 +73,13 @@ fn each_guard_keeps_the_least_of_the_disks_it_watches_at_its_heartbeat() {
             "{scope:?}: {kept:?}"
         );
         let read = &read.unwrap().days;
-        // Read as the day it was before the beat or after it.
+        // Read as the day it was before the beat or after it, and of
+        // the disk as the beat's own measure found it, a moment after
+        // the status's, as other cases write to it.
         let day = [before, today()].into_iter().find_map(|day| read.get(&day));
-        assert_eq!(
-            day,
-            Some(&used),
-            "{scope:?}: what its status says, today: {kept:?}"
+        assert!(
+            day.is_some_and(|least| least.abs_diff(used) < GIB),
+            "{scope:?}: about what its status says, today: {kept:?} against {used}"
         );
         assert_eq!(read.len(), 1, "{scope:?}: and no other day: {kept:?}");
         // Its own thread makes the same beat, reading the disk afresh

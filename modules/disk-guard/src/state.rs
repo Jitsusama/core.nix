@@ -314,7 +314,12 @@ pub fn private(state: &Path) -> io::Result<()> {
         } else if shared.contains(&&*name) {
             // Made every account's again, not left as found: a guard
             // from before the file was shared, run over this folder
-            // since, made it its owner's alone.
+            // since, made it its owner's alone. Set by the name, a
+            // moment after its kind was read: only this folder's
+            // owner makes or renames an entry here, the machine's
+            // folder being root's, so none aims the name elsewhere
+            // between the two. A folder others may write to would
+            // need the file's own handle for this.
             0o644
         } else {
             0o600
