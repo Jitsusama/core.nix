@@ -2951,6 +2951,28 @@ fn a_join_with_a_window_open_follows_no_carry_from_a_machine_its_session_came_ba
     );
 }
 
+// Two carries of one session were ordered from tern and it went
+// by the first. The one never used reads carrying for half an
+// hour, since its node sees the session on neither of its
+// machines, and as the newest from where the carries stood it led
+// them to osprey: a window two machines behind stayed until its
+// words ended, though the node listed the session where the first
+// took it (our council 000144 of 10 December 2026). Where none of
+// the carries from one machine led on, the one that is to where
+// the node lists the session leads.
+#[test]
+fn a_join_with_a_window_open_follows_the_carry_that_is_to_where_its_session_is_listed() {
+    let carries = serde_json::json!([
+        carry_of("2026-11-16T09:00:00Z", "0e50", "skiff", "tern", "stuck"),
+        carry_of("2026-11-16T10:04:00Z", "0e50", "tern", "kestrel", "arrived"),
+        carry_of("2026-11-16T10:05:00Z", "0e50", "tern", "osprey", "carrying"),
+    ]);
+    assert!(
+        follows_to_kestrel_on("chain6", &carries),
+        "the carry to kestrel is where the session is listed, the window follows"
+    );
+}
+
 // A carry its session refused took it nowhere, whatever a newer
 // carry between other machines says of the id.
 #[test]
