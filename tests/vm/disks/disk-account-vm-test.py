@@ -265,8 +265,10 @@ def test_a_count_after_a_balance_reads_each_subvolume_again_and_counts_each_run_
     """A balance restamps what it moves, so runs kept from before one are never counted."""
     shares_as_laid(counted(laid_out))
     before = moves_stamp(laid_out)
-    # Of data alone, which moves the runs a count reads and none of the trees it reads them in.
-    laid_out.succeed("btrfs balance start -d /home")
+    # Of data alone, which moves the runs a count reads and none of the trees it reads them in,
+    # with the swap file let go meanwhile: a balance leaves the chunk an active one lies in.
+    swap = "/home/swap/swapfile"
+    laid_out.succeed(f"swapoff {swap}", "btrfs balance start -d /home", f"swapon {swap}")
     # What a count takes first and compares last: another once the disk was moved.
     data = moves_stamp(laid_out)
     assert data != before, before

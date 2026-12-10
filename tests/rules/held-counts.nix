@@ -163,7 +163,7 @@
 # by 8 that day for what a count can't count as declared: only a mounted
 # disk has what a link leads to counted where it lies and a file two
 # classes declare counted once, and only the machine's unit keeps its
-# own note of the count it ran to its end, then by 6 on 10 December for
+# own note of the count it ran to its end, then by 7 on 10 December for
 # a balance of data alone and one of the trees alone, and a file a class
 # declares by two of its names: only the kernel stamps its tree of moves
 # for either balance, and only a mounted disk gives one file two names.
@@ -183,7 +183,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 47044;
+    vm-test-lines = 47045;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

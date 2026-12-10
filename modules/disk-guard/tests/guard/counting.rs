@@ -571,6 +571,20 @@ fn a_subvolume_whose_holder_was_deleted_is_left_out_where_roots_lie_in_it_and_in
     );
 }
 
+/// Holds a count's failure to be of keeping its runs, and said as that.
+fn said_as_keeping(failed: &std::io::Error) {
+    let said = failed.to_string();
+    assert!(
+        said.contains("keeping the runs"),
+        "it says what failed: {said}"
+    );
+    assert_ne!(
+        failed.kind(),
+        std::io::ErrorKind::NotFound,
+        "not as a path gone"
+    );
+}
+
 #[test]
 fn a_count_whose_own_files_are_taken_from_under_it_fails_rather_than_leaving_out_what_it_read() {
     let dir = tempfile::tempdir().unwrap();
@@ -586,16 +600,7 @@ fn a_count_whose_own_files_are_taken_from_under_it_fails_rather_than_leaving_out
         stop: &|| false,
     };
     let failed = count(&disk, &asked).expect_err("its runs had nowhere to be kept");
-    let said = failed.to_string();
-    assert!(
-        said.contains("keeping the runs"),
-        "it says what failed: {said}"
-    );
-    assert_ne!(
-        failed.kind(),
-        std::io::ErrorKind::NotFound,
-        "not as a path gone"
-    );
+    said_as_keeping(&failed);
 }
 
 #[test]
@@ -625,16 +630,7 @@ fn a_count_whose_folder_goes_as_it_keeps_part_of_a_subvolume_fails_as_that_too()
         stop: &take,
     };
     let failed = count(&huge, &asked).expect_err("its runs had nowhere to be kept");
-    let said = failed.to_string();
-    assert!(
-        said.contains("keeping the runs"),
-        "it says what failed: {said}"
-    );
-    assert_ne!(
-        failed.kind(),
-        std::io::ErrorKind::NotFound,
-        "not as a path gone"
-    );
+    said_as_keeping(&failed);
 }
 
 #[test]
