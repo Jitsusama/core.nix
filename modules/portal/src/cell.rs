@@ -16,7 +16,7 @@
 
 use std::collections::HashMap;
 use std::io;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -123,6 +123,10 @@ pub struct Joined {
     /// short to hold it, as Vim's cursor does: `NOWHERE` once any
     /// other key has moved the cursor.
     wanted: AtomicUsize,
+    /// The lines half a screen is, once a count before Ctrl+D or
+    /// Ctrl+U has said, as Vim's `scroll` keeps one: none until then,
+    /// and none again once the cell has other rows.
+    half: AtomicI32,
     /// The search of this screen: its pattern, and what's lit of it.
     seeking: Mutex<Seeking>,
     /// Where the window's own cursor and what's shown were last seen
@@ -311,6 +315,7 @@ impl Joined {
             size,
             moved: AtomicBool::new(false),
             wanted: AtomicUsize::new(NOWHERE),
+            half: AtomicI32::new(0),
             seeking: Mutex::new(Seeking::default()),
             stood: Mutex::new(None),
             folds: Mutex::new(Folds::default()),
@@ -330,6 +335,9 @@ impl Joined {
     pub fn resize(&mut self, size: Size) {
         if size == self.size {
             return;
+        }
+        if size.rows != self.size.rows {
+            self.half.store(0, Ordering::Relaxed);
         }
         self.size = size;
         self.screen.lock().resize(size);
@@ -1004,8 +1012,20 @@ impl Joined {
         let bare = &self.bare;
         match by {
             Move::Lines(lines) => view::lines(&mut screen, &hidden, bare, lines),
-            Move::Half { back } => view::half(&mut screen, &hidden, bare, back),
-            Move::Screen { back } => view::page(&mut screen, &hidden, bare, back),
+            Move::Half { back } => match self.half.load(Ordering::Relaxed) {
+                0 => view::half(&mut screen, &hidden, bare, back),
+                lines => view::along(
+                    &mut screen,
+                    &hidden,
+                    bare,
+                    if back { lines } else { -lines },
+                ),
+            },
+            Move::Along(lines) => {
+                self.half.store(lines.saturating_abs(), Ordering::Relaxed);
+                view::along(&mut screen, &hidden, bare, lines);
+            }
+            Move::Screens(back) => view::pages(&mut screen, &hidden, bare, back),
             Move::Top => {
                 bare.set(0);
                 screen.scroll_display(Scroll::Top);
@@ -2676,19 +2696,19 @@ mod tests {
         // A screen back is two rows short of one, the cursor left the
         // margin over its last row: on a line too short for its
         // column, which the next line down gives it back.
-        joined.scroll(Move::Screen { back: true });
+        joined.scroll(Move::Screens(1));
         after("a screen back", ((5, 7), "line 8", 19));
         joined.go(Motion::Down, 2);
         after("two j", ((6, 7), "line 10", 17));
         // And a screen on leaves it the margin under the first row.
-        joined.scroll(Move::Screen { back: false });
+        joined.scroll(Move::Screens(-1));
         after("a screen on", ((6, 4), "line 17", 7));
         joined.scroll(Move::Half { back: false });
         after("half on", ((6, 4), "line 23", 1));
         // Past the newest screenful the view goes on as his editor's
         // does, two of its lines left over the last and rows of
         // nothing under it, and the cursor to the last line.
-        joined.scroll(Move::Screen { back: false });
+        joined.scroll(Move::Screens(-1));
         after("a screen on to the end", ((2, 2), "end", 0));
         // To an end the cursor keeps its column too, or the line's
         // last letter where it's shorter.
@@ -2700,6 +2720,38 @@ mod tests {
         joined.scroll(Move::Top);
         joined.scroll(Move::Bottom);
         after("the bottom", ((2, 11), "end", 0));
+    }
+
+    #[test]
+    fn a_count_before_half_a_screen_is_what_half_is_until_the_cell_has_other_rows() {
+        let script = "i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; sleep 30";
+        let (mut joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        // How far back each move in turn leaves the view.
+        let backs = |joined: &Joined, moves: &[Move]| -> Vec<usize> {
+            let after = |by: &Move| {
+                joined.scroll(*by);
+                joined.back()
+            };
+            moves.iter().map(after).collect()
+        };
+        let (on, back) = (Move::Half { back: false }, Move::Half { back: true });
+        // Half of twelve rows is six, until a count says two, and
+        // then three: whichever way the count went, both go by it.
+        let moves = [back, Move::Along(2), back, on, Move::Along(-3), back, on];
+        assert_eq!(backs(&joined, &moves), [6, 8, 10, 8, 5, 8, 5]);
+        // At another width half a screen is still what he said, and
+        // with other rows it's half of them again.
+        joined.resize(Size {
+            columns: TALL.columns + 2,
+            ..TALL
+        });
+        let from = joined.back();
+        assert_eq!(backs(&joined, &[back]), [from + 3], "at another width");
+        joined.resize(Size { rows: 10, ..TALL });
+        let from = joined.back();
+        assert_eq!(backs(&joined, &[back]), [from + 5], "with other rows");
     }
 
     /// A cell that draws thirty lines and, told to, clears its screen
@@ -3314,7 +3366,7 @@ mod tests {
                       printf '\\033[?1049l'; sleep 30";
         let (joined, _, _) = shown_in(script, "end", TALL);
         joined.stand(true);
-        joined.scroll(Move::Screen { back: false });
+        joined.scroll(Move::Screens(-1));
         // His margin is kept from the window's first row, on the
         // screen's own rows under the cell's last line.
         let under = ((0, 4), String::new());
@@ -3825,7 +3877,7 @@ mod tests {
             |joined| drop(joined.operated(Taken::Lines, 1)),
             |joined| joined.point(0, 0),
             |joined| joined.scroll(Move::Half { back: true }),
-            |joined| joined.scroll(Move::Screen { back: true }),
+            |joined| joined.scroll(Move::Screens(1)),
             |joined| joined.scroll(Move::Put(Put::Top)),
             |joined| drop(row(joined, 0)),
         ];

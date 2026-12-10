@@ -329,7 +329,10 @@ group = "moving"
 # short of one. A line on and a screen on go past the cell's last
 # line as his editor's go past a buffer's end, to that line on the
 # view's first row with rows of nothing under it, which fill as the
-# cell goes on. A count before a line on or back is that many lines.
+# cell goes on. A count before a line on or back is that many lines,
+# and one before a screen that many screens. One before half a screen
+# is the lines half a screen is from then on, as Vim's `scroll` is,
+# until the cell has other rows.
 
 [[key]]
 chord = "Ctrl+E"
@@ -345,37 +348,37 @@ group = "scrolling"
 
 [[key]]
 chord = "Ctrl+D"
-does = "Down half a screen"
+does = "Down half a screen, or a count of lines"
 act = "half-down"
 group = "scrolling"
 
 [[key]]
 chord = "Ctrl+U"
-does = "Up half a screen"
+does = "Up half a screen, or a count of lines"
 act = "half-up"
 group = "scrolling"
 
 [[key]]
 chord = "Ctrl+F"
-does = "Down a screen"
+does = "Down a screen, or a count of them"
 act = "screen-down"
 group = "scrolling"
 
 [[key]]
 chord = "Page_Down"
-does = "Down a screen"
+does = "Down a screen, or a count of them"
 act = "screen-down"
 group = "scrolling"
 
 [[key]]
 chord = "Ctrl+B"
-does = "Up a screen"
+does = "Up a screen, or a count of them"
 act = "screen-up"
 group = "scrolling"
 
 [[key]]
 chord = "Page_Up"
-does = "Up a screen"
+does = "Up a screen, or a count of them"
 act = "screen-up"
 group = "scrolling"
 
