@@ -1166,7 +1166,7 @@ or launchd, and [`home.nix`][2] the account's.
   home what an account working with agents fills it with: its work
   trees, its quests' scratch and its checkouts, each where the account's
   guard reclaims, its caches by program, the agents' packages by the
-  host each was fetched from and the stores beside them, the agents'
+  host each was fetched from and the stores beside them, pi's
   session logs whole, the package stores of go, npm and pnpm, its
   containers, the call transcriber's models, and the file behind cargo's
   own filesystem where the machine gives it one (`nixos.nix`). The first
@@ -1176,7 +1176,8 @@ or launchd, and [`home.nix`][2] the account's.
   folders are where core's modules keep them, so a machine that moves
   one, or has declared one as a class of its own, replaces core's class
   by its name or sets it to null: of two classes on one root one counts
-  nothing, and a root that isn't there marks nothing. A machine adds its own classes beside them.
+  nothing, and a root that isn't there marks nothing. A machine adds its
+  own classes beside them.
   Changing any, or a root a program removes and makes again, as clearing
   a package store does, rereads every subvolume a root lies in once. Swap
   files are a class though none declares them, since the kernel lists
