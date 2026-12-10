@@ -705,9 +705,9 @@ const FOLLOWED_AFTER_PART: u32 = 300;
 /// process it started is killed.
 const HUNG_UP_WITHIN: Duration = Duration::from_secs(2);
 
-/// What a join that waits for a window ends with once its own
-/// terminal has hung up: as a shell says of a process a hang-up
-/// ended.
+/// What a join ends with once its own terminal has hung up, while
+/// it waits for a window, while the words it ran run, or before it
+/// tries again: as a shell says of a process a hang-up ended.
 const HUNG_UP: i32 = 129;
 
 impl Windows {
@@ -1717,6 +1717,15 @@ fn no_words() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, "no words to join it by")
 }
 
+/// Ends `joined`, the terminal this process reads having hung up,
+/// with all it started in this process's group where this process
+/// leads one ([`hung_up`]), and answers what the join ends with
+/// then.
+async fn hangs_up(joined: &mut tokio::process::Child) -> i32 {
+    hung_up(joined).await;
+    HUNG_UP
+}
+
 /// The program `words` name, started with the rest of them as a
 /// join's own: Ctrl+C drops a join midway, and what it started goes
 /// with it, so none is left behind.
@@ -1728,37 +1737,62 @@ fn started(words: &[String]) -> io::Result<tokio::process::Child> {
         .spawn()
 }
 
-/// Ends once the terminal this process reads has hung up, as a
-/// hold's has once its holder is gone. A holder's program leads a
-/// session of its own and no terminal ([`hold::holder`]), so a holder
-/// killed outright hangs nobody up, and a join that waits for a
-/// window reads nothing that would tell it: it stood for ever, one
-/// for each holder killed while its window was closed (Z3U3FS's
-/// finding of 10 December 2026, by WT3NC4's count). Told by the
-/// terminal's own hang-up, waited for once in this process on a
-/// thread nothing waits for, on no clock, and nothing is read from
-/// it: what a person types there is the next join's. Never ends
-/// where what this process reads is no terminal, or one whose
-/// hang-up can't be waited for, as none can be off Linux
+/// What is told, once and for good, as the terminal this process
+/// reads hangs up: waited for once in this process on a thread
+/// nothing waits for, on no clock, and nothing is read from it, as
+/// what a person types there is the next join's. Never told where
+/// what this process reads is no terminal, or one whose hang-up
+/// can't be waited for, as none can be off Linux
 /// ([`terminal_hangs_up`]).
-async fn terminal_hung_up() {
+fn hang_up_told() -> &'static tokio::sync::watch::Receiver<bool> {
     static TOLD: std::sync::OnceLock<tokio::sync::watch::Receiver<bool>> =
         std::sync::OnceLock::new();
-    let told = TOLD.get_or_init(|| {
+    TOLD.get_or_init(|| {
         let (tell, told) = tokio::sync::watch::channel(false);
         // Where it can't be waited for, or the machine gives no
-        // thread to wait on, what tells is let go, and the wait
-        // below never ends.
+        // thread to wait on, what tells is let go, and nothing is
+        // ever told.
         let _ = std::thread::Builder::new().spawn(move || {
             if terminal_hangs_up() {
                 let _ = tell.send(true);
             }
         });
         told
-    });
-    if told.clone().wait_for(|hung_up| *hung_up).await.is_err() {
+    })
+}
+
+/// Ends once the terminal this process reads has hung up, as a
+/// hold's has once its holder is gone. A holder's program leads a
+/// session of its own and no terminal ([`hold::holder`]), so a holder
+/// killed outright hangs nobody up, and a join reads nothing that
+/// would tell it. One that waited for a window stood for ever, one
+/// for each holder killed while its window was closed (Z3U3FS's
+/// finding of 10 December 2026, by WT3NC4's count); one whose
+/// window was open stood with the SSH it had started, which ends
+/// for no terminal's hang-up, and the far seat stayed joined (the
+/// measure of 10 December 2026). Never ends where the hang-up is
+/// never told ([`hang_up_told`]).
+async fn terminal_hung_up() {
+    let mut told = hang_up_told().clone();
+    if told.wait_for(|hung_up| *hung_up).await.is_err() {
         std::future::pending::<()>().await;
     }
+}
+
+/// Whether the terminal this process reads is known to have hung
+/// up, as [`terminal_hung_up`] waits for: false until it is told.
+fn terminal_has_hung_up() -> bool {
+    *hang_up_told().borrow()
+}
+
+/// How a join's wait for the words it ran ended.
+enum Stopped {
+    /// They ended, so.
+    Ended(std::process::ExitStatus),
+    /// The last window joined to the hold closed.
+    Closed,
+    /// The terminal this process reads hung up.
+    HungUp,
 }
 
 /// Waits, for as long as it takes, until the terminal this process
@@ -1767,10 +1801,10 @@ async fn terminal_hung_up() {
 /// False at once where what this process reads is no device, as a
 /// pipe whose writer has gone would read as hung up, and where the
 /// wait ends otherwise than by a hang-up. False at once off Linux
-/// too: no Mac has run this, and whether macOS's `poll` answers a
-/// hang-up where nothing is asked for went unread, so a join there
-/// waits as it did before rather than end on a hang-up that was
-/// none.
+/// too: a Mac's `poll` answers a hang-up only where reading is
+/// asked for, which each key typed answers as well (CGFUHT's read
+/// of 10 December 2026), so a join there waits as it did before
+/// until it is told another way.
 fn terminal_hangs_up() -> bool {
     use rustix::event::{PollFd, PollFlags, poll};
     if !cfg!(target_os = "linux") {
@@ -2005,6 +2039,13 @@ impl Joining for Over {
         if let Some(ended) = self.waits_for_a_window().await {
             return Ok(ended);
         }
+        // Once the hang-up is told no words are run: nobody reads
+        // the terminal, and an SSH started there stands as long as
+        // the far machine lets it. A first try asks before any
+        // hang-up can be told, and is ended by the wait below.
+        if terminal_has_hung_up() {
+            return Ok(HUNG_UP);
+        }
         if let Some(windows) = self.windows.as_mut() {
             windows.learns(&self.node, &self.on, &self.target, self.watches_again);
         }
@@ -2022,23 +2063,35 @@ impl Joining for Over {
             }
             (joined, _) => joined?,
         };
-        let ended = match self.windows.take() {
-            None => joined.wait().await?,
+        let stopped = match self.windows.take() {
+            None => tokio::select! {
+                ended = joined.wait() => Stopped::Ended(ended?),
+                () = terminal_hung_up() => Stopped::HungUp,
+            },
             Some(mut windows) => {
-                let ended = tokio::select! {
-                    ended = joined.wait() => Some(ended?),
-                    () = windows.turns(false) => None,
+                let stopped = tokio::select! {
+                    ended = joined.wait() => Stopped::Ended(ended?),
+                    () = windows.turns(false) => Stopped::Closed,
+                    () = terminal_hung_up() => Stopped::HungUp,
                 };
                 self.windows = Some(windows);
-                match ended {
-                    Some(ended) => ended,
-                    None if self.hands_back() => {
-                        hung_up(&mut joined).await;
-                        return Ok(hold::holder::PARKED);
-                    }
-                    None => joined.wait().await?,
-                }
+                stopped
             }
+        };
+        let ended = match stopped {
+            Stopped::Ended(ended) => ended,
+            Stopped::Closed if self.hands_back() => {
+                hung_up(&mut joined).await;
+                return Ok(hold::holder::PARKED);
+            }
+            Stopped::Closed => tokio::select! {
+                ended = joined.wait() => ended?,
+                () = terminal_hung_up() => return Ok(hangs_up(&mut joined).await),
+            },
+            // An SSH ends for no terminal's hang-up, so what was
+            // started is ended here: it would stand with the far
+            // seat joined for as long as the far machine let it.
+            Stopped::HungUp => return Ok(hangs_up(&mut joined).await),
         };
         // A signal that ended it is said as a shell says one.
         Ok(ended
@@ -2330,6 +2383,9 @@ pub async fn rejoin(
         tokio::select! {
             () = tokio::time::sleep(wait) => {}
             () = &mut interrupted => return Ok(INTERRUPTED),
+            // Nobody reads a terminal that has hung up, so it is
+            // tried for no more.
+            () = terminal_hung_up() => return Ok(u8::try_from(HUNG_UP).unwrap_or(1)),
         }
         lost.tries += 1;
         joining.counts(lost);

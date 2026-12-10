@@ -287,6 +287,50 @@ fn ssh_that_ends(home: &Path) {
     );
 }
 
+/// An `ssh` in `home` that says each run in `asked`, shows `far
+/// joined`, starts a program of its own below it that says its
+/// process in `below`, and stays, reading nothing of its terminal
+/// and ending for none that hangs up: an SSH whose terminal had hung
+/// up, another started there after it too, ran on for as long as
+/// each was read, 150 seconds (EBA482F1's measure of 10 December
+/// 2026).
+fn ssh_that_outlasts_its_terminal(home: &Path) {
+    program(
+        home,
+        "ssh",
+        &format!(
+            "echo run >> '{asked}'\n\
+             sh -c 'echo $$ > \"{below}\"; exec sleep 1000' &\n\
+             echo 'far joined'\n\
+             wait\n",
+            asked = home.join("asked").display(),
+            below = home.join("below").display(),
+        ),
+    );
+}
+
+/// An `ssh` in `home` that says each run in `asked` and ends at
+/// once as a dropped way does.
+fn ssh_that_drops(home: &Path) {
+    program(
+        home,
+        "ssh",
+        &format!(
+            "echo run >> '{asked}'\nexit 255\n",
+            asked = home.join("asked").display()
+        ),
+    );
+}
+
+/// The program of the hold `id` kept in `held`, by its record: ended
+/// with the test if it stands then.
+fn program_of(held: &Path, id: &str) -> Swept {
+    let record = fs::read_to_string(held.join(format!("{id}.json"))).expect("the hold's record");
+    let record: serde_json::Value = serde_json::from_str(&record).expect("a record");
+    let program = record["pid"].as_u64().expect("the record says its program");
+    Swept(program.to_string())
+}
+
 /// Writes the record of the hold `id` in `held` as a holder of this
 /// process's own would, whole under another name first, saying
 /// `joined` terminals, or no count for none.
@@ -1769,6 +1813,84 @@ fn a_join_waiting_for_a_window_ends_once_its_holder_is_killed() {
     until("the join ends, its holder killed", || {
         ended(&join.0).then_some(())
     });
+}
+
+// A holder killed outright while a window is open hangs up the
+// terminal its program reads and signals nobody, where that program
+// took no terminal as its own: the join there went on waiting for
+// the SSH it had started, which ends for no terminal's hang-up, so
+// both stood for ever and the far seat stayed joined (the measure
+// of 10 December 2026: on Joel's home a shell on the join's way had
+// taken the terminal, and the kernel hung both up; here, as where
+// the join is the hold's program itself, nothing did). The join
+// ends once its own terminal has hung up, ending what it started,
+// on Linux alone, as what tells it is.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_join_with_a_window_open_ends_once_its_holder_is_killed() {
+    let home = short_home();
+    ssh_that_outlasts_its_terminal(home.path());
+    let _node = node_saying(&home.path().join("node.sock"));
+    let words = kestrel_words(home.path());
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let mut holder = holder_of(home.path(), "killed2", &[], &words);
+    let held = home.path().join("r/mycelium/harbour.held");
+    let mut first = window(&held, "killed2");
+    sees(&mut first, "far joined");
+    let join = program_of(&held, "killed2");
+    let below = Swept(until("what the SSH started says its process", || {
+        let said = fs::read_to_string(home.path().join("below")).ok()?;
+        said.ends_with('\n').then(|| said.trim().to_owned())
+    }));
+    assert!(runs(&join.0), "the join runs while its holder does");
+    assert!(runs(&below.0), "what its SSH started runs too");
+
+    // Killed, not asked to end: it ends nothing it started.
+    holder.0.kill().expect("the holder is killed");
+    holder.0.wait().expect("the holder has ended");
+    until("the join ends, its holder killed", || {
+        ended(&join.0).then_some(())
+    });
+    until("what the join's SSH started ends with it", || {
+        ended(&below.0).then_some(())
+    });
+}
+
+// The same holder killed once its join's first try has dropped, as
+// the way to the far machine does: the join tried again for as long
+// as its node listed the session, each try an SSH started on a
+// terminal nobody reads. It ends with no other try, on Linux alone,
+// wherever the kill finds it: as its SSH ends, as it asks its node,
+// or as it waits to try again.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_join_whose_try_dropped_ends_once_its_holder_is_killed_and_tries_no_more() {
+    let home = short_home();
+    ssh_that_drops(home.path());
+    let _node = node_saying(&home.path().join("node.sock"));
+    // Its first wait is longer than the test's patience, so a join
+    // that ends here did not end by trying again.
+    let mut words = kestrel_words(home.path());
+    let given = words.iter().position(|word| word == "--first-wait");
+    let wait = given.and_then(|given| words.get_mut(given + 1));
+    "300000".clone_into(wait.expect("the words give a first wait"));
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let mut holder = holder_of(home.path(), "killed3", &[], &words);
+    let held = home.path().join("r/mycelium/harbour.held");
+    let _first = window(&held, "killed3");
+    let asked = home.path().join("asked");
+    until("the join's first try drops", || {
+        (lines_of(&asked, "run") == 1).then_some(())
+    });
+    let join = program_of(&held, "killed3");
+    assert!(runs(&join.0), "the join runs while its holder does");
+
+    holder.0.kill().expect("the holder is killed");
+    holder.0.wait().expect("the holder has ended");
+    until("the join ends, its holder killed", || {
+        ended(&join.0).then_some(())
+    });
+    assert_eq!(lines_of(&asked, "run"), 1, "it tried no more");
 }
 
 // Our council 000126: where an older session's seat was still kept
