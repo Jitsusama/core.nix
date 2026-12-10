@@ -1470,6 +1470,39 @@ mod tests {
         );
     }
 
+    /// Kestrel's passing over a link with osprey, which it made.
+    fn with_osprey_it_made(folder: &std::path::Path) -> Passing {
+        Passing {
+            made_it: true,
+            ..with_osprey(folder)
+        }
+    }
+
+    // Our council on the maker's word standing three hours (000024,
+    // G11), ruled by the owner's seat (20692036), 10 December 2026:
+    // a machine that made others said on to them every way it held,
+    // those another end had passed on to it among them. A machine it
+    // made keeps what its maker says as the maker's word, the one
+    // end it trusts for every name, so a room's word of a name the
+    // maker held no way for came back to the rooms beside it under
+    // the maker's name. A way the maker only passed on is no word of
+    // its own: to a machine it made it says a way only as that way's
+    // own machine said it.
+    #[test]
+    fn a_machine_says_on_to_one_it_made_only_what_a_ways_own_machine_said() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(1);
+        holds(dir.path(), "tern", "tern", said);
+        holds(dir.path(), "gull", "tern", said);
+        let mut passing = with_osprey_it_made(dir.path());
+        assert_eq!(
+            passing.say(now),
+            vec![says("tern", said)],
+            "the way tern passed on is said on to no machine this one made"
+        );
+    }
+
     // Our council on the maker staying a way's passer (000023, F7,
     // F19): a way held as the maker's word vouches for its machine
     // only where it is the very way that machine said over this
