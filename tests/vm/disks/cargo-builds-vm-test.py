@@ -221,13 +221,16 @@ def test_a_mounted_image_nothing_holds_is_copied_afresh_where_it_stands(up: Base
         assert "left mounted" not in by_day, f"at {clock}, it unmounted: {by_day}"
     said = up.succeed(f"{NIGHT} {ask}")
     assert "copied afresh" in said, f"with nothing holding it, it said: {said}"
+    assert "nothing had open" not in said, f"its own device let go, it said: {said}"
     assert up.succeed(f"stat -c %i {image}") != file, "it's the file it was"
     up.succeed(f"mountpoint -q {folder}")
     assert up.succeed(f"cat {folder}/joel/kept").strip() == "kept"
     # Holding what it uses, it isn't unmounted again: a file open in it stays open.
     again = up.succeed(f"exec 7<{folder}/joel/kept; {NIGHT} {ask}")
     assert again == "", f"asked a second time, it said: {again}"
-    up.succeed(f"{script_of(up)} detach {folder} && rm {image}")
+    # A detach lets go of the device itself, where nothing else has it open to do so for it.
+    up.succeed(f"{script_of(up)} detach {folder}")
+    up.wait_until_succeeds(f'test -z "$(losetup -n -O NAME -j {image})" && rm {image}', timeout=30)
 
 
 def test_a_let_go_takes_its_turn_and_mounts_what_one_cut_short_left(up: BaseMachine) -> None:
@@ -314,6 +317,14 @@ def test_an_image_attached_and_mounted_nowhere_is_let_go_and_checked(up: BaseMac
     # Its journal is still the kernel's to replay, which a check of the file would have done.
     up.succeed(f"test $(dumpe2fs -h {image} 2>/dev/null | grep -c needs_recovery) = 1")
     up.succeed(f"systemctl stop lazy && {script_of(up)} detach {folder}")
+    # Open where it can't be mounted through, as a device device-mapper has claimed, a start
+    # fails rather than check the file or give it a second device; let go of, it's mounted.
+    claim = 'dmsetup create claimed --table "0 $(blockdev --getsz $loop) linear $loop 0"'
+    up.succeed(f"loop=$(losetup --find --show {image}) && {claim}")
+    refused = up.fail(attach)
+    assert "couldn't be mounted at" in refused, f"open and not to be mounted, it said: {refused}"
+    assert up.succeed(devices).strip() == "1"
+    up.succeed(f"dmsetup remove claimed && {attach} && {script_of(up)} detach {folder}")
     # A device over a part of the file isn't the filesystem: it's neither mounted through
     # nor let go, and the copy passes by an image something is attached to.
     part = up.succeed(f"losetup --find --show -o 4096 {image}").strip()
@@ -336,9 +347,10 @@ def test_a_let_go_ended_while_it_copies_mounts_the_folder_as_it_was(up: BaseMach
     # nothing is mounted under a step still at work. Let on, it ends as the signal bade.
     made = f"timeout 30 sh -c 'until test -e {image}.new; do :; done'"
     waits = f"timeout 2 tail --pid=$! -f /dev/null && exit 1; mountpoint -q {folder} && exit 1"
-    # Signalled twice while its step is held, it still ends as the first bade, and mended.
+    # Signalled twice while its step is held, it ends once, as a hang-up bids, and mended.
     twice = "kill -HUP $!; kill $!"
-    ended = f"pkill -STOP -P $!; {twice}; {waits}; pkill -CONT -P $!; wait $! || test $? = 129"
+    as_bidden = "wait $! && exit 1; test $? = 129"
+    ended = f"pkill -STOP -P $!; {twice}; {waits}; pkill -CONT -P $!; {as_bidden}"
     up.succeed(f"{ask} >/tmp/ended 2>&1 & {made}; {ended}")
     said = up.succeed("cat /tmp/ended")
     assert "mounted again as it was" in said, f"ended as it copied, it said: {said}"
@@ -353,8 +365,15 @@ def test_a_let_go_ended_while_it_copies_mounts_the_folder_as_it_was(up: BaseMach
     # with no mark that would put a start's copy off.
     held = "pkill -STOP -P $(systemctl show -P MainPID ended)"
     unit = f"systemd-run --collect --unit=ended -p Type=exec {ask}"
-    up.succeed(f"{unit} && {made} && {held} && systemctl stop ended")
+    up.succeed(f"{unit} && {made} && {held}")
+    # With the image opened through a device meanwhile, the mending mounts through that one.
+    other = up.succeed(f"losetup --find --show {image}").strip()
+    up.succeed(f'systemd-run --unit=opener -p Type=exec sh -c "exec {FOR_GOOD} <{other}"')
+    opened = "readlink /proc/$(systemctl show -P MainPID opener)/fd/0"
+    up.wait_until_succeeds(f'test "$({opened})" = {other} && systemctl stop ended')
     up.succeed(as_it_was)
+    assert up.succeed(f"findmnt -n -o SOURCE {folder}").strip() == other
+    up.succeed("systemctl stop opener")
     assert up.succeed(f"stat -c %i {image}") == file, "a copy stopped took the image's place"
     up.wait_until_succeeds("journalctl -b -u ended | grep -q 'mounted again as it was'", timeout=30)
     up.succeed(f"{script_of(up)} detach {folder} && rm {image}")

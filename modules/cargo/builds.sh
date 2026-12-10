@@ -148,9 +148,12 @@ let_loose() {
 
 # What a look found: the loop device something has open over the image,
 # through which its folder is now mounted, and the last device that went
-# when it was let go, nothing having had it open.
+# when it was let go, nothing having had it open. And the device a
+# let-go's own unmounting left attached, which its attaching lets go as
+# a matter of course.
 through=""
 loosed=""
+ours=""
 
 # Looks for a filesystem of IMAGE's that may be live though FOLDER is
 # unmounted: under a container's own mount of it, under a mount let go
@@ -164,7 +167,10 @@ loosed=""
 # A device let go while open lets go of its file by itself as its last
 # opener closes it. So one that stayed and then can't be mounted is asked
 # after again: gone, it had nothing live on it after all, and the look
-# goes on; still there, the verb fails rather than guess.
+# goes on; still there, the verb fails rather than guess. And its name
+# may be another file's by the time it's mounted, so what was mounted is
+# asked after too, the mount now holding it: no longer the image's, it's
+# unmounted and the look goes on.
 look() {
   local image=$1 folder=$2 open asked="" again
   through=""
@@ -186,8 +192,14 @@ look() {
       return 0
     fi
     if mount -o noatime,discard "$open" "$folder"; then
-      through=$open
-      return 0
+      again=$(attached_to "$image")
+      if [ "$again" = "$open" ]; then
+        through=$open
+        return 0
+      fi
+      umount "$folder"
+      asked=""
+      continue
     fi
     again=$(attached_to "$image")
     if [ "$again" = "$open" ]; then
@@ -339,7 +351,7 @@ attach() {
   if [ -n "$through" ]; then
     printf 'cargo-builds: %s is open elsewhere while unmounted, %s, %s %s\n' "$image" \
       "as under a mount of its own" "so it's mounted as it is, through" "$through" >&2
-  elif [ -n "$loosed" ]; then
+  elif [ -n "$loosed" ] && [ "$loosed" != "$ours" ]; then
     printf 'cargo-builds: %s was attached to %s, which nothing had open, %s\n' "$image" \
       "$loosed" "so the device was let go" >&2
   fi
@@ -352,13 +364,15 @@ attach() {
   # file holds every account's builds, and read raw it would show them to
   # any other. An image made before this keeps the mode it was made with
   # until it's attached, and one already root's alone is written nothing,
-  # so a disk too full to take a write still mounts it.
+  # so a disk too full to take a write still mounts it, as it does one
+  # it couldn't narrow, saying so.
   local mode=600
   if [ -e "$image" ]; then
     mode=$(stat -c %a "$image")
   fi
   if [ "$mode" != 600 ]; then
-    chmod 0600 "$image"
+    chmod 0600 "$image" ||
+      echo "cargo-builds: $image couldn't be made root's alone, and is mounted as it is" >&2
   fi
   if [ -e "$image" ] && ! mountpoint -q "$folder"; then
     let_go "$image"
@@ -550,6 +564,7 @@ idle() {
     fi
   fi
   before=$(stat -c %i "$image") || return 0
+  ours=$(findmnt -n -o SOURCE --target "$folder") || ours=""
   # From before the unmounting, so one ended as it unmounts is mended too.
   touch "$note"
   unmounted=("$image" "$folder")
@@ -566,7 +581,9 @@ idle() {
   # The attaching lets go of the device the folder was mounted through,
   # by the image it's attached to, not the name it had: one a look found
   # open elsewhere may have let go of its file by itself as the folder was
-  # unmounted, and that name be another file's by now.
+  # unmounted, and that name be another file's by now. The name is kept
+  # only so the attaching doesn't say of it what it says of a device a
+  # failed mount left.
   attach "$@"
   after=$(stat -c %i "$image") || after=$before
   if [ "$after" = "$before" ]; then

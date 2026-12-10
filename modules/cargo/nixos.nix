@@ -141,9 +141,13 @@ in
   # as the copy takes. A switch leaves a run alone, and one that fails or
   # is killed is started again, three times at most, since the program
   # then mounts the folder it left unmounted, at any hour. A run is given
-  # half an hour, twice its longest wait for the lock: one stuck past it,
-  # as on a disk that has stopped answering, would hold the lock, and
-  # every switch after would wait a quarter of an hour on it and fail.
+  # half an hour, twice its longest wait for the lock, and one past it is
+  # ended, so it doesn't hold the lock while every switch after waits a
+  # quarter of an hour on it and fails. Ended so, or by any signal it
+  # takes, the program mounts the folder itself before it ends, so that
+  # run isn't started again, which would unmount and copy the night
+  # through. A step the kernel can't end, as on a disk that has stopped
+  # answering, keeps the lock whatever a unit does.
   config.systemd.services.cargo-builds-let-go = {
     description = "Copies cargo's image afresh where it holds far more than it uses";
     after = [ "cargo-builds.service" ];
@@ -162,8 +166,9 @@ in
       Restart = "on-failure";
       RestartSec = "30s";
       # Another verb holding the lock a quarter of an hour isn't mended
-      # by waiting on it again.
-      RestartPreventExitStatus = 75;
+      # by waiting on it again, and a run ended by a hang-up, an
+      # interrupt or a stop has mended itself.
+      RestartPreventExitStatus = "75 129 130 143";
     };
   };
   config.systemd.timers.cargo-builds-let-go = {
