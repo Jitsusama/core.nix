@@ -337,3 +337,108 @@ async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_room() {
         "which is told nothing"
     );
 }
+
+// What a room's carry refuses of itself, each before its seat is
+// told: pinned as they stood, since no test read them.
+
+// A session in no hold its node started: the fence it runs in is
+// some program's word, as its look judged it.
+#[tokio::test]
+async fn a_rooms_carry_refuses_a_session_whose_hold_is_not_its_nodes_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_room(dir.path(), &store);
+    let now = jiff::Timestamp::now();
+    let says = json!({
+        "session": "01b3", "addresses": ["8WRKR2"], "groups": [], "busy": false,
+        "state": "listening", "quest": QUEST, "fence": "none", "at": now.to_string(),
+    });
+    store.start_here("01b3", says, true);
+    room.read_sessions();
+    let chosen = easing::Chosen {
+        session: "01b3".to_owned(),
+        ..its_seat_to_tern()
+    };
+    assert_eq!(
+        room.carry_to_ease(&chosen, None).await,
+        Err(
+            "this node names no hold of its own that 8WRKR2 runs in, so the fence it runs \
+             in can't be told and it isn't carried"
+                .to_owned()
+        ),
+        "one in no hold its node started isn't carried by what it says"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()),
+        Vec::<Value>::new(),
+        "and nothing is told"
+    );
+}
+
+// A seat whose presence says a quest that is no plain name: a room
+// has no record to hold it against, so it takes none on that word.
+#[tokio::test]
+async fn a_rooms_carry_refuses_a_seat_that_says_no_plain_quest() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (room, _holdings, seat) = skiff_over_with_a_seat_to_choose(dir.path(), &store).await;
+    let _seat = tokio::task::spawn_blocking(move || {
+        let mut seat = seat;
+        let mut says = presence("01b2", "7WRKR1");
+        says["quest"] = json!("QEST-20261120-DOCK/../QEST-20261007-QUAY");
+        let said = seat.ask(&json!({"Presence": {"presence": says}}));
+        assert_eq!(
+            said,
+            json!({"Ok": "Present"}),
+            "its node keeps what it says"
+        );
+        seat
+    })
+    .await
+    .expect("it presents again");
+    room.read_sessions();
+    assert_eq!(
+        room.carry_to_ease(&its_seat_to_tern(), None).await,
+        Err(
+            "this node serves no quests' record, and 7WRKR1 says no quest that is a plain \
+             name, so it isn't carried"
+                .to_owned()
+        ),
+        "a quest that is no plain name is taken on no seat's word"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()),
+        Vec::<Value>::new(),
+        "and its seat is told nothing"
+    );
+}
+
+// A room beside that holds the most sessions it holds: nobody asks
+// that room before the seat is told, so its node refuses what it can
+// tell would be refused there.
+#[tokio::test]
+async fn a_rooms_carry_refuses_a_room_beside_that_is_full() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
+    let mut made = made_by("/usr/bin/lend", "tern", stays);
+    made.asker = Some("7WRKR1".to_owned());
+    made.sessions_at_most = Some(1);
+    room.book_for(&made);
+    let mut tern = (store.machines().into_iter())
+        .find(|one| one.name == "tern")
+        .expect("tern stands in its realm");
+    tern.holds = Some(1);
+    store.put_machine(&tern).expect("what it said is kept");
+    assert_eq!(
+        room.carry_to_ease(&its_seat_to_tern(), None).await,
+        Err("tern holds the 1 sessions it holds at most, so 7WRKR1 isn't carried there".to_owned()),
+        "a room its node can tell is full is refused before the seat is told"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()),
+        Vec::<Value>::new(),
+        "and its seat is told nothing"
+    );
+}
