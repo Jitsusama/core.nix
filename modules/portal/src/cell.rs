@@ -39,7 +39,7 @@ use crate::frame::{Caret, Frame, Held, Looks, Shape, Square, Style, Under};
 use crate::letters;
 #[cfg(test)]
 use crate::modes::Of;
-use crate::modes::{Fold, Motion, Move, Object, Seek, Span};
+use crate::modes::{Fold, Motion, Move, Object, Seek, Span, Taken};
 use crate::outline::{self, Part};
 use crate::pty::Patient;
 use crate::seek::{Found, Place, Seeking};
@@ -895,13 +895,39 @@ impl Joined {
             (select::picked(screen), text, select::start(screen))
         });
         let (picked, text, start) = (picked?, text?, start?);
-        screen.vi_mode_cursor.point.line = start.line;
-        settle(&mut screen, start.column.0);
-        let hidden = self.hidden(&screen);
-        view::bring(&mut screen, &hidden, &self.bare);
-        self.wanted.store(NOWHERE, Ordering::Relaxed);
-        self.left(&mut screen, owed);
+        self.rests_once_copied(&mut screen, start, owed);
         Some((text, picked))
+    }
+
+    /// Takes the window's own cursor to the square his editor's goes
+    /// to once it has copied, and the view after it. The column a
+    /// run of j and k kept is let go, as Vim's is.
+    fn rests_once_copied(&self, screen: &mut Term<Listener>, goes: Point, owed: bool) {
+        screen.vi_mode_cursor.point.line = goes.line;
+        settle(screen, goes.column.0);
+        let hidden = self.hidden(screen);
+        view::bring(screen, &hidden, &self.bare);
+        self.wanted.store(NOWHERE, Ordering::Relaxed);
+        self.left(screen, owed);
+    }
+
+    /// What `y` takes from the window's own cursor, `times` over, as
+    /// his clipboard takes it, with how much that is: whole lines,
+    /// or one of Vim's objects as his editor's operator takes it.
+    /// It's held as a selection is, for the window to leave lit a
+    /// moment, and the cursor goes where his editor's does once it
+    /// has copied. Nothing where the screen holds nothing of it.
+    pub fn operated(&self, taken: Taken, times: u32) -> Option<(String, Picked)> {
+        let mut screen = self.screen.lock();
+        let owed = self.hold(&mut screen, Instant::now());
+        seat(&mut screen);
+        self.moved.store(true, Ordering::Relaxed);
+        let took = select::operated(&mut screen, taken, times);
+        let (picked, text) = self.taking(&mut screen, |screen| {
+            (select::picked(screen), screen.selection_to_string())
+        });
+        self.rests_once_copied(&mut screen, took.goes, owed);
+        Some((took.copied(text?), picked?))
     }
 
     /// Moves what's shown through the lines scrolled off the top, as
@@ -2567,12 +2593,14 @@ mod tests {
             (stood(&joined), joined.back()),
             (((3, 2), "line 22".into()), 6)
         );
-        // And one that selects, one that searches on, and one that
-        // yanks what the cell's clearing has put out.
-        let firsts: [fn(&Joined); 3] = [
+        // And one that selects, one that searches on, one that yanks
+        // what the cell's clearing has put out, and one that copies
+        // the cursor's line.
+        let firsts: [fn(&Joined); 4] = [
             |joined| joined.select(Span::Letters),
             |joined| drop(joined.seek(&Seek::Unlights)),
             |joined| drop(joined.yanked()),
+            |joined| drop(joined.operated(Taken::Lines, 1)),
         ];
         for first in firsts {
             let (joined, _, _) = shown(&format!("{REDRAWS} 30"), "end");
@@ -2989,8 +3017,10 @@ mod tests {
         assert_eq!((every_row(&joined), stood(&joined)), again, "drawn again");
     }
 
-    #[test]
-    fn a_click_on_what_a_cell_that_cleared_has_drawn_so_far_leaves_his_lines_owed_him() {
+    /// A cell that cleared with him two lines up from its end, on
+    /// line 29, and has drawn `new` so far: the cell and when its
+    /// screen was last kept.
+    fn cleared_under_him() -> (Joined, Instant) {
         let (joined, _, _) = shown(CLEARS, "end");
         joined.stand(true);
         joined.go(Motion::Up, 2);
@@ -2999,6 +3029,12 @@ mod tests {
         told_until(&joined, "new");
         let cleared = Instant::now();
         joined.keep(cleared);
+        (joined, cleared)
+    }
+
+    #[test]
+    fn a_click_on_what_a_cell_that_cleared_has_drawn_so_far_leaves_his_lines_owed_him() {
+        let (joined, cleared) = cleared_under_him();
         // The square pressed is one of what the cell has drawn so
         // far, as a key goes over that, and he's put back on his
         // line all the same once it's there, at the column pressed.
@@ -3007,6 +3043,21 @@ mod tests {
         told_until(&joined, "again");
         joined.keep(cleared);
         let back = ((1, 3), "line 29".to_owned());
+        assert_eq!(stood(&joined), back, "drawn again");
+    }
+
+    #[test]
+    fn y_y_on_what_a_cell_that_cleared_has_drawn_so_far_leaves_his_lines_owed_him() {
+        let (joined, cleared) = cleared_under_him();
+        // The line copied is one of what the cell has drawn so far,
+        // as a key goes over that, and he's put back on his line all
+        // the same once it's there, at the column the keys left.
+        joined.go(Motion::Up, 9);
+        let new = Some(("new\n".to_owned(), Picked::Lines(1)));
+        assert_eq!(joined.operated(Taken::Lines, 1), new);
+        told_until(&joined, "again");
+        joined.keep(cleared);
+        let back = ((2, 3), "line 29".to_owned());
         assert_eq!(stood(&joined), back, "drawn again");
     }
 
@@ -3597,9 +3648,10 @@ mod tests {
                       printf end; read -r go; printf '\\033[?1049h\\033[Hother'; sleep 30";
         // Whatever reads the cursor first once the screen is taken:
         // a key that moves it, one that pages or puts its line at a
-        // row, or the next frame.
-        let firsts: [Key; 6] = [
+        // row, one that copies its line, or the next frame.
+        let firsts: [Key; 7] = [
             |joined| joined.go(Motion::LineEnd, 1),
+            |joined| drop(joined.operated(Taken::Lines, 1)),
             |joined| joined.point(0, 0),
             |joined| joined.scroll(Move::Half { back: true }),
             |joined| joined.scroll(Move::Screen { back: true }),
@@ -4358,6 +4410,72 @@ mod tests {
         let letters = ("three".to_owned(), Picked::Characters(5));
         assert_eq!(joined.yanked(), Some(letters));
         assert_eq!(stood(&joined).0, (0, 2));
+    }
+
+    #[test]
+    fn y_from_normal_copies_lines_or_an_object_with_nothing_selected_and_goes_to_its_start() {
+        let script = "printf 'one (two three)\\nfour\\n\\nfive six'; sleep 30";
+        let (joined, _, _) = shown(script, "six");
+        let object = |around, of| Taken::Of(Object { around, of });
+        let copied = |text: &str, picked| Some((text.to_owned(), picked));
+        // The cursor is his once y has taken it somewhere, as after
+        // a key that moved it: it's the cell's to place no more.
+        joined.stand(true);
+        let last = copied("five six\n", Picked::Lines(1));
+        assert_eq!(joined.operated(object(false, Of::Paragraph), 1), last);
+        joined.stand(true);
+        assert_eq!(
+            stood(&joined).0,
+            (0, 3),
+            "the cursor went back to the cell's"
+        );
+        joined.go(Motion::Up, 3);
+        joined.go(Motion::WordOn, 2);
+        joined.go(Motion::Right, 1);
+        assert_eq!(stood(&joined).0, (6, 0));
+        // The word under the cursor, which goes to its first letter;
+        // it's held as a selection is, for the window to leave lit.
+        let word = object(false, Of::Word(Word::Small));
+        assert_eq!(
+            joined.operated(word, 1),
+            copied("two", Picked::Characters(3))
+        );
+        assert_eq!(stood(&joined).0, (5, 0));
+        assert!(joined.selects(), "what was copied isn't held");
+        let round = object(true, Of::Block('(', ')'));
+        let block = copied("(two three)", Picked::Characters(11));
+        assert_eq!(joined.operated(round, 1), block);
+        assert_eq!(stood(&joined).0, (4, 0));
+        // Lines leave the cursor where it is, and a paragraph takes
+        // it to its first line's first square.
+        let lines = copied("one (two three)\nfour\n", Picked::Lines(2));
+        assert_eq!(joined.operated(Taken::Lines, 2), lines);
+        assert_eq!(stood(&joined).0, (4, 0));
+        assert_eq!(joined.operated(object(false, Of::Paragraph), 1), lines);
+        assert_eq!(stood(&joined).0, (0, 0));
+        // Words counted past their line's end take the end with
+        // them, as his editor's operator does, which no selection's
+        // squares say: from the i of six, with no line under it.
+        joined.go(Motion::Down, 3);
+        joined.go(Motion::WordOn, 1);
+        joined.go(Motion::Right, 1);
+        let (text, _) = joined.operated(word, 2).expect("two words to copy");
+        assert_eq!(text, "six\n");
+        assert_eq!(stood(&joined).0, (5, 3));
+        // And from a line's first letter they're whole lines.
+        joined.go(Motion::Up, 2);
+        joined.go(Motion::LineStart, 1);
+        let whole = copied("four\n\n", Picked::Lines(2));
+        assert_eq!(joined.operated(word, 2), whole);
+        // Where the screen holds none of it, nothing is copied or
+        // held, and the cursor stays.
+        joined.go(Motion::WordEnd, 1);
+        assert_eq!(joined.operated(object(false, Of::Quote('"')), 1), None);
+        assert_eq!(stood(&joined).0, (3, 1));
+        assert!(
+            !joined.selects(),
+            "something is held where nothing was copied"
+        );
     }
 
     /// What the screen's selection would copy, the cursor left be.

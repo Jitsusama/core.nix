@@ -33,7 +33,7 @@ impl<T> Place<'_, T> {
 
     /// Whether it's in its line's indent: on a blank with nothing
     /// but blanks before it.
-    fn in_the_indent(&self) -> bool {
+    pub(super) fn in_the_indent(&self) -> bool {
         let blank = |square: &Point| Word::Big.kind(self.screen.grid()[*square].c) == Kind::Blank;
         self.at < self.held.len() && self.held[..=self.at].iter().all(blank)
     }
@@ -93,8 +93,25 @@ pub(super) fn taken<T>(
     } else {
         (stood, began)
     };
+    let (start, end) = round(&low, low.stands() == high.stands(), (opens, closes), times)?;
+    if around {
+        return Some((start.square(), end.square()));
+    }
+    inside((start, end), (&low, &high), (opens, closes))
+}
+
+/// The two brackets of the block `times` out from a place, or of the
+/// next to open after it where none is round it: `alone` is whether
+/// no more than its square is selected. None where the screen holds
+/// no such block.
+pub(super) fn round<'a, T>(
+    low: &Place<'a, T>,
+    alone: bool,
+    (opens, closes): (char, char),
+    times: u32,
+) -> Option<(Place<'a, T>, Place<'a, T>)> {
     let mut cursor = low.clone();
-    if low.stands() == high.stands() {
+    if alone {
         // A curly block is sought from past the indent, and a cursor
         // on the bracket that opens one is inside it.
         while opens == '{' && cursor.in_the_indent() {
@@ -111,10 +128,7 @@ pub(super) fn taken<T>(
     }
     let start = cursor;
     let end = start.finds((closes, opens), false)?;
-    if around {
-        return Some((start.square(), end.square()));
-    }
-    inside((start, end), (&low, &high), (opens, closes))
+    Some((start, end))
 }
 
 /// The two ends of what a block holds between its brackets, or of

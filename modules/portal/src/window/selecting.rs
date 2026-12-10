@@ -8,7 +8,7 @@ use crossterm::clipboard::CopyToClipboard;
 use crossterm::queue;
 
 use super::Window;
-use crate::modes::{Object, Span};
+use crate::modes::{Object, Span, Taken};
 use crate::select::Picked;
 
 impl<Out: Write> Window<Out> {
@@ -45,8 +45,29 @@ impl<Out: Write> Window<Out> {
     ///
     /// The window's terminal couldn't be written to.
     pub(super) fn yanks(&mut self) -> io::Result<()> {
-        let Some((text, picked)) = self.joined.yanked().filter(|(text, _)| !text.is_empty()) else {
-            self.modes.note = Some(vec!["nothing selected to yank".to_owned()]);
+        let yanked = self.joined.yanked();
+        self.copies_yanked(yanked, "nothing selected to yank")
+    }
+
+    /// Copies what `y` takes from Normal's cursor, `times` over, as
+    /// his editor's operator copies lines or an object with nothing
+    /// selected first: it's lit a moment as a selection copied is,
+    /// and the cursor goes to its start. Where the screen holds
+    /// nothing of it, it copies nothing and says so.
+    ///
+    /// # Errors
+    ///
+    /// The window's terminal couldn't be written to.
+    pub(super) fn yanks_from_normal(&mut self, taken: Taken, times: u32) -> io::Result<()> {
+        let yanked = self.joined.operated(taken, times);
+        self.copies_yanked(yanked, "nothing there to yank")
+    }
+
+    /// Hands his clipboard what was yanked, or says `nothing` where
+    /// that holds no letter.
+    fn copies_yanked(&mut self, yanked: Option<(String, Picked)>, nothing: &str) -> io::Result<()> {
+        let Some((text, picked)) = yanked.filter(|(text, _)| !text.is_empty()) else {
+            self.modes.note = Some(vec![nothing.to_owned()]);
             return Ok(());
         };
         queue!(self.aside, CopyToClipboard::to_clipboard_from(text))?;

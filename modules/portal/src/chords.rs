@@ -132,7 +132,7 @@ mod tests {
 
     use super::*;
     use crate::modes::{
-        Does, Fold, Letter, Mode, Modes, Motion, Move, Object, Of, Put, Seek, Span, Step,
+        Does, Fold, Letter, Mode, Modes, Motion, Move, Object, Of, Put, Seek, Span, Step, Taken,
     };
     use crate::pressed::{ALT, CONTROL, NONE, SHIFT, key, pressed};
     use crate::words::Word;
@@ -628,13 +628,22 @@ mod tests {
 
     /// What an act to a letter of the line comes to, for the letter
     /// the tests type after its key or the one Normal went to before,
-    /// the act to a bracket's other end, or one that takes a word or
-    /// the code between backticks into a selection; none for any
+    /// the act to a bracket's other end, one that takes a word or
+    /// the code between backticks into a selection, or one that
+    /// copies a line or a paragraph `from` Normal; none for any
     /// other act.
-    fn meant_on_the_line(act: &str) -> Option<Outcome> {
+    fn meant_on_the_line(act: &str, from: &Mode) -> Option<Outcome> {
         let took = |around, of| Does::Object(Object { around, of }, 1);
         let (word, code) = (Of::Word(Word::Small), Of::Quote('`'));
+        let paragraph = |around| {
+            let of = Of::Paragraph;
+            Does::Yanks(Taken::Of(Object { around, of }), 1)
+        };
         let went = match act {
+            // In the finder's list it copies a row.
+            "copy" if *from == Mode::Normal => Does::Yanks(Taken::Lines, 1),
+            "copy-paragraph" => paragraph(false),
+            "copy-a-paragraph" => paragraph(true),
             "in-word" => took(false, word),
             "a-word" => took(true, word),
             "in-code" => took(false, code),
@@ -666,7 +675,7 @@ mod tests {
         {
             let act = act.as_deref().unwrap_or_default();
             for place in places(when) {
-                let meant = meant_on_the_line(act)
+                let meant = meant_on_the_line(act, &place.mode)
                     .unwrap_or_else(|| over_a_selection(when, meant(act, &place.mode)));
                 assert_eq!(outcome(place, keys), meant, "{chord} is listed as {act}");
             }
@@ -893,52 +902,66 @@ mod tests {
 
     #[test]
     fn a_key_after_a_pair_s_first_is_spent_with_it_but_where_the_key_map_lists_the_pair() {
-        spends_a_key_that_makes_no_listed_pair(normal, "");
-        spends_a_key_that_makes_no_listed_pair(finder_list, LIST);
-        spends_a_key_that_makes_no_listed_pair(selecting, SELECTING);
+        spends_a_key_that_ends_no_listed_chord(normal, "", 2);
+        spends_a_key_that_ends_no_listed_chord(finder_list, LIST, 2);
+        spends_a_key_that_ends_no_listed_chord(selecting, SELECTING, 2);
     }
 
-    /// Presses each pair's first key the file lists for a place and
-    /// then every key, and holds that a second key the file lists no
-    /// pair for is spent with the first and does nothing.
-    fn spends_a_key_that_makes_no_listed_pair(place: fn() -> Modes, when: &str) {
+    #[test]
+    fn a_key_after_two_of_three_is_spent_with_them_but_where_the_key_map_lists_the_three() {
+        spends_a_key_that_ends_no_listed_chord(normal, "", 3);
+    }
+
+    /// Presses all but the last key of each chord of so many keys
+    /// the file lists for a place and then every key, and holds that
+    /// a last key the file lists no chord for is spent with the
+    /// others and does nothing, but where a longer chord the file
+    /// lists goes on from it.
+    fn spends_a_key_that_ends_no_listed_chord(place: fn() -> Modes, when: &str, keys: usize) {
         let chords = chords();
-        let pairs: Vec<&Vec<Event>> = chords
-            .iter()
-            .filter(|listed| listed.when == when && listed.verb.is_none())
+        let of = |keys: usize| -> Vec<&Vec<Event>> {
+            let here = chords
+                .iter()
+                .filter(|listed| listed.when == when && listed.verb.is_none());
             // A key that waits for a letter is no pair: whatever is
             // typed after it is its letter.
-            .filter(|listed| listed.chord.split(' ').count() == 2)
-            .map(|listed| &listed.keys)
-            .collect();
-        assert!(!pairs.is_empty(), "the file lists no pair of keys {when:?}");
-        for pair in &pairs {
-            for second in every_key() {
-                let both = vec![pair[0].clone(), second.clone()];
-                if pairs.contains(&&both) {
+            here.filter(|listed| listed.chord.split(' ').count() == keys)
+                .map(|listed| &listed.keys)
+                .collect()
+        };
+        let (ends, longer) = (of(keys), of(keys + 1));
+        assert!(!ends.is_empty(), "the file lists no {keys} keys {when:?}");
+        for chord in &ends {
+            let begun = &chord[..keys - 1];
+            for last in every_key() {
+                let all = [begun, from_ref(&last)].concat();
+                // A longer chord waits after a key of its own, and
+                // after a figure but 0, which counts what its last
+                // key names.
+                let counts = ('1'..='9').any(|figure| last == key(KeyCode::Char(figure), NONE));
+                let on = if counts { begun } else { &all[..] };
+                if ends.contains(&&all) || longer.iter().any(|more| more.starts_with(on)) {
                     continue;
                 }
                 let mut modes = place();
                 let stood = modes.mode.clone();
-                let did = pressed(&mut modes, &both);
+                let did = pressed(&mut modes, &all);
                 // The chord to the next cell that needs him goes there
-                // from Normal, a pair half pressed too.
-                if second == one("Alt+n") && stood == Mode::Normal {
-                    assert_eq!(did, [Does::Next], "Alt+n after {:?}", pair[0]);
+                // from Normal, a chord half pressed too.
+                if last == one("Alt+n") && stood == Mode::Normal {
+                    assert_eq!(did, [Does::Next], "Alt+n after {begun:?}");
                     continue;
                 }
                 assert!(
                     did.is_empty() && modes.mode == stood,
-                    "{second:?} after {:?} is a pair the file doesn't list, and did {did:?}",
-                    pair[0]
+                    "{last:?} after {begun:?} is a chord the file doesn't list, and did {did:?}"
                 );
-                // Escape cancels the pair, which is its listed work;
+                // Escape cancels the chord, which is its listed work;
                 // any other key is said not to be here.
                 assert_eq!(
                     refused(&modes),
-                    second != one("Escape"),
-                    "{second:?} after {:?}: {:?}",
-                    pair[0],
+                    last != one("Escape"),
+                    "{last:?} after {begun:?}: {:?}",
                     modes.note
                 );
             }
