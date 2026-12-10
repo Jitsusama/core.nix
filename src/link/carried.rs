@@ -2273,7 +2273,7 @@ mod tests {
     // Test leads' rows of 10 December 2026, on the case before: a line
     // that is no JSON at all, a twice beside an answer's words, a key
     // this node doesn't know beside a twice, a name said twice in one
-    // line, and an empty set in shape.
+    // line, and an empty set in shape with a key beside it.
     #[tokio::test]
     async fn a_twice_line_is_read_by_its_shape_alone_and_an_empty_one_lets_go() {
         use tokio::io::AsyncWriteExt;
@@ -2285,29 +2285,46 @@ mod tests {
                 .map(|session| ((*session).to_owned(), vec!["tern".to_owned()]))
                 .collect::<std::collections::BTreeMap<_, _>>()
         };
+        let set = r#"{"twice":["LANE7","LANE7"],"beside":1}"#;
+        (link.writing.write_all(format!("{set}\n").as_bytes()).await).expect("the link says it");
+        tokio::time::timeout(PATIENCE, moved.changed())
+            .await
+            .expect("the word moves in time")
+            .expect("the word is held");
+        assert_eq!(
+            asks.twice(),
+            tern(&["LANE7"]),
+            "a twice with a key beside it is read, its name kept once"
+        );
+
+        // Said after the set, so a node that read either as a twice
+        // would set LANE9 in its place.
+        moved.mark_unchanged();
         let lines = [
             "twice LANE9",
             r#"{"ask":999,"reply":{"Err":"no"},"twice":["LANE9"]}"#,
-            r#"{"twice":["LANE7","LANE7"],"beside":1}"#,
         ];
         for line in lines {
             let said = format!("{line}\n");
             (link.writing.write_all(said.as_bytes()).await).expect("the link says it");
         }
-        tokio::time::timeout(PATIENCE, moved.changed())
-            .await
-            .expect("the word moves in time")
-            .expect("the word is held");
         let _lent = borrowed(&asks, &mut link).await;
         assert_eq!(
             asks.twice(),
             tern(&["LANE7"]),
-            "a line of no shape, and one shaped as an answer, set nothing; \
-             a twice with a key beside it is read, its name kept once"
+            "a line of no shape, and one shaped as an answer, set nothing"
+        );
+        assert!(
+            !moved.has_changed().expect("the word is held"),
+            "and wake nothing"
         );
 
-        moved.mark_unchanged();
-        link.say(&FromLink::Twice { twice: Vec::new() }).await;
+        let empty = r#"{"twice":[],"beside":1}"#;
+        (link
+            .writing
+            .write_all(format!("{empty}\n").as_bytes())
+            .await)
+            .expect("the link says it");
         tokio::time::timeout(PATIENCE, moved.changed())
             .await
             .expect("the word moves in time")
