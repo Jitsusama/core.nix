@@ -203,6 +203,7 @@ pub(super) const fn crosses(frame: &Frame) -> bool {
         | Frame::Stood { .. }
         | Frame::Stays { .. }
         | Frame::Unbegun { .. }
+        | Frame::Secret { .. }
         | Frame::Take { .. }
         | Frame::Carry { .. }
         | Frame::End { .. }

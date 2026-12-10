@@ -83,6 +83,7 @@ mod reached;
 pub mod refused;
 mod runs;
 mod said_again;
+pub(crate) mod secret;
 mod set_aside;
 pub mod share_pace;
 pub mod shown;
@@ -533,6 +534,20 @@ pub enum Frame {
         /// asking node kept it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         held: Option<String>,
+    },
+    /// Hand the other end's node a secret's value the person
+    /// released at this end's machine, with the one command he
+    /// approved for it ([`crate::wire::Secret`]), answered by
+    /// [`Frame::Started`]: what came of running it, or why it wasn't
+    /// run. No end of this build sends one. An end hands it to its
+    /// node only where something proved which machine the other end
+    /// is and that is no worker, and that node takes it only from
+    /// the machine that made it.
+    Secret {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// The value, and what runs with it.
+        secret: Box<crate::wire::Secret>,
     },
     /// Have the other end's machine take a signed build
     /// ([`crate::take`]).
@@ -2081,6 +2096,7 @@ async fn run_paced(
         waiting: taken_up,
         last_words: last_words::LastWords::default(),
         unbegun_refused: 0,
+        secret_refused: 0,
         ending: BTreeMap::new(),
         lived: HashSet::new(),
         keeps: Keeps::of(lent || releases),
@@ -2595,6 +2611,7 @@ fn awaited(frame: &Frame) -> bool {
         | Frame::Stood { .. }
         | Frame::Stays { .. }
         | Frame::Unbegun { .. }
+        | Frame::Secret { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
         | Frame::Unrun { .. }
@@ -2812,6 +2829,7 @@ const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Stood { .. }
         | Frame::Stays { .. }
         | Frame::Unbegun { .. }
+        | Frame::Secret { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
         | Frame::Unrun { .. }
@@ -2918,6 +2936,7 @@ const fn asks(frame: &Frame) -> bool {
             | Frame::Stood { .. }
             | Frame::Stays { .. }
             | Frame::Unbegun { .. }
+            | Frame::Secret { .. }
             | Frame::Take { .. }
             | Frame::Carry { .. }
             | Frame::End { .. }
@@ -2990,6 +3009,11 @@ fn read_frames(
             let line = lines.next_line().await;
             arrived.fetch_max(now(), Ordering::Relaxed);
             let frame = match line {
+                // A line that names a secret's value is refused in
+                // fixed words where it doesn't read, never in the
+                // parser's, which may quote it, and is overwritten
+                // either way ([`secret::read`]).
+                Ok(Some(line)) if secret::named_in(&line) => secret::read(line),
                 Ok(Some(line)) => match serde_json::from_str(&line) {
                     Ok(frame) => Ok(frame),
                     // Before the first frame is read, nothing is skipped.
@@ -5156,6 +5180,10 @@ struct End<S: Store> {
     /// ask after an arrival, each a bit, so each is said once while
     /// its link stands ([`Self::unbegun`]).
     unbegun_refused: u8,
+    /// The reasons this end has said in its log that it refused a
+    /// secret's value, each a bit, as those above
+    /// ([`Self::secret`]).
+    secret_refused: u8,
     /// The sessions a worker said ended, or had and left out of a Have,
     /// that this end, a home node's, hasn't yet let go ([`HeldEnd`]). A
     /// worker's node on an older build reads its own fenced session as
@@ -7133,6 +7161,7 @@ impl<S: Store> End<S> {
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
             of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
             Frame::Unbegun { ask, session, held } => self.unbegun(ask, session, held),
+            Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
             }
@@ -7450,6 +7479,13 @@ impl<S: Store> End<S> {
         }))
     }
 
+    /// Whether a worker's start that is no arrival is judged as it's
+    /// answered: a gate, of an end that answers them, or a sibling
+    /// room's whole start, of an end that answers no gates.
+    fn gated_or_beside(&self) -> bool {
+        (self.gates.is_some() && self.hears_a_worker()) || self.starts_for_a_sibling()
+    }
+
     /// Why a worker may not say `frame`, if it may not: it is asked and
     /// asks nothing back, and speaks only for its own sessions
     /// ([`Self::hears_a_worker`]). Every frame is named, so one added
@@ -7469,10 +7505,10 @@ impl<S: Store> End<S> {
             // answered ([`Self::answer_gate`]). Only a worker's goes to
             // the gate: one from an end yet to say what it declares
             // would be answered as a peer's whole start.
-            Frame::Start { .. } if self.gates.is_some() && self.hears_a_worker() => None,
-            // The other start a sibling room may ask: a whole start, of an
-            // end that answers no gates ([`Self::starts_for_a_sibling`]).
-            Frame::Start { .. } if self.starts_for_a_sibling() => None,
+            // And the other start a sibling room may ask: a whole
+            // start, of an end that answers no gates
+            // ([`Self::starts_for_a_sibling`]).
+            Frame::Start { .. } if self.gated_or_beside() => None,
             Frame::Start { ask, .. } => Some(self.start_refused(*ask)),
             Frame::Steer { ask, .. } => Some(self.refused(*ask, "takes no steers from")),
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
@@ -7586,6 +7622,9 @@ impl<S: Store> End<S> {
             // proved the link, and again by this machine's node: a
             // machine asks it of an arrival its own carry asked here.
             | Frame::Unbegun { .. }
+            // Refused as it's answered ([`Self::secret`]): a worker
+            // hands this machine no value, whatever proved its link.
+            | Frame::Secret { .. }
             // Made whole before a frame is weighed ([`patch::Heard`]), so
             // one is weighed as a presence.
             | Frame::Patch { .. }
@@ -29915,6 +29954,7 @@ mod tests {
             homes: true,
             lists: true,
             unbegun: true,
+            secrets: true,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),
@@ -65164,7 +65204,10 @@ mod tests {
         [
             raw.to_owned(),
             base64::engine::general_purpose::STANDARD.encode(raw),
-            raw.bytes().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>().concat(),
+            raw.bytes()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<Vec<_>>()
+                .concat(),
         ]
     }
 

@@ -114,6 +114,7 @@ pub mod gate;
 pub mod group;
 pub mod handover;
 pub mod health;
+pub mod hidden;
 pub mod hindsight;
 pub mod hold;
 pub mod hosted_attach;
