@@ -399,17 +399,29 @@ impl Joined {
         seat(&mut screen);
         self.moved.store(true, Ordering::Relaxed);
         // A count before a line's end is of lines, the end gone to
-        // being that of the last of them (`below`): where none is
+        // being that of the last of them (`by_lines`): where none is
         // under the cursor to go to it stays where it is, and j and
         // k go to each line's end after it all the same, as Vim's.
-        if motion == Motion::LineEnd && !self.below(&mut screen, times.saturating_sub(1)) {
-            self.wanted.store(LINE_END, Ordering::Relaxed);
+        // Its `+`, `-` and `_` go by lines the same way, to the
+        // first letter of the one they end on, `_` one fewer than
+        // it's asked; where none is that way they do nothing.
+        let by = match motion {
+            Motion::LineEnd | Motion::FirstHere => Some((false, times.saturating_sub(1))),
+            Motion::FirstBelow => Some((false, times)),
+            Motion::FirstAbove => Some((true, times)),
+            _ => None,
+        };
+        let firsts = by.is_some() && motion != Motion::LineEnd;
+        if by.is_some_and(|(back, lines)| !self.by_lines(&mut screen, back, lines)) {
+            if !firsts {
+                self.wanted.store(LINE_END, Ordering::Relaxed);
+            }
             return self.left(&mut screen, owed);
         }
         // A line has one start and one end, however many are asked,
         // and a count before a letter of it says which, gone to at once.
         let (times, which) = match motion {
-            Motion::LineStart | Motion::LineEnd => (1, 1),
+            _ if by.is_some() || motion == Motion::LineStart => (1, 1),
             Motion::Letter(_) => (1, times),
             _ => (times, 1),
         };
@@ -426,9 +438,10 @@ impl Joined {
         let back = screen.grid().display_offset();
         // Along its line the cursor goes into a closed fold, which
         // opens it, as Vim's does; a paragraph on or back goes over
-        // the one it's on, and opens the one it ends in.
+        // the one it's on, and opens the one it ends in. To a line's
+        // first letter from another line it opens none, as up or down.
         let blocks = matches!(motion, Motion::ParagraphOn | Motion::ParagraphBack);
-        if !upright && !blocks {
+        if !upright && !blocks && !firsts {
             self.opens_over(&screen);
         }
         // The screen's parts are read once for however many lines are
@@ -476,7 +489,7 @@ impl Joined {
             if wanted != LINE_END || screen.vi_mode_cursor.point != began {
                 settle(&mut screen, wanted);
             }
-        } else {
+        } else if !firsts {
             // A word's start or end may be in the next fold down.
             self.opens_over(&screen);
         }
@@ -515,27 +528,45 @@ impl Joined {
         self.left(&mut screen, owed);
     }
 
-    /// Takes the window's own cursor `lines` lines down, as a count
-    /// before Vim's `$` does on its way to the last one's end: by
-    /// whole lines, however many rows the screen wrapped one over,
-    /// a closed fold being one line, and to the screen's last line
-    /// where fewer are under it. False, the cursor where it was,
-    /// where one is asked and none is under it.
-    fn below(&self, screen: &mut Term<Listener>, lines: u32) -> bool {
+    /// Takes the window's own cursor `lines` lines down, or up when
+    /// `back`, as a count before Vim's `$` does on its way to the
+    /// last one's end, and as its `+` and `-` do: by whole lines,
+    /// however many rows the screen wrapped one over, a closed fold
+    /// being one line, and to the screen's last line that way where
+    /// fewer are. False, the cursor where it was, where one is
+    /// asked and none is that way.
+    fn by_lines(&self, screen: &mut Term<Listener>, back: bool, lines: u32) -> bool {
         let parts = (lines > 0 && self.folds().any()).then(|| outline::spans(screen));
-        for gone in 0..lines {
-            let closed = parts.as_deref();
+        let closed = parts.as_deref();
+        let mut went = lines == 0;
+        for _ in 0..lines {
             let over = closed.and_then(|parts| self.closed_over(screen, parts));
-            let mut last = over.map_or(screen.vi_mode_cursor.point.line, |(_, last)| last);
+            let line = screen.vi_mode_cursor.point.line;
+            let (mut first, mut last) = over.unwrap_or((line, line));
+            while first > screen.topmost_line() && words::wraps(screen, first - 1) {
+                first -= 1;
+            }
             while last < screen.bottommost_line() && words::wraps(screen, last) {
                 last += 1;
             }
-            if last >= screen.bottommost_line() {
-                return gone > 0;
+            let (edge, next) = if back {
+                (first <= screen.topmost_line(), first - 1)
+            } else {
+                (last >= screen.bottommost_line(), last + 1)
+            };
+            if edge {
+                break;
             }
-            screen.vi_mode_cursor.point.line = last + 1;
+            screen.vi_mode_cursor.point.line = next;
+            went = true;
         }
-        true
+        // Up onto a closed fold the cursor is on its first line, as
+        // down onto one.
+        let onto = closed.filter(|_| went && back);
+        if let Some((first, _)) = onto.and_then(|parts| self.closed_over(screen, parts)) {
+            screen.vi_mode_cursor.point.line = first;
+        }
+        went
     }
 
     /// The folds he has closed, whatever became of the last to hold
@@ -1487,7 +1518,9 @@ fn step(screen: &mut Term<Listener>, motion: Motion, which: u32) {
             screen.vi_motion(ViMotion::First);
             return screen.vi_motion(ViMotion::First);
         }
-        Motion::LineFirst => words::first_letter(screen, stands),
+        Motion::LineFirst | Motion::FirstBelow | Motion::FirstAbove | Motion::FirstHere => {
+            words::first_letter(screen, stands)
+        }
         // The screen's own key to a line's end goes on to its last
         // square once there, which Vim's never does.
         Motion::LineEnd => line_end(screen),
@@ -1953,6 +1986,11 @@ mod tests {
     /// `h` and `l` after them.
     const LINE_ENDS: &str = include_str!("cell.neovim.txt");
 
+    /// Where its cursor went on them from every square by `+`, `-`
+    /// and `_`, said the same way: each alone and after a count of
+    /// 2, 3 and 9, with `j` or `k` after some and `$` before some.
+    const FIRSTS: &str = include_str!("cell.firsts.neovim.txt");
+
     /// Goes as the keys of an ask go, a count before a key being
     /// how many times over.
     fn typed(joined: &Joined, keys: &str) {
@@ -1964,6 +2002,9 @@ mod tests {
             }
             let motion = match key {
                 '$' => Motion::LineEnd,
+                '+' => Motion::FirstBelow,
+                '-' => Motion::FirstAbove,
+                '_' => Motion::FirstHere,
                 'j' => Motion::Down,
                 'k' => Motion::Up,
                 'h' => Motion::Left,
@@ -1975,10 +2016,11 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_count_before_a_line_s_end_and_j_and_k_after_it_go_where_neovim_s_go() {
+    /// How many asks each of those screens answered, the cursor
+    /// having gone on every one where Neovim's went.
+    fn gone_as_neovim_s(answers: &str) -> Vec<usize> {
         let mut read = Vec::new();
-        for (lines, asks) in ENDS.iter().zip(LINE_ENDS.split("\n\n")) {
+        for (lines, asks) in ENDS.iter().zip(answers.split("\n\n")) {
             let last = lines.rsplit("\\n").next().unwrap_or_default();
             let (joined, _, _) = shown(&format!("printf '{lines}'; sleep 30"), last);
             awaits(&joined, "its last line isn't drawn", |joined| {
@@ -2003,7 +2045,71 @@ mod tests {
             assert_eq!(differ, [""; 0], "{} of them differ", differ.len());
             read.push(asks.len());
         }
-        assert_eq!(read, [900, 396, 378]);
+        read
+    }
+
+    #[test]
+    fn a_count_before_a_line_s_end_and_j_and_k_after_it_go_where_neovim_s_go() {
+        assert_eq!(gone_as_neovim_s(LINE_ENDS), [900, 396, 378]);
+    }
+
+    #[test]
+    fn plus_minus_and_underscore_go_to_the_first_letter_neovim_s_go_to() {
+        assert_eq!(gone_as_neovim_s(FIRSTS), [1000, 440, 420]);
+    }
+
+    // Neovim counts a line once however its window wraps it, and so
+    // do `+`, `-` and `_` here, which go to its first letter on
+    // whichever of its rows that is.
+    #[test]
+    fn plus_minus_and_underscore_count_a_line_the_screen_wrapped_once() {
+        let long = "a".repeat(usize::from(SIZE.columns) + 4);
+        let script = format!("printf 'a\\nb\\ntop\\n  {long}\\nlast'; sleep 30");
+        let (joined, _, _) = shown(&script, "last");
+        joined.stand(true);
+        joined.point(0, 2);
+        joined.go(Motion::FirstBelow, 1);
+        assert_eq!(stood(&joined).0, (2, 3), "onto the wrapped line");
+        joined.go(Motion::FirstBelow, 1);
+        assert_eq!(stood(&joined).0, (0, 5), "over both its rows");
+        joined.go(Motion::FirstAbove, 1);
+        assert_eq!(stood(&joined).0, (2, 3), "back up onto it");
+        joined.point(3, 4);
+        joined.go(Motion::FirstHere, 1);
+        assert_eq!(stood(&joined).0, (2, 3), "from its second row");
+        joined.point(3, 4);
+        joined.go(Motion::FirstAbove, 1);
+        assert_eq!(stood(&joined).0, (0, 2), "up from its second row");
+        joined.go(Motion::FirstHere, 3);
+        assert_eq!(stood(&joined).0, (0, 5), "two lines under the first");
+        // With none under it the cursor stays, and k after it keeps
+        // the column as after any key that went nowhere.
+        joined.go(Motion::Right, 2);
+        joined.go(Motion::FirstBelow, 1);
+        assert_eq!(stood(&joined).0, (2, 5), "with no line under it");
+        joined.go(Motion::Up, 1);
+        assert_eq!(stood(&joined).0, (2, 4), "k after it");
+    }
+
+    // A closed fold is one line to them, and none of them opens
+    // it, as going up or down a line opens none in Vim.
+    #[test]
+    fn plus_and_minus_go_over_a_closed_fold_as_one_line_and_open_none() {
+        let joined = on_the_first_run_closed();
+        joined.go(Motion::FirstHere, 1);
+        assert_eq!(stood(&joined), ((0, 1), CLOSED.into()), "_ on its row");
+        joined.go(Motion::FirstBelow, 1);
+        assert_eq!(stood(&joined), ((0, 2), "two".into()), "from its row");
+        joined.go(Motion::FirstAbove, 2);
+        assert_eq!(stood(&joined), ((0, 0), "one".into()), "up over it");
+        joined.go(Motion::FirstBelow, 2);
+        assert_eq!(stood(&joined), ((0, 2), "two".into()), "down over it");
+        joined.go(Motion::FirstAbove, 1);
+        assert_eq!(stood(&joined), ((0, 1), CLOSED.into()), "up onto it");
+        // Onto it from under, the cursor is on its first line: the
+        // box that line is in is where the run opens to.
+        assert!(joined.fold(Fold::Open), "a closed run was no fold to open");
+        assert_eq!(stood(&joined), ((0, 1), FIRST.into()), "on its first box");
     }
 
     // Neovim counts a line once however its window wraps it, and so

@@ -197,7 +197,8 @@ impl Fold {
 /// moves one: by a square or a line, to a word's start or end or back
 /// to the end of the one before, by Vim's small word or its big one,
 /// to an end of its line or its
-/// first letter, by paragraphs, to the next line that holds nothing or the one before,
+/// first letter, to the first letter of a line below or above as
+/// Vim's `+`, `-` and `_` go, by paragraphs, to the next line that holds nothing or the one before,
 /// to a letter of its line, or to the other end of a bracket on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Motion {
@@ -216,6 +217,9 @@ pub enum Motion {
     LineStart,
     LineFirst,
     LineEnd,
+    FirstBelow,
+    FirstAbove,
+    FirstHere,
     ParagraphOn,
     ParagraphBack,
     Letter(Letter),
@@ -254,6 +258,9 @@ impl Motion {
             '}' => Self::ParagraphOn,
             '{' => Self::ParagraphBack,
             '%' => Self::Match,
+            '+' => Self::FirstBelow,
+            '-' => Self::FirstAbove,
+            '_' => Self::FirstHere,
             _ => Self::LineEnd,
         }
     }
@@ -288,7 +295,7 @@ pub enum Seek {
 }
 
 /// The letters that move Normal's cursor, each Vim's own for it.
-const MOVES: &str = "hjklwbeWBE0^$}{%";
+const MOVES: &str = "hjklwbeWBE0^$}{%+-_";
 
 /// The most a count comes to, so one typed without end stays a number
 /// a line can say.
@@ -3065,7 +3072,7 @@ mod tests {
 
     /// Each letter that moves Normal's cursor, with where Vim's own
     /// key goes.
-    pub(super) const GOES: [(char, Motion); 16] = [
+    pub(super) const GOES: [(char, Motion); 19] = [
         ('h', Motion::Left),
         ('j', Motion::Down),
         ('k', Motion::Up),
@@ -3082,6 +3089,9 @@ mod tests {
         ('}', Motion::ParagraphOn),
         ('{', Motion::ParagraphBack),
         ('%', Motion::Match),
+        ('+', Motion::FirstBelow),
+        ('-', Motion::FirstAbove),
+        ('_', Motion::FirstHere),
     ];
 
     #[test]
@@ -3125,6 +3135,11 @@ mod tests {
             pressed(&mut modes, &[letter('3'), letter('$')]),
             [Does::Go(Motion::LineEnd, 3)],
             "a count before a line's end is lost"
+        );
+        assert_eq!(
+            pressed(&mut modes, &[letter('3'), letter('_')]),
+            [Does::Go(Motion::FirstHere, 3)],
+            "a count before _ is lost"
         );
         // One before % makes it another key: to that percent of the
         // way down, where alone it's to a bracket's other end.

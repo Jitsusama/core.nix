@@ -270,12 +270,32 @@ group = "moving/letters"
 chord = "0"
 does = "To the line's start"
 act = "line-start"
-group = "moving"
+group = "moving/lines"
 
 [[key]]
 chord = "^"
 does = "To the line's first letter"
-group = "moving"
+group = "moving/lines"
+
+# To the first letter of another line, as his editor's go: a count
+# before + or - is that many lines down or up, and one before _ is one
+# fewer lines down, so _ alone goes where ^ does. A line the screen
+# wrapped and a closed fold are one line each, no fold is opened, and
+# where no line is that way the cursor stays.
+[[key]]
+chord = "+"
+does = "Down to the next line's first letter"
+group = "moving/lines"
+
+[[key]]
+chord = "-"
+does = "Up to the first letter of the line before"
+group = "moving/lines"
+
+[[key]]
+chord = "_"
+does = "To the first letter; after a count, one fewer lines down"
+group = "moving/lines"
 
 # A count before it is of lines, as his editor's: 3 $ is the end of
 # the line two below, a line the screen wrapped and a closed fold one
@@ -284,7 +304,7 @@ group = "moving"
 chord = "$"
 does = "To the line's end; after a count, to that many lines' end"
 act = "line-end"
-group = "moving"
+group = "moving/lines"
 
 # By paragraphs, as his editor's } and { go: to the next line that holds
 # nothing or the one before, over a closed fold the cursor is on, and to
@@ -1020,6 +1040,25 @@ group = "copying/motions"
 chord = "y k"
 does = "Copy the cursor's line and the one above"
 group = "copying/motions"
+
+# By his editor's + and - the same lines are copied as by j and k, and
+# after - the cursor rests on the first letter of the first of them.
+# By _ a count is of lines as y y's is, but on the screen's last line
+# a count of more than one copies nothing.
+[[key]]
+chord = "y +"
+does = "Copy the cursor's line and the next, as y j does"
+group = "copying/lines"
+
+[[key]]
+chord = "y -"
+does = "Copy the line before and the cursor's, the cursor to its first letter"
+group = "copying/lines"
+
+[[key]]
+chord = "y _"
+does = "Copy the cursor's line; a count is of lines, as y y's"
+group = "copying/lines"
 
 [[key]]
 chord = "y }"

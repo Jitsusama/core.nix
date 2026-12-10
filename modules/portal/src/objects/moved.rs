@@ -25,7 +25,10 @@
 //! lines to the screen's last and first, the cursor's alone from
 //! that end, and after `gg` the cursor rests on the first as far
 //! along as it stood; after a count both take them to the line it
-//! names, and the cursor rests on the earlier of the two.
+//! names, and the cursor rests on the earlier of the two. `+` takes
+//! whole lines as `j` does and `_` one fewer, the cursor's alone
+//! when it's alone; `-` takes them as `k` does, and the cursor
+//! rests on the first letter of the first of them.
 
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Point};
@@ -107,6 +110,13 @@ pub(super) fn moved<T>(
             between(&stood, to, false)
         }
         Motion::Down | Motion::Up => return lines(&stood, motion == Motion::Up, times),
+        Motion::FirstBelow => return lines(&stood, false, times),
+        Motion::FirstHere => return lines(&stood, false, times.saturating_sub(1)),
+        Motion::FirstAbove => {
+            let mut took = lines(&stood, true, times)?;
+            took.goes = first_letter(screen, took.goes);
+            took
+        }
         Motion::WordOn | Motion::BigWordOn => {
             // Each goes as far as the screen lets it, and only the
             // last of them stops at its line's end.
@@ -352,6 +362,17 @@ mod tests {
     fn y_takes_back_to_a_word_s_end_what_neovim_s_takes_from_every_square() {
         let screens = [SCREENS[0], SCREENS[1], SCREENS[3]];
         assert_eq!(answered(&screens, BACKED), [252, 108, 144]);
+    }
+
+    /// What it answered of `y` by `+`, `-` and `_` on the same
+    /// three: each alone and after a count of 2, 3 and 9, with
+    /// `2y2+`, `2y2_` and `2y2-`.
+    const FIRSTS: &str = include_str!("firsts.neovim.txt");
+
+    #[test]
+    fn y_takes_by_plus_minus_and_underscore_what_neovim_s_takes_from_every_square() {
+        let screens = [SCREENS[0], SCREENS[1], SCREENS[3]];
+        assert_eq!(answered(&screens, FIRSTS), [420, 180, 240]);
     }
 
     /// The rows `y` took lines between and where its cursor went.
