@@ -31655,7 +31655,7 @@ async fn take_turn<S: Store>(
 async fn be_present<S: Store>(
     shared: &Shared<S>,
     process: Option<i32>,
-    mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
+    lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
     mut writing: tokio::net::unix::OwnedWriteHalf,
 ) {
     let Some(pid) = process else {
@@ -31675,8 +31675,10 @@ async fn be_present<S: Store>(
     }
     let connection = shared.present(pid);
     // A present process says nothing more; its hanging up, or the socket
-    // failing, is its end.
-    while let Ok(Some(_)) = lines.next_line().await {}
+    // failing, is its end. What it says anyway is read as bytes and
+    // dropped, so no line that is no text ends it early and none grows
+    // without bound.
+    let _ = tokio::io::copy(&mut lines.into_inner(), &mut tokio::io::sink()).await;
     shared.gone(pid, connection);
 }
 
@@ -31687,7 +31689,7 @@ async fn be_present<S: Store>(
 async fn be_joined<S: Store>(
     shared: &Shared<S>,
     (on, joins, window): (String, Result<joins::Joins, String>, crate::record::Window),
-    mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
+    lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
     mut writing: tokio::net::unix::OwnedWriteHalf,
 ) {
     let (client, processes) = (shared.client, shared.processes.clone());
@@ -31714,8 +31716,10 @@ async fn be_joined<S: Store>(
         .await
         .is_ok()
     {
-        // A join says nothing more; its hanging up is its end.
-        while let Ok(Some(_)) = lines.next_line().await {}
+        // A join says nothing more; its hanging up is its end. What it
+        // says anyway is read as bytes and dropped, as a present
+        // process's is.
+        let _ = tokio::io::copy(&mut lines.into_inner(), &mut tokio::io::sink()).await;
     }
     shared.lock().joins.leaves(key);
     shared.judge_sessions_apart();
@@ -61739,7 +61743,7 @@ esac
         store.start_here("01a1", presence, true);
         let (stop, node) = node::<Ssh>(&store, "skiff", Vec::new(), None, &socket);
         let mut present = loop {
-            if let Ok(connected) = tokio::net::UnixStream::connect(&socket).await {
+            if let Ok(connected) = UnixStream::connect(&socket).await {
                 break connected;
             }
             tokio::task::yield_now().await;
@@ -61750,7 +61754,7 @@ esac
             .await
             .expect("the ask is written");
         let mut answer = String::new();
-        tokio::io::BufReader::new(&mut present)
+        BufReader::new(&mut present)
             .read_line(&mut answer)
             .await
             .expect("the node answers");
