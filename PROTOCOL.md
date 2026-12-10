@@ -26129,7 +26129,8 @@ in or was started in, which only tightens while the same session
 stands there, `"flags"`, `"ended"`, and `"stood"`, `{"under",
 "owner"}`: the device the folder its folder lies in is on, as the
 system numbers it, and the account that owns its folder, from the
-last look that found the folder there. It holds no command: a hold's
+first look that found the folder there, asked of the system once and
+never again while the line stands. It holds no command: a hold's
 command may carry the first words its session was given, so of it the
 line keeps only `--model`, `--models`, `--provider` and `--thinking`
 with the plain name after each, and the session's id is what begins
@@ -26196,8 +26197,9 @@ gone, so it is made again, empty, for SESSION to be begun in`, and
 the session, once begun, is told by a finding that its folder was
 made again empty and nothing that was in it is there. Where a folder
 that is gone is not made the log says why, `…, is gone and isn't made
-again: WHY`, and the start is refused for want of it as below. One
-make is tried before the one ask; nothing is tried again for it.
+again: WHY`, once a folder while the node runs, and the start is
+refused for want of it as below. A make is tried before each ask of
+the start, and no ask is added for it.
 
 A line whose session was carried from here since its hold began,
 runs here or stands on another machine, or whose address another

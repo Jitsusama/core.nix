@@ -656,13 +656,13 @@ impl<S: Store> Shared<S> {
         let (pairs, _) = line.flags.as_chunks::<2>();
         let model = pairs.iter().find(|pair| pair[0] == "--model");
         let folder = Self::begun_in(line);
-        super::made_again::made(kept, line, &folder);
         let mut start = self.reopening(&line.session, ran, Some(folder.clone()));
         start.command.extend(model.into_iter().flatten().cloned());
         start.work.tolerates = marks(here);
         if starts::reopens(&start.command) != Some(line.session.as_str()) {
             return Came::Ended(UNNAMED.to_owned());
         }
+        super::made_again::made(kept, line, &folder);
         let (by, charged) = match ran {
             Kind::None => (By::Person, None),
             fenced => (By::Agent(fenced), Some(line.session.clone())),
@@ -682,7 +682,7 @@ impl<S: Store> Shared<S> {
             starter: None,
         }));
         let why = match answered(&asking, Ok(Request::Start(start))).await {
-            Answer::Ok(Response::Started(started)) => return self.began(line, started),
+            Answer::Ok(Response::Started(started)) => return self.began(line, &folder, started),
             Answer::Ok(other) => return Came::Ended(format!("its start was answered {other:?}")),
             Answer::Err(why) => why,
             Answer::Refused(refused) => refused.why,
