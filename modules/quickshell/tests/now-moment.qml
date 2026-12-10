@@ -337,18 +337,27 @@ ShellRoot {
         function into(name) {
             intoAsked = name;
         }
-        // Whether it's in use, as Launcher.qml's inUse says of one up or of
-        // a talk line, over which toldGone and toldHere say nothing.
-        property bool busy: false
+        // Whether a talk line is up, and so whether it's in use, as
+        // Launcher.qml's inUse says of one up, opening or under a talk line,
+        // over which toldGone and toldHere say nothing. Not in use, toldGone
+        // tells a walk why, as Launcher.qml's does.
+        property bool talkUp: false
 
+        function inUse() {
+            return open || opening || talkUp;
+        }
         function toldGone(moved) {
             goneTold += 1;
             goneMoved = goneMoved.concat([moved]);
-            return !busy;
+            if (inUse())
+                return false;
+            if (walking)
+                walkRefused(goneSaid(moved).why);
+            return true;
         }
         function toldHere() {
             hereTold += 1;
-            return !busy;
+            return !inUse();
         }
         function goneSaid(moved) {
             return { gone: `gone:${moved}`, why: `why:${moved}` };
@@ -4805,7 +4814,10 @@ ShellRoot {
         Sessions.wentTo = null;
         // Go on a terminal look whose session is gone opens nothing, settles
         // nothing and says so through the launcher's own toldGone, which
-        // holds Joel's keys back, never by opening it bare.
+        // holds Joel's keys back, never by opening it bare. Run late, as a
+        // look's Open is that no want raised, the launcher has shut by then.
+        const wasUp = theLauncher.open;
+        theLauncher.open = false;
         const textsGone = now.lookTexts;
         const goneLook = { id: "g", file: "g.json", kind: "terminal", title: "Read G",
             target: "", state: "waiting", session: "s-gone", address: "GONEGG",
@@ -4864,10 +4876,8 @@ ShellRoot {
         // toldHere say nothing: its foot is told the session is gone and the launcher
         // asked to stay, where the Return shut it on a press that showed nothing and
         // said nothing (Y2YBTS's finding, #9446's round).
-        const upBefore = [theLauncher.open, theLauncher.told, theLauncher.walkTold,
-            theLauncher.stayAsked];
+        const upBefore = [theLauncher.told, theLauncher.walkTold, theLauncher.stayAsked];
         theLauncher.open = true;
-        theLauncher.busy = true;
         theLauncher.told = [];
         theLauncher.stayAsked = 0;
         theLauncher.walkTold = [];
@@ -4882,36 +4892,53 @@ ShellRoot {
         theLauncher.walking = false;
         const upWalked = JSON.stringify([theLauncher.told.length, theLauncher.stayAsked,
             theLauncher.walkTold]);
-        expect("asked by a walk, the walk is told why and the launcher isn't asked to stay",
-            upWalked === JSON.stringify([2, 1, ["why:false"]]), upWalked);
-        // One it can't go to says why on the foot (Agents' refusedGoing), so the
-        // launcher still up is kept for it; a walk's keeps nothing.
+        expect("asked by a walk, the walk is told why, and nothing said on his foot or kept",
+            upWalked === JSON.stringify([1, 1, ["why:false"]]), upWalked);
+        // One it can't go to says why on the foot, in the launcher itself (Agents'
+        // refusedGoing, which the Sessions here stands in for and tells nobody), so
+        // the launcher still up is kept for it; a walk's keeps nothing.
         theLauncher.stayAsked = 0;
         Sessions.goes = false;
         const farUp = now.openLook(farLook);
+        const farKept = theLauncher.stayAsked;
         theLauncher.walking = true;
         now.openLook(farLook);
         theLauncher.walking = false;
         Sessions.goes = true;
         expect("Go on a session it can't go to keeps a launcher still up, though no walk's",
-            farUp === false && theLauncher.stayAsked === 1,
-            JSON.stringify([farUp, theLauncher.stayAsked]));
+            farUp === false && farKept === 1 && theLauncher.stayAsked === 1,
+            JSON.stringify([farUp, farKept, theLauncher.stayAsked]));
         // And over a talk line, the launcher not up, nothing is said or kept.
         theLauncher.open = false;
+        theLauncher.talkUp = true;
         theLauncher.told = [];
         theLauncher.stayAsked = 0;
+        theLauncher.walkTold = [];
         now.openLook(goneLook);
         Sessions.goes = false;
         now.openLook(farLook);
         Sessions.goes = true;
         expect("over a talk line alone nothing is said on the foot and nothing kept",
-            theLauncher.told.length === 0 && theLauncher.stayAsked === 0,
-            JSON.stringify([theLauncher.told, theLauncher.stayAsked]));
-        theLauncher.busy = false;
-        theLauncher.open = upBefore[0];
-        theLauncher.told = upBefore[1];
-        theLauncher.walkTold = upBefore[2];
-        theLauncher.stayAsked = upBefore[3];
+            theLauncher.told.length === 0 && theLauncher.stayAsked === 0
+                && theLauncher.walkTold.length === 0,
+            JSON.stringify([theLauncher.told, theLauncher.stayAsked, theLauncher.walkTold]));
+        // A walk there is still told why its look opened nothing, as it is over a
+        // launcher drawing its first frame: told only where the launcher was open,
+        // it was answered done.
+        theLauncher.walking = true;
+        now.openLook(goneLook);
+        theLauncher.talkUp = false;
+        theLauncher.opening = true;
+        now.openLook(goneLook);
+        theLauncher.opening = false;
+        theLauncher.walking = false;
+        const overWalked = JSON.stringify([theLauncher.walkTold, theLauncher.told,
+            theLauncher.stayAsked]);
+        expect("a walk over a talk line alone, or a launcher still opening, is told why",
+            overWalked === JSON.stringify([["why:false", "why:false"], [], 0]), overWalked);
+        theLauncher.told = upBefore[0];
+        theLauncher.walkTold = upBefore[1];
+        theLauncher.stayAsked = upBefore[2];
         theLauncher.hereTold = 0;
         Sessions.wentTo = null;
         now.lookTexts = textsGone;
@@ -4942,6 +4969,7 @@ ShellRoot {
         theLauncher.goneTold = 0;
         theLauncher.told = [];
         theLauncher.intoAsked = "";
+        theLauncher.open = wasUp;
         Sessions.wentTo = null;
         // As the shell makes one itself, the daemon not serving it.
         const textsBefore = now.lookTexts;

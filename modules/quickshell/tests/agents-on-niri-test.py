@@ -3753,6 +3753,45 @@ def made_by_agents(shell: Shell) -> int:
     return shell.rows_made("agents")
 
 
+def test_return_on_a_look_whose_session_cant_be_gone_to_keeps_the_launcher(shell: Shell) -> None:
+    """Return on a look that leads to its session keeps the launcher where it can't go there.
+
+    A look a session raises to show him its terminal leads to that session, and being a
+    want its Return runs at once, the launcher still up. A session laid here runs in no
+    terminal the launcher can reach, so the foot says it wasn't opened; the Return that
+    ran the act then shut the launcher a frame on, and the press showed nothing (#9446's
+    round, mended over a stand-in by #9452, whose round asked for the press itself).
+    """
+    since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    for address, title in (("ROOMER", "Room Terminal"), ("ROOMR2", "Other Terminal")):
+        wants = {
+            "kind": "approval",
+            "since": since,
+            "said": f"Look: {title}",
+            "asked": "Open: /home/room",
+            "ask": {
+                "look": {"kind": "terminal", "title": title, "target": "/home/room"},
+                "choices": [{"value": "seen", "label": "Just See"}],
+            },
+        }
+        lay(address, f"{title} Quest", {"state": "listening", "busy": False, "wants": wants})
+    try:
+        in_for_you(shell)
+        shell.launcher_until(lambda shown: "To Read" in shown["rows"])
+        shell.down_to("To Read")
+        shell.step_in()
+        shell.launcher_until(lambda shown: "Room Terminal" in shown["rows"])
+        shell.down_to("Room Terminal")
+        shell.send_key("ret")
+        stays_up_saying(shell, "not opened")
+    finally:
+        for address in ("roomer", "roomr2"):
+            (PRESENCE / f"{address}.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-roomer")
+        left_the_node("s-roomr2")
+
+
 def landings_looked(shell: Shell) -> int:
     """Give how many records Agents has looked at since the shell started, its landings."""
     return int(json.loads(shell.as_account(shell.ipc("made")))["looked"]["agents"])
