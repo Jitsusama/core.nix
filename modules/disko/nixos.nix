@@ -17,15 +17,7 @@
 }:
 let
   cfg = config.jitsusama.disk;
-  swapFileSized = pkgs.writeShellApplication {
-    name = "swap-file-sized";
-    runtimeInputs = [
-      pkgs.btrfs-progs
-      pkgs.coreutils
-      pkgs.gnugrep
-    ];
-    text = builtins.readFile ./swap-file-sized.sh;
-  };
+  swapFileSized = pkgs.callPackage ./swap-file-sized.nix { };
   chunksGivenBack = pkgs.writeShellApplication {
     name = "chunks-given-back";
     runtimeInputs = [
@@ -157,8 +149,9 @@ in
         hibernate: what programs hold that doesn't fit in the image is swapped
         first and the image is written beside it, so the file has to hold a
         memory full of programs and whatever is swapped already. A machine
-        that changes it has its file made this size as it next starts, bigger
-        or smaller.
+        that changes it has its file made this size as it next starts: bigger
+        where the disk has room for it, and smaller down to the memory's size
+        but no further.
       '';
     };
     installKey = lib.mkOption {
@@ -222,7 +215,7 @@ in
 
   # disko makes the swap file only when it installs, so a machine whose
   # swapSize changed since has its file made that size as it next starts,
-  # bigger or smaller, before anything swaps to it (swap-file-sized.sh says
+  # grown or cut down, before anything swaps to it (swap-file-sized.sh says
   # when it won't). Never on a switch, since the file is in use then. Swap
   # starts before local-fs.target, so this does too, without the default
   # dependencies that would order it after basic.target and make a loop

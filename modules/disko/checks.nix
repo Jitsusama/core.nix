@@ -10,15 +10,43 @@
   ...
 }:
 {
-  # A swap file is made the size asked for as the machine starts, bigger
-  # or smaller, and is otherwise left as it is: in use, holding a
-  # hibernation, short of room to grow, or already that size.
+  # A swap file is made the size asked for as the machine starts, grown
+  # or cut down where it stands, and is otherwise left untouched: in use,
+  # holding a hibernation, short of room to grow, asked to be smaller
+  # than the memory, or already that size.
   swap-file-is-sized-only-when-it-may =
     pkgs.runCommandLocal "swap-file-is-sized-only-when-it-may" { }
       ''
         ${pkgs.bash}/bin/bash ${./swap-file-sized-check.sh} ${./swap-file-sized.sh}
         touch $out
       '';
+
+  # The machine's swap file is made its size by a unit that runs before
+  # anything swaps to it and is left alone by a switch, when the file is
+  # in use, with the program the VM test of it runs.
+  the-swap-file-is-sized-before-swap-starts =
+    let
+      machine = bareNixos [
+        self.nixosModules.disko
+        {
+          jitsusama.disk = {
+            device = "/dev/disk/by-id/nvme-example";
+            swapSize = "4G";
+          };
+        }
+      ];
+      unit = machine.config.systemd.services.swap-file-sized;
+      sized = pkgs.callPackage ./swap-file-sized.nix { };
+    in
+    holds "the-swap-file-is-sized-before-swap-starts"
+      "The swap file isn't made the machine's size before swap starts, by the program its VM test runs, or a switch would run it."
+      (
+        unit.serviceConfig.ExecStart == "${sized}/bin/swap-file-sized /swap/swapfile 4G"
+        && unit.wantedBy == [ "swap-swapfile.swap" ]
+        && lib.elem "swap-swapfile.swap" unit.before
+        && unit.unitConfig.RequiresMountsFor == "/swap"
+        && !unit.restartIfChanged
+      );
 
   # Data chunks are balanced only while too little of the disk is in no
   # chunk, a step fuller each time, stopping as soon as enough is free,

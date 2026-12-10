@@ -1,18 +1,27 @@
 # shellcheck shell=bash # writeShellApplication gives it bash.
 # Makes the swap file the size the machine asks for, as it starts and
 # before anything swaps to it: disko makes the file only when it installs,
-# so a machine whose swap size changed since kept the old one. A smaller
-# file grows and a bigger one is made smaller, which gives its room back to
-# the disk. It never touches one in use or holding a hibernation not yet
-# read back, keeps the old one when the disk hasn't room for a bigger, and
-# makes it again at the size it was when the new one can't be made.
+# so a machine whose swap size changed since kept the old one. It never
+# touches one in use or holding a hibernation not yet read back.
+#
+# A smaller file grows: it's removed and a bigger one made, where the disk
+# has room for it, and made again at the size it was when the bigger one
+# can't be made.
+#
+# A bigger file is made smaller where it stands, never removed: its header
+# is written for the new size first, then its end is cut off, which gives
+# that room back to the disk. A start cut short between the two leaves a
+# file that swaps at the new size with its end still there, and the next
+# start cuts it. One asked to be smaller than the memory stays as it is,
+# since a hibernation needs at least that, so a size mistyped can't take
+# hibernating away.
 #
 #   swap-file-sized FILE SIZE   SIZE as disko takes it, such as 128G
 #
-# SWAPS and EFIVARS name where the kernel lists what it swaps to and where
-# the firmware's variables are, for its check to stand in for. Its help and
-# failures take the shape every command of ours does (docs/commands.md), by
-# hand.
+# SWAPS, EFIVARS and MEMINFO name where the kernel lists what it swaps to,
+# where the firmware's variables are and where the kernel says its memory,
+# for its check to stand in for. Its help and failures take the shape every
+# command of ours does (docs/commands.md), by hand.
 set -euo pipefail
 
 case "${1:-}" in
@@ -21,18 +30,19 @@ case "${1:-}" in
 swap-file-sized  make the swap file the size asked
 
   Run as the machine starts, before anything swaps. It
-  grows a smaller one and makes a bigger one smaller,
-  never touches one in use or holding a hibernation,
-  and keeps the old one when the disk is short. SIZE is
-  as disko takes it.
+  grows a smaller one where the disk has room and cuts
+  a bigger one down, though never below the memory's
+  size. One in use or holding a hibernation stays as it
+  is. SIZE is as disko takes it.
 
 EXAMPLES
   swap-file-sized /swap/swapfile 128G
 
 EXIT
   0   made the size asked, or left as it is
+  1   it couldn't be made the size asked
   64  asked wrongly
-  else what failed: numfmt, df or btrfs
+  else what failed: numfmt, df or stat
 EOF
   exit 0
   ;;
@@ -47,6 +57,7 @@ fi
 
 swaps=${SWAPS:-/proc/swaps}
 efivars=${EFIVARS:-/sys/firmware/efi/efivars}
+meminfo=${MEMINFO:-/proc/meminfo}
 
 file=$1
 size=$2
@@ -59,8 +70,13 @@ spare=$((20 * 1024 * 1024 * 1024))
 if [ "$have" -eq "$want" ]; then
   exit 0
 fi
+if [ "$have" -lt "$want" ]; then
+  next="grows to $size"
+else
+  next="is cut down to $size"
+fi
 if grep -q "^$file " "$swaps"; then
-  echo "$file is in use, so it stays at $have bytes until the next start"
+  echo "$file is in use, so it stays at $have bytes until the next start, when it $next"
   exit 0
 fi
 # systemd says where an image it wrote went in this variable, and clears
@@ -71,22 +87,49 @@ for variable in "$efivars"/HibernateLocation-*; do
     exit 0
   fi
 done
-# Only a bigger file needs room; a smaller one gives some back.
-if [ "$have" -lt "$want" ]; then
-  became=grew
-  free=$(df --output=avail -B1 "$(dirname "$file")" | tail -n 1)
-  if [ $((free + have)) -lt $((want + spare)) ]; then
-    echo "the disk has $free bytes free, too few to grow $file to $size, so it stays at $have bytes"
+
+if [ "$have" -gt "$want" ]; then
+  memory=0
+  while read -r name kib _; do
+    if [ "$name" = MemTotal: ]; then
+      memory=$((kib * 1024))
+    fi
+  done < "$meminfo"
+  if [ "$want" -lt "$memory" ]; then
+    echo "$size is less than the memory's $memory bytes, which a hibernation needs," \
+      "so $file stays at $have bytes"
     exit 0
   fi
-else
-  became="was made smaller"
+  # mkswap counts a size in blocks of 1024 bytes.
+  if ! mkswap --quiet "$file" $((want / 1024)); then
+    echo "$file couldn't be given a header for $size, so it stays at $have bytes"
+    exit 1
+  fi
+  if ! truncate --size "$want" "$file"; then
+    echo "$file swaps at $size, but its end couldn't be cut off, so it still takes $have bytes"
+    exit 1
+  fi
+  echo "$file was cut down from $have bytes to $size"
+  exit 0
+fi
+
+free=$(df --output=avail -B1 "$(dirname "$file")" | tail -n 1)
+if [ $((free + have)) -lt $((want + spare)) ]; then
+  echo "the disk has $free bytes free, too few to grow $file to $size, so it stays at $have bytes"
+  exit 0
 fi
 
 rm -f "$file"
 if btrfs filesystem mkswapfile --size "$size" "$file"; then
-  echo "$file $became from $have bytes to $size"
-elif [ "$have" -gt 0 ]; then
-  echo "$file couldn't be made at $size, so it's made again at $have bytes"
-  btrfs filesystem mkswapfile --size "$have" "$file"
+  echo "$file grew from $have bytes to $size"
+  exit 0
 fi
+# Whatever the failed make left is in the way of making it again.
+rm -f "$file"
+if [ "$have" -gt 0 ]; then
+  echo "$file couldn't grow to $size, so it's made again at $have bytes"
+  btrfs filesystem mkswapfile --size "$have" "$file"
+else
+  echo "$file couldn't be made at $size, and there was none before"
+fi
+exit 1
