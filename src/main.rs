@@ -2866,7 +2866,9 @@ struct Running {
     /// What the machine must be, as for `place`.
     #[command(flatten)]
     work: Asked,
-    /// The folder it runs in, found as for `start`.
+    /// The folder it runs in, found as for `start`. An agent's run a
+    /// launcher there runs as another account is refused one that
+    /// machine hasn't.
     #[arg(long)]
     folder: Option<PathBuf>,
     /// The command and its arguments, after `--`.

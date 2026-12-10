@@ -1583,7 +1583,10 @@ impl Secret {
 pub struct Run {
     /// What the machine it runs on must be.
     pub work: Work,
-    /// The folder it runs in there, as for [`Start`].
+    /// The folder it runs in there, as for [`Start`]. An agent's run
+    /// that machine's launcher runs as another account is refused one
+    /// that machine hasn't; any other begins in its home then, until
+    /// its caller names none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<PathBuf>,
     /// The command and its arguments, run through the login shell there,
