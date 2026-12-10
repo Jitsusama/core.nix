@@ -356,41 +356,113 @@ fn carry_takes_within(opened: fs::File) -> Result<String, String> {
     carry_takes_line(said)
 }
 
-/// What this process last read a file named [`CARRY_TAKES`] as
-/// saying no line by, as the log was told it ([`takes_fault_anew`]).
+/// How long a file named [`CARRY_TAKES`] that goes on saying no
+/// line for the one reason is left unsaid before the log is told of
+/// it again. A node reads the file several times a minute and its
+/// log is kept only so long, so one line at the fault's start is in
+/// time gone from it while the fault stands, and a line lost while
+/// the log couldn't be written was never said at all; an hour
+/// leaves a day's log two dozen of them at most.
+const TAKES_FAULT_SAID_EVERY: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+/// What this process last told the log of a file named
+/// [`CARRY_TAKES`] that says no line ([`takes_fault_told`]).
+struct TakesFault {
+    /// The file.
+    beside: PathBuf,
+    /// What the log was told of it, word for word.
+    fault: String,
+    /// When it was last told.
+    said: tokio::time::Instant,
+    /// How many readings found the same since and said nothing.
+    unsaid: u64,
+}
+
 #[cfg(not(test))]
-static TAKES_FAULT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+static TAKES_FAULT: std::sync::Mutex<Option<TakesFault>> = std::sync::Mutex::new(None);
 
 #[cfg(test)]
 thread_local! {
     /// As a process's, kept by a test's thread for itself, as it keeps
     /// its lines, so no test spends what another counts on.
-    static TAKES_FAULT: std::cell::RefCell<Option<String>> =
+    static TAKES_FAULT: std::cell::RefCell<Option<TakesFault>> =
         const { std::cell::RefCell::new(None) };
 }
 
-/// `fault`, what this reading says of a file named [`CARRY_TAKES`]
-/// that says no line, where the log is to be told it: the reading
-/// before said no such thing, or another. A node reads its
-/// configuration at each measuring and each start, so a file that
-/// says none is told of once while it says none for the one reason,
-/// and again once that changed or a reading between found a line or
-/// no file. It keeps one configuration's, as a process reads one.
-fn takes_fault_anew(fault: Option<String>) -> Option<String> {
-    let anew = |kept: &mut Option<String>| {
-        let says = fault.is_some() && *kept != fault;
-        kept.clone_from(&fault);
-        says
-    };
+/// What `look` makes of what this process last told the log of such
+/// a file, held for as long as it looks: a reading reads the file and
+/// says its word of it as one step, so none says a fault after a
+/// later reading found it mended.
+fn takes_fault_kept<R>(look: impl FnOnce(&mut Option<TakesFault>) -> R) -> R {
     #[cfg(not(test))]
-    let says = anew(
+    return look(
         &mut TAKES_FAULT
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner),
     );
     #[cfg(test)]
-    let says = TAKES_FAULT.with_borrow_mut(anew);
-    fault.filter(|_| says)
+    TAKES_FAULT.with_borrow_mut(look)
+}
+
+/// What the log is to be told of the file `beside`, named
+/// [`CARRY_TAKES`], which this reading at `now` found to say `read`
+/// ([`carry_takes_beside`]), by what was `kept` of the last telling.
+/// A fault is told where the reading before said no such thing or
+/// another; while it stands for the one reason, again once
+/// [`TAKES_FAULT_SAID_EVERY`] has passed since it was told, with how
+/// many readings found it between; and its end is told once, as a
+/// line read again or as no file standing. It keeps one
+/// configuration's, as a process reads one: what another's file
+/// reads as ends nothing kept of this one.
+fn takes_fault_told(
+    kept: &mut Option<TakesFault>,
+    beside: &Path,
+    read: Option<&Result<String, String>>,
+    now: tokio::time::Instant,
+) -> Option<String> {
+    let Some(Err(why)) = read else {
+        kept.take_if(|told| told.beside == beside)?;
+        return Some(match read {
+            Some(_) => format!("{} reads as a line again", beside.display()),
+            None => format!(
+                "{} no longer stands, so nothing of it is read",
+                beside.display()
+            ),
+        });
+    };
+    let fault = format!(
+        "{} {why}, so this machine says nothing of what a carry's program takes here",
+        beside.display()
+    );
+    match kept {
+        Some(told) if told.fault == fault => {
+            if now.saturating_duration_since(told.said) < TAKES_FAULT_SAID_EVERY {
+                told.unsaid = told.unsaid.saturating_add(1);
+                return None;
+            }
+            let readings = if told.unsaid == 1 {
+                "reading"
+            } else {
+                "readings"
+            };
+            let again = format!(
+                "{fault}, as {} {readings} since this was last said found too",
+                told.unsaid
+            );
+            told.said = now;
+            told.unsaid = 0;
+            Some(again)
+        }
+        _ => {
+            *kept = Some(TakesFault {
+                beside: beside.to_owned(),
+                fault: fault.clone(),
+                said: now,
+                unsaid: 0,
+            });
+            Some(fault)
+        }
+    }
 }
 
 /// How a start cuts a tree of its own here ([`Declared::trees`]).
@@ -1244,22 +1316,16 @@ pub fn read(file: &Path) -> Option<Declared> {
     // the program it speaks of says it anew with nothing else touched:
     // one that stands and says no line leaves no older word standing.
     let beside = file.with_file_name(CARRY_TAKES);
-    let fault = match carry_takes_beside(&beside) {
-        None => None,
-        Some(Ok(takes)) => {
-            declared.carry_takes = Some(takes);
-            None
+    let takes = takes_fault_kept(|kept| {
+        let takes = carry_takes_beside(&beside);
+        let now = tokio::time::Instant::now();
+        if let Some(told) = takes_fault_told(kept, &beside, takes.as_ref(), now) {
+            said!("{told}");
         }
-        Some(Err(why)) => {
-            declared.carry_takes = None;
-            Some(format!(
-                "{} {why}, so this machine says nothing of what a carry's program takes here",
-                beside.display()
-            ))
-        }
-    };
-    if let Some(fault) = takes_fault_anew(fault) {
-        said!("{fault}");
+        takes
+    });
+    if let Some(takes) = takes {
+        declared.carry_takes = takes.ok();
     }
     for line in declared
         .kept_lively
