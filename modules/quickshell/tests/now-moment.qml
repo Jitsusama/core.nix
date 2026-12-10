@@ -2685,6 +2685,19 @@ ShellRoot {
                 === JSON.stringify(["on placing the time"]) && !now.timeStale,
             JSON.stringify([theLauncher.felt.map(span => span.name), now.timeStale]));
         theLauncher.wanting = true;
+        // An opening and its shut with no notice read since hold the notices
+        // as the very list they were, so nothing that reads them (their
+        // join to the cells, what's held of each source) runs again for an
+        // opening that changed none.
+        const noticesShut = now.latelyNotices;
+        theLauncher.open = true;
+        const noticesOpen = now.latelyNotices;
+        theLauncher.open = false;
+        expect("an opening with no notice read since holds the notices as the list they were",
+            now.openedAt === Number.POSITIVE_INFINITY && noticesOpen === noticesShut
+                && now.latelyNotices === noticesShut,
+            JSON.stringify([now.openedAt, noticesOpen === noticesShut,
+                now.latelyNotices === noticesShut]));
         // A notice read while Now sleeps in an open launcher runs that
         // work then, so the read holds still from the launcher's opening,
         // not from none: Desktop still counts it unread until the launcher

@@ -20,6 +20,8 @@ stdenv.mkDerivation {
       ./keytimes_test.cpp
       ./walltimer.h
       ./walltimer.cpp
+      ./walltimer_test.h
+      ./walltimer_test.cpp
     ];
   };
   nativeBuildInputs = [
