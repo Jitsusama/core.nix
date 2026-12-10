@@ -1399,24 +1399,19 @@ Provider {
     // reads it at once. Left for his next opening, a press that showed nothing said
     // nothing either, and the word lapsed unread a quarter hour on (ToldShut.js's
     // LAPSES_MS; #9430's round). Return on its row or its Open runs this with the
-    // launcher still up, which then stays, its foot saying so (the launcher's
-    // stayUp). An Open that waits for the launcher to be gone, as a look done with
-    // is opened from History (openServed), runs this with it shut, so it's opened
-    // to say so, his first keys held back, as a session that can't be gone to is
-    // said (goToCell's toldHere), which opens nothing over a launcher that stayed.
-    // Asked from outside (the launcher's walking) nothing stays or opens, as no
-    // press of his asked it, and the walk is told why, so it answers refused: told
-    // nothing, it answered done for a look that opened nothing.
+    // launcher still up, which then stays, its foot saying so. An Open that waits
+    // for the launcher to be gone, as a look done with is opened from History
+    // (openServed), runs this with it shut, so it's opened to say so, his first
+    // keys held back. Asked from outside (the launcher's walking) nothing stays or
+    // opens, as no press of his asked it, and the walk is told why, so it answers
+    // refused: told nothing, it answered done for a look that opened nothing. Who
+    // hears is the launcher's one rule (heardNothing), as for a look's Go To that
+    // went nowhere (goToCell).
     function copyUnwritten(one) {
         const why = waitingSaid("copyUnwritten", {});
         const launcher = provider.launcher ?? null;
         launcher?.tellOnOpen([[why, ""]], true, one.id);
-        if (launcher?.walking === true) {
-            launcher.walkRefused(why);
-            return;
-        }
-        launcher?.stayUp?.();
-        launcher?.toldHere();
+        launcher?.heardNothing(why);
     }
 
     // Writes the copy of a room's file that carried look `one` opens to `at`, in the
@@ -1482,89 +1477,67 @@ Provider {
 
     // Goes to the window of the cell a look leads to, as it stands when
     // pressed, waking it first where it's parked, as a want's Go To does.
-    // Where none is held it says so through the launcher's toldGone, the
-    // same as a Go To from outside, his first keys held back, since a press
-    // runs once the launcher has shut: that its session has ended, has
-    // moved on to another quest where it's still held (Looks.js's movedOn),
-    // or isn't heard yet while no session here was (the launcher's goneSaid).
-    // Over a talk line Joel has up by then it says nothing on screen, as
-    // toldGone never opens over what he's typing, and only the journal
-    // says so; over the launcher itself its foot says it, and a walk is
-    // told why whatever is up (goneOver). The journal names what the look
-    // led by and which of these was done, so a report reads why. One held
-    // that can't be gone to, as one on another machine no holder keeps,
-    // opens the launcher to say why the same way (toldHere), or keeps one
-    // still up for what its foot says (keptFor). Whether it went: a parked
-    // one whose wake is refused later says why on the foot, and still
-    // counts, since the wake was asked; one refused at once, by a node out
-    // of reach, didn't go (Sessions.wakeToGo).
+    // Where none is held it says so in a notice's Go To's own words: that
+    // its session has ended, has moved on to another quest where it's
+    // still held (Looks.js's movedOn), or isn't heard yet while no session
+    // here was (the launcher's goneSaid). Who hears it is the launcher's
+    // one rule for an act that did nothing (heardNothing): a walk is told
+    // why, whatever is up; a launcher up, as it is when a look raised as a
+    // want runs its Open (lookRow's `now`), stays with it on its foot,
+    // where the Return that ran the act shut it on a press that showed
+    // nothing (Y2YBTS's finding, #9446's round); over a talk line Joel has
+    // up nothing opens over what he's typing and it waits for his next
+    // opening; and shut, as a press run late finds it, the launcher opens
+    // to say it, his first keys held back. The journal names what the
+    // look led by and who heard, so a report reads why. One held that
+    // can't be gone to, as one on another machine no holder keeps, is
+    // heard the same way, its why said by Agents' refusedGoing. Whether it
+    // went: a parked one whose wake is refused later says why on the foot,
+    // and still counts, since the wake was asked; one refused at once, by
+    // a node out of reach, didn't go (Sessions.wakeToGo).
     function goToCell(one) {
+        const launcher = provider.launcher ?? null;
         const cell = lookCell(one);
         if (cell === null) {
             const moved = Looks.movedOn(one, Sessions.running, Sessions.parked);
-            const told = provider.launcher?.toldGone(moved) === true ? "told"
-                : goneOver(moved);
+            const heard = heardGone(moved);
             console.warn(`Now: no session held for look ${JSON.stringify(one.id)} to go to:`
                 + ` cell ${JSON.stringify(one.cell ?? null)}`
                 + ` (led by ${JSON.stringify(Looks.cellNamed(one))}),`
                 + ` quest ${JSON.stringify(one.quest ?? null)},`
                 + ` session ${JSON.stringify(one.session ?? null)}, the daemon says`
                 + ` ${JSON.stringify(Looks.cellGoes(one, cellsDaemon.held))},`
-                + ` ${moved ? "moved on" : "gone"}, ${told}`);
+                + ` ${moved ? "moved on" : "gone"}, heard by: ${heard}`);
             return false;
         }
+        const up = launcher?.open === true || launcher?.opening === true;
         if (!Sessions.wakeToGo(Sessions.parkedAs(cell.address), cell)) {
-            // Agents' refusedGoing has opened the launcher to say why already; this
-            // opens it for a refusal said no other way. Never for an act asked from
-            // outside (the launcher's walking), which is no press of his: opened,
-            // it would take the keys from whatever he types in.
-            const walked = provider.launcher?.walking === true;
+            // Agents' refusedGoing has said why: to the walk that asked, which is
+            // no press of his, so nothing opens over what he types in; else on the
+            // foot, or kept for his next opening, and may have opened the launcher
+            // to say it, so the journal says whether it was up before the asking.
+            const walked = launcher?.walking === true;
+            const heard = walked ? "its walk, as Agents told it"
+                : launcher?.heardNothing("") ?? "nobody, with no launcher";
             console.warn(`Now: look ${JSON.stringify(one.id)}'s session`
-                + ` ${JSON.stringify(cell.address ?? null)} couldn't be gone to,`
-                + ` ${walked ? "asked from outside, so the launcher stays shut" : keptFor()}`);
+                + ` ${JSON.stringify(cell.address ?? null)} couldn't be gone to, the`
+                + ` launcher ${up ? "up" : "not up"} as it was asked, heard by: ${heard}`);
             return false;
         }
         return true;
     }
-    // Says a look's session is gone where toldGone says nothing, as it
-    // does over a launcher in use: up, still opening, or a talk line. A
-    // look raised as a want runs its Open, and its row's Return, at once
-    // (lookRow's `now`), so the launcher is up as it runs; shut a frame on
-    // by that Return, the press showed nothing and said nothing (Y2YBTS's
-    // finding from #9446's round). A walk is told why first, whatever is
-    // up, and nothing is said on his foot or asked to stay: told only
-    // where the launcher was open, a walk over his talk line was answered
-    // done for a look that opened nothing. Else, over the launcher itself,
-    // the foot says it and the launcher is asked to stay, as for a copy
-    // that couldn't be written (copyUnwritten). What it did, for the
-    // journal.
-    function goneOver(moved) {
+    // Says a look's session is gone, `moved` on or not, and gives who heard
+    // it (the launcher's heardNothing), for the journal. The word is told
+    // first, which says it on a foot that is up and keeps it for his next
+    // opening where none is; with no why to tell a walk, the word itself
+    // is its why, since an empty one reads as done.
+    function heardGone(moved) {
         const launcher = provider.launcher ?? null;
-        if (launcher?.walking === true) {
-            launcher.walkRefused(launcher.goneSaid(moved).why);
-            return "its walk told why";
-        }
-        if (launcher?.open !== true)
-            return "not told, in use";
+        if (launcher === null)
+            return "nobody, with no launcher";
         const gone = launcher.goneSaid(moved);
         launcher.toldThat(gone.gone, gone.why);
-        launcher.stayUp?.();
-        return "said on the foot of a launcher kept up";
-    }
-    // What a press whose session couldn't be gone to did for its why, for
-    // the journal: opened the launcher to say it (toldHere), or kept one
-    // still up for what its foot says (Agents' refusedGoing), which the
-    // Return that ran the act would else shut a frame on. An act run late
-    // over a launcher opened since asks it to stay with no Return reading
-    // that, which harms nothing: a Return forgets it before it runs its act.
-    function keptFor() {
-        const launcher = provider.launcher ?? null;
-        if (launcher?.toldHere() === true)
-            return "the launcher opened to say why";
-        if (launcher?.open !== true)
-            return "told already, or in use";
-        launcher.stayUp?.();
-        return "a launcher still up kept for what its foot says";
+        return launcher.heardNothing(gone.why || gone.gone);
     }
 
     // What a look's row does with the cell behind it (Joel, 2026-11-16:
