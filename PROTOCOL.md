@@ -1988,13 +1988,14 @@ The lines are:
    presence names a `held` id, and the sending end is no worker, whose
    node is whoever runs on the machine lent. Either field a presence
    says of itself is dropped first, by the sender and again by the
-   other end, so neither is ever the session's own word. Nor is
-   either, or a `joinedAs`, read from a presence that names as its
-   `machine` the machine reading it: a link carries what another
-   machine says, so the node lists such a presence with no hold,
-   starter or count, from its body or from the holders of the
-   machine reading it, which hold only a presence that names no
-   machine. The end asks
+   other end, so neither is ever the session's own word. Nor does
+   the node's listing read either, or a `joinedAs`, or the `host`
+   and `conversation` its `hosted` says, from a presence that names
+   as its `machine` the machine reading it: a link carries what
+   another machine says, so the node lists such a presence with no
+   hold, starter, count, host or conversation, from its body or
+   from the holders of the machine reading it, which hold only a
+   presence that names no machine. The end asks
    its node with `{"StartedBy": [held]}` apart from the link's other
    work, sending each presence with the starters known
    so far and again once one more is named; a hold named none is asked
@@ -11595,7 +11596,9 @@ that runs among others in one pi host, whose presence says `hosted`
 the host's restarts), says its `host` and `conversation` too, and is
 never `held`: its process is the host's, which many share, so the
 host's holder is none of its own. A part of `hosted` it can't read is
-left out. Its `attach` is `mycelium --realm REALM attach --host HOST
+left out, as is all of it where a link wrote the presence naming the
+machine that reads it (A Link). Its `attach` is
+`mycelium --realm REALM attach --host HOST
 --session CONVERSATION`, or the dial's words for it elsewhere; on
 this machine, where its presence says the words that view it
 (`hosted.view`), its `attach` is those words in their place, the

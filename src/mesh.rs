@@ -504,6 +504,18 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
     // this machine's holders hold no presence that names a machine
     // ([`held_by`], [`joined_by`]).
     let far = (presence.elsewhere.as_ref()).filter(|machine| machine.as_str() != here);
+    // The host a presence says it runs in, and its conversation
+    // there, are its machine's words of it, this machine's own or
+    // another's as its link carried them. One that names this
+    // machine came by a link too and is no machine's word, so it
+    // says neither: saying a background host, it stood to a look
+    // easing this machine as a session off the person's screen.
+    let hosted = |word: &str| {
+        (far.is_some() || presence.elsewhere.is_none())
+            .then(|| said.hosted[word].as_str().map(str::to_owned))
+            .flatten()
+    };
+    let (host, conversation) = (hosted("host"), hosted("conversation"));
     // What a link last carried is the count now only while the session
     // lives within reach: of one ended, or on a machine out of reach, it
     // is not known, and the way that dropped is what closes a window.
@@ -571,8 +583,8 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         joined: there.as_ref().map(|there| there.0),
         unjoined_since: there.and_then(|there| there.1),
         attach: None,
-        host: said.hosted["host"].as_str().map(str::to_owned),
-        conversation: said.hosted["conversation"].as_str().map(str::to_owned),
+        host,
+        conversation,
         twice: Vec::new(),
         at: said.at,
         presence: presence.body.clone(),
@@ -1620,6 +1632,47 @@ mod tests {
             named("skiff"),
             ("skiff".to_owned(), None, None, None),
             "one that names its reader says none of the three"
+        );
+    }
+
+    // Our council on the node's pin of that reading (000255, 10
+    // December 2026): the host and the conversation a presence says
+    // it runs in were still read off its body whatever machine it
+    // named, so a look at home chose one that named home, claimed a
+    // fence and said a background host. Of one that names its
+    // reader they are a link's words too, no machine's, and are
+    // read as nothing.
+    #[test]
+    fn a_presence_naming_this_machine_says_no_host_or_conversation() {
+        let named = |machine: Option<&str>| {
+            let body = json!({
+                "session": "01a1", "addresses": ["KESTRL"], "at": "2026-12-10T04:00:00Z",
+                "hosted": {"host": "lantern-background", "conversation": "c-01a1"},
+            });
+            let read = Presence {
+                session: "01a1".to_owned(),
+                body: body.into(),
+                elsewhere: machine.map(str::to_owned),
+                lives: true,
+                unreachable_since: None,
+            };
+            let said = session(&read, "skiff").expect("a presence reads");
+            (said.host, said.conversation)
+        };
+        let hosted = (
+            Some("lantern-background".to_owned()),
+            Some("c-01a1".to_owned()),
+        );
+        assert_eq!(named(None), hosted, "this machine's own, as it says");
+        assert_eq!(
+            named(Some("kestrel")),
+            hosted,
+            "another machine's, as a link wrote it"
+        );
+        assert_eq!(
+            named(Some("skiff")),
+            (None, None),
+            "one that names its reader says neither"
         );
     }
 
