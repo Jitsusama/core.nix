@@ -120,6 +120,43 @@ async fn a_join_here_puts_a_session_elsewhere_in_its_window_while_it_stands() {
     );
 }
 
+// A row of 10 December 2026: a node read what a join said after it
+// was heard as lines of text, so one line that was no text ended
+// the join's window while its connection still stood. Megabytes are
+// said, far past what a socket holds unread, so the write ends only
+// once the node has read through that first line.
+#[tokio::test]
+async fn a_join_that_says_bytes_of_no_text_keeps_its_window_while_it_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let _node = skiff_listing_tern(&socket, &store, &[("s-far", "FARAWY", "5e55")]).await;
+
+    let (mut join, answer) = joined(&socket, "5e55", &kitty("7")).await;
+    assert_eq!(answer, json!({"Ok": "Joined"}), "the join is heard");
+    window_once(&socket, "s-far", in_a_window).await;
+    let mut said = Vec::new();
+    for _ in 0..4096 {
+        said.resize(said.len() + 1023, 0xff);
+        said.push(b'\n');
+    }
+    join.write_all(&said)
+        .await
+        .expect("the node reads all the join says while it stands");
+    assert_eq!(
+        unclocked(window_once(&socket, "s-far", in_a_window).await),
+        kitty("7"),
+        "still in the window the join is"
+    );
+
+    drop(join);
+    assert_eq!(
+        window_once(&socket, "s-far", in_none).await,
+        Value::Null,
+        "and in none once the join's connection closes"
+    );
+}
+
 #[tokio::test]
 async fn a_hosted_conversation_elsewhere_is_put_in_the_window_that_joins_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
