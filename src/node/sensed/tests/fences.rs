@@ -1,0 +1,47 @@
+//! A room's ask that says the fence each unit's cell runs in there,
+//! as the end of a link to a room this node made hands it: each unit
+//! is judged at that fence, and one with no fence said at the
+//! strictest, as every unit was before a room said any.
+
+use super::rooms::{OSPREY, SKIFF, asked_by_its_link};
+use super::*;
+use crate::wire::Request;
+
+/// What `shared` answers wren asking of `units` of changes, each at
+/// the fence `fences` says, as the request's words carry them.
+fn asks_fenced(shared: &Shared<Memory>, units: &[&str], fences: &Value) -> Reply {
+    let asked = json!({"RoomSenses": {"room": "wren", "source": "changes",
+                                      "units": units, "fences": fences}});
+    shared.answer(serde_json::from_value::<Request>(asked).expect("an ask reads"))
+}
+
+// A row of 10 December 2026: a room's cells were told only what home's
+// table opens to every cell, however loosely they ran, since home saw
+// no fence of theirs; so a cell with no fence on a room couldn't sense
+// a repository the table opens to such cells alone.
+#[tokio::test]
+async fn a_unit_asked_at_the_fence_its_rooms_cell_runs_in_is_judged_at_it() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let tray = &shared.sensing.tray;
+    tray.stand(&one(&[SKIFF, OSPREY]), 1_000);
+    let skiffs = json!({"unit": format!("{SKIFF}/3"), "fields": {"draft": "no"}});
+    let ospreys = json!({"unit": format!("{OSPREY}/4"), "fields": {"draft": "no"}});
+    assert_eq!(found(tray, &[skiffs, ospreys], 2).moved, 2, "both held");
+
+    let answer = asks_fenced(&shared, &[SKIFF, OSPREY], &json!({SKIFF: "none"}));
+
+    let Ok(Response::RoomSensed { lines, shut, .. }) = answer else {
+        panic!("a room's ask is answered what it senses: {answer:?}");
+    };
+    assert_eq!(
+        lines,
+        [json!({"unit": format!("{SKIFF}/3"), "fields": {"draft": "no"}, "ends": false})],
+        "skiff, open to cells with no fence, is told for a cell the room says runs in none"
+    );
+    assert_eq!(
+        shut,
+        [OSPREY],
+        "osprey, open to an agent's fence, is shut where no fence is said for it"
+    );
+}
