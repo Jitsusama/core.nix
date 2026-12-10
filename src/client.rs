@@ -193,10 +193,15 @@ impl Client {
     fn write(&mut self, request: &Request) -> io::Result<()> {
         let mut line = serde_json::to_vec(request).map_err(io::Error::other)?;
         line.push(b'\n');
-        match self.whole {
+        let written = match self.whole {
             Some((within, _)) => written_within(&self.writing, &line, within),
             None => self.writing.write_all(&line),
-        }
+        };
+        // A request may hold a value that is said nowhere
+        // ([`crate::hidden`]), so the line it was written from is
+        // overwritten, whichever request it was.
+        crate::hidden::scrub(&mut line);
+        written
     }
 
     /// The next event of a watch, or nothing once the node has gone.

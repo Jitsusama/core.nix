@@ -579,6 +579,12 @@ areas sharing one would hide one from a reader:
   the look after a stop too; a no, or a yes of a start marked as
   another machine's, brings none back, and the carry waits before it
   is asked after again.
+- `secret.rs`: a secret's value handed to a node. A room takes one
+  only from the end of its link with the machine its record says made
+  it, refuses one past a bound in fixed words, and, having no place
+  to run its command, refuses it and keeps and says nothing of the
+  value; a line that names one and doesn't read is refused in fixed
+  words that quote none of it.
 - `unnamed.rs`: a machine no way in names any more. One a way once
   named, that no way the node keeps names, no link reached this run,
   the book holds no make of and names no room, and no session is kept

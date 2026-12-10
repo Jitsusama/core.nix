@@ -98,6 +98,39 @@ fn sources_before_their_tests() -> Vec<(PathBuf, String)> {
         .collect()
 }
 
+// A lead's terms of 10 December 2026: a secret's value is held as a
+// type that says nothing of itself, and its bytes are reached by
+// one name, so each place that reaches them is found by it. Today
+// they are reached where the value is written for a link and where
+// its bound is judged; what runs a command with one is named here
+// as it is written.
+#[test]
+fn a_hidden_values_bytes_are_reached_by_name_at_the_places_named_here_alone() {
+    let mut reached: Vec<String> = sources_before_their_tests()
+        .into_iter()
+        .filter(|(_, code)| uncommented(code).contains(".reveal()"))
+        .map(|(path, _)| {
+            let under = path.strip_prefix(src()).expect("a source under src");
+            under.display().to_string()
+        })
+        .collect();
+    reached.sort();
+    assert_eq!(
+        reached,
+        ["hidden.rs", "wire.rs"],
+        "a new place that reaches a value's bytes is named here, with why"
+    );
+    let hidden = std::fs::read_to_string(src().join("hidden.rs")).expect("a source");
+    assert!(
+        !hidden.contains("Display for Hidden"),
+        "and it is printed by no `Display`"
+    );
+    assert!(
+        hidden.contains("impl Drop for Bytes") && hidden.contains("black_box"),
+        "and its bytes are overwritten as they are let go, by a fill told not to be dropped"
+    );
+}
+
 /// Many lines quote what another machine, a provider or a worker
 /// said, so each goes through the log's writer, src/lines.rs, which
 /// escapes it: none written to stderr another way can draw a line of

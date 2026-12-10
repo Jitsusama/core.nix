@@ -28,7 +28,7 @@ use crate::share::exchange::Places;
 use crate::steer::Steer;
 use crate::take::{Kind, RESTARTING, Take, Taken};
 use crate::wire::{
-    CarryAsked, Ran, Reply, Request, Response, Run, Start, Started, Stay, Unbegun, View,
+    CarryAsked, Ran, Reply, Request, Response, Run, Secret, Start, Started, Stay, Unbegun, View,
 };
 
 /// How long a run, a lend or a steer asked of another machine has to be
@@ -1865,6 +1865,38 @@ pub(super) async fn carry_asked(node: PathBuf, asked: CarryAsked) -> Reply {
         )),
         Err(error) => Err(format!(
             "the ask of its node stopped, so whether its seat was told isn't known: {error}"
+        )),
+    }
+}
+
+/// Hands the value `secret` holds, which the machine `from` sent
+/// with the command the person approved for it, to this machine's
+/// node at `node`, which judges for itself who hands it and whether
+/// that machine made this one. A node that couldn't be reached was
+/// handed nothing; one that went before it answered may have run the
+/// command, which is said as unknown.
+pub(super) async fn secret(node: PathBuf, from: String, secret: Secret) -> Reply {
+    let asked = tokio::task::spawn_blocking(move || {
+        let mut client = Client::connect(&node).map_err(|error| (false, error))?;
+        let given = Request::Secret(Secret {
+            from: Some(from),
+            ..secret
+        });
+        client.ask(&given).map_err(|error| (true, error))
+    })
+    .await;
+    match asked {
+        Ok(Ok(reply)) => reply,
+        Ok(Err((false, error))) => Err(format!(
+            "its node couldn't be handed the value, so nothing was run: {error}"
+        )),
+        Ok(Err((true, error))) => Err(format!(
+            "its node was handed the value and went before it answered, so whether the \
+             command ran isn't known: {error}"
+        )),
+        Err(error) => Err(format!(
+            "the handing of the value to its node stopped, so whether the command ran \
+             isn't known: {error}"
         )),
     }
 }

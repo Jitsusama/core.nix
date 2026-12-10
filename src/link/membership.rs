@@ -171,6 +171,12 @@ pub struct Hello {
     /// comes, and none is asked of it.
     #[serde(default)]
     pub unbegun: bool,
+    /// Whether it hands its node a secret's value the other end's
+    /// machine sends it ([`Frame::Secret`](super::Frame::Secret)),
+    /// or refuses it saying why; an end older than this skips the
+    /// frame, as one it can't read, so no value is sent to it.
+    #[serde(default)]
+    pub secrets: bool,
     /// Whether it answers a quest asked of its node
     /// ([`Frame::Hypha`](super::Frame::Hypha)), or refuses it saying
     /// why; an end older than this skips the frame, as one it can't
@@ -520,6 +526,7 @@ impl Membership for Realm {
             stood: true,
             stays: true,
             unbegun: true,
+            secrets: true,
             hyphae: true,
             senses: true,
             views: true,

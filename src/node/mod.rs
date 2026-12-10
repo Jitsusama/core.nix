@@ -114,6 +114,7 @@ mod rests;
 mod stood;
 pub use network::{Holding, Standing, records as network_records};
 mod run_beside;
+mod secret;
 mod secret_asks;
 mod sensed;
 mod sensing;
@@ -14771,7 +14772,7 @@ impl<S: Store> Shared<S> {
             }
             Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
             Request::CarryAsked(_) => Err("an asked carry is answered by `carry_asked`".to_owned()),
-            Request::Unbegun(_) => Err("an arrival's ask is answered by `unbegun`".to_owned()),
+            Request::Unbegun(_) | Request::Secret(_) => Err("answered by `of_an_end`".to_owned()),
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
@@ -28830,8 +28831,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             daemon::speak(Arc::new(shared), hello, lines, writing).await;
             return;
         }
-        let request = serde_json::from_str::<Request>(&line)
-            .map_err(|error| format!("not a request: {error}"));
+        let request = secret::request_said(line);
         if let Ok(Request::Present) = request {
             be_present(&shared, process, lines, writing).await;
             return;
@@ -28988,7 +28988,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
         Ok(Request::CarryAsked(asked)) => shared.carry_asked(asked).await.into(),
-        Ok(Request::Unbegun(asked)) => shared.unbegun(asked).await.into(),
+        Ok(of @ (Request::Unbegun(_) | Request::Secret(_))) => shared.of_an_end(of).await.into(),
         Ok(Request::Take {
             machine,
             kind,
@@ -30662,6 +30662,8 @@ mod tests {
     mod woken_claims;
     // And an arrival that began no session, asked after and answered.
     mod unbegun;
+    // And a secret's value handed to a node.
+    mod secret;
     // And a machine no way in names any more.
     mod unnamed;
     // And the end of a hold whose record is longer than is read.

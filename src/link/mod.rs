@@ -83,6 +83,7 @@ mod reached;
 pub mod refused;
 mod runs;
 mod said_again;
+pub(crate) mod secret;
 mod set_aside;
 pub mod share_pace;
 pub mod shown;
@@ -534,6 +535,20 @@ pub enum Frame {
         /// asking node kept it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         held: Option<String>,
+    },
+    /// Hand the other end's node a secret's value the person
+    /// released at this end's machine, with the one command he
+    /// approved for it ([`crate::wire::Secret`]), answered by
+    /// [`Frame::Started`]: what came of running it, or why it wasn't
+    /// run. No end of this build sends one. An end hands it to its
+    /// node only where something proved which machine the other end
+    /// is and that is no worker, and that node takes it only from
+    /// the machine that made it.
+    Secret {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// The value, and what runs with it.
+        secret: Box<crate::wire::Secret>,
     },
     /// Have the other end's machine take a signed build
     /// ([`crate::take`]).
@@ -2085,6 +2100,7 @@ async fn run_paced(
         waiting: taken_up,
         last_words: last_words::LastWords::default(),
         unbegun_refused: 0,
+        secret_refused: 0,
         ending: BTreeMap::new(),
         lived: HashSet::new(),
         keeps: Keeps::of(lent || releases),
@@ -2599,6 +2615,7 @@ fn awaited(frame: &Frame) -> bool {
         | Frame::Stood { .. }
         | Frame::Stays { .. }
         | Frame::Unbegun { .. }
+        | Frame::Secret { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
         | Frame::Unrun { .. }
@@ -2816,6 +2833,7 @@ const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Stood { .. }
         | Frame::Stays { .. }
         | Frame::Unbegun { .. }
+        | Frame::Secret { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
         | Frame::Unrun { .. }
@@ -2922,6 +2940,7 @@ const fn asks(frame: &Frame) -> bool {
             | Frame::Stood { .. }
             | Frame::Stays { .. }
             | Frame::Unbegun { .. }
+            | Frame::Secret { .. }
             | Frame::Take { .. }
             | Frame::Carry { .. }
             | Frame::End { .. }
@@ -2994,6 +3013,11 @@ fn read_frames(
             let line = lines.next_line().await;
             arrived.fetch_max(now(), Ordering::Relaxed);
             let frame = match line {
+                // A line that names a secret's value is refused in
+                // fixed words where it doesn't read, never in the
+                // parser's, which may quote it, and is overwritten
+                // either way ([`secret::read`]).
+                Ok(Some(line)) if secret::named_in(&line) => secret::read(line),
                 Ok(Some(line)) => match serde_json::from_str(&line) {
                     Ok(frame) => Ok(frame),
                     // Before the first frame is read, nothing is skipped.
@@ -5167,6 +5191,10 @@ struct End<S: Store> {
     /// ask after an arrival, each a bit, so each is said once while
     /// its link stands ([`Self::unbegun`]).
     unbegun_refused: u8,
+    /// The reasons this end has said in its log that it refused a
+    /// secret's value, each a bit, as those above
+    /// ([`Self::secret`]).
+    secret_refused: u8,
     /// The sessions a worker said ended, or had and left out of a Have,
     /// that this end, a home node's, hasn't yet let go ([`HeldEnd`]). A
     /// worker's node on an older build reads its own fenced session as
@@ -7144,6 +7172,7 @@ impl<S: Store> End<S> {
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
             of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
             Frame::Unbegun { ask, session, held } => self.unbegun(ask, session, held),
+            Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
             }
@@ -7461,6 +7490,13 @@ impl<S: Store> End<S> {
         }))
     }
 
+    /// Whether a worker's start that is no arrival is judged as it's
+    /// answered: a gate, of an end that answers them, or a sibling
+    /// room's whole start, of an end that answers no gates.
+    fn gated_or_beside(&self) -> bool {
+        (self.gates.is_some() && self.hears_a_worker()) || self.starts_for_a_sibling()
+    }
+
     /// Why a worker may not say `frame`, if it may not: it is asked and
     /// asks nothing back, and speaks only for its own sessions
     /// ([`Self::hears_a_worker`]). Every frame is named, so one added
@@ -7480,10 +7516,10 @@ impl<S: Store> End<S> {
             // answered ([`Self::answer_gate`]). Only a worker's goes to
             // the gate: one from an end yet to say what it declares
             // would be answered as a peer's whole start.
-            Frame::Start { .. } if self.gates.is_some() && self.hears_a_worker() => None,
-            // The other start a sibling room may ask: a whole start, of an
-            // end that answers no gates ([`Self::starts_for_a_sibling`]).
-            Frame::Start { .. } if self.starts_for_a_sibling() => None,
+            // And the other start a sibling room may ask: a whole
+            // start, of an end that answers no gates
+            // ([`Self::starts_for_a_sibling`]).
+            Frame::Start { .. } if self.gated_or_beside() => None,
             Frame::Start { ask, .. } => Some(self.start_refused(*ask)),
             Frame::Steer { ask, .. } => Some(self.refused(*ask, "takes no steers from")),
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
@@ -7597,6 +7633,9 @@ impl<S: Store> End<S> {
             // proved the link, and again by this machine's node: a
             // machine asks it of an arrival its own carry asked here.
             | Frame::Unbegun { .. }
+            // Refused as it's answered ([`Self::secret`]): a worker
+            // hands this machine no value, whatever proved its link.
+            | Frame::Secret { .. }
             // Made whole before a frame is weighed ([`patch::Heard`]), so
             // one is weighed as a presence.
             | Frame::Patch { .. }
@@ -29955,6 +29994,7 @@ mod tests {
             homes: true,
             lists: true,
             unbegun: true,
+            secrets: true,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),
@@ -65198,6 +65238,242 @@ mod tests {
         );
         let (_, node_asked) = arrivals_asked_after_of_skiff(Carrier::Maker, &asked).await;
         assert_eq!(node_asked.len(), 2, "one that names no more is handed on");
+    }
+
+    /// A value no other test's words say, as it is said raw, in
+    /// base64 and in hex.
+    fn secret_canary() -> [String; 3] {
+        use base64::Engine;
+        let raw = "skiff-canary-c81e52aa";
+        [
+            raw.to_owned(),
+            base64::engine::general_purpose::STANDARD.encode(raw),
+            raw.bytes()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<Vec<_>>()
+                .concat(),
+        ]
+    }
+
+    /// What a secret's value says beside its minutes, as the other
+    /// end sends it: the want of HARBOR's session, the command the
+    /// person approved, and the canary.
+    fn secret_sent(minutes: &Value) -> Value {
+        let [_, coded, _] = secret_canary();
+        json!({"session": "s-harbour", "want": "secret-ask-1", "given": "TOKEN",
+               "argv": ["gh", "auth", "status"], "minutes": minutes, "value": coded})
+    }
+
+    /// The line of a frame that hands a secret's value over, numbered
+    /// `ask`, its minutes as `minutes` says them.
+    fn secret_line(ask: u64, minutes: &Value) -> String {
+        format!(
+            "{}\n",
+            json!({"Secret": {"ask": ask, "secret": secret_sent(minutes)}})
+        )
+    }
+
+    // The person, 10 December 2026: «cloud machines and non cloud
+    // machines need to be treated the same». A room's session asked
+    // for a secret as one on his laptop does, and its command ran at
+    // home, where none of the room's work is. So the value crosses to
+    // the room, whose end hands it to its node as the machine's that
+    // sent it, only where something proved which machine that is; its
+    // node judges whether that machine made this one. Nothing the end
+    // says holds the value.
+    #[tokio::test]
+    async fn a_secret_s_value_is_handed_to_its_node_only_over_a_link_something_proved() {
+        let asked = format!(
+            "{}{}",
+            secret_line(1, &json!(5)),
+            secret_line(2, &json!(60))
+        );
+        let answered = json!({"Ok": {"Stays": {"machine": "skiff", "stands": "as skiff read it"}}});
+        for (carrier, from) in [
+            (Carrier::Maker, "kestrel"),
+            (Carrier::Line, "kestrel"),
+            (Carrier::Sibling, "tern"),
+        ] {
+            let (answers, mut node_asked) = arrivals_asked_after_of_skiff(carrier, &asked).await;
+            assert_eq!(
+                answers,
+                [answered.clone(), answered.clone()],
+                "{carrier:?}: what its node answered goes back as it answered"
+            );
+            // The two are handed on apart, so in either order.
+            node_asked.sort_by_key(|asked| asked["Secret"]["minutes"].as_u64());
+            let handed = [5, 60].map(|minutes| {
+                let mut secret = secret_sent(&json!(minutes));
+                secret["from"] = json!(from);
+                json!({ "Secret": secret })
+            });
+            assert_eq!(
+                node_asked, handed,
+                "{carrier:?}: its node is handed it whole, and told which machine sent it"
+            );
+        }
+        let before = crate::lines::said().len();
+        let (answers, node_asked) = arrivals_asked_after_of_skiff(Carrier::Unkeyed, &asked).await;
+        let why = "skiff takes a secret's value only over a link something proved the other \
+                   end of, which this one isn't";
+        let refused = json!({"Err": why});
+        assert_eq!(
+            answers,
+            [refused.clone(), refused],
+            "an end no key proved is refused"
+        );
+        assert_eq!(
+            node_asked,
+            [Value::Null; 0],
+            "and its node is handed nothing"
+        );
+        let said: Vec<String> = crate::lines::said().into_iter().skip(before).collect();
+        let line = format!(
+            "kestrel sent a secret's value, refused: {why}; said once a reason while this \
+             link stands"
+        );
+        assert_eq!(
+            said.iter()
+                .filter(|line| line.contains(why))
+                .collect::<Vec<_>>(),
+            [&line],
+            "and skiff's log says who was refused, and why, once for the two"
+        );
+        for form in secret_canary() {
+            assert!(
+                !said.iter().any(|line| line.contains(&form)),
+                "no line skiff said holds the value: {said:?}"
+            );
+        }
+    }
+
+    // What runs is what the person saw, as the machine he sat at
+    // sends it, and the node keeps what it is handed: an end hands on
+    // nothing past a bound, and refuses it in fixed words.
+    #[tokio::test]
+    async fn a_secret_s_value_sent_past_a_bound_is_refused_at_the_end_and_its_node_handed_none() {
+        let asked = format!(
+            "{}{}",
+            secret_line(1, &json!(61)),
+            secret_line(2, &json!(0))
+        );
+        let before = crate::lines::said().len();
+        let (answers, node_asked) = arrivals_asked_after_of_skiff(Carrier::Maker, &asked).await;
+        let why = "skiff takes no secret's value sent so: its minutes are none from 1 to 60";
+        let refused = json!({"Err": why});
+        assert_eq!(
+            answers,
+            [refused.clone(), refused],
+            "each is refused in the one line"
+        );
+        assert_eq!(
+            node_asked,
+            [Value::Null; 0],
+            "and its node is handed nothing"
+        );
+        let said = crate::lines::said().into_iter().skip(before);
+        let said: Vec<_> = said.filter(|line| line.contains(why)).collect();
+        assert_eq!(said.len(), 1, "said once for the two: {said:?}");
+    }
+
+    // A value comes from where the person sits, which is never a
+    // machine this one made: a worker's is refused whatever proved
+    // its link, and this machine's node is handed nothing.
+    #[tokio::test]
+    async fn a_worker_hands_the_machine_that_made_it_no_secret_s_value() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let here = quests_given_to_tern(dir.path(), &["QEST-20261210-SECRET"]);
+        let starting = steering(dir.path());
+        let mut asks = braking_node(&starting.node);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        tokio::spawn(async move {
+            let worker = Connection {
+                worker: true,
+                ..connection(reading, writing)
+            };
+            run(
+                Memory::default(),
+                &realm("skiff"),
+                worker,
+                Some(here),
+                Some(starting),
+            )
+            .await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        says(&mut far_writing, &tern_opens_taking(true)).await;
+        let sent = secret_line(1, &json!(5));
+        far_writing
+            .write_all(sent.as_bytes())
+            .await
+            .expect("it is sent");
+        let mut lines = BufReader::new(far_reading).lines();
+        let answer = started_for(&mut lines, &[1]).await.remove(&1);
+        assert_eq!(
+            answer,
+            Some(Err(
+                "skiff takes a secret's value from no worker, only from the machine that \
+                 made it"
+                    .to_owned()
+            )),
+            "a worker's is refused"
+        );
+        assert!(
+            asks.try_recv().is_err(),
+            "and skiff's node is handed nothing"
+        );
+    }
+
+    // A lead's term of 10 December 2026: a line that opens as a
+    // secret's value and doesn't read is refused in fixed words and
+    // never quoted. A parser's own words quote what it can't read, as
+    // minutes said in letters are here, and an end ends its link
+    // saying them. One that reads is a frame counted by its kind,
+    // whose print says nothing of the value.
+    #[tokio::test]
+    async fn a_line_that_names_a_secret_s_value_and_does_not_read_ends_the_reading_unquoted() {
+        let [raw, coded, hex] = secret_canary();
+        let (far, near) = tokio::io::duplex(1 << 16);
+        let (_, mut writing) = tokio::io::split(far);
+        let (mut frames, _reader) = read_frames(
+            Box::new(near),
+            (Arc::new(AtomicI64::new(0)), Arc::default()),
+            Arc::default(),
+        );
+        let hello = serde_json::to_string(&Frame::Hello(realm("kestrel").hello()));
+        let lines = format!(
+            "{}\n{}{}{{\"Ended\":{{\"session\":\"s1\"}}}}\n",
+            hello.expect("a hello"),
+            secret_line(7, &json!(5)),
+            secret_line(8, &json!(raw)),
+        );
+        writing.write_all(lines.as_bytes()).await.expect("written");
+        drop(writing);
+        let greeted = frames.recv().await.expect("a hello");
+        assert!(matches!(greeted, Ok(Frame::Hello(_))), "{greeted:?}");
+        let read = frames.recv().await.expect("a frame");
+        let read = read.expect("a value that reads is a frame");
+        assert_eq!(tally::kind(&read), "Secret", "counted by its kind");
+        let printed = format!("{read:?}");
+        for said in [&raw, &coded, &hex] {
+            assert!(
+                !printed.contains(said.as_str()),
+                "its print holds nothing of the value: {printed}"
+            );
+        }
+        let failed = frames.recv().await.expect("the reading's end");
+        let failed = failed.expect_err("one that doesn't read is no frame");
+        assert_eq!(failed.kind(), io::ErrorKind::InvalidData);
+        assert_eq!(
+            failed.to_string(),
+            "a line that named a secret's value didn't read as one, and is quoted nowhere",
+            "in fixed words that quote none of it"
+        );
+        assert!(
+            frames.recv().await.is_none(),
+            "and nothing is read after it"
+        );
     }
 
     // Council 000156, 7 December 2026: a room's node that was asked
