@@ -369,8 +369,10 @@ areas sharing one would hide one from a reader:
   room, said in the log as any ask refused.
 - `copies_ended.rs`: such a make whose time was up as the node
   started. The start lets it go in the book alone and the log says
-  so once the book does, never of a book that can't be written; one
-  that was a room is taken out of the rooms by the same start.
+  so once the book does, never of a book that can't be written,
+  giving as why that its time was up as the node found it; one
+  that was a room is taken out of the rooms by the same start,
+  which the log says too.
 - `treeless.rs`: a start that names a zone on a machine whose cut of a
   tree fails. An agent's at home for want of its folder runs nothing
   and says why last, its maker's relay begins where it would have, and
