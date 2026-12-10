@@ -3413,11 +3413,17 @@ The lines are:
     record
     anew and changes no way held: it is kept, as heard from that
     machine now, only where the very way is already held as heard
-    from that machine or from the machine `made-by` keeps, so no
+    from that machine or from the machine `made-by` keeps by a
+    record laid as this machine was made, so no
     two machines that keep each other by their own word lapse
     for their maker's silence. It is let go, which the log says,
     where none is held for the name, where another way is, and
-    where the very way is held as heard from any other end. A way
+    where the very way is held as heard from any other end. A
+    maker kept on an end's own first word (the mark
+    `said-made-by`), or whose mark can't be looked for, is such
+    another end: a way heard from it stands as it said it and
+    lapses a day after it last did, and the log names the mark
+    and what mends it. A way
     kept as heard from its own machine is one its maker says on to
     every machine it made, so no end takes that standing by being
     first to say a name, nor by saying a way it passed on itself;
@@ -3433,7 +3439,8 @@ The lines are:
     three hours is three of its sayings; past them its name stands
     on no word it still says, and the machine's own word takes
     the record as its own, as of now, so no way lapses for the
-    maker's silence. Any other is one
+    maker's silence, but over a link nothing held to its name
+    where that maker was kept on a first word. Any other is one
     passed on, kept only from the machine that made this one, or from
     a machine whose own way is held as its own word, which is why it
     says that first, a way held as its maker's word counting so only

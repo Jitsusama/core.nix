@@ -9,7 +9,9 @@
 //! end to its name before it said one: over a link nothing held,
 //! its word keeps alive the very way already held as its own or
 //! its maker's, and writes and changes no other
-//! ([`Passing::named_ahead`]). A way passed on is kept only from the machine that
+//! ([`Passing::named_ahead`]); a maker kept on an end's own first
+//! word is none for this, and a way heard from it stands as it
+//! said it ([`Maker::OnItsWord`]). A way passed on is kept only from the machine that
 //! made this one or from one that has said its own, only where none
 //! is held for its name, and never for that maker's name from
 //! another, so no machine's way is written over by another's word.
@@ -633,7 +635,8 @@ impl Passing {
     /// more, so its word writes no record anew and changes no way
     /// held: it is kept only where the very way already stands as
     /// its machine's own word or its maker's
-    /// ([`Self::stands_already`]), and else let go. A way kept as
+    /// ([`Self::stands_already`]), and else let go, the log told
+    /// why ([`Self::let_go`]). A way kept as
     /// heard from its own machine is one a maker says on to each
     /// machine it made, which keeps it as its maker's word
     /// ([`Self::say`]), so an end first to say a name, or let in by
@@ -648,11 +651,7 @@ impl Passing {
         }
         let file = self.folder.join(&name);
         if !self.named_ahead && !self.stands_already(&way, now, maker) {
-            return Err(format!(
-                "it is {name}'s own, and a machine's own word of its way, said over a link \
-                 nothing held to its name before it said one, keeps only the very way \
-                 already held as its own word or its maker's"
-            ));
+            return Err(self.let_go(&way, now, maker));
         }
         let heard = Heard {
             way,
@@ -660,6 +659,39 @@ impl Passing {
             at: now,
         };
         keep_one(&file, &heard).map_err(|error| cant_be_kept(&name, &error))
+    }
+
+    /// Why the other end's own word of `way`, said as of `now`
+    /// over a link nothing held to its name, is let go
+    /// ([`Self::hear_its_own`]). Where the very way is held as
+    /// heard from `maker`, one kept on an end's own first word,
+    /// the words say that the mark is why, what becomes of the way
+    /// and what mends it: the words any other gets say such a word
+    /// keeps the very way held as its maker's, which read false
+    /// beside a way held as heard from the machine the record
+    /// names (our council on the first-word maker, 000052: F2,
+    /// F14, F18).
+    fn let_go(&self, way: &Way, now: Timestamp, maker: &Maker) -> String {
+        let (name, here) = (&self.other, &self.machine);
+        let held = kept(&self.folder.join(name), name, now).ok().flatten();
+        if let Maker::OnItsWord(made) = maker
+            && held.is_some_and(|held| held.way == *way && held.from == *made)
+        {
+            return format!(
+                "it is {name}'s own, said over a link nothing held to its name before it \
+                 said one, and the very way is held as heard from {made}, which is kept as \
+                 having made this one only on its own first word, or by a record whose mark \
+                 of that can't be looked for: a machine's own word takes no way heard from \
+                 such a maker, so it stands as {made} said it and lapses a day after {made} \
+                 last did; a hand that knows {made} made {here} removes the mark \
+                 `said-made-by` beside `made-by` in {here}'s state, with the node stopped"
+            );
+        }
+        format!(
+            "it is {name}'s own, and a machine's own word of its way, said over a link \
+             nothing held to its name before it said one, keeps only the very way already \
+             held as its own word or its maker's"
+        )
     }
 
     /// Whether the folder of ways lists fewer entries than the ways a
@@ -691,7 +723,9 @@ impl Passing {
     /// only the maker's saying keeps its name there. Past that, or
     /// where the machine says another way, the record is its
     /// machine's own as of now, so a way never lapses for the
-    /// maker's silence.
+    /// maker's silence, but over a link nothing held to its name
+    /// where that maker was kept on an end's own first word
+    /// ([`Self::stands_already`]).
     fn stands_as_its_makers(&self, way: &Way, now: Timestamp, maker: &Maker) -> bool {
         let Some(made) = maker.another() else {
             return false;
