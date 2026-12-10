@@ -30,7 +30,7 @@
 use super::weighed::Owing;
 use super::worker::carry::holds_fence;
 use super::{ForWhom, Shared, Vouched, asks_in, carries_whole, full_for_a_carry, stands};
-use crate::carry::{ease, easing, ordered};
+use crate::carry::{ease, easing, kept, ordered};
 use crate::declared::Kind;
 use crate::record::Session;
 use crate::share::exchange::Places;
@@ -179,7 +179,8 @@ impl<S: Store> Shared<S> {
             ));
         }
         let started = self.seats_fence(target, &address)?;
-        self.none_on_way(easing::id(target), &address)?;
+        self.none_on_way(easing::id(target), &address)
+            .map_err(OnWay::said)?;
         given(self, &shares, (to, quest), &address)?;
         held_back(&shares, (quest, to), &address)?;
         self.has_room(to, &address)?;
@@ -266,22 +267,43 @@ impl<S: Store> Shared<S> {
     }
 
     /// Refuses a carry of the session `id`, standing here by
-    /// `address`, while one this node made of it, at a program's
-    /// asking or to ease its machine, is on its way: still told to
-    /// its session, or gone from here and not yet running where it
-    /// went ([`Self::easing_on_way`]). A program that asks again
-    /// before its first carry has landed, failed or stood stuck would
-    /// otherwise have the seat told twice and two carries kept. Where
-    /// the carries kept here can't be read, which are on their way
-    /// can't be told, and the seat is told nothing.
-    fn none_on_way(&self, id: &str, address: &str) -> Result<(), String> {
-        let on_way = self.easing_on_way(jiff::Timestamp::now())?;
-        match on_way.iter().find(|one| one.session == id) {
-            Some(one) => Err(format!(
+    /// `address`, while any carry of it from here is on its way,
+    /// whoever asked it: still told to its session, or gone from
+    /// here and not yet running where it went, as the person reads
+    /// each ([`kept::judged`]). A seat's own asking and a program's
+    /// are both held to it, at each judging: either asked again
+    /// before a carry of the seat has landed, failed or stood stuck
+    /// would otherwise have the seat told twice and two carries
+    /// kept. Until 10 December 2026 a program's asking read only the
+    /// carries made for a program or to ease the machine, and a
+    /// seat's own read none. Where the carries kept here can't be
+    /// read, which are on their way can't be told, and the seat is
+    /// told nothing ([`OnWay::Unread`]). Nothing is asked of what
+    /// was seen of any session where no carry kept is of this one.
+    pub(super) fn none_on_way(&self, id: &str, address: &str) -> Result<(), OnWay> {
+        let now = jiff::Timestamp::now();
+        let carries = self.carries_lately(now).map_err(OnWay::Unread)?;
+        let of_it =
+            |one: &&kept::Kept| one.said("session") == id && one.said("from") == self.machine;
+        let of_it: Vec<&kept::Kept> = carries.iter().filter(of_it).collect();
+        if of_it.is_empty() {
+            return Ok(());
+        }
+        let sightings = self.sightings();
+        let on_way = |one: &&&kept::Kept| {
+            let seen = sightings.seen(one, self.handed(one));
+            matches!(
+                kept::judged(one, &seen, now),
+                kept::State::Ordered | kept::State::Carrying
+            )
+        };
+        match of_it.iter().find(on_way) {
+            Some(one) => Err(OnWay::Told(format!(
                 "{address} was told a carry to {} at {} that this node made and hasn't seen \
                  land, fail or stand stuck, so it is told no other yet",
-                one.to, one.at
-            )),
+                one.said("to"),
+                one.at
+            ))),
             None => Ok(()),
         }
     }
@@ -324,6 +346,27 @@ pub(super) fn reason(unit: &str, from: &str, why: &str) -> Result<String, String
          says why, both with the machine that asks in a line of 1024 bytes at most that \
          holds no control or format character, so nothing was asked"
     ))
+}
+
+/// Why a carry of a session is refused for one of it on its way
+/// ([`Shared::none_on_way`]).
+pub(super) enum OnWay {
+    /// One of it is on its way, as these words say to whoever asked.
+    Told(String),
+    /// Which are can't be told, the carries kept here being unread,
+    /// as these words say, which name this node's files: the log has
+    /// said them, and a seat is answered without them.
+    Unread(String),
+}
+
+impl OnWay {
+    /// Its words whole, as a program's asking on the machine that
+    /// made this one is answered them.
+    fn said(self) -> String {
+        match self {
+            Self::Told(why) | Self::Unread(why) => why,
+        }
+    }
 }
 
 /// Refuses a carry of `address` to `to` at a program's asking where
