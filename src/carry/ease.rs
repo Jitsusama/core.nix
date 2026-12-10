@@ -4286,6 +4286,67 @@ pub(super) mod tests {
         );
     }
 
+    // The room a seat arrives at holds its reason to a bound, in bytes
+    // and in what it may show ([`crate::carry::seats_why_holds`]), and
+    // refuses the arrival, by when the seat has ended here. Eight
+    // refusals at their most ran past it (9 December 2026): the
+    // reason names as many as that room takes and counts the rest.
+    #[test]
+    fn a_carrys_reason_names_no_more_refusals_than_the_room_it_goes_to_takes() {
+        use crate::declared::{Effect, Taint};
+        let mut realm = vec![laptop("skiff", 86.0), saturated(a_room("tern", 4.6))];
+        let refusing = MOST_REFUSALS_TOLD + 2;
+        for n in 0..refusing {
+            let mut room = a_room(&format!("cloud{n}"), 4.6);
+            room.declared
+                .as_mut()
+                .expect("declared")
+                .taints
+                .push(Taint {
+                    key: "serviced".to_owned(),
+                    effect: Effect::Never,
+                    why: "x".repeat(1000),
+                });
+            realm.push(room);
+        }
+        let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
+        else {
+            panic!("expected a carry");
+        };
+        assert_eq!(to, "tern");
+        assert!(
+            crate::carry::seats_why_holds(&why),
+            "the room it goes to takes the reason, of {} bytes: {why}",
+            why.len()
+        );
+        let named = why.matches("\"cloud").count();
+        assert!(
+            (1..MOST_REFUSALS_TOLD).contains(&named),
+            "it names what refusals fit, {named} of them: {why}"
+        );
+        assert!(
+            why.ends_with(&format!("; {} more", refusing - named)),
+            "and counts the rest: {why}"
+        );
+    }
+
+    // And a reason that room would refuse whatever it names of the
+    // refusals, as one that holds a machine's name no log shows whole,
+    // is no carry's: the seat is told nothing, and the look says why.
+    #[test]
+    fn a_carry_whose_reason_the_room_would_refuse_is_not_chosen() {
+        let unseen = "te\u{200b}rn";
+        let realm = vec![laptop("skiff", 86.0), a_room(unseen, 4.6)];
+        let chosen = chose(&realm, &[cell("s1")], &hot_for(&realm, 11));
+        let Choice::Nothing { why } = &chosen else {
+            panic!("a seat is told a carry its arrival's room refuses: {chosen:?}");
+        };
+        assert!(
+            why.contains("would give a reason no room takes of a seat's arrival"),
+            "and the look says why: {why}"
+        );
+    }
+
     // #619's Mac round, F12 and F13: what a peer declares of itself is
     // free text, and the reason carries it to the arriving session.
     #[test]
