@@ -5681,10 +5681,12 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_node_that_says_on_after_keeping_a_window_is_read_to_its_end() {
         // A test lead's row of 10 December 2026: what a node says
-        // after it keeps a word is read as bytes, so more than a line
-        // holds, none of it a line or text, is read through to the
-        // node letting it go, and a word kept 46 s is told again a
-        // second on, as one that said nothing more.
+        // after it keeps a word is read as bytes, so a line of more
+        // than a reader holds, none of it text, is read through to
+        // the node letting it go, and a word kept 46 s is told again
+        // a second on, as one that said nothing more. Read as lines,
+        // that first line would end the reading at once, and the join
+        // would ask again while the node still kept its word.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let node = dir.path().join("work.sock");
         let listens = tokio::net::UnixListener::bind(&node).expect("a node's socket");
@@ -5701,6 +5703,7 @@ mod tests {
         let mut kept = serde_json::to_vec(&Reply::Ok(Response::Joined)).expect("an answer");
         kept.push(b'\n');
         kept.resize(kept.len() + 65536, 0xff);
+        kept.push(b'\n');
         writing.write_all(&kept).await.expect("the word is kept");
         tokio::time::sleep(Duration::from_secs(46)).await;
         let gone = Instant::now();
