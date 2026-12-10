@@ -25,17 +25,21 @@ in
   options.viasTaints = lib.mkOption {
     # A whole path of plain words: none a unit would rewrite (`%`), and
     # none a Mac's agent, which rewrites nothing, would take as said.
-    type = lib.types.nullOr (lib.types.strMatching "/[A-Za-z0-9@_+=:,./-]+");
+    # None ends as a folder does or holds an empty part, since no such
+    # name is a file's.
+    type = lib.types.nullOr (lib.types.strMatching "(/[A-Za-z0-9@_+=:,.-]+)*/[A-Za-z0-9@_+=:,.-]+");
     default = null;
-    example = "/home/someone/.config/mycelium/vias-taints";
+    # No name core writes in that folder: its files of vias are
+    # `vias-REALM`.
+    example = "/home/someone/.config/mycelium/taints";
     description = ''
       The file the home realm's node reads taints from, a line
       `MACHINE KEY WHY` each, WHY optional: work that doesn't tolerate
       KEY never goes to MACHINE. The node reads it at each placement,
       so a line written holds a machine out at once, with no switch and
       no start, and a line taken out lets it back once two reads
-      running lack it. It only narrows where work goes. Write it whole,
-      by a new file renamed over the old.
+      running lack it. It only keeps work off machines and never sends
+      it to one. Write it whole, by a new file renamed over the old.
 
       Name a file in a folder that is there before the node starts,
       that root or the account owns and that neither its group nor
@@ -47,10 +51,17 @@ in
       write, is refused, and until a first read is taken the node sends
       no work to another machine and has none made. So read the
       folder's owner and mode on the machine before naming the file.
+      The node's journal says once when the file is refused and once
+      when it is read again; mending the folder or the file ends the
+      refusal at the next placement, with no start. Whatever runs as
+      the account can write the file, and so keep work off every
+      machine: name one no fenced command can write.
 
-      Null, the default, tells the node no file. A source that names no
-      such flag is not told and the switch warns. On Linux, where no
-      switch restarts a node, it takes hold at the node's next start.
+      Null, the default, tells the node no file, and a machine in no
+      realm runs no node to tell. A source that names no such flag is
+      not told and the switch warns: no line of the file holds a
+      machine out then. On Linux, where no switch restarts a node, it
+      takes hold at the node's next start.
     '';
   };
 

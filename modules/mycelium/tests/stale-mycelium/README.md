@@ -20,3 +20,10 @@ And one it keeps, so a pattern made too strict refuses its case:
 - `reshaped/`: after #381, with both lines in forms the patterns still
   accept, a `pub(crate)` field and a `fn leads` with a lifetime, so a node
   built from it carries.
+
+And one for a flag core hands a node only where the source names it,
+with neither of the two files:
+
+- `flagless/`: a `main.rs` that names `vias_taints` only in a comment and
+  by a longer name, so `checks.nix` shows a node built from it isn't told
+  `--vias-taints` and the switch warns.

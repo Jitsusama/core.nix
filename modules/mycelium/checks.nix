@@ -1616,42 +1616,56 @@ onLinux {
   # on a Mac, and no further realm's node is. A machine that names none
   # hands none, since a file in a folder others may write would keep
   # work off every machine; a node built from a source without the flag
-  # is handed none and the switch warns. A name that is no whole path
-  # of plain words is refused. It proves what a node is handed, not
-  # what a node reads of the file nor that its folder is fit.
+  # is handed none and the switch warns, shown by a stand-in whose
+  # main.rs names the flag only in a comment and by a longer name. A
+  # name that is no whole path of plain words, or that ends as a folder
+  # does, is refused. It proves what a node is handed, not what a node
+  # reads of the file nor that its folder is fit; that the locked node
+  # takes the flag is mycelium-node-takes-its-flags'.
   mycelium-hands-the-home-node-a-taints-file =
     holds "mycelium-hands-the-home-node-a-taints-file"
       "A machine naming a taints file doesn't hand it to its home realm's node alone; or one naming none, or a node built from a source without the flag, is handed one; or the switch doesn't warn of that source; or a name that is no whole path of plain words is taken; or the locked mycelium names no such flag."
       (
         let
-          file = "/a/config/mycelium/vias-taints";
+          file = "/a/config/mycelium/taints";
           hands = lib.hasInfix " --vias-taints ";
           handed = words: lib.hasInfix " --vias-taints ${file} " " ${words} ";
           naming = name: both // { viasTaints = name; };
           # A node's words, by its unit on Linux and its agent on a Mac.
-          unitOf = set: unit: toString (linux set).systemd.user.services.${unit}.Service.ExecStart;
-          agentOf = set: agent: toString (mac set).launchd.agents.${agent}.config.ProgramArguments;
-          stale = withoutAs (naming file);
+          byUnit = home: unit: toString home.systemd.user.services.${unit}.Service.ExecStart;
+          byAgent = home: agent: toString home.launchd.agents.${agent}.config.ProgramArguments;
+          told = linux (naming file);
+          toldMac = mac (naming file);
+          untoldMac = mac both;
+          # An account whose node is built from a source with a main.rs
+          # that has no line of code naming the flag.
+          flagless =
+            settings:
+            account (machineFrom bareNixos self.nixosModules.workstation (standIn "flagless") settings);
+          lacking = flagless (naming file);
           warns = home: lib.filter (lib.hasInfix "viasTaints") home.warnings;
-          taken = name: (builtins.tryEval (unitOf (naming name) "mycelium")).success;
+          taken = name: (builtins.tryEval (byUnit (linux (naming name)) "mycelium")).success;
         in
-        handed (unitOf (naming file) "mycelium")
-        && handed (agentOf (naming file) "mycelium")
-        && !(hands (unitOf (naming file) "mycelium-other"))
-        && !(hands (agentOf (naming file) "mycelium-other"))
-        && warns (linux (naming file)) == [ ]
-        && !(hands (unitOf both "mycelium"))
-        && !(hands (agentOf both "mycelium"))
-        && !(hands (toString stale.systemd.user.services.mycelium.Service.ExecStart))
-        && map (lib.hasInfix "(stand-in-without)") (warns stale) == [ true ]
-        && warns (withoutAs both) == [ ]
+        handed (byUnit told "mycelium")
+        && handed (byAgent toldMac "mycelium")
+        && !(hands (byUnit told "mycelium-other"))
+        && !(hands (byAgent toldMac "mycelium-other"))
+        && warns told == [ ]
+        && !(hands (byUnit bothOn "mycelium"))
+        && !(hands (byAgent untoldMac "mycelium"))
+        && !(hands (byUnit lacking "mycelium"))
+        && map (lib.hasInfix "(stand-in-flagless)") (warns lacking) == [ true ]
+        && warns (flagless both) == [ ]
         && lib.elem "    vias_taints: Option<PathBuf>," (lockedLines "main.rs")
         && taken file
         && !(lib.any taken [
-          "%h/vias-taints"
-          "/a/%t/vias-taints"
-          "a/vias-taints"
-          "/a folder/vias-taints"
+          "%h/taints"
+          "/a/%t/taints"
+          "a/taints"
+          "/a folder/taints"
+          "/a/folder/"
+          "/a//taints"
+          "/"
           ""
         ])
       );
@@ -2445,6 +2459,10 @@ onLinux {
           (toString
             (linux (links // { recallsWith = [ "/bin/reader" ]; }))
             .systemd.user.services.mycelium.Service.ExecStart
+          )
+          # The node of a machine that names a taints file.
+          (toString
+            (linux (links // { viasTaints = "/a/taints"; })).systemd.user.services.mycelium.Service.ExecStart
           )
         ]
       );
