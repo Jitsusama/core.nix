@@ -25070,8 +25070,12 @@ it again. A hold no session stands in, one two sessions claim and a
 session a host runs have no line; a host brings its own back.
 
 A line is taken away, which the log says, at the look that finds its
-hold ended as asked or its session carried from here, and as its
-session is seen standing in a newer hold. Any other end keeps the
+hold ended as asked or its session carried from here since that hold
+began, and, once its own hold is gone, as its session is seen
+standing in a newer hold. A session's id is its seat's own word, so
+while two holds that lie here say one id both lines are kept. A carry
+ordered before a hold began is one its session came back from, and
+takes no line of it. Any other end keeps the
 line, with `"ended"` saying when, until the first look two minutes
 or more after it: a machine going down ends every program on it, and
 a node that lived a moment longer would take each for a session that
