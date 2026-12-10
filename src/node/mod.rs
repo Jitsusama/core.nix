@@ -8453,7 +8453,10 @@ impl Admits {
     /// agent's, granted or not, since its booking says who pays for it and
     /// may let it go, not who may use it; the person's own starts are held
     /// to the person's machines all the same, never where an agent's make
-    /// booked, whose worker home that agent wrote. A booking for nobody
+    /// booked, whose worker home that agent wrote. What a carry's line
+    /// lends ([`Self::Lent`]) reads no room as every agent's either: it
+    /// takes a machine booked for its address and no other booked one.
+    /// A booking for nobody
     /// told (`None`), as one written before makes told askers, is read as
     /// an agent's whose asker is unknown, as one for [`made::UNKNOWN`] is,
     /// so that worker's home is held from the person's starts too. It is
@@ -9682,8 +9685,8 @@ struct WeighedBy {
     counts: Counts,
     /// Where it is the arrival of a carry this node kept, the
     /// session that carry is of and the address its line names, which
-    /// the machine the start names stood booked for as it was read
-    /// ([`Shared::carried_as`]).
+    /// the machine the start names stood booked for, or stood booked
+    /// for nobody, as it was read ([`Shared::carried_as`]).
     carried: Option<(String, String)>,
 }
 
@@ -22631,8 +22634,13 @@ impl<S: Store> Shared<S> {
     /// the session had ended here and started nowhere. The address
     /// is read off this node's own line and never off the asker, and
     /// only where it reads as one ([`address_told`]), so it opens no
-    /// machine the session's own start couldn't take, none where no
-    /// such carry was kept, and narrows nothing its asker would take.
+    /// machine the session's own start couldn't take and none where no
+    /// such carry was kept. It is lent only where its asker's own
+    /// bookings don't take that machine as this reads it, and what is
+    /// lent then stands in the asker's place, not beside it: a
+    /// machine made a room for agents between this reading and the
+    /// weighing takes no start by it, though an agent that asks it
+    /// would by then take that room itself.
     /// It places the start alone: a machine stopped or to be made is
     /// still started and made for who asks.
     ///
@@ -22713,9 +22721,11 @@ impl<S: Store> Shared<S> {
     /// node kept to the one machine it names
     /// ([`Self::carries_arriving`], within [`ARRIVES_PLACED_WITHIN`]),
     /// the session it arrives of and the address that carry's line
-    /// names, where that machine stands booked for it as this is
-    /// read; whether it still does is asked as the address is lent
-    /// ([`Self::lent`]). The person's own only where the person asks
+    /// names, where that machine stands booked for it, or for nobody
+    /// at all, as this is read; whether it is booked for it is asked
+    /// as the address is lent ([`Self::lent`]), so a machine first
+    /// booked since, for another, is said to lend nothing though it
+    /// was never that address's. The person's own only where the person asks
     /// (`persons`).
     fn carried_as(&self, persons: bool, asked: &Start) -> Option<(String, String)> {
         let [Need::Machine(to)] = asked.work.needs.as_slice() else {
