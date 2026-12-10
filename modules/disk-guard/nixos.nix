@@ -103,7 +103,8 @@ in
       # since `each` gives every account the names. A machine that keeps
       # one of these folders elsewhere, or has named it as a class of
       # its own, replaces the class here by its name or sets it to null:
-      # of two classes on one root, one counts nothing.
+      # of two classes on one root one would count nothing, so the
+      # guard refuses the pair at build.
       account.classes = {
         "agents' work trees" = inHome {
           roots = inHomes [ ".local/state/pi/agentic-harness.pi/work/trees" ];
