@@ -1165,6 +1165,70 @@ mod tests {
         .await;
     }
 
+    /// What reading a frame said went wrong, where the host wrote
+    /// `sent` and then ended the connection.
+    async fn broke_after(sent: &[u8]) -> String {
+        let (mut near, far) = tokio::io::duplex(sent.len().max(1));
+        let mut frames = Frames::new(BufReader::new(far));
+        near.write_all(sent).await.expect("written");
+        drop(near);
+        let broke = frames.next().await.expect_err("no frame was whole");
+        assert_eq!(
+            broke.kind(),
+            io::ErrorKind::InvalidData,
+            "as a broken frame is"
+        );
+        broke.to_string()
+    }
+
+    // Joel, 10 December 2026, of a window that said «the host sent a
+    // frame longer than 1 MiB, or cut short»: one line named two
+    // faults, and which of them it was is what whoever reads it needs.
+    #[tokio::test]
+    async fn a_frame_past_the_longest_is_said_as_too_long_and_not_as_one_cut_short() {
+        bounded(async {
+            let long = vec![b'x'; LONGEST_FRAME + 1];
+            assert_eq!(
+                broke_after(&long).await,
+                "the host sent a frame longer than 1 MiB",
+                "the longest and a byte more, with no end"
+            );
+            // The longest itself, with its end, is a frame: read, and
+            // found to be no JSON.
+            let mut most = vec![b'x'; LONGEST_FRAME];
+            most.push(b'\n');
+            assert_eq!(
+                broke_after(&most).await,
+                "the host sent a frame that isn't JSON",
+                "the longest a frame may be is read whole"
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_host_that_ends_inside_a_frame_is_said_so_with_how_far_in_it_ended() {
+        bounded(async {
+            assert_eq!(
+                broke_after(br#"{"type": "out"#).await,
+                "the host ended the connection 13 bytes into a frame",
+                "a frame begun and never ended"
+            );
+            assert_eq!(
+                broke_after(b"{").await,
+                "the host ended the connection 1 byte into a frame",
+                "one byte is said as one"
+            );
+            let nearly = vec![b'x'; LONGEST_FRAME];
+            assert_eq!(
+                broke_after(&nearly).await,
+                format!("the host ended the connection {LONGEST_FRAME} bytes into a frame"),
+                "the longest with no end is one cut short, not one too long"
+            );
+        })
+        .await;
+    }
+
     #[tokio::test]
     async fn a_host_that_goes_away_mid_join_lets_the_viewer_go() {
         bounded(async {
