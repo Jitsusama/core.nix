@@ -2260,6 +2260,9 @@ mod kept {
     /// The terminal's child end, open for as long as the holder holds it.
     pub(super) struct ChildEnd {
         pts: pty_process::Pts,
+        /// The modes the end had as it was opened, none where they
+        /// could not be read.
+        modes: Option<rustix::termios::Termios>,
     }
 
     impl ChildEnd {
@@ -2269,16 +2272,30 @@ mod kept {
         pub(super) fn open(size: Size) -> io::Result<(pty_process::Pty, Self, Never)> {
             let (pty, pts) = pty_process::open().map_err(io::Error::other)?;
             pty.resize(size_of(size)).map_err(io::Error::other)?;
-            Ok((pty, Self { pts }, Never))
+            let modes = rustix::termios::tcgetattr(&pts).ok();
+            Ok((pty, Self { pts, modes }, Never))
         }
 
         /// Starts `command` on the end at `size`, which the end, never
-        /// closed, keeps from the last start.
+        /// closed, keeps from the last start. Its modes it keeps too,
+        /// so they are set as they were when it was opened: a program
+        /// ended by a signal put nothing back, and one that had the
+        /// terminal hand each key over as typed left the next start
+        /// one that echoed nothing and read no line (our council
+        /// 000135 of 10 December 2026). What was typed and not read
+        /// is kept, as it was before: a person types on while a
+        /// program starts again.
         pub(super) fn start(
             &self,
             command: tokio::process::Command,
             _size: Size,
         ) -> io::Result<tokio::process::Child> {
+            use rustix::termios::{OptionalActions, tcsetattr};
+            if let Some(modes) = &self.modes {
+                // A terminal that takes no modes starts its program
+                // as it is, which is what every start did before.
+                let _ = tcsetattr(&self.pts, OptionalActions::Now, modes);
+            }
             on_end(command, self.pts.as_fd())
         }
     }
@@ -3850,6 +3867,35 @@ mod tests {
         assert!(
             !window.seen.contains("Parked") && !window.seen.contains("parked"),
             "it is never shown as parked: {:?}",
+            window.seen
+        );
+    }
+
+    // A program ended by a signal puts nothing back: one that had its
+    // terminal hand each key over as typed, as a join does while it
+    // hears keys, left the next start a terminal that echoes nothing
+    // and reads no line (our council 000135 of 10 December 2026).
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_program_started_again_finds_its_terminal_as_its_first_start_did() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, _holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window
+            .types("stty -icanon -isig -echo; echo set $((40 + 2)); kill -USR2 $$\r")
+            .await;
+        window.sees("set 42").await;
+        runs_anew(&dir, &mut changes, held.pid).await;
+        let modes =
+            "case \"$(stty -a)\" in *-icanon*|*-isig*|*\"-echo \"*) m=typed;; *) m=lined;; esac";
+        window
+            .types(&format!("{modes}; echo modes $m $((3 + 4))\r"))
+            .await;
+        window.sees(" 7").await;
+        assert!(
+            window.seen.contains("modes lined 7"),
+            "the second start reads by the line, echoing, as the first did: {:?}",
             window.seen
         );
     }
