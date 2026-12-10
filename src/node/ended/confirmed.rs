@@ -25,8 +25,14 @@
 //! file keeps every other machine's word of the id out of this
 //! node's store, so the lane reads as back nowhere though it may
 //! run where it landed, and only its own machine can say. Where
-//! that machine can't be asked the lane waits for a look at which
-//! it can, for as long as it is due.
+//! no link reaches that machine at a look, nor rests, the lane
+//! waits for a look at which one does, for as long as it is due.
+//! Once asked, an ask that couldn't be put hushes it as any answer
+//! but `ended` does. The hush lasts while the presence stands: the
+//! look that finds it gone knows the lane's going anew
+//! ([`super::goings::Noticed::shown_again`]), so the lane drops
+//! out of those due for its settle, its ask is let go, and it is
+//! asked and told as any lane is.
 //!
 //! What bounds the asking, each said in RETRIES.md too. A lane is
 //! asked of once while this node lives and the lane is due, never
@@ -231,7 +237,9 @@ impl<S: Store> Shared<S> {
     /// an ask, and one answered with what was said. But a lane shut
     /// out ([`Lost::shut_out`]) is passed on only where its machine
     /// answered that it ended: one whose machine can't be asked is
-    /// left out of this look, and one answered otherwise for good.
+    /// left out of this look, and one answered otherwise, or whose
+    /// ask couldn't be put once out, for as long as the presence
+    /// that shuts it out stands.
     pub(in crate::node) fn lanes_asked_there(
         &self,
         lanes: Vec<Lost>,
