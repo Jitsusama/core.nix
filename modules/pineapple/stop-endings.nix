@@ -13,13 +13,13 @@
 # another name for that type, an alias or `c_int`, is seen no more
 # than a bare number where it decides. That mycelium's program ends with
 # `status` of how the ask ended, having printed `word` first, is as its
-# src/main.rs read at 346ed52c, and nothing here holds it. Nor is the
+# src/main.rs read at 80696ff3, and nothing here holds it. Nor is the
 # other thing that ends 64 held: the client ends so on words it can't
 # read as a command, which no arm of the match says. Nor a drop's
 # status or word: pineapple ends a stop by a keep and asks no drop, so
 # a drop is weighed only where it would be read as a keep. Nor that
 # the crate compiles the file read: its src/lib.rs names it by
-# `pub mod stop_kept;` at 346ed52c, and a file left at that path
+# `pub mod stop_kept;` at 80696ff3, and a file left at that path
 # which nothing names would be read here all the same.
 #
 # The program ends with a status outside the match too, whatever was
@@ -29,7 +29,7 @@
 # those would have every such failure read as that way, so none may
 # (`beyond`). 255 is not among them: the client ends `run` with it
 # where its command couldn't run (`DIDNT_RUN` in its src/main.rs at
-# 346ed52c), and nothing else does. And a status is read only from a
+# 80696ff3), and nothing else does. And a status is read only from a
 # function that gives a `u8`, as the program ends with what it gives
 # (`stop_ended` there): a wider type could hold 321, which a program
 # ends as 65. What `word` gives its word as is not held: each arm must

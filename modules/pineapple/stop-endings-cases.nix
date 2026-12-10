@@ -8,20 +8,21 @@
 { lib, reading }:
 let
   # The stand-ins' own names, as stop-endings.nix's `real` gives the
-  # real ones. One case reads a node by others, so the reading is shown
-  # to go by the names it is given.
+  # real ones, each pair in the order the reading's lines come. One
+  # case reads a node by others, so the reading is shown to go by the
+  # names it is given.
   named = {
-    decided = {
-      UNREACHED = "Unreached";
-      REFUSED = "Refused";
-      UNREAD_HERE = "Unasked";
-      NOT_ITS_MAKER = "NotItsMaker";
-      NO_FOLDER = "NoFolder";
-      TOO_OLD = "TooOld";
-    };
     keep = "Kept";
     unknown = "Unknown";
     drop = "Dropped";
+    decided = {
+      NOT_ITS_MAKER = "NotItsMaker";
+      NO_FOLDER = "NoFolder";
+      REFUSED = "Refused";
+      TOO_OLD = "TooOld";
+      UNREACHED = "Unreached";
+      UNREAD_HERE = "Unasked";
+    };
   };
   shorts = reading named;
   # The stand-ins that agree: a node's two matches, between two blocks
