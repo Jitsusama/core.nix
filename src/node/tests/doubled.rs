@@ -318,3 +318,128 @@ async fn of_a_double_the_one_this_nodes_book_started_keeps_the_purpose() {
         "the one that only says the quest borrows the booked one's: {forage}"
     );
 }
+
+/// `store` told of `session` at `address`, living on `machine` and
+/// working on [`QUEST`], held there as `held`, with `more` of its
+/// presence, as a link carries one.
+fn far_rowing(store: &Memory, (session, address): (&str, &str), at: (&str, &str), more: &Value) {
+    let (machine, held) = at;
+    let mut said = json!({"session": session, "addresses": [address], "groups": [],
+           "busy": true, "state": "working", "quest": QUEST, "heldAs": held,
+           "at": jiff::Timestamp::now().to_string()});
+    for (field, value) in more.as_object().into_iter().flatten() {
+        said[field] = value.clone();
+    }
+    store.start_elsewhere(session, machine, said);
+}
+
+/// The book at `shared` keeping a start asked `by`, an agent's
+/// counted toward KESTRL where it is one, landed as `held` on
+/// `machine`.
+fn booked(shared: &Shared<Memory>, by: &Value, (machine, held): (&str, &str)) {
+    let at = jiff::Timestamp::now().as_millisecond();
+    let line = json!({"at": at, "by": by, "started_by": "KESTRL"});
+    let asked: starts::Kept = serde_json::from_value(line).expect("a start");
+    let admitted = shared.starts.admit(asked).expect("it may start");
+    shared
+        .starts
+        .keep(admitted, Ok((machine.to_owned(), held.to_owned())), 0);
+}
+
+/// What OAR001's forage says of the purpose: its own, whose it
+/// borrows, and its doubles.
+fn oar1_says(shared: &Shared<Memory>) -> (Option<Value>, Option<Value>, Value) {
+    let forage = said(shared, forage::KIND)["forage:OAR001"].clone();
+    (
+        forage.get("purpose").cloned(),
+        forage.get("borrows").cloned(),
+        forage["doubles"].clone(),
+    )
+}
+
+/// Skiff holding OAR001, which declares a subject and so would hold
+/// by the order before the book.
+fn skiff_declaring(dir: &Path) -> (Shared<Memory>, Memory) {
+    let here = [(
+        "s-oar1",
+        "OAR001",
+        json!({"subjects": ["harbour:tides"]}),
+        true,
+    )];
+    skiff_rowing(dir, &here, &[])
+}
+
+// A test lead's row of 10 December 2026: the book's start is matched
+// by its machine and its hold, so a session that says that hold's id
+// from another machine is not the one it started, and holds nothing
+// by it.
+#[tokio::test]
+async fn a_booked_holds_id_said_from_another_machine_books_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store) = skiff_declaring(dir.path());
+    far_rowing(
+        &store,
+        ("s-oar2", "OAR002"),
+        ("kestrel", "5e552022"),
+        &json!({}),
+    );
+    booked(&shared, &json!({"Agent": "fence"}), ("wren", "5e552022"));
+    shared.read_sessions();
+    assert_eq!(
+        oar1_says(&shared),
+        (Some(json!(PURPOSE)), None, json!(["s-oar2"])),
+        "wren's hold is not kestrel's, so the one declaring holds"
+    );
+}
+
+// The same row: where the book started both of a double, it doesn't
+// tell them apart, and the order before it does: the one that
+// declares a subject, though the other's id is the less.
+#[tokio::test]
+async fn of_two_both_booked_the_order_before_the_book_holds() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store) = skiff_declaring(dir.path());
+    far_rowing(
+        &store,
+        ("s-oar2", "OAR002"),
+        ("kestrel", "5e552022"),
+        &json!({}),
+    );
+    let subjects = json!({"subjects": ["harbour:oars"]});
+    far_rowing(
+        &store,
+        ("s-oar3", "OAR003"),
+        ("kestrel", "5e553033"),
+        &subjects,
+    );
+    let agent = json!({"Agent": "fence"});
+    booked(&shared, &agent, ("kestrel", "5e552022"));
+    booked(&shared, &agent, ("kestrel", "5e553033"));
+    shared.read_sessions();
+    assert_eq!(
+        oar1_says(&shared),
+        (None, Some(json!("OAR003")), json!(["s-oar2", "s-oar3"])),
+        "of the two booked, the one declaring holds"
+    );
+}
+
+// The same row: a start the book keeps as the person's names no
+// starter, so it books nothing, and the order before the book holds.
+#[tokio::test]
+async fn a_start_the_book_keeps_as_the_persons_books_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store) = skiff_declaring(dir.path());
+    far_rowing(
+        &store,
+        ("s-oar2", "OAR002"),
+        ("kestrel", "5e552022"),
+        &json!({}),
+    );
+    booked(&shared, &json!("Person"), ("kestrel", "5e552022"));
+    shared.read_sessions();
+    assert_eq!(
+        oar1_says(&shared),
+        (Some(json!(PURPOSE)), None, json!(["s-oar2"])),
+        "the person's start names no starter"
+    );
+}
