@@ -53,6 +53,29 @@ fn room_lacks(told: &Path, lacks: &str) {
     fs::write(told, record.to_string()).expect("its queue keeps its record");
 }
 
+/// Writes the record `told` as a queue wrote it that last kept it
+/// `ago` seconds before now, saying a session there lacks nothing.
+fn room_kept_ago(told: &Path, ago: i64) {
+    let heartbeat = jiff::Timestamp::now().as_second() - ago;
+    let room = json!({"vms": 0, "builds": 0, "running": {}, "waiting": 0,
+                      "runningCores": {"said": 0, "unsaid": 0}});
+    let record = json!({"v": 1, "at": jiff::Timestamp::now().to_string(),
+                        "heartbeat": heartbeat, "room": room});
+    fs::write(told, record.to_string()).expect("its queue keeps its record");
+}
+
+/// What the log is told where no return is begun since the record
+/// `told` doesn't say what a session there would lack, up to why it
+/// doesn't.
+fn unsaid_by(told: &Path) -> String {
+    format!(
+        "no session the boot before this one ended is begun again at this look, since \
+         this machine would run none now: its room's record doesn't say what a session \
+         there would lack, since {}",
+        told.display()
+    )
+}
+
 /// Has skiff declare what `declaring` makes of its declaration.
 fn declares(skiff: &Shared<Memory>, declaring: impl FnOnce(&mut crate::declared::Declared)) {
     let mut said = crate::declared::read(&skiff.declared).expect("it declares");
@@ -258,5 +281,132 @@ async fn a_return_no_machine_takes_now_is_asked_again_at_the_pace_its_line_keeps
     assert!(
         waits(dir.path(), "w1", 0).await["why"].is_null(),
         "and its line says it began"
+    );
+}
+
+// A room's record sits in a folder every boot empties, and nothing
+// orders its keeper's first write ahead of the node's first look. A
+// node told of a record that isn't there can't tell what a session
+// would lack, so it begins none and marks no line, the log saying
+// why once. The record's first word, that the room lacks a feed,
+// holds the return back as any lack does, and the look after it
+// lacks nothing begins the session, on a room marked to take no new
+// seat.
+#[tokio::test]
+async fn a_return_waits_for_the_record_its_room_has_not_written_yet() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = booted(dir.path());
+    let told = feels_its_room(&mut skiff, dir.path());
+    declares(&skiff, |said| {
+        said.taints.push(crate::declared::Taint {
+            key: "kept-for-runs".to_owned(),
+            effect: crate::declared::Effect::Never,
+            why: "kept for runs: no seat is placed or carried here".to_owned(),
+        });
+    });
+    let before = crate::lines::said().len();
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "u1", ("s-early", "EARL01"), &none);
+    for _ in 0..2 {
+        assert!(
+            looks_and_begins_none(&skiff, dir.path()).await,
+            "none is begun while its room's record isn't there"
+        );
+    }
+    assert!(
+        line(dir.path(), "u1").is_some_and(|line| line["again"].is_null()),
+        "and its line is as it was, to be asked at a later look"
+    );
+    let absent = format!("{} isn't there", unsaid_by(&told));
+    assert_eq!(said_since(before, &absent), 1, "said once for the cause");
+    room_lacks(&told, "tool-gateway");
+    assert!(
+        looks_and_begins_none(&skiff, dir.path()).await,
+        "nor while the record's first word is that a session would lack a thing"
+    );
+    let lacks = "since this machine would run none now: its room says a session there would \
+                 lack tool-gateway";
+    assert_eq!(
+        said_since(before, lacks),
+        1,
+        "which the log says as its own cause"
+    );
+    room_lacks(&told, "");
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    assert_eq!(
+        given_after(&given[0], "--session"),
+        "s-early",
+        "the look after its room says it lacks nothing begins it"
+    );
+}
+
+// A keeper that has stopped writing leaves a record that says what
+// the room lacked once. A node reads one nobody has kept within two
+// minutes as no word at all, so it begins none, marks no line and
+// says why once; the look after the record is kept again begins the
+// session.
+#[tokio::test]
+async fn a_return_waits_while_nobody_keeps_its_rooms_record() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = booted(dir.path());
+    let told = feels_its_room(&mut skiff, dir.path());
+    room_kept_ago(&told, 180);
+    let before = crate::lines::said().len();
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "u2", ("s-unkept", "UNKP01"), &none);
+    for _ in 0..2 {
+        assert!(
+            looks_and_begins_none(&skiff, dir.path()).await,
+            "none is begun while nobody keeps its room's record"
+        );
+    }
+    assert!(
+        line(dir.path(), "u2").is_some_and(|line| line["again"].is_null()),
+        "and its line is as it was, to be asked at a later look"
+    );
+    let unkept = format!("{} wasn't kept within two minutes of now", unsaid_by(&told));
+    assert_eq!(said_since(before, &unkept), 1, "said once for the cause");
+    room_kept_ago(&told, 0);
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    assert_eq!(
+        given_after(&given[0], "--session"),
+        "s-unkept",
+        "the look after its record is kept again begins it"
+    );
+}
+
+// A record that can't be read as one says nothing of what a session
+// would lack either: none is begun, no line is marked and the log
+// says why once, until a look reads it.
+#[tokio::test]
+async fn a_return_waits_while_its_rooms_record_cannot_be_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = booted(dir.path());
+    let told = feels_its_room(&mut skiff, dir.path());
+    fs::write(&told, "{").expect("half a record is written");
+    let before = crate::lines::said().len();
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "u3", ("s-unread", "UNRD01"), &none);
+    for _ in 0..2 {
+        assert!(
+            looks_and_begins_none(&skiff, dir.path()).await,
+            "none is begun while its room's record can't be read"
+        );
+    }
+    assert!(
+        line(dir.path(), "u3").is_some_and(|line| line["again"].is_null()),
+        "and its line is as it was, to be asked at a later look"
+    );
+    let unread = format!("{} is no queue's record", unsaid_by(&told));
+    assert_eq!(said_since(before, &unread), 1, "said once for the cause");
+    room_lacks(&told, "");
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    assert_eq!(
+        given_after(&given[0], "--session"),
+        "s-unread",
+        "the look that reads its record begins it"
     );
 }
