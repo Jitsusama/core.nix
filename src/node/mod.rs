@@ -31103,6 +31103,8 @@ mod tests {
     // And the sessions held here that a far machine's link says live
     // there.
     mod twice_held;
+    // And a start asked here of a session a hold here resumes.
+    mod held_already;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:
