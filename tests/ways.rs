@@ -956,10 +956,8 @@ fn an_end_its_makers_word_let_in_passes_ways_on_once_its_own_word_takes_the_reco
 // the way such a maker passed on holds no end to its name, and the
 // word of an end nothing held makes no way heard from that maker its
 // own, however long ago it was said (our council on the weighing
-// again, 000050: F2, F7, F18). The record stays the maker's. Whether
-// such an end passes ways on is held here neither way: it waits on
-// a walk of which rooms keep their maker on a first word (the
-// owner's seat, e8f0c6f1, 10 December 2026).
+// again, 000050: F2, F7, F18). The record stays the maker's. That
+// such an end passes no way on is the case below.
 #[test]
 fn an_end_a_first_word_makers_way_let_in_takes_no_record_that_maker_said() {
     let home = tempfile::tempdir().expect("the node's home");
@@ -984,6 +982,55 @@ fn an_end_a_first_word_makers_way_let_in_takes_no_record_that_maker_said() {
         kept(home, &ways.join("gull")),
         ("skiff".to_owned(), line),
         "its own word took a record a first-word maker said four hours before: {log}"
+    );
+}
+
+// What the case above held neither way. Such an end had said the
+// very way held, and the record was read as its maker's whether laid
+// as the machine was made or kept on an end's first word, so the
+// end read as one whose own way stood and what it passed on was
+// kept: a room first to say it made this one passed a way on under
+// another's name, let that name's key in by it, and through that
+// end said ways under any name not held. A record kept on a first
+// word bears out no end for this either (our council 000054: F11;
+// the owner's seat, bf130797, 10 December 2026, once a walk of 38
+// rooms found the mark on none).
+#[test]
+fn an_end_a_first_word_makers_way_let_in_passes_no_way_on() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    // skiff says first that it made kestrel, and is kept on that
+    // word, which holds no end to its name ahead.
+    let _maker = linked(home, "skiff", true);
+    let state = home.join("s").join("mycelium");
+    made(home, &state.join("made-by"), PATIENCE);
+    assert!(state.join("said-made-by").exists(), "kept with its mark");
+    let line = way("gull", "192.0.2.12");
+    heard(&ways, "gull", &line, "skiff", SignedDuration::from_hours(2));
+    let mut far = linked_by_a_way(home, "gull", "skiff");
+    far.declares_as_it_does("gull");
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (line, minute),
+        (way("tern", "192.0.2.10"), minute),
+    ]));
+
+    let log = far.ended();
+    assert!(
+        !ways.join("tern").exists(),
+        "a way passed on by an end a first-word maker's way let in is kept: {log}"
+    );
+    // Judged and refused, as one from any end whose own way doesn't
+    // stand: no file is kept either where the way is never judged
+    // (our council on the cut, 000062: F2, F9, F16, F20).
+    let refused = "it is a way to tern, and one passed on is kept only from the machine that \
+                   made this one or from one that has said its own way over its own link";
+    assert!(
+        log.contains(refused),
+        "its way to tern goes unjudged, or is refused in other words: {log}"
     );
 }
 

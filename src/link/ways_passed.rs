@@ -1959,6 +1959,34 @@ mod tests {
         );
     }
 
+    // What such an end passes on stood on one case through the
+    // binary (our council on the cut, 000062: F3, F10, F23). An end
+    // nothing held to its name, let in by the key of a way the
+    // maker passed on, whose very way is held as heard from a
+    // maker kept on an end's first word, passes no way on; held as
+    // heard from a maker laid as this machine was made, it does.
+    #[test]
+    fn an_end_a_ways_key_let_in_passes_ways_on_by_a_laid_makers_word_of_its_way_alone() {
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let lately = now - SignedDuration::from_hours(1);
+        let makers = [
+            (Maker::OnItsWord("heron".to_owned()), false),
+            (Maker::Another("heron".to_owned()), true),
+        ];
+        for (maker, passes) in makers {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            holds(dir.path(), "osprey", "heron", lately);
+            let mut passing = with_osprey_unheld(dir.path());
+            passing.let_in_by_a_way("heron");
+            passing.hear(vec![says("osprey", now), says("tern", now)], now, &maker);
+            assert_eq!(
+                dir.path().join("tern").exists(),
+                passes,
+                "a way an end a way's key let in passed on, its own held as heard from {maker:?}"
+            );
+        }
+    }
+
     // The word let go for a first-word maker was let go with the
     // words any other is: that it «keeps only the very way already
     // held as its own word or its maker's», where the way on disk
