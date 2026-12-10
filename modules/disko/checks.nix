@@ -59,7 +59,8 @@
     pkgs.runCommandLocal "chunks-are-given-back-only-while-short" { }
       ''
         PATH=${pkgs.gawk}/bin:$PATH ${pkgs.bash}/bin/bash \
-          ${./chunks-given-back-check.sh} ${./chunks-given-back.sh}
+          ${./chunks-given-back-check.sh} ${./chunks-given-back.sh} \
+          ${./chunks-given-back-stand-ins.sh}
         touch $out
       '';
 
@@ -105,7 +106,8 @@
     );
 
   # The root's empty chunks are given back each night, from a bounded unit
-  # that waits behind other work.
+  # that waits behind other work, keeps what a step says in memory and can
+  # read the mark each account keeps while someone is at the machine.
   chunks-are-given-back-each-night =
     let
       machine = bareNixos [
@@ -133,6 +135,10 @@
         && service.TimeoutStartSec == "6h 5min"
         && service.IOWeight == 1
         && service.CPUWeight == 1
+        && service.RuntimeDirectory == "chunks-given-back"
+        && !(service.PrivateUsers or false)
+        && !(service ? ProtectHome)
+        && !(service ? InaccessiblePaths)
       );
 }
 # What follows builds Linux's disk unlocking, which a Mac has none of.

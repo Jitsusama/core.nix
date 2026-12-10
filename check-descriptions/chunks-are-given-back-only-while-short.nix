@@ -11,6 +11,9 @@
   full, ending well there or at 06:00, and failing when no step finished, the last one
   didn't or the usage says nothing of them; and neither is balanced while someone is at the
   machine, by the mark an account's session keeps: a step waits for them to go, one under way
-  is ended within seconds of their coming and run again after, and a night they stay until
-  06:00 says so and ends well
+  is ended within seconds of their coming, through timeout as on a machine, and run again
+  after unless it freed enough, one that finished or failed by itself as they came is said as
+  it went, packing that waited goes on only with enough still in no chunk, a night they stay
+  until 06:00 says so and ends well, and a script ended with a step under way ends the step
+  and leaves none of its words behind
 ''

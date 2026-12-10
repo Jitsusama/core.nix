@@ -44,18 +44,27 @@
 # night's packing, thirteen minutes of it, held a browser's drawing up
 # to 5.8 seconds of every ten while it ran. Someone is there while an
 # account's mark is up, which its watcher keeps from a key or touch
-# until two minutes without one (../swayidle/away.sh): the one meaning
-# everything that waits for the machine to be left reads. So it starts
-# no step while a mark is up, asking again each half minute and saying
-# once that it waits, and a step under way is ended, as 06:00 ends one,
-# within two seconds of the mark coming up, and run again once it is
-# gone. A night someone is there until 06:00 says so and ends well. A
-# machine with no watcher has no mark, and nobody at it.
+# until two minutes without one, and for as long as a video or a call
+# keeps the screen by Wayland's inhibitor (../swayidle/away.sh). So it
+# starts no step while a mark is up, asking again each half minute and
+# saying once that it waits, and a step under way is ended, as 06:00
+# ends one, within two seconds of the mark coming up, and run again
+# once it is gone. A night someone is there until 06:00 says so and
+# ends well. A machine with no watcher has no mark, and nobody at it.
+#
+# The mark alone, and not the unlocked session a followed switch waits
+# on too (../update-to-main/someone-is-here.sh): a switch restarts what
+# someone reading looks at, where a balance holds only what is written
+# or drawn anew, and ends at their next key. So someone reading with
+# hands off two minutes is taken as gone, and a screen kept awake all
+# night doesn't keep the disk from ever being mended. What a mark that
+# never comes down costs is said each night, with what is in no chunk.
 #
 # CHUNKS_GIVEN_BACK_RUNTIME names the folder of the accounts' runtime
-# folders, /run/user unless its check says another. Its help and
-# failures take the shape every command of ours does
-# (docs/commands.md), by hand.
+# folders, /run/user unless its check says another, and
+# RUNTIME_DIRECTORY the folder a step's words are kept in, as its unit
+# sets it, /run by hand. Its help and failures take the shape every
+# command of ours does (docs/commands.md), by hand.
 set -euo pipefail
 
 case "${1:-}" in
@@ -100,9 +109,14 @@ mount=$1
 runtime=${CHUNKS_GIVEN_BACK_RUNTIME:-/run/user}
 
 # What a step's btrfs says, kept in a file since the step runs beside
-# the asking that may end it.
-heard=$(mktemp)
-trap 'rm -f "$heard"' EXIT
+# the asking that may end it: in memory, under /run, since a disk this
+# is run to mend may take no new file. A script that ends with a step
+# under way ends the step with it, by the signal 06:00 ends one with:
+# left to run, it would yield to nobody. Only a step bash still holds
+# as running is signalled, never a number it has let go.
+heard=$(mktemp -p "${RUNTIME_DIRECTORY:-/run}" chunks-given-back.XXXXXX)
+trap 'kill -TERM %% 2>/dev/null || true
+  rm -f "$heard"' EXIT
 
 # The bytes Btrfs says of the line named, from its usage in bytes. awk
 # reads to the end, so btrfs never writes into a closed pipe.
@@ -176,12 +190,13 @@ read_someone() {
 
 # Waits while someone is at the machine, asking each half minute, and
 # reads the clock into left as read_clock does: it comes back with
-# nobody there, or with left 0 once 06:00 came. It reads into came what
-# ended the night then, 06:00 alone or someone there until it. That it
-# waits is said once a night.
+# nobody there, or with left 0 once 06:00 came. It reads into waited
+# whether it waited at all, and into came what ended the night at
+# 06:00, that alone or someone there until it. That it waits is said
+# once a night.
 waits=0
 await_nobody() {
-  local waited=0
+  waited=0
   came="it's past 06:00"
   while :; do
     read_clock
@@ -211,7 +226,7 @@ await_nobody() {
 # or failed. ONWARD is said after a step that didn't finish and that
 # another follows.
 balance_step() {
-  local kind=$1 full=$2 onward=$3 filter=-dusage said status=0 step yielded=0
+  local kind=$1 full=$2 onward=$3 filter=-dusage said status=0 running yielded=0
   if [ "$kind" = metadata ]; then
     filter=-musage
   fi
@@ -220,22 +235,27 @@ balance_step() {
   # the C locale, so the error reads the same whatever the machine's.
   LC_ALL=C timeout --kill-after=60 "$left" btrfs balance start "$filter=$full" \
     "$mount" >"$heard" 2>&1 &
-  step=$!
   # Someone who comes to the machine ends the step under way, by the
   # signal timeout itself sends at 06:00: timeout passes it on, and
   # kills a minute later a step that outlives it. Asked every two
-  # seconds, which a key is answered within. bash reaps a step that
-  # ended as it ends, so the step asked of is the one started.
-  while kill -0 "$step" 2>/dev/null; do
+  # seconds, which a key is answered within. The step is asked after
+  # and signalled as the job bash holds it as, since bash lets go of
+  # a step's number as the step ends, and the number may be another
+  # program's by the next ask.
+  while :; do
+    running=$(jobs -pr)
+    if [ -z "$running" ]; then
+      break
+    fi
     read_someone
     if [ "$there" -eq 1 ]; then
       yielded=1
-      kill -TERM "$step" 2>/dev/null || true
+      kill -TERM %% 2>/dev/null || true
       break
     fi
     sleep 2
   done
-  wait "$step" || status=$?
+  wait %% || status=$?
   said=$(<"$heard")
   if [ -n "$said" ]; then
     printf '%s\n' "$said"
@@ -243,7 +263,9 @@ balance_step() {
   if [ "$status" -eq 0 ]; then
     # One that finished as someone came finished all the same.
     went=finished
-  elif [ "$yielded" -eq 1 ]; then
+  elif [ "$yielded" -eq 1 ] && { [ "$status" -eq 143 ] || [ "$status" -eq 137 ]; }; then
+    # Ended by the signal, or killed the minute after it: a step that
+    # failed by itself as someone came is said as failed, below.
     went=yielded
     echo "balancing $kind chunks up to $full% full was ended as someone came to the machine"
   elif [ "$status" -eq 124 ]; then
@@ -275,7 +297,8 @@ gib=$((1024 * 1024 * 1024))
 # Packs the metadata chunks while they hold empty more than half of what's
 # in them, and more than 8 GiB, and ends the night: well once a quarter
 # of it, 4 GiB at least, is empty, the chunks left are 70% full or 06:00
-# came, and failed when no step finished or the last didn't.
+# came, and failed when no step finished or the last didn't. It comes
+# back only where a wait for someone left too little in no chunk.
 pack_metadata() {
   local empty spare keep full onward ran=0 last=finished
   read_metadata
@@ -307,6 +330,14 @@ pack_metadata() {
         echo "$came with $((empty / gib)) GiB empty in metadata chunks," \
           "so the rest waits for the next night"
         exit 0
+      fi
+      # A wait may be hours of someone's writes: packing goes on only
+      # with enough still in no chunk, and else data chunks are balanced.
+      if [ "$waited" -eq 1 ]; then
+        free=$(usage "Device unallocated")
+        if [ "$free" -lt "$want" ]; then
+          return
+        fi
       fi
       balance_step metadata "$full" "$onward"
       read_metadata

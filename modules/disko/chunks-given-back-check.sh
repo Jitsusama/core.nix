@@ -1,16 +1,6 @@
 # shellcheck shell=bash # The check runs it with bash.
-# Runs chunks-given-back.sh, the script named first, with stand-ins for
-# btrfs, date, timeout and sleep, each answering only the calls the
-# script may make, and with the accounts' runtime folders in a folder
-# of its own, where a mark says someone is at the machine. btrfs's usage says the disk's size, the bytes in no chunk and
-# what the metadata chunks take and hold, kept in files, and each balance
-# step adds what a file of steps gives that step, to the bytes in no
-# chunk for a data step and off the metadata chunks for a metadata one,
-# named m and its fullness, fails for want of room or otherwise, runs
-# until timeout ends it at 06:00, outlives that by a minute and is
-# killed, or is killed by day. date reads a clock a step
-# can move, on a day whose 06:00 a file can bring forward as a night the
-# clocks go forward does, and timeout notes each step's deadline. It
+# Runs chunks-given-back.sh, the script named first, among the stand-ins
+# of the file named second (chunks-given-back-stand-ins.sh). It
 # balances only from 01:00 to 06:00 and while short, ends a step at
 # 06:00, stops at the first step that frees enough, goes past a step that
 # fails or is killed by day, stops at half-full chunks, ends well when
@@ -21,283 +11,16 @@
 # than 8 GiB, until a quarter of it, 4 GiB at least, is empty or the
 # chunks left are 70% full, ending and failing as the data steps do.
 # It starts no step while someone is at the machine, asking each half
-# minute, which sleep's stand-in moves the clock by, until they go or
-# 06:00 comes; and a step under way as someone comes is ended and run
-# again once they have gone: a step can be held, which puts the mark up
-# and runs until the script's signal ends it, noting that it did.
+# minute until they go or 06:00 comes; and a step under way as someone
+# comes is ended and run again once they have gone. One case runs its
+# step under the real timeout, the program the signal passes through on
+# a machine, and one ends the script itself with a step under way.
 set -euo pipefail
 
-given=$1
-work=$(mktemp -d)
-mkdir "$work/bin"
-gib=$((1024 * 1024 * 1024))
-mark="$work/run/1000/someone-at-the-machine"
-# The sleep a held step runs on, found before the stand-in takes its name.
-real_sleep=$(command -v sleep)
-
-cat >"$work/bin/btrfs" <<EOF
-#!$BASH
-set -euo pipefail
-if [ "\$*" = "filesystem usage -b /" ]; then
-  if [ -e "$work/garbled" ]; then
-    printf 'Overall:\n    Device size:\t\t952.85GiB\n'
-    exit 0
-  fi
-  printf 'Overall:\n    Device size:\t\t%s\n    Device unallocated:\t\t%s\n' \
-    "\$(cat "$work/size")" "\$(cat "$work/free")"
-  if [ ! -e "$work/no-metadata" ]; then
-    printf '\nData,single: Size:1, Used:1 (100.00%%)\n'
-    printf '\nMetadata,DUP: Size:%s, Used:%s (50.00%%)\n' \
-      "\$(cat "$work/held")" "\$(cat "$work/filled")"
-  fi
-  exit 0
-fi
-if [ "\$#" -ne 4 ] || [ "\$1 \$2" != "balance start" ] || [ "\$4" != / ] \
-  || ! [[ \$3 =~ ^-[dm]usage=[0-9]+$ ]]; then
-  echo "the stand-in for btrfs was asked: \$*" >&2
-  exit 99
-fi
-# Its room error is matched in English, which only the C locale promises.
-if [ "\${LC_ALL:-}" != C ]; then
-  echo "the stand-in for btrfs was asked to balance outside the C locale" >&2
-  exit 99
-fi
-# A data step frees room into what's in no chunk, and a metadata step,
-# named m and its fullness, takes it off what the metadata chunks hold.
-step=\${3#-dusage=}
-room="$work/free"
-sign=1
-if [[ \$3 == -musage=* ]]; then
-  step=m\${3#-musage=}
-  room="$work/held"
-  sign=-1
-fi
-echo "\$step" >>"$work/steps"
-# A held step has someone come to the machine as it runs, for the asks
-# the file says, and runs until it is ended: by the script's signal,
-# which it notes, or after a minute nothing ended it in, which it notes
-# as having outlived them. A minute, since the script asks without
-# waiting here and ends it at its first ask.
-if [ -e "$work/hold" ]; then
-  cat "$work/hold" >"$work/stays"
-  rm "$work/hold"
-  trap 'echo "\$step" >>"$work/ended"; kill "\$running" 2>/dev/null; exit 143' TERM
-  : >"$mark"
-  "$real_sleep" 60 &
-  running=\$!
-  wait "\$running" || true
-  echo "\$step" >>"$work/outlived"
-  exit 0
-fi
-# A step the file doesn't name gives nothing.
-read -r gives after < <(awk -v step="\$step" '\$1 == step { print \$2, \$3 }' "$work/gives") || true
-if [ -n "\${after:-}" ]; then
-  echo "\$after" >"$work/clock"
-fi
-case "\${gives:-0}" in
-fails) exit 1 ;;
-fails-full)
-  echo "ERROR: error during balancing '/': No space left on device" >&2
-  exit 1
-  ;;
-ends)
-  echo 06:00:00 >"$work/clock"
-  exit 124
-  ;;
-ends+*)
-  echo \$((\$(cat "\$room") + sign * \${gives#ends+})) >"\$room"
-  echo 06:00:00 >"$work/clock"
-  exit 124
-  ;;
-killed)
-  echo 06:01:00 >"$work/clock"
-  exit 137
-  ;;
-killed-by-day) exit 137 ;;
-comes+*)
-  # Someone comes as the step finishes, for two of the script's asks:
-  # its signal may reach a step with nothing left to end.
-  trap '' TERM
-  echo 2 >"$work/stays"
-  : >"$mark"
-  echo \$((\$(cat "\$room") + sign * \${gives#comes+})) >"\$room"
-  ;;
-*) echo \$((\$(cat "\$room") + sign * \${gives:-0})) >"\$room" ;;
-esac
-EOF
-
-# The script's two waits, neither of them kept: two seconds between its
-# asks of a step under way, and half a minute between its asks while
-# someone is at the machine. The half minute moves the clock on, and
-# whoever is there goes once the asks they stay for are spent.
-cat >"$work/bin/sleep" <<EOF
-#!$BASH
-set -euo pipefail
-case "\$*" in
-2) ;;
-30)
-  IFS=: read -r h m s <"$work/clock"
-  now=\$((10#\$h * 3600 + 10#\$m * 60 + 10#\$s + 30))
-  printf '%02d:%02d:%02d\n' \$((now / 3600)) \$((now % 3600 / 60)) \$((now % 60)) \\
-    >"$work/clock"
-  stays=\$(cat "$work/stays")
-  if [ "\$stays" -le 1 ]; then
-    rm -f "$mark"
-  else
-    echo \$((stays - 1)) >"$work/stays"
-  fi
-  ;;
-*)
-  echo "the stand-in for sleep was asked: \$*" >&2
-  exit 99
-  ;;
-esac
-EOF
-
-# The day starts at a round epoch, and 06:00 falls the seconds in the
-# shift file after the hour the clock face says. The clock face's epoch
-# is taken as the hours before a change of clocks, which is all a case
-# starting at 01:30 needs.
-cat >"$work/bin/date" <<EOF
-#!$BASH
-day=864000000
-case "\$*" in
-"+%H:%M:%S %s")
-  IFS=: read -r h m s <"$work/clock"
-  echo "\$h:\$m:\$s \$((day + 10#\$h * 3600 + 10#\$m * 60 + 10#\$s))"
-  ;;
-"-d 06:00 +%s") echo \$((day + 21600 + \$(cat "$work/shift"))) ;;
-*)
-  echo "the stand-in for date was asked: \$*" >&2
-  exit 99
-  ;;
-esac
-EOF
-
-cat >"$work/bin/timeout" <<EOF
-#!$BASH
-if [ "\$1" != --kill-after=60 ] || ! [[ \$2 =~ ^[0-9]+$ ]] || [ "\$3" != btrfs ]; then
-  echo "the stand-in for timeout was asked: \$*" >&2
-  exit 99
-fi
-echo "\$2" >>"$work/deadlines"
-shift 2
-exec "\$@"
-EOF
-chmod +x "$work/bin/btrfs" "$work/bin/date" "$work/bin/timeout" "$work/bin/sleep"
-
-# A disk of SIZE GiB with FREE GiB in no chunk, whose steps give what
-# each line of the rest says: a step's fullness, then GiB, "fails",
-# "fails-full" (for want of room), "ends", "killed", "killed-by-day"
-# or "comes+" and GiB (given as someone comes to the machine a minute),
-# and the clock after it, if the step moves it. Its metadata chunks take
-# 10 GiB and hold 8, which nothing packs, until metadata says otherwise.
-# Nobody is at the machine, whose one account has no mark up, until
-# someone or hold says otherwise.
-disk() {
-  rm -f "$work/garbled" "$work/no-metadata" "$work/hold" "$work/outlived"
-  rm -rf "$work/run"
-  mkdir -p "$work/run/1000"
-  echo 0 >"$work/stays"
-  : >"$work/ended"
-  echo $(($1 * gib)) >"$work/size"
-  echo $(($2 * gib)) >"$work/free"
-  metadata 10 8
-  shift 2
-  : >"$work/steps"
-  : >"$work/gives"
-  : >"$work/deadlines"
-  for line in "$@"; do
-    read -r step gives after <<<"$line"
-    case "$gives" in
-    fails | fails-full | ends | killed | killed-by-day)
-      echo "$step $gives $after" >>"$work/gives"
-      ;;
-    ends+*) echo "$step ends+$((${gives#ends+} * gib)) $after" >>"$work/gives" ;;
-    comes+*) echo "$step comes+$((${gives#comes+} * gib)) $after" >>"$work/gives" ;;
-    *) echo "$step $((gives * gib)) $after" >>"$work/gives" ;;
-    esac
-  done
-}
-
-# Someone is at the machine as the script starts, and goes after ASKS
-# of its half-minute asks.
-someone() {
-  echo "$1" >"$work/stays"
-  : >"$mark"
-}
-
-# The next step run is held: someone comes to the machine as it runs,
-# and goes after ASKS of the script's half-minute asks.
-hold() {
-  echo "$1" >"$work/hold"
-}
-
-# The disk's metadata chunks take HELD GiB and hold FILLED GiB.
-metadata() {
-  echo $(($1 * gib)) >"$work/held"
-  echo $(($2 * gib)) >"$work/filled"
-}
-
-# Runs the script at CLOCK (03:00:00 unless given), on a night whose
-# 06:00 is SHIFT seconds off the clock face's, and notes how it ended.
-give() {
-  local status=0
-  echo "${CLOCK:-03:00:00}" >"$work/clock"
-  echo "${SHIFT:-0}" >"$work/shift"
-  CHUNKS_GIVEN_BACK_RUNTIME="$work/run" PATH="$work/bin:$PATH" \
-    bash "$given" / >"$work/out" 2>"$work/err" || status=$?
-  echo "$status" >"$work/status"
-}
-
-expect() {
-  local steps status
-  steps=$(tr '\n' ' ' <"$work/steps")
-  status=$(cat "$work/status")
-  if [ "$steps" != "$1" ] || [ "$status" != "$2" ]; then
-    echo "$3, but the steps run were '$steps' and it ended $status, not '$1' and $2"
-    cat "$work/err"
-    exit 1
-  fi
-}
-
-expect_said() {
-  if ! grep -qF "$1" "$work/out" "$work/err"; then
-    echo "$2, but it didn't say '$1'"
-    cat "$work/out" "$work/err"
-    exit 1
-  fi
-}
-
-# The steps the script's signal ended, and none that ran on past it.
-expect_ended() {
-  local ended
-  ended=$(tr '\n' ' ' <"$work/ended")
-  if [ "$ended" != "$1" ] || [ -e "$work/outlived" ]; then
-    echo "$2, but the steps ended were '$ended', not '$1', or one ran on unended"
-    cat "$work/out" "$work/err"
-    exit 1
-  fi
-}
-
-expect_said_once() {
-  local times
-  times=$(cat "$work/out" "$work/err" | grep -cF "$1" || true)
-  if [ "$times" != 1 ]; then
-    echo "$2, but it said '$1' $times times"
-    cat "$work/out" "$work/err"
-    exit 1
-  fi
-}
-
-expect_deadlines() {
-  local deadlines
-  deadlines=$(tr '\n' ' ' <"$work/deadlines")
-  if [ "$deadlines" != "$1" ]; then
-    echo "$2, but the steps' deadlines were '$deadlines', not '$1'"
-    exit 1
-  fi
-}
+# The stand-ins are handed in by their store path; shellcheck reads
+# them from here.
+# shellcheck source=SCRIPTDIR/chunks-given-back-stand-ins.sh
+source "$2" "$1"
 
 disk 950 50
 give
@@ -627,15 +350,86 @@ expect_said_once "someone is at the machine, so balancing waits for them to go" 
 disk 950 0 "0 comes+50" "5 50"
 give
 expect "0 " 0 "a step that finished as someone came finished"
+expect_ended "0 " "a step finishing as someone comes is signalled all the same"
 expect_said "50 GiB is in no chunk now" "a step that freed enough as someone came says so"
+expect_unsaid "was ended as someone came" "a step that freed enough as someone came finished"
+expect_unsaid "failed" "a step that freed enough as someone came finished"
 
 disk 950 0 "0 comes+1" "5 50"
 give
 expect "0 5 " 0 "a step that finished short as someone came isn't run again"
-if grep -qF "was ended as someone came" "$work/out" "$work/err"; then
-  echo "a step that finished as someone came was said to have been ended"
+expect_unsaid "was ended as someone came" "a step that finished short as someone came finished"
+expect_unsaid "failed" "a step that finished short as someone came finished"
+
+disk 950 0 "0 comes-fails" "5 50"
+give
+expect "0 5 " 0 "a step that failed by itself as someone came isn't run again"
+expect_said "balancing data chunks up to 0% full failed, so the next step is tried" \
+  "a step that failed by itself as someone came is said as failed"
+expect_unsaid "was ended as someone came" "a step that failed as someone came failed by itself"
+
+# A step that outlives the signal is killed a minute on, and is ended
+# for someone who came all the same.
+disk 950 0 "0 comes-killed"
+CLOCK=05:59:00 give
+expect "0 " 0 "a step killed a minute after someone came is the last of a night they stay"
+expect_said "balancing data chunks up to 0% full was ended as someone came to the machine" \
+  "a step killed a minute after someone came is said as ended for them"
+
+# Ended, a step may have moved chunks enough already.
+disk 950 0 "0 1"
+hold 2 50
+give
+expect "0 " 0 "a step ended with enough freed isn't run again"
+expect_ended "0 " "a step under way as someone comes is ended though it frees enough"
+expect_said "50 GiB is in no chunk now, after chunks up to 0% full" \
+  "a step ended with enough freed says what is in no chunk"
+
+# Under the real timeout, the program the signal passes through.
+disk 950 0 "0 50"
+hold 2
+: >"$work/real-timeout"
+give
+expect "0 0 " 0 "a step under the real timeout is ended as someone comes, and run again"
+expect_ended "0 " "the script's signal reaches a step through timeout"
+expect_said "balancing data chunks up to 0% full was ended as someone came to the machine" \
+  "a step ended through timeout says so"
+
+# The script ended with a step under way, as a hand at its terminal
+# ends it. Both waits ask twenty times a second, a minute at most: the
+# step's start and its noted end each come in their own time.
+disk 950 0 "0 lasts"
+echo 03:00:00 >"$work/clock"
+echo 0 >"$work/shift"
+"${as_given[@]}" >"$work/out" 2>"$work/err" &
+script=$!
+tries=0
+until [ -e "$work/begun" ]; do
+  tries=$((tries + 1))
+  if [ "$tries" -gt 1200 ]; then
+    echo "a step the script was to be ended under never began"
+    exit 1
+  fi
+  "$real_sleep" 0.05
+done
+# As it runs, the step's words are kept where memory holds them, and
+# not where a temporary file falls on the disk.
+kept=$(ls -A "$work/kept")
+fallen=$(ls -A "$work/tmp")
+if [ -z "$kept" ] || [ -n "$fallen" ]; then
+  echo "a step's words are kept under the runtime folder, but it held '$kept'" \
+    "and a temporary file fell on the disk as '$fallen'"
   exit 1
 fi
+kill -TERM "$script"
+wait "$script" || true
+tries=0
+until [ -s "$work/ended" ] || [ "$tries" -gt 1200 ]; do
+  tries=$((tries + 1))
+  "$real_sleep" 0.05
+done
+expect_ended "0 " "a script ended with a step under way ends the step"
+expect_nothing_kept
 
 disk 950 0 "0 comes+1 05:59:00" "5 50"
 give
@@ -658,6 +452,17 @@ expect "m10 m10 " 0 "a metadata step under way as someone comes is run again onc
 expect_ended "m10 " "a metadata step under way as someone comes to the machine is ended"
 expect_said "balancing metadata chunks up to 10% full was ended as someone came to the machine" \
   "a metadata step ended for someone who came says so"
+
+# A wait is hours of someone's writes: what is in no chunk is read
+# again after it, and short, data chunks are balanced.
+disk 950 50 "m10 21" "0 50"
+metadata 48 22
+someone 2
+: >"$work/takes"
+give
+expect "0 " 0 "packing that waited goes on only with enough still in no chunk"
+expect_said "0 GiB of / is in no chunk, short of 50, so data chunks are balanced" \
+  "a wait that left too little in no chunk says data chunks are balanced"
 
 disk 950 50 "m10 21"
 metadata 48 22
