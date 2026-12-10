@@ -27,6 +27,7 @@ mod sources;
 mod taken;
 mod ties;
 mod unread;
+mod waits;
 
 const TERN: &str = "changes/git.example/jsama/tern";
 

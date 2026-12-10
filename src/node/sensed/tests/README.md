@@ -200,3 +200,9 @@ a module of `tests.rs` that shares its helpers:
   may not be shown, standing or set aside, it neither confirms it
   nor leaves it unread, so its cell's own reader asking on after
   it has what it was shown. What a read marks is yet to rest.
+- `waits.rs`: what a wait answers a reader proved only by the name
+  its process gives, as it ends. One woken by nothing, as the node's
+  reading its table wakes none, reads once more as it ends and is
+  shown what the table opened. One kept from each record that moved
+  ends on none of them, at its time, with the line of how many it is
+  kept from alone.
