@@ -1,6 +1,7 @@
 //! The cell's side of the places its cursor jumped from (jumps.rs):
-//! the keys that jump leave one here, and Vim's keys through them go
-//! back to where each now is on the screen.
+//! the keys that jump leave one here, Vim's keys through them go
+//! back to where each now is on the screen, and a mark of his own
+//! names one by a letter.
 
 use std::sync::atomic::Ordering;
 use std::sync::{MutexGuard, PoisonError};
@@ -29,10 +30,29 @@ impl Joined {
         kept.lands(&jumps::place(screen));
     }
 
+    /// Names the square the window's own cursor is on by a small
+    /// letter, as Vim's `m` and the letter marks one, in place of
+    /// any the letter named; with no letter it's kept as the place
+    /// a jump was made from, as Vim's `m'` keeps it.
+    pub fn mark(&self, letter: Option<char>) {
+        let mut screen = self.screen.lock();
+        let owed = self.hold(&mut screen, Instant::now());
+        seat(&mut screen);
+        let place = jumps::place(&screen);
+        let mut kept = self.jumps();
+        match letter {
+            Some(letter) => kept.names(letter, place),
+            None => kept.marks(place),
+        }
+        drop(kept);
+        self.left(&mut screen, owed);
+    }
+
     /// Takes the window's own cursor through the places it jumped
     /// from, as Vim's Ctrl+O, Ctrl+I, `''` and two backticks take
     /// one: back through them or on, or to the place the last jump
-    /// was made from, which is a jump itself. Each place is where
+    /// was made from or one he named by a letter, either of which
+    /// is a jump itself. Each place is where
     /// its line now is on the screen (`jumps::square`), at its column
     /// or at its line's first letter for `''`; a closed fold it's in
     /// opens, as Vim's opens at a mark, the view goes after the
@@ -55,9 +75,12 @@ impl Joined {
                 .cloned()
                 .ok_or("no newer place jumped from"),
             Jump::Before { .. } => kept.before().cloned().ok_or("no jump made here yet"),
+            Jump::Named { letter, .. } => kept.named(letter).cloned().ok_or("mark not set"),
         };
-        // Back to where the last jump was made is a jump from here.
-        if to.is_ok() && matches!(jump, Jump::Before { .. }) {
+        // Back to where the last jump was made, or to a mark, is a
+        // jump from here.
+        let made = to.is_ok() && !matches!(jump, Jump::Walk { .. });
+        if made {
             kept.leaves(from);
         }
         drop(kept);
@@ -74,8 +97,16 @@ impl Joined {
         screen.vi_mode_cursor.point.line = square.line;
         let breaks = self.breaks(&screen);
         settle(&mut screen, square.column.0, breaks);
-        if jump == (Jump::Before { square: false }) {
+        if matches!(
+            jump,
+            Jump::Before { square: false } | Jump::Named { square: false, .. }
+        ) {
             step(&mut screen, Motion::LineFirst, 1, breaks);
+        }
+        if made {
+            // On the square he stood on, the place `''` goes to is
+            // the one it was, as Vim's is.
+            self.jumps().lands(&jumps::place(&screen));
         }
         self.opens_over(&screen);
         let hidden = self.hidden(&screen);
@@ -166,6 +197,70 @@ mod tests {
         joined.jump(SQUARE).expect("a place to go back to");
         joined.go(Motion::Down, 1);
         assert_eq!(here(&joined), at(3, "line 2"));
+    }
+
+    #[test]
+    fn a_mark_of_his_own_names_a_square_and_is_gone_to_by_its_line_or_its_square() {
+        let joined = on_line_58();
+        let named = |letter, square| Jump::Named { letter, square };
+        assert_eq!(joined.jump(named('a', false)), Err("mark not set"));
+        assert_eq!(here(&joined), at(3, "line 58"), "it went somewhere");
+        assert_eq!(joined.jump(LINE), NONE_YET, "it left a place");
+        joined.mark(Some('a'));
+        joined.go(Motion::Up, 20);
+        joined.mark(Some('b'));
+        assert_eq!(joined.jump(named('a', true)), Ok(()));
+        assert_eq!(here(&joined), at(3, "line 58"));
+        // Going to one is a jump: `''` goes back to where it was
+        // made from, and by a quote it's the line's first letter.
+        assert_eq!(joined.jump(SQUARE), Ok(()));
+        assert_eq!(here(&joined), at(3, "line 38"));
+        assert_eq!(joined.jump(named('a', false)), Ok(()));
+        assert_eq!(here(&joined), at(0, "line 58"));
+        assert_eq!(joined.jump(named('b', true)), Ok(()));
+        assert_eq!(here(&joined), at(3, "line 38"));
+        // A letter that names again names the new square alone.
+        joined.go(Motion::Right, 2);
+        joined.mark(Some('a'));
+        joined.scroll(Move::Top);
+        assert_eq!(joined.jump(named('a', true)), Ok(()));
+        assert_eq!(here(&joined), at(5, "line 38"));
+        // Marked with no letter, the square is the one a jump was
+        // made from, wherever he then goes.
+        joined.go(Motion::Down, 4);
+        joined.mark(None);
+        joined.go(Motion::Down, 3);
+        assert_eq!(joined.jump(SQUARE), Ok(()));
+        assert_eq!(here(&joined), at(5, "line 42"));
+        assert_eq!(joined.jump(BACK), Ok(()));
+        assert_eq!(here(&joined), at(5, "line 45"));
+    }
+
+    #[test]
+    fn a_jump_to_the_square_he_stands_on_leaves_the_place_to_go_back_to_as_it_was() {
+        let joined = on_line_58();
+        joined.scroll(Move::Top);
+        joined.mark(Some('a'));
+        // To the mark he stands on: line 58 is still where the last
+        // jump was made from.
+        assert_eq!(
+            joined.jump(Jump::Named {
+                letter: 'a',
+                square: true
+            }),
+            Ok(())
+        );
+        assert_eq!(joined.jump(SQUARE), Ok(()));
+        assert_eq!(here(&joined), at(3, "line 58"));
+        // And so with the mark's key twice: marked three squares in,
+        // from the line's first letter it goes nowhere and leaves
+        // the square marked as the one to go back to.
+        joined.mark(None);
+        joined.go(Motion::LineStart, 1);
+        assert_eq!(joined.jump(LINE), Ok(()));
+        assert_eq!(here(&joined), at(0, "line 58"));
+        assert_eq!(joined.jump(SQUARE), Ok(()));
+        assert_eq!(here(&joined), at(3, "line 58"));
     }
 
     #[test]

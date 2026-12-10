@@ -259,7 +259,7 @@ mod tests {
     /// or after a `y`, a letter, since the key alone does nothing yet.
     fn pressing(chord: &str, when: &str) -> Vec<Event> {
         let to = chord.strip_prefix("y ").unwrap_or(chord);
-        let waits = when.is_empty() && matches!(to, "f" | "F" | "t" | "T");
+        let waits = when.is_empty() && matches!(to, "f" | "F" | "t" | "T" | "m" | "'" | "`");
         let after = waits.then_some(LETTER);
         chord.split(' ').chain(after).map(one).collect()
     }
@@ -667,6 +667,11 @@ mod tests {
                 times: 1,
             }),
             "last-jump" => Does::Jump(Jump::Before { square: false }),
+            "set-mark" => Does::Mark(LETTER.chars().next()),
+            "go-to-mark" => Does::Jump(Jump::Named {
+                letter: LETTER.chars().next().unwrap_or_default(),
+                square: false,
+            }),
             _ => return None,
         };
         Some((vec![went], Mode::Normal))
@@ -679,6 +684,7 @@ mod tests {
         let square = chord.starts_with('`');
         let marked = |does| match does {
             Does::Jump(Jump::Before { .. }) => Does::Jump(Jump::Before { square }),
+            Does::Jump(Jump::Named { letter, .. }) => Does::Jump(Jump::Named { letter, square }),
             other => other,
         };
         (does.into_iter().map(marked).collect(), mode)
@@ -958,10 +964,19 @@ mod tests {
                 .collect()
         };
         let (ends, longer) = (of(keys), of(keys + 1));
+        // A key the file lists by itself that begins a pair too is
+        // one that waits for a letter, as a mark's keys do: a small
+        // letter after it is its letter.
+        let alone = of(keys - 1);
+        let small =
+            |last: &Event| ('a'..='z').any(|letter| *last == key(KeyCode::Char(letter), NONE));
         assert!(!ends.is_empty(), "the file lists no {keys} keys {when:?}");
         for chord in &ends {
             let begun = &chord[..keys - 1];
             for last in every_key() {
+                if alone.contains(&begun) && small(&last) {
+                    continue;
+                }
                 let all = [begun, from_ref(&last)].concat();
                 // A longer chord waits after a key of its own, and
                 // after a figure but 0, which counts what its last
