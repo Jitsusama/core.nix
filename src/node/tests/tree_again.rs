@@ -54,7 +54,8 @@ fn within(given: &[String]) -> Vec<String> {
 // under another folder and asks, of a terminal nobody is at, whether
 // to fork it. The line keeps the name and the zone, the start goes
 // within the cut by that name, in the fence it ran in, and the node
-// says the tree beside the new hold, so its line keeps it too.
+// keeps the tree of the new hold with its lines, so its line keeps
+// it too, and lays nothing in the holds folder.
 #[tokio::test]
 async fn a_session_that_ran_in_a_cut_tree_is_begun_again_within_the_cut_by_its_kept_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -87,8 +88,13 @@ async fn a_session_that_ran_in_a_cut_tree_is_begun_again_within_the_cut_by_its_k
         "and what runs in the tree is pi's resume of it: {:?}",
         given[0]
     );
-    let beside = (dir.path().join("held")).join(format!("{}.tree", given_after(&given[0], "--id")));
-    let said = fs::read_to_string(&beside).expect("the node says the tree beside the hold");
+    let tree = format!("{}.tree", given_after(&given[0], "--id"));
+    let kept = dir.path().join("comes-back").join(&tree);
+    let said = fs::read_to_string(&kept).expect("the node keeps the tree with its lines");
+    assert!(
+        !dir.path().join("held").join(&tree).exists(),
+        "and none in the holds folder"
+    );
     assert_eq!(
         serde_json::from_str::<Value>(&said).expect("it is JSON"),
         json!({"name": NAME, "zone": ZONE}),
@@ -250,5 +256,49 @@ async fn a_session_begun_again_in_a_tree_and_not_here_ten_minutes_on_is_said_onc
     assert!(
         !said.contains("s-lately, begun again") && !said.contains("s-plain, begun again"),
         "not of one begun since, nor of one in no tree: {said}"
+    );
+}
+
+// The node keeps a start's tree with its lines before the holder
+// starts. Where that can't be written the start goes on, since a
+// start the person asked is not refused for a word about a later
+// boot; the log says its line will keep no tree, and nothing is
+// laid in the holds folder in its place.
+#[tokio::test]
+async fn a_tree_that_cant_be_kept_starts_its_hold_all_the_same_and_the_log_says_so() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _) = skiff_apart(dir.path(), false);
+    declares_agent_fence(&skiff.declared, |_| {});
+    cuts_trees(&skiff, dir.path());
+    // A folder it was told of that others may enter is none it
+    // writes a line or a tree in.
+    let open = dir.path().join("open");
+    fs::create_dir(&open).expect("a folder");
+    fs::set_permissions(&open, fs::Permissions::from_mode(0o755)).expect("it is opened");
+    skiff.holds_kept = Some(open.clone());
+    let before = crate::lines::said().len();
+    let asked = Start {
+        zone: Some(PathBuf::from(ZONE)),
+        ..unfenced_pi(vec![Need::Machine("skiff".to_owned())], None)
+    };
+    let started = skiff.relayed("tern", asked).await;
+    assert!(
+        matches!(started, Ok(Response::Started(_))),
+        "the start goes on: {started:?}"
+    );
+    let given = fs::read_to_string(dir.path().join("given")).expect("the holder was given it");
+    let given: Vec<String> = given.lines().map(str::to_owned).collect();
+    let id = given_after(&given, "--id");
+    let logged = crate::lines::said()[before..].join("\n");
+    let words = format!(
+        "that the hold {id} is cut couldn't be kept with the lines of this node's holds, so \
+         its line keeps none and a boot's return of its session begins where its launcher stood"
+    );
+    assert!(logged.contains(&words), "the log says so: {logged}");
+    let held = dir.path().join("held").join(format!("{id}.tree"));
+    let kept = fs::read_dir(&open).expect("it lists").count();
+    assert!(
+        !held.exists() && kept == 0,
+        "and no tree is laid anywhere in its place"
     );
 }

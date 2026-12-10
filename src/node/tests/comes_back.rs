@@ -1562,8 +1562,8 @@ async fn a_line_keeps_where_its_folder_stood_in_a_folder_its_account_can_only_pa
 }
 
 // A session a room began in a tree cut for its zone comes back in
-// that tree only by its name and zone, which its node says beside
-// the hold as it starts it, and one whose first cut failed began
+// that tree only by its name and zone, which its node keeps with
+// its lines as it starts it, and one whose first cut failed began
 // with no tree, which its hold is marked with. Until this a line
 // kept neither, so every such session was begun again at home. A
 // line keeps the tree for as long as its session stands in the
@@ -1584,8 +1584,13 @@ async fn a_line_keeps_the_tree_its_hold_was_cut_and_whether_it_began_with_none()
         holds(dir.path(), id, &json!({}));
         stands_in(&store, dir.path(), (session, address), id, &json!({}));
     }
-    fs::write(held.join("7ee00001.tree"), rows.to_string()).expect("its tree is said");
-    fs::write(held.join("7ee00002.tree"), oars.to_string()).expect("its tree is said");
+    let lines = dir.path().join("comes-back");
+    fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&lines)
+        .expect("the folder its lines are kept in");
+    fs::write(lines.join("7ee00001.tree"), rows.to_string()).expect("its tree is kept");
+    fs::write(lines.join("7ee00002.tree"), oars.to_string()).expect("its tree is kept");
     fs::write(held.join("7ee00002.stood"), "").expect("it is marked");
     looks(&skiff);
 
@@ -1594,7 +1599,7 @@ async fn a_line_keeps_the_tree_its_hold_was_cut_and_whether_it_began_with_none()
     assert_eq!(
         (&cut["tree"], cut.get("treeless")),
         (&rows, None),
-        "the tree its node said beside it: {cut}"
+        "the tree its node kept with its lines: {cut}"
     );
     assert_eq!(
         (&stood["tree"], &stood["treeless"]),
@@ -1606,7 +1611,7 @@ async fn a_line_keeps_the_tree_its_hold_was_cut_and_whether_it_began_with_none()
         (None, None),
         "a hold cut no tree keeps neither word: {plain}"
     );
-    fs::remove_file(held.join("7ee00001.tree")).expect("it goes");
+    fs::remove_file(lines.join("7ee00001.tree")).expect("it goes");
     fs::remove_file(held.join("7ee00002.stood")).expect("it goes");
     stands_in(
         &store,
@@ -1622,4 +1627,73 @@ async fn a_line_keeps_the_tree_its_hold_was_cut_and_whether_it_began_with_none()
         "kept while its session stands there: {cut}"
     );
     assert_eq!(stood["treeless"], json!(true), "as the mark is: {stood}");
+}
+
+// A fenced command of the node's own account can write the holds
+// folder on a machine where a session writes its own files there,
+// and until this a line took its tree from a file in it, whoever
+// wrote that: a tree laid there for any hold was believed after a
+// boot, and its session begun in a tree another had written. The
+// node keeps the tree with its lines, where no fenced command
+// writes, and reads none from the holds folder.
+#[tokio::test]
+async fn a_tree_laid_in_the_holds_folder_is_read_into_no_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    holds(dir.path(), "7ee00011", &json!({}));
+    stands_in(
+        &store,
+        dir.path(),
+        ("0e71", "LANE11"),
+        "7ee00011",
+        &json!({}),
+    );
+    let laid = json!({"name": "sprout-1796900000009-0a1b2c4f", "zone": "areas/oars"});
+    fs::write(dir.path().join("held/7ee00011.tree"), laid.to_string()).expect("it is laid");
+    looks(&skiff);
+    let kept = line(dir.path(), "7ee00011").expect("its line is kept");
+    assert_eq!(
+        kept.get("tree"),
+        None,
+        "what lies in the holds folder names no tree to its line: {kept}"
+    );
+}
+
+// A tree is kept from before its holder starts, so one may be left
+// for a hold that never held or whose line was never kept. A look
+// takes it away once its hold lies here no longer and it is ten
+// minutes old; a younger one may be of a start whose holder has yet
+// to hold, and one whose hold lies here is its line's to read.
+#[tokio::test]
+async fn a_tree_kept_for_a_hold_that_lies_here_no_longer_goes_ten_minutes_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    let folder = dir.path().join("comes-back");
+    fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&folder)
+        .expect("the folder its lines are kept in");
+    holds(dir.path(), "7ee00021", &json!({}));
+    let rows = json!({"name": "sprout-1796900000000-0a1b2c3d", "zone": "areas/rows"});
+    let long_ago = std::time::SystemTime::now() - Duration::from_secs(11 * 60);
+    for (id, old) in [("7ee00021", true), ("7ee00022", true), ("7ee00023", false)] {
+        let tree = folder.join(format!("{id}.tree"));
+        fs::write(&tree, rows.to_string()).expect("its tree is kept");
+        if old {
+            let kept = fs::File::options()
+                .write(true)
+                .open(&tree)
+                .expect("it opens");
+            kept.set_modified(long_ago).expect("it is aged");
+        }
+    }
+    looks(&skiff);
+    let left = |id: &str| folder.join(format!("{id}.tree")).exists();
+    assert_eq!(
+        (left("7ee00021"), left("7ee00022"), left("7ee00023")),
+        (true, false, true),
+        "only the old one whose hold lies here no longer goes"
+    );
 }
