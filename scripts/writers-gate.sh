@@ -153,15 +153,33 @@
 # them, so a test holding a bar of time may fail here and nowhere else.
 set -uo pipefail
 # What git reads from the shell that asked this in place of the
-# folder it is asked in is taken from it: with GIT_DIR or one of its
-# kin set, each asking of git here, those that move the tip's
-# checkout among them, would be answered for another repository.
+# folder it is asked in, or of the settings its files hold, is taken
+# from it: with GIT_DIR or one of its kin set, each asking of git
+# here, those that move the tip's checkout among them, would be
+# answered for another repository, and a setting handed as to a
+# hook's child could turn a checkout's work tree elsewhere. Git
+# itself lists the names that are one repository's own, so a name it
+# learns later is set aside as well: until the change after 10
+# December 2026's fifth six were named here by hand, and a shell's
+# grafts, its shallow file, its replaced objects and the settings it
+# hands went through. GIT_NAMESPACE is not on git's list and turns
+# what an address that is a folder answers, so it goes with them,
+# and objects are read as they are, none replaced. The settings file
+# an account signs in by, GIT_CONFIG_GLOBAL, is left: it is the
+# account's own, and a room's seats fetch by it.
 git_named=
-for name in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY \
-  GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR; do
+git_own=$(git rev-parse --local-env-vars 2> /dev/null) || git_own=
+if [[ -z ${git_own} ]]; then
+  echo "writers-gate.sh: git doesn't list the names it reads a repository by, so none" \
+    "can be set aside and nothing is run" >&2
+  exit 2
+fi
+while IFS= read -r name; do
+  [[ -n ${name} ]] || continue
   [[ -z ${!name+set} ]] || git_named+=" ${name}"
   unset "${name}"
-done
+done <<< "${git_own}"$'\n'GIT_NAMESPACE
+export GIT_NO_REPLACE_OBJECTS=1
 
 usage() {
   echo "writers-gate: $1" >&2
@@ -200,7 +218,7 @@ if [[ -n ${RED_FIRST_CARGO:-} ]]; then
 fi
 if [[ -n ${git_named} ]]; then
   echo "set where this was asked, and unset here:${git_named}: git answers for the" \
-    "checkout this is run in" >> "${L}"
+    "checkout this is run in, by the settings its files hold" >> "${L}"
 fi
 # RED_FIRST_MAIN is the word of whoever runs red-first, and a gate's
 # run hands it none: red-first reads main as this run fetches it. A
