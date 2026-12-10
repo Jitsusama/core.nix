@@ -13732,8 +13732,7 @@ onLinux {
     # there until one does. Not held: `stops drop`, which the same word
     # opens; the words with a realm named before `stops`; what a node of
     # this lock answers, since none is asked; and that the mycelium
-    # pineapple finds on its path is the locked one. Kept in Nix because
-    # the locked program and pineapple's source come from this evaluation.
+    # pineapple finds on its path is the locked one.
     mycelium-reads-no-stops-yet =
       let
         asking = builtins.readFile ../pineapple/src/pause/carry/node.rs;
@@ -13751,6 +13750,8 @@ onLinux {
         + ", which mycelium-reads-no-stops-yet holds the locked client to: "
         + "hold it to what pineapple asks and reads now."
       );
+      # Kept in Nix because the locked program and the words held come from
+      # this evaluation.
       pkgs.runCommandLocal "mycelium-reads-no-stops-yet" { } ''
         HOME=$(mktemp -d)
         export HOME XDG_STATE_HOME=$HOME/state XDG_RUNTIME_DIR=$HOME/run
