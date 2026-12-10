@@ -37,7 +37,8 @@ use crate::store::Store;
 use crate::wire::{Reply, Response};
 
 /// What keeps a refusal of the name of the machine that keeps
-/// copies, given the name the far end said and why it was refused.
+/// copies, given the name the far end said, cut and its controls
+/// escaped as the refusal says it, and why it was refused.
 type Keeping = Box<dyn Fn(&str, &str) + Send + Sync>;
 
 /// What each link of this process does as it refuses a far end the
@@ -160,7 +161,9 @@ pub(super) fn its_own_way_alone(
     };
     let why = crate::declared::controls_escaped(&why);
     if let Some(keep) = REFUSALS.get() {
-        keep(&shown, &why);
+        // Kept as the refusal says it: the far end chose each
+        // letter, and whoever reads the line may print it.
+        keep(&crate::declared::controls_escaped(&shown), &why);
     }
     Err(why)
 }

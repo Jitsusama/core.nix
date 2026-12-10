@@ -1428,7 +1428,7 @@ The lines are:
    the name the node was told. A link let in by a key whose line
    says its machine keeps copies, on a node told the name that
    machine comes in under, says its first 200 characters to the far
-   end and keeps them as they were given, as said of
+   end and keeps them as it says them, as said of
    `refused-keys.jsonl` below.
 2. `{"Have": {"messages": [ids], "living": [sessions]}}`: the messages
    the end holds within the link's reach, all of them up to a most
@@ -4613,7 +4613,9 @@ Three seams shape a link:
   to the far end and, as it is refused, kept as a JSON line in
   `refused-keys.jsonl` in mycelium's folder: the name said as
   `said`, and of the key that let the link in the machine its
-  line names as `from`, each to its first 200 characters, and
+  line names as `from`, each to its first 200 characters, the
+  name said with each control character among them escaped as
+  the refusal says it, and
   how the line came by that name as
   `pinned` (`hand`, `way` for a way passed on, or `copies`),
   none of either where no key did. No more than one line is
