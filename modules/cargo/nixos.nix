@@ -11,7 +11,13 @@
 # Btrfs never copies a block builds write over, and ext4 keeps its own
 # journal. The image's size is a ceiling: it holds only the blocks its
 # builds write, and hands each back as a build deletes it, so a 96 GB image
-# holding 21 GB of builds takes 21 GB of the disk. At 48 GB, on 13
+# holding 21 GB of builds takes about 21 GB of the disk. About, since Btrfs
+# keeps a run of blocks whole while any block in it is still written: an
+# image made with every byte reserved, as older machines', and trimmed
+# since kept nearly all of it, 45.3 GiB of the disk for 1.3 GB on 10
+# December, so one holding far more than its filesystem uses is copied
+# afresh at a start, before it's mounted, while what it uses is a quarter
+# of its size or less (builds.sh). At 48 GB, on 13
 # November, one workspace's 25 GiB of intermediates beside the others'
 # filled it while the disk had 313 GiB free, and links failed with "Disk
 # full?"; a build still running holds its folder, so the guard can't help. Reserving it whole kept
@@ -33,6 +39,8 @@ let
   script = pkgs.writeShellApplication {
     name = "cargo-builds";
     runtimeInputs = [
+      # Says what an image holds of a Btrfs disk, each run counted whole.
+      pkgs.compsize
       pkgs.coreutils
       pkgs.e2fsprogs
       pkgs.util-linux
