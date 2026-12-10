@@ -27,7 +27,7 @@
 //! the same. What bounds the asking is said beside each bound here
 //! and in RETRIES.md.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
@@ -58,6 +58,31 @@ const AGAIN_AFTER: Duration = Duration::from_secs(60);
 /// The longest a carry asked after waits to be asked after again.
 const AGAIN_MOST: Duration = Duration::from_secs(15 * 60);
 
+/// How often a node says in its log what it answered an ask after
+/// one arrival, for each answer it gives.
+const SAID_EVERY: Duration = Duration::from_secs(10 * 60);
+
+/// The most arrivals and answers a node remembers it said so of.
+/// Past them, those said longer ago than [`SAID_EVERY`] are let go,
+/// and what still finds no place is paced by its answer alone.
+const SAID_KEPT_MOST: usize = 64;
+
+/// How a line said once in [`SAID_EVERY`] ends: that it is paced, and
+/// how many like it went unsaid since it was last said.
+fn paced(unsaid: u64) -> String {
+    let paced = "; said once in ten minutes for an arrival and an answer";
+    if unsaid == 0 {
+        paced.to_owned()
+    } else {
+        format!("{paced}, and {unsaid} more went unsaid since it was last said")
+    }
+}
+
+/// When a node last said in its log what it answered an ask after
+/// an arrival, with how many more it has left unsaid since: by the
+/// session asked after and the answer.
+type AnswersSaid = BTreeMap<(String, &'static str), (tokio::time::Instant, u64)>;
+
 /// When each carry this node asked after may be asked after again,
 /// by its id, kept while the node runs: one started again asks each
 /// at its first look.
@@ -68,6 +93,9 @@ pub(super) struct Asking {
     /// Whether a look's asks are out still, so the next look asks
     /// none beside them.
     out: AtomicBool,
+    /// What this node said lately in its log of the asks after
+    /// arrivals it answered ([`Self::says`]).
+    said: Mutex<AnswersSaid>,
 }
 
 impl Asking {
@@ -83,6 +111,44 @@ impl Asking {
         let mut next = self.next.lock().unwrap_or_else(PoisonError::into_inner);
         let wait = next.get(id).map_or(AGAIN_AFTER, |(_, wait)| *wait);
         next.insert(id.to_owned(), (now + wait, (wait * 2).min(AGAIN_MOST)));
+    }
+
+    /// Whether a look's asks are out still.
+    #[cfg(test)]
+    pub(super) fn out(&self) -> bool {
+        self.out.load(Ordering::SeqCst)
+    }
+
+    /// Whether the log says now what this node answered an ask after
+    /// the arrival of `session`, the answer being `answer`, and then
+    /// how many such lines went unsaid since it last did: once in
+    /// [`SAID_EVERY`] for an arrival and an answer. The machine that
+    /// asks chooses how often, and which session it names, so the
+    /// arrivals remembered are bounded ([`SAID_KEPT_MOST`]) and the
+    /// rest are paced together by their answer, under no session.
+    /// What it gives: a log no machine that may ask can fill, that
+    /// still says each answer as it first comes and how many times it
+    /// came since.
+    fn says(&self, session: &str, answer: &'static str) -> Option<u64> {
+        let now = tokio::time::Instant::now();
+        let mut said = self.said.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut key = (session.to_owned(), answer);
+        if !said.contains_key(&key) && said.len() >= SAID_KEPT_MOST {
+            said.retain(|_, (at, _)| now.saturating_duration_since(*at) < SAID_EVERY);
+            if said.len() >= SAID_KEPT_MOST {
+                key.0.clear();
+            }
+        }
+        let unsaid = match said.get_mut(&key) {
+            Some((at, unsaid)) if now.saturating_duration_since(*at) < SAID_EVERY => {
+                *unsaid = unsaid.saturating_add(1);
+                return None;
+            }
+            Some((_, unsaid)) => *unsaid,
+            None => 0,
+        };
+        said.insert(key, (now, 0));
+        Some(unsaid)
     }
 
     /// Lets go of every carry not among `standing`, so what is kept
@@ -107,6 +173,16 @@ impl<S: Store> Shared<S> {
     /// the arrival learns whether it began, and a session learns
     /// nothing of another by asking. Each refusal is one fixed line
     /// that names nothing the asker chose.
+    ///
+    /// Where the ask names a hold, it is spoken of only where this
+    /// node's own book keeps it as an arrival's start that machine
+    /// relayed here ([`Self::arrival_asked_by`]); of any other, one
+    /// fixed line says so, whatever stands under that id. What it
+    /// gives: an end that names a hold it was never answered with
+    /// learns nothing of that hold, not that it stands nor how. An
+    /// ask that names more than its bound is refused
+    /// ([`Unbegun::named_within`]), and what the log says of the
+    /// asks is paced ([`Asking::says`]).
     pub(super) async fn unbegun(&self, asked: Unbegun) -> Reply {
         let here = &self.machine;
         let Some(from) = asked.from.as_deref() else {
@@ -124,27 +200,57 @@ impl<S: Store> Shared<S> {
                  link with the machine that asks, and this asker isn't proved that end"
             ));
         }
-        let (shared, session, held) = (self.clone(), asked.session, asked.held);
-        let named = session.escape_debug().to_string();
+        if !Unbegun::named_within(&asked.session, asked.held.as_deref()) {
+            return Err(format!(
+                "{here} takes no ask after an arrival that names a session past {} bytes \
+                 or a hold past {}",
+                Unbegun::SESSION_MOST,
+                Unbegun::HELD_MOST
+            ));
+        }
+        let named = asked.session.escape_debug().to_string();
+        let shown = from.escape_debug().to_string();
+        let its_start =
+            (asked.held.as_deref()).is_none_or(|held| self.arrival_asked_by(held, from));
+        if !its_start {
+            if let Some(unsaid) = self.unbegun.says(&asked.session, "not its start") {
+                said!(
+                    "{shown} asked whether the arrival of \"{named}\" began no session here \
+                     by a hold this node's book keeps no arrival's start of from it, and \
+                     is told nothing of that hold{}",
+                    paced(unsaid)
+                );
+            }
+            return Err(format!(
+                "{here} says nothing of a hold its book keeps no arrival's start of from \
+                 the machine that asks"
+            ));
+        }
+        let (shared, session, held) = (self.clone(), asked.session.clone(), asked.held);
         // Apart from the node's one thread: it is files, as many as
         // this machine holds.
         let read =
             tokio::task::spawn_blocking(move || shared.began_none(&session, held.as_deref()));
-        let from = from.escape_debug();
         match read.await {
             Ok(Ok(())) => {
-                said!(
-                    "{from} asked whether the arrival of \"{named}\" began no session here, \
-                     and is answered that none did: no hold here names it, none of it \
-                     waits to start, and none was ever present"
-                );
+                if let Some(unsaid) = self.unbegun.says(&asked.session, "none did") {
+                    said!(
+                        "{shown} asked whether the arrival of \"{named}\" began no session \
+                         here, and is answered that none did: no hold here names it, none \
+                         of it waits to start, and none was ever present{}",
+                        paced(unsaid)
+                    );
+                }
                 Ok(Response::Noted)
             }
-            Ok(Err(why)) => {
-                said!(
-                    "{from} asked whether the arrival of \"{named}\" began no session here, \
-                     and is answered no: {why}"
-                );
+            Ok(Err((answer, why))) => {
+                if let Some(unsaid) = self.unbegun.says(&asked.session, answer) {
+                    said!(
+                        "{shown} asked whether the arrival of \"{named}\" began no session \
+                         here, and is answered no: {why}{}",
+                        paced(unsaid)
+                    );
+                }
                 Err(format!(
                     "{here} can't say that arrival began no session: {why}"
                 ))
@@ -154,6 +260,17 @@ impl<S: Store> Shared<S> {
                  {error}"
             )),
         }
+    }
+
+    /// Whether this node's own book of starts keeps the hold `held`
+    /// here as the start of an arrival that the machine `from`
+    /// relayed to it, and let go ahead. The book keeps its newest
+    /// starts alone ([`super::starts::KEPT_MOST`]), so a hold whose
+    /// start it has let go reads as none of that machine's, and its
+    /// carry rests closed as it did.
+    fn arrival_asked_by(&self, held: &str, from: &str) -> bool {
+        let start = self.starts.started(held, &self.machine);
+        start.is_some_and(|start| start.arrives && start.relayed_from.as_deref() == Some(from))
     }
 
     /// Why this node can't say that no session of `session` began on
@@ -176,25 +293,27 @@ impl<S: Store> Shared<S> {
     ///   go on from an older log.
     ///
     /// What it gives: a yes is said only of a session nothing here
-    /// could run or has run.
-    fn began_none(&self, session: &str, held: Option<&str>) -> Result<(), String> {
+    /// could run or has run. A no says which reading it was, in a
+    /// word the log paces it by and in the words the asker is told.
+    fn began_none(&self, session: &str, held: Option<&str>) -> Result<(), (&'static str, String)> {
         for one in hold::held(&self.held) {
             let arrives = crate::carry::arrives(&one.command)
                 .is_some_and(|arrives| arrives.session == session);
             let names = arrives || hold::turn::resumes(&one.command, session);
             if names || held == Some(one.id.as_str()) {
                 let how = if one.parked { "parked" } else { "running" };
-                return Err(format!(
+                let why = format!(
                     "the hold {} here, {how}, is its arrival's or names it",
                     one.id.escape_debug()
-                ));
+                );
+                return Err(("a hold", why));
             }
         }
         if let Some(how) = self.stands_here_as(session) {
-            return Err(format!("it stands here, {how}"));
+            return Err(("it stands", format!("it stands here, {how}")));
         }
         if self.lock().turns.holds(session) {
-            return Err("a start of it waits its turn here".to_owned());
+            return Err(("a turn", "a start of it waits its turn here".to_owned()));
         }
         let present = (self.store.presences().iter())
             .any(|one| one.elsewhere.is_none() && one.session == session);
@@ -204,7 +323,8 @@ impl<S: Store> Shared<S> {
             each.any(|one| one.id == session && one.machine == self.machine)
         };
         if present || recorded || self.ends.knows(session) {
-            return Err("a session of it was present here, so its arrival began one".to_owned());
+            let why = "a session of it was present here, so its arrival began one";
+            return Err(("was present", why.to_owned()));
         }
         Ok(())
     }

@@ -247,7 +247,7 @@ fn terns_end() -> Value {
 /// Whether asks a look of `skiff`'s made after its carries are out
 /// still, unanswered.
 fn asks_out(skiff: &Shared<Memory>) -> bool {
-    format!("{:?}", skiff.unbegun).contains("out: true")
+    skiff.unbegun.out()
 }
 
 /// Waits until the asks a look of `skiff`'s made are answered and

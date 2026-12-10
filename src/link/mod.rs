@@ -2046,6 +2046,7 @@ async fn run_paced(
         unkept: BTreeMap::new(),
         waiting: taken_up,
         last_words: last_words::LastWords::default(),
+        unbegun_refused: 0,
         ending: BTreeMap::new(),
         lived: HashSet::new(),
         keeps: Keeps::of(lent || releases),
@@ -5106,6 +5107,10 @@ struct End<S: Store> {
     /// The names a worker's sessions gone from it answered to, by
     /// which their last words are taken ([`last_words`]).
     last_words: last_words::LastWords,
+    /// The reasons this end has said in its log that it refused an
+    /// ask after an arrival, each a bit, so each is said once while
+    /// its link stands ([`Self::unbegun`]).
+    unbegun_refused: u8,
     /// The sessions a worker said ended, or had and left out of a Have,
     /// that this end, a home node's, hasn't yet let go ([`HeldEnd`]). A
     /// worker's node on an older build reads its own fenced session as
