@@ -3183,8 +3183,8 @@ mod tests {
         // A place ends in how many keys are listed under it, and a
         // key is set in under it: its chord, then what it does, each
         // row's from one column.
-        assert_eq!(rows[6].trim(), across("While the cell has the keys", "3"));
-        let leaves = "Shift+Escape   Take the keys from the cell";
+        assert_eq!(rows[6].trim(), across("While the cell has the keys", "4"));
+        let leaves = "Escape         Take the keys from the cell";
         assert_eq!(rows[7].trim(), leaves);
         let next = "Alt+n          Take the keys and open the next cell that\u{2026}";
         assert_eq!(
@@ -3194,24 +3194,21 @@ mod tests {
         );
         let inset = |row: &str| row.len() - row.trim_start().len();
         assert_eq!(inset(&rows[7]), inset(&rows[6]) + 2, "a key isn't set in");
-        assert!(rows[10].trim().starts_with("In Normal  "), "{:?}", rows[10]);
+        assert!(rows[11].trim().starts_with("In Normal  "), "{:?}", rows[11]);
         // The preview says a key by its chord, where it works and
         // what it does, and a place by how many keys it lists.
         let said: Vec<&str> = rows[14..18].iter().map(|row| row.trim()).collect();
         let place = "while the cell has the keys";
-        assert_eq!(
-            said,
-            ["Shift+Escape", place, "", "Take the keys from the cell"]
-        );
+        assert_eq!(said, ["Escape", place, "", "Take the keys from the cell"]);
         let (rows, _) = drawn(80, 24, &Shows { chosen: 0, ..shows });
         let said: Vec<&str> = rows[14..17].iter().map(|row| row.trim()).collect();
-        assert_eq!(said, ["While the cell has the keys", "3 keys", ""]);
+        assert_eq!(said, ["While the cell has the keys", "4 keys", ""]);
         // One key under a place is counted as one, and a word no
         // key holds is said to find none.
-        let one = help::answering("shift+escape");
+        let one = help::answering("ctrl+\\ ctrl+n");
         let one: Vec<Found> = one.into_iter().map(Found::Help).collect();
         let alone = Shows {
-            typed: "shift+escape",
+            typed: "ctrl+\\ ctrl+n",
             found: &one,
             chosen: 0,
             ..shows
@@ -3231,7 +3228,7 @@ mod tests {
         let (rows, _) = drawn(80, 24, &Shows { chosen: 8, ..shows });
         let head = rows[6].trim();
         assert!(
-            head.starts_with("Return  ") && head.ends_with("  in Normal"),
+            head.starts_with("i  ") && head.ends_with("  in Normal"),
             "{head:?}"
         );
         assert!(!rows[7].contains("in Normal"), "{:?}", rows[7]);
