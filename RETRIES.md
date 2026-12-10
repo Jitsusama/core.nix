@@ -615,3 +615,33 @@ waits no time; one asked where no link reaches is `unreached` and says
 no line of a dial; one put to a link that drops is `unknown`; an end
 that doesn't say `stops` is asked none and a steer after it is the next
 frame it hears; and each ending has a word and a status of its own.
+
+## 13. A Hold's End a Machine Outlives
+
+A node keeps a line for each hold a session stands in, where a boot
+can't take it (`src/node/comes_back.rs`; PROTOCOL.md, A Held Session).
+It dials nothing, asks nothing far and tries nothing again: this
+section is here for its one wait.
+
+1. TWO MINUTES (`OUTLIVED`). A line whose hold ended with no end asked
+   and no carry is kept, the end's time beside it, and taken away at
+   the first look two minutes or more after that end. A shutdown ends
+   every program on the machine, and a node still looking would read
+   each as a session that ended by itself; two minutes is longer than
+   a machine takes to go down once it has begun. An end asked, and a
+   session carried from here, take the line away at once.
+2. WHAT IT COSTS. A look reads the folder of lines and the folder of
+   holds, each a listing and a small file a hold, once a minute, and
+   writes a line only where it changed. No timer is kept: the wait is
+   judged by the times the lines hold, so a node started again inside
+   the two minutes judges it the same.
+3. WHERE IT ERRS. A session that ended by itself inside the two
+   minutes before its machine went down is kept, and is one of those
+   the machine is said to have held. One that ended and was outlived
+   is never kept.
+
+Red cases, in `src/node/tests/comes_back.rs`: a hold ended a minute
+ago by a signal nobody asked keeps its line with the end's time; one
+ended three minutes ago is taken away; one gone with nothing kept of
+how is counted from the look that found it gone; an asked end and a
+carried session go at once.

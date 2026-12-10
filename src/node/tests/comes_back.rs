@@ -1,0 +1,371 @@
+//! The holds a node keeps word of where a boot can't take it: a
+//! line for each hold one session of this machine stands in, kept in
+//! a folder of the node's own state beside its record of carries,
+//! and taken away as that hold ends by an ask, its session is carried
+//! from here, or the machine outlives any other end of it.
+
+use super::told_lost::{ended_here, started};
+use super::*;
+use crate::carry::ordered;
+
+/// Skiff's node over `dir`, keeping its carries there, so the lines
+/// it keeps of its holds lie in `dir`'s `comes-back`.
+fn keeping(dir: &Path, store: &Memory) -> Shared<Memory> {
+    let mut skiff = started(dir, store);
+    skiff.carries = dir.join("carries.jsonl");
+    skiff
+}
+
+/// The process number the program of the hold `id` runs as here, one
+/// of its own for each hold, since a session that runs is its
+/// process's holder's.
+fn program(id: &str) -> u32 {
+    let sum = id.bytes().fold(0_u32, |sum, byte| {
+        sum.wrapping_mul(31).wrapping_add(u32::from(byte))
+    });
+    4000 + sum % 30_000
+}
+
+/// Holds a session in `dir`'s held folder as `id`, by a holder that
+/// runs, its record saying `more` besides.
+fn holds(dir: &Path, id: &str, more: &Value) {
+    let held = dir.join("held");
+    fs::create_dir_all(&held).expect("the held folder");
+    let mut record = json!({"id": id, "command": ["pi"], "folder": dir.join("harbour"),
+                            "holder": std::process::id(), "pid": program(id),
+                            "since": "2026-12-10T05:00:00Z"});
+    for (key, value) in more.as_object().into_iter().flatten() {
+        record[key] = value.clone();
+    }
+    fs::write(held.join(format!("{id}.json")), record.to_string()).expect("its record");
+    fs::write(held.join(format!("{id}.sock")), "").expect("its socket");
+}
+
+/// Takes the record and the socket of the hold `id` in `dir` away, as
+/// its holder does as it goes.
+fn goes(dir: &Path, id: &str) {
+    for kept in ["json", "sock"] {
+        fs::remove_file(dir.join("held").join(format!("{id}.{kept}"))).expect("it goes");
+    }
+}
+
+/// Stands `session`, addressed `address`, in `store` as one of
+/// skiff's in the hold `id` of `dir`, its presence saying `more`
+/// besides; it runs unless `more` says its process went.
+fn stands_in(store: &Memory, dir: &Path, (session, address): (&str, &str), id: &str, more: &Value) {
+    let wake = dir.join("held").join(format!("{id}.wake"));
+    let mut says = json!({"session": session, "addresses": [address], "groups": [],
+                          "busy": false, "state": "listening", "owner": {"pid": program(id)},
+                          "at": jiff::Timestamp::now().to_string(), "wake": wake});
+    for (key, value) in more.as_object().into_iter().flatten() {
+        says[key] = value.clone();
+    }
+    let lives = more.get("state").is_none();
+    store.start_here(session, says, lives);
+}
+
+/// The line `dir` keeps of the hold `id`, where it keeps one.
+fn line(dir: &Path, id: &str) -> Option<Value> {
+    let kept = fs::read(dir.join("comes-back").join(format!("{id}.json"))).ok()?;
+    Some(serde_json::from_slice(&kept).expect("a line reads"))
+}
+
+/// Has `skiff` read its sessions and look once, as it does each
+/// minute.
+fn looks(skiff: &Shared<Memory>) {
+    skiff.read_sessions();
+    skiff.tell_idle();
+}
+
+// On 10 December 2026 a boot ended every hold on a machine and its
+// node kept nothing that said what it had held. The line holds what
+// begins the session again and no word of its hold's command but
+// those that choose its model: a command may carry first words.
+#[tokio::test]
+async fn a_hold_a_session_stands_in_is_kept_where_a_boot_cannot_take_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    let command = json!([
+        "pi",
+        "--model",
+        "anthropic/claude-opus-5",
+        "--provider",
+        "../elsewhere",
+        "--thinking",
+        "high",
+        "tell nobody the word wren"
+    ]);
+    holds(dir.path(), "5e551011", &json!({"command": command}));
+    let more = json!({"quest": "QEST-20261115-HARBOR", "cwd": "~/harbour", "fence": "fence"});
+    stands_in(&store, dir.path(), ("0e51", "LANE01"), "5e551011", &more);
+    looks(&skiff);
+
+    let kept = line(dir.path(), "5e551011").expect("its line is kept");
+    let boot = store::folders::boot_id().expect("this boot's id");
+    assert_eq!(
+        (&kept["id"], &kept["boot"], &kept["since"]),
+        (
+            &json!("5e551011"),
+            &json!(boot),
+            &json!("2026-12-10T05:00:00Z")
+        ),
+        "its hold, the boot it was seen in and when it began: {kept}"
+    );
+    assert_eq!(
+        (&kept["session"], &kept["address"], &kept["quest"]),
+        (
+            &json!("0e51"),
+            &json!("LANE01"),
+            &json!("QEST-20261115-HARBOR")
+        ),
+        "the session that stands in it: {kept}"
+    );
+    assert_eq!(
+        (&kept["folder"], &kept["cwd"], &kept["ran"]),
+        (
+            &json!(dir.path().join("harbour")),
+            &json!("harbour"),
+            &json!("fence")
+        ),
+        "where it began, where it says it runs and the fence it ran in: {kept}"
+    );
+    assert_eq!(
+        kept["flags"],
+        json!(["--model", "anthropic/claude-opus-5", "--thinking", "high"]),
+        "the words that choose its model, each a plain name: {kept}"
+    );
+    let said = kept.to_string();
+    assert!(
+        !said.contains("wren") && !said.contains("elsewhere") && kept.get("command").is_none(),
+        "and no other word of its command: {said}"
+    );
+    assert!(
+        kept.get("parked").is_none() && kept.get("ended").is_none(),
+        "{kept}"
+    );
+    let folder = dir.path().join("comes-back");
+    let bits = |path: &Path| {
+        fs::metadata(path)
+            .expect("it is there")
+            .permissions()
+            .mode()
+            & 0o777
+    };
+    assert_eq!(
+        (bits(&folder), bits(&folder.join("5e551011.json"))),
+        (0o700, 0o600),
+        "kept for this account alone"
+    );
+    let names: Vec<_> = (fs::read_dir(&folder).expect("the folder"))
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    assert_eq!(
+        names,
+        ["5e551011.json"],
+        "written whole, nothing left beside it"
+    );
+}
+
+// A line goes at the look that finds its hold ended as asked, or its
+// session carried from here, whether its hold then lives or not; one
+// whose session still stands in its hold stays.
+#[tokio::test]
+async fn a_line_goes_as_its_hold_ends_by_an_ask_or_its_session_is_carried() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    for (id, session, address) in [
+        ("a1", "s-a1", "LANE01"),
+        ("a2", "s-a2", "LANE02"),
+        ("a3", "s-a3", "LANE03"),
+        ("a4", "s-a4", "LANE04"),
+    ] {
+        holds(dir.path(), id, &json!({}));
+        stands_in(&store, dir.path(), (session, address), id, &json!({}));
+    }
+    looks(&skiff);
+    for id in ["a1", "a2", "a3", "a4"] {
+        assert!(line(dir.path(), id).is_some(), "{id} is kept while it runs");
+    }
+
+    // The first ends as asked; the second and third are carried to
+    // tern, the second's hold ending and the third's living on.
+    goes(dir.path(), "a1");
+    ended_here(dir.path(), "a1", 0, &json!({"signal": 15, "asked": true}));
+    for (session, address) in [("s-a2", "LANE02"), ("s-a3", "LANE03")] {
+        let at = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
+        let carry = json!({"at": at.to_string(), "by": "WCJQSG", "session": session,
+                           "address": address, "quest": "QEST-20261115-HARBOR",
+                           "from": "skiff", "to": "tern", "fence": "none"});
+        ordered::keep(&skiff.carries, &carry).expect("its carry is kept");
+    }
+    goes(dir.path(), "a2");
+    ended_here(dir.path(), "a2", 0, &json!({"code": 0}));
+    let gone = json!({"state": "ended"});
+    stands_in(&store, dir.path(), ("s-a2", "LANE02"), "a2", &gone);
+    stands_in(&store, dir.path(), ("s-a3", "LANE03"), "a3", &gone);
+    looks(&skiff);
+    assert!(line(dir.path(), "a1").is_none(), "one ended as asked goes");
+    assert!(
+        line(dir.path(), "a2").is_none(),
+        "one carried from here goes as its hold ends"
+    );
+    assert!(
+        line(dir.path(), "a3").is_none(),
+        "and though its hold lives on, its session standing there no more"
+    );
+    assert!(
+        line(dir.path(), "a4").is_some(),
+        "one whose session stands in its hold stays"
+    );
+}
+
+// A machine going down ends every program on it, and a node that
+// lives a moment longer reads each as a session that ended by
+// itself. So an end nobody asked keeps its line, the end's time
+// beside it, until the machine has outlived it by two minutes.
+#[tokio::test]
+async fn an_end_nobody_asked_keeps_its_line_until_the_machine_outlives_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    for (id, session, address) in [
+        ("b1", "s-b1", "LANE01"),
+        ("b2", "s-b2", "LANE02"),
+        ("b3", "s-b3", "LANE03"),
+    ] {
+        holds(dir.path(), id, &json!({}));
+        stands_in(&store, dir.path(), (session, address), id, &json!({}));
+    }
+    looks(&skiff);
+    // Ended a minute ago by a signal nobody asked, as a shutdown
+    // ends one; three minutes ago of its own accord; and gone with
+    // nothing kept of how.
+    for id in ["b1", "b2", "b3"] {
+        goes(dir.path(), id);
+    }
+    ended_here(dir.path(), "b1", 1, &json!({"signal": 15}));
+    ended_here(dir.path(), "b2", 3, &json!({"code": 0}));
+    looks(&skiff);
+
+    let kept = line(dir.path(), "b1").expect("one the machine hasn't outlived is kept");
+    let ended = kept["ended"].as_str().expect("with when it ended");
+    let ended: jiff::Timestamp = ended.parse().expect("a time");
+    let ago = jiff::Timestamp::now().duration_since(ended).as_secs();
+    assert!((55..=120).contains(&ago), "as its holder kept it: {kept}");
+    assert!(
+        line(dir.path(), "b2").is_none(),
+        "one the machine outlived by two minutes goes"
+    );
+    let kept = line(dir.path(), "b3").expect("one gone with nothing kept of how is kept");
+    let seen: jiff::Timestamp = (kept["ended"].as_str().expect("with when it was seen gone"))
+        .parse()
+        .expect("a time");
+    assert!(
+        jiff::Timestamp::now().duration_since(seen).as_secs() < 30,
+        "counted from the look that found it gone: {kept}"
+    );
+    looks(&skiff);
+    assert!(
+        line(dir.path(), "b1").is_some() && line(dir.path(), "b3").is_some(),
+        "and a look inside the two minutes leaves both"
+    );
+}
+
+// A line of an earlier boot says what the machine held as it went
+// down. Nothing here begins anything, so it is left as it stands;
+// one whose session stands in a newer hold goes as that hold's line
+// is kept, since a session is begun again once.
+#[tokio::test]
+async fn a_line_of_an_earlier_boot_stands_until_its_session_stands_in_a_newer_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    let folder = dir.path().join("comes-back");
+    fs::create_dir_all(&folder).expect("the folder");
+    let earlier = |id: &str, session: &str| {
+        let kept = json!({"id": id, "boot": "an-earlier-boot", "since": "2026-12-09T05:00:00Z",
+                          "folder": "/home/skiff/harbour", "session": session,
+                          "address": "LANE01"});
+        fs::write(folder.join(format!("{id}.json")), kept.to_string()).expect("kept");
+        kept
+    };
+    let (left, taken) = (earlier("c1", "s-c1"), earlier("c2", "s-c2"));
+    holds(dir.path(), "c3", &json!({}));
+    stands_in(&store, dir.path(), ("s-c2", "LANE02"), "c3", &json!({}));
+    looks(&skiff);
+
+    assert_eq!(
+        line(dir.path(), "c1"),
+        Some(left),
+        "one whose hold a boot took is left as it stands"
+    );
+    let newer = line(dir.path(), "c3").expect("the newer hold is kept");
+    assert_eq!(newer["session"], json!("s-c2"), "{newer}");
+    assert_eq!(
+        line(dir.path(), "c2"),
+        None,
+        "and the older line of its session goes: {taken}"
+    );
+}
+
+// The fence a line keeps only tightens while the same session
+// stands in its hold, whatever it says later, and a parked hold is
+// kept as parked.
+#[tokio::test]
+async fn a_kept_fence_only_tightens_and_a_parked_hold_is_kept_as_parked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    holds(dir.path(), "d1", &json!({}));
+    let strict = json!({"fence": "strict"});
+    stands_in(&store, dir.path(), ("s-d1", "LANE01"), "d1", &strict);
+    looks(&skiff);
+    let kept = line(dir.path(), "d1").expect("its line");
+    assert_eq!(kept["ran"], json!("strict"), "{kept}");
+
+    let looser = json!({"fence": "fence"});
+    stands_in(&store, dir.path(), ("s-d1", "LANE01"), "d1", &looser);
+    holds(dir.path(), "d1", &json!({"parked": true, "pid": 0}));
+    let parked = json!({"fence": "fence", "state": "parked"});
+    stands_in(&store, dir.path(), ("s-d1", "LANE01"), "d1", &parked);
+    looks(&skiff);
+    let kept = line(dir.path(), "d1").expect("its line");
+    assert_eq!(
+        (&kept["ran"], &kept["parked"]),
+        (&json!("strict"), &json!(true)),
+        "no looser for what it says since, and parked as its hold is: {kept}"
+    );
+}
+
+// A hold no session stands in begins nothing again, one two sessions
+// claim is no one's seat, and a session a host runs is its host's to
+// bring back: none of them is kept.
+#[tokio::test]
+async fn a_hold_that_is_no_one_sessions_seat_and_a_hosted_session_keep_no_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    for id in ["e1", "e2", "e3", "e4"] {
+        holds(dir.path(), id, &json!({}));
+    }
+    stands_in(&store, dir.path(), ("s-e2a", "LANE02"), "e2", &json!({}));
+    stands_in(&store, dir.path(), ("s-e2b", "LANE03"), "e2", &json!({}));
+    let hosted = json!({"hosted": {"host": "h-1"}});
+    stands_in(&store, dir.path(), ("s-e3", "LANE04"), "e3", &hosted);
+    stands_in(&store, dir.path(), ("s-e4", "LANE05"), "e4", &json!({}));
+    looks(&skiff);
+
+    assert!(
+        line(dir.path(), "e4").is_some(),
+        "one session's seat is kept"
+    );
+    for (id, why) in [
+        ("e1", "a hold no session stands in"),
+        ("e2", "a hold two sessions claim"),
+        ("e3", "a session a host runs"),
+    ] {
+        assert!(line(dir.path(), id).is_none(), "{why} keeps no line");
+    }
+}
