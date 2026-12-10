@@ -51,6 +51,8 @@ grow no further:
   socket, only for an end something proved and only where it names no
   more than a node answers of, and says each refusal once a link in
   its log.
+- `started_keys.rs`: a start's answer that says keys this end doesn't
+  know, an address among them, read off the link whole.
 - `starts_of.rs`: a room's starts asked stopped, resumed or listed
   over its link. An end hands the ask to its node only for the machine
   that made this one, over a key a hand pinned, as it hands on a stop's

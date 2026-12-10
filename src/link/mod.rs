@@ -12508,6 +12508,7 @@ impl<S: Store> End<S> {
                         held: format!("{}-{}", answer.act().noun(), &answer.id()[..12]),
                         folder: PathBuf::new(),
                         attach: Vec::new(),
+                        address: None,
                     };
                     // Its place is held until it ends, at the latest at
                     // its limit.
@@ -17656,6 +17657,7 @@ mod tests {
     mod other_words_narrowed;
     mod other_words_paced;
     mod stands;
+    mod started_keys;
     mod starts_of;
     mod starts_read;
     mod stops_kept;
@@ -57591,6 +57593,7 @@ mod tests {
                                 held: "arrived".to_owned(),
                                 folder: PathBuf::new(),
                                 attach: Vec::new(),
+                                address: None,
                             }))
                         }
                         _ => Err(format!("not a request this node answers: {line}")),

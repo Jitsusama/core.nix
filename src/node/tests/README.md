@@ -519,6 +519,9 @@ areas sharing one would hide one from a reader:
   held goes by, id or address, in either case; by its room's newest
   word alone; said once in the log where it is let go; and answered
   apart from the node's one thread.
+- `sprout_present_as.rs`: the address a sprout's answer says. The one
+  its own session was present as when the node proved it, off the
+  watch that proves it, whatever other session was present first.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with

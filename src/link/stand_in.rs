@@ -208,6 +208,7 @@ impl Asks {
                     held: held.clone(),
                     folder: std::path::PathBuf::from("/world/trees/cut"),
                     attach: Vec::new(),
+                    address: None,
                 };
                 let _ = answer.send(Ok(Response::Started(started)));
             }
@@ -311,6 +312,7 @@ impl Asks {
                         held: begun.clone(),
                         folder: std::path::PathBuf::from("/world/trees/cut"),
                         attach: Vec::new(),
+                        address: None,
                     })),
                     Asked::End { held, by } => {
                         // Kept before it is answered, so the asker never

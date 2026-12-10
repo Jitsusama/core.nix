@@ -22768,7 +22768,10 @@ impl<S: Store> Shared<S> {
     /// the presences of the machine it started on say, so a sprout gives
     /// words to join only a session that lives; otherwise why none is.
     /// One started here whose program ends first says so at once.
-    async fn proved(&self, started: Started, patience: Duration) -> Reply {
+    /// It answers the address that session was present as, off the
+    /// watch that proved it, whatever address the start came with:
+    /// what opens the cell is said only once it can be opened.
+    async fn proved(&self, mut started: Started, patience: Duration) -> Reply {
         let ended = hold::outcome::path(&self.held, &started.held);
         let here = started.machine == self.machine;
         // The holder writes how its program ended as it lets it go, so
@@ -22784,20 +22787,21 @@ impl<S: Store> Shared<S> {
         };
         // A session present is looked at first, so one present as its
         // program ends is told the same way each time.
-        let ended_first = {
+        let present = {
             let of_it = shown_by(&started);
             tokio::select! {
                 biased;
-                present = self.present_within(&of_it, patience) => {
-                    present.is_none().then_some(false)
-                }
-                () = ended_here => Some(true),
+                present = self.present_within(&of_it, patience) => present.ok_or(false),
+                () = ended_here => Err(true),
             }
         };
-        let Some(ended_first) = ended_first else {
-            return Ok(Response::Started(started));
-        };
-        Err(self.never_present(&started, patience, ended_first).await)
+        match present {
+            Ok(address) => {
+                started.address = Some(address);
+                Ok(Response::Started(started))
+            }
+            Err(ended_first) => Err(self.never_present(&started, patience, ended_first).await),
+        }
     }
 
     /// Why no session of the start `started` was present within
@@ -28427,6 +28431,7 @@ impl<S: Store> Shared<S> {
             attach: start::attach_here(&self.realm, &held),
             machine,
             held,
+            address: None,
         }))
     }
 
@@ -32003,6 +32008,8 @@ mod tests {
     // And a session a room tells of the room it links itself.
     mod shown_alone;
     mod shown_weighed;
+    // And the address a sprout's answer says its session is present as.
+    mod sprout_present_as;
     // And what a node says it has on each machine it links itself.
     mod business;
     // And which of those links it says it would let rest.
@@ -41813,6 +41820,7 @@ esac
             held: "5e55".to_owned(),
             folder: dir.to_owned(),
             attach: Vec::new(),
+            address: None,
         };
         let answers = vec![Ok(Response::Started(began))];
         let carries = |one: &facts::Machine| {
@@ -70227,6 +70235,7 @@ exec sleep 30 >/dev/null 2>&1
             held: "5e55".to_owned(),
             folder: folder.to_owned(),
             attach: Vec::new(),
+            address: None,
         };
         let tern = reaching_basin("tern", false, true);
         let heron = reaching_basin("heron", false, true);
@@ -70783,6 +70792,7 @@ exec sleep 30 >/dev/null 2>&1
             held: "h-reopened".to_owned(),
             folder: dir.path().to_owned(),
             attach: vec!["mycelium".to_owned(), "attach".to_owned()],
+            address: None,
         };
         lead.ends(now, &Ok(landed.clone()));
         let again = Start {
@@ -75339,6 +75349,7 @@ esac
             held: "388f9b98".to_owned(),
             folder: "/home/kestrel".into(),
             attach: Vec::new(),
+            address: None,
         })));
         assert_eq!(
             passed_over_for(&started, fair, ("wren", &[])),
@@ -75525,6 +75536,7 @@ esac
             held: "5e55".to_owned(),
             folder: folder.to_owned(),
             attach: Vec::new(),
+            address: None,
         }));
         let silent = Err("tern didn't answer within 90s".to_owned());
         let saturated = Err("tern doesn't take it now: it's saturated".to_owned());

@@ -24,6 +24,7 @@ async fn asked_of_heron(dir: &Path, held: &str, attach: &[&str]) -> Started {
         held: held.to_owned(),
         folder: dir.to_owned(),
         attach: attach.iter().copied().map(str::to_owned).collect(),
+        address: None,
     };
     let heron = reaching_basin("heron", false, true);
     let answers = vec![Ok(Response::Started(began))];
