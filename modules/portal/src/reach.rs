@@ -183,6 +183,8 @@ pub enum Asked {
     Waits(Wants),
     /// What every cell's session keeps above its prompt.
     Lines,
+    /// How every session the node holds stands.
+    States,
 }
 
 /// One answer to the window.
@@ -202,6 +204,9 @@ pub enum Answered {
     /// The node's sessions, each with the lines it keeps above its
     /// prompt, or nothing where the node didn't say.
     Lines(Option<Vec<Value>>),
+    /// The node's sessions, each with how it stands, or nothing
+    /// where the node didn't say.
+    States(Option<Vec<Value>>),
     /// What became of cells Joel said to close: each the node was
     /// asked to, with why not where it wasn't closed, and those it
     /// was never asked to, the node having stopped answering.
@@ -453,6 +458,7 @@ fn answered(reach: &Reach, asked: Asked) -> Answered {
             Answered::Waited(wants, since)
         }
         Asked::Lines => Answered::Lines(node::lines(&reach.node)),
+        Asked::States => Answered::States(node::states(&reach.node)),
     }
 }
 
@@ -619,6 +625,7 @@ mod tests {
             }
             Asked::Waits(wants) => Answered::Waited(wants, None),
             Asked::Lines => Answered::Lines(None),
+            Asked::States => Answered::States(None),
         };
         let asked = answering(ask, move |answered| {
             let said = match answered {
@@ -626,6 +633,7 @@ mod tests {
                 Answered::Words(cell, _) => format!("words {}", cell.address),
                 Answered::Waited(..) => "waits".to_owned(),
                 Answered::Lines(_) => "lines".to_owned(),
+                Answered::States(_) => "states".to_owned(),
                 Answered::Closed { .. } => "closed".to_owned(),
                 Answered::Reopened(..) => "reopened".to_owned(),
                 Answered::Wrote(_) => "wrote".to_owned(),

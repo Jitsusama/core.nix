@@ -52,5 +52,10 @@
   drawer's line past 50 ms says its frame's drawing apart, what ran after its making by
   name, what its swap told before it among that, and what its thread did of it, one at 50
   saying its parts alone, its wait keeping no more than 512 spans, and the launcher's source
-  held to take each drawer's wait so
+  held to take each drawer's wait so; and a stall's line says the turns of the shell's loop
+  that held its thread in it, each cut to the stall and said as they ran, eight at most
+  and the rest counted, with what ran in the longest where there were several, the first of
+  two as long, nothing of turns that fell outside it or under a millisecond in it, and the
+  launcher's source held to read them and say them for the stall its line names and the
+  one it was usable only after
 ''

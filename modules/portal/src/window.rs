@@ -244,6 +244,10 @@ pub struct Window<Out: Write> {
     /// its prompt, on a third thread, so neither of the others' asks
     /// gives way to it nor it to them.
     gathers: Sender<Asked>,
+    /// Where the node is asked how its sessions stand, for the
+    /// buffers it holds no cell for, on a thread of its own as the
+    /// lines are.
+    states: Sender<Asked>,
     /// Where the sessions whose logs are read for what they wrote are
     /// sent, by id, on a thread that reads this machine's files and
     /// asks the node nothing.
@@ -400,6 +404,7 @@ impl<Out: Write> Window<Out> {
         let looks = reach::looking(opens.reach.clone(), answers(&tell));
         let reads = reach::asking(opens.reach.clone(), answers(&tell));
         let gathers = reach::asking(opens.reach.clone(), answers(&tell));
+        let states = reach::asking(opens.reach.clone(), answers(&tell));
         let recalls = reach::recalling(opens.logs, answers(&tell));
         let afar = reach::recalling_afar(opens.reach.clone(), answers(&tell));
         let closing = reach::closing(opens.reach.clone(), answers(&tell));
@@ -430,6 +435,7 @@ impl<Out: Write> Window<Out> {
             looks,
             reads,
             gathers,
+            states,
             recalls,
             wrote: Written::new(),
             afar,
@@ -1412,6 +1418,8 @@ mod tests {
         read: Receiver<Asked>,
         /// Each time it asks the node for every cell's lines.
         gathered: Receiver<Asked>,
+        /// Each time it asks the node how its sessions stand.
+        weighed: Receiver<Asked>,
         /// The sessions whose logs it has read, each time it asks.
         recalled: Receiver<Vec<String>>,
         /// What it has the node asked of cells with no log here.
@@ -1494,6 +1502,8 @@ mod tests {
         window.reads = reads;
         let (gathers, gathered) = mpsc::channel();
         window.gathers = gathers;
+        let (states, weighed) = mpsc::channel();
+        window.states = states;
         let (recalls, recalled) = mpsc::channel();
         window.recalls = recalls;
         let (afar, asked_afar) = mpsc::channel();
@@ -1512,6 +1522,7 @@ mod tests {
             looked,
             read,
             gathered,
+            weighed,
             recalled,
             asked_afar,
             closed,
@@ -1765,6 +1776,7 @@ mod tests {
                 Asked::Join(cell) => format!("join {}", cell.address),
                 Asked::Waits(_) => "waits".to_owned(),
                 Asked::Lines => "lines".to_owned(),
+                Asked::States => "states".to_owned(),
             });
             looked.chain(asked).collect()
         }
@@ -1816,6 +1828,12 @@ mod tests {
             self.gathered.try_iter().count()
         }
 
+        /// How many times the window has asked the node how its
+        /// sessions stand since this was last read.
+        fn states(&self) -> usize {
+            self.weighed.try_iter().count()
+        }
+
         /// The cells whose waits the window has asked the node for
         /// since this was last read, by address, each ask apart.
         fn read(&self) -> Vec<String> {
@@ -1827,6 +1845,7 @@ mod tests {
                     .join(" "),
                 Asked::Join(_) => "a cell".to_owned(),
                 Asked::Lines => "every cell's lines".to_owned(),
+                Asked::States => "every session's state".to_owned(),
             };
             self.read.try_iter().map(named).collect()
         }
@@ -4687,6 +4706,83 @@ mod tests {
         // A row this narrow cuts the name to say both.
         assert!(row.contains("3    lanes Are"), "{row:?} isn't named");
         assert!(row.contains("last seen 3 h  NEARBY"), "{row:?}");
+    }
+
+    #[test]
+    fn a_buffer_with_no_cell_says_its_session_ended_apart_from_a_machine_not_reached() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        let lanes = says("NEARBY", "lanes Are Woven", "quiet");
+        let rooms = says("ROOMS1", "Rooms Link", "quiet");
+        node_says(&mut opened, &[lanes.clone(), rooms]);
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        buffered(&mut opened, &["NEARBY", "ROOMS1"]);
+        assert_eq!(opened.states(), 0, "asked while each buffer has its cell");
+        // The node lets both go: it's asked what became of them once.
+        let gone = json!({"gone": ["cell:NEARBY", "cell:ROOMS1"]});
+        let heard = Told::Node(Heard::Answer(gone));
+        opened.window.hear(heard).expect("it hears");
+        node_says(&mut opened, &[]);
+        assert_eq!(opened.states(), 1, "asked once as their cells went");
+        // One ended twelve minutes ago; the other's machine hasn't
+        // been reached for three, which is no end.
+        let since = (NOW - 180) * 1000;
+        let says_states = |opened: &mut Opened, states: Option<Value>| {
+            let states = states.and_then(|states| states.as_array().cloned());
+            let heard = Told::Reach(Answered::States(states));
+            opened.window.hear(heard).expect("it hears");
+        };
+        let states = json!([
+            {"key": "session:NEARBY", "kind": "session", "state": "ended",
+                "machine": "kestrel", "at": "2026-12-08T11:48:00.000Z"},
+            {"key": "session:ROOMS1", "kind": "session", "state": "unreachable",
+                "machine": "room-7", "at": "2026-12-08T11:00:00.000Z",
+                "presence": {"unreachableSince": since}},
+            {"key": "session:GATE01", "kind": "session", "state": "busy"},
+        ]);
+        says_states(&mut opened, Some(states));
+        runs(&mut opened, "ls");
+        let row = row_of(&opened, "NEARBY");
+        assert!(row.contains("ended 12 min  NEARBY"), "{row:?}");
+        let row = row_of(&opened, "ROOMS1");
+        assert!(row.contains("not reached 3 min  ROOMS1"), "{row:?}");
+        assert_eq!(opened.states(), 0, "asked again within the minute");
+        // Its number says which machine, since that says whether
+        // it's one he expects away.
+        runs(&mut opened, "b 3");
+        notes(
+            &opened,
+            &["no cell: Rooms Link", "not reached 3 min on room-7"],
+        );
+        runs(&mut opened, "b 2");
+        notes(&opened, &["no cell: lanes Are Woven", "ended 12 min"]);
+        // A node that didn't say leaves what it last said, and one
+        // just back from a silence that says a machine isn't
+        // reached is taken at its word.
+        says_states(&mut opened, None);
+        let silent = Told::Node(Heard::Silent);
+        opened.window.hear(silent).expect("it hears");
+        runs(&mut opened, "ls");
+        assert_eq!(opened.states(), 0, "a silent node was asked");
+        node_says(&mut opened, &[]);
+        let row = row_of(&opened, "ROOMS1");
+        assert!(row.contains("not reached 3 min  ROOMS1"), "{row:?}");
+        // He comes to the list a minute on: it's asked again.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.window.clock = || NOW + 60;
+        runs(&mut opened, "ls");
+        assert_eq!(opened.states(), 1, "what it said is a minute old");
+        // The machine is reached and its session lives: its row
+        // says what it would had nothing been said of it.
+        let lives = json!([{"key": "session:ROOMS1", "state": "idle", "machine": "room-7"}]);
+        says_states(&mut opened, Some(lives));
+        opened.type_in("j");
+        let row = row_of(&opened, "ROOMS1");
+        assert!(row.contains("node back 1 min  ROOMS1"), "{row:?}");
+        // A cell held again has become nothing.
+        node_says(&mut opened, &[lanes]);
+        let row = row_of(&opened, "NEARBY");
+        assert!(!row.contains("ended"), "{row:?} is said ended still");
     }
 
     #[test]
