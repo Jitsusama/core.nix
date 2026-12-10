@@ -4,12 +4,15 @@
 //! its sender would at home; what wakes none there wakes none here,
 //! and the six a minute hold however many a line reaches.
 
+use std::fs;
+use std::time::Duration;
+
 use serde_json::{Value, json};
 
 use super::super::{presence, reads};
 use super::connects;
 use super::kept::rests;
-use super::rouse::{hold_of, lands, line, looked};
+use super::rouse::{hold_of, lands, line, looked, more_parked, timed, woken_for};
 use crate::node::Shared;
 use crate::node::worker::Holdings;
 use crate::store::memory::Memory;
@@ -115,4 +118,66 @@ async fn a_pivot_or_question_a_parked_seat_sent_itself_wakes_it_not() {
         its_own(4, ABOVE, "question"),
     ];
     wakes_none(&shared, &quiet).await;
+}
+
+// A row of 10 December 2026, read at main's 1097th: a seat parked
+// on a room slept through two lines that wake one at home, a pivot
+// as such and a question to a named group it is in. Its node judged
+// every line as a link judges one carried from a worker machine, a
+// bound on who sent that a node, which can't say which link a line
+// came by, held against every sender; so a room's seat slept on its
+// leader's pivot. A pivot reaches a seat by its address, by every
+// session, by a group it is in or by one above that.
+#[tokio::test]
+async fn a_pivot_that_reaches_a_parked_seat_wakes_it() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, holdings) = grouped_room(room.path()).await;
+    let (_, wake, _) = hold_of(&shared);
+    for (after, to) in [(1, "@3WRKR5"), (2, "#all"), (3, ITS), (4, ABOVE)] {
+        let pivot = lands(&shared, &line(after, to, "pivot")).await;
+        assert_eq!(woken_for(&wake), Some(pivot), "a pivot to {to}");
+        fs::remove_file(&wake).expect("the wake is taken");
+        parks_grouped(&shared, &holdings).await;
+    }
+}
+
+// The same row's other line: a question to a named group the seat
+// is in asks it, as at home, be the group its own or one above it.
+#[tokio::test]
+async fn a_question_to_a_named_group_a_parked_seat_is_in_wakes_it() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, holdings) = grouped_room(room.path()).await;
+    let (_, wake, _) = hold_of(&shared);
+    for (after, to) in [(1, ITS), (2, ABOVE)] {
+        let asked = lands(&shared, &line(after, to, "question")).await;
+        assert_eq!(woken_for(&wake), Some(asked), "a question to {to}");
+        fs::remove_file(&wake).expect("the wake is taken");
+        parks_grouped(&shared, &holdings).await;
+    }
+}
+
+// What a worker's link holds against a sender, that one session
+// wake no group's every parked session at once, a room holds by its
+// count: a pivot to every session wakes six of its parked seats
+// that minute and owes the rest, each woken as the count next
+// allows with no new line.
+#[tokio::test(start_paused = true)]
+async fn a_pivot_to_every_session_wakes_six_seats_a_minute_and_owes_the_rest() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::room(room.path(), None);
+    let wakes = more_parked(&shared, 8);
+    shared.read_sessions();
+    let woken = || wakes.iter().filter(|wake| wake.exists()).count();
+    lands(&shared, &line(1, "#all", "pivot")).await;
+    assert_eq!(woken(), 6, "a minute's count is six");
+    tokio::time::advance(Duration::from_millis(59_999)).await;
+    timed(&shared).await;
+    assert_eq!(woken(), 6, "a seat is woken before the count allows");
+    tokio::time::advance(Duration::from_millis(1)).await;
+    timed(&shared).await;
+    assert_eq!(
+        woken(),
+        8,
+        "the rest are owed, and woken as the minute ends"
+    );
 }
