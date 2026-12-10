@@ -283,3 +283,42 @@ async fn a_window_that_views_a_hosts_session_holds_it_only_while_it_is_joined_th
     let given = fs::read_to_string(dir.path().join("given")).expect("its holder is given it");
     assert!(given.contains(gone), "{given}");
 }
+
+// A viewer is told by mycelium's own words, `attach` and `--host`.
+// Read anywhere in a command they were found too among the words
+// of the program a holder runs after `--`, so a hold whose pi was
+// merely given those words read as a view, held nothing, and its
+// session could be started a second time.
+#[tokio::test]
+async fn a_program_whose_words_after_its_dashes_say_attach_is_no_view() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+    skiff.carries = dir.path().join("carries.jsonl");
+    let session = "s-ran-through";
+    let runs = json!([
+        "/nix/store/x-mycelium-0.1.0/bin/mycelium",
+        "--realm",
+        "work",
+        "hypha",
+        "--",
+        "pi",
+        "--session",
+        session,
+        "attach",
+        "--host"
+    ]);
+    held_here(dir.path(), ("r1", 4248), &runs);
+    skiff.read_sessions();
+
+    assert_eq!(
+        refused_here(&skiff, dir.path(), session, None).await,
+        Some(format!(
+            "{session} is held on skiff already, so it isn't reopened"
+        )),
+        "what its program was given after `--` makes it no view"
+    );
+    assert!(
+        !dir.path().join("given").exists(),
+        "and no holder is given it"
+    );
+}

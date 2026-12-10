@@ -1243,10 +1243,10 @@ async fn a_node_that_cannot_read_its_lines_refuses_the_ask_in_words() {
     let (_disk, named) = kept_disk(dir.path());
     let store = Memory::default();
     let skiff = keeping_in(dir.path(), &store, &named);
-    assert_eq!(
-        kept_told(&skiff),
-        Ok(Vec::new()),
-        "no folder yet, so no line"
+    let unmade = kept_told(&skiff).expect_err("a folder it was told and can't keep lines in");
+    assert!(
+        unmade.contains("isn't there") && unmade.contains(&named.display().to_string()),
+        "an empty list would read as nothing being kept: {unmade}"
     );
     fs::create_dir(&named).expect("the folder");
     fs::set_permissions(&named, fs::Permissions::from_mode(0o750)).expect("opened to a group");
@@ -1254,5 +1254,158 @@ async fn a_node_that_cannot_read_its_lines_refuses_the_ask_in_words() {
     assert!(
         refused.contains("can't be read") && refused.contains(&named.display().to_string()),
         "and the refusal names it: {refused}"
+    );
+}
+
+// A line begins its session again after a boot, so the hold a line
+// is kept of must run that session and no other. Read as a start
+// reads a command, which errs toward a match, a hold kept the line
+// of a session its command only ended in the id of, and a window
+// that only views a host's session kept one too.
+#[tokio::test]
+async fn a_hold_keeps_no_line_by_a_word_that_only_ends_in_an_id_or_by_a_view() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    holds(
+        dir.path(),
+        "y1",
+        &json!({"command": ["pi", "--session", "x_s-y1"]}),
+    );
+    stands_unseated(&store, dir.path(), ("s-y1", "LANE01"));
+    let views = json!({"command": ["mycelium", "--realm", "work", "attach", "--host", "h-1",
+                                   "--session", "s-y2"]});
+    holds(dir.path(), "y2", &views);
+    stands_unseated(&store, dir.path(), ("s-y2", "LANE02"));
+    let log = "/logs/2026-12-10T05-00-00-000Z_s-y3.jsonl";
+    holds(
+        dir.path(),
+        "y3",
+        &json!({"command": ["pi", "--session", log]}),
+    );
+    stands_unseated(&store, dir.path(), ("s-y3", "LANE03"));
+    looks(&skiff);
+
+    assert_eq!(
+        line(dir.path(), "y1"),
+        None,
+        "a word that only ends in the id names another session"
+    );
+    assert_eq!(line(dir.path(), "y2"), None, "a view runs no session");
+    let kept = line(dir.path(), "y3").expect("a log's path ending in the id names it");
+    assert_eq!(kept["session"], json!("s-y3"), "{kept}");
+}
+
+/// What `told` says of the session `s-ID`: its state, the hold it is
+/// in and the hold it was in, each as JSON writes it.
+fn stood(told: &[Value], id: &str) -> String {
+    let named = |one: &&Value| one["session"] == json!(format!("s-{id}"));
+    let one = told.iter().find(named).unwrap_or(&Value::Null);
+    [&one["state"], &one["hold"], &one["was"]]
+        .map(Value::to_string)
+        .join(" ")
+}
+
+// The hold said for a session begun again is one a hand joins, so
+// it is said only where it can be no other: exactly one hold here
+// names the session, by the very word, and is no view. Before, the
+// first hold whose command so much as ended in the id was said.
+#[tokio::test]
+async fn a_session_begun_again_is_said_in_a_hold_only_where_one_alone_names_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    holds(dir.path(), "c1", &json!({}));
+    stands_in(&store, dir.path(), ("s-c1", "LANE01"), "c1", &json!({}));
+    looks(&skiff);
+    let boot = line(dir.path(), "c1").expect("the hold is kept")["boot"].clone();
+    let begun = json!({"boot": boot, "at": "2026-12-10T05:00:00Z"});
+    for id in ["g1", "g2", "g3", "g4"] {
+        left_by_a_boot(dir.path(), id, begun.clone());
+    }
+    let resuming = |word: &str| json!({"command": ["pi", "--session", word]});
+    holds(dir.path(), "h1", &resuming("x_s-g1"));
+    holds(dir.path(), "h2", &resuming("s-g2"));
+    holds(dir.path(), "h3", &resuming("s-g2"));
+    let views = json!({"command": ["mycelium", "--realm", "work", "attach", "--host", "h-1",
+                                   "--session", "s-g3"]});
+    holds(dir.path(), "h4", &views);
+    holds(dir.path(), "h5", &resuming("s-g4"));
+
+    let told = kept_told(&skiff).expect("it answers");
+    assert_eq!(
+        stood(&told, "g1"),
+        r#""asked" null "g1""#,
+        "a word ending in it: {told:?}"
+    );
+    assert_eq!(
+        stood(&told, "g2"),
+        r#""asked" null "g2""#,
+        "two that name it: {told:?}"
+    );
+    assert_eq!(
+        stood(&told, "g3"),
+        r#""asked" null "g3""#,
+        "a view of it: {told:?}"
+    );
+    assert_eq!(
+        stood(&told, "g4"),
+        r#""asked" "h5" "g4""#,
+        "one alone: {told:?}"
+    );
+}
+
+// Before a boot is put to the person a hand must say which sessions
+// it would NOT bring back, and made that list by hand: a hold here
+// that holds a session and has no line. The node says each as
+// `unkept`, by the session that stands in it or, where none does,
+// the one its command resumes; a hold that holds no session, and
+// one whose session a line already tells, is told by nothing.
+#[tokio::test]
+async fn a_hold_with_a_session_and_no_line_is_told_as_unkept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, _boot) = keeping_what_a_boot_left(dir.path(), &store);
+    // Two stand in one hold, so it is neither's seat and keeps no line.
+    holds(dir.path(), "u1", &json!({}));
+    stands_in(&store, dir.path(), ("s-u1", "LANE11"), "u1", &json!({}));
+    stands_in(&store, dir.path(), ("s-u1b", "LANE12"), "u1", &json!({}));
+    // Nobody stands in it, and no session it names stands at all.
+    holds(
+        dir.path(),
+        "u2",
+        &json!({"command": ["pi", "--session", "s-u2"]}),
+    );
+    // It holds no session.
+    holds(dir.path(), "u3", &json!({"command": ["sh"]}));
+    looks(&skiff);
+
+    let told = kept_told(&skiff).expect("it answers");
+    for (id, hold) in [("u1", "u1"), ("u1b", "u1"), ("u2", "u2")] {
+        let said = format!(r#""unkept" "{hold}" null"#);
+        assert_eq!(
+            stood(&told, id),
+            said,
+            "{id} holds a session and has no line: {told:?}"
+        );
+    }
+    let one = told
+        .iter()
+        .find(|one| one["session"] == json!("s-u1"))
+        .expect("told");
+    assert_eq!(
+        [&one["address"], &one["folder"], &one["boot"]],
+        [
+            &json!("LANE11"),
+            &json!(dir.path().join("harbour")),
+            &Value::Null
+        ],
+        "with its address and its hold's folder, and no boot: {one}"
+    );
+    let unkept = |one: &&Value| one["state"] == json!("unkept");
+    assert_eq!(
+        told.iter().filter(unkept).count(),
+        3,
+        "a hold with no session, and one a line tells, is told by nothing: {told:?}"
     );
 }
