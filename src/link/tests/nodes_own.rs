@@ -6,22 +6,39 @@
 //! minutes on each such line for a presence no node holds and took
 //! none: 97 in an hour. An end takes what the node of the worker at
 //! the far end of its own link says under that machine's name, where
-//! more than a hello names that worker, and nothing else under a
-//! node's.
+//! something held that worker to the name before it said one, and
+//! nothing else under a node's.
+//!
+//! Our council on that change (000015, F50, F51, F62), the same day:
+//! it took such a line from a worker whose key was pinned from a way
+//! passed on, from one a line of the SSH file reached, and from one
+//! a program reached under a name it was first to say, each of which
+//! holds a far end to no more than its own hello.
 
 use super::*;
 
 /// How a test shapes the connection skiff's end runs over.
 type Shaped = fn(Connection) -> Connection;
 
+/// What lets a worker's link in at skiff.
+#[derive(Clone, Copy)]
+enum LetIn {
+    /// The realm alone: no key.
+    Unkeyed,
+    /// A key a hand pinned to the worker's name.
+    AHandsKey,
+    /// A key pinned to the worker's name from a way passed on.
+    AWaysKey,
+}
+
 /// A link of skiff's with `room`, a worker, over a connection as
-/// `shaped` makes it, by a key pinned to the room's name where
-/// `keyed` says so, the room having said its hello and that it has
-/// nothing: skiff's store and the room's two halves of the link.
+/// `shaped` makes it, let in as `by` says, the room having said its
+/// hello and that it has nothing: skiff's store and the room's two
+/// halves of the link.
 async fn skiff_hearing_a_worker(
     room: &'static str,
     shaped: Shaped,
-    keyed: bool,
+    by: LetIn,
 ) -> (Memory, ReadHalf<DuplexStream>, WriteHalf<DuplexStream>) {
     let skiff = Memory::default();
     let store = skiff.clone();
@@ -32,14 +49,14 @@ async fn skiff_hearing_a_worker(
         ..shaped(connection(reading, writing))
     };
     tokio::spawn(async move {
-        if keyed {
-            let by_its_key = Proven {
-                by: realm("skiff"),
-                far: room.to_owned(),
-            };
-            run(store, &by_its_key, made, None, None).await
-        } else {
-            run(store, &realm("skiff"), made, None, None).await
+        let by_its_key = Proven {
+            by: realm("skiff"),
+            far: room.to_owned(),
+        };
+        match by {
+            LetIn::Unkeyed => run(store, &realm("skiff"), made, None, None).await,
+            LetIn::AHandsKey => run(store, &by_its_key, made, None, None).await,
+            LetIn::AWaysKey => run(store, &FromAWay(by_its_key), made, None, None).await,
         }
     });
     let (far_reading, mut far_writing) = tokio::io::split(far);
@@ -62,13 +79,24 @@ fn found(id: &str, from: &str) -> Frame {
     }
 }
 
+/// A connection as this node's dial of a machine a make of its
+/// booked as sand-box-1 makes it: by a provider's program, the way
+/// pinned to that name before the machine says one.
+fn booked_by_a_make(connection: Connection) -> Connection {
+    let name = "sand-box-1".to_owned();
+    Connection {
+        named: Some(Arc::new(OnceLock::from(name.clone()))),
+        booked: Some(name),
+        ..dialled_by_a_program(connection)
+    }
+}
+
 /// What skiff keeps of a finding sand-box-1's node signs with its
 /// name, the room reached over a connection as `shaped` makes it and
-/// by a key pinned to its name where `keyed`: who it is from and
-/// which worker said it. A room is named with dashes and its node
+/// let in as `by` says: who it is from and which worker said it. A room is named with dashes and its node
 /// says its name with each an underscore, as the 97 were signed.
-async fn kept_of_its_node(shaped: Shaped, keyed: bool) -> Option<(String, String)> {
-    let (skiff, _reading, mut writing) = skiff_hearing_a_worker("sand-box-1", shaped, keyed).await;
+async fn kept_of_its_node(shaped: Shaped, by: LetIn) -> Option<(String, String)> {
+    let (skiff, _reading, mut writing) = skiff_hearing_a_worker("sand-box-1", shaped, by).await;
     let (nodes, after) = (recent(0, "MYCELIUM", 1), recent(0, "SAK9FZ", 2));
     says(
         &mut writing,
@@ -96,11 +124,12 @@ fn as_its_nodes() -> (String, String) {
 }
 
 // The machine that made a room reaches it by a provider's program,
-// whose dial pins the room's name: how home reaches every room.
+// over a way its make booked under the room's name: how home
+// reaches every room.
 #[tokio::test]
 async fn a_room_its_makers_program_reached_has_its_node_heard_under_its_name() {
     assert_eq!(
-        kept_of_its_node(dialled_by_a_program, false).await,
+        kept_of_its_node(booked_by_a_make, LetIn::Unkeyed).await,
         Some(as_its_nodes()),
         "what the node of a room reached by a provider's program said is kept as it comes"
     );
@@ -109,18 +138,43 @@ async fn a_room_its_makers_program_reached_has_its_node_heard_under_its_name() {
 #[tokio::test]
 async fn a_worker_a_key_pinned_to_its_name_let_in_has_its_node_heard_under_its_name() {
     assert_eq!(
-        kept_of_its_node(as_it_came, true).await,
+        kept_of_its_node(as_it_came, LetIn::AHandsKey).await,
         Some(as_its_nodes()),
         "what the node of a worker a key proved said is kept as it comes"
     );
 }
 
+// A key pinned from a way passed on is the word of whichever machine
+// passed the way on, so a room beside could pin its own key to a
+// name and be heard as that machine's node.
 #[tokio::test]
-async fn a_worker_a_line_of_the_ssh_file_reached_has_its_node_heard_under_its_name() {
+async fn a_worker_let_in_by_a_key_pinned_from_a_way_passed_on_speaks_as_no_node() {
     assert_eq!(
-        kept_of_its_node(dialled_by_a_line, false).await,
-        Some(as_its_nodes()),
-        "what the node of a worker a line of the SSH file reached said is kept as it comes"
+        kept_of_its_node(as_it_came, LetIn::AWaysKey).await,
+        None,
+        "a line signed as its node by a worker a way's key let in waits for a presence"
+    );
+}
+
+// A line of the SSH file pins the first name said over it and
+// nothing before it, afresh at each start of its node.
+#[tokio::test]
+async fn a_worker_a_line_of_the_ssh_file_reached_speaks_as_no_node() {
+    assert_eq!(
+        kept_of_its_node(dialled_by_a_line, LetIn::Unkeyed).await,
+        None,
+        "a line signed as its node by a worker a line reached waits for a presence"
+    );
+}
+
+// A program's way that no make booked a name for takes the first
+// name said over it: the far end's own hello.
+#[tokio::test]
+async fn a_worker_a_program_reached_under_a_name_it_was_first_to_say_speaks_as_no_node() {
+    assert_eq!(
+        kept_of_its_node(dialled_by_a_program, LetIn::Unkeyed).await,
+        None,
+        "a line signed as its node by a worker first to say its name waits for a presence"
     );
 }
 
@@ -130,7 +184,7 @@ async fn a_worker_a_line_of_the_ssh_file_reached_has_its_node_heard_under_its_na
 /// each waits for a presence, as any line whose sender holds none
 /// does.
 async fn waits_as_any_other(room: &'static str, shaped: Shaped, signed: [&str; 2]) -> bool {
-    let (skiff, _reading, mut writing) = skiff_hearing_a_worker(room, shaped, false).await;
+    let (skiff, _reading, mut writing) = skiff_hearing_a_worker(room, shaped, LetIn::Unkeyed).await;
     let ids = [recent(0, "MYCELIUM", 1), recent(0, "MYCELIUM", 2)];
     let after = recent(0, "SAK9FZ", 3);
     says(
@@ -162,9 +216,9 @@ async fn a_worker_only_its_hello_names_speaks_as_no_node() {
 // under the one spelling a node writes its name in.
 #[tokio::test]
 async fn a_worker_speaks_as_no_other_machines_node_nor_in_another_spelling() {
-    let signed = ["mycelium@wren", "Mycelium@tern"];
+    let signed = ["mycelium@wren", "mycelium@sand-box-1"];
     assert!(
-        waits_as_any_other("tern", dialled_by_a_program, signed).await,
+        waits_as_any_other("sand-box-1", booked_by_a_make, signed).await,
         "a line signed as another machine's node, or as its own spelled another way, waits"
     );
 }
