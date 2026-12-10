@@ -11,8 +11,10 @@
 
 use super::carried::{carried, heard};
 use super::carried_beside::{as_its_links_end, tells_its_seat};
-use super::carries_itself::{Seated, listed, skiff_seated_alone, told_its_seat};
-use super::room_eases::its_seat_to_tern;
+use super::carries_itself::{
+    Seated, asks as seat_asks, carry_to, listed, skiff_seated_alone, told_its_seat,
+};
+use super::room_eases::{its_seat_to_tern, shares_its_quest};
 use super::seated::QUEST;
 use super::*;
 
@@ -428,6 +430,80 @@ async fn a_yes_lets_no_carry_but_the_one_its_room_was_asked_of() {
             "a carry that differs is refused ({other:?}): {why}"
         );
     }
+}
+
+// A hold's seat is held to one carry of itself at a time. With the
+// ask of the room beside made under no lock, a seat that asked again
+// while its room was still being asked had a second ask put to that
+// room, and as many more as it opened connections. Its hold is
+// counted across the ask: the second asking is refused at once and
+// the room beside is asked once.
+#[tokio::test]
+async fn a_seat_that_asks_its_carry_again_while_its_room_is_asked_costs_that_room_one_ask() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated_alone(dir.path(), &store).await;
+    let (mut asks, says) = weighs_when_told(&room, "tern").await;
+    let first = seat_asks(&room, carry_to("tern"));
+    tokio::pin!(first);
+    let asked = tokio::select! {
+        asked = handed(&mut asks) => asked,
+        early = &mut first => panic!("its first asking waits on tern: {early}"),
+    };
+    assert!(asked.is_some(), "tern is asked of its first asking");
+    let asking = tokio::time::timeout(Duration::from_secs(2), seat_asks(&room, carry_to("tern")));
+    let again = tokio::select! {
+        again = asking => again.expect("its second asking is answered at once, by no room"),
+        early = &mut first => panic!("its first asking still waits on tern: {early}"),
+    };
+    assert!(
+        (again["Err"].as_str()).is_some_and(|why| why.contains("still carries on the carry")),
+        "its second asking is refused while the first goes on: {again}"
+    );
+    let second = tokio::time::timeout(Duration::from_millis(200), asks.recv()).await;
+    assert!(
+        second.is_err(),
+        "and tern is asked no second time: {second:?}"
+    );
+    says.send(NO).expect("tern says no");
+    let first = first.await;
+    assert!(
+        (first["Err"].as_str()).is_some_and(|why| why.contains("its launcher is away")),
+        "its first asking ends on tern's own word: {first}"
+    );
+    assert!(untold(dir.path()), "its seat is told nothing");
+}
+
+// A look's carry is the node's own, and the start that carries its
+// seat on is an agent's, which the person's stop refuses. The stop
+// was read once, before the room beside was asked, so one made while
+// that room was asked was not seen and the seat was told to leave
+// for a start nothing would make. It is read at each judging.
+#[tokio::test]
+async fn a_looks_carry_sees_the_persons_stop_made_while_its_room_was_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated_alone(dir.path(), &store).await;
+    shares_its_quest(dir.path());
+    let (mut asks, says) = weighs_when_told(&room, "tern").await;
+    let chosen = its_seat_to_tern();
+    let carry = room.carry_to_ease(&chosen, None);
+    tokio::pin!(carry);
+    let asked = tokio::select! {
+        asked = handed(&mut asks) => asked,
+        early = &mut carry => panic!("the look's carry waits on tern: {early:?}"),
+    };
+    assert!(asked.is_some(), "tern is asked");
+    room.starts.stop().expect("the person stops agents' starts");
+    says.send(WEIGHED).expect("tern says yes");
+    let made = carry.await;
+    stopped(&room);
+    let why = made.expect_err("a carry whose start the person stopped is refused");
+    assert!(
+        why.contains("the person stopped agents starting sessions"),
+        "saying it is the person's stop: {why}"
+    );
+    assert!(untold(dir.path()), "its seat is told nothing");
 }
 
 // A room beside whose link the node let rest is dialled before it

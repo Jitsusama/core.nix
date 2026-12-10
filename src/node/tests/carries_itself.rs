@@ -101,7 +101,7 @@ pub(super) fn skiff_room(dir: &Path, store: &Memory) -> Shared<Memory> {
 
 /// What skiff's seat is answered `asked`, the first ask of a
 /// connection of its own to `room`'s worker socket.
-async fn asks(room: &Seated, asked: Value) -> Value {
+pub(super) async fn asks(room: &Seated, asked: Value) -> Value {
     asks_among(&room.room, &room.holdings, asked).await
 }
 
@@ -146,7 +146,7 @@ fn runs_below(dir: &Path, program: u32) {
 }
 
 /// The carry of itself skiff's seat asks, to the room `to`.
-fn carry_to(to: &str) -> Value {
+pub(super) fn carry_to(to: &str) -> Value {
     json!({"CarryOwn": {"quest": QUEST, "to": to, "why": WHY}})
 }
 
