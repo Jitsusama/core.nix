@@ -2639,6 +2639,54 @@ mod tests {
         );
     }
 
+    // A line that passed, and passes again by the same word before
+    // any link was told, is the next file's by then: the first link
+    // told named the file between, which no longer has the line
+    // (our councils on a link's page, 000077 and 000078: F5). It is
+    // told once all the same, a link that opened before the second
+    // passing among those it may be told to, and what holds the
+    // far end is as the file between left it (our council on this
+    // fix, 000081: F1, F2, F3).
+    #[test]
+    fn a_line_passed_on_again_by_the_same_word_untold_says_the_file_that_has_it() {
+        let lined = Lined::held("plover".to_owned());
+        lined.passes(&Lined::held("wren".to_owned()), "/a".to_owned());
+        let opened_between = lined.opened();
+
+        lined.passes(&Lined::held("wren".to_owned()), "/b".to_owned());
+
+        assert_eq!(
+            lined.opened().tells("gull").as_deref(),
+            Some(
+                "gull is reached by a line of this node's SSH file that passed to the links \
+                 file /b by way of one or more that gave the same, which names its machine \
+                 wren, where the file before those named it plover: this is the first link \
+                 held as that file has it"
+            ),
+            "the file that has the line is the one said, and what it left plover's for"
+        );
+        assert_eq!(
+            opened_between.tells("gull"),
+            None,
+            "one passing that changed the name is told to one link"
+        );
+        lined.passes(&Lined::held("wren".to_owned()), "/c".to_owned());
+        assert_eq!(
+            (held_by(&lined), lined.opened().tells("gull")),
+            ((Some("wren"), None), None),
+            "a passing by the same word, the one before it told, says nothing more"
+        );
+
+        let weighed = Lined::held("plover".to_owned());
+        weighed.passes(&Lined::borne("wren".to_owned()), "/a".to_owned());
+        weighed.passes(&Lined::awaiting("wren".to_owned()), "/b".to_owned());
+        assert_eq!(
+            held_by(&weighed),
+            (Some("wren"), Some("wren")),
+            "a name borne out holds through a passing by the same word, told or not"
+        );
+    }
+
     // What a passing from the file written from the ways says that
     // file gave: its name, as one for the ways to bear out (our
     // council on these pins, 000073: F3).
