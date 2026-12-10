@@ -214,30 +214,11 @@ in
   # the disk opens as it would with the plugins.
   config.environment.systemPackages = [ cryptsetup ];
 
-  # disko makes the swap file only when it installs, so a machine whose
-  # swapSize changed since has its file made that size as it next starts,
-  # grown or cut down, before anything swaps to it (swap-file-sized.sh says
-  # when it won't). Never on a switch, since the file is in use then. Swap
-  # starts before local-fs.target, so this does too, without the default
-  # dependencies that would order it after basic.target and make a loop
-  # systemd breaks by dropping jobs.
-  config.systemd.services.swap-file-sized = {
-    description = "Make the swap file ${cfg.swapSize}";
-    wantedBy = [ "swap-swapfile.swap" ];
-    before = [
-      "swap-swapfile.swap"
-      "shutdown.target"
-    ];
-    unitConfig = {
-      DefaultDependencies = false;
-      RequiresMountsFor = "/swap";
-    };
-    conflicts = [ "shutdown.target" ];
-    restartIfChanged = false;
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${swapFileSized}/bin/swap-file-sized /swap/swapfile ${cfg.swapSize}";
-    };
+  # The swap file is made the machine's size as it starts, before anything
+  # swaps to it (swap-file-unit.nix says how and why).
+  config.systemd.services.swap-file-sized = import ./swap-file-unit.nix {
+    sized = swapFileSized;
+    size = cfg.swapSize;
   };
 
   # Deletes leave data chunks part empty, and Btrfs never gives one back

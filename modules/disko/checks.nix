@@ -26,7 +26,9 @@
 
   # The machine's swap file is made its size by a unit that runs before
   # anything swaps to it, with the program the VM test of it runs, built
-  # of the machine's own packages. A switch doesn't start it again; were
+  # of the machine's own packages. A switch doesn't start it again: it
+  # isn't restarted where it changed, and it stays active once it has
+  # run, so a switch that starts what swap wants finds it started. Were
   # it started by hand, the file in use would be left as it is.
   the-swap-file-is-sized-before-swap-starts =
     let
@@ -50,6 +52,7 @@
         && lib.elem "swap-swapfile.swap" unit.before
         && unit.unitConfig.RequiresMountsFor == "/swap"
         && !unit.restartIfChanged
+        && unit.serviceConfig.RemainAfterExit
       );
 
   # Data chunks are balanced only while too little of the disk is in no

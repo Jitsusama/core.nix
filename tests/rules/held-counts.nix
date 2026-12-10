@@ -224,6 +224,11 @@
 # one another driver has claimed failing a start, and a let-go ended
 # while it copies, by a signal or its unit's stop, waiting that out and
 # mounting the folder as it was, through a device opened meanwhile,
+# then by 27 that day for a swap file's size held by its header: only the
+# kernel says whether it swaps to a cut that ends inside an extent or to
+# a header written again over one that said less, and only a machine
+# started with a bigger file than it asks for shows the unit cutting it
+# before swap takes it and staying active after,
 # and duplicated lines lowered that day to the 10762 counted, below the
 # figure they were held at.
 # `held` is the most each may count, and `setOn` the day it was set, so a
@@ -242,7 +247,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47628;
+    vm-test-lines = 47655;
   };
   setOn = {
     duplicated-lines = "2026-12-10";
