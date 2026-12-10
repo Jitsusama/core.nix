@@ -149,3 +149,58 @@ async fn a_start_whose_asker_hung_up_is_asked_of_no_other_machine() {
     let sent = tokio::time::timeout(Duration::from_millis(200), sent).await;
     assert!(sent.is_err(), "tern is asked for no start: {sent:?}");
 }
+
+/// What the node answers on `asking`, the next line read there.
+async fn answered_on(asking: UnixStream) -> Answer {
+    let mut lines = BufReader::new(asking).lines();
+    let line = tokio::time::timeout(PATIENCE, lines.next_line())
+        .await
+        .expect("the node answers in time")
+        .expect("its answer is read")
+        .expect("it answers before it hangs up");
+    serde_json::from_str(&line).expect("an answer")
+}
+
+// An asker that only ended its own saying still reads what it is
+// answered, so it has not hung up: begun and answered, as it was.
+#[tokio::test]
+async fn a_start_whose_asker_only_ended_its_saying_is_begun_and_answered() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let (_running, began_in) = skiff_holding(dir.path(), &socket);
+
+    let mut asking = said_to(&socket, &once_here(None)).await;
+    asking.shutdown().await.expect("its saying ends");
+
+    let answer = answered_on(asking).await;
+    assert!(
+        matches!(answer, Answer::Ok(Response::Started(_))),
+        "it is answered its start: {answer:?}"
+    );
+    assert_eq!(began(&began_in), 1, "one holder is begun");
+    assert!(
+        !said_its_asker_hung_up(),
+        "and the log says no hang-up: {:?}",
+        crate::lines::said()
+    );
+}
+
+// A start asked under a name is begun though its asker hung up: the
+// asker asks again under that name, and is answered the one that
+// landed with nothing begun a second time.
+#[tokio::test]
+async fn a_start_asked_under_a_name_is_begun_though_its_asker_hung_up() {
+    const NAME: &str = "01J-asked-once";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let (_running, began_in) = skiff_holding(dir.path(), &socket);
+
+    drop(said_to(&socket, &once_here(Some(NAME))).await);
+
+    let line = booked(&socket).await;
+    let held = line["held"].as_str().unwrap_or_default().to_owned();
+    assert!(!held.is_empty(), "it is begun and booked as held: {line}");
+    let again = ask(socket.clone(), once_here(Some(NAME))).await;
+    assert_eq!(held_by(&again), held, "asked again, it is that one");
+    assert_eq!(began(&began_in), 1, "and one holder is begun in all");
+}
