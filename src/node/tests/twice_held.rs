@@ -214,6 +214,34 @@ async fn a_session_held_here_by_another_machines_word_alone_is_on_no_record() {
     );
 }
 
+// A test lead's row of 10 December 2026, on the case before: a
+// session held here and twice that comes to be another machine's
+// leaves the record at the next judgement.
+#[tokio::test(start_paused = true)]
+async fn a_session_held_twice_that_comes_to_be_another_machines_leaves_the_record() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = skiff_holding(dir.path());
+    let carry = json!({"Carry": {"machine": "kestrel", "reopens": true}});
+    let (_lines, mut writing) = carried(&shared, &carry).await;
+    said(&mut writing, &json!({"twice": ["lane-7"]})).await;
+    let seven = twice_by(&["lane-7"], &["kestrel"]);
+    let held = held_twice_comes_to(&shared, &seven, PATIENCE).await;
+    assert_eq!(held, seven, "lane-7 held here, and twice by kestrel");
+
+    let wren = json!({"session": "lane-7", "addresses": ["LANE7"], "groups": [],
+                      "busy": false, "state": "listening",
+                      "at": jiff::Timestamp::now().to_string()});
+    shared.store.start_elsewhere("lane-7", "wren", wren);
+    let none = BTreeMap::new();
+    let held = held_twice_comes_to(&shared, &none, PATIENCE).await;
+    assert_eq!(held, none, "lane-7 is wren's now, so held twice nowhere");
+    assert_eq!(
+        shared.asks.twice().remove("lane-7"),
+        Some(vec!["kestrel".to_owned()]),
+        "though the link's word of it stands as it was said"
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_link_that_takes_the_place_of_another_to_its_machine_takes_its_word_with_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
