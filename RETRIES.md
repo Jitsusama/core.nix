@@ -32,6 +32,7 @@ named. Where the code holds a number or a name, it is named beside it.
 | A node asking after an arrival (§10) | Q6MSGA | nothing: one ask over a link that stands | 60 s doubling to 15 min, a carry | none | one ask a machine a look, four carries a look, a day a carry | one listing of its holds, a look at its presences and records |
 | A room asking the room beside before it carries a seat there (an arrival weighed) | VTE40Q | nothing: one ask over the link between the two rooms, where it stands | none: asked once a carry, 10 s for its answer; a no, a silence, no link or a link too old refuses the carry with its seat still running | n/a | one ask a carry, and a carry is a seat's own ask, a program's on its maker (its own row) or the room's look | a read of what its maker told and gave; no mark made, its node asked nothing; its log says four refusals a link |
 | A node bringing a session back after its carry failed (since the 1091st, #2233) | Q6MSGA | nothing: one start of its own, on this machine | once more, at once, naming no folder, and only where the first start was refused because the folder its carry's line keeps is gone (`back_here` in `src/node/mod.rs`, by the start's own `lacks_folder`), which is said before anything starts; any other refusal is asked nothing again, and the second ask's answer stands whatever it is | none: nothing is dialled | one more start a bringing back | nothing far; one more start judged by this machine's own node, and one line in its log |
+| A node beginning again the sessions a boot ended (§14) | VTE40Q | nothing: starts of its own, on this machine | no retry: each kept line is asked once a boot, and a start that fails is said once and asked no more until the machine next boots | none: nothing is dialled | three starts a look, a look a minute, one look at a time, none while under a fifth of the machine's memory is free | nothing far; a read of the kept lines a look, and one start judged and held by this machine's own node for each |
 
 9 Dec 17:49Z, guessed from the code and two times: the tunnel returning
 moved home's address; the hurry woke all 55 waiting links in one 3 s look;
@@ -646,3 +647,39 @@ ago by a signal nobody asked keeps its line with the end's time; one
 ended three minutes ago is taken away; one gone with nothing kept of
 how is counted from the look that found it gone; an asked end and a
 carried session go at once.
+
+## 14. Sessions Begun Again After a Boot
+
+A node begins again the sessions the boot before this one ended, from
+the lines it kept of their holds (`src/node/begins_again.rs`;
+PROTOCOL.md, A Held Session). It dials nothing and asks nothing far:
+each start is one ask of this machine's own node. This section is
+here for its pace, since a machine that held eighteen sessions comes
+up owing eighteen starts at once.
+
+1. THREE A LOOK (`BEGUN_EACH`), one after another, and a look a
+   minute: eighteen sessions are begun over six looks. No two looks
+   begin at once: a look that finds the one before still beginning
+   begins nothing.
+2. MEMORY IS READ BEFORE EACH START. Where under a fifth of the
+   machine's memory is free (`MemAvailable` against `MemTotal`) no
+   more is begun at that look, which the log says once until a look
+   finds enough, and the rest wait for a look that finds more free.
+   Where memory can't be read, as on a Mac, it never holds a start
+   back, and three a look is the only pace.
+3. ONCE A BOOT, NEVER AGAIN. What a start came to is kept on its
+   line with the boot it was asked in, and a line so marked is asked
+   nothing until the machine next boots. A start that fails is said
+   in the log once with why; nothing tries it again, so a failure
+   that would have passed stays ended until a hand begins it or the
+   machine boots.
+4. WHAT A TRY COSTS. One read of the folder of lines a look; for each
+   line begun, one reading of this machine's sessions, one start
+   judged and held by this node, and the line written once.
+
+Red cases, in `src/node/tests/begins_again.rs`: three lines make
+three starts, in order, and none at the next look; four lines begin
+three at one look and the fourth at the next; a start that fails is
+kept on its line and not asked at the next look; and a machine short
+of memory begins none at two looks, says so once, and begins them
+when it is not.

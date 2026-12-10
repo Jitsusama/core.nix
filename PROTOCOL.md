@@ -25287,10 +25287,39 @@ line, with `"ended"` saying when, until the first look two minutes
 or more after it: a machine going down ends every program on it, and
 a node that lived a moment longer would take each for a session that
 ended by itself (RETRIES.md §13). A line of an earlier boot is left
-as it stands: it says what the machine held as it went down. Nothing
-is begun from these lines yet; `"again"`, `{"boot", "at", "why"}`,
-is where what begins a session again will keep that it asked, and in
-which boot, so one is asked once a boot and no more.
+as it stands: it says what the machine held as it went down.
+
+A line of an earlier boot names a session that boot ended, and the
+node begins it again. At each minute's look, and at no other, it
+reads those lines and asks itself for at most three starts
+(`BEGUN_EACH`), one after another, the sessions that ran before the
+parked ones and the longest held first. Each start is the agent the
+machine declares for its realm, `pi` where it declares none, given
+`--session` and the line's session, and `--model` with its name
+where the line keeps one: it is held as any start is, no window is
+opened, and the node says nothing to the session. It begins in the
+folder the session said it ran in where that is the folder its
+hold's program started in or lies within it, and otherwise in that
+folder. A line that says no fence is begun as the person's own; one
+that says a fence is begun as an agent's start in that fence, never
+a looser one, and strictly where it says nothing of a fence; a line
+saying looser than strict is believed only where no other account
+could have written it or its folder. The other flags a line keeps
+are not laid on the start yet.
+
+A line whose session was carried from here since its hold began,
+runs here or stands on another machine, or whose address another
+session stands by, begins nothing and is taken away, which the log
+says with why; a carry ordered before the hold began is one the
+session came back from, and takes no line. A session two lines of
+an earlier boot keep is begun by neither until one stands alone,
+which the log says once. Before each start the node reads the
+machine's memory, and where under a fifth of it is free it begins
+none at that look and says so once (RETRIES.md §14). What a start
+came to is kept on its line as `"again"`, `{"boot", "at"}`
+with `"why"` where nothing began, so a line is asked once a boot
+whatever comes of it: a start that fails is said in the log once
+and is not asked again until the machine next boots.
 
 A node's own state does not outlive every boot: a room's is on its
 boot disk, which an image swap replaces. A node told a folder, by

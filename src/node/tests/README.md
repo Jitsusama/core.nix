@@ -649,3 +649,12 @@ areas sharing one would hide one from a reader:
   node told a folder keeps them there and reads them back, and
   neither reads nor writes one that isn't its account's alone; a
   link under a line's other name is never written through.
+- `begins_again.rs`: the sessions a boot ended, begun again from
+  those lines. Each line of an earlier boot makes one start, once,
+  three a look and none while memory is short: pi's bare resume of
+  its session, in the fence and on the model its line keeps and in
+  no folder its hold didn't reach. A line whose cell lives or left
+  is let go, one whose session came back from a carry before its
+  hold began is begun as any other, a session two lines keep is
+  begun by neither, and a start that fails, as one whose folder is
+  gone does, is kept on its line and asked no more that boot.

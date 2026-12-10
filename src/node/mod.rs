@@ -69,6 +69,7 @@ mod asked_carry;
 mod asker;
 mod asks_carry;
 pub use asker::Processes;
+mod begins_again;
 mod cell;
 mod comes_back;
 #[cfg(target_os = "linux")]
@@ -6656,6 +6657,9 @@ struct Shared<S> {
     /// The refusals in that handover that couldn't be read, each said on
     /// the node's stderr once.
     unreadable: Arc<through::Unreadable>,
+    /// What paces the beginning again of the sessions a boot ended
+    /// ([`Self::begin_kept_again`]).
+    begun_again: Arc<begins_again::Pace>,
     /// The carries this node is asking other machines' nodes to make
     /// and has no answer to yet, each as it is told
     /// ([`Self::tell_asking`]).
@@ -10173,6 +10177,7 @@ impl<S: Store> Shared<S> {
             scratch: sharing.as_ref().map(|places| places.scratch.clone()),
             hostname: rustix::system::uname().nodename().to_string_lossy().into(),
             unreadable: Arc::default(),
+            begun_again: Arc::default(),
             carries_asking: Arc::default(),
             turns: Arc::default(),
             carries_handed: Arc::default(),
@@ -10791,7 +10796,7 @@ impl<S: Store> Shared<S> {
     /// ([`Self::tell_failed_untold`]), and asks after each that
     /// failed at its answer step, whose arrival may have begun no
     /// session where it went ([`Self::ask_unbegun`]).
-    fn settle_carries(&self) {
+    fn settle_due(&self) {
         self.tell_failed_untold();
         self.ask_unbegun();
         self.let_go_carried();
@@ -12270,7 +12275,19 @@ impl<S: Store> Shared<S> {
         format!("mycelium@{}", self.machine.replace('-', "_"))
     }
 
-    /// Settles as `settle_carries` does, but only once a session of a
+    /// What a minute's look does of carries and of the sessions a
+    /// boot ended: it settles each carry that is due
+    /// ([`Self::settle_due`]), and begins again a few of the sessions
+    /// the boot before this one ended ([`Self::begin_kept_again`]).
+    /// Only this look begins any, never the settling a moved session
+    /// brings ([`Self::settle_moved`]), so the number begun a look is
+    /// a number a minute.
+    fn settle_carries(&self) {
+        self.settle_due();
+        self.begin_kept_again();
+    }
+
+    /// Settles as `settle_due` does, but only once a session of a
     /// carry not settled yet runs elsewhere than when last looked at,
     /// since presences change far more often than carries arrive.
     fn settle_moved(&self) {
@@ -12279,7 +12296,7 @@ impl<S: Store> Shared<S> {
             .as_ref()
             .is_some_and(|settler| settler.moved(&self.runs_on()))
         {
-            self.settle_carries();
+            self.settle_due();
         }
     }
 
@@ -21010,6 +21027,18 @@ impl<S: Store> Shared<S> {
     /// in here, where its carry's line keeps one
     /// ([`Self::back_folder`]).
     fn back_start(&self, id: &str) -> Start {
+        self.reopening(id, self.back_in(id), self.back_folder(id))
+    }
+
+    /// The start that reopens the session `id` here and does nothing
+    /// more: the agent this machine declares for the realm, `pi`
+    /// where it declares none, given `--session` and the id, as pi's
+    /// bare resume is ([`starts::reopens`]), here alone, declaring at
+    /// least the fence `ran`, in `folder` where that names one
+    /// ([`names_a_folder`]). It is what brings a session back after
+    /// a failed carry ([`Self::back_start`]) and what begins one
+    /// again after a boot ([`Self::begin_kept_again`]).
+    fn reopening(&self, id: &str, ran: crate::declared::Kind, folder: Option<PathBuf>) -> Start {
         let agent = crate::declared::read(&self.declared)
             .and_then(|declared| declared.agents.get(&self.realm).cloned())
             .unwrap_or_else(|| "pi".to_owned());
@@ -21022,9 +21051,9 @@ impl<S: Store> Shared<S> {
                 tolerates: Vec::new(),
                 may_wait: false,
                 lasts: None,
-                fence: declaring_at_least(None, Some(self.back_in(id))),
+                fence: declaring_at_least(None, Some(ran)),
             },
-            folder: self.back_folder(id),
+            folder: folder.and_then(names_a_folder),
             strict: false,
             command: vec![agent, "--session".to_owned(), id.to_owned()],
             may_cost: false,
@@ -31048,6 +31077,8 @@ mod tests {
     mod secret;
     // And the holds a node keeps word of past a boot.
     mod comes_back;
+    // And the sessions a boot ended, begun again.
+    mod begins_again;
     // And a machine no way in names any more.
     mod unnamed;
     // And the end of a hold whose record is longer than is read.
