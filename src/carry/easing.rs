@@ -2153,6 +2153,41 @@ mod tests {
         );
     }
 
+    /// The session `id` of skiff's that a holder here holds, saying
+    /// nothing of its screen, whose holder counts no terminal joined
+    /// since `mins` minutes before [`NOW`], or says none ever was.
+    fn unjoined_for(id: &str, mins: Option<i64>) -> Session {
+        let mut more = json!({"held": "0d1e", "joined": 0});
+        if let Some(mins) = mins {
+            more["unjoined_since"] = ago(mins).to_string().into();
+        }
+        session(id, "skiff", &more)
+    }
+
+    #[test]
+    fn a_held_session_no_terminal_joins_is_off_the_persons_screen_by_its_holders_count() {
+        let sessions = [
+            unjoined_for("s1", None),
+            unjoined_for("s2", Some(0)),
+            unjoined_for("s3", Some(9)),
+            unjoined_for("s4", Some(10)),
+            unjoined_for("s5", Some(600)),
+        ];
+        assert_eq!(
+            on_screens(&sessions),
+            [
+                Some(false),
+                Some(true),
+                Some(true),
+                Some(false),
+                Some(false)
+            ],
+            "one no terminal ever joined is off the person's screen, and one whose \
+             last terminal left is too once ten minutes have passed, and on it until \
+             then"
+        );
+    }
+
     #[test]
     fn what_a_session_says_of_its_screen_goes_before_its_hosts_name() {
         let host = Some("work-background");
