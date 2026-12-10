@@ -1681,6 +1681,50 @@ fn a_join_that_cant_keep_the_session_it_saw_writes_it_again_after_its_wait_once_
     );
 }
 
+// Our council 000126: where an older session's seat was still kept
+// beside the hold, a newer one seen as its seat could not be written
+// was written no more, any seat kept being taken for the one in
+// hand; the join started next then followed the older session. Here
+// a seat of another id stands as the window opens, and a folder
+// stands at the name a seat is written under first, so the keep made
+// then fails with the older seat left whole. The folder goes, and
+// the seat comes to say the session the join saw.
+#[test]
+fn a_join_writes_the_session_it_saw_again_over_an_older_seat_once_it_can() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let _holder = holder_told(
+        home.path(),
+        "older1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let seat = held.join("older1.seat");
+    fs::write(&seat, "0e4f skiff 5e55\n").expect("an older seat is kept");
+    let writing = held.join(".older1.seat");
+    fs::create_dir(&writing).expect("a folder where a seat is written first");
+    let mut first = window(&held, "older1");
+    sees(&mut first, "far joined");
+    assert_eq!(
+        fs::read_to_string(&seat).ok().as_deref(),
+        Some("0e4f skiff 5e55\n"),
+        "the keep made as the window opened failed, the older seat left whole"
+    );
+
+    fs::remove_dir(&writing).expect("the folder goes");
+    until(
+        "the join writes the session it saw over the older seat",
+        || {
+            let kept = fs::read_to_string(&seat).ok();
+            (kept.as_deref() == Some("0e50 skiff 5e55\n")).then_some(())
+        },
+    );
+}
+
 // A hold a carry leaves here is given the join as its program while
 // the person's window is on it, so that join starts joined: it never
 // waits and sees no session in its hold as one that waited does. It
