@@ -1051,6 +1051,25 @@ if [[ "${stood} ${said_rc}" != "${main} rc=no-tip" ]]; then
   failed=1
 fi
 rmdir "${work}/run/.git/writers-gate.held"
+# Nor is a pipe under that name opened: its open would wait for a
+# reader that never comes, and the run with it, as it did until the
+# change after 10 December 2026's fifth. Twenty seconds' bound here
+# turns such a wait into a failure.
+orders
+mac_fetched
+shell_says
+mkfifo "${work}/run/.git/writers-gate.held"
+code=0
+cd "${work}/run"
+WRITERS_GATE_OUT="${work}/out" CARGO_TARGET_DIR="${target}" \
+  timeout 20 bash "${gate}" "${plain}" "${more_tip}" > "${work}/said" 2>&1 || code=$?
+cd "${work}"
+log=$(< "${work}/said")
+[[ ! -f ${work}/out/gate-${plain:0:8}.log ]] || log+=$(< "${work}/out/gate-${plain:0:8}.log")
+check 1 has "${log}" \
+  "/run/.git/writers-gate.held, which a run with a tip holds this checkout by, is a pipe:" \
+  "a run whose hold's file is a pipe ends, saying so, and waits for no reader of it"
+rm -f "${work}/run/.git/writers-gate.held"
 # The file is opened without emptying it: what one left there before
 # a run reads the same after it.
 orders
