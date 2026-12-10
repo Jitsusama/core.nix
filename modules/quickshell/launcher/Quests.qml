@@ -497,7 +497,8 @@ Provider {
             later: true,
             run: () => {
                 provider.starting(quest, "start");
-                Sessions.startOn(one.name, quest.id, quest.folder);
+                Sessions.startOn(one.name, quest.id,
+                    Listed.startsIn(machineOf(one.name), quest.folder));
             }
         });
         const anywhere = thing({
@@ -511,7 +512,9 @@ Provider {
             later: true,
             run: () => {
                 provider.starting(quest, "start");
-                Sessions.startOn("", quest.id, quest.folder);
+                // No folder: the node places it, on a room as a rule, which holds none
+                // of his, and the quest is loaded by its id wherever it begins.
+                Sessions.startOn("", quest.id, "");
             }
         });
         return Sessions.places.map(on).concat([anywhere]);

@@ -22,7 +22,8 @@
 //! side of it, whatever count it's given. `G` and `gg` take whole
 //! lines to the screen's last and first, the cursor's alone from
 //! that end, and after `gg` the cursor rests on the first as far
-//! along as it stood.
+//! along as it stood; after a count both take them to the line it
+//! names, and the cursor rests on the earlier of the two.
 
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Point};
@@ -162,6 +163,20 @@ pub(super) fn ended<T>(screen: &Term<T>, cursor: Point, back: bool) -> Took {
     whole(&stood, to.unwrap_or_else(|| stood.clone()), back)
 }
 
+/// The cursor's line and every one to the line a count names,
+/// whole: `y3G` and `y3gg`. It's the line the cursor's own `3G`
+/// goes to (`view::to`): the oldest row the screen keeps is its
+/// first, and past its last it's the last.
+pub(super) fn to_line<T>(screen: &Term<T>, cursor: Point, count: u32) -> Took {
+    let stood = Place::on(screen, cursor, Word::Big);
+    let rows = i32::try_from(screen.total_lines()).unwrap_or(i32::MAX);
+    let asked = i32::try_from(count).unwrap_or(i32::MAX).clamp(1, rows);
+    let mut to = stood.clone();
+    to.reads(screen.topmost_line() + (asked - 1));
+    let back = to.rows.0 < stood.rows.0;
+    whole(&stood, to, back)
+}
+
 /// The lines from the cursor's to another, which is before it when
 /// `back`, whole. The cursor goes to the first of them, as far
 /// along it as it stood, or to its last letter.
@@ -201,6 +216,7 @@ fn paragraphs<T>(stood: &Place<'_, T>, back: bool, times: u32) -> Option<Took> {
 
 #[cfg(test)]
 mod tests {
+    use alacritty_terminal::index::Line;
     use crossterm::event::{Event, KeyCode};
 
     use super::super::operated::tests::differing;
@@ -275,8 +291,9 @@ mod tests {
         assert_eq!(asks.len(), screens.len(), "a screen's asks are missing");
         let mut read = Vec::new();
         for (at, (lines, asks)) in screens.iter().zip(asks).enumerate() {
-            let placed = if at == 3 { rowed } else { square };
+            let placed = if *lines == SCREENS[3] { rowed } else { square };
             let (differ, read_of) = differing(&mut screen(lines), asks, (asked, placed));
+            assert!(read_of > 0, "screen {at} was asked nothing");
             assert_eq!(differ, [""; 0], "{} of them differ", differ.len());
             read.push(read_of);
         }
@@ -293,10 +310,86 @@ mod tests {
     /// than its third: every third square of the fourth.
     const ENDED: &str = include_str!("ended.neovim.txt");
 
+    /// That fifth screen.
+    const SHORT: &str = "ab\r\n\r\n   long one here\r\nx\r\n\r\ny";
+
     #[test]
     fn y_takes_to_a_line_s_first_letter_and_to_the_lines_ends_what_neovim_s_takes() {
-        let short = "ab\r\n\r\n   long one here\r\nx\r\n\r\ny";
-        let screens = [SCREENS[0], SCREENS[1], SCREENS[2], SCREENS[3], short];
+        let screens = [SCREENS[0], SCREENS[1], SCREENS[2], SCREENS[3], SHORT];
         assert_eq!(answered(&screens, ENDED), [112, 48, 188, 64, 88]);
+    }
+
+    /// What it answered of `y` to a line a count names, from every
+    /// square of the screens no line wraps on: `y1G` to `y9G`,
+    /// `y1gg` to `y9gg`, some of each, with `2yG`, `3ygg` and
+    /// `2y2G`, whose counts it multiplies.
+    const COUNTED: &str = include_str!("counted.neovim.txt");
+
+    #[test]
+    fn y_takes_to_the_line_a_count_names_what_neovim_s_takes_from_every_square() {
+        let screens = [SCREENS[0], SCREENS[1], SCREENS[2], SHORT];
+        assert_eq!(answered(&screens, COUNTED), [364, 156, 611, 286]);
+    }
+
+    /// The rows `y` took lines between and where its cursor went.
+    type Rows = (Option<(i32, i32)>, (i32, usize));
+
+    /// The first and last row `y` takes lines between from a square
+    /// of a screen, the last being the first row of its line, and
+    /// where the cursor then goes.
+    fn rows_of(lines: &str, from: (i32, usize), (taken, times): (Taken, u32)) -> Rows {
+        let screen = screen(lines);
+        let cursor = Point::new(Line(from.0), Column(from.1));
+        let took = super::super::operated(&screen, cursor, taken, times);
+        let rows = |(first, last): (Point, Point)| {
+            let (first, last) = (first.line.0, last.line.0);
+            (first.min(last), first.max(last))
+        };
+        let held = took.held.map(|(ends, _)| rows(ends));
+        (held, (took.goes.line.0, took.goes.column.0))
+    }
+
+    /// Those of `y` and the keys after it on the fourth screen.
+    fn wrapped(from: (i32, usize), keys: &str) -> Rows {
+        rows_of(SCREENS[3], from, asked(keys))
+    }
+
+    // His editor counts a line the window wraps as one, and the
+    // cursor's own counted G here counts each row of it, so the
+    // copy does too: the second row is the first line still.
+    #[test]
+    fn y_to_a_counted_line_counts_a_wrapped_line_s_rows_as_the_cursor_s_g_does() {
+        // From the line after it, to either row of the wrapped one:
+        // both lines whole, the cursor on the first as far along.
+        assert_eq!(wrapped((2, 3), "y1G"), (Some((0, 2)), (0, 3)));
+        assert_eq!(wrapped((2, 3), "y2G"), (Some((0, 2)), (0, 3)));
+        // To its own row it's that line alone.
+        assert_eq!(wrapped((2, 3), "y3gg"), (Some((2, 2)), (2, 3)));
+        // From the wrapped line's second row to itself, by either
+        // row's number: the line alone, the cursor where it stood.
+        assert_eq!(wrapped((1, 4), "y1G"), (Some((0, 1)), (1, 4)));
+        assert_eq!(wrapped((1, 4), "y2G"), (Some((0, 1)), (1, 4)));
+        // And on from it, past the screen's last row to the last.
+        assert_eq!(wrapped((0, 2), "y4G"), (Some((0, 3)), (0, 2)));
+        assert_eq!(wrapped((0, 2), "y99G"), (Some((0, 5)), (0, 2)));
+    }
+
+    // The first line is the oldest the screen keeps, scrolled off
+    // its top or not, as it is for the cursor's own counted G.
+    #[test]
+    fn y_to_a_counted_line_counts_from_the_oldest_line_scrolled_off_the_top() {
+        // Eight lines on six rows: two are scrolled off, and the
+        // third line is the first row shown.
+        let lines = "one\r\ntwo\r\nthree\r\nfour\r\nfive\r\nsix\r\nseven\r\neight";
+        let to = |from, keys| rows_of(lines, from, asked(keys));
+        assert_eq!(to((1, 2), "y1G"), (Some((-2, 1)), (-2, 2)));
+        assert_eq!(to((1, 2), "y2gg"), (Some((-1, 1)), (-1, 2)));
+        assert_eq!(to((1, 2), "y4G"), (Some((1, 1)), (1, 2)));
+        assert_eq!(to((1, 2), "y6G"), (Some((1, 3)), (1, 2)));
+        assert_eq!(to((1, 2), "2y4G"), (Some((1, 5)), (1, 2)));
+        assert_eq!(to((1, 2), "y9G"), (Some((1, 5)), (1, 2)));
+        // No key says a count of none; were one said, it's the first.
+        let none = rows_of(lines, (1, 2), (Taken::Line, 0));
+        assert_eq!(none, (Some((-2, 1)), (-2, 2)));
     }
 }
