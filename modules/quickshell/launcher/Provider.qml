@@ -73,7 +73,8 @@ Scope {
     // of a source whose own handler doesn't come through here (Warp's);
     // what binds to `launcherOpen`, below, is felt as its source's.
     // Applications, Capture, Displays, Meaning, Networks, Now (its whole
-    // opening, its writes included), Orchestrators, Quests and Traffic come
+    // opening, its writes included, each part of it felt by a name of its
+    // own inside that, as its opens says), Orchestrators, Quests and Traffic come
     // through here; Agents feels its wraps a frame on, through felt,
     // below. Asleep in a kept opening, Now's comes in its wake's slice,
     // or in the turn a notice is told before then, not the open's.
@@ -85,7 +86,8 @@ Scope {
     // (its rows drawn, its daemon watched, its clock run) is felt as
     // "<its name> opening" rather than left in the launcher's. Its handler
     // through feltOpening, above, says that name too, so a stall's list
-    // adds the two up as the source's one figure. Over a day
+    // adds the two up as the source's one figure (Now's is those and its
+    // parts' names added up). Over a day
     // of Joel's openings "opening" held 1112 ms of 61 longest stalls,
     // about 18 ms each, in bindings on `open` across some sixty sources
     // with nothing saying whose (2026-12-05); a lab's whole turn took

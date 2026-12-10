@@ -94,10 +94,19 @@ function heldSaid(holding) {
 // `since`, when it opened (Infinity while it's closed): one Joel read
 // since is unread still, so Desktop holds still while he looks at it
 // (VKCF3Z, 2026-11-08) and u brings back what d did there. One withdrawn
-// goes at once, since Joel never read it (Y2YBTS, 2026-11-08).
+// goes at once, since Joel never read it (Y2YBTS, 2026-11-08). With none
+// read since, it's the list it was given and no new one: `since` moves at
+// every opening and every shut, and a new list each time ran all that
+// reads it again, the notices joined to their cells among it, 5 and 6 ms
+// of the longest stall of each of his first three openings on a shell
+// (2026-12-10), with no notice changed.
 function holdingStill(notices, since) {
-    return (notices ?? []).map(notice => notice.read === true && readHow(notice) === "read"
-        && when(notice.readAt) >= since ? Object.assign({}, notice, { read: false }) : notice);
+    const all = notices ?? [];
+    const still = notice => notice.read === true && readHow(notice) === "read"
+        && when(notice.readAt) >= since;
+    return all.some(still)
+        ? all.map(notice => still(notice) ? Object.assign({}, notice, { read: false }) : notice)
+        : all;
 }
 
 // The rows Lately shows, { source, count, weight }, a source holding

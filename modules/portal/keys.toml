@@ -541,9 +541,9 @@ group = "searching"
 # moves the selection's end. The key that began it ends it, and the other
 # makes it the other kind. What's copied stays lit a moment, as his
 # editor lights what it yanked, and goes to his clipboard through the
-# window's terminal. The keys that give the cell the keys, i, a and
-# Return, are refused while one stands: `viw` is in his hand, and its i
-# must not hand the w to the cell. And * and # seek what's selected, as
+# window's terminal. While one stands i and a begin an object, as they
+# do in his editor's visual mode, and never give the cell the keys; and
+# Return, which would, is refused. And * and # seek what's selected, as
 # his editor's do there: wherever it is, whatever its case until it
 # holds a capital, the selection ended and the text kept for n and N.
 
@@ -600,6 +600,227 @@ does = "End the selection"
 when = "while selecting"
 act = "back"
 group = "selecting"
+
+# Vim's objects, which a selection takes in: the word under the cursor,
+# or with a count that many, a run of blanks counted as one, as his
+# editor counts them. The selection is by letters from then on, and a
+# count goes before the i or the a, as in `v3iw`. A line is what the
+# screen wrapped across its rows, as it is for the keys that go by
+# words. They're a group of their own inside Selecting, and brackets
+# and quotes each a group beside it.
+[[key]]
+chord = "i w"
+does = "Take the word under the cursor"
+when = "while selecting"
+act = "in-word"
+group = "selecting/objects"
+
+[[key]]
+chord = "a w"
+does = "Take the word and the blanks beside it"
+when = "while selecting"
+act = "a-word"
+group = "selecting/objects"
+
+[[key]]
+chord = "i W"
+does = "Take what's between two blanks"
+when = "while selecting"
+group = "selecting/objects"
+
+[[key]]
+chord = "a W"
+does = "Take what's between two blanks, and the blanks beside it"
+when = "while selecting"
+group = "selecting/objects"
+
+# A paragraph's objects: the lines that hold something between two that
+# hold nothing, the selection by lines once one is taken, as his
+# editor's is. A count takes that many, lines that hold nothing
+# counting as a paragraph does to i; over a selection of more lines
+# than one it takes one more, and asked more than the screen holds the
+# selection stands as it was.
+[[key]]
+chord = "i p"
+does = "Take the paragraph under the cursor, by lines"
+when = "while selecting"
+group = "selecting/objects"
+
+[[key]]
+chord = "a p"
+does = "Take the paragraph and the empty lines after it"
+when = "while selecting"
+group = "selecting/objects"
+
+# A block's objects: what stands between a bracket and the one that
+# closes it, lines away or not, named by either of the two, a round one
+# by b too and a curly by B, as his editor names them. i takes what's
+# inside and a the brackets with it; a count takes that many blocks
+# out, and i over an inside already held takes the block round it. With
+# no block round the cursor his editor takes the next to open after it,
+# and so does this. Where none is there either the selection stands as
+# it was, the kind it was.
+[[key]]
+chord = "i ("
+does = "Take what's inside the round brackets"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "i )"
+does = "Take what's inside the round brackets"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "i b"
+does = "Take what's inside the round brackets"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "a ("
+does = "Take the round brackets and what's inside them"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "a )"
+does = "Take the round brackets and what's inside them"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "a b"
+does = "Take the round brackets and what's inside them"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "i ["
+does = "Take what's inside the square brackets"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "i ]"
+does = "Take what's inside the square brackets"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "a ["
+does = "Take the square brackets and what's inside them"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "a ]"
+does = "Take the square brackets and what's inside them"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "i {"
+does = "Take what's inside the curly brackets"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "i }"
+does = "Take what's inside the curly brackets"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "i B"
+does = "Take what's inside the curly brackets"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "a {"
+does = "Take the curly brackets and what's inside them"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "a }"
+does = "Take the curly brackets and what's inside them"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "a B"
+does = "Take the curly brackets and what's inside them"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "i <"
+does = "Take what's inside the angle brackets"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "i >"
+does = "Take what's inside the angle brackets"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "a <"
+does = "Take the angle brackets and what's inside them"
+when = "while selecting"
+group = "selecting/brackets"
+
+[[key]]
+chord = "a >"
+does = "Take the angle brackets and what's inside them"
+when = "while selecting"
+group = "selecting/brackets"
+
+# A quote's objects, within one line as his editor's are: what stands
+# between two quotes of a kind, or with a the quotes too and the blanks
+# after them, a count of two the quotes and no blanks. A quote after a
+# backslash closes nothing.
+[[key]]
+chord = "i \""
+does = "Take what's inside the double quotes"
+when = "while selecting"
+group = "selecting/quotes"
+
+[[key]]
+chord = "a \""
+does = "Take the double quotes, what's inside and the blanks beside"
+when = "while selecting"
+group = "selecting/quotes"
+
+[[key]]
+chord = "i '"
+does = "Take what's inside the single quotes"
+when = "while selecting"
+group = "selecting/quotes"
+
+[[key]]
+chord = "a '"
+does = "Take the single quotes, what's inside and the blanks beside"
+when = "while selecting"
+group = "selecting/quotes"
+
+[[key]]
+chord = "i `"
+does = "Take the code inside the backticks"
+when = "while selecting"
+act = "in-code"
+group = "selecting/quotes"
+
+[[key]]
+chord = "a `"
+does = "Take the backticks, the code inside and the blanks beside"
+when = "while selecting"
+act = "a-code"
+group = "selecting/quotes"
 
 # The finder's keys are the ones his own finder takes: Ctrl+J and Ctrl+K
 # move the choice there too, which the key language has no act for.

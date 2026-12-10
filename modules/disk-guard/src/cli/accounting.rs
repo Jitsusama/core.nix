@@ -120,7 +120,13 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
         .map(|swap| swap.path)
         .collect();
     let classes = &config.account.classes;
-    let counted = crate::counting::disk(path, classes, &swaps, &env.system_state, &|| false);
+    // As root named it, whatever links lie on the way: the count itself
+    // takes no path that passes through one, since by night whoever
+    // owns a folder on the way to a root could aim it anywhere.
+    let real = std::fs::canonicalize(path);
+    let counted = real.and_then(|path| {
+        crate::counting::disk(&path, classes, &swaps, &env.system_state, &|| false)
+    });
     let counted = counted.map_err(|error| match error.kind() {
         std::io::ErrorKind::WouldBlock => {
             Failure::new(Exit::TryAgain, "a count of this disk is already under way")
@@ -210,6 +216,19 @@ fn counted_said(account: &Account) -> Vec<String> {
         .collect()
 }
 
+/// What each swap file on the disk holds now, of what it may.
+fn swapping(account: &Account) -> Vec<String> {
+    let said = |swap: &crate::accounting::Swap| {
+        format!(
+            "{} holds {} of swapped memory now, of the {} it may.",
+            swap.path.display(),
+            size(swap.used),
+            size(swap.bytes)
+        )
+    };
+    account.swap.iter().map(said).collect()
+}
+
 /// The account of the disk `path` is on.
 pub(super) fn account(
     env: &Env,
@@ -230,6 +249,7 @@ pub(super) fn account(
     if context.format().is_json() {
         let mut answer = account.json();
         answer["swap_peaks"] = peaks_said(&peaks).into();
+        super::budgets::json(env, &account, &mut answer);
         return context.answer_to(out, &answer).map_err(failed);
     }
     let whole = account.lines().iter().map(|(_, bytes)| bytes).sum();
@@ -298,19 +318,8 @@ pub(super) fn account(
             &[2],
         ));
     }
-    let swapping: Vec<String> = account
-        .swap
-        .iter()
-        .map(|swap| {
-            format!(
-                "{} holds {} of swapped memory now, of the {} it may.",
-                swap.path.display(),
-                size(swap.used),
-                size(swap.bytes)
-            )
-        })
-        .collect();
-    blocks.push(swapping);
+    blocks.extend(super::budgets::blocks(env, &account, context));
+    blocks.push(swapping(&account));
     if let Some(most) = peaks_in_words(&peaks).filter(|_| !account.swap.is_empty()) {
         blocks.push(layout::paragraph(&most, 0, context.room.for_prose()));
     }

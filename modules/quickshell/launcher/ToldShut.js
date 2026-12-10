@@ -150,37 +150,65 @@ function besides(state, saying, showing, tells) {
     return tells.reduce((all, one) => waiting(all, one), stood);
 }
 
-// What waits for the next opening once a kept card is shut before it filled
-// in, given what it said as it was drawn, `state`, the foot's words
-// `saying`, whether it's `showing` them, and what waits, `kept`: the tells
-// it said wait again as they were told, older first, so each lapses a
-// quarter hour on as any does; or null where the foot says none of them.
-// Left in the foot, they met whatever opened next, however late
-// (#8006's round).
-function shutUnfilled(state, saying, showing, kept) {
-    if (!showing || saying !== state.said || state.tells.length === 0) {
-        return null;
+// The tells the foot says still as the launcher shuts, given the tell said
+// outright while it was open, `outright` (tell's, null for none), what the
+// opening said, `state` ({tells, said}), and the foot's words `saying`:
+// the opening's where the foot says those, else the one said outright
+// where it says that, else none.
+function saidStill({ outright, state }, saying) {
+    if (saying === state.said) {
+        return state.tells;
     }
-    return kept.reduce((all, one) => waiting(all, one), state.tells);
+    const told = outright ?? null;
+    return told !== null && saying === told.told ? [told] : [];
 }
 
-// What waits for the next opening once the launcher shuts, given the tell
-// said outright while it was open, `outright` (tell's, null for none), the
-// foot's words `saying`, whether it's `showing` them, and what waits,
-// `kept`: that tell beside the rest, as it was told, where the foot says
-// its words still, so it lapses a quarter hour on as any does; else `kept`
-// as it stood. Whatever the foot says goes as the launcher shuts
-// (Launcher.qml's closing), since only a key the line took let a word go: a
-// tell said by an act that shut the launcher a frame on was never read, and
-// stood on whichever opening came next, however late (0AC8C136's reading,
-// 2026-12-09 [dc134cca]). One a key let go, or another word took the place
-// of, was read or is gone, and isn't said again.
-function shutSaid(outright, saying, showing, kept) {
-    if (!showing || outright === null || outright === undefined
-        || saying !== outright.told) {
-        return kept;
+// What waits for the next opening once the launcher shuts, given what
+// `stood` as it shut: the tell said outright while it was open, `outright`,
+// what the opening said, `state`, and the foot a page's offer said,
+// `offered` (null for none); the foot's words `saying`, whether it's
+// `showing` them, and what waits, `kept`. The tells the foot says still
+// (saidStill) wait again as they were told, older first, before what came
+// since, each giving way to a newer about the same, so each lapses a
+// quarter hour on as any does; where it says none of them, `kept` as it
+// stood. Whatever the foot says goes as the launcher shuts (Launcher.qml's
+// closing), since only a key the line took let a word go: a tell said by an
+// act that shut the launcher a frame on was never read, and stood on
+// whichever opening came next, however late (0AC8C136's reading, 2026-12-09
+// [dc134cca]). Kept for the one said outright alone, the closing dropped
+// unread the tells an opening said and he shut on with no key, which until
+// then stood on the next opening (a council, 2026-12-10). One a key let go,
+// or another word took the place of, was read or is gone, and isn't said
+// again; nor is where a page's words came from, which shut, the line no
+// longer holds. A kept card shut before it filled in goes by the same rule
+// (Launcher.qml's unopened): what it said as it was drawn stayed in the foot
+// to meet whatever opened next (#8006's round), and by a rule of its own,
+// so did any other word said while it was up, where a page's words came
+// from waiting beside the tells (a council, 2026-12-10).
+function shutSaid({ outright, state, offered }, saying, showing, kept) {
+    const still = showing
+        ? saidStill({ outright, state }, saying).filter(one => one.told !== offered) : [];
+    return still.length === 0 ? kept : kept.reduce((all, one) => waiting(all, one), still);
+}
+
+// What waits once `given` ({keys, loose}) is said at `at` while the launcher
+// is shut, given what waits, `kept`; null where the launcher is `up`, open or
+// opening, or the words are none, when the foot takes them itself. Shut, no
+// key comes to let a word go, so one said then, as an answer heard after its
+// Return shut the launcher, stood on whichever opening came next, however
+// late (a council, 2026-12-10): it waits as a tell does, about the mark its
+// words open with, and lapses as any tell does. Not one said while an act
+// `walked` from outside runs, which waits for no opening, `kept` given as it
+// stood: a notice would let any program put one on his screen, and a walk
+// could say one again each quarter hour so it never lapsed, one for each
+// session it named, as an answer to what a session asks, refused the walk,
+// said its why (a council, 2026-12-10). The walk's own answer says why it
+// wasn't done, and the journal.
+function saidShut(kept, { up, walked }, given, at) {
+    if (up || given.keys.length === 0) {
+        return null;
     }
-    return waiting(kept, outright);
+    return walked ? kept : waiting(kept, tell(given.keys, given.loose, null, at));
 }
 
 // Whether the foot, saying `saying`, says the tell whose words are `told`

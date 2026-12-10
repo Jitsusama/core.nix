@@ -11,10 +11,15 @@
   the thread's foot by its why alone; the foot's hints give way whole; a line that begins
   by starting a cell or a session, with only how many and what kind between, is his own
   start, begun at the place his words put right after the thing they start, a zone's path
-  or after in a listed repository, or further on a listed zone after in, never one that
-  only stands in the task, and nowhere where they put one that isn't listed, by In the
-  Cloud's rows or the node's own names for its zones, whatever its shape, the foot then
-  saying so with the one listed zone that ends as his does first, else begun where the
+  or after in a listed repository, past whose it is, what he calls it or the listed
+  repository that leads to its zone, one called as he calls any among them, or further on
+  a listed zone after in, past the same words, never one that only stands in the task or
+  follows a colon typed after the thing, the place or the word that puts one, and nowhere
+  where they put one that isn't listed, by In the Cloud's rows or the node's own names for
+  its zones, unless it's the shape of a zone's path and the node's list was cut short, the
+  foot then saying so, the end of a long one kept, with the one listed zone of plain
+  letters that ends as his does first, the two fitting the void's one line, else begun
+  where the
   session it's said over works or where he last started work, asked
   for at the place named as he pressed where one was, waiting on the cloud's offers alone,
   never started where the foot said nothing would or where nothing records what it said,
@@ -31,9 +36,10 @@
   only by the hold it started under on the machine holding it,
   the void told that it started and the cell's address, or
   that it failed and why, then his words whole, and any other line, one that forbids by
-  word or by a count of none, asks however its mark is set, in six words in all or
-  however long with at most two words after the thing it starts, no colon on that thing
-  setting a task off, or speaks of a
+  word or by a count of none, asks however its mark is set, on the thing it starts, on
+  one of the three words after it whatever leads it, or anywhere in six words in all, a
+  mark standing alone read with the word before it and no colon before the mark setting
+  a task off, or speaks of a
   session there already among them, is the void's; and a line said over a window the agents
   daemon names
   no session for is said over the cell whose own window it is, pane said or not, else over
@@ -42,5 +48,7 @@
   could be, one held here believed over one elsewhere saying its window, over nobody where
   the cell's machine can't be reached or the windows daemon hasn't answered, the cell named
   by its address in capitals, only where that is the shape of one before capitals, and by
-  its title on one line, and a reading that names it the same kept as it was
+  its title on one line of what's seen, parted at any line end and never cut through a
+  character, as whom the daemon names is, and a reading that names it the same kept as
+  it was
 ''

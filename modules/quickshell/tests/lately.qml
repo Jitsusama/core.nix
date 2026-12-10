@@ -111,6 +111,14 @@ QtObject {
         check(failures, "with the launcher closed, nothing read is held",
             summaries(Lately.held(Lately.holdingStill(still, Number.POSITIVE_INFINITY))
                 .desktop), []);
+        // With none read since, it's the list it was given, so an opening
+        // that changed no notice moves nothing that reads them; with one,
+        // it's a new list and the one given is as it was.
+        check(failures, "with none read since, the notices are the list given, not a new one",
+            [Lately.holdingStill(still, Number.POSITIVE_INFINITY) === still,
+                Lately.holdingStill(still, 7000) === still], [true, true]);
+        check(failures, "with one read since, they're a new list and the one given is unchanged",
+            [Lately.holdingStill(still, opened) === still, still[0].read], [false, true]);
 
         const unread = message("Ada");
         const read = message("Grace", { done: { how: "read in Slack", at: 5000 } });

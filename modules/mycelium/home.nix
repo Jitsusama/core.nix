@@ -357,7 +357,11 @@ let
       cfg.healthSocket
     ]
     # Every realm's node paces what it shares (pace.nix).
-    ++ pace.args;
+    ++ pace.args
+    # Every realm's node says whether the person is at the machine, from
+    # the file that holds the word (here.nix): the word is of the
+    # machine.
+    ++ here.args;
   # The harness's files a realm's node serves, and on the home realm's the
   # machine's own and the balance's latest reading (serves.nix).
   servesIn = import ./serves.nix { inherit config cfg lib; };
@@ -381,6 +385,10 @@ let
   # What the home realm's node runs to answer a search of what this
   # machine's sessions wrote (recalls.nix).
   recalls = import ./recalls.nix { inherit config lib mycelium; };
+  # Where the machine's nodes read whether the person is at it (here.nix).
+  here = import ./here.nix { inherit config lib mycelium; };
+  # The file the home realm's node reads taints from (taints.nix).
+  taints = import ./taints.nix { inherit config lib mycelium; };
   # Whom the machine tells each hour what paid machines carried (tells.nix).
   tells = import ./tells.nix {
     inherit
@@ -416,7 +424,8 @@ let
   # lends to are the ones it made, alone reads the file its pack loop
   # keeps, since that loop reads the home realm's balance, and alone is
   # given a reader of what sessions wrote, since that reads the home
-  # realm's logs.
+  # realm's logs. It alone is told the taints file a machine names,
+  # since the file names machines as they say hello in one realm.
   node =
     nodeIn cfg.realm cfg.links cfg.vias cfg.providers [ ]
     ++ eases.args
@@ -425,6 +434,7 @@ let
     ++ agentsSocket.args
     ++ gates.args
     ++ recalls.args
+    ++ taints.args
     ++ lib.optionals isLinux builders
     ++ ownAgent cfg.signsInWith
     ++ kitArgs cfg.realm cfg.kit;
@@ -812,6 +822,8 @@ in
   // agentsSocket.options
   // gates.options
   // recalls.options
+  // here.options
+  // taints.options
   // pace.options
   // tells.options
   // packs.options;
@@ -822,6 +834,8 @@ in
     { inherit (agentsSocket) assertions; }
     { inherit (gates) assertions; }
     { inherit (recalls) assertions warnings; }
+    { inherit (here) warnings; }
+    { inherit (taints) warnings; }
     { inherit (senses) assertions; }
     { inherit (readers) assertions warnings; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where

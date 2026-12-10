@@ -19,6 +19,8 @@
 //! or the subvolume comes to lie in another place, whose its files under
 //! no root of its own are.
 
+pub mod said;
+
 use crate::places::{Entry, Mark, Placing, Subvolume, Trees};
 use crate::runs::{self, Kept, Place, Run, Source, Tally};
 use serde::{Deserialize, Serialize};
@@ -534,20 +536,27 @@ pub const KEPT_FOR: std::time::Duration = std::time::Duration::from_hours(30 * 2
 /// the runs of each disk but `ours` whose note was last written thirty
 /// days or more before `now`, unless a count of it is under way.
 pub fn let_go(account: &Path, ours: &Path, now: std::time::SystemTime) {
+    // One with no note yet may be a disk's first count, under way.
+    let old = |folder: &Path| {
+        let noted = fs::metadata(folder.join(READ)).and_then(|note| note.modified());
+        noted.is_ok_and(|noted| {
+            now.duration_since(noted)
+                .is_ok_and(|since| since >= KEPT_FOR)
+        })
+    };
+    let_go_where(account, ours, &old);
+}
+
+/// As `let_go`, with `old` saying whether a disk's folder is one to let
+/// go: asked as each is met, and again once its lock is held.
+pub fn let_go_where(account: &Path, ours: &Path, old: &dyn Fn(&Path) -> bool) {
     // A folder that won't list holds nothing this could let go.
     let Ok(disks) = fs::read_dir(account) else {
         return;
     };
     for disk in disks.flatten() {
         let folder = disk.path();
-        // One with no note yet may be a disk's first count, under way.
-        let Ok(noted) = fs::metadata(folder.join(READ)).and_then(|note| note.modified()) else {
-            continue;
-        };
-        let old = now
-            .duration_since(noted)
-            .is_ok_and(|since| since >= KEPT_FOR);
-        if folder == ours || !old {
+        if folder == ours || !old(&folder) {
             continue;
         }
         // One whose lock won't open or is held is left to its count. The
@@ -558,23 +567,46 @@ pub fn let_go(account: &Path, ours: &Path, now: std::time::SystemTime) {
             continue;
         };
         let asked = rustix::fs::FlockOperation::NonBlockingLockExclusive;
-        if rustix::fs::flock(&lock, asked).is_ok() {
+        // Asked again once the lock is held: a count of that disk that
+        // ended between the first look and the lock left a fresh note
+        // and fresh runs, which are no longer old.
+        if rustix::fs::flock(&lock, asked).is_ok() && old(&folder) {
             emptied(&folder);
         }
     }
 }
 
-/// Removes all in a disk's `folder` but its lock. What stays is tried
-/// again after the next count.
+/// Removes all in a disk's `folder` but its lock: its runs, the
+/// folder a save leaves its unfinished files in, and its note last and
+/// only once the rest went, since a folder with no note is never looked
+/// at again. What stays is so tried again after the next count.
 fn emptied(folder: &Path) {
     // A folder that won't list holds nothing this could let go.
     let Ok(kept) = fs::read_dir(folder) else {
         return;
     };
-    for entry in kept.flatten() {
-        if entry.file_name() != LOCK {
-            let _ = fs::remove_file(entry.path());
+    let mut rest_went = true;
+    for entry in kept {
+        // One the listing couldn't name is one that didn't go.
+        let Ok(entry) = entry else {
+            rest_went = false;
+            continue;
+        };
+        let name = entry.file_name();
+        if name == LOCK || name == READ {
+            continue;
         }
+        // A folder here is the one a save writes through, which may
+        // hold what a guard stopped as it saved left behind.
+        let went = match entry.file_type() {
+            Ok(kind) if kind.is_dir() => fs::remove_dir_all(entry.path()),
+            _ => fs::remove_file(entry.path()),
+        };
+        rest_went &= went.is_ok();
+    }
+    if rest_went {
+        // One that stays is asked of again, old as it is.
+        let _ = fs::remove_file(folder.join(READ));
     }
 }
 
@@ -621,14 +653,7 @@ fn marked(
                 // One class naming a root twice, by two paths to it,
                 // marks it as the same both times.
                 if other.is_some_and(|other| other.class != class) {
-                    let counted = if swap {
-                        "is a swap file, so it is counted as that and not as the class \
-                         that declares it: declare it in none"
-                    } else {
-                        "is the root of more than one class, so it is counted as the \
-                         later of them by name alone: declare it in one"
-                    };
-                    found.notes.push(format!("{} {counted}", root.display()));
+                    found.notes.push(said::twice(root, swap));
                 }
                 if swap {
                     found.swaps.push(root.clone());
@@ -671,7 +696,10 @@ pub fn disk(
     use crate::accounting::{Counted, SWAP};
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     let walk = crate::disk_reads::Walk::start();
-    let Some(sysfs) = crate::pool::btrfs_sysfs(path)? else {
+    // One handle says the disk's pool, its sysfs folder and the folder
+    // its trees are searched through, so the disk watched, marked and
+    // read is one, whatever a name on the way is aimed at meanwhile.
+    let Some(held) = crate::linux::held_disk(path)? else {
         return Err(io::Error::new(
             io::ErrorKind::Unsupported,
             format!(
@@ -680,12 +708,15 @@ pub fn disk(
             ),
         ));
     };
-    // Over the folder just found, so the disk watched is the one asked.
-    let watch = crate::moving::Watch::on(&sysfs)?;
+    let watch = crate::moving::Watch::on(&held.sysfs)?;
     if let Some(operation) = watch.ended() {
         return Err(crate::moving::moved(&operation));
     }
-    let disk = crate::pool::pool(path)?;
+    let disk = held.pool;
+    // Asked of the handle the trees are read through. One that won't
+    // say is taken as a disk that can be written.
+    let read_only = rustix::fs::fstatvfs(&held.folder)
+        .is_ok_and(|disk| disk.f_flag.contains(rustix::fs::StatVfsMountFlags::RDONLY));
     // Class 0 is no class; swap files are a class though none declares
     // them, since the kernel says where each is.
     let mut names = vec![String::new()];
@@ -716,15 +747,10 @@ pub fn disk(
     // Held until this returns; the kernel lets it go however that is.
     rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive)?;
     // Any folder of the disk serves a search, so a root that is a
-    // file is searched through the folder it lies in.
-    let through = match path.parent() {
-        Some(above) if !path.is_dir() => above,
-        _ => path,
-    };
-    let trees = crate::tree_search::Search::through(through)?;
-    // The marks and the runs kept are this disk's, so the folder
-    // searched has to be on it: a name on the way aimed elsewhere since
-    // would have another disk's trees counted as this one's.
+    // file is searched through the folder it was found in. It is held
+    // to the file's disk besides: one on another disk would have that
+    // disk's trees counted as this one's.
+    let trees = crate::tree_search::Search::held(held.folder);
     if trees.disk()? != disk {
         let moved = format!("{} came to be on another disk", path.display());
         return Err(io::Error::other(moved));
@@ -742,15 +768,8 @@ pub fn disk(
     let_go(&account, &folder, std::time::SystemTime::now());
     let classes = by_class(&names, declared, &swaps, &count);
     let mut notes = notes;
-    for class in &count.unnamed {
-        let name = names.get(*class as usize).map_or("", String::as_str);
-        notes.push(format!(
-            "some of what {name} holds is counted as the class with no name of its own: \
-             a count names {} places over every class, and its classes together hold \
-             more",
-            crate::places::PLACES
-        ));
-    }
+    notes.extend(said::cut_short(&names, &count.unnamed));
+    notes.extend(read_only.then(|| said::READ_ONLY.to_owned()));
     let walked = walk.end();
     Ok(Some(Counted {
         disk,

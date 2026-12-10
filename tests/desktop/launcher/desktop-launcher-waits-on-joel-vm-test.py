@@ -1441,16 +1441,16 @@ def test_a_session_wants_joel_only_while_it_is_true(desktop: Desktop) -> None:
             }
         )
 
-    def counted() -> int:
-        """Say how many For You's tray last counted waiting on Joel."""
-        return tray_counted(desktop)
+    def counts(count: int) -> None:
+        """Wait until For You's tray counts that many waiting on Joel."""
+        retry(lambda _: tray_counted(desktop) == count, timeout=dt.timedelta(seconds=20))
 
     # An action its quest's file holds only for later isn't Joel's yet.
     later = {"quest": "TESTQA", "items": [{"id": "later", "title": "Later", "ready": False}]}
     desktop.as_account(f"printf %s {shlex.quote(json.dumps(later))} > {waiting}")
     wants("action", "WCJQSG")
     time.sleep(2)
-    assert counted() == 0, "an action held only for later marked Joel"
+    assert tray_counted(desktop) == 0, "an action held only for later marked Joel"
     # It is once the file says he can do it now, and then it's that to-do,
     # counted once, as For You lists it (Holding.js's wanting).
     now = {"quest": "TESTQA", "items": [{"id": "now", "title": "Now", "ready": True}]}
@@ -1458,13 +1458,13 @@ def test_a_session_wants_joel_only_while_it_is_true(desktop: Desktop) -> None:
         f"printf %s {shlex.quote(json.dumps(now))} > {waiting}.q && mv {waiting}.q {waiting}"
     )
     both, the_to_do = 2, 1
-    retry(lambda _: counted() == the_to_do, timeout=dt.timedelta(seconds=20))
-    # A question an orchestrated session asks is its orchestrator's; a yes
-    # it waits for is always his.
-    wants("question", "WCJQSG")
-    retry(lambda _: counted() == the_to_do, timeout=dt.timedelta(seconds=20))
-    wants("approval", "WCJQSG")
-    retry(lambda _: counted() == both, timeout=dt.timedelta(seconds=20))
+    counts(the_to_do)
+    # A question is his though another orchestrates its session, counted
+    # beside the to-do; its action again is that to-do alone; and a yes it
+    # waits for is always his.
+    for kind, count in [("question", both), ("action", the_to_do), ("approval", both)]:
+        wants(kind, "WCJQSG")
+        counts(count)
     desktop.as_account(f"rm {waiting}")
     desktop.pi_session()
     for title in ["Elsewhere"]:

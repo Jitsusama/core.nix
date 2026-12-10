@@ -766,6 +766,8 @@ QtObject {
         // the pick noted where a row's Return is taken up, past the
         // returns that take none; the closing heard before its own work,
         // and as the card falls; each input heard as it arrives; the tick
+        // a wall timer's that goes again, not QML's Timer, which steps with
+        // the frames and read a late frame as a stall; the tick
         // saying only whether he acted; one asked again said so before
         // the next begins; and the line written from the watch's own
         // ask, with whether the card is up and whether it was asked again,
@@ -791,6 +793,8 @@ QtObject {
             "if (feltTicking.running) feltSaid(true, KeyTimes.now());"
                 + " feltWatch = Felt.begun(KeyTimes.now(),",
             "function feltSaid(again, now) { feltTicking.stop();",
+            "WallTimer { id: feltTicking interval: root.feltPace.every repeat: true"
+                + " onTriggered: root.feltTicked() }",
             "const spans = feltSpans.concat(Hearing.listen(false));",
             "const held = Felt.heldApart(feltWatch, feltFrom); const heldBy = held === null ? \"\""
                 + " : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);",

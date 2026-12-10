@@ -16,7 +16,8 @@ use alacritty_terminal::selection::{Selection, SelectionRange, SelectionType};
 use alacritty_terminal::term::Term;
 use alacritty_terminal::term::cell::LineLength;
 
-use crate::modes::Span;
+use crate::modes::{Object, Span};
+use crate::objects;
 use crate::words;
 
 /// How much a selection holds, as his editor's line says it: in
@@ -43,10 +44,7 @@ impl Picked {
 /// stands on, or makes the one standing that kind, kept from where it
 /// began, as `v` pressed over a selection by lines does in his editor.
 pub fn begin<T>(screen: &mut Term<T>, span: Span) {
-    let kind = match span {
-        Span::Letters => SelectionType::Simple,
-        Span::Lines => SelectionType::Lines,
-    };
+    let kind = kind(span);
     let stands = screen.vi_mode_cursor.point;
     let mut selection = screen
         .selection
@@ -55,6 +53,14 @@ pub fn begin<T>(screen: &mut Term<T>, span: Span) {
     selection.ty = kind;
     screen.selection = Some(selection);
     follow(screen);
+}
+
+/// What the screen calls a selection of a kind.
+fn kind(span: Span) -> SelectionType {
+    match span {
+        Span::Letters => SelectionType::Simple,
+        Span::Lines => SelectionType::Lines,
+    }
 }
 
 /// Takes the selection's end to where the window's own cursor now
@@ -74,21 +80,47 @@ pub fn follow<T>(screen: &mut Term<T>) {
 /// goes to the square it began on, as Vim's does, not its line's
 /// first. Nothing where the screen holds no selection.
 pub fn other<T>(screen: &mut Term<T>) {
-    let stands = screen.vi_mode_cursor.point;
-    let Some(held) = screen.selection.as_ref() else {
+    let kind = screen.selection.as_ref().map(|held| held.ty);
+    let (Some(kind), Some((began, stands))) = (kind, between(screen)) else {
         return;
     };
-    // Read by squares, a selection by lines says the two squares it
-    // was made between, where by lines it says its lines' ends.
-    let mut between = held.clone();
-    between.ty = SelectionType::Simple;
-    let Some(SelectionRange { start, end, .. }) = between.to_range(screen) else {
-        return;
-    };
-    let began = if stands == start { end } else { start };
-    screen.selection = Some(Selection::new(held.ty, stands, Side::Left));
+    screen.selection = Some(Selection::new(kind, stands, Side::Left));
     screen.vi_mode_cursor.point = began;
     follow(screen);
+}
+
+/// The two squares the screen's selection was made between: where it
+/// began, and where the window's own cursor stands. None where the
+/// screen holds no selection.
+fn between<T>(screen: &Term<T>) -> Option<(Point, Point)> {
+    let stands = screen.vi_mode_cursor.point;
+    // Read by squares, a selection by lines says the two squares it
+    // was made between, where by lines it says its lines' ends.
+    let mut between = screen.selection.as_ref()?.clone();
+    between.ty = SelectionType::Simple;
+    let SelectionRange { start, end, .. } = between.to_range(screen)?;
+    let began = if stands == start { end } else { start };
+    Some((began, stands))
+}
+
+/// Takes one of Vim's objects into the selection, `times` over, as
+/// `iw` and `aw` take a word in his editor's visual mode
+/// (objects.rs): the selection is then by letters whatever it was,
+/// or by lines where it took a paragraph, its two ends where Vim's
+/// would be, and the window's own cursor on the one the keys then
+/// move. The kind it then is, where it took one: nothing changes
+/// where the screen holds no selection, or nothing of the object
+/// where Vim would look for it, as brackets with none round the
+/// cursor or after it.
+pub fn object<T>(screen: &mut Term<T>, object: Object, times: u32) -> Option<Span> {
+    let lines = screen.selection.as_ref()?.ty == SelectionType::Lines;
+    let was = if lines { Span::Lines } else { Span::Letters };
+    let ends = between(screen)?;
+    let ((begins, goes), span) = objects::taken(screen, ends, was, object, times)?;
+    screen.selection = Some(Selection::new(kind(span), begins, Side::Left));
+    screen.vi_mode_cursor.point = goes;
+    follow(screen);
+    Some(span)
 }
 
 /// Whether the screen holds a selection: the cell takes one away by

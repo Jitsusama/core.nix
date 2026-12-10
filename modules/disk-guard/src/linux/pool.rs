@@ -92,21 +92,29 @@ pub enum Rooted {
     Unsaid,
 }
 
-/// What `path` is on the disk, read through one handle taken without
-/// following a link or opening it to read, so nothing swapped in
-/// between is read. The kernel says the handle's real path, and one
-/// that differs from `path` passed through a link.
-pub fn rooted(path: &Path) -> io::Result<Rooted> {
-    use rustix::fd::AsRawFd;
-    use rustix::fs::{AtFlags, FileType, Mode, OFlags, StatxFlags};
+/// A handle on `path` taken without following a link or opening it to
+/// read, and the kind of thing it is on: None for a path that is a link
+/// or passes through one, which the kernel shows by saying the handle's
+/// real path, another than `path`.
+fn held_unlinked(path: &Path) -> io::Result<Option<(rustix::fd::OwnedFd, rustix::fs::FileType)>> {
+    use rustix::fs::{FileType, Mode, OFlags};
     let flags = OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC;
     let held = rustix::fs::open(path, flags, Mode::empty())?;
     let resolved = std::fs::read_link(format!("/proc/self/fd/{}", held.as_raw_fd()))?;
     let kind = FileType::from_raw_mode(rustix::fs::fstat(&held)?.st_mode);
     // Compared part by part, so a closing slash is no difference.
-    if kind == FileType::Symlink || !resolved.components().eq(path.components()) {
+    let linked = kind == FileType::Symlink || !resolved.components().eq(path.components());
+    Ok((!linked).then_some((held, kind)))
+}
+
+/// What `path` is on the disk, read through one handle taken without
+/// following a link or opening it to read, so nothing swapped in
+/// between is read.
+pub fn rooted(path: &Path) -> io::Result<Rooted> {
+    use rustix::fs::{AtFlags, StatxFlags};
+    let Some((held, _)) = held_unlinked(path)? else {
         return Ok(Rooted::Linked);
-    }
+    };
     if !is_btrfs(&rustix::fs::fstatfs(&held)?) {
         return Ok(Rooted::Elsewhere);
     }
@@ -120,6 +128,87 @@ pub fn rooted(path: &Path) -> io::Result<Rooted> {
         tree: read.stx_subvol,
         inode: read.stx_ino,
     })
+}
+
+/// A handle on `path` taken as `held_unlinked` takes one, and a folder
+/// on its disk opened to read, which a search of the disk's trees goes
+/// through: the path's own where it is a folder, opened again through
+/// the handle and not by name. A file's is the folder it lies in, held
+/// the same way first, with the file found beneath that handle by its
+/// last name alone: so the folder searched is the one the file was
+/// found in, whatever a name on the way is aimed at since. None for a
+/// path that is a link or passes through one.
+pub fn held_to_search(
+    path: &Path,
+) -> io::Result<Option<(rustix::fd::OwnedFd, rustix::fd::OwnedFd)>> {
+    use rustix::fs::{FileType, Mode, OFlags};
+    let opened = |held: &rustix::fd::OwnedFd| {
+        let itself = format!("/proc/self/fd/{}", held.as_raw_fd());
+        let reading = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
+        rustix::fs::open(itself, reading, Mode::empty())
+    };
+    let Some((held, kind)) = held_unlinked(path)? else {
+        return Ok(None);
+    };
+    let (Some(above), Some(name)) = (path.parent(), path.file_name()) else {
+        // The root folder, which has none above it.
+        let folder = opened(&held)?;
+        return Ok(Some((held, folder)));
+    };
+    if kind == FileType::Directory {
+        let folder = opened(&held)?;
+        return Ok(Some((held, folder)));
+    }
+    let Some((above, _)) = held_unlinked(above)? else {
+        return Ok(None);
+    };
+    let flags = OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let held = rustix::fs::openat(&above, name, flags, Mode::empty())?;
+    let kind = FileType::from_raw_mode(rustix::fs::fstat(&held)?.st_mode);
+    if kind == FileType::Symlink {
+        return Ok(None);
+    }
+    let folder = opened(&above)?;
+    Ok(Some((held, folder)))
+}
+
+/// A Btrfs disk as one handle found it: its pool, its sysfs folder and
+/// a folder on it to search its trees through.
+pub struct HeldDisk {
+    pub pool: u64,
+    pub sysfs: PathBuf,
+    pub folder: rustix::fd::OwnedFd,
+}
+
+/// The Btrfs disk `path` is on, found through one handle taken without
+/// following a link, so the pool, the sysfs folder and the folder
+/// searched are of one disk whatever a name on the way is aimed at
+/// since. None where it's on another kind of filesystem, or there's no
+/// sysfs to read. A path that is a link, or reached through one, is
+/// refused: whoever owns a folder on the way could have root read a
+/// disk the machine never declared. A file's folder is the one it was
+/// found in (`held_to_search`), which the caller holds to the file's
+/// own pool besides.
+pub fn held_disk(path: &Path) -> io::Result<Option<HeldDisk>> {
+    let Some((held, folder)) = held_to_search(path)? else {
+        let linked = format!(
+            "{} is reached through a link, so no disk is counted through it: name the \
+             path the link leads to",
+            path.display()
+        );
+        return Err(io::Error::other(linked));
+    };
+    let sysfs = Path::new(super::BTRFS_SYSFS);
+    if !is_btrfs(&rustix::fs::fstatfs(&held)?) || !sysfs.exists() {
+        return Ok(None);
+    }
+    let sysfs = sysfs.join(fsid_named(btrfs_id_of(&held, path)?));
+    let pool = pool_of_held(&held, path, true)?;
+    Ok(Some(HeldDisk {
+        pool,
+        sysfs,
+        folder,
+    }))
 }
 
 /// `STATX_SUBVOL`: asks statx for the Btrfs subvolume a file is in, since
@@ -216,7 +305,12 @@ pub fn is_btrfs(stats: &rustix::fs::StatFs) -> bool {
 
 /// A Btrfs filesystem's id, as its sysfs directory is named.
 pub(super) fn btrfs_fsid(path: &Path) -> io::Result<PathBuf> {
-    let hex = btrfs_id(path)?.iter().fold(String::new(), |mut hex, byte| {
+    Ok(fsid_named(btrfs_id(path)?))
+}
+
+/// A Btrfs filesystem's 16-byte `id` as its sysfs directory is named.
+fn fsid_named(id: [u8; 16]) -> PathBuf {
+    let hex = id.iter().fold(String::new(), |mut hex, byte| {
         // Writing to a String can't fail.
         _ = write!(hex, "{byte:02x}");
         hex
@@ -229,7 +323,7 @@ pub(super) fn btrfs_fsid(path: &Path) -> io::Result<PathBuf> {
         &hex[16..20],
         &hex[20..32]
     );
-    Ok(PathBuf::from(fsid))
+    PathBuf::from(fsid)
 }
 
 /// The sysfs directory of the Btrfs filesystem `path` is on, or none

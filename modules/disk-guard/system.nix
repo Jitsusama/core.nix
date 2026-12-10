@@ -1,8 +1,8 @@
 # What the machine's disk guard is given the same way on NixOS and on a Mac:
 # its config, which nixos.nix and darwin.nix each fill with that system's
 # sources, and the file the guard reads it from. The file is rendered as the
-# config is, its null sources dropped, and the build refuses one the guard's
-# check-config refuses.
+# config is, its null sources, classes and budgets dropped, and the build
+# refuses one the guard's check-config refuses.
 {
   config,
   lib,
@@ -14,13 +14,25 @@ let
   json = pkgs.formats.json { };
   settings = config.jitsusama.disk-guard.settings;
 
+  dropped = lib.filterAttrs (_: value: value != null);
+  account = settings.account or { };
   rendered = settings // {
     version = 1;
     scope = "system";
-    sources = lib.filterAttrs (_: source: source != null) settings.sources;
-    account = (settings.account or { }) // {
-      classes = lib.filterAttrs (_: class: class != null) (settings.account.classes or { });
-    };
+    sources = dropped settings.sources;
+    account =
+      account
+      // {
+        classes = dropped (account.classes or { });
+      }
+      # A budget by a class's name is dropped as the class is, by null,
+      # so a machine that drops a class another module holds to one
+      # needn't force the whole of them.
+      // lib.optionalAttrs (account ? budgets) {
+        budgets = lib.mapAttrs (_: most: if builtins.isAttrs most then dropped most else most) (
+          dropped account.budgets
+        );
+      };
   };
 in
 {
@@ -31,7 +43,8 @@ in
       description = ''
         The machine's guard's config: its bands, its sources, and its policy
         for Nix's garbage, generations and linking. A source set to null is
-        dropped, and so is a class of `account.classes`. `keep` names what
+        dropped, and so is a class of `account.classes` or a budget of
+        `account.budgets`. `keep` names what
         the machine keeps, a reason by path, which the guard never offers to
         clear or asks about.
       '';

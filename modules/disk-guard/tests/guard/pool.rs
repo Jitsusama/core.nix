@@ -330,3 +330,85 @@ fn a_root_that_isnt_there_is_an_error_that_says_so() {
     let error = rooted(&at.join("real/absent")).unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
 }
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_disk_isnt_held_through_a_link_or_past_one() {
+    use disk_guard::linux::held_disk;
+    let (_made, at) = linked();
+    for through in ["link", "link/below"] {
+        let asked = at.join(through);
+        let refused = held_disk(&asked).map(|_| ()).unwrap_err();
+        let said = refused.to_string();
+        let named = format!("{} is reached through a link", asked.display());
+        assert!(said.starts_with(&named), "{through} refused: {said}");
+    }
+}
+
+/// The device and inode of what `held` is a handle on.
+#[cfg(target_os = "linux")]
+fn inode_of(held: &impl std::os::fd::AsFd) -> (u64, u64) {
+    let found = rustix::fs::fstat(held).unwrap();
+    (found.st_dev, found.st_ino)
+}
+
+/// The device and inode of what is at `path`, a link itself where it
+/// is one.
+#[cfg(target_os = "linux")]
+fn inode_at(path: &Path) -> (u64, u64) {
+    use std::os::unix::fs::MetadataExt;
+    let found = fs::symlink_metadata(path).unwrap();
+    (found.dev(), found.ino())
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_path_is_searched_through_itself_where_a_folder_and_the_folder_it_was_found_in_otherwise() {
+    use disk_guard::linux::held_to_search;
+    let (_made, at) = linked();
+    let below = at.join("real/below");
+    fs::write(below.join("file"), "").unwrap();
+    for (plain, folder) in [
+        ("real/below", "real/below"),
+        ("real/below/", "real/below"),
+        ("real/below/file", "real/below"),
+        ("real", "real"),
+    ] {
+        let path = at.join(plain);
+        let (held, searched) = held_to_search(&path).unwrap().expect("not a link");
+        assert_eq!(inode_of(&held), inode_at(&path), "{plain} is what is held");
+        let through = inode_at(&at.join(folder));
+        assert_eq!(inode_of(&searched), through, "{plain} is searched there");
+        // Opened to read, as a search asks of the handle it is given.
+        let listed = rustix::fs::Dir::read_from(&searched).map(Iterator::count);
+        assert!(listed.is_ok(), "{plain}'s folder lists: {listed:?}");
+    }
+    std::os::unix::fs::symlink(below.join("file"), below.join("aimed")).unwrap();
+    for linked in ["link", "link/below", "link/below/file", "real/below/aimed"] {
+        let held = held_to_search(&at.join(linked)).unwrap();
+        assert!(held.is_none(), "{linked} is a link or past one");
+    }
+    let absent = held_to_search(&below.join("absent"))
+        .map(|_| ())
+        .unwrap_err();
+    assert_eq!(absent.kind(), std::io::ErrorKind::NotFound, "{absent}");
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_disk_held_by_its_real_path_is_the_one_its_sysfs_folder_names() {
+    use disk_guard::linux::{btrfs_sysfs, held_disk};
+    let (_made, at) = linked();
+    fs::write(at.join("real/below/file"), "").unwrap();
+    for plain in ["real/below", "real/below/", "real/below/file"] {
+        let path = at.join(plain);
+        let held = held_disk(&path).unwrap();
+        // None off Btrfs, as the folder's own read says, and the same
+        // folder of sysfs on it.
+        let named = btrfs_sysfs(&at).unwrap();
+        assert_eq!(held.as_ref().map(|disk| disk.sysfs.clone()), named);
+        if let Some(disk) = held {
+            assert_eq!(disk.pool, pool(&path).unwrap(), "{plain}'s pool");
+        }
+    }
+}

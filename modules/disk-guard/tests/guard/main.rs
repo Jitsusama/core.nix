@@ -6,6 +6,7 @@ mod age;
 mod anchor;
 mod backing;
 mod band;
+mod budgets;
 mod caches;
 #[cfg(target_os = "linux")]
 mod cli;
@@ -20,6 +21,7 @@ mod coredumps;
 mod counting;
 #[cfg(target_os = "linux")]
 mod counting_by_night;
+mod counting_said;
 mod counting_times;
 #[cfg(target_os = "linux")]
 mod daemon;
@@ -49,6 +51,7 @@ mod host;
 mod host_deletes;
 mod journal;
 mod keeps;
+mod least;
 mod ledger;
 #[cfg(target_os = "linux")]
 mod linux;

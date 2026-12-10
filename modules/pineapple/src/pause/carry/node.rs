@@ -17,9 +17,12 @@
 //! here, is from before the act. A machine
 //! whose node keeps the folder says so by taking the act, so nothing
 //! here names which machines are which. One that the act never reached,
-//! or that refused it, or that didn't say it was done, is not run on:
-//! it failed, and is tried again as after any failure
-//! (src/pause/carry.rs). mycelium says which by how its client ends,
+//! or that itself refused the record, or that didn't say it was done,
+//! is not run on: it failed, and is tried again as after any failure
+//! (src/pause/carry.rs). A record refused on this side, with no
+//! machine asked, is another matter: the run is asked, as where the
+//! client here is from before the act. mycelium says which by how its
+//! client ends,
 //! and a word it prints first where the act was done.
 //! The machines are asked a lot at a time, the runs a lot needs following
 //! its acts, so a machine that takes a run waits for its own lot's acts
@@ -29,9 +32,12 @@
 //! a stop, since the node refuses any field it doesn't know, and only
 //! the start of its words, since a node bounds each record it writes,
 //! to 32 KiB, and the words are the whole message as it was said. The
-//! rest is copied whole, what the stop reaches with it, so a record a
-//! node finds too long all the same is refused and told, never cut
-//! down to another stop. The copy's id is the name the
+//! rest is copied whole, what the stop reaches with it, so a record
+//! past the bound all the same is never cut down to another stop: by
+//! the act's owners' word on 10 Dec the client here won't ask it of a
+//! node and says so, and the run is asked, which carries the record
+//! whole and is told with what the client said where it fails. The
+//! copy's id is the name the
 //! stop is kept under here, which the node names its file by: two
 //! records of one message, kept apart here by name, stay apart there.
 //! What this machine notes the other holds is the record whole, so a
@@ -108,8 +114,9 @@ const REFUSED: i32 = 65;
 /// How mycelium's client ends where the act isn't for the machine, so
 /// the run is: its node was told no stops folder; its node, or this
 /// machine's, is from before the act; the client here is, which ends so
-/// on words it can't read as a command; and the machine doesn't take
-/// this one's word as its maker's, so its node is asked nothing.
+/// on words it can't read as a command, or it asked no machine, the
+/// record or the asker being one no node takes; and the machine doesn't
+/// take this one's word as its maker's, so its node is asked nothing.
 const UNKEPT: [i32; 4] = [NO_FOLDER, TOO_OLD, UNREAD_HERE, 77];
 
 /// What mycelium's client prints first once a node has kept a copy.

@@ -37,7 +37,9 @@ use crate::brackets;
 use crate::folds::{self, Folds, Hidden, Row};
 use crate::frame::{Caret, Frame, Held, Looks, Shape, Square, Style, Under};
 use crate::letters;
-use crate::modes::{Fold, Motion, Move, Seek, Span};
+#[cfg(test)]
+use crate::modes::Of;
+use crate::modes::{Fold, Motion, Move, Object, Seek, Span};
 use crate::outline::{self, Part};
 use crate::pty::Patient;
 use crate::seek::{Found, Place, Seeking};
@@ -796,12 +798,32 @@ impl Joined {
     /// the cursor as it goes after a key's. The column a run of j and
     /// k kept is let go, as Vim's is. Nothing with no selection.
     pub fn other_end(&self) {
+        self.reselects(select::other);
+    }
+
+    /// Takes one of Vim's objects into the selection, `times` over,
+    /// as `iw` and `aw` take a word while his editor selects: by
+    /// letters from then on, or by lines for a paragraph, the cursor
+    /// at the end the keys move and the view after it. The column a
+    /// run of j and k kept is let go. The kind it then is, where it
+    /// took one: nothing changes with no selection, or where the
+    /// screen holds nothing of the object.
+    pub fn object(&self, object: Object, times: u32) -> Option<Span> {
+        let mut took = None;
+        self.reselects(|screen| took = select::object(screen, object, times));
+        took
+    }
+
+    /// Has `change` move the selection's ends and the window's own
+    /// cursor with them, by no motion of the cursor's own, and takes
+    /// the view after the cursor.
+    fn reselects(&self, change: impl FnOnce(&mut Term<Listener>)) {
         let mut screen = self.screen.lock();
         let owed = self.hold(&mut screen, Instant::now());
         seat(&mut screen);
         self.moved.store(true, Ordering::Relaxed);
         self.wanted.store(NOWHERE, Ordering::Relaxed);
-        select::other(&mut screen);
+        change(&mut screen);
         let hidden = self.hidden(&screen);
         view::bring(&mut screen, &hidden, &self.bare);
         self.left(&mut screen, owed);
@@ -2227,6 +2249,166 @@ mod tests {
         joined.other_end();
         joined.go(Motion::Down, 1);
         assert_eq!(stood(&joined), ((2, 2), "abcdef".to_owned()), "j after o");
+    }
+
+    /// What a selection begun so many letters into the screen's first
+    /// line copies once an object is taken into it, `times` over, and
+    /// the square the cursor went to before the copy.
+    fn taken(
+        joined: &Joined,
+        (letters, span): (u32, Span),
+        (around, word): (bool, Word),
+        times: u32,
+    ) -> (u16, String) {
+        let of = Of::Word(word);
+        let (took, went, text) = taken_of(joined, (letters, span), Object { around, of }, times);
+        assert!(took, "a word wasn't there to take");
+        (went, text)
+    }
+
+    /// The same of any object: whether the screen held one to take,
+    /// the cursor's square after, and what the selection then copies.
+    fn taken_of(
+        joined: &Joined,
+        (letters, span): (u32, Span),
+        object: Object,
+        times: u32,
+    ) -> (bool, u16, String) {
+        joined.unselect();
+        joined.go(Motion::Up, 9);
+        joined.go(Motion::LineStart, 1);
+        (0..letters).for_each(|_| joined.go(Motion::Right, 1));
+        joined.select(span);
+        let took = joined.object(object, times).is_some();
+        let ((went, _), _) = stood(joined);
+        let (text, _) = joined.yanked().expect("a selection to yank");
+        (took, went, text)
+    }
+
+    #[test]
+    fn iw_and_aw_take_the_word_under_the_cursor_into_a_selection_as_vim_s_do() {
+        let script = "printf 'on two  ab.cd  five\\nend'; sleep 30";
+        let (joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        // With nothing selected there's nothing to take one into.
+        let word = Object {
+            around: false,
+            of: Of::Word(Word::Small),
+        };
+        assert_eq!(joined.object(word, 1), None, "iw with nothing selected");
+        assert_eq!(joined.picked(), None, "iw with nothing selected");
+        // Each is what Neovim selects from the t of two.
+        let from = (3, Span::Letters);
+        let took = |object, times| taken(&joined, from, object, times);
+        assert_eq!(took((false, Word::Small), 1), (5, "two".to_owned()));
+        assert_eq!(took((true, Word::Small), 1), (7, "two  ".to_owned()));
+        // Blanks between two words count as one of them.
+        assert_eq!(took((false, Word::Small), 3), (9, "two  ab".to_owned()));
+        // With no blanks after the last word, those before the first
+        // are taken.
+        assert_eq!(took((true, Word::Small), 2), (9, " two  ab".to_owned()));
+        // A capital's word is everything between two blanks.
+        let dotted = |object| taken(&joined, (10, Span::Letters), object, 1);
+        assert_eq!(dotted((false, Word::Small)), (10, ".".to_owned()));
+        assert_eq!(dotted((false, Word::Big)), (12, "ab.cd".to_owned()));
+        assert_eq!(dotted((true, Word::Big)), (14, "ab.cd  ".to_owned()));
+        // A selection by lines is by letters once it has taken one.
+        let lines = taken(&joined, (3, Span::Lines), (false, Word::Small), 1);
+        assert_eq!(lines, (5, "two".to_owned()), "V then iw");
+    }
+
+    #[test]
+    fn a_bracket_or_a_quote_takes_what_it_holds_into_a_selection_as_vim_s_do() {
+        let script = "printf 'say (a \"b c\" d) [\\n  e ]\\nend'; sleep 30";
+        let (joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        // Each is what Neovim selects from the b, by letters and by
+        // lines: the cursor's square after, and what's then copied.
+        let took =
+            |span, around, of, times| taken_of(&joined, (8, span), Object { around, of }, times);
+        let (round, double) = (Of::Block('(', ')'), Of::Quote('"'));
+        let by = Span::Letters;
+        assert_eq!(took(by, false, double, 1), (true, 10, "b c".to_owned()));
+        assert_eq!(took(by, true, double, 1), (true, 12, "\"b c\" ".to_owned()));
+        assert_eq!(took(by, false, double, 2), (true, 11, "\"b c\"".to_owned()));
+        assert_eq!(
+            took(by, false, round, 1),
+            (true, 13, "a \"b c\" d".to_owned())
+        );
+        assert_eq!(
+            took(by, true, round, 1),
+            (true, 14, "(a \"b c\" d)".to_owned())
+        );
+        // A selection by lines is by letters once it has taken one.
+        let lines = took(Span::Lines, false, round, 1);
+        assert_eq!(lines, (true, 13, "a \"b c\" d".to_owned()), "V then i(");
+        // With none round the cursor, the next to open after it,
+        // which here closes on the line below.
+        let square = Of::Block('[', ']');
+        assert_eq!(took(by, false, square, 1), (true, 3, "  e ".to_owned()));
+        // And one the screen holds none of leaves the selection as it
+        // stood, the kind it was.
+        let angle = Of::Block('<', '>');
+        assert_eq!(took(by, true, angle, 1), (false, 8, "b".to_owned()));
+        let whole = "say (a \"b c\" d) [\n".to_owned();
+        assert_eq!(took(Span::Lines, true, angle, 1), (false, 8, whole));
+    }
+
+    #[test]
+    fn ip_and_ap_take_the_paragraph_under_the_cursor_by_lines_as_vim_s_do() {
+        let script = "printf 'one\\ntwo\\n\\nthree\\n\\nend'; sleep 30";
+        let (joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        let of = Of::Paragraph;
+        let took = |span, around, times| {
+            let took = taken_of(&joined, (1, span), Object { around, of }, times);
+            (took, joined.picked())
+        };
+        // Each is what Neovim selects from the n of one, by lines
+        // from then on, the cursor on its last line's first square.
+        let by = Span::Letters;
+        let two = (true, 0, "one\ntwo\n".to_owned());
+        assert_eq!(took(by, false, 1), (two.clone(), Some(Picked::Lines(2))));
+        // Around it, the line that holds nothing after it too.
+        let three = (true, 0, "one\ntwo\n\n".to_owned());
+        assert_eq!(took(by, true, 1), (three, Some(Picked::Lines(3))));
+        // To `ip` such lines count as a paragraph does.
+        let four = (true, 0, "one\ntwo\n\nthree\n".to_owned());
+        assert_eq!(took(by, false, 3), (four, Some(Picked::Lines(4))));
+        // Asked more than the screen holds, it stands as it was.
+        let stood = (false, 1, "n".to_owned());
+        assert_eq!(took(by, true, 9), (stood, Some(Picked::Characters(1))));
+        // By lines from a paragraph's first line, it goes on to the
+        // paragraph's end.
+        assert_eq!(
+            took(Span::Lines, false, 1),
+            (two, Some(Picked::Lines(2))),
+            "V then ip"
+        );
+    }
+
+    #[test]
+    fn a_selection_s_ends_on_wide_letters_are_the_letters_own_squares() {
+        // Two letters two squares wide each, a blank, and a third.
+        let script = "printf '\\346\\227\\245\\346\\234\\254 \\346\\227\\245\\nend'; sleep 30";
+        let (joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        let word = (false, Word::Small);
+        // Begun on the first, the word is taken on from it, and the
+        // cursor rests on the second's own square.
+        let both = taken(&joined, (0, Span::Letters), word, 1);
+        assert_eq!(both, (2, "\u{65e5}\u{672c}".to_owned()));
+        // `o` goes to a letter's own square too, not the one it
+        // spills onto.
+        joined.unselect();
+        joined.go(Motion::LineStart, 1);
+        joined.select(Span::Letters);
+        joined.go(Motion::Right, 1);
+        assert_eq!(stood(&joined).0.0, 2, "l over a wide letter");
+        joined.other_end();
+        joined.other_end();
+        assert_eq!(stood(&joined).0.0, 2, "o and o again");
+        assert_eq!(joined.picked(), Some(Picked::Characters(2)));
     }
 
     #[test]
