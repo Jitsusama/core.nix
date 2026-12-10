@@ -53,7 +53,7 @@ pub fn steer_of(said: &Value, now_ms: u128) -> Option<Result<Value, String>> {
     // Only an address of an address's shape is sent the node: the shell
     // reads a presence itself, so what it asks by is a session's own word.
     Some(
-        asked_by(ask, said["address"].as_str())
+        asked_by(ask, &said["address"])
             .map(|address| json!({"ask": "steer", "address": address, "steer": steer})),
     )
 }
