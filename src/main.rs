@@ -4800,7 +4800,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             Some(one) => print_line(&one),
             None => Err(not_held(&held, &id)),
         },
-        Tree::HoldsKept => print_kept(socket),
+        Tree::HoldsKept => return kept_told(socket),
         Tree::Hold {
             folder,
             detached,
@@ -10775,6 +10775,26 @@ fn print_kept(socket: &Path) -> io::Result<()> {
             )))
         }
         Err(why) => Err(io::Error::other(why)),
+    }
+}
+
+/// Prints which holds the node at `socket` keeps ([`print_kept`]),
+/// ending by a code of its own, with why on stderr, where no node
+/// answers there: what is needed isn't answering
+/// ([`Exit::Unavailable`]), where a refusal of the node's ends as a
+/// run that failed and nothing kept ends well with no line.
+///
+/// What it gives: a hand, a unit or an agent that asks before it
+/// starts a session tells a machine with no node, or a socket looked
+/// for in the wrong folder, from a node that said no, by the code
+/// alone. Until 10 December 2026 each ended 1.
+fn kept_told(socket: &Path) -> io::Result<ExitCode> {
+    match print_kept(socket) {
+        Err(error) if error.to_string().starts_with("no node answers at") => {
+            tell!("mycelium: {error}");
+            Ok(ExitCode::from(Exit::Unavailable.code()))
+        }
+        printed => printed.map(|()| ExitCode::SUCCESS),
     }
 }
 
