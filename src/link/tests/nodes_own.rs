@@ -123,3 +123,48 @@ async fn a_worker_a_line_of_the_ssh_file_reached_has_its_node_heard_under_its_na
         "what the node of a worker a line of the SSH file reached said is kept as it comes"
     );
 }
+
+/// Whether skiff keeps neither of `signed`, each a line signed as a
+/// node, that `room` says over a connection as `shaped` makes it,
+/// ahead of a line of a session of its own, once that one is kept:
+/// each waits for a presence, as any line whose sender holds none
+/// does.
+async fn waits_as_any_other(room: &'static str, shaped: Shaped, signed: [&str; 2]) -> bool {
+    let (skiff, _reading, mut writing) = skiff_hearing_a_worker(room, shaped, false).await;
+    let ids = [recent(0, "MYCELIUM", 1), recent(0, "MYCELIUM", 2)];
+    let after = recent(0, "SAK9FZ", 3);
+    says(
+        &mut writing,
+        &[
+            found(&ids[0], signed[0]),
+            found(&ids[1], signed[1]),
+            present("sak9fz"),
+            found(&after, "SAK9FZ"),
+        ],
+    )
+    .await;
+    until(&skiff, |store| store.message(&after).is_some()).await;
+    ids.iter().all(|id| skiff.message(id).is_none())
+}
+
+// Only its hello says who an end is where no key let it in and no
+// dial of this node's reached it, so a name it says for itself
+// earns it no node's voice.
+#[tokio::test]
+async fn a_worker_only_its_hello_names_speaks_as_no_node() {
+    assert!(
+        waits_as_any_other("tern", as_it_came, ["mycelium@tern", "mycelium@wren"]).await,
+        "a line signed as a node by a worker only its hello names waits for a presence"
+    );
+}
+
+// A worker's node is that machine's and no other's, and is heard
+// under the one spelling a node writes its name in.
+#[tokio::test]
+async fn a_worker_speaks_as_no_other_machines_node_nor_in_another_spelling() {
+    let signed = ["mycelium@wren", "Mycelium@tern"];
+    assert!(
+        waits_as_any_other("tern", dialled_by_a_program, signed).await,
+        "a line signed as another machine's node, or as its own spelled another way, waits"
+    );
+}
