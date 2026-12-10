@@ -91,7 +91,8 @@
 # couldn't be fetched, where the head, its base or main's gate
 # couldn't be read, or where the tip couldn't be had or laid or
 # doesn't hold the head, 2 where it was asked for nothing it could
-# run, or where git lists no names of its own to set aside.
+# run, or where git's list of its own names is empty or holds a
+# line that is no name of git's.
 #
 # THE STEPS. The quick lints come first, one after another: rustfmt,
 # `nix/counts.sh`, `nix/tree.sh` and rumdl. Where one is red nothing
@@ -173,9 +174,11 @@ set -uo pipefail
 # objects and the settings it hands went through. GIT_NAMESPACE is
 # not on git's list and turns what an address that is a folder
 # answers, so it goes with them, and objects are read as they are,
-# none replaced. The settings file an account signs in by,
-# GIT_CONFIG_GLOBAL, is left: it is the account's own, and a room's
-# seats fetch by it.
+# none replaced. The six named by hand go with them too, whatever
+# git lists, and a line of its list that is no name of git's ends
+# the run: nothing is unset on such a word. The settings file an
+# account signs in by, GIT_CONFIG_GLOBAL, is left: it is the
+# account's own, and a room's seats fetch by it.
 git_named=
 git_own=$(git rev-parse --local-env-vars 2> /dev/null) || git_own=
 if [[ -z ${git_own} ]]; then
@@ -183,11 +186,18 @@ if [[ -z ${git_own} ]]; then
     "can be set aside and nothing is run" >&2
   exit 2
 fi
+by_hand=$'GIT_NAMESPACE\nGIT_DIR\nGIT_WORK_TREE\nGIT_INDEX_FILE\nGIT_OBJECT_DIRECTORY'
+by_hand+=$'\nGIT_ALTERNATE_OBJECT_DIRECTORIES\nGIT_COMMON_DIR'
 while IFS= read -r name; do
   [[ -n ${name} ]] || continue
+  if [[ ! ${name} =~ ^GIT_[A-Z0-9_]+$ ]]; then
+    echo "writers-gate.sh: git lists ${name:0:80} among the names it reads a repository by," \
+      "which is no name of its own: nothing is unset on that word and nothing is run" >&2
+    exit 2
+  fi
   [[ -z ${!name+set} || ${name} == GIT_NO_REPLACE_OBJECTS ]] || git_named+=" ${name}"
   unset "${name}"
-done <<< "${git_own}"$'\n'GIT_NAMESPACE
+done <<< "${git_own}"$'\n'"${by_hand}"
 export GIT_NO_REPLACE_OBJECTS=1
 
 usage() {
