@@ -11,8 +11,8 @@
 //! holds its book names a starter or an owner for that ended with no
 //! end asked. Each is told once to each of those cells running on this
 //! machine: one finding a cell, listing each such lane, when it ended,
-//! how where this node knows, and the words that bring its session
-//! back on its own conversation. What was told is kept in a file of
+//! how where this node knows, and what to read before anything
+//! brings its session back. What was told is kept in a file of
 //! its realm's own beside the book of starts, as what was told of idle
 //! lanes is, so a node started again tells nothing twice.
 //!
@@ -49,6 +49,23 @@
 //! given up after its link dropped is not told: nothing said it
 //! ended. Nor is one parked, which its presence's own word says.
 //!
+//! Two things a node reads of a session that writes no presence
+//! hold a finding back while they stand, and no longer. A living
+//! hold on this machine that names it, by its arrival or by pi's
+//! resume of it, runs it or is about to. And a carry of it that its
+//! own machine's node told this one of, ordered within the hour a
+//! carry is taken as on its way, is that node's to end: it lands
+//! the session, or brings it back. On 10 December 2026 a room's
+//! node carried a session itself, the carry failed and that node
+//! brought the session back to a prompt that wrote no presence;
+//! this node told it as ended six minutes on, with words to start
+//! it, and a second of it was started beside the first. A room
+//! tells the machine that made it of no carry, so this node read
+//! nothing of that one, and what it can't read it no longer talks
+//! past: the notice ends with what to read, on the machine a lane
+//! was held on and any it was carried to, before anything is
+//! started, and says no words that start a session.
+//!
 //! Nothing older than [`LOST_WITHIN`] is told: a lane here by when
 //! its holder let it go, one elsewhere by when this node first knew
 //! it gone, or, of one gone before this node started, by when its
@@ -81,6 +98,7 @@ use serde_json::Value;
 use crate::forage;
 use crate::hold::outcome::Outcome;
 use crate::link::stubs::RELAYED_FROM;
+use crate::node::ended::CARRIED_WITHIN;
 use crate::node::ended::goings::{Goings, Noticed};
 pub use crate::node::ended::relayed::{Relayed, relayed_in};
 use crate::node::idle::{self, Notice, Stretch, Told};
@@ -471,6 +489,14 @@ pub struct Known<'a> {
     /// Whether a session, by its id, is away to come back: carried
     /// from here, or waiting its turn.
     pub coming_back: &'a dyn Fn(&str) -> bool,
+    /// Whether a living hold on this machine names a session, by
+    /// its id ([`named_by`]): it may run with no presence written
+    /// yet.
+    pub held_here: &'a dyn Fn(&str) -> bool,
+    /// Whether the node of a machine told this one of a carry of a
+    /// session from it that may be on its way yet
+    /// ([`carried_by`]): the machine first, then the session's id.
+    pub carries: &'a dyn Fn(&str, &str) -> bool,
     /// Whether this node relayed an end of the hold `held` on
     /// `machine`.
     pub end_relayed: &'a dyn Fn(&str, &str) -> bool,
@@ -478,6 +504,37 @@ pub struct Known<'a> {
     /// another machine, is from before the first went
     /// ([`Telling::before`]).
     pub before: &'a dyn Fn(&Session, &Session) -> bool,
+}
+
+/// Whether `command`, what a hold runs, names `session`: as the
+/// arrival of its carry, or as pi's resume of it, which errs toward
+/// a match ([`crate::hold::turn::resumes`]). A match only holds a
+/// finding back while the hold lives.
+pub fn named_by(command: &[String], session: &str) -> bool {
+    crate::carry::arrives(command).is_some_and(|arrives| arrives.session == session)
+        || crate::hold::turn::resumes(command, session)
+}
+
+/// Whether `told`, the carries the node of `machine` last told this
+/// one of, holds one of `session` from that machine that may be on
+/// its way at `now`: ordered within [`CARRIED_WITHIN`], the hour
+/// this node takes a carry of its own as on its way, and not one
+/// its session refused. What is told says no more of how a carry
+/// stands, so one that failed or came back within the hour reads
+/// the same, and its machine's node is the one that brings its
+/// session back. Past the hour it holds nothing back: a lane
+/// carried and lost is told late, never left untold.
+pub fn carried_by(told: &[Value], machine: &str, session: &str, now: jiff::Timestamp) -> bool {
+    told.iter().any(|carry| {
+        let word = |field: &str| carry.get(field).and_then(Value::as_str);
+        let ordered = word("at").and_then(|at| at.parse::<jiff::Timestamp>().ok());
+        word("session") == Some(session)
+            && word("from") == Some(machine)
+            && carry.get("refused").is_none()
+            && ordered.is_some_and(|at| {
+                (0..=CARRIED_WITHIN).contains(&(now.as_millisecond() - at.as_millisecond()))
+            })
+    })
 }
 
 /// Whether `session` runs, anywhere.
@@ -534,7 +591,7 @@ pub fn here(
                 return None;
             }
             if let Some((id, _)) = &session
-                && (runs(sessions, id) || (known.coming_back)(id))
+                && (runs(sessions, id) || (known.coming_back)(id) || (known.held_here)(id))
             {
                 return None;
             }
@@ -591,6 +648,9 @@ pub fn elsewhere(
             let settled = now.duration_since(*since) >= SETTLED_AFTER;
             let back = sessions.iter().any(|other| other.id == one.id);
             if !settled || !lately(*since, now) || back || (known.coming_back)(&one.id) {
+                return None;
+            }
+            if (known.held_here)(&one.id) || (known.carries)(&one.machine, &one.id) {
                 return None;
             }
             // A going this node knew before this one is no later one,
@@ -715,9 +775,12 @@ fn told_of(lanes: &[&Lost]) -> String {
         let _ = write!(text, "\n- and {more} more, told at this node's next look");
     }
     text.push_str(
-        "\nNothing wakes one. Where its work isn't done, bring its session back on its own \
-         conversation with `mycelium start --need machine=MACHINE -- pi --session SESSION`. \
-         Each is told once.",
+        "\nNothing wakes one, and this node can't read every hold: a session may run yet \
+         with no presence written. Before anything brings one back, read how its session \
+         stands on the machine it was held on and on any it was carried to, with \
+         `mycelium stands SESSION` asked there. Only `ended` there is a loss; any other \
+         word is a session that may run yet, and one started beside it runs twice. Each \
+         is told once.",
     );
     text
 }

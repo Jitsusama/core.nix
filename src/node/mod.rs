@@ -11703,12 +11703,19 @@ impl<S: Store> Shared<S> {
         };
         let ended = hold::outcome::kept(&self.held);
         let seen = self.seen_in(sessions, &ended, now);
+        let (holds, heard) = (hold::held(&self.held), self.store.told_carries());
+        let on_its_way = |machine: &str, session: &str| {
+            let its_own = heard.get(machine).map_or(&[][..], Vec::as_slice);
+            lost::carried_by(its_own, machine, session, now)
+        };
         let known = lost::Known {
             machine: &self.machine,
             booked: &booked,
             seen: (&seen, self.lost.began()),
             kept_since: self.lost.kept_since(),
             coming_back: &|session| coming_back.contains(session),
+            held_here: &|session| (holds.iter()).any(|one| lost::named_by(&one.command, session)),
+            carries: &on_its_way,
             end_relayed: &|machine, held| self.lost.end_relayed(machine, held),
             before: &|gone, other| self.lost.before(gone, other),
         };
