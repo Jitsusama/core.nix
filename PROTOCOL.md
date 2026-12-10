@@ -9841,18 +9841,24 @@ quests' record: its node reads for itself the machine that made it,
 by a record that bears no mark of having been kept on an end's
 first word (`said-made-by`, A Shared Quest) and with what its
 machine declares read as a worker's, and its sessions run as another
-account than the node. A machine whose making laid no such record
-keeps its maker on a first word, marked so, or keeps none, and is
-no room here: one marked is one only once a hand that knows its
-maker takes the mark away with the node stopped. Its node takes a
-seat by the quest the seat's presence says, a plain name: only a
-seat whose hold is the node's own word, only to a room with room
-for it, and with none of that quest's own trees. Whether its maker
-gave that room the quest isn't asked yet, as it is of a carry a
-program asks. Any other node serving no quests' record carries
-nobody. The look judges a session's fence as the carry does, so one
-claiming none, or looser than its process has shown, is never
-chosen. On a room that fence is
+account than the node. A machine that keeps its maker on a first
+word, marked so, or keeps no record of one, is no room here; a
+record that names no machine reads as none kept. One marked is a
+room only once a hand that knows its maker checks the record's
+name and takes the mark away with the node stopped (A Shared
+Quest), the rest holding. A record a build older than the mark
+kept on a first word bears none, and reads as laid here too. Its
+node takes a seat by the quest the seat's presence says, a plain
+name: only a seat whose hold is the node's own word, only to a
+room its maker said was given that quest, as of a carry a program
+asks, only to one with room for it, and with none of that quest's
+own trees. Where what its maker said of the rooms beside it can't
+be read, no room is taken as given, and the log alone says why.
+The look leaves out a room never given the quest and tries the
+next. Any other node serving no quests' record carries nobody. The
+look judges a session's fence as the carry does, so one claiming
+none, or looser than its process has shown, is never chosen to be
+carried. On a room that fence is
 the one its node started the seat's hold in, or a stricter one the
 seat says or has shown, so a seat in a hold its node says strict or
 says no fence of, or in no hold of its node's, is neither chosen to
@@ -10096,7 +10102,9 @@ slept. Where its record of its maker can't be read, or names its
 maker and the node doesn't read its maker by it (the mark, or what
 its machine declares not read as a worker's), or its sessions run as
 its own account, who orchestrates can't be told there either, and
-the line says which.
+the line says which. A record that names no machine reads as none
+kept, and the line says only that the node serves no quests'
+record.
 
 The day's carries are counted twice, and the larger counts. One count is
 what the node remembers: what it did since it began, and from when it

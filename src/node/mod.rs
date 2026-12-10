@@ -18290,6 +18290,44 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// Why this node, a room, carries no seat of `quest` to `to` to
+    /// ease itself, where the machine that made it never said `to`
+    /// was given `quest` ([`Places::sibling_given`]), or what it said
+    /// can't be read: the word the room beside starts a seat's
+    /// arrival by, and nobody asks that room before the seat is told,
+    /// so it is read here, as of a carry a program asks
+    /// (`asked_carry`). What it gives: no seat is told to end for a
+    /// start that room would refuse, and a seat that says another
+    /// quest than its own is carried only by a name its maker gave
+    /// both rooms. What can't be read is said to the log alone, once,
+    /// since it names this node's files and this reason goes on into
+    /// the one a later carry is told by.
+    fn never_given(&self, quest: &str, to: &str) -> Option<String> {
+        let places = self.shares.as_ref()?;
+        let machine = &self.machine;
+        match places.sibling_given(to, quest) {
+            Ok(true) => None,
+            Ok(false) => Some(format!(
+                "the machine that made {machine} never said {to} was given {quest}, so \
+                 {machine} carries none of it there to ease itself"
+            )),
+            Err(error) => {
+                let line = format!(
+                    "what the machine that made {machine} said {to:?} was given can't be \
+                     read, so {machine} carries no seat there to ease itself: {error}"
+                );
+                if self.untold.first(&line) {
+                    said!("{line}");
+                }
+                Some(format!(
+                    "what the machine that made {machine} said of the rooms beside it can't \
+                     be read now, as its log says why, so {machine} carries none of {quest} \
+                     there to ease itself"
+                ))
+            }
+        }
+    }
+
     /// What [`Self::eased_to_no_more`] asks of: each of `here`, this
     /// machine's sessions, by id, address and quest, and each other of
     /// `machines` by name; its own, to read on another thread.
@@ -18313,7 +18351,9 @@ impl<S: Store> Shared<S> {
     /// Where this node's own carry takes each session of `bound` to no
     /// more among its machines, each with why, for what its look can't
     /// read in the realm: a quest a person took back from the machine
-    /// ([`Self::taken_back_from`]), which is a file read, a room
+    /// ([`Self::taken_back_from`]), which is a file read, on a room
+    /// (`room`) a machine its maker never said was given the quest
+    /// the session says ([`Self::never_given`]), another, a room
     /// made for another asker that agent-rooms doesn't name
     /// ([`Self::carry_floor`]), and a machine of `full`, which holds
     /// the sessions it holds at most ([`full_among`]), counted by what
@@ -18324,13 +18364,18 @@ impl<S: Store> Shared<S> {
         &self,
         (here, machines): &Bound,
         full: &BTreeMap<String, u32>,
+        room: bool,
     ) -> ease::KeptFrom {
         let mut kept = ease::KeptFrom::new();
         for (id, address, quest) in here {
+            // A quest that is no plain name is refused as that, and
+            // goes into no reason.
+            let given = quest.as_deref().filter(|quest| room && plain_quest(quest));
             for to in machines {
                 let taken = quest
                     .as_deref()
-                    .and_then(|quest| self.taken_back_from(quest, to));
+                    .and_then(|quest| self.taken_back_from(quest, to))
+                    .or_else(|| self.never_given(given?, to));
                 let why = taken
                     .or_else(|| self.carry_floor(to, address).err())
                     .or_else(|| Some(full_for_a_carry(to, *full.get(to)?, address)));
@@ -18486,7 +18531,7 @@ impl<S: Store> Shared<S> {
             // Here too, off the node's thread, as it reads the carries and
             // their handovers.
             let on_way = node.easing_on_way(now);
-            let kept_from = node.eased_to_no_more(&bound, &full);
+            let kept_from = node.eased_to_no_more(&bound, &full, seated.is_some());
             let looked = (holdings, queued, sizes, (orchestrators, seated), unparked);
             (looked, holds, (kept_eases, kept_from), on_way, sampler)
         })
@@ -21277,7 +21322,10 @@ impl<S: Store> Shared<S> {
         }
         self.kept_parked(target, &address)?;
         let (quest, seated) = self.eases_by(target, (session, &address, &chosen.to))?;
-        if let Some(why) = self.taken_back_from(&quest, &chosen.to) {
+        let kept_back = self
+            .taken_back_from(&quest, &chosen.to)
+            .or_else(|| self.never_given(seated.as_ref().map(|_| quest.as_str())?, &chosen.to));
+        if let Some(why) = kept_back {
             return Err(why.into());
         }
         // The look judged whether its quest runs only here by the quest it
@@ -21388,7 +21436,9 @@ impl<S: Store> Shared<S> {
     /// ([`Self::seats_fence`]), and only to a room with room for it
     /// ([`Self::has_room`]), which a carry so judged is otherwise
     /// not asked. A quest a seat only says it runs could be
-    /// another's, so none of that quest's own trees ride with it.
+    /// another's, so none of that quest's own trees ride with it,
+    /// and the carry that asked this then refuses a room its maker
+    /// never said was given that quest ([`Self::never_given`]).
     /// Any other node serving no record carries nobody, as before;
     /// one a machine made that is no room is refused with `address`
     /// first and then why, since a reason may end in what mends it.

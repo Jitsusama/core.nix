@@ -307,10 +307,9 @@ async fn a_node_no_machine_made_that_serves_no_record_eases_nobody() {
         Err("this node serves no quests' record, so 7WRKR1 isn't carried".to_owned()),
         "and its carry refuses before its seat is told"
     );
-    assert_eq!(
-        told_its_seat(dir.path()),
-        Vec::<Value>::new(),
-        "which is told nothing"
+    assert!(
+        nothing_told_or_kept(dir.path()),
+        "which is told nothing, and no carry is kept"
     );
 }
 
@@ -321,6 +320,20 @@ fn its_seat_to_tern() -> easing::Chosen {
         to: "tern".to_owned(),
         why: "skiff over at load 0.86 while tern has room".to_owned(),
     }
+}
+
+/// Whether a carry refused in `dir` left nothing behind: no steer in
+/// any session's inbox, and no record of carries. A folder of
+/// inboxes that isn't there holds none; one that can't be read is
+/// taken to hold some.
+fn nothing_told_or_kept(dir: &Path) -> bool {
+    let untold = match fs::read_dir(dir.join("steer")) {
+        Ok(inboxes) => inboxes
+            .flatten()
+            .all(|inbox| fs::read_dir(inbox.path()).is_ok_and(|mut told| told.next().is_none())),
+        Err(error) => error.kind() == io::ErrorKind::NotFound,
+    };
+    untold && !dir.join("carries.jsonl").exists()
 }
 
 /// What a look's line and a carry's refusal open with where a record
@@ -355,10 +368,9 @@ async fn a_maker_kept_on_an_ends_first_word_makes_no_room() {
             .is_some_and(|why| why.starts_with(SAID_FIRST) && why.ends_with("the node stopped"))),
         "and its carry refuses before its seat is told: {refused:?}"
     );
-    assert_eq!(
-        told_its_seat(dir.path()),
-        Vec::<Value>::new(),
-        "which is told nothing"
+    assert!(
+        nothing_told_or_kept(dir.path()),
+        "which is told nothing, and no carry is kept"
     );
 }
 
@@ -392,10 +404,9 @@ async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_room() {
         Err(format!("7WRKR1 isn't carried: {OWN_ACCOUNT}")),
         "and its carry refuses before its seat is told"
     );
-    assert_eq!(
-        told_its_seat(dir.path()),
-        Vec::<Value>::new(),
-        "which is told nothing"
+    assert!(
+        nothing_told_or_kept(dir.path()),
+        "which is told nothing, and no carry is kept"
     );
 }
 
@@ -417,6 +428,10 @@ async fn a_made_node_whose_machine_declares_no_workers_is_no_room() {
     said.costs_money = false;
     fs::write(&declared, serde_json::to_vec(&said).expect("it is JSON"))
         .expect("what it declares is written");
+    assert!(
+        crate::declared::read(&declared).is_some_and(|said| !said.is_worker()),
+        "what it declares still reads, and as no worker's"
+    );
     let line = last_look_beside(&room, &[], beside).await;
     assert_eq!(
         (
@@ -432,10 +447,9 @@ async fn a_made_node_whose_machine_declares_no_workers_is_no_room() {
         Err(format!("7WRKR1 isn't carried: {NO_WORKERS}")),
         "and its carry refuses before its seat is told"
     );
-    assert_eq!(
-        told_its_seat(dir.path()),
-        Vec::<Value>::new(),
-        "which is told nothing"
+    assert!(
+        nothing_told_or_kept(dir.path()),
+        "which is told nothing, and no carry is kept"
     );
 }
 
@@ -469,16 +483,11 @@ async fn a_rooms_carry_refuses_a_session_whose_hold_is_not_its_nodes_word() {
         ),
         "one in no hold its node started isn't carried by what it says"
     );
-    // Its steers would be kept under its own address, not the seat's.
-    let inbox = dir.path().join("steer").join("8WRKR2");
+    // Its steers would be kept under its own address, 8WRKR2: no
+    // inbox holds one, whoever's it is.
     assert!(
-        fs::read_dir(&inbox).map_or(true, |mut told| told.next().is_none()),
-        "and nothing is told it"
-    );
-    assert_eq!(
-        told_its_seat(dir.path()),
-        Vec::<Value>::new(),
-        "nor the seat"
+        nothing_told_or_kept(dir.path()),
+        "and nobody is told anything, nor any carry kept"
     );
 }
 
@@ -518,10 +527,9 @@ async fn a_rooms_carry_refuses_a_seat_that_says_no_plain_quest() {
         ),
         "a quest that is no plain name is taken on no seat's word"
     );
-    assert_eq!(
-        told_its_seat(dir.path()),
-        Vec::<Value>::new(),
-        "and its seat is told nothing"
+    assert!(
+        nothing_told_or_kept(dir.path()),
+        "and its seat is told nothing, nor any carry kept"
     );
 }
 
@@ -548,9 +556,100 @@ async fn a_rooms_carry_refuses_a_room_beside_that_is_full() {
         Err("tern holds the 1 sessions it holds at most, so 7WRKR1 isn't carried there".to_owned()),
         "a room its node can tell is full is refused before the seat is told"
     );
+    assert!(
+        nothing_told_or_kept(dir.path()),
+        "and its seat is told nothing, nor any carry kept"
+    );
+}
+
+// A room beside starts a seat's arrival only where their maker said
+// it was given the seat's quest, and nobody asks that room before
+// the seat is told. Heron stands beside skiff as tern does, and
+// kestrel never said it was given the quest, so the carry is refused
+// with nothing told and nothing kept.
+#[tokio::test]
+async fn a_rooms_carry_refuses_a_room_its_maker_never_gave_the_seats_quest() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let chosen = easing::Chosen {
+        to: "heron".to_owned(),
+        ..its_seat_to_tern()
+    };
     assert_eq!(
-        told_its_seat(dir.path()),
-        Vec::<Value>::new(),
-        "and its seat is told nothing"
+        room.carry_to_ease(&chosen, None).await,
+        Err(format!(
+            "the machine that made skiff never said heron was given {QUEST}, so skiff \
+             carries none of it there to ease itself"
+        )),
+        "a room its maker never gave the quest is refused before the seat is told"
+    );
+    assert!(
+        nothing_told_or_kept(dir.path()),
+        "and its seat is told nothing, nor any carry kept"
+    );
+}
+
+// What its maker said fails closed: a record last kept with a fault
+// may name a pair its maker no longer says, so the carry is refused
+// to tern too, in words that name none of this node's files, since
+// a refusal goes on into the reason a later carry is told by.
+#[tokio::test]
+async fn a_rooms_carry_refuses_where_what_its_maker_gave_cant_be_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let state = dir.path().join("places").join("state");
+    fs::write(state.join("siblings-unkept"), "").expect("the record is marked unkept");
+    assert_eq!(
+        room.carry_to_ease(&its_seat_to_tern(), None).await,
+        Err(format!(
+            "what the machine that made skiff said of the rooms beside it can't be read \
+             now, as its log says why, so skiff carries none of {QUEST} there to ease itself"
+        )),
+        "a record that can't be read gives no room the quest"
+    );
+    assert!(
+        nothing_told_or_kept(dir.path()),
+        "and its seat is told nothing, nor any carry kept"
+    );
+}
+
+// The same word's other half: its look leaves out a room their maker
+// never said was given the seat's quest, rather than choose a carry
+// its node refuses each time it is asked. Heron has room as tern
+// does and was never given the quest; with tern's mark gone too, no
+// room is left and the look says why of each.
+#[tokio::test]
+async fn a_rooms_look_passes_over_a_room_its_maker_never_gave_the_seats_quest() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (room, _holdings, _seat) = skiff_over_with_a_seat_to_choose(dir.path(), &store).await;
+    let never = |to: &str| {
+        format!(
+            "the machine that made skiff never said {to} was given {QUEST}, so skiff \
+             carries none of it there to ease itself"
+        )
+    };
+    let line = last_look_beside(&room, &["heron"], as_a_room_beside(dir.path())).await;
+    assert_eq!(
+        (&line["choice"], &line["to"]),
+        (&json!("carry"), &json!("tern")),
+        "tern, given the quest, is chosen, and heron never: {line}"
+    );
+    let state = dir.path().join("places").join("state");
+    let given = state
+        .join("siblings")
+        .join("tern")
+        .join(QUEST)
+        .join("given");
+    fs::remove_file(given).expect("tern's mark is taken away");
+    let none = last_look_beside(&room, &["heron"], as_a_room_beside(dir.path())).await;
+    let why = none["why"].as_str().unwrap_or_default();
+    assert!(
+        none["choice"] == "nothing"
+            && why.contains(&never("tern"))
+            && why.contains(&never("heron")),
+        "with no room given the quest, the look carries nothing, saying why: {none}"
     );
 }
