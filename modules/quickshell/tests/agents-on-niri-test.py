@@ -2485,22 +2485,32 @@ EBB_TIDE = {"id": "01b5-ebb", "address": "EBBTID", "title": "Ebb Tide", "lostAt"
 EBB_FOLDER = Path.home() / "trees/ebb-tide"
 
 
-def told_shut(shell: Shell) -> None:
-    """Reopen a session to reopen from outside, the launcher shut, its folder gone since listed.
-
-    Agents says the folder is gone the next time the launcher opens, a word told while shut.
-    """
+def ebb_listed(shell: Shell) -> str:
+    """Wait for Ebb Tide to be listed to reopen, and give the id its row is run by."""
     deadline = time.monotonic() + 30
     while True:
         listed = json.loads(shell.as_account(shell.ipc("list")))
         ebb = [one["id"] for one in listed if one["words"] == "Ebb Tide"]
         if ebb:
-            break
+            return str(ebb[0])
         assert time.monotonic() < deadline, f"Ebb Tide was never listed to reopen: {listed}"
         time.sleep(0.2)
+
+
+def ebb_reopened_gone(shell: Shell) -> None:
+    """Reopen Ebb Tide from outside, its folder gone since it was listed, which tells on."""
+    ebb = ebb_listed(shell)
     EBB_FOLDER.rmdir()
-    did = json.loads(shell.as_account(shell.ipc("run", shlex.quote(ebb[0]))))
+    did = json.loads(shell.as_account(shell.ipc("run", shlex.quote(ebb))))
     assert did.get("done"), f"reopening Ebb Tide from outside wasn't done: {did}"
+
+
+def told_shut(shell: Shell) -> None:
+    """Reopen a session to reopen from outside, the launcher shut, its folder gone since listed.
+
+    Agents says the folder is gone the next time the launcher opens, a word told while shut.
+    """
+    ebb_reopened_gone(shell)
     shell.launcher_until(lambda shown: not shown["open"] and shown["toldWaiting"] >= 1)
 
 
@@ -2585,6 +2595,46 @@ def test_a_look_link_drawn_kept_walks_once_heard_and_keeps_what_was_told_shut(
             gone = "~/trees/ebb-tide is gone"
             assert gone in foot(walked), f"the walk took what was told shut from the foot: {walked}"
             assert UNHEARD not in foot(walked), f"the foot still says the looks unheard: {walked}"
+    finally:
+        RESTORE.write_text(kept)
+        with contextlib.suppress(FileNotFoundError):
+            EBB_FOLDER.rmdir()
+        shell.close_launcher()
+
+
+def test_a_tell_shut_on_waits_again_where_no_key_let_it_go(shell: Shell) -> None:
+    """A tell an opening said, shut on with no key between, is said again as it next opens.
+
+    Only a key the line took lets a tell go, so one the opening said and the chord shut on
+    waits for the next opening, and again for the one after, to lapse as any does, and once
+    a key let it go it's gone. The closing dropped it unread, where until then it stood on
+    the next opening (a council, 2026-12-10). One said outright on an open launcher is held
+    by the rule's own cases: a row run from outside leaves the launcher shut.
+    """
+    kept = RESTORE.read_text()
+    restore = json.loads(kept)
+    restore["sessions"].append({**EBB_TIDE, "cwd": str(EBB_FOLDER)})
+    gone = "~/trees/ebb-tide is gone"
+    try:
+        EBB_FOLDER.mkdir(parents=True, exist_ok=True)
+        RESTORE.write_text(json.dumps(restore))
+        told_shut(shell)
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        # Shut on twice, so one that waited again is seen to wait again as any does.
+        for _ in range(2):
+            shell.launcher_until(lambda shown: shown["open"] and gone in foot(shown))
+            shell.as_account(shell.ipc("toggle"))
+            shell.launcher_until(lambda shown: not shown["open"] and shown["toldWaiting"] == 1)
+            shell.as_account(shell.ipc("toggle"))
+            shell.launcher_ready()
+        shell.launcher_until(lambda shown: gone in foot(shown))
+        shell.send_chars("x")
+        shell.launcher_until(lambda shown: gone not in foot(shown))
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_until(lambda shown: not shown["open"])
+        waiting = shell.showing()["toldWaiting"]
+        assert waiting == 0, f"a tell a key let go waits again, {waiting} of them"
     finally:
         RESTORE.write_text(kept)
         with contextlib.suppress(FileNotFoundError):
