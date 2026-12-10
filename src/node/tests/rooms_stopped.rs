@@ -626,3 +626,46 @@ async fn the_stops_own_answer_names_a_room_made_here_that_no_link_reaches() {
         ]}}}),
     );
 }
+
+// No stop stands, so no room is owed one, made here or not.
+#[tokio::test]
+async fn the_list_names_no_room_made_here_where_no_stop_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    made_here(&shared, "wren");
+    assert_eq!(answered(&person, "list").await, stand(false));
+    // Nor once a stop that never reached it is resumed: it was asked
+    // nothing, so it is owed no resume.
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    assert_eq!(answered(&person, "resume").await, stand(false));
+    assert_eq!(answered(&person, "list").await, stand(false));
+}
+
+// A room the node released stands in its book no more.
+#[tokio::test]
+async fn the_stops_answer_names_no_room_the_node_released() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let made = made_here(&shared, "wren");
+    (shared.book.released(&made, "its work ended")).expect("the release is booked");
+    assert_eq!(answered(&person, "stop").await, stand(true));
+}
+
+// The person's stop is done and answered whatever the book is: where
+// it can't be read the answer names what the links reach.
+#[tokio::test]
+async fn the_persons_stop_is_answered_though_the_book_of_makes_cant_be_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    fs::create_dir(dir.path().join("made.jsonl")).expect("a folder where the book would be");
+    let _wren = carried(&shared, &carries()).await;
+    assert_eq!(
+        answered(&person, "stop").await,
+        json!({"Ok": {"Starts": {"stopped": true, "newest": [], "rooms": [
+            {"machine": "wren", "stands": "asking"},
+        ]}}}),
+    );
+}
