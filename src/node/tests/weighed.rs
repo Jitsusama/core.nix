@@ -444,6 +444,28 @@ async fn the_persons_carry_home_from_a_room_that_cant_read_its_maker_tells_no_se
     }
 }
 
+// Where the rooms' record is what can't be read, the record of which
+// machine made the room still reads, so home is told from every other
+// machine and a carry there is told as it was, by the machine the
+// person sits at.
+#[tokio::test]
+async fn the_persons_carry_home_from_a_room_that_cant_read_its_rooms_beside_goes_as_it_did() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_unread(dir.path(), &store, "unkept").await;
+    let end = as_its_links_end(dir.path(), &room);
+    let told = tells_its_seat(&end, "kestrel").await;
+    stopped(&room);
+    assert!(
+        matches!(
+            &told,
+            Answer::Ok(Response::Steered { machine, by: None, carries_on: false, carries_with: false })
+                if machine == "skiff"
+        ),
+        "its seat is told, and its node carries nothing on: {told:?}"
+    );
+}
+
 // A look reads the same answer of each machine it might carry a seat
 // to, and keeps the seat from one it can't tell of in the carry's
 // own words, so it never chooses a room its carry would refuse. On a
