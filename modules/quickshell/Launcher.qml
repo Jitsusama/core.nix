@@ -15805,7 +15805,10 @@ Scope {
         console.info("launcher: " + Felt.said(feltWatch, { from: feltFrom, chord: feltFromChord,
             now, up: cardUp, again: again === true, ranInto, heldBy, tail }));
     }
-    Timer {
+    // Kept to the clock, so a tick comes late only where the thread was held past
+    // its time: QML's Timer steps with the frames, and on it a frame that came late
+    // read as the thread stalled while it slept (key-times/walltimer.h).
+    WallTimer {
         id: feltTicking
 
         interval: root.feltPace.every
