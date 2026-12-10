@@ -2917,6 +2917,40 @@ fn a_join_with_a_window_open_follows_its_session_to_no_machine_its_carries_led_i
     );
 }
 
+// A carry ordered later from a machine the carries show the
+// session went on from moves no window, though it is to where the
+// node lists the session: a seat left on tern that says the id,
+// orders a carry of it to kestrel and is listed there draws no
+// window to itself (our council 000140 of 10 December 2026).
+#[test]
+fn a_join_with_a_window_open_follows_no_carry_from_a_machine_its_session_went_on_from() {
+    let carries = serde_json::json!([
+        carry_of("2026-11-16T09:00:00Z", "0e50", "skiff", "tern", "stuck"),
+        carry_of("2026-11-16T09:20:00Z", "0e50", "tern", "osprey", "stuck"),
+        carry_of("2026-11-16T09:40:00Z", "0e50", "osprey", "wren", "stuck"),
+        carry_of("2026-11-16T10:04:00Z", "0e50", "tern", "kestrel", "arrived"),
+    ]);
+    assert!(
+        !follows_to_kestrel_on("chain7", &carries),
+        "the carries lead on from tern to wren, the window is not moved"
+    );
+}
+
+// Nor does one ordered later from a machine the session came back
+// from, whatever the node lists.
+#[test]
+fn a_join_with_a_window_open_follows_no_carry_from_a_machine_its_session_came_back_from() {
+    let carries = serde_json::json!([
+        carry_of("2026-11-16T09:00:00Z", "0e50", "skiff", "tern", "stuck"),
+        carry_of("2026-11-16T09:20:00Z", "0e50", "tern", "skiff", "stuck"),
+        carry_of("2026-11-16T10:04:00Z", "0e50", "tern", "kestrel", "arrived"),
+    ]);
+    assert!(
+        !follows_to_kestrel_on("chain8", &carries),
+        "the carries lead back to skiff, the window is not moved"
+    );
+}
+
 // A carry its session refused took it nowhere, whatever a newer
 // carry between other machines says of the id.
 #[test]

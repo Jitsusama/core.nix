@@ -5393,6 +5393,47 @@ mod tests {
         assert_eq!(to.as_deref(), Some("tern"), "the carry on is the newer");
     }
 
+    // The newest carry from the machine joined begins them whatever
+    // the older ones showed of the session; a carry of another
+    // session counts for nothing in where they lead; and one whose
+    // time reads as none counts as the oldest, as one that says
+    // none does (our council 000144 of 10 December 2026).
+    #[tokio::test]
+    async fn carries_lead_by_the_newest_from_the_machine_joined_and_the_sessions_own_alone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let [first, second, third, ..] = ORDERED;
+        let mut anothers = carry(second, "kestrel", "tern", "arrived");
+        anothers["session"] = serde_json::json!("77aa");
+        let histories = [
+            (
+                "anew",
+                serde_json::json!([
+                    carry(first, "skiff", "kestrel", "stuck"),
+                    carry(second, "kestrel", "tern", "stuck"),
+                    carry(third, "skiff", "wren", "arrived"),
+                ]),
+                "wren",
+            ),
+            (
+                "anothers",
+                serde_json::json!([carry(first, "skiff", "kestrel", "carrying"), anothers]),
+                "kestrel",
+            ),
+            (
+                "unread-from-there",
+                serde_json::json!([
+                    carry("soon", "kestrel", "tern", "stuck"),
+                    carry(first, "skiff", "kestrel", "carrying"),
+                ]),
+                "kestrel",
+            ),
+        ];
+        for (name, records, leads) in histories {
+            let (to, _) = led(dir.path(), name, records).await;
+            assert_eq!(to.as_deref(), Some(leads), "{name}: where they lead");
+        }
+    }
+
     // A window is moved at once only on the word of the join's own
     // account, and nothing failed with that taken out (KP0L6A and our
     // council 000139 of 10 December 2026). No test can answer as
