@@ -1088,7 +1088,8 @@ fn a_room_says_a_line_is_held_to_its_files_name_once_it_is_and_not_before() {
 // said so, and it spoke against no other name either: a line named
 // wren, with a second name for it cut short, was held to wren (our
 // council 000036: F1, F2, F15, F16 and F22). The line it would
-// name is held to no name, which the log says.
+// name is held to no name, which the log says, with what has its
+// name read anew (our council 000038: F20).
 #[test]
 fn a_room_holds_to_no_name_a_line_its_files_unended_last_line_names_and_says_so() {
     let home = tempfile::tempdir().expect("the node's home");
@@ -1104,7 +1105,8 @@ fn a_room_holds_to_no_name_a_line_its_files_unended_last_line_names_and_says_so(
 
     log.says(
         "gives the machine mycelium@192.0.2.10 reaches a name on a last line no newline ends: \
-         its line is held to no name, as one it names nothing for",
+         its line is dialled held to no name, as one it names nothing for, until it is taken \
+         out of its files for two reads and put back, or the node starts again",
     );
 }
 

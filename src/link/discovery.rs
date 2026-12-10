@@ -1403,6 +1403,100 @@ mod tests {
         );
     }
 
+    // A name is read as its line is first dialled, yet every read
+    // judged each line's names anew: of a line long dialled, and
+    // held to the name it was dialled with, a later read said it
+    // «is held to no name», which was untrue and spent the once it
+    // is said (our council 000038: F1, F9, F14 and F18).
+    #[tokio::test]
+    async fn a_read_says_of_no_line_dialled_already_that_it_is_held_to_no_name() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (wren, osprey) = ("mycelium@192.0.2.10", "mycelium@192.0.2.11");
+        let heron = "mycelium@192.0.2.12";
+        written(dir.path(), &format!("{wren}\n# {wren} is named wren\n"));
+        let mut found = ssh_filed(dir.path());
+        let (first, _named) = over_ssh(&mut found).await;
+        assert_eq!(
+            (first.destination.as_str(), first.lined.as_deref()),
+            (wren, Some("wren")),
+            "a line is named as its file says when it is first dialled"
+        );
+
+        // Its file then gives it a second name, and a line more:
+        // the read that dials that line has read the first's too.
+        written(
+            dir.path(),
+            &format!("{wren}\n# {wren} is named wren\n# {wren} is named gull\n{osprey}\n"),
+        );
+        let (second, _still) = over_ssh(&mut found).await;
+        assert_eq!(second.destination, osprey, "the line added is dialled");
+        // And then ends on a name for it cut short, with one more.
+        written(
+            dir.path(),
+            &format!("{wren}\n# {wren} is named wren\n{osprey}\n{heron}\n# {wren} is named gu"),
+        );
+        let (third, _kept) = over_ssh(&mut found).await;
+        assert_eq!(third.destination, heron, "the line added is dialled");
+
+        let said = crate::lines::said();
+        let judged: Vec<&String> = (said.iter())
+            .filter(|line| line.contains("held to no"))
+            .collect();
+        assert!(
+            judged.is_empty(),
+            "a line dialled already, held to the name it was dialled with, was said to be \
+             held to none: {judged:?}"
+        );
+    }
+
+    // A last line no newline ends was taken for a naming line cut
+    // short only once the first letter of its name was written: a
+    // write caught a word sooner left the name before it standing,
+    // and said nothing (our council 000038: F3, F10, F16 and F19).
+    // It is one wherever what is written so far could go on to
+    // name the destination.
+    #[test]
+    fn a_last_line_cut_short_at_any_word_of_a_naming_line_is_one_no_newline_ends() {
+        let at = "mycelium@192.0.2.1";
+        let whole = format!("{at}\n# {at} is named wren\n");
+        let cut = [
+            "#",
+            "# ",
+            "# myc",
+            "# mycelium@192.0.2.1",
+            "# mycelium@192.0.2.1 ",
+            "# mycelium@192.0.2.1 i",
+            "# mycelium@192.0.2.1 is",
+            "# mycelium@192.0.2.1 is nam",
+            "# mycelium@192.0.2.1 is named",
+            "# mycelium@192.0.2.1 is named ",
+            "# mycelium@192.0.2.1 is named gu",
+            "  # mycelium@192.0.2.1 is named gu ",
+        ];
+        for tail in cut {
+            assert!(
+                names_unended(&format!("{whole}{tail}"), at),
+                "{tail:?} may go on to name the line's machine"
+            );
+        }
+        let other = [
+            "",
+            "# note",
+            "# mycelium@192.0.2.10",
+            "# mycelium@192.0.2.1 was",
+            "# mycelium@192.0.2.1 isn",
+            "# mycelium@192.0.2.1x is named gu",
+            "# mycelium@192.0.2.1 is named gull too",
+            "mycelium@192.0.2.2",
+        ];
+        for tail in other {
+            assert!(
+                !names_unended(&format!("{whole}{tail}"), at),
+                "{tail:?} can go on to no name for the line's machine"
+            );
+        }
+    }
+
     // What a file of SSH links may say of the machine a line reaches
     // had no test beside its reader (our council 000032: F5, F12, F17
     // and F24). A naming line is `#`, then four words and no more,
