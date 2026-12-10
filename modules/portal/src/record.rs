@@ -15,6 +15,11 @@
 //! opens one (wrote.rs): by the session its name ends in, as a plain
 //! file, no link followed.
 //!
+//! A record is no straight line: each entry names the one it
+//! follows, and he may go back in a talk and carry on from there.
+//! The page is the one branch the newest entry ends, from the
+//! record's first, which is the talk the cell's screen shows.
+//!
 //! What he typed is his own alone, as the search across cells tells
 //! it (`wrote::own`): what the harness, the machine or a peer said in
 //! his place is no line yet, nor is what the model thought or what a
@@ -29,11 +34,6 @@ use serde_json::Value;
 use terminal_kit::layout::{cut, one_line};
 
 use crate::wrote;
-
-/// How pi writes that an entry is something typed, or something the
-/// model said: looked for in an entry before it is read as JSON,
-/// since most of a record is what tools printed.
-const ROLES: [&str; 2] = ["\"role\":\"user\"", "\"role\":\"assistant\""];
 
 /// The squares a call's line is kept to, cut at a word: a command
 /// may be a script of a thousand lines, and its start says which.
@@ -60,37 +60,99 @@ pub struct Line {
     pub text: String,
 }
 
+/// One entry of a record, as a page holds it.
+#[derive(Debug)]
+struct Entry {
+    /// The entry it follows, by its id: none for a record's first.
+    follows: Option<String>,
+    /// The lines it holds, none for most.
+    lines: Vec<(Kind, String)>,
+}
+
+impl Entry {
+    /// Its lines as the page's, each naming it by `id`.
+    fn lines<'a>(&'a self, id: &'a str) -> impl Iterator<Item = Line> + 'a {
+        self.lines.iter().map(move |(kind, text)| Line {
+            kind: *kind,
+            at: id.to_owned(),
+            text: text.clone(),
+        })
+    }
+}
+
 /// A session's record, as far as it was given, the oldest line first.
 #[derive(Debug, Default)]
 pub struct Page {
+    /// Every entry given, by its id, on the branch shown or off it.
+    entries: HashMap<String, Entry>,
+    /// The entry given last, which the branch shown ends at.
+    newest: Option<String>,
+    /// The lines of the branch shown.
     lines: Vec<Line>,
 }
 
 impl Page {
     /// Takes one entry of the record, as the line of JSON pi's log
-    /// keeps it as, and adds the lines it holds to the page's end.
-    pub fn take(&mut self, entry: &str) {
-        if !ROLES.iter().any(|role| entry.contains(role)) {
-            return;
-        }
+    /// keeps it as, and says whether the page's lines changed.
+    ///
+    /// The page is the branch the entry given last ends: each entry
+    /// names the one it follows, and where he went back in a talk and
+    /// carried on from there, what he left is no line any more, as it
+    /// is none on the cell's screen. An entry is taken once, as it
+    /// was first given, so the logs a session rolled over through
+    /// read as one record, the oldest given first: each holds the
+    /// newest entries of the one before again.
+    pub fn take(&mut self, entry: &str) -> bool {
         let Ok(entry) = serde_json::from_str::<Value>(entry) else {
-            return;
+            return false;
         };
-        let (Some(id), true) = (entry["id"].as_str(), entry["type"] == "message") else {
-            return;
+        // A log's first line names its session, and is no entry.
+        let Some(id) = entry["id"].as_str().filter(|_| entry["type"] != "session") else {
+            return false;
         };
-        let message = &entry["message"];
-        let held = match message["role"].as_str() {
-            Some("user") => typed(&message["content"]),
-            Some("assistant") => answered(&message["content"]),
-            _ => return,
+        if self.entries.contains_key(id) {
+            return false;
+        }
+        // An entry that says nothing of what it follows follows the
+        // one before it, as every entry did before pi kept branches.
+        let follows = match entry.get("parentId") {
+            Some(follows) => follows.as_str().map(str::to_owned),
+            None => self.newest.clone(),
         };
-        let lines = held.into_iter().map(|(kind, text)| Line {
-            kind,
-            at: id.to_owned(),
-            text,
-        });
-        self.lines.extend(lines);
+        let carries_on = follows == self.newest;
+        let entry = Entry {
+            follows,
+            lines: held(&entry),
+        };
+        let adds = !entry.lines.is_empty();
+        if carries_on {
+            self.lines.extend(entry.lines(id));
+        }
+        self.entries.insert(id.to_owned(), entry);
+        self.newest = Some(id.to_owned());
+        if !carries_on {
+            self.lines = self.branch();
+        }
+        adds || !carries_on
+    }
+
+    /// The lines of the branch the newest entry ends, from the first
+    /// entry it leads back to: the record's first, or one that
+    /// follows an entry never given.
+    fn branch(&self) -> Vec<Line> {
+        let mut back = Vec::new();
+        let mut at = self.newest.as_deref();
+        // No further back than there are entries, should two ever
+        // each name the other.
+        while let Some((id, entry)) = at.and_then(|id| Some((id, self.entries.get(id)?))) {
+            if back.len() == self.entries.len() {
+                break;
+            }
+            back.push((id, entry));
+            at = entry.follows.as_deref();
+        }
+        let back = back.iter().rev();
+        back.flat_map(|(id, entry)| entry.lines(id)).collect()
     }
 
     pub fn lines(&self) -> &[Line] {
@@ -138,14 +200,27 @@ impl Log {
     /// The log can't be read on or was cut short: it is read anew
     /// with `of`.
     pub fn more(&mut self) -> io::Result<bool> {
-        let held = self.page.lines.len();
-        let page = &mut self.page;
-        self.to = wrote::read(&self.path, self.to, |entry| page.take(entry))?;
-        Ok(self.page.lines.len() != held)
+        let (page, mut changed) = (&mut self.page, false);
+        self.to = wrote::read(&self.path, self.to, |entry| changed |= page.take(entry))?;
+        Ok(changed)
     }
 
     pub fn page(&self) -> &Page {
         &self.page
+    }
+}
+
+/// The lines an entry holds: none unless it is something typed or
+/// something the model said.
+fn held(entry: &Value) -> Vec<(Kind, String)> {
+    let message = &entry["message"];
+    match message["role"]
+        .as_str()
+        .filter(|_| entry["type"] == "message")
+    {
+        Some("user") => typed(&message["content"]),
+        Some("assistant") => answered(&message["content"]),
+        _ => Vec::new(),
     }
 }
 
@@ -281,6 +356,52 @@ mod tests {
             "Model e4:   Nothing is left to do.",
         ];
         assert_eq!(page(&entries), read, "the page of a made log");
+    }
+
+    /// A message of a record that names the entry it follows, as
+    /// pi's log keeps every one: none for the record's first.
+    fn follows(id: &str, parent: Option<&str>, role: &str, text: &str) -> Value {
+        json!({"type": "message", "id": id, "parentId": parent,
+            "message": {"role": role, "content": [{"type": "text", "text": text}]}})
+    }
+
+    #[test]
+    fn a_page_is_the_branch_its_newest_entry_ends_from_the_record_s_first() {
+        let mut page = Page::default();
+        let mut take = |entry: Value| page.take(&entry.to_string());
+        let mut changed = vec![
+            take(json!({"type": "session", "version": 3, "id": "s1", "cwd": "/src"})),
+            take(follows("e1", None, "user", "Run the gate")),
+            take(follows("e2", Some("e1"), "assistant", "It failed.")),
+            take(follows("e3", Some("e2"), "user", "Mend it")),
+            take(follows("e4", Some("e3"), "assistant", "Mended.")),
+        ];
+        assert_eq!(changed, [false, true, true, true, true], "what each added");
+        // He went back to before he asked for the mend, and asked
+        // for something else: what was left is no line any more.
+        changed = vec![
+            take(follows("e5", Some("e2"), "user", "Leave it, and say why")),
+            // What an extension keeps is a link of the branch too.
+            take(json!({"type": "custom", "id": "e6", "parentId": "e5", "customType": "x"})),
+            take(follows("e7", Some("e6"), "assistant", "A test is wrong.")),
+        ];
+        assert_eq!(changed, [true, false, true], "what each changed");
+        let held = [
+            "Person e1: Run the gate",
+            "Model e2: It failed.",
+            "Person e5: Leave it, and say why",
+            "Model e7: A test is wrong.",
+        ];
+        assert_eq!(said(&page), held, "the branch he is on");
+        // An entry is taken once, as it was first given: a log that
+        // rolled over holds the newest of the one before again, each
+        // following the one written before it there.
+        let again = page.take(&follows("e7", None, "assistant", "Twice.").to_string());
+        assert!(!again, "an entry given twice changed the page");
+        assert_eq!(said(&page), held, "an entry given twice");
+        // One that follows an entry never given starts the page.
+        page.take(&follows("e9", Some("e8"), "user", "After what is gone").to_string());
+        assert_eq!(said(&page), ["Person e9: After what is gone"]);
     }
 
     #[test]
