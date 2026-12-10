@@ -391,7 +391,10 @@ fi
 # change after 10 December 2026's sixth that `r#` was read as a raw
 # name's opening, so a raw string after a suffix that ends outside
 # ASCII and `r#` was read plain and left a comment open that Rust
-# never opened. A
+# never opened. Nor does one open where its `r` is the name a raw
+# name before it opens: in `r#r#r"` the `#` after that name stands
+# alone and the `r"` after it opens a raw string, which until the
+# change after 10 December 2026's seventh was read plain too. A
 # `'` with a character outside ASCII after it opens a character only
 # where its close stands straight after that one character, counted
 # as its bytes under an awk that counts bytes. Until the change after
@@ -413,6 +416,12 @@ fi
 # inside a comment with nothing before that but spaces and
 # comments, what Rust makes of it lies further down than a line is
 # read, and `unplaced` says the reader can't tell.
+# Each reader of a whole file reads its first line so, as the
+# reader of a change does: until the change after 10 December
+# 2026's seventh the four below that read a file whole took that
+# line as code, and all under a comment it seemed to open as the
+# comment's. They ask nothing of `unplaced`: where the reader can't
+# tell, the line is read as it stands, as it was before.
 # The characters outside ASCII are made here from their bytes, so
 # this file holds none: one of two bytes, by whose length an awk
 # says whether it counts bytes; Rust's five spaces; and the mark of
@@ -437,15 +446,19 @@ reads_rust='
     }
     return 0
   }
-  function raw_before(text, shut,    last, lead) {
+  function names_raw(text, shut,    last, lead) {
+    if (text !~ /(^|[^A-Za-z0-9_])r#$/ || shut == length(text) - 1) return 0
+    lead = substr(text, 1, length(text) - 2)
+    if (lead == "") return 1
+    last = substr(lead, length(lead), 1)
+    if (last ~ /[\t\n\v\f\r -~]/) return !names_raw(lead, shut)
+    return spaced(lead)
+  }
+  function raw_before(text, shut,    last) {
     if (text !~ /r$/) return 0
     sub(/[bc]?r$/, "", text)
     if (text == "") return 1
-    if (text ~ /(^|[^A-Za-z0-9_])r#$/ && shut != length(text) - 1) {
-      lead = substr(text, 1, length(text) - 2)
-      last = substr(lead, length(lead), 1)
-      if (lead == "" || last ~ /[\t\n\v\f\r -~]/ || spaced(lead)) return 0
-    }
+    if (names_raw(text, shut)) return 0
     last = substr(text, length(text), 1)
     if (last ~ /[\t\n\v\f\r -~]/) return last !~ /[A-Za-z0-9_\047]/
     return spaced(text)
@@ -866,7 +879,7 @@ fi
 # it has no such module or the file can't be read.
 tests_of() {
   git show "$1:$2" 2> /dev/null | awk "${reads_rust}"'
-    { was = open; open = left_open($0, open) }
+    { was = open; open = left_open(NR == 1 ? opens_file($0) : $0, open) }
     was != "" || said { next }
     opens && /^\}/ { print opens, NR, lead; opens = 0; said = 1; next }
     opens { next }
@@ -913,7 +926,7 @@ for_tests_alone() {
       word=$(git show "${tree}:${parent}" 2> /dev/null |
         awk -v name="${name}" -v bounds="${bounds}" "${reads_rust}"'
         BEGIN { split(bounds, bound, " ") }
-        { was = open; open = left_open($0, open) }
+        { was = open; open = left_open(NR == 1 ? opens_file($0) : $0, open) }
         was != "" { next }
         bounds != "" && NR >= bound[1] + 0 && NR <= bound[2] + 0 { under = 0; next }
         $0 ~ "^(pub(\\([a-z]+\\))? )?mod " name ";" { if (under) tests = 1; else code = 1 }
@@ -973,7 +986,7 @@ words_of() {
       }
       return line
     }
-    { was = open; open = left_open($0, open) }
+    { was = open; open = left_open(NR == 1 ? opens_file($0) : $0, open) }
     said { next }
     taking {
       print
@@ -1262,7 +1275,7 @@ names_read() {
         split(bounds, bound, " ")
       }
       {
-        open = left_open($0, open)
+        open = left_open(NR == 1 ? opens_file($0) : $0, open)
         line = bare
         while (line != "") {
           named = match(line, /include(_str|_bytes)?![[:space:]]*[[({]|#!?\[path[[:space:]]*=/)
