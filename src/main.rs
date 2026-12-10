@@ -10659,6 +10659,19 @@ fn ended_line(id: &str, kept: io::Result<Option<hold::outcome::Outcome>>) -> Str
     }
 }
 
+/// Says in `journal` that the attach of `session` through `host` of
+/// `realm` broke, where `left` is a fault.
+fn break_journalled(
+    journal: &SystemJournal,
+    realm: &str,
+    host: &str,
+    session: &str,
+    left: &io::Result<hosted_attach::Left>,
+) {
+    let _ = (journal, realm, host, session, left);
+    todo!("said by the change this stands in for")
+}
+
 /// Joins `session` through the pi host `host` of `realm` on this machine
 /// until the host lets it go, exiting [`hold::holder::RELEASED`] when it
 /// lets the conversation go back to plain pi, and [`hold::holder::GONE`]
@@ -17114,5 +17127,71 @@ mod tests {
                 assert_eq!(refused.kind(), denied, "asked as {this}, chosen {placed}");
             }
         }
+    }
+
+    /// What a journal listening on `socket` has taken, each entry whole.
+    fn journalled(journal: &std::os::unix::net::UnixDatagram) -> Vec<String> {
+        journal
+            .set_nonblocking(true)
+            .expect("a journal that says when it holds no more");
+        let mut entry = vec![0; 4096];
+        let mut said = Vec::new();
+        while let Ok(read) = journal.recv(&mut entry) {
+            said.push(String::from_utf8_lossy(&entry[..read]).into_owned());
+        }
+        said
+    }
+
+    // A hosted seat's window failed as it joined and closed, and only
+    // the window had said why (10 December 2026).
+    #[test]
+    fn an_attach_that_breaks_is_said_in_the_journal_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("journal");
+        let journal = std::os::unix::net::UnixDatagram::bind(&socket).expect("a journal listening");
+        super::break_journalled(
+            &super::SystemJournal::at(&socket),
+            "harbour",
+            "harbour-attended",
+            "tern",
+            &Err(io::Error::other("the host broke its frames")),
+        );
+        let said = journalled(&journal);
+        let [entry] = said.as_slice() else {
+            panic!("one entry, not {said:?}");
+        };
+        for field in [
+            "PRIORITY=3\n",
+            "MYCELIUM_REALM=harbour\n",
+            "MYCELIUM_HOST=harbour-attended\n",
+            "MYCELIUM_SESSION=tern\n",
+            "MYCELIUM_BROKE=the host broke its frames\n",
+        ] {
+            assert!(entry.contains(field), "{field:?} in {entry:?}");
+        }
+    }
+
+    // Each way a host lets a window go is said in the window in the
+    // host's own words and is no fault, a host that can't be reached
+    // among them, which its holder waits out.
+    #[test]
+    fn an_attach_its_host_let_go_is_not_said_in_the_journal() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("journal");
+        let journal = std::os::unix::net::UnixDatagram::bind(&socket).expect("a journal listening");
+        for left in [
+            super::hosted_attach::Left::Released,
+            super::hosted_attach::Left::Unreachable,
+            super::hosted_attach::Left::Detached("the conversation closed".to_owned()),
+        ] {
+            super::break_journalled(
+                &super::SystemJournal::at(&socket),
+                "harbour",
+                "harbour-attended",
+                "tern",
+                &Ok(left),
+            );
+        }
+        assert_eq!(journalled(&journal), Vec::<String>::new());
     }
 }

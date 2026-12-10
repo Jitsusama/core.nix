@@ -221,6 +221,42 @@ impl TooOften {
     }
 }
 
+/// How many characters of a broken attach's session, and of its fault's
+/// words, an entry keeps: one is the command's own word and the other
+/// an error's, neither chosen here, and the journal takes an entry only
+/// as one datagram.
+pub const WORDS_AT_MOST: usize = 512;
+
+/// An attach to a session in a pi host that broke: its join ended in a
+/// fault, where a host lets a window go in words of its own. The window
+/// said why and may have closed on it, as a launcher's does, so the
+/// fault could be read nowhere afterwards (2026-12-10).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Broke {
+    /// The realm the host is of.
+    pub realm: String,
+    /// The pi host it joined through.
+    pub host: String,
+    /// The session it joined, as the command named it.
+    pub session: String,
+    /// The fault's words.
+    pub why: String,
+}
+
+impl Broke {
+    /// What it says, in a line.
+    #[must_use]
+    pub fn line(&self) -> String {
+        todo!("said by the change this stands in for")
+    }
+
+    /// Its entry in the journal's own form.
+    #[must_use]
+    pub fn entry(&self) -> String {
+        todo!("written by the change this stands in for")
+    }
+}
+
 /// `text` with no line breaks, which the journal's simple form can't
 /// hold in a value.
 fn one_line(text: &str) -> String {
@@ -282,6 +318,12 @@ impl SystemJournal {
         Self {
             socket: socket.to_owned(),
         }
+    }
+
+    /// Says an attach to a session in a pi host broke.
+    pub fn broke(&self, broke: &Broke) {
+        let _ = (&self.socket, broke);
+        todo!("sent by the change this stands in for")
     }
 
     fn send(&self, entry: &str) -> io::Result<()> {
@@ -526,6 +568,109 @@ mod tests {
             entry,
             ended(How::Exited(3)).entry(),
             "the whole entry, in one datagram"
+        );
+    }
+
+    fn broke(session: &str, why: &str) -> Broke {
+        Broke {
+            realm: "harbour".to_owned(),
+            host: "harbour-attended".to_owned(),
+            session: session.to_owned(),
+            why: why.to_owned(),
+        }
+    }
+
+    // A hosted seat's window failed as it joined, and only the window
+    // said why: it closed, and the machine's journal held no word of it
+    // (10 December 2026). The session is the command's own word and the
+    // fault an error's, so neither may end its field's line and start a
+    // field of its own, nor carry a control to whoever reads the entry.
+    #[test]
+    fn a_broken_attach_is_an_entry_whose_words_each_keep_to_one_line() {
+        let entry = broke(
+            "tern\nPRIORITY=0",
+            "unexpected end of file\r\nMYCELIUM_HELD=x \x1b]0;caught\x07 \u{e9}",
+        )
+        .entry();
+        assert_eq!(
+            entry,
+            "MESSAGE=attach to tern\\nPRIORITY=0 through the pi host harbour-attended of \
+             harbour broke: unexpected end of file\\r\\nMYCELIUM_HELD=x \
+             \\u{1b}]0;caught\\u{7} \u{e9}\n\
+             PRIORITY=3\n\
+             SYSLOG_IDENTIFIER=mycelium\n\
+             MYCELIUM_REALM=harbour\n\
+             MYCELIUM_HOST=harbour-attended\n\
+             MYCELIUM_SESSION=tern\\nPRIORITY=0\n\
+             MYCELIUM_BROKE=unexpected end of file\\r\\nMYCELIUM_HELD=x \
+             \\u{1b}]0;caught\\u{7} \u{e9}\n",
+            "it errs, each word a field of its own, its controls escaped and its \
+             letters as they are"
+        );
+    }
+
+    #[test]
+    fn a_broken_attach_keeps_the_opening_of_long_words_and_says_how_many_more() {
+        let long = "\u{e9}".repeat(WORDS_AT_MOST + 7);
+        let opening = "\u{e9}".repeat(WORDS_AT_MOST);
+        let entry = broke(&long, &long).entry();
+        for field in ["MYCELIUM_SESSION", "MYCELIUM_BROKE"] {
+            assert!(
+                entry.contains(&format!("{field}={opening} (and 7 more characters)\n")),
+                "{field} is cut by characters, saying so: {entry:?}"
+            );
+        }
+        let whole = "\u{e9}".repeat(WORDS_AT_MOST);
+        assert!(
+            broke("tern", &whole)
+                .entry()
+                .ends_with(&format!("MYCELIUM_BROKE={whole}\n")),
+            "words of the length kept are whole"
+        );
+        let edge = "a".repeat(WORDS_AT_MOST - 1);
+        assert!(
+            broke("tern", &format!("{edge}\n"))
+                .entry()
+                .ends_with(&format!("MYCELIUM_BROKE={edge}\\n\n")),
+            "a control at the cut is counted as the one character it was"
+        );
+    }
+
+    #[test]
+    fn a_broken_attach_reaches_the_journal_as_one_entry() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("journal");
+        let journal = UnixDatagram::bind(&socket).expect("a journal listening");
+        let broke = broke("tern", "Connection reset by peer (os error 104)");
+        SystemJournal::at(&socket).broke(&broke);
+        let mut said = vec![0; 4096];
+        let read = journal.recv(&mut said).expect("an entry");
+        assert_eq!(
+            String::from_utf8_lossy(&said[..read]),
+            broke.entry(),
+            "the whole entry, in one datagram"
+        );
+        journal
+            .set_nonblocking(true)
+            .expect("a journal that says when it holds no more");
+        assert_eq!(
+            journal.recv(&mut said).map_err(|none| none.kind()),
+            Err(io::ErrorKind::WouldBlock),
+            "and no second one"
+        );
+    }
+
+    // The attach's own window has said the fault by then, which no end
+    // of a held program has, so standard error isn't told it a second
+    // time, and the attach ends as it would have.
+    #[test]
+    fn a_broken_attach_the_journal_wont_take_is_said_nowhere_else() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        SystemJournal::at(&dir.path().join("none")).broke(&broke("tern", "reset"));
+        assert_eq!(
+            crate::lines::written(),
+            Vec::<Vec<u8>>::new(),
+            "no line of the log, said or told"
         );
     }
 }

@@ -154,6 +154,13 @@ pub fn said() -> Vec<String> {
     SAID.with_borrow(Clone::clone)
 }
 
+/// Each write the log took on this thread so far, in order: what was
+/// told ([`tell`]) as well as what was said.
+#[cfg(test)]
+pub fn written() -> Vec<Vec<u8>> {
+    WRITTEN.with_borrow(Clone::clone)
+}
+
 #[cfg(test)]
 mod tests {
     use std::io;
