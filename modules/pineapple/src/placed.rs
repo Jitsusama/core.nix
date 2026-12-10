@@ -33,7 +33,8 @@ pub(crate) enum Unsynced {
     /// It takes its place first and is synced there, and that is said
     /// where the sync fails. So a stop being said: it is kept only
     /// where nothing that holds is there to lose (no whole record,
-    /// or under Joel's press one resumed, in shadow or no record),
+    /// one not live nobody resumed under a stop said live, or
+    /// under Joel's press one resumed, in shadow or no record),
     /// and one that may not last, or doesn't yet, holds where none
     /// would hold nothing, however long the disk takes, which is
     /// longest when agents write hardest. It holds so for whatever
@@ -200,14 +201,29 @@ fn folder_of(path: &Path) -> &Path {
 }
 
 /// Puts `record` in place at `path` as [`place`] does, unless a
-/// record reads there, which is left. Answers whether the record was
-/// placed.
+/// record reads there that `stays`, which is left. Where one reads
+/// there that doesn't stay, the folder is held from a second read of
+/// it to the place (src/placed/hold.rs), so one another resumed,
+/// pressed or widened since the first is weighed as it then stands;
+/// nothing reading there, none is taken. Answers whether it was placed.
 ///
 /// # Errors
 ///
 /// As [`there`] and [`place`] fail.
-pub(crate) fn unless(path: &Path, record: &Value, unsynced: Unsynced) -> io::Result<bool> {
-    if there(path)?.is_some() {
+pub(crate) fn unless(
+    path: &Path,
+    record: &Value,
+    unsynced: Unsynced,
+    stays: impl Fn(&Value) -> bool,
+) -> io::Result<bool> {
+    let Some(first) = there(path)? else {
+        return place(path, record, unsynced).map(|()| true);
+    };
+    if stays(&first) {
+        return Ok(false);
+    }
+    let _alone = alone(folder_of(path));
+    if there(path)?.is_some_and(|now| stays(&now)) {
         return Ok(false);
     }
     place(path, record, unsynced).map(|()| true)
@@ -248,6 +264,7 @@ mod tests {
 
     mod holding;
     mod marking;
+    mod shadowed;
     mod stopping;
 
     /// What was there as a sync was asked.

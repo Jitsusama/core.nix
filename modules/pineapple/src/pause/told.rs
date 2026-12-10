@@ -75,7 +75,11 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 /// a look undoes nothing while any stop not yet undone stands or went
 /// unread. Where neither holds a machine's steps back, those its plan
 /// leaves for want of a mycelium are said to wait on a plan that
-/// names one ([`undoing::waits`]), which no try each minute mends.
+/// names one ([`undoing::waits`]), which no try each minute mends:
+/// the first such machine's part says that plan whole and the rest
+/// as `until such a plan is read`, unless the line is cut among its
+/// steps, which could take the whole saying and leave those words:
+/// each then says it whole, as far as the cut keeps its part.
 /// One stop's undo has every machine wait so or none, so that
 /// is said only of several stops' undos given as one, as a resume
 /// Joel typed gives them, and of another stop's step than the one
@@ -105,6 +109,25 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
 /// step here says: a stop not yet undone went unread where its undo
 /// read its record by name ([`super::typed::Beside`]).
 pub(super) fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held: bool) -> String {
+    // A cut among the steps may take the one whole saying of the plan
+    // a try must read and keep the few words that point back to it.
+    match said_as(act, took, sessions, held, true) {
+        (line, true) => line,
+        (_, false) => said_as(act, took, sessions, held, false).0,
+    }
+}
+
+/// As [`said_held`], and whether the line holds its steps whole,
+/// which a cut among them says it doesn't. With `once`, the plan a
+/// try must read is said whole of the first machine that waits on it
+/// and by a few words of the rest, and without, whole of each.
+fn said_as(
+    act: &str,
+    took: &[Took],
+    sessions: Option<usize>,
+    held: bool,
+    once: bool,
+) -> (String, bool) {
     let reached = recorded(took);
     let count = match sessions {
         Some(1) => "1 session".to_owned(),
@@ -128,6 +151,8 @@ pub(super) fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held:
             .iter()
             .any(|one| one.failed.iter().any(|step| undoing::may_stand(step)));
     let mut unasked: Vec<Owed> = Vec::new();
+    // Whether the plan a try must read is said whole yet.
+    let mut plan_said = false;
     for one in took.iter().filter(|one| !one.failed.is_empty()) {
         if one.failed == [undoing::NO_RECORD] {
             let (machine, realm) = (one.machine.as_str(), one.realm.as_deref());
@@ -153,7 +178,13 @@ pub(super) fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held:
             None => machine,
         };
         let so = if act == "resuming" {
-            undoing::waits(&one.failed, held).unwrap_or(after)
+            let wait = undoing::waits(&one.failed, held).unwrap_or(after);
+            let again = undoing::said_again(wait);
+            if once && again != wait && std::mem::replace(&mut plan_said, true) {
+                again
+            } else {
+                wait
+            }
         } else if one.recorded || act != "stopping" {
             after
         } else if !one.reached {
@@ -163,10 +194,14 @@ pub(super) fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held:
         };
         line = format!("{line}; {at} {}{so}", one.failed.join(", "));
     }
-    if !unasked.is_empty() {
-        line = owing(line, &unasked);
-    }
-    cut(line, LINE_MOST)
+    let said = if unasked.is_empty() {
+        cut(line.clone(), LINE_MOST)
+    } else {
+        cut(owing(line.clone(), &unasked), LINE_MOST)
+    };
+    // The steps open the line, and no cut keeps all of what it cuts.
+    let whole = said.starts_with(&line);
+    (said, whole)
 }
 
 /// `line`, the steps said so far, and after them the machines `owed`
@@ -298,7 +333,7 @@ pub fn refused_again(realms: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Owed, fitted};
+    use super::{LINE_MOST, Owed, Took, fitted, said, undoing};
 
     /// What [`fitted`] says of `owed` in each of `rooms`.
     fn fitted_in(owed: &[Owed], rooms: &[usize]) -> Vec<String> {
@@ -369,6 +404,34 @@ mod tests {
              each once and in the order met, so no stop a record is owed back for goes \
              unsaid where its machines go unnamed; one a machine named is owed too is \
              said by that machine alone, and an id that says nothing is said as such"
+        );
+    }
+
+    #[test]
+    fn a_line_cut_among_its_steps_ahead_of_machines_owed_says_the_plan_whole_of_each() {
+        let left = |machine: &str, failed: &[&str]| Took {
+            machine: machine.to_owned(),
+            failed: failed.iter().map(|step| (*step).to_owned()).collect(),
+            recorded: false,
+            reached: true,
+            realm: None,
+            stop: "s1".to_owned(),
+        };
+        let long = format!("couldn't thaw {}.scope: why", "a".repeat(8_000));
+        let took = [
+            left("here", &[&long, undoing::NO_MYCELIUM]),
+            left("mac", &[undoing::NO_MYCELIUM_THERE]),
+            left("studio", &[undoing::NO_RECORD]),
+        ];
+        let line = said("resuming", &took, None);
+        assert!(
+            !line.contains("such a plan")
+                && line.contains("the daemon only as it starts; studio (for s1) ")
+                && line.ends_with(undoing::NO_RECORD)
+                && line.chars().count() <= LINE_MOST,
+            "where the steps give way to the machines owed a record, the cut among \
+             them may take the first saying of the plan, so the last machine that \
+             waits on it says it whole and not by the words that point back: {line}"
         );
     }
 

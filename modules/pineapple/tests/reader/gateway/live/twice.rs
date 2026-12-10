@@ -12,7 +12,7 @@ use super::{an_alert_waits, home, live_for_rounds, phoned, said, sent_to_self, s
 
 /// Where in what the reader asked of the gateway each send to Joel's
 /// phone was, with all it asked.
-fn sends(called: &super::super::Called) -> (Vec<String>, Vec<usize>) {
+pub(super) fn sends(called: &super::super::Called) -> (Vec<String>, Vec<usize>) {
     let asked = tools(called);
     let at = asked
         .iter()
@@ -24,7 +24,7 @@ fn sends(called: &super::super::Called) -> (Vec<String>, Vec<usize>) {
 }
 
 /// Whether a round's search was asked between two of `asked`.
-fn a_round_between(asked: &[String], from: usize, to: usize) -> bool {
+pub(super) fn a_round_between(asked: &[String], from: usize, to: usize) -> bool {
     asked[from..to]
         .iter()
         .any(|tool| tool == "slack_search_public_and_private")

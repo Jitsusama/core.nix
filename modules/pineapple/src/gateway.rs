@@ -170,7 +170,7 @@ fn listed(results: &str) -> Result<(usize, Vec<Message>, String), String> {
             .strip_prefix(&numbered)
             .ok_or_else(|| format!("its result {at} isn't numbered {at} of {count}"))?;
         let message = message(result)
-            .ok_or_else(|| format!("its result {at} lacks its conversation, writer or time"))?;
+            .ok_or_else(|| format!("its result {at} lacks its conversation, writer or time{AS}"))?;
         found.push(message);
     }
     found.sort_by_key(|message| micros(&message.ts));
@@ -180,7 +180,8 @@ fn listed(results: &str) -> Result<(usize, Vec<Message>, String), String> {
 /// The timestamps the results in `each` give, so the journal can say
 /// which message typed a result into its text, and none of its words:
 /// each is said no further than its digits and points, and one that
-/// opens with neither is left out.
+/// opens with neither, or whose digits and points run past
+/// [`NAME_MOST`], is left out.
 fn stamps(each: &[&str]) -> String {
     let stamps: Vec<&str> = each
         .iter()
@@ -195,8 +196,20 @@ fn stamps(each: &[&str]) -> String {
     stamps.join(", ")
 }
 
+/// The most bytes of an id, a stamp or a thread that names a
+/// message. Slack's ids are a dozen or so and its stamps seventeen.
+/// One longer is none Slack gave: a result may be typed, and a key
+/// made of a long one would pass what a file's name may hold, so its
+/// stop's record could never be kept and would be tried every round.
+const NAME_MOST: usize = 40;
+
+/// What a result refused is said with after what it may lack: one of
+/// those, or its thread, may be there and named past [`NAME_MOST`].
+const AS: &str = ", or names one of them or its thread as Slack doesn't";
+
 /// The stamp a `Message_ts:` field opens with, as Slack gives one: its
-/// leading digits and points, and none where it opens with neither.
+/// leading digits and points, and none where it opens with neither,
+/// or where they run past [`NAME_MOST`].
 /// What follows them is no part of a time, and typed, would be said
 /// wherever its message is named by its key. It is dropped rather than
 /// the result refused, so a gateway that ever adds after a stamp loses
@@ -205,7 +218,7 @@ fn stamp(field: &str) -> Option<&str> {
     let end = field
         .find(|c: char| !(c.is_ascii_digit() || c == '.'))
         .unwrap_or(field.len());
-    (end > 0).then(|| &field[..end])
+    (1..=NAME_MOST).contains(&end).then(|| &field[..end])
 }
 
 /// One result, read: its fields, then its text.
@@ -229,11 +242,21 @@ fn message(result: &str) -> Option<Message> {
     let stamped = field("Message_ts:").and_then(stamp);
     let ts = stamped.filter(|ts| micros(ts).is_some())?.to_owned();
     let link = field("Permalink:").map_or_else(String::new, link_of);
+    // A thread is written down beside each of its messages weighed,
+    // so one past what names a message is refused with its result,
+    // as such a stamp is.
+    let thread = thread_of(&link).filter(|thread| *thread != ts);
+    if thread
+        .as_ref()
+        .is_some_and(|thread| thread.len() > NAME_MOST)
+    {
+        return None;
+    }
     // The gateway's rule is the last; one the writer typed is text.
     let text = text.rsplit_once(RULE).map_or(text, |(text, _)| text);
     let text = own(text);
     Some(Message {
-        thread: thread_of(&link).filter(|thread| *thread != ts),
+        thread,
         by_bot: marked || author.starts_with('B'),
         edited: false,
         channel,
@@ -262,12 +285,14 @@ fn own(text: &str) -> &str {
 }
 
 /// The id a field ends with, as `#name (ID: C0123)` or a writer's
-/// `Name <mail> (ID: U0123)` give it, or `(U0123)` as a thread does.
+/// `Name <mail> (ID: U0123)` give it, or `(U0123)` as a thread does:
+/// letters and digits, no more of them than [`NAME_MOST`].
 fn id_of(value: &str) -> Option<String> {
     let open = value.rfind('(')?;
     let inside = value[open + 1..].strip_suffix(')')?;
     let id = inside.strip_prefix("ID:").unwrap_or(inside).trim();
-    (!id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric())).then(|| id.to_owned())
+    let named = (1..=NAME_MOST).contains(&id.len());
+    (named && id.chars().all(|c| c.is_ascii_alphanumeric())).then(|| id.to_owned())
 }
 
 /// The address in a permalink's markdown, `[link](https://…)`, or the
@@ -433,6 +458,33 @@ mod tests {
                 && read[0].ts == "1795313732.845609",
             "a stamp is read no further than its digits, so its message is named by none \
              of the words after them: {read:?}"
+        );
+    }
+
+    #[test]
+    fn a_result_named_by_more_than_names_a_message_is_no_message() {
+        let (most, past) = ("7".repeat(NAME_MOST), "7".repeat(NAME_MOST + 1));
+        let threaded = |thread: &str| {
+            one_saying("hi").replace("845609)\n", &format!("845609?thread_ts={thread}&cid=C1)\n"))
+        };
+        // Each place a result names its message from, as long as
+        // `long`: the stamp by its fraction, which is a time at any
+        // length.
+        let each = |long: &str| {
+            [
+                one_saying("hi").replace("(ID: C1)", &format!("(ID: C{})", &long[1..])),
+                one_saying("hi").replace("(ID: U2)", &format!("(ID: U{})", &long[1..])),
+                one_saying("hi").replace("1795313732.845609\n", &format!("1.{}\n", &long[2..])),
+                threaded(long),
+            ]
+        };
+        let kept = each(&most).map(|said| found(&said).map(|read| read.len()));
+        let refused = each(&past).map(|said| found(&said).is_err() && given(&said).is_empty());
+        assert!(
+            kept == [Ok(1), Ok(1), Ok(1), Ok(1)] && refused == [true; 4],
+            "a conversation, a writer, a stamp and a thread are each read at the most \
+             bytes that name a message, and one past it is no message, so no key \
+             is made that a file's name can't hold: {kept:?} {refused:?}"
         );
     }
 
