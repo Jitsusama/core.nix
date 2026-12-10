@@ -129,24 +129,6 @@ fn a_machine_whose_link_drops_once_the_stop_began_is_resumed_until_it_can_be() {
 }
 
 #[test]
-fn each_machine_is_kept_as_asked_before_it_is_asked() {
-    let state = scratch("asked-first");
-    let mut here = Machine {
-        peek: Some(state.join("paused/stop-all-1.json")),
-        ..machine()
-    };
-    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
-    let peeked: Value =
-        serde_json::from_str(here.peeked.as_deref().unwrap_or_default()).unwrap_or_default();
-    assert_eq!(
-        peeked["machines"][0]["asked"],
-        Value::Bool(true),
-        "a stop cut off as it asks the Mac still resumes it: {peeked}"
-    );
-    let _ = fs::remove_dir_all(&state);
-}
-
-#[test]
 fn a_stop_that_cannot_note_whom_it_reached_still_stops_and_resumes_each() {
     let state = scratch("unnoted");
     let mut here = Machine {

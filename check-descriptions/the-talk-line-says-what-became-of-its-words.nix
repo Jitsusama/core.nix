@@ -64,5 +64,11 @@
   letter dropped, cut never through a pair of halves nor between a letter and its marks, as
   whom the daemon names is, only where the address the daemon gives is the shape of one,
   the shell's reading standing in and read again where it isn't, and a reading that names
-  it the same kept as it was
+  it the same kept as it was; and a start that says no place, with nothing else to say one
+  and more than one listed, asks him where rather than starting, the places listed each
+  once, repositories first, narrowed by what he types to those that start so or whose last
+  step does ahead of those that only hold it, begun where the one he writes or the only one
+  that goes by it is and never at one of several, which the next such start goes by while
+  it's listed, the only place listed begun at unasked, and his pick for the words typed
+  standing over what they name
 ''

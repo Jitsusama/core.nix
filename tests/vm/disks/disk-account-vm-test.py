@@ -487,6 +487,9 @@ def test_the_accounts_guard_keeps_the_days_most_swap_in_use(laid_out: BaseMachin
     said = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))
     assert len(said["swap_peaks"]) == 1, said
     assert said["swap_peaks"][0]["day"] == laid_out.succeed("date -u +%F").strip(), said
+    # Both are the first beat's, the swap file being under one step of a
+    # day's most, and programs hold more in memory than the swap cache.
+    assert said["swap_peaks"][0]["programs_bytes"] > said["swap_peaks"][0]["used_bytes"], said
     assert said["swap_files"][0]["bytes"] == 64 * MIB - 4096, said
 
 

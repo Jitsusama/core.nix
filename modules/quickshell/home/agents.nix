@@ -30,6 +30,7 @@
   "TalkStarts.js"
   "TalkThread.qml"
   "TalkThread.js"
+  "TalkWhere.js"
   "Told.js"
   "Viewers.js"
   "WaitingOnYou.qml"

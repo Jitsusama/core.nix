@@ -1,6 +1,6 @@
 //! What `y` takes from Normal on a cell's screen: Vim's objects under
-//! an operator, as `yiw`, `yi(` and `yip` take them, and whole lines,
-//! as `yy` does.
+//! an operator, as `yiw`, `yi(` and `yip` take them, whole lines, as
+//! `yy` does, and what a motion crosses, as `yw` does (moved.rs).
 //!
 //! An object under an operator is what it is to a selection begun on
 //! the cursor's square, but for what Vim's operators do at a line's
@@ -21,7 +21,7 @@ use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Point};
 use alacritty_terminal::term::Term;
 
-use super::{Ended, Place, blocks, paragraphs, quotes, words};
+use super::{Ended, Place, blocks, moved, paragraphs, quotes, words};
 use crate::modes::{Object, Of, Span, Taken};
 use crate::words::{Kind, Word};
 
@@ -57,22 +57,26 @@ impl<T> Place<'_, T> {
 
     /// The place after it on its line, which past its last letter is
     /// where it is.
-    fn after(mut self) -> Self {
+    pub(super) fn after(mut self) -> Self {
         self.at = (self.at + 1).min(self.held.len());
         self
     }
 }
 
 /// What `y` takes from the square the cursor stands on, `times`
-/// over: lines, or one of Vim's objects.
+/// over: lines, one of Vim's objects, or what a motion crosses.
 pub fn operated<T>(screen: &Term<T>, cursor: Point, taken: Taken, times: u32) -> Took {
     let nothing = Took {
         held: None,
         goes: cursor,
         ends_its_line: false,
     };
-    let Taken::Of(Object { around, of }) = taken else {
-        return lines(screen, cursor, times).unwrap_or(nothing);
+    let Object { around, of } = match taken {
+        Taken::Lines => return lines(screen, cursor, times).unwrap_or(nothing),
+        Taken::By(motion) => {
+            return moved::moved(screen, cursor, motion, times).unwrap_or(nothing);
+        }
+        Taken::Of(object) => object,
     };
     let alone = (cursor, cursor);
     match of {
@@ -179,7 +183,7 @@ fn block<T>(
 /// whether Vim's operator had its end left out, and so takes it back
 /// from a line's first square to the end of the line before, or
 /// takes whole lines where only blanks stand before its start.
-fn between<T>(start: &Place<'_, T>, mut end: Place<'_, T>, open: bool) -> Took {
+pub(super) fn between<T>(start: &Place<'_, T>, mut end: Place<'_, T>, open: bool) -> Took {
     let goes = start.square();
     let took = |held, ends_its_line| Took {
         held,
@@ -204,7 +208,7 @@ fn between<T>(start: &Place<'_, T>, mut end: Place<'_, T>, open: bool) -> Took {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use alacritty_terminal::event::VoidListener;
     use alacritty_terminal::selection::SelectionType;
 
@@ -252,15 +256,14 @@ mod tests {
         (taken, times)
     }
 
-    /// What a screen then holds for his clipboard once the keys
-    /// after `y` are pressed with the cursor on a square: its kind,
+    /// What a screen then holds for his clipboard once `y` takes
+    /// something `times` over with the cursor on a square: its kind,
     /// where the cursor goes, and the text, each as an ask says it.
     fn yanked(
         screen: &mut Term<VoidListener>,
         at: Point,
-        keys: &str,
+        (taken, times): (Taken, u32),
     ) -> (&'static str, Point, String) {
-        let (taken, times) = asked(keys);
         screen.vi_mode_cursor.point = at;
         let took = crate::select::operated(screen, taken, times);
         let kind = match screen.selection.as_ref().map(|held| held.ty) {
@@ -272,13 +275,16 @@ mod tests {
         (kind, took.goes, text.replace(' ', "_").replace('\n', "$"))
     }
 
+    /// What an ask's keys have `y` take, and where on the screen its
+    /// line and square are.
+    type Read = (fn(&str) -> (Taken, u32), fn(&str) -> Point);
+
     /// The asks a screen answers otherwise than Neovim did, and how
-    /// many were put to it: `placed` says where on the screen an
-    /// ask's line and square are.
-    fn differing(
+    /// many were put to it.
+    pub(in crate::objects) fn differing(
         screen: &mut Term<VoidListener>,
         asks: &str,
-        placed: fn(&str) -> Point,
+        (asked, placed): Read,
     ) -> (Vec<String>, usize) {
         let mut differ = Vec::new();
         let asks: Vec<&str> = asks.split_whitespace().collect();
@@ -286,7 +292,7 @@ mod tests {
             let (from, to) = ask.split_once('=').expect("an ask and its answer");
             let (at, keys) = from.split_once(';').expect("a square and keys");
             let to: Vec<&str> = to.splitn(3, ';').collect();
-            let (kind, goes, text) = yanked(screen, placed(at), keys);
+            let (kind, goes, text) = yanked(screen, placed(at), asked(keys));
             if (kind, goes, text.as_str()) != (to[0], placed(to[1]), to[2]) {
                 differ.push(format!("{ask} took {kind};{goes:?};{text}"));
             }
@@ -300,9 +306,9 @@ mod tests {
         assert_eq!(asks.len(), SCREENS.len(), "a screen's asks are missing");
         let mut read = Vec::new();
         for (lines, asks) in SCREENS.into_iter().zip(asks) {
-            let (differ, asked) = differing(&mut screen(lines), asks, square);
+            let (differ, read_of) = differing(&mut screen(lines), asks, (asked, square));
             assert_eq!(differ, [""; 0], "{} of them differ", differ.len());
-            read.push(asked);
+            read.push(read_of);
         }
         assert_eq!(read, [360, 584, 168, 672, 78, 60], "the asks read");
     }
@@ -336,9 +342,9 @@ mod tests {
     #[test]
     fn words_counted_past_a_line_s_end_take_what_neovim_s_take_to_the_screen_s_last_line() {
         let mut screen = screen("one (two three)\r\nfour\r\n\r\nfive\r\n\r\n");
-        let (differ, asked) = differing(&mut screen, ENDS, square);
+        let (differ, read) = differing(&mut screen, ENDS, (asked, square));
         assert_eq!(differ, [""; 0], "{} of them differ", differ.len());
-        assert_eq!(asked, 13, "the asks read");
+        assert_eq!(read, 13, "the asks read");
     }
 
     #[test]
@@ -353,8 +359,8 @@ mod tests {
             }
             Point::new(line + i32::from(column.0 >= 20), Column(column.0 % 20))
         };
-        let (differ, asked) = differing(&mut screen, WRAPPED, rowed);
+        let (differ, read) = differing(&mut screen, WRAPPED, (asked, rowed));
         assert_eq!(differ, [""; 0], "{} of them differ", differ.len());
-        assert_eq!(asked, 20, "the asks read");
+        assert_eq!(read, 20, "the asks read");
     }
 }

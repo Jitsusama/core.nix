@@ -131,8 +131,10 @@ pub struct Took {
     pub failed: Vec<String>,
     /// Whether the stop's record stands there, so its sessions park.
     pub recorded: bool,
-    /// Whether what was asked reached the machine, or may have: false only
-    /// when it never ran there, so nothing of it is there to undo.
+    /// Whether what was asked landed on the machine, or may have: false
+    /// only where it can't have, as when it never ran there, no link
+    /// carried it, the machine's node refused it or nothing was sent,
+    /// so nothing of it is there to undo.
     pub reached: bool,
     /// The realm it was asked in, when the plan names realms, so a machine
     /// in two that took one and not the other says which; none for here.

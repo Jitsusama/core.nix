@@ -41,21 +41,27 @@ fn along<T>(screen: &Term<T>, from: Point, back: bool) -> Vec<Point> {
 /// stood on where the line holds no such letter, or fewer than
 /// `times` of them.
 pub fn to<T>(screen: &Term<T>, from: Point, to: Letter, times: u32) -> Point {
+    found(screen, from, to, times).unwrap_or(from)
+}
+
+/// The same, for an operator, which takes a letter where the key
+/// goes up to the one beside the cursor and nothing where the line
+/// holds none: none then, and the square it stood on for the first.
+pub fn found<T>(screen: &Term<T>, from: Point, to: Letter, times: u32) -> Option<Point> {
     let squares = along(screen, from, to.back);
     let passed = usize::from(to.till && to.again && times == 1);
     let nth = usize::try_from(times.saturating_sub(1)).unwrap_or(usize::MAX);
-    let found = squares
+    let (at, square) = squares
         .iter()
         .enumerate()
         .skip(passed)
         .filter(|(_, at)| screen.grid()[**at].c == to.letter)
-        .nth(nth);
-    match found {
-        Some((0, _)) if to.till => from,
-        Some((at, _)) if to.till => squares[at - 1],
-        Some((_, square)) => *square,
-        None => from,
-    }
+        .nth(nth)?;
+    Some(match at {
+        0 if to.till => from,
+        at if to.till => squares[at - 1],
+        _ => *square,
+    })
 }
 
 #[cfg(test)]

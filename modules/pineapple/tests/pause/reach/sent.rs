@@ -5,6 +5,7 @@
 use std::fs;
 
 use pineapple::pause::{self, Plan};
+use serde_json::Value;
 
 use super::super::{Machine, asked_with, machine, plan, resumed, scratch};
 
@@ -108,6 +109,17 @@ fn machines_asked_one_after_another_are_each_stamped_as_they_are_asked() {
     };
     pause::stop(&two, &state, "stop-all-1", "here", 65_000, &mut here).expect("stops");
     let (mac, mini) = (stamps(&here, "mac"), stamps(&here, "mini"));
+    let copy = asked_with(&here, "mycelium stops keep -- mac ")
+        .first()
+        .and_then(|asked| asked.split_once(" mac "))
+        .and_then(|(_, copy)| serde_json::from_str::<Value>(copy).ok())
+        .and_then(|copy| copy["sent"].as_u64())
+        .expect("the Mac's node was asked to keep a copy that says when it was sent");
+    assert!(
+        mac[0] * 1000 >= copy + 2_000,
+        "the run is stamped as the clock reads once the Mac's node has answered, not \
+         as it read when the node was asked: the copy {copy}, the run {mac:?}"
+    );
     assert!(
         mac.len() == 1 && mini.len() == 1 && mac[0] > 65 && mini[0] >= mac[0] + 2,
         "the clock is read as each machine is asked, so one asked after another is \
