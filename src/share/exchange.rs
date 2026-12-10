@@ -38168,6 +38168,146 @@ mod tests {
         );
     }
 
+    // What holding such a copy as it crossed must not keep back: a
+    // change truly made on the room is its change, and is taken. It
+    // crosses with every place under the room's home folder marked,
+    // the one skiff wrote by name among them, which no end can tell
+    // from the room's own: that one is written under skiff's home
+    // folder there, as it was before, and the page says so.
+    #[test]
+    fn a_writer_that_changes_a_copy_naming_its_own_home_has_the_change_taken() {
+        let (skiff, tern, text) = names_terns_home();
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        tern.write("JOURNEY.md", &format!("{text}- a line of tern's\n"));
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        let skiffs = skiff.places.home.display();
+        let taken = format!(
+            "# Journey\n\n- the room keeps its state under {skiffs}/state\n- a line of tern's\n"
+        );
+        assert_eq!(
+            skiff.read("JOURNEY.md").as_deref(),
+            Some(taken.as_str()),
+            "tern's line is taken, the place skiff named read as one under its own home"
+        );
+    }
+
+    // A text that names no place under its taker's home folder
+    // crosses as ever: each place under the sender's home lands as
+    // one under the taker's, and a change made on the taker is taken
+    // with each read back as one under the sender's.
+    #[test]
+    fn a_writer_that_changes_a_copy_naming_no_home_of_its_own_has_the_change_taken() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let skiffs = skiff.places.home.display();
+        let text = format!("# Journey\n\n- kept under {skiffs}/state\n");
+        skiff.write("README.md", "# Shared\n");
+        skiff.write("JOURNEY.md", &text);
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        let terns = tern.places.home.display();
+        let landed = format!("# Journey\n\n- kept under {terns}/state\n");
+        assert_eq!(
+            tern.read("JOURNEY.md").as_deref(),
+            Some(landed.as_str()),
+            "the place under skiff's home lands as one under tern's"
+        );
+        assert_eq!(
+            skiff.read("JOURNEY.md").as_deref(),
+            Some(text.as_str()),
+            "and skiff's own stands as written"
+        );
+        tern.write("JOURNEY.md", &format!("{landed}- a line of tern's\n"));
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read("JOURNEY.md").as_deref(),
+            Some(format!("{text}- a line of tern's\n").as_str()),
+            "tern's line is taken, the place read back as one under skiff's home"
+        );
+    }
+
+    // A folder whose name only begins as the taker's home folder
+    // does is no place under it: it crosses by name, lands by name
+    // and is marked by no reading, so nothing is kept of it.
+    #[test]
+    fn a_copy_naming_a_folder_that_only_begins_as_its_takers_home_crosses_as_written() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let terns = tern.places.home.display();
+        let text = format!("# Journey\n\n- kept under {terns}2/state\n");
+        skiff.write("README.md", "# Shared\n");
+        skiff.write("JOURNEY.md", &text);
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        let before = crate::lines::said().len();
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            tern.read("JOURNEY.md").as_deref(),
+            Some(text.as_str()),
+            "the text lands on tern as skiff wrote it"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
+        let held = |read: &BTreeMap<String, State>| read.contains_key(JOURNEY);
+        assert!(
+            ledger.read.get("tern").is_some_and(held),
+            "and skiff reads it held there"
+        );
+        let said = said_since(before, "wrote by name");
+        assert!(said.is_empty(), "with no word of a place named: {said:?}");
+    }
+
+    // What is kept of such a file is bounded: a text that names its
+    // taker's home more often than that is read as any text is, with
+    // nothing kept of it and no word in the log.
+    #[test]
+    fn a_copy_naming_its_takers_home_too_often_has_nothing_kept_of_it() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let terns = tern.places.home.display();
+        let text = format!("# Journey\n\n{}", format!("- {terns}/state\n").repeat(257));
+        skiff.write("README.md", "# Shared\n");
+        skiff.write("JOURNEY.md", &text);
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        let before = crate::lines::said().len();
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            tern.read("JOURNEY.md").as_deref(),
+            Some(text.as_str()),
+            "the text lands on tern as skiff wrote it"
+        );
+        let said = said_since(before, "wrote by name");
+        assert!(said.is_empty(), "with no word of a place named: {said:?}");
+    }
+
     // The share weighs a README as it crosses and the answer reads it
     // as it lands, and the two differ: a README crosses with this
     // account's home folder marked, and lands with it written back.
