@@ -3,7 +3,9 @@
 //! other ([`Passing`]), so one made while its maker's machine is out
 //! of reach of the others is told to them by whichever it does reach. A
 //! machine's own word of its way, said over its own link, replaces
-//! what is held; a way passed on is kept only from the machine that
+//! what is held, but for the very way the machine that made this
+//! one said within three hours, which stays that maker's word
+//! ([`MAKERS_WORD_STANDS`]); a way passed on is kept only from the machine that
 //! made this one or from one that has said its own, only where none
 //! is held for its name, and never for that maker's name from
 //! another, so no machine's way is written over by another's word.
@@ -52,6 +54,31 @@ const MOST_REFUSED: usize = 64;
 /// How long the time said with a way may be for it to wait as said:
 /// no time is written as long, so a longer one waits as none.
 const TIME_AT_MOST: usize = 64;
+
+/// How long the maker's name stands on a way it passed on, past the
+/// time it last said: three of its hourly sayings ([`SAID_AGAIN`]).
+/// The maker says a way on again each hour its machine says it to
+/// the maker, so a name older than this stands on no word the maker
+/// still says, as where it let the machine go; the way is then its
+/// machine's own word, and the maker's word of it takes the record
+/// back.
+const MAKERS_WORD_STANDS: SignedDuration = SignedDuration::from_hours(3);
+
+/// Whether what the machine that made this one says of a way,
+/// `since` ago by the time it says, takes the record `held` back:
+/// `maker` is the other end, the one end trusted for that name, the
+/// record is its machine's own word, and the maker's is within
+/// [`MAKERS_WORD_STANDS`]. The record is then the maker's at the
+/// time it says, though its machine's own word was later. No other
+/// end's word moves whom a way was heard from.
+fn takes_back(maker: &Maker, held: &Heard, since: SignedDuration) -> bool {
+    matches!(maker, Maker::TheOther) && held.from == held.way.machine && since < MAKERS_WORD_STANDS
+}
+
+/// What a link says where a way to `name` it heard can't be written.
+fn cant_be_kept(name: &str, error: &io::Error) -> String {
+    format!("its way to {name} can't be kept: {error}")
+}
 
 /// Which machine made this one, as a link that hears ways knows it.
 #[derive(Debug)]
@@ -283,17 +310,9 @@ impl Passing {
             return Ok(());
         }
         let file = self.folder.join(&name);
-        let written = |error: io::Error| format!("its way to {name} can't be kept: {error}");
+        let written = |error: io::Error| cant_be_kept(&name, &error);
         if name == self.other {
-            // Its own word of its own way, as of when it was heard.
-            self.told.insert(name.clone(), (way.clone(), now));
-            let from = self.passed_on_by(&way, now, maker);
-            let heard = Heard {
-                way,
-                from: from.unwrap_or_else(|| name.clone()),
-                at: now,
-            };
-            return keep_one(&file, &heard).map_err(written);
+            return self.hear_its_own(way, now, maker);
         }
         if let Maker::Unread(why) = maker {
             return Err(format!(
@@ -380,6 +399,13 @@ impl Passing {
                 }
                 Ok(())
             }
+            // The maker's word of the very way held as its machine's
+            // own takes the record back ([`MAKERS_WORD_STANDS`]).
+            Some(held) if takes_back(maker, &held, now.duration_since(at)) => {
+                self.told.insert(name.clone(), (way.clone(), at));
+                let from = self.other.clone();
+                keep_one(&file, &Heard { way, from, at }).map_err(written)
+            }
             Some(held) => {
                 self.told.insert(name.clone(), (way, at.max(held.at)));
                 if at > held.at {
@@ -409,6 +435,26 @@ impl Passing {
         }
     }
 
+    /// Keeps `way`, the other end's machine's own word of its own
+    /// way, as of `now`, when it was heard: under its own name,
+    /// unless the record stands as its maker's
+    /// ([`Self::stands_as_its_makers`]), which is left as it is. It
+    /// is noted as said over this link either way.
+    fn hear_its_own(&mut self, way: Way, now: Timestamp, maker: &Maker) -> Result<(), String> {
+        let name = self.other.clone();
+        self.told.insert(name.clone(), (way.clone(), now));
+        if self.stands_as_its_makers(&way, now, maker) {
+            return Ok(());
+        }
+        let file = self.folder.join(&name);
+        let heard = Heard {
+            way,
+            from: name.clone(),
+            at: now,
+        };
+        keep_one(&file, &heard).map_err(|error| cant_be_kept(&name, &error))
+    }
+
     /// Whether the folder of ways lists fewer entries than the ways a
     /// node may hold, one that can't be listed counting as none, so
     /// one more may be kept.
@@ -427,31 +473,37 @@ impl Passing {
         fits(&heard.to_string())
     }
 
-    /// The machine that made this one, `maker`, where the way kept
-    /// for the other end's machine as of `now` is `way`,
-    /// the very one that machine says now, and was heard from that
-    /// maker; none where no way is kept, another is, or another
-    /// machine passed it on. The maker's word of a way is not
-    /// written over by the machine's own later word of the same
-    /// way: what reads whom a way was heard from, as what lets its
-    /// key in does, goes on reading the maker, and the machine's
-    /// word keeps the way's day alive. A machine that says another
-    /// way is its own passer from then, since no maker said that
-    /// way. The maker is told by the record's letters as they are.
-    fn passed_on_by(&self, way: &Way, now: Timestamp, maker: &Maker) -> Option<String> {
+    /// Whether the way kept for the other end's machine as of `now`
+    /// stands as the word of `maker`, the machine that made this
+    /// one: it is `way`, the very one that machine says now, it was
+    /// heard from that maker, by the record's letters as they are,
+    /// and the maker said it less than [`MAKERS_WORD_STANDS`] ago.
+    /// Such a record is left as it is, name and time, by its
+    /// machine's own word: what reads whom a way was heard from, as
+    /// what lets its key in does, goes on reading the maker, and
+    /// only the maker's saying keeps its name there. Past that, or
+    /// where the machine says another way, the record is its
+    /// machine's own as of now, so a way never lapses for the
+    /// maker's silence.
+    fn stands_as_its_makers(&self, way: &Way, now: Timestamp, maker: &Maker) -> bool {
         let Maker::Another(made) = maker else {
-            return None;
+            return false;
         };
         let file = self.folder.join(&self.other);
-        let held = kept(&file, &self.other, now).ok().flatten()?;
-        (held.way == *way && held.from == *made).then_some(held.from)
+        kept(&file, &self.other, now).is_ok_and(|held| {
+            held.is_some_and(|held| {
+                held.way == *way
+                    && held.from == *made
+                    && now.duration_since(held.at) < MAKERS_WORD_STANDS
+            })
+        })
     }
 
     /// Whether the other end's machine has said its own way over its own
     /// link with this machine, and that way stands as of `now`: the
     /// way kept for it was heard from it, or from `maker`, the
     /// machine that made this one, and is the one it said over this
-    /// link ([`Self::passed_on_by`]).
+    /// link ([`Self::stands_as_its_makers`]).
     fn vouched(&self, now: Timestamp, maker: &Maker) -> bool {
         let Ok(Some(held)) = kept(&self.folder.join(&self.other), &self.other, now) else {
             return false;
