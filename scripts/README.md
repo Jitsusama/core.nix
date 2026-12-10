@@ -145,12 +145,13 @@ Programs run beside the repository rather than built into the command:
   The patch is read a second way as well, plainly, each line whole,
   as it was read before comments were: a name that reading alone
   has is said, `FILE: NAME is named by the plain reading alone`,
-  and is not judged, being a test written inside a comment or a
-  string, or one the reader of comments lost, which its writer
-  judges by hand. A file that reader can't have kept its place in,
-  one whose lines end inside a comment or a string or whose first
-  line opens `#!` into a comment, is said too, and the tests the
-  plain reading names there are judged with the rest.
+  and is not judged, being a test written inside a comment, or
+  one the reader of comments lost, which its writer judges by
+  hand. A file that reader can't have kept its place in, one whose
+  lines end inside a comment or a string or whose first line opens
+  `#!` into a comment, is said too, once a run, and the tests the
+  plain reading names there are judged with the rest. A reading
+  that fails names nothing, and the run ends there.
   So a test given a new name is a test added, and where it
   passes on main's code it goes in a commit that says it pins.
   A head that only takes main back owes it nothing and ends 0: each

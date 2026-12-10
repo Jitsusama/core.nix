@@ -376,15 +376,16 @@ fi
 # opening until a council of 7 December 2026; and a string is raw
 # where `r`, after `b` or `c` or no letter, and any `#` come before
 # its quote: after a `'` it is a lifetime's name, and opens none,
-# and where it stands straight after a string's close, on the line
-# that closed it, it is that string's suffix, as a macro may be
-# handed one, and the string after it is plain. Until the change
+# and where it stands straight after a string's close or a
+# character's, on the line that closed it, it is that one's suffix,
+# as a macro may be handed one, and the string after it is plain. Until the change
 # after 10 December 2026's fourth that one was read raw, so
 # `"a"r"\"/*"` left a comment open that Rust never opened.
 # An `r` that a raw name opens with, `r#r` or `r#br`, is a name's
 # and the string after it plain, and so is one that follows a letter
-# outside ASCII, which is a name's or a suffix's letter: only one of
-# Rust's five spaces outside ASCII parts it from what came before. A
+# outside ASCII, which is a name's or a suffix's letter: only a
+# space parts it from what came before, one of ASCII's six or of
+# Rust's five outside it. A
 # `'` with a character outside ASCII after it opens a character only
 # where its close stands straight after that one character, counted
 # as its bytes under an awk that counts bytes. Until the change after
@@ -394,11 +395,13 @@ fi
 # What of the line stands outside every comment is left in `bare`, a
 # space where a block comment stood, with its strings as they are.
 # A file's first line is read by `opens_file`: Rust drops one that
-# opens `#!` unless the first thing after it, comments and spaces
-# apart, is `[`, so such a line is read as empty, whatever it holds;
-# where that line ends inside a comment with nothing outside one,
-# what Rust makes of it lies further down than a line is read, and
-# `unplaced` says the reader can't tell.
+# opens `#!` unless the first thing after it is `[`, spaces and
+# comments apart, a block comment that documents being a thing and
+# no comment there (`/**` or `/*!`, but neither `/**/` nor `/***`).
+# Such a line is read as empty, whatever it holds; where it ends
+# inside a comment with nothing before that but spaces and
+# comments, what Rust makes of it lies further down than a line is
+# read, and `unplaced` says the reader can't tell.
 # The characters outside ASCII are made here from their bytes, so
 # this file holds none: one of two bytes, by whose length an awk
 # says whether it counts bytes; Rust's five spaces; and the mark of
@@ -429,20 +432,30 @@ reads_rust='
     if (text == "") return 1
     if (text ~ /(^|[^A-Za-z0-9_])r#$/ && shut != length(text) - 1) return 0
     last = substr(text, length(text), 1)
-    if (last ~ /[\t -~]/) return last !~ /[A-Za-z0-9_\047]/
+    if (last ~ /[\t\n\v\f\r -~]/) return last !~ /[A-Za-z0-9_\047]/
     return spaced(text)
   }
-  function opens_file(line,    mark, left, outside) {
+  function opens_file(line,    mark, rest, depth) {
     unplaced = 0
     mark = "'"${order_mark}"'"
     if (substr(line, 1, length(mark)) == mark) line = substr(line, length(mark) + 1)
     if (substr(line, 1, 2) != "#!") return line
-    left = left_open(substr(line, 3), "")
-    outside = bare
-    if (outside ~ /^[[:space:]]*\[/) return line
-    if (outside !~ /^[[:space:]]*$/) return ""
-    if (left != "") unplaced = 1
-    return line
+    rest = substr(line, 3)
+    for (;;) {
+      sub(/^[[:space:]]+/, "", rest)
+      if (rest !~ /^\/\*/) break
+      if (rest ~ /^\/\*(!|\*([^*\/]|$))/) return ""
+      depth = 0
+      do {
+        if (!match(rest, /\*\/|\/\*/)) {
+          unplaced = 1
+          return line
+        }
+        depth += substr(rest, RSTART, 2) == "/*" ? 1 : -1
+        rest = substr(rest, RSTART + 2)
+      } while (depth)
+    }
+    return rest ~ /^(\[|$)/ ? line : ""
   }
   function left_open(line, state,    i, j, c, depth, mark, kept, shut) {
     i = 1
@@ -476,11 +489,15 @@ reads_rust='
         } else if (substr(line, i + 1, 1) == "\\") {
           j = index(substr(line, i + 3), "\047")
           i += j ? j + 3 : 1
+          if (j) shut = i
         } else {
           j = i + 2
           if (substr(line, i + 1, 1) !~ /[\t -~]/ && byted())
             while (substr(line, j, 1) in trails) j++
-          i = substr(line, j, 1) == "\047" ? j + 1 : i + 1
+          if (substr(line, j, 1) == "\047") {
+            i = j + 1
+            shut = i
+          } else i++
         }
       } else if (state == "s") {
         if (!match(substr(line, i), /["\\]/)) break
@@ -595,13 +612,16 @@ names_by() {
   # the other, where its mark matches nothing asked of that side.
   # What a side left open is dropped where a file is named, at
   # its `diff` line, once it is said whether the file before ended
-  # with anything open, and again where the lines of the file
-  # begin, at its `@@`, the patch holding every line of the file
-  # as one run of them. So the lines that name the file open
-  # nothing for it, and a rule one of them matches finds nothing
-  # set, the `diff` line having cleared it. The first line of each side is
-  # read as a file is opened, by `opens_file`. Read plain, a line
-  # is itself on both sides and nothing is kept open.
+  # with anything open, so that a file the patch holds no line of
+  # is never said to end as the one before it did. It is dropped
+  # again where the lines of the file begin, at its `@@`, the
+  # patch holding every line of the file as one run of them: the
+  # lines that name the file stand between, and a path may hold
+  # what opens a comment, as a folder named `*` does. A rule one
+  # of those lines matches finds nothing set, the `diff` line
+  # having cleared it. The first line of each side is read as a
+  # file is opened, by `opens_file`. Read plain, a line is itself
+  # on both sides and nothing is kept open.
   {
     adds = cuts = $0
     if (!plain && /^[+ ]/) {
@@ -693,20 +713,27 @@ names_by() {
 # reading has there and it lacks said as `N` beside, so that no such
 # file is named fewer than the plain reading named it; and `A`, a
 # file and a name the plain reading alone has anywhere else: a test
-# written inside a comment or a string, or one below a line the
-# reader misread and closed again, which no file's end shows. Until
-# the change after 10 December 2026's fifth the reading less its
-# comments was the only one, and a line it misread hid every test
-# below it in that file with nothing said: three such lines were
-# found the day it landed.
+# written inside a comment, or one below a line the reader misread
+# and closed again, which no file's end shows. A name is weighed in
+# its own file and as often as each reading has it there. Either
+# reading failing fails this, so that a reader that died names
+# nothing rather than leaving its names to be said as the plain
+# reading's alone. Until the change after 10 December 2026's fifth
+# the reading less its comments was the only one, and a line it
+# misread hid every test below it in that file with nothing said:
+# three such lines were found the day it landed and three more the
+# day after.
 weighed() {
-  local patch
+  local patch less whole died
   patch=$(cat)
-  {
-    names_by "${1:-}" "" <<< "${patch}"
-    echo "="
-    names_by "${1:-}" plain <<< "${patch}"
-  } | awk -F '\t' '
+  less=$(names_by "${1:-}" "" <<< "${patch}")
+  died=$?
+  ((died == 0)) || return 1
+  whole=$(names_by "${1:-}" plain <<< "${patch}")
+  died=$?
+  ((died == 0)) || return 1
+  printf '%s\n=\n%s\n' "${less}" "${whole}" | awk -F '\t' '
+    $0 == "" { next }
     $0 == "=" { plain = 1; next }
     !plain && $2 == "!" { lost[$1] = 1; print "L\t" $1; next }
     !plain { got[$1, $2]++; print "N\t" $2; next }
@@ -717,22 +744,8 @@ weighed() {
 }
 # The tests a patch adds, a name a line, `?` for one no name can be
 # read for; asked as `named barred`, those of them that are barred.
-# A file the reader lost its place in is said beside, for the
-# writer, where all are asked for.
 named() {
-  weighed "${1:-}" | awk -F '\t' -v only="${1:-}" '
-    $1 == "N" { print $2 }
-    $1 == "L" && only == "" {
-      print "red-first: " $2 " is read here with no place kept in it: it ends inside a" \
-        " comment or a string, or its first line opens `#!` into a comment. The tests" \
-        " the plain reading names there are named as well." > "/dev/stderr"
-    }
-  '
-}
-# What the plain reading alone names in a patch, a line each as it
-# is said to the writer.
-alone() {
-  weighed | awk -F '\t' '$1 == "A" { print $2 ": " $3 " is named by the plain reading alone" }'
+  weighed "${1:-}" | awk -F '\t' '$1 == "N" { print $2 }'
 }
 # How git is asked for a patch: its own, of a file's lines, whatever
 # a writer's settings, the shell or an attribute in the tree would
@@ -783,11 +796,22 @@ fi
 # What the plain reading alone names is said here, a line a name,
 # and counted in the line this run ends on, 0 on almost every head:
 # a name above 0 is read by the head's writer, as a test written
-# inside a comment or a string, which is none, or as one this
-# reader lost, which is then judged by hand. A run that ends as a
-# head only taking back what main held reads no names and says no
-# count.
-lone=$(alone <<< "${shown}")
+# inside a comment, which is none, or as one this reader lost,
+# which is then judged by hand. A file the reader lost its place in
+# is said beside, once, on standard error, by what the whole change
+# holds of it: a commit of the range read by itself says none. A
+# run that ends as a head only taking back what main held reads no
+# names and says no count.
+both=$(weighed <<< "${shown}")
+awk -F '\t' '
+  $1 == "L" {
+    print "red-first: " $2 " is read here with no place kept in it: it ends inside a" \
+      " comment or a string, or its first line opens `#!` into a comment. The tests" \
+      " the plain reading names there are named as well."
+  }
+' <<< "${both}" >&2
+lone=$(awk -F '\t' '$1 == "A" { print $2 ": " $3 " is named by the plain reading alone" }' \
+  <<< "${both}")
 lone_count=0
 if [[ -n ${lone} ]]; then
   echo "${lone}"
