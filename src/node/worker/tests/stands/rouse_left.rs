@@ -1,7 +1,10 @@
 //! Which names a session out of reach has left, as a room's node
 //! reads a leader's names and a leader's word: each one a session
 //! that ended went by, where that one's presence was written
-//! later than its own. Each presence says when it was written,
+//! later than its own. A name it lends is told left in whatever
+//! letters the ended one listed it, and its word of who leads one
+//! only where that one listed it letter for letter, as news finds
+//! its sender. Each presence says when it was written,
 //! and only that is read: a session in reach has left none, and a
 //! time that does not read tells of none left.
 
@@ -191,7 +194,8 @@ async fn a_session_out_of_reach_that_left_the_name_a_seat_says_lends_the_seat_no
     }
 }
 
-// Nor is its word of who leads an address it left read: the word
+// Nor is its word of who leads an address it left read, where the
+// one that ended lists the address letter for letter: the word
 // there is that of the session that took the address up and
 // ended, whichever the node reads first.
 #[tokio::test]
@@ -249,23 +253,21 @@ async fn news_of_two_ended_sessions_is_the_leaders_the_one_written_later_named()
 // reach lists the address in.
 #[tokio::test]
 async fn news_is_read_by_the_word_of_the_one_that_ended_later_under_its_senders_letters() {
-    for far_as in ["0e99", "0011"] {
-        let room = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = grouped_room(room.path()).await;
-        let (_, wake, _) = hold_of(&shared);
-        let mut far = presence(far_as, "7wrkr1");
-        far["orchestratedBy"] = json!("OTHER1");
-        out_of_reach(&shared, far_as, far);
-        let mut ended = presence("0a11", "7WRKR1");
-        ended["orchestratedBy"] = json!("3WRKR5");
-        ended_here(&shared, "0a11", ended, Some(LATER));
-        let told = lands(&shared, &news(0)).await;
-        assert_eq!(
-            woken_for(&wake),
-            Some(told),
-            "news under the letters the ended one lists, beside {far_as} listing others"
-        );
-    }
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = grouped_room(room.path()).await;
+    let (_, wake, _) = hold_of(&shared);
+    let mut far = presence("0e99", "7wrkr1");
+    far["orchestratedBy"] = json!("OTHER1");
+    out_of_reach(&shared, "0e99", far);
+    let mut ended = presence("0a11", "7WRKR1");
+    ended["orchestratedBy"] = json!("3WRKR5");
+    ended_here(&shared, "0a11", ended, Some(LATER));
+    let told = lands(&shared, &news(0)).await;
+    assert_eq!(
+        woken_for(&wake),
+        Some(told),
+        "news under the letters the ended one lists, beside one listing others"
+    );
 }
 
 // The same council: the word under a name told left was dropped
@@ -276,24 +278,130 @@ async fn news_is_read_by_the_word_of_the_one_that_ended_later_under_its_senders_
 // sender's letters and the seat slept on news of a session it
 // leads. What the one out of reach says of who leads an address is
 // read until one that ended later lists that address letter for
-// letter, whichever the node reads first.
+// letter. The two words sit under different letters, so no order
+// of reading tells them apart, and the case lays one (our council
+// 000130).
 #[tokio::test]
 async fn news_under_letters_no_later_end_lists_is_read_by_the_word_of_the_one_out_of_reach() {
-    for far_as in ["0e99", "0011"] {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = grouped_room(room.path()).await;
+    let (_, wake, _) = hold_of(&shared);
+    let mut far = presence("0e99", "7WRKR1");
+    far["orchestratedBy"] = json!("3WRKR5");
+    out_of_reach(&shared, "0e99", far);
+    let mut ended = presence("0a11", "7wrkr1");
+    ended["orchestratedBy"] = json!("OTHER1");
+    ended_here(&shared, "0a11", ended, Some(LATER));
+    let told = lands(&shared, &news(0)).await;
+    assert_eq!(
+        woken_for(&wake),
+        Some(told),
+        "news under letters the one out of reach lists and the ended one does not"
+    );
+}
+
+// Our council on the change that dropped such a word by its own
+// letters (000129, 10 December 2026): the case above that lays the
+// one out of reach under other letters than the news holds how a
+// word is kept, not when one is dropped, and nothing held that
+// alone. A word is kept under the letters its session lists and
+// found by its sender's very letters, so one that lists the
+// address in other letters says nothing of news under these.
+#[tokio::test]
+async fn news_finds_no_word_a_session_lists_under_other_letters_than_its_senders() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = grouped_room(room.path()).await;
+    let mut far = presence("0e99", "7wrkr1");
+    far["orchestratedBy"] = json!("3WRKR5");
+    out_of_reach(&shared, "0e99", far);
+    wakes_none(&shared, &[news(0)]).await;
+}
+
+// The same council: every case of a word laid the session out of
+// reach with one address, so nothing held that its word is dropped
+// name by name, as its names are lent. One that lists two, of
+// which a later end took one letter for letter, still says who
+// leads the other, and under the one it left the ended one's word
+// is read.
+#[tokio::test]
+async fn a_session_out_of_reach_that_left_one_name_still_says_who_leads_another() {
+    for (taken, far_says, ended_says) in [
+        ("ALT002", "3WRKR5", "OTHER1"),
+        ("7WRKR1", "OTHER1", "3WRKR5"),
+    ] {
         let room = tempfile::tempdir().expect("a temporary folder");
         let (shared, _holdings) = grouped_room(room.path()).await;
         let (_, wake, _) = hold_of(&shared);
-        let mut far = presence(far_as, "7WRKR1");
-        far["orchestratedBy"] = json!("3WRKR5");
-        out_of_reach(&shared, far_as, far);
-        let mut ended = presence("0a11", "7wrkr1");
-        ended["orchestratedBy"] = json!("OTHER1");
+        let mut far = presence("0e99", "7WRKR1");
+        far["addresses"] = json!(["7WRKR1", "ALT002"]);
+        far["orchestratedBy"] = json!(far_says);
+        out_of_reach(&shared, "0e99", far);
+        let mut ended = presence("0a11", taken);
+        ended["orchestratedBy"] = json!(ended_says);
         ended_here(&shared, "0a11", ended, Some(LATER));
         let told = lands(&shared, &news(0)).await;
         assert_eq!(
             woken_for(&wake),
             Some(told),
-            "news under letters {far_as} out of reach lists and the ended one does not"
+            "news from 7WRKR1 where the one that ended later took {taken}"
+        );
+    }
+}
+
+// The same council, and our pair's read of that change: no case
+// laid two later ends beside the one out of reach. Where one
+// lists the sender's letters and another lists the address in
+// others, the first drops the word and its own is read, whichever
+// the node reads first.
+#[tokio::test]
+async fn of_two_later_ends_the_one_that_lists_the_senders_letters_says_who_leads_them() {
+    for (exact_as, other_as) in [("0a11", "0b22"), ("0b22", "0a11")] {
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _holdings) = grouped_room(room.path()).await;
+        let (_, wake, _) = hold_of(&shared);
+        let mut far = presence("0e99", "7WRKR1");
+        far["orchestratedBy"] = json!("OTHER1");
+        out_of_reach(&shared, "0e99", far);
+        let mut other = presence(other_as, "7wrkr1");
+        other["orchestratedBy"] = json!("OTHER1");
+        ended_here(&shared, other_as, other, Some(LATER));
+        let mut exact = presence(exact_as, "7WRKR1");
+        exact["orchestratedBy"] = json!("3WRKR5");
+        ended_here(&shared, exact_as, exact, Some(LATER));
+        let told = lands(&shared, &news(0)).await;
+        assert_eq!(
+            woken_for(&wake),
+            Some(told),
+            "news where {exact_as} listed the sender's letters and {other_as} others"
+        );
+    }
+}
+
+// The same council: the word that stands under a left name is not
+// always the later end's. Two ended words are ranked by whether
+// each names a leader before the time each says, so an older ended
+// one that names a leader is read over a later one that names
+// none, though only the later one made the one out of reach leave
+// the name. This holds what is read; whether the later end's none
+// should stand is for the page's keeper to rule.
+#[tokio::test]
+async fn an_older_ended_word_that_names_a_leader_is_read_where_the_later_end_names_none() {
+    for (older_as, later_as) in [("0a11", "0b22"), ("0b22", "0a11")] {
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _holdings) = grouped_room(room.path()).await;
+        let (_, wake, _) = hold_of(&shared);
+        let mut far = presence("0e99", "7WRKR1");
+        far["orchestratedBy"] = json!("OTHER1");
+        out_of_reach(&shared, "0e99", far);
+        let mut older = presence(older_as, "7WRKR1");
+        older["orchestratedBy"] = json!("3WRKR5");
+        ended_here(&shared, older_as, older, Some("2026-11-24T06:00:00Z"));
+        ended_here(&shared, later_as, presence(later_as, "7WRKR1"), Some(LATER));
+        let told = lands(&shared, &news(0)).await;
+        assert_eq!(
+            woken_for(&wake),
+            Some(told),
+            "news where {older_as} named the seat an hour before and {later_as} named none"
         );
     }
 }
