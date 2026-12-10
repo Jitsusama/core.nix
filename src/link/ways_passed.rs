@@ -382,8 +382,10 @@ impl Passing {
         }
         let held = match kept(&file, &name, now) {
             Ok(held) => held,
-            Err(Unkept::None) => None,
-            Err(Unkept::Refused(why)) => {
+            // A file of no bytes is no record: what is said is kept
+            // over it as over none.
+            Err(Unkept::None | Unkept::Empty) => None,
+            Err(Unkept::NoWay(why) | Unkept::Refused(why)) => {
                 return Err(format!("the way held to {name} stands unread: {why}"));
             }
         };
