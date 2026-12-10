@@ -25,7 +25,8 @@
 //! then, together, the runs of those the act isn't for (`node.rs`).
 //! So one that doesn't answer holds its lot up by a limit for each of
 //! the two at most, and a later lot by as much; a machine that takes
-//! the run waits out the slowest node of its own lot until it is
+//! the run waits out the slowest node of its own lot, and the slowest
+//! run of a machine in it known to take one, until it is
 //! known to take one, and is asked its run beside the lot's acts from
 //! then on, until a run there fails or this daemon starts again. A
 //! machine that couldn't take what it was given is tried again after a
