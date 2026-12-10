@@ -59,7 +59,11 @@ let
       pkgs.coreutils
       pkgs.e2fsprogs
       pkgs.findutils
+      # Reads every process's table of mounts for an image's loop device.
+      pkgs.gnugrep
       pkgs.util-linux
+      # udevadm comes on NixOS's default path for every unit, the running
+      # systemd's, which speaks to its own udevd.
     ];
     text = builtins.readFile ./builds.sh;
   };

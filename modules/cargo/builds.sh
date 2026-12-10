@@ -120,13 +120,44 @@ left() {
     "$1" "$2" "$3" "and is left as it was: $4" >&2
 }
 
-# The loop device IMAGE is attached to, or nothing where it's attached to
-# none. It fails where losetup can't say, so no failure reads as none.
+# The loop device IMAGE is attached to whole, from its first byte to its
+# last, or nothing where it's attached to none: one over a part of the
+# file isn't this filesystem. It fails where losetup can't say, by its
+# own return, since a substitution's shell doesn't end at a failure, so
+# no failure reads as none.
 attached_to() {
-  local listing loop
-  listing=$(losetup -n -O NAME -j "$1")
-  read -r loop _ <<<"$listing"
-  echo "$loop"
+  local listing loop offset limit
+  listing=$(losetup -n -O NAME,OFFSET,SIZELIMIT -j "$1") || return
+  while read -r loop offset limit; do
+    if [ "$offset" = 0 ] && [ "$limit" = 0 ]; then
+      echo "$loop"
+      return
+    fi
+  done <<<"$listing"
+}
+
+# Whether the filesystem on the loop device LOOP is live, said as yes or
+# no: yes where any process's table of mounts names the device, as a
+# container's own does. A device nothing has mounted is one a mount that
+# failed left attached, or one udev still reads as it's let go. It fails
+# where the device's number can't be read.
+live() {
+  local number
+  number=$(stat -c '%Hr:%Lr' "$1") || return
+  # A process that ends as it's read is passed by.
+  if grep -Eqs "^[0-9]+ [0-9]+ $number " /proc/[0-9]*/mountinfo; then
+    echo yes
+  else
+    echo no
+  fi
+}
+
+# Lets go of the loop device LOOP and waits for udev to have read it,
+# since the device stays attached while udev's reading of it is open, and
+# the copy passes by an image still attached.
+let_loose() {
+  losetup -d "$1" || true
+  udevadm settle --timeout=10 || true
 }
 
 # Whether IMAGE, holding HELD bytes of a Btrfs disk for the USED its
@@ -138,7 +169,7 @@ attached_to() {
 # the attaching then declines. Why not is said where it's worth a line.
 # Any MARK after USED puts it off a week from when it was last written,
 # as a failed copy's does: a let-go's own, which a start never reads, so
-# nothing an account does while the machine is up stops a start's copy.
+# a let-go put off never puts off a start's copy.
 wanted() {
   local image=$1 held=$2 used=$3 disk mark young recent="" size holds uses most blocks block
   shift 3
@@ -194,7 +225,9 @@ let_go() {
   if [ "$kind" != btrfs ]; then
     return 0
   fi
-  attached=$(losetup -j "$image" 2>/dev/null) || attached=""
+  # Any device over the file, a part of it too; where losetup can't say,
+  # the image is left as it was.
+  attached=$(losetup -j "$image") || return 0
   if [ -n "$attached" ]; then
     printf 'cargo-builds: %s is still attached, so it is left as it was: %s\n' \
       "$image" "$attached" >&2
@@ -259,17 +292,26 @@ attach() {
   shift 3
   mkdir -p "$(dirname "$image")" "$folder"
   # An image still attached while its folder is unmounted has a filesystem
-  # that may be live, as under a container's own mount of it, so it's
-  # mounted through the loop device it has: a check of its file, or a
-  # second device, would give one filesystem two writers.
-  local open=""
+  # that may be live, as under a container's own mount of it. Where some
+  # table of mounts names its loop device it's mounted through that
+  # device: a check of its file, or a second device, would give one
+  # filesystem two writers. A device nothing has mounted is let go, and
+  # the image is checked and attached as one attached nowhere.
+  local open="" lives=no
   if [ -e "$image" ] && ! mountpoint -q "$folder"; then
     open=$(attached_to "$image")
   fi
   if [ -n "$open" ]; then
+    lives=$(live "$open")
+  fi
+  if [ "$lives" = yes ]; then
     printf 'cargo-builds: %s is open elsewhere while unmounted, %s, %s %s\n' "$image" \
       "as under a mount of its own" "so it's mounted as it is, through" "$open" >&2
     mount -o noatime,discard "$open" "$folder"
+  elif [ -n "$open" ]; then
+    printf 'cargo-builds: %s is attached to %s, which nothing has mounted, %s\n' "$image" \
+      "$open" "so the device is let go" >&2
+    let_loose "$open"
   fi
   # A machine stopped mid-build leaves the image as a crash would. What it
   # holds is only cache, so one past repairing is made again.
@@ -374,22 +416,41 @@ unmounted=()
 
 # Mounts the folder a let-go unmounted, where it ends before it has, as
 # when a step of attaching fails or the unit is stopped: through the loop
-# device the image is still attached to, or a new one, as it was. Its note
-# stays where that fails, for the next let-go to attach it. One still
-# mounted, as where the let-go ended as it unmounted, is left so.
+# device the image is still attached to, or a new one, as it was, and
+# without the copy it was making. Its note stays where that fails, for
+# the next let-go to attach it, and where the folder is found mounted,
+# since an unmounting begun may still land; a let-go that finds the
+# folder mounted clears it.
+#
+# Nothing the let-go started is still at work on the image by then: a
+# signal that ends the let-go is taken only once the step under way has
+# ended (ended_by), so the folder is never mounted under a check or a
+# copy still writing.
 back() {
   local image=${unmounted[0]} folder=${unmounted[1]} loop note
-  if ! mountpoint -q "$folder"; then
-    loop=$(attached_to "$image")
-    if [ -z "$loop" ]; then
-      loop=$(losetup --find --show --direct-io=on "$image")
-    fi
-    mount -o noatime,discard "$loop" "$folder"
-    printf 'cargo-builds: %s is mounted again as it was, its let-go having ended early\n' \
-      "$folder" >&2
+  if mountpoint -q "$folder"; then
+    return 0
   fi
+  rm -f -- "$image.new"
+  loop=$(attached_to "$image")
+  if [ -z "$loop" ]; then
+    loop=$(losetup --find --show --direct-io=on "$image")
+  fi
+  mount -o noatime,discard "$loop" "$folder"
+  printf 'cargo-builds: %s is mounted again as it was, its let-go having ended early\n' \
+    "$folder" >&2
   note=$(beside "$folder" unmounted)
   rm -f -- "$note"
+}
+
+# Ends the let-go as the signal numbered would have, once the step under
+# way has ended: bash takes a trapped signal only between its commands,
+# so the unmounting, a check or the copy's making is never left running
+# under the folder mounted again. A unit's stop signals every step too,
+# so each ends at once; one signalled alone waits out its step, a copy's
+# five minutes at most.
+ended_by() {
+  exit $((128 + $1))
 }
 
 # Copies a mounted image afresh where nothing holds its folder: a start
@@ -458,13 +519,16 @@ idle() {
   touch "$note"
   unmounted=("$image" "$folder")
   trap back EXIT
+  trap 'ended_by 1' HUP
+  trap 'ended_by 2' INT
+  trap 'ended_by 15' TERM
   if ! why=$(umount "$folder" 2>&1); then
-    trap - EXIT
+    trap - EXIT HUP INT TERM
     rm -f -- "$note"
     printf 'cargo-builds: %s is left mounted, and its image as it was: %s\n' "$folder" "$why"
     return 0
   fi
-  losetup -d "$loop" || true
+  let_loose "$loop"
   attach "$@"
   after=$(stat -c %i "$image") || after=$before
   if [ "$after" = "$before" ]; then
@@ -474,7 +538,7 @@ idle() {
   else
     rm -f -- "$image.put-off" || true
   fi
-  trap - EXIT
+  trap - EXIT HUP INT TERM
   rm -f -- "$note"
 }
 
