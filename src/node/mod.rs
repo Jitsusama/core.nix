@@ -4904,10 +4904,16 @@ fn hold_noted(
 /// node started, or else the one kept when a link last did
 /// ([`Store::named_over`]), the name [`stood_aside`] reads it stopped
 /// by, so a stop a node lays as it starts, of a machine no link has
-/// named since, ends as any other does.
+/// named since, ends as any other does. A way named as the machine
+/// that keeps copies is ([`link::copies::says_its_name`]) marks
+/// nothing: a far end over it that says that name is refused, and
+/// nothing is kept or moved under the name by any way but that
+/// machine's own dial, which names none.
 fn said_otherwise(dial: &impl Dial, store: &impl Store) {
     let kept = || dial.lasting().and_then(|way| store.named_over(&way));
-    if let Some(machine) = dial.machine().or_else(kept) {
+    if let Some(machine) = dial.machine().or_else(kept)
+        && !link::copies::says_its_name(store, &machine)
+    {
         store::no_longer_stopped(store, &machine);
     }
 }
@@ -4926,7 +4932,9 @@ fn said_otherwise(dial: &impl Dial, store: &impl Store) {
 /// stopped as out of reach; one no link over its way ever named reads as
 /// it last did. One `said` to be gone reads stopped no longer, as a
 /// way in that said anything else has it ([`said_otherwise`]), and
-/// only waits.
+/// only waits. One named as the machine that keeps copies is
+/// ([`link::copies::says_its_name`]) reads as it did, said once, and
+/// its sessions stay: nothing is kept or moved under that name.
 async fn stood_aside(
     dial: &impl Dial,
     store: &impl Store,
@@ -4955,6 +4963,17 @@ async fn stood_aside(
         named.afresh(write).await;
         return;
     };
+    if link::copies::says_its_name(store, &machine) {
+        said!(
+            "{} is said stopped, and its machine is named {machine}, the name this node is \
+             told the machine that keeps copies of the quests this machine shares says, \
+             which is reached by the dial held to a file of keys alone: nothing is kept or \
+             moved under that name",
+            dial.describe()
+        );
+        named.afresh(write).await;
+        return;
+    }
     match store::stopped_unheld(store, &machine, at, by) {
         store::StopSaid::Reads(Readiness::Stopped) => {
             said!("{machine} reads stopped till it is named afresh");

@@ -3846,7 +3846,14 @@ Three seams shape a link:
   that name, whatever the case of its letters, is refused,
   having been said this node's hello and no more, and nothing
   is kept or moved under the name: a machine can't both keep
-  copies and link plainly under one name. The node's own dials
+  copies and link plainly under one name. Nor is anything as
+  the node dials such a way again: where a way in whose machine
+  said that name, or is kept under it, says that machine is
+  stopped, or says anything else of it, no record under the
+  name is moved and no claim of it is tried, said in the log
+  where it is said stopped; and a way pinned to that name
+  whose far end says another has why it is refused kept
+  under no name. The node's own dials
   go by its start line. A link that comes in is a process of
   its own, told the name by its node as it asks where the node
   keeps its folders, before it says hello; its refusal is said
