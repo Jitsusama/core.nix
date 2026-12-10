@@ -17,7 +17,7 @@ fn canary_said() -> [String; 3] {
     [
         CANARY.to_owned(),
         STANDARD.encode(CANARY),
-        CANARY.bytes().map(|byte| format!("{byte:02x}")).collect(),
+        CANARY.bytes().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>().concat(),
     ]
 }
 
@@ -245,7 +245,7 @@ async fn a_room_with_no_place_to_run_a_secret_s_command_keeps_and_says_nothing_o
         );
         assert_eq!(
             files_saying(dir.path(), &form),
-            [PathBuf::new(); 0],
+            Vec::<PathBuf>::new(),
             "and no file it keeps does"
         );
     }

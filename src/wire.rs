@@ -3387,7 +3387,7 @@ mod tests {
         [
             raw.to_owned(),
             base64::engine::general_purpose::STANDARD.encode(raw),
-            raw.bytes().map(|byte| format!("{byte:02x}")).collect(),
+            raw.bytes().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>().concat(),
         ]
     }
 
