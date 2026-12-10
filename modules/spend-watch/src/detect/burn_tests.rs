@@ -143,6 +143,89 @@ fn kept_minutes_are_read_whole_once_and_then_by_the_hour_that_moved() {
     );
 }
 
+// A history holding only what a case adds, and a window that begins at
+// half past an hour, with a turn before it in that hour and one after,
+// so what a read gives is told against the turns themselves.
+fn sparse() -> (History, f64) {
+    let history = History::memory();
+    let from = crate::time::hour_start(crate::time::hour_of(NOW - 56.0 * DAY)) + 1800.0;
+    turn(&history, "before", from - 600.0, 1.0);
+    turn(&history, "after", from + 600.0, 2.0);
+    (history, from)
+}
+
+fn spent(at: f64, dollars: f64, session: &str) -> ByMinute {
+    ByMinute::from([(crate::time::minute_of(at), (dollars, session.to_string()))])
+}
+
+// The window's first hour is kept whole, so its minutes before the
+// window are held and never given.
+#[test]
+fn kept_minutes_give_none_from_before_the_window() {
+    let (history, from) = sparse();
+    let mut kept = Minutes::default();
+    let after = spent(from + 600.0, 2.0, "after");
+    assert_eq!(
+        kept.read(&history, from, NOW).unwrap(),
+        after,
+        "a first read didn't give the window's one turn alone"
+    );
+    assert_eq!(
+        kept.read(&history, from, NOW + 1.0).unwrap(),
+        after,
+        "a kept read didn't give the window's one turn alone"
+    );
+    assert_eq!(kept.whole, 1, "the second read wasn't a kept one");
+}
+
+// A window that moves on an hour in the pass where a kept hour moves
+// reads that hour and the one that ended, drops the hour it left, and
+// reads nothing for a turn arriving late in the hour it left.
+#[test]
+fn kept_minutes_follow_a_window_that_moves_as_an_hour_moves() {
+    let (history, from) = sparse();
+    let mut kept = Minutes::default();
+    kept.read(&history, from, NOW).unwrap();
+    turn(&history, "moved", from + 2.0 * HOUR, 3.0);
+    turn(&history, "left", from + 700.0, 4.0);
+    let read = kept.read(&history, from + HOUR, NOW + HOUR).unwrap();
+    let held = kept.gone.as_ref().expect("the hours read weren't kept");
+    assert_eq!(
+        held.by_minute.keys().next(),
+        Some(&crate::time::minute_of(from + 2.0 * HOUR)),
+        "minutes of the hour the window left were kept"
+    );
+    assert_eq!(
+        read,
+        spent(from + 2.0 * HOUR, 3.0, "moved"),
+        "a window that moved as an hour moved didn't give that hour's turn alone"
+    );
+    assert_eq!(
+        (kept.whole, kept.again),
+        (1, 2),
+        "more was read than the hour that moved and the hour that ended"
+    );
+}
+
+// A history whose moves begin again under a running daemon, as one taken
+// back to an older copy, is read whole: the move kept says nothing of it.
+#[test]
+fn kept_minutes_are_read_whole_from_a_history_taken_back() {
+    let (history, from) = sparse();
+    let mut kept = Minutes::default();
+    kept.read(&history, from, NOW).unwrap();
+    history
+        .db
+        .execute_batch("DELETE FROM turns WHERE session = 'after'; DELETE FROM hour_moves")
+        .unwrap();
+    assert_eq!(
+        kept.read(&history, from, NOW + 1.0).unwrap(),
+        ByMinute::new(),
+        "a turn the history no longer holds was given"
+    );
+    assert_eq!(kept.whole, 2, "a history taken back wasn't read whole");
+}
+
 #[test]
 fn an_ordinary_hour_is_no_burn() {
     let history = ordinary();
