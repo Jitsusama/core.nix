@@ -473,6 +473,10 @@ fn an_ask_no_set_took_ends_when_told_to_and_says_why_once_where_told_later() {
         "what the foot says of each ending"
     );
     assert_ne!(LAPSED, UNREAD, "two endings say one thing");
+    assert!(
+        !UNREAD.contains("asks again"),
+        "a page that can't be read advises an ask that ends the same way: {UNREAD}"
+    );
     // A new ask starts over: one that lapsed before says nothing of it.
     assert!(ask_of(&page), "his ask after two ended was not taken");
     ask_unread(&page);
