@@ -28,7 +28,7 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{Value, json};
 
 use crate::reopen::Kept;
-use crate::session::Session;
+use crate::session::{Session, shaped};
 
 /// The way of one whose window here shut under it.
 pub const SHUT: &str = "shut";
@@ -155,16 +155,14 @@ impl Kept {
 }
 
 /// The cuts told before the node had said its sessions, each an address
-/// and when, held until it has: never more than `SHUT_MOST`, nor an
-/// address longer than `ADDRESS_MOST`, since any program may tell one.
+/// and when, held until it has: never more than `SHUT_MOST`, nor one
+/// out of an address's shape (session.rs), since any program may tell
+/// one and no session goes by such.
 #[derive(Default)]
 pub struct Unplaced {
     heard: bool,
     held: Vec<(String, i64)>,
 }
-
-/// The longest address a cut is held by.
-const ADDRESS_MOST: usize = 64;
 
 impl Unplaced {
     /// Holds the cut at `address`, told at `now`, where the node hasn't
@@ -172,7 +170,7 @@ impl Unplaced {
     /// Whether it's held: not once the node has, when a cut that names no
     /// session running elsewhere names none.
     pub fn hold(&mut self, address: &str, now: i64) -> bool {
-        if self.heard || address.is_empty() || address.len() > ADDRESS_MOST {
+        if self.heard || !shaped(address) {
             return false;
         }
         self.joined(address);
@@ -490,8 +488,7 @@ mod tests {
         // The newest of an address, none after the node has said, and
         // none of a session joined again meanwhile.
         let mut unplaced = Unplaced::default();
-        let long = "A".repeat(ADDRESS_MOST + 1);
-        let held: Vec<bool> = ["SKIFF1", "", long.as_str(), "DORY02", "SKIFF1"]
+        let held: Vec<bool> = ["SKIFF1", "", "SKIFF-1", "DORY02", "SKIFF1"]
             .into_iter()
             .zip(1..)
             .map(|(address, at)| unplaced.hold(address, at))

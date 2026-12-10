@@ -31,7 +31,7 @@ use serde_json::{Map, Value, json};
 
 use crate::file;
 use crate::served::PLACE;
-use crate::session::{Lives, Session};
+use crate::session::{Lives, Session, capitals};
 use crate::windows::UNTOLD;
 
 /// The kind it's served as.
@@ -148,9 +148,9 @@ pub fn now<'a>(
     let leaders: HashSet<String> = sessions
         .clone()
         .filter(|one| matches!(one.lives(), Lives::Running | Lives::Parked))
-        .filter_map(|one| one.presence()?.get("orchestratedBy")?.as_str())
+        .map(Session::led_by)
         .filter(|address| !address.is_empty())
-        .map(str::to_uppercase)
+        .map(capitals)
         .collect();
     let windows: HashMap<&str, &str> = paired
         .iter()
@@ -171,7 +171,7 @@ pub fn now<'a>(
             };
             let leads = one
                 .addresses()
-                .any(|address| leaders.contains(&address.to_uppercase()));
+                .any(|address| leaders.contains(&capitals(address)));
             let Some(mut place) = desk.at(window, Map::new()) else {
                 return Some((id.to_owned(), unplaced()));
             };
@@ -179,12 +179,9 @@ pub fn now<'a>(
             // The orchestrator it sits under, so Reopen Them All puts it
             // back on that one's workspace whatever number the workspace
             // has after a boot (Sessions.qml's opensOn, Places.js's homeOf).
-            let under = one
-                .presence()?
-                .get("orchestratedBy")
-                .and_then(Value::as_str);
-            if let Some(under) = under.filter(|under| !under.is_empty()) {
-                place.insert("under".into(), json!(under.to_uppercase()));
+            let under = one.led_by();
+            if !under.is_empty() {
+                place.insert("under".into(), json!(capitals(under)));
             }
             Some((id.to_owned(), Value::Object(place)))
         })
