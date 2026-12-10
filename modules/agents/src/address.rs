@@ -6,7 +6,7 @@
 //! matched, shown or sent.
 
 use std::collections::HashSet;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use serde_json::Value;
 
@@ -49,20 +49,30 @@ fn said_in(said: &mut HashSet<String>, name: &str) -> Option<bool> {
 /// The most of a name a line shows: twice an address's most.
 const SHOWN_MOST: usize = 2 * ADDRESS_MOST;
 
-/// A name as a line shows it: its first `SHOWN_MOST` characters, cut
-/// before they're spelt so the line always holds a whole quoted string
-/// and a long name costs no more than a short one, each outside
-/// printable ASCII spelt out (the long s as `\u{17f}`, a line break as
-/// `\n`, a letter no face draws by its number), and said to go on
-/// where it was cut.
-fn spelt(name: &str) -> String {
-    let cut: String = name.chars().take(SHOWN_MOST).collect();
-    let on = if name.chars().nth(SHOWN_MOST).is_some() {
+/// The most of a session's id a line shows: pi's is a UUID's 36
+/// characters, which a line cut at a name's most never said whole, so
+/// it couldn't be looked up by.
+const SESSION_MOST: usize = 40;
+
+/// A name as a line shows it: its first `most` characters, cut before
+/// they're spelt so the line always holds a whole quoted string and a
+/// long name costs no more than a short one, each outside printable
+/// ASCII spelt out (the long s as `\u{17f}`, a line break as `\n`, a
+/// letter no face draws by its number), and said to go on where it was
+/// cut.
+fn spelt_to(name: &str, most: usize) -> String {
+    let cut: String = name.chars().take(most).collect();
+    let on = if name.chars().nth(most).is_some() {
         " and on"
     } else {
         ""
     };
     format!("\"{}\"{on}", cut.escape_default())
+}
+
+/// A name where an address goes, as a line shows it (`spelt_to`).
+fn spelt(name: &str) -> String {
+    spelt_to(name, SHOWN_MOST)
 }
 
 /// What stands where a name goes, as a line shows it: a string spelt
@@ -79,22 +89,29 @@ fn shown(entry: &Value) -> String {
     }
 }
 
-/// The lines the journal is given for `session`'s presence naming
-/// `named` (as `shown` or `spelt` show it) in its `field`, which is no
-/// address, given those `said` before: one, once for each session,
-/// field and name, so the line says whose presence to look at and a
-/// second session naming the same isn't left unsaid; and after the
-/// last that will be said, a line saying so, since any refused past it
-/// leaves none until the daemon starts again.
-fn lines(said: &mut HashSet<String>, session: &str, field: &str, named: &str) -> Vec<String> {
-    let whose = spelt(session);
-    let Some(last) = said_in(said, &format!("{whose} {field} {named}")) else {
+/// What's wrong with a presence naming `named` (as `shown` shows it) in
+/// its `field`, as a line says it.
+fn misnamed(field: &str, named: &str) -> String {
+    format!("names {named} in its {field}, which has no address's shape")
+}
+
+/// The lines the journal is given for what's `wrong` in `session`'s
+/// presence where an address goes (`misnamed`, or `list_of`'s words),
+/// given those `said` before: one, once for each session and wrong,
+/// so the line says whose presence to look at and a second session
+/// naming the same isn't left unsaid; and after the last that will be
+/// said, a line saying so, since any refused past it leaves none until
+/// the daemon starts again. Nothing is spelt once the last has been
+/// said.
+fn lines(said: &mut HashSet<String>, session: &str, wrong: &str) -> Vec<String> {
+    if said.len() >= REFUSED_MOST {
+        return Vec::new();
+    }
+    let whose = spelt_to(session, SESSION_MOST);
+    let Some(last) = said_in(said, &format!("{whose} {wrong}")) else {
         return Vec::new();
     };
-    let line = format!(
-        "agents: session {whose}'s presence names {named} in its {field}, which has no \
-         address's shape, so it's read as naming none"
-    );
+    let line = format!("agents: session {whose}'s presence {wrong}, so it's read as naming none");
     let ends = format!(
         "agents: that's the last such name said: {REFUSED_MOST} are, and any more go unsaid \
          until this daemon starts again"
@@ -102,57 +119,74 @@ fn lines(said: &mut HashSet<String>, session: &str, field: &str, named: &str) ->
     if last { vec![line, ends] } else { vec![line] }
 }
 
-/// Says in the journal what `lines` gives. Every reader after reads the
-/// session as going by none and says only that.
-fn refused(session: &str, field: &str, named: &str) {
+/// What was `read` of `session`'s presence, or none where what stands
+/// there is refused (the read's own words for what's wrong), and with
+/// it the lines that says (`lines`), given those `said` before.
+fn read_in<T>(
+    said: &mut HashSet<String>,
+    session: &str,
+    read: Result<T, String>,
+) -> (Option<T>, Vec<String>) {
+    match read {
+        Ok(read) => (Some(read), Vec::new()),
+        Err(wrong) => (None, lines(said, session, &wrong)),
+    }
+}
+
+/// What was `read` of `session`'s presence, a refusal said in the
+/// journal (`read_in`). Every reader after reads the session as going
+/// by none and says only that. The lines are written once the said
+/// ones are let go, and a lock another thread died holding is taken as
+/// it stands, so a failed write silences nothing after it.
+fn or_said<T>(session: &str, read: Result<T, String>) -> Option<T> {
     static SAID: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
-    let Ok(mut said) = SAID.get_or_init(Mutex::default).lock() else {
-        return;
+    let (read, lines) = match read {
+        Ok(read) => return Some(read),
+        refused => {
+            let mut said = SAID
+                .get_or_init(Mutex::default)
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            read_in(&mut said, session, refused)
+        }
     };
-    for line in lines(&mut said, session, field, named) {
+    for line in lines {
         eprintln!("{line}");
     }
+    read
 }
 
-/// What was `read` of `session`'s presence in its `field`, or none
-/// where what stands there is refused, which is then said (`refused`)
-/// as the read shows it.
-fn or_said<T>(session: &str, field: &str, read: Result<T, String>) -> Option<T> {
-    match read {
-        Ok(read) => Some(read),
-        Err(named) => {
-            refused(session, field, &named);
-            None
-        }
+/// What a presence's `field` names: none where it's left out or empty,
+/// which is how a field says none, the name where it has an address's
+/// shape, else what's wrong with what stands there, a name out of the
+/// shape or what's no string at all (`misnamed`).
+fn field_of<'a>(field: &str, named: Option<&'a Value>) -> Result<Option<&'a str>, String> {
+    match named {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(name)) if name.is_empty() => Ok(None),
+        Some(Value::String(name)) if shaped(name) => Ok(Some(name)),
+        Some(other) => Err(misnamed(field, &shown(other))),
     }
 }
 
-/// `name` where it has an address's shape, else how a line shows it.
-fn name_of(name: &str) -> Result<&str, String> {
-    if shaped(name) {
-        Ok(name)
-    } else {
-        Err(spelt(name))
-    }
-}
-
-/// `name` where it has an address's shape. One that hasn't is said as
-/// what `session`'s presence names in its `field`, but for an empty
-/// one, which is how a field says none.
-pub fn kept<'a>(session: &str, field: &str, name: &'a str) -> Option<&'a str> {
-    if name.is_empty() {
-        return None;
-    }
-    or_said(session, field, name_of(name))
+/// The name `session`'s presence gives in its `field` (`named`, the
+/// field's own value) where it has an address's shape. Anything else
+/// there is said, but for one left out or empty.
+pub fn kept<'a>(session: &str, field: &str, named: Option<&'a Value>) -> Option<&'a str> {
+    or_said(session, field_of(field, named)).flatten()
 }
 
 /// The entries of a presence's `addresses`: its list's, and none where
-/// it's left out, else how a line shows what stands where a list goes.
+/// it's left out, else what's wrong with it, in words of its own: it
+/// holds what's no list, which isn't a name out of the shape.
 fn list_of(addresses: Option<&Value>) -> Result<&[Value], String> {
     match addresses {
         Some(Value::Array(named)) => Ok(named),
         None | Some(Value::Null) => Ok(&[]),
-        Some(other) => Err(format!("{} where a list goes", shown(other))),
+        Some(other) => Err(format!(
+            "holds {} where the list of its addresses goes",
+            shown(other)
+        )),
     }
 }
 
@@ -161,15 +195,16 @@ fn list_of(addresses: Option<&Value>) -> Result<&[Value], String> {
 /// session going by no address is otherwise told apart from one never
 /// named only by reading its presence.
 pub fn entries<'a>(session: &str, addresses: Option<&'a Value>) -> &'a [Value] {
-    or_said(session, "addresses", list_of(addresses)).unwrap_or_default()
+    or_said(session, list_of(addresses)).unwrap_or_default()
 }
 
 /// An entry of a presence's `addresses` where it's an address, else
-/// how a line shows it: one that's no string, or an empty one, too.
+/// what's wrong with it (`misnamed`): one that's no string, or an
+/// empty one, too.
 fn entry_of(entry: &Value) -> Result<&str, String> {
     match entry.as_str() {
         Some(name) if shaped(name) => Ok(name),
-        _ => Err(shown(entry)),
+        _ => Err(misnamed("addresses", &shown(entry))),
     }
 }
 
@@ -177,7 +212,7 @@ fn entry_of(entry: &Value) -> Result<&str, String> {
 /// address. Any other is refused and said: a list names what it holds,
 /// and a first that names nothing leaves its session with no address.
 pub fn listed<'a>(session: &str, entry: &'a Value) -> Option<&'a str> {
-    or_said(session, "addresses", entry_of(entry))
+    or_said(session, entry_of(entry))
 }
 
 /// The address an `ask` names its session by (`name`, the ask's own
@@ -213,7 +248,11 @@ mod tests {
         }
         for odd in ["", "AB\nCD", "\u{17f}KIFF", "A-B", "A B", "ABCDEFGHIJKLM"] {
             assert!(!shaped(odd), "{odd:?} is none");
-            assert_eq!(kept("s-1", "addresses", odd), None, "so {odd:?} isn't kept");
+            assert_eq!(
+                kept("s-1", "addresses", Some(&json!(odd))),
+                None,
+                "so {odd:?} isn't kept"
+            );
         }
         assert_eq!(
             (
@@ -245,9 +284,29 @@ mod tests {
     #[test]
     fn what_a_presence_names_out_of_the_shape_is_read_as_what_is_said_of_it() {
         assert_eq!(
-            (name_of("skiff7"), name_of("A-B")),
-            (Ok("skiff7"), Err("\"A-B\"".to_owned())),
-            "a name out of the shape is said as it's spelt"
+            (
+                field_of("under", Some(&json!("skiff7"))),
+                field_of("under", Some(&json!("A-B"))),
+                field_of("under", Some(&json!(7))),
+                field_of("under", Some(&json!(["SKIFF"])))
+            ),
+            (
+                Ok(Some("skiff7")),
+                Err("names \"A-B\" in its under, which has no address's shape".to_owned()),
+                Err("names a number in its under, which has no address's shape".to_owned()),
+                Err("names a list in its under, which has no address's shape".to_owned())
+            ),
+            "a field's name out of the shape is said as it's spelt, and what's no string by \
+             its kind"
+        );
+        assert_eq!(
+            (
+                field_of("under", None),
+                field_of("under", Some(&Value::Null)),
+                field_of("under", Some(&json!("")))
+            ),
+            (Ok(None), Ok(None), Ok(None)),
+            "and a field left out or empty names none, with nothing to say"
         );
         assert_eq!(
             (
@@ -258,9 +317,9 @@ mod tests {
             ),
             (
                 Ok("skiff7"),
-                Err("a number".to_owned()),
-                Err("\"\"".to_owned()),
-                Err("\"\\u{17f}kiff\"".to_owned())
+                Err(misnamed("addresses", "a number")),
+                Err(misnamed("addresses", "\"\"")),
+                Err(misnamed("addresses", "\"\\u{17f}kiff\""))
             ),
             "an entry that's no string, or an empty one, is said as any refused name is"
         );
@@ -277,18 +336,68 @@ mod tests {
                 Ok(1),
                 Ok(0),
                 Ok(0),
-                Err("\"skiff7\" where a list goes".to_owned()),
-                Err("a record where a list goes".to_owned())
+                Err("holds \"skiff7\" where the list of its addresses goes".to_owned()),
+                Err("holds a record where the list of its addresses goes".to_owned())
             ),
-            "and addresses that are no list are said, though ones left out aren't"
+            "and addresses that are no list are said in words of their own, though ones left \
+             out aren't"
+        );
+    }
+
+    #[test]
+    fn a_refused_read_is_said_under_its_session_and_its_field() {
+        let mut said = HashSet::new();
+        let pi = "01a1f76d-2cf5-76c4-8c06-586103bb54df";
+        assert_eq!(
+            read_in(
+                &mut said,
+                pi,
+                field_of("orchestratedBy", Some(&json!("A-B")))
+            ),
+            (
+                None,
+                vec![
+                    "agents: session \"01a1f76d-2cf5-76c4-8c06-586103bb54df\"'s presence names \
+                     \"A-B\" in its orchestratedBy, which has no address's shape, so it's read \
+                     as naming none"
+                        .to_owned()
+                ]
+            ),
+            "a refused name is none, said under pi's whole id for its session and its field"
+        );
+        assert_eq!(
+            read_in(&mut said, "s-1", list_of(Some(&json!("skiff7")))),
+            (
+                None,
+                vec![
+                    "agents: session \"s-1\"'s presence holds \"skiff7\" where the list of its \
+                     addresses goes, so it's read as naming none"
+                        .to_owned()
+                ]
+            ),
+            "addresses that are no list are said as that, not as a name out of the shape"
         );
         assert_eq!(
             (
-                or_said("s-1", "addresses", Ok::<_, String>(7)),
-                kept("s-1", "addresses", "")
+                read_in(
+                    &mut said,
+                    "s-1",
+                    field_of("orchestratedBy", Some(&json!("")))
+                ),
+                read_in(&mut said, "s-1", entry_of(&json!("skiff7")))
             ),
-            (Some(7), None),
-            "what's read is kept, and an empty name is none with nothing to say"
+            ((Some(None), Vec::new()), (Some("skiff7"), Vec::new())),
+            "and what's read, an empty field too, is kept with nothing said"
+        );
+        let long = format!("{pi}-and-then-some");
+        assert_eq!(
+            read_in(&mut said, &long, entry_of(&json!(7))).1,
+            [
+                "agents: session \"01a1f76d-2cf5-76c4-8c06-586103bb54df-and\" and on's presence \
+                 names a number in its addresses, which has no address's shape, so it's read \
+                 as naming none"
+            ],
+            "an id past forty characters is cut there and said to go on"
         );
     }
 
@@ -314,36 +423,36 @@ mod tests {
     fn a_refused_name_is_said_once_by_its_session_and_field_spelt_whole() {
         let mut said = HashSet::new();
         assert_eq!(
-            lines(&mut said, "s-1", "addresses", &shown(&json!(7))),
+            lines(&mut said, "s-1", &misnamed("addresses", "a number")),
             [
                 "agents: session \"s-1\"'s presence names a number in its addresses, which has \
-              no address's shape, so it's read as naming none"
+                 no address's shape, so it's read as naming none"
             ],
             "what's no string is said by its kind, under its session and field"
         );
         assert_eq!(
-            lines(&mut said, "s-1", "addresses", &shown(&json!(""))),
+            lines(&mut said, "s-1", &misnamed("addresses", "\"\"")),
             [
                 "agents: session \"s-1\"'s presence names \"\" in its addresses, which has no \
-              address's shape, so it's read as naming none"
+                 address's shape, so it's read as naming none"
             ],
             "an empty entry is said as the empty name it is"
         );
         assert_eq!(
-            lines(&mut said, "s-1", "addresses", &shown(&json!(7))),
+            lines(&mut said, "s-1", &misnamed("addresses", "a number")),
             Vec::<String>::new(),
             "and the same session, field and name again say nothing"
         );
         assert_eq!(
             (
-                lines(&mut said, "s-2", "addresses", &shown(&json!(7))).len(),
-                lines(&mut said, "s-1", "orchestratedBy", &shown(&json!(7))).len()
+                lines(&mut said, "s-2", &misnamed("addresses", "a number")).len(),
+                lines(&mut said, "s-1", &misnamed("orchestratedBy", "a number")).len()
             ),
             (1, 1),
             "but another session's, or another field's, is said for itself"
         );
         let rest: Vec<_> = (said.len()..REFUSED_MOST)
-            .map(|at| lines(&mut said, "s-1", "addresses", &spelt(&format!("odd {at}"))))
+            .map(|at| lines(&mut said, "s-1", &format!("names odd {at}")))
             .collect();
         assert_eq!(
             rest.last().map(|last| last.get(1).map(String::as_str)),
@@ -356,7 +465,7 @@ mod tests {
         assert_eq!(
             (
                 rest.iter().filter(|said| said.len() == 2).count(),
-                lines(&mut said, "s-3", "addresses", "\"more\"")
+                lines(&mut said, "s-3", "names more")
             ),
             (1, Vec::new()),
             "only the last is, and none past it says anything"
@@ -381,12 +490,18 @@ mod tests {
             "a long s, a line break, a letter of no width and a quote are each spelt out"
         );
         assert_eq!(
-            (spelt(&"A".repeat(24)), spelt(&"A".repeat(30))),
+            (
+                spelt(&"A".repeat(24)),
+                spelt(&"A".repeat(25)),
+                spelt(&"\u{17f}".repeat(30))
+            ),
             (
                 format!("\"{}\"", "A".repeat(24)),
-                format!("\"{}\" and on", "A".repeat(24))
+                format!("\"{}\" and on", "A".repeat(24)),
+                format!("\"{}\" and on", "\\u{17f}".repeat(24))
             ),
-            "one past twenty-four letters is cut there, whole in its quotes, and said to go on"
+            "one past twenty-four characters is cut there before it's spelt, so each of the \
+             twenty-four is whole in the quotes, and said to go on"
         );
         assert_eq!(
             [
