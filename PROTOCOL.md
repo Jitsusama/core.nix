@@ -18147,22 +18147,28 @@ names none, and falls to its first seat. First is by the node's
 clock as each look read it: a clock set back between two looks
 makes the later seat the first, and two looks that read one time
 seat together, so neither is first. The first seat rests on a
-presence still, and four ends of it stay open, which a starter
-that mints the session's id into the command it keeps, for a
-sprout too, would close. One costs a seat its asker and gives
-nothing: a seat so started and named again before a look seated
-it, as within its first minute, marks its hold. The three others
-leave a hold unmarked for a session it was not started for, and
-each gives a program already inside that hold its own hold's name
-for that session, no other hold's. Where a hold's first seat was
-moved to another hold, whose command names it, the one seated next
-is first. A host's conversation seated first that later says
-`hosted` no more is taken as a seat. And a presence a program in
-that hold said under an id of its own making, while the session
-the hold was started for is not seated there, is seated alone at
-its look, so it is first and kept as the hold's own: for a hold
-whose own session is never seated that is the hold's whole life,
-and not only the time before its first look.
+presence still, so ends of it stay open, which a starter that
+mints the session's id into the command it keeps, for a sprout
+too, would close. One costs the session a hold was started for
+its asker and gives nothing: named again while it is not that
+hold's first seat, it marks its hold. That is so before a look
+seated it, as in its first minute, and for the hold's whole life
+where it is never seated there, or is seated at one look with
+another or after another, a host's conversation too, that stays
+seated there. The others leave a hold unmarked for a session it
+was not started for, and each gives a program already inside that
+hold its own hold's name for that session, no other hold's. A
+clock set back between two looks makes the later seat the first,
+as said above. Where a hold's first seat was moved to another
+hold, whose command names it, the one seated next is first. A
+host's conversation seated first that later says `hosted` no more
+is taken as a seat. And a presence a program in that hold said
+under an id of its own making, at a look that seated no other
+there while no seat stood there, is first and so the hold's own.
+That last stays open until a seat stands in the hold, whichever
+it is: for the hold's whole life where none does, and not only
+until its first look. The session the hold was started for,
+seated after such a one, pays the first of these ends.
 Any other word, order or shape marks as before:
 a flag said twice, another hold's session, one seated there after
 the first. The holder starts what was named in its own environment, as
