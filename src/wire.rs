@@ -440,6 +440,17 @@ pub enum Request {
     /// `from`, it is refused: a room's own account lays the mark by
     /// hand, and a session there has no say in it.
     Stays(Stay),
+    /// Carry the one seat of a quest that stands on this machine to a
+    /// room beside it, as a program on the machine that made this
+    /// one asks ([`CarryAsked`]). A machine takes this only from the
+    /// machine that made it, over a link its key proved: the end of
+    /// that link hands it to the machine's node, saying which
+    /// machine asked as `from`, and the node believes that word as
+    /// it believes a mark asked laid or lifted ([`Self::Stays`]). The
+    /// node tells the seat, keeps the carry as ordered by its own
+    /// name and carries it on, or refuses it with the seat told
+    /// nothing.
+    CarryAsked(CarryAsked),
     /// Have `machine` take the signed build of `kind` at the store path
     /// `path`, and say how that ended ([`crate::take`]). Nothing in it
     /// names a key or a cache: the machine's own nix fetches the path and
@@ -1356,6 +1367,33 @@ pub struct Stay {
     /// one says; absent where a client asks.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
+}
+
+/// Who asks a carry the person didn't: a program on the machine that
+/// made a room, by the unit it runs in, and why it asks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ByAProgram {
+    /// The unit the program runs in, as its machine's node told it.
+    pub unit: String,
+    /// Why it asks, in its own words.
+    pub why: String,
+}
+
+/// A carry of a room's one seat that a program on the machine that
+/// made the room asks ([`Request::CarryAsked`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CarryAsked {
+    /// The quest whose seat is carried.
+    pub quest: String,
+    /// The room beside this one it goes to.
+    pub to: String,
+    /// The machine whose program asks, as the end of its link with
+    /// this one says.
+    pub from: String,
+    /// The unit that program runs in.
+    pub unit: String,
+    /// Why it asks.
+    pub why: String,
 }
 
 /// A command to run, and where. It never makes a machine, since a run

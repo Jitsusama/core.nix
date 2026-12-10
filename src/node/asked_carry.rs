@@ -1,0 +1,362 @@
+//! A carry of a room's one seat to a room beside it, asked by a
+//! program on the machine that made the room
+//! ([`crate::wire::Request::CarryAsked`]).
+//!
+//! The person's own login could have a room carry its seat to the
+//! room beside, and a seat could ask it of itself. A program on the
+//! machine that made the rooms could not, so no seat moved between
+//! two rooms without the person's hand or its own asking. This is
+//! the room's half of that: its own end of its maker's link hands
+//! the node the ask, and the node tells its seat, keeps the carry
+//! and carries it on, as it carries on a seat's own carry
+//! ([`super::worker::carry`]).
+//!
+//! The carry is ordered by this node, `node@<machine>`, the name a
+//! room beside takes of the room that asks it a seat's arrival, and
+//! never by the person. The unit that asked is no cell's address, so
+//! it orders nothing: the reason opens by naming it, and the kept
+//! line says it in a word of its own, `askedBy`. The mover's counts
+//! take such a line as one of the node's own, which it is.
+//!
+//! Who asks is believed as a mark asked laid or lifted is
+//! ([`super::braked`]): only an asker that hands on the word of the
+//! machine this node reads for itself as the one that made it. What
+//! the node would not carry it refuses before the seat is told: the
+//! room named must be one that machine said was given the quest, the
+//! quest's one seat must stand here alone, in a hold this node
+//! itself says it started looser than strict, and the whole reason
+//! must be one the room beside takes.
+
+use super::worker::carry::holds_fence;
+use super::{ForWhom, Shared, Vouched, asks_in, carries_whole, full_for_a_carry, stands};
+use crate::carry::{ease, easing, ordered};
+use crate::declared::Kind;
+use crate::record::Session;
+use crate::share::exchange::Places;
+use crate::store::Store;
+use crate::wire::{By, CarryAsked, Reply, Response};
+
+/// The most bytes of a unit's name a carry asked by a program says.
+const UNIT_MOST: usize = 128;
+
+impl<S: Store> Shared<S> {
+    /// Carries the one seat of the quest `asked` names that stands
+    /// here to the room beside it names, for the program it says
+    /// asks: told, kept and carried on by this node under its own
+    /// name, or refused with the seat told nothing. Answers the seat
+    /// as handed to this node. The log says each ask of an asker it
+    /// believed whose unit and reason it took, and how that ended.
+    /// Of an asker it doesn't believe it says at most what this node
+    /// read of the machine that asker named
+    /// ([`Self::hands_on_its_makers_word`]), and nothing else.
+    pub(super) async fn carry_asked(&self, asked: CarryAsked) -> Reply {
+        let CarryAsked {
+            quest,
+            to,
+            from,
+            unit,
+            why,
+        } = asked;
+        self.hands_on_its_makers_word(&from).await?;
+        let why = reason(&unit, &from, &why)?;
+        let told = self
+            .carry_seat_asked((&quest, &to), (&from, &unit), &why)
+            .await;
+        let asks = format!(
+            "the carry of {} to {} that {} on {} asks",
+            quest.escape_debug(),
+            to.escape_debug(),
+            unit.escape_debug(),
+            from.escape_debug()
+        );
+        match told {
+            Ok(address) => {
+                said!("{address} is told {asks}, and this node carries it on");
+                Ok(Response::Carried(serde_json::json!({
+                    "step": "handed", "state": "done", "machine": to,
+                    "sessions": [], "handed": [address],
+                })))
+            }
+            Err(why) => {
+                said!("{asks} isn't made: {why}");
+                Err(why)
+            }
+        }
+    }
+
+    /// Refuses an asker that doesn't hand on the word of `from` as
+    /// the machine that made this one, as [`Self::is_its_makers`]
+    /// believes an asker that says a start is its maker's. Where a
+    /// person works that asker is believed whichever machine it
+    /// names, so the node reads for itself that the one named made
+    /// this one, as it does where none works; the log says what it
+    /// read where it didn't, once for each reason while the node
+    /// runs. The refusal names nothing the asker chose.
+    async fn hands_on_its_makers_word(&self, from: &str) -> Result<(), String> {
+        let judged = self.judged().await;
+        if judged.is_ok_and(|(by, claims)| self.is_its_makers((true, from), by, &claims)) {
+            let Some(why) = self.unread_as_its_maker(from) else {
+                return Ok(());
+            };
+            // Quoted, since its asker names it.
+            let line = format!(
+                "a carry a program on {from:?} asks isn't taken: {from:?} isn't read as the \
+                 machine that made this one: {why}"
+            );
+            if self.untold.first(&line) {
+                said!("{line}");
+            }
+        }
+        Err(format!(
+            "{} carries its seat at a program's asking only on the word of the machine that \
+             made it, handed on by the end of its link with that machine, and this asker \
+             isn't believed to hand on that machine's word",
+            self.machine
+        ))
+    }
+
+    /// Tells the one seat of `quest` standing here the carry to `to`
+    /// that `unit` on `from` asks for `why`, the reason whole, and
+    /// carries it on; answers the address the seat goes by. Each
+    /// thing this refuses it refuses before the seat is told: while
+    /// the person's stop of agents' starts stands or can't be told,
+    /// since the start that carries the seat on is this node's as an
+    /// agent; a quest with no seat here, or more than one; a seat
+    /// held here in another quest; a hold that isn't this node's own
+    /// word, or that it says runs strict ([`Self::seats_fence`]); a
+    /// room its maker didn't say was given the quest ([`given`]); a
+    /// quest a person took back from that room here
+    /// ([`held_back`]); a room that holds the most sessions it holds
+    /// ([`Self::has_room`]); and ground the seat couldn't land on
+    /// ([`Self::carry_from_here`]). What each gives: no seat is told
+    /// to end for a start that check shows would be refused, and a
+    /// program's word gives nothing again that a person took back.
+    async fn carry_seat_asked(
+        &self,
+        (quest, to): (&str, &str),
+        (from, unit): (&str, &str),
+        why: &str,
+    ) -> Result<String, String> {
+        if self.starts.stopped() {
+            return Err(format!(
+                "the person stopped agents starting sessions, or whether they did can't be \
+                 told, and the start that carries a seat on is {}'s as an agent, so its \
+                 seat isn't carried",
+                self.machine
+            ));
+        }
+        // Its sessions are read once the lock is held, so one told a
+        // carry since is seen.
+        let _carrying = self.carrying.lock().await;
+        let sessions = self.lock().state.sessions();
+        let seat = self.one_seat_of(&sessions, quest)?;
+        let address = seat.address.to_ascii_uppercase();
+        let target = self.alone_here(&sessions, &address)?;
+        let (shares, held_in, recorded) = self.own_carrys_quest(target, &address)?;
+        if held_in != quest {
+            return Err(format!(
+                "{address} is held here in another quest than the one asked, {held_in}, so \
+                 it isn't carried"
+            ));
+        }
+        let started = self.seats_fence(target, &address)?;
+        given(&self.machine, &shares, (to, quest), &address)?;
+        held_back(&shares, (quest, to), &address)?;
+        self.has_room(to, &address)?;
+        let id = easing::id(target);
+        let whole = carries_whole(recorded, (quest, &[id], &self.machine), &sessions);
+        let by = ease::by(&self.machine);
+        let said = serde_json::json!({ "act": ordered::ACT, "to": to, "why": why });
+        let extra = serde_json::json!({
+            "asker": by,
+            "quest": quest,
+            "askedBy": { "machine": from, "unit": unit },
+        });
+        // Asked as the node, in the agent fence, which is as loose as
+        // a hold it carries so was started, and charged to the seat.
+        let vouched = Vouched {
+            by: By::Agent(Kind::Fence),
+            charged: Some(id.to_owned()),
+            unfenced: None,
+            sprouted_from: None,
+        };
+        let for_whom = ForWhom::ASeat(asks_in(vouched.by, false), started);
+        // Before it is told, so a refusal its seat writes at once is
+        // read as this carry's.
+        let began = jiff::Timestamp::now();
+        self.carry_from_here(target, &address, &said, (&by, for_whom), extra)
+            .await?;
+        let ordered = crate::carry::Ordered {
+            by,
+            why: why.to_owned(),
+        };
+        self.carry_on(
+            (vec![target.clone()], whole, began),
+            (quest.to_owned(), to.to_owned(), shares),
+            (ordered, None),
+            vouched,
+            None,
+        );
+        Ok(address)
+    }
+
+    /// The one of `sessions` that stands on this machine saying it
+    /// runs `quest`, as its presence says it: the quest's seat here.
+    fn one_seat_of<'a>(&self, sessions: &'a [Session], quest: &str) -> Result<&'a Session, String> {
+        let mut seats = sessions.iter().filter(|one| {
+            one.machine == self.machine && stands(one) && one.quest.as_deref() == Some(quest)
+        });
+        let (quest, here) = (quest.escape_debug(), &self.machine);
+        match (seats.next(), seats.next()) {
+            (Some(one), None) => Ok(one),
+            (None, _) => Err(format!(
+                "no session of {quest} stands on {here}, so none is carried"
+            )),
+            (Some(_), Some(_)) => Err(format!(
+                "more than one session of {quest} stands on {here}, and a program's asking \
+                 carries a quest's one seat alone, so none is carried"
+            )),
+        }
+    }
+
+    /// The fence this node itself said it started the hold of
+    /// `target` in, where `target`, standing here by `address`, is a
+    /// seat this node launched: its sessions run as an account of
+    /// their own, so what says a hold's fence is this node's word
+    /// alone, and the hold is the one this node's own word of the
+    /// presence names ([`Self::seat_of`]) and its listing holds the
+    /// session in. No process is read for it: a room's node writes
+    /// itself as the owner of each presence it keeps for a seat.
+    fn seats_fence(&self, target: &Session, address: &str) -> Result<Kind, String> {
+        if !self.starts_apart {
+            return Err(format!(
+                "{}'s sessions run as its node's own account, which may write what says a \
+                 hold's fence, so {address} is carried at no program's asking",
+                self.machine
+            ));
+        }
+        let hold = Self::seat_of(target).filter(|hold| target.held.as_deref() == Some(*hold));
+        let Some(hold) = hold else {
+            return Err(format!(
+                "this node names no hold of its own that {address} runs in, so the fence it \
+                 runs in can't be told and it isn't carried"
+            ));
+        };
+        holds_fence(self, hold)
+    }
+
+    /// Refuses a carry of `address` to `to` where that room holds
+    /// the most sessions it holds, as this node counts it now
+    /// ([`Self::full_now`]). Nobody asks that room whether it takes
+    /// the seat before the seat is told, and the start that carries
+    /// it on is placed only once the seat has left, so one this node
+    /// can tell would be refused as full is refused here, as of a
+    /// carry this node makes to ease itself. A room this node keeps
+    /// no facts of is refused nothing here.
+    fn has_room(&self, to: &str, address: &str) -> Result<(), String> {
+        let there = self
+            .as_carried(self.others())
+            .into_iter()
+            .find(|one| one.name == to);
+        match there.as_ref().and_then(|there| self.full_now(there)) {
+            Some(most) => Err(full_for_a_carry(to, most, address)),
+            None => Ok(()),
+        }
+    }
+}
+
+/// The reason a carry that `unit` on `from` asks for `why` is told
+/// and kept by: who asked, then its own words. The unit's name is
+/// held to [`UNIT_MOST`] bytes and the whole to what a room beside
+/// takes of a seat's own arrival ([`crate::carry::seats_why_holds`]),
+/// so a reason that room would refuse is refused here, before the
+/// seat is told; a blank reason or unit says nothing, and is
+/// refused too.
+fn reason(unit: &str, from: &str, why: &str) -> Result<String, String> {
+    let named = !unit.trim().is_empty() && unit.len() <= UNIT_MOST;
+    let whole = format!("asked by {unit} on {from}: {why}");
+    if named && !why.trim().is_empty() && crate::carry::seats_why_holds(&whole) {
+        return Ok(whole);
+    }
+    Err(format!(
+        "a carry a program asks names the unit that asks, in {UNIT_MOST} bytes at most, and \
+         says why, both with the machine that asks in a line of 1024 bytes at most that \
+         holds no control or format character, so nothing was asked"
+    ))
+}
+
+/// Refuses a carry of `address` to `to` at a program's asking where
+/// a person took `quest` back from `to` on this machine
+/// (`mycelium unshare`) and gave it there by hand no more since, or
+/// stopped sharing the whole quest here with nobody sharing it here
+/// by name since, or whether they took it back can't be told. A
+/// carry's share step shares its quest by name and gives the room
+/// it goes to the quest to write, so this carry, which no person
+/// asked, would give again what a person took back. What it gives:
+/// what a person took back from a machine stays back until a person
+/// gives it, as of a carry this node makes to ease itself. It is
+/// read as the carry is asked: a quest taken back once its carry is
+/// kept is still given by it.
+fn held_back(places: &Places, (quest, to): (&str, &str), address: &str) -> Result<(), String> {
+    if places.ledgers().unshared(quest) {
+        return Err(format!(
+            "a person stopped sharing {quest} here and nobody shared it here by name since, \
+             so {address} isn't carried at a program's asking"
+        ));
+    }
+    match places.taken_back(to, quest) {
+        Ok(None) => Ok(()),
+        Ok(Some(_)) if places.given_by_hand_since(to, quest) => Ok(()),
+        Ok(Some(at)) => Err(format!(
+            "{quest} was taken back from {to} here at {at}, and no person gave it there by \
+             hand since, so {address} isn't carried there at a program's asking"
+        )),
+        Err(error) => {
+            said!(
+                "whether {quest} was taken back from {to} here can't be told, so {address} \
+                 isn't carried there: {error}"
+            );
+            Err(format!(
+                "whether {quest} was taken back from {to} here can't be read now, as this \
+                 node's log says why, so {address} isn't carried there at a program's asking"
+            ))
+        }
+    }
+}
+
+/// Whether the machine that made `here` said `to` was given `quest`
+/// ([`Places::sibling_given`]), the word the room asked starts a
+/// seat's arrival by, read here so `address` isn't told to end for a
+/// start that room would refuse.
+///
+/// # Errors
+///
+/// Where it didn't, which `here` and the machine that made it never
+/// are; and where that word can't be read, which only the log says
+/// why, as it names this node's files.
+fn given(
+    here: &str,
+    places: &Places,
+    (to, quest): (&str, &str),
+    address: &str,
+) -> Result<(), String> {
+    match places.sibling_given(to, quest) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(format!(
+            "{address} isn't carried: {here} carries its seat at a program's asking only to \
+             a room beside {here} that its maker said was given its quest, and it keeps no \
+             such word of {to:?}"
+        )),
+        Err(error) => {
+            said!(
+                "what the machine that made {here} said {to:?} was given can't be read, so \
+                 {address} isn't carried there: {error}"
+            );
+            Err(format!(
+                "what the machine that made {here} said of the rooms beside it can't be read \
+                 now, as this node's log says why, so {address} isn't carried: asking again \
+                 reads it again"
+            ))
+        }
+    }
+}
