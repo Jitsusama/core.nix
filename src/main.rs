@@ -8366,7 +8366,7 @@ fn given_as(
             tell!(
                 "mycelium: {quest} is given to {to} only to read from now, as --read asked: \
                  what it wrote of it that this machine hasn't taken, and what it writes \
-                 from now, comes home no longer"
+                 from now, comes home no longer, but its own journal of each day"
             );
         }
         Gift::Read if shares.given_attachments(to, quest) => {

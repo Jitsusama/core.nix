@@ -212,7 +212,8 @@ impl Places {
 
     /// Gives quest `id` to worker `worker`, so it is served the quest over
     /// their link to read; a worker is otherwise given none of this
-    /// machine's quests, and nothing it writes to one is taken back.
+    /// machine's quests, and nothing it writes to one is taken back
+    /// but its own journal of a day.
     /// What a carry noted of a gift it made the worker
     /// ([`Self::give_to_write_for_a_carry`]) ends with this, as with
     /// each word of a person's that gives the quest: the gift is
@@ -5354,7 +5355,8 @@ impl Exchange {
 
     /// This end's talk with a worker: it serves the worker only the quests
     /// given to it ([`Places::give`]), and takes nothing it says of a
-    /// quest ([`Self::takes`]), so a worker reads only what it was given
+    /// quest ([`Self::takes`]) but, of one given it, its own journal
+    /// of a day ([`Self::takes_own`]), so a worker reads only what it was given
     /// and writes over none of this machine's quests. Every quest shared only for those under it is withheld from
     /// it for good ([`Self::withhold_above`]), given or not.
     #[must_use]
@@ -5564,12 +5566,13 @@ impl Exchange {
         self.tell(
             id,
             &format!(
-                "{other}, a worker given {id} to write, holds a file of its record at a \
+                "{other}, a worker given {id} {given}, holds a file of its record at a \
                  path longer than a worker may write, {WORKER_PATH} bytes in all and \
                  {WORKER_NAME} a name, so it isn't taken on {here}, whose log names it. It \
-                 is on {other} alone, which is held at its leaving until the file is \
-                 renamed or removed there.",
+                 is on {other} alone{held}.",
                 here = self.machine,
+                given = self.given_so(id),
+                held = self.held_so(id),
             ),
         );
         true
@@ -7204,6 +7207,9 @@ impl Exchange {
         // that finds nothing changed holds no ledger, and another
         // process reads only the file.
         self.places.ledgers().write_due();
+        // The gifts are tried again from here, so what this look
+        // itself hears of a worker's kept words is this look's try.
+        self.untaken.unheld = false;
         // What a worker said of a quest given it since is asked for with
         // the turns, so a look that fails loses none of it.
         let mut turns = self.hear_ungiven_holds();
@@ -7679,43 +7685,176 @@ impl Exchange {
         self.worker && !self.serves(id) && is_quest(id) && self.places.ledgers().shares(id)
     }
 
+    /// Whether file `key` of quest `id` is the one file of the
+    /// quest's record this end takes from the other, a worker given
+    /// the quest only to read: its own journal of a day
+    /// ([`own_journal`]), named for it as this machine names the
+    /// link. Not from an end served as a worker that never declared
+    /// itself one, nor of a quest it isn't given.
+    fn takes_own(&self, id: &str, key: &str) -> bool {
+        self.lent() && !self.undeclared && own_journal(key, &self.other) && self.serves(id)
+    }
+
+    /// Whether file `key` of quest `id`, sent by the other end, is
+    /// its own journal of a day ([`Self::takes_own`]) that this link
+    /// asked it for and hasn't taken yet. One it sends unasked, or
+    /// while the ask waits its turn, is said as any file a reader
+    /// sends is, once a link ([`Self::takes`]), and not at each
+    /// sending.
+    fn asked_own(&self, id: &str, key: &str) -> bool {
+        let file = (id.to_owned(), key.to_owned());
+        let asked = self.wanted.contains_key(&file) || self.unanswered.contains(&file);
+        asked && self.takes_own(id, key)
+    }
+
+    /// How a finding says the other end, a worker, is given quest
+    /// `id`: to write, or only to read, as one whose own journal
+    /// met a writer's bound is.
+    fn given_so(&self, id: &str) -> &'static str {
+        if self.writes(id) {
+            "to write"
+        } else {
+            "only to read"
+        }
+    }
+
+    /// What a finding says of a worker's leaving where a file of
+    /// quest `id` stays on it alone: one given the quest to write is
+    /// held for it ([`Self::waited_on`]), one given it only to read
+    /// is not.
+    fn held_so(&self, id: &str) -> &'static str {
+        if self.writes(id) {
+            ", which is held at its leaving until the file is renamed or removed there"
+        } else {
+            ""
+        }
+    }
+
+    /// How the log says the other end, a worker, is given quest `id`,
+    /// of a file of it taken, put beside or stood over: to write, or
+    /// only to read, when the file is its own journal
+    /// ([`Self::takes_own`]), the one file taken of such a worker.
+    fn given_how(&self, id: &str) -> &'static str {
+        if self.writes(id) {
+            "a worker given it to write"
+        } else {
+            "a worker given it only to read, its own journal"
+        }
+    }
+
+    /// Asks the other end, a worker given quest `id` only to read,
+    /// for its own journal of each day that `files` names
+    /// ([`own_journal`]), as a worker given the quest to write is
+    /// asked for a file, within the same bounds and in the same
+    /// turns ([`Self::written_by_worker`]), and for no other file.
+    fn asks_own(&mut self, id: &str, files: &BTreeMap<String, State>) -> Vec<Say> {
+        let own = |(key, _): &(&String, &State)| own_journal(key, &self.other);
+        let own: BTreeMap<String, State> = (files.iter().filter(own))
+            .map(|(key, theirs)| (key.clone(), theirs.clone()))
+            .collect();
+        if own.is_empty() {
+            return Vec::new();
+        }
+        self.written_by_worker(id, &own)
+    }
+
+    /// Keeps each of `files` the other end, a worker given quest `id`
+    /// only to read, says it changed there, to hear once it is given
+    /// the quest to write ([`Untaken::read_holds`]), up to
+    /// [`MOST_FILES`] a quest, and answers how many of `files` those
+    /// are: each that a worker given the quest to write may write
+    /// ([`worker_writes`]), its own journal of a day apart, which is
+    /// asked for ([`Self::asks_own`]), held other than as this end
+    /// holds it under a change of the worker's own that this end's
+    /// version hasn't seen. A copy it only took from here carries no
+    /// change of its own, and one it wrote while it was given the
+    /// quest to write, taken here since, carries none this end
+    /// lacks, so a room that reads a quest and writes nothing has
+    /// none kept. The copy of this end's that the worker last said
+    /// it held is only behind ([`only_behind`]), whatever count of
+    /// its own it comes under, unless its version follows this
+    /// end's, when it was written on this end's copy and is a
+    /// change: both as a file of a worker that writes is judged
+    /// ([`Self::written_by_worker`]). One said again as changed no
+    /// longer is kept no longer. None is counted of a quest shared
+    /// here no longer, which has no ledger to read.
+    fn keeps_changed(&mut self, id: &str, files: &BTreeMap<String, State>) -> usize {
+        // Read as kept, so one shared no longer has none to read.
+        let Ok(ledger) = self.places.ledgers().read(id) else {
+            return 0;
+        };
+        let changed = |(key, theirs): &(&String, &State)| {
+            let ours = ledger.state_of(key);
+            shared_of(key)
+                .filter(crosses)
+                .is_some_and(|shared| worker_writes(&shared))
+                && !own_journal(key, &self.other)
+                && theirs.hash.as_deref().is_some_and(is_hash)
+                && ours.hash != theirs.hash
+                && !ours.version.holds(&theirs.version.of(&self.other))
+                && (ours.version.against(&theirs.version) == Standing::Older
+                    || !only_behind(&ledger, &self.other, key, theirs))
+        };
+        let (wrote, alike): (Vec<_>, Vec<_>) = files.iter().partition(changed);
+        if wrote.is_empty() && !self.untaken.read_holds.contains_key(id) {
+            return 0;
+        }
+        let kept = self.untaken.read_holds.entry(id.to_owned()).or_default();
+        for (key, _) in alike {
+            kept.remove(key);
+        }
+        for (key, theirs) in &wrote {
+            let full = u64::try_from(kept.len()).map_or(true, |len| len >= MOST_FILES);
+            if !full || kept.contains_key(*key) {
+                kept.insert((*key).clone(), (*theirs).clone());
+            }
+        }
+        if kept.is_empty() {
+            self.untaken.read_holds.remove(id);
+        }
+        wrote.len()
+    }
+
+    /// Forgets that the sessions of quest `id` were told of what the
+    /// other end changed there while it was given the quest only to
+    /// read ([`Self::reader_wrote`]), on this link and while this
+    /// node ran ([`tells_more`]), as it is found given the quest to
+    /// write or given it no longer: given it only to read again, it
+    /// is told of anew.
+    fn told_anew(&mut self, id: &str) {
+        self.untaken.wrote.remove(id);
+        told_no_more(&self.places.state, &self.other, id);
+    }
+
     /// Tells the sessions on quest `id` that the other end, a worker
-    /// given the quest only to read, says it changed files of its
-    /// record there, and says so in the log: each of `files` that a
-    /// worker given the quest to write may write ([`worker_writes`]),
-    /// held other than as this end holds it under a change of the
-    /// worker's own that this end's version hasn't seen. A copy it
-    /// only took from here carries no change of its own, and one it
-    /// wrote while it was given the quest to write, taken here since,
-    /// carries none this end lacks, so a room that reads a quest and
-    /// writes nothing has nothing said. Told once on a link while the
-    /// worker stays given the quest only to read, by how many files
-    /// that one Holds named, with those kept of it from before the
-    /// quest was given ([`Self::over_ungiven`]), which is the least
-    /// it changed: what it says after names only what changed since.
-    /// No file's name is
-    /// told, each being the worker's word, and the whole is the
-    /// worker's word, which the telling says. The copy of this end's
-    /// that the worker last said it held is only behind
-    /// ([`only_behind`]), whatever count of its own it comes under,
-    /// unless its version follows this end's, when it was written on
-    /// this end's copy and is a change: both as a file of a worker
-    /// that writes is judged ([`Self::written_by_worker`]).
+    /// given the quest only to read, says it changed `wrote` files of
+    /// its record there beside its own journal
+    /// ([`Self::keeps_changed`]), and says so in the log. The log is
+    /// told once on a link while the worker stays given the quest
+    /// only to read, by how many files that one Holds named, with
+    /// those kept of it from before the quest was given
+    /// ([`Self::over_ungiven`]), which is the least it changed: what
+    /// it says after names only what changed since. The sessions are
+    /// told once for the worker and the quest while this node runs,
+    /// and again only where a link's first such Holds names at least
+    /// twice the files they were last told of ([`tells_more`]), so a
+    /// worker whose link begins anew again and again has them told
+    /// once; where nobody could be told, the quest's group not read
+    /// or the quest a worker's from the first, nothing is kept as
+    /// told. No file's name is told, each being the worker's word,
+    /// and the whole is the worker's word, which the telling says.
     ///
-    /// Nothing it wrote is taken, asked for or kept by this, and
-    /// nothing is given: the mark is this machine's to change, and
-    /// what is told names the word that changes it. The mark is read
-    /// once more holding this machine's gifts before anything is
-    /// told, since a hand that gives the quest to write writes its
-    /// mark in two steps, and read between them it says only to read.
-    /// Nothing is told of a quest shared here no longer, which has no
-    /// ledger to read. Where the gifts can't be held, as where
-    /// another holds them still, the log says so once a link and
-    /// nobody is told at that Holds; they are tried again for the
-    /// quest at a Holds heard after the link's next look, so a
-    /// worker's words cost the wait for them once a look. It asks
-    /// nothing again: a link made anew tells once more, at the first
-    /// such Holds.
+    /// Nothing more of what it wrote is taken or asked for by this,
+    /// and nothing is given: the mark is this machine's to change,
+    /// and what is told names the word that changes it. The mark is
+    /// read once more holding this machine's gifts before anything
+    /// is told, since a hand that gives the quest to write writes
+    /// its mark in two steps, and read between them it says only to
+    /// read. Where the gifts can't be held, as where another holds
+    /// them still, the log says so once a link and nobody is told at
+    /// that Holds; no quest's mark is tried again on this link
+    /// before its next look begins, so a worker's words cost a link
+    /// the wait for the gifts once a look. It asks nothing again.
     ///
     /// On 7 December 2026 the mark that gave a room its seat's quest
     /// to write was written again empty, and three days of the seat's
@@ -7723,45 +7862,27 @@ impl Exchange {
     /// log says of every reader ([`Self::takes`]). Heard only of a
     /// quest this end serves a worker that declared itself one and
     /// hasn't given it to write ([`Self::heard_of_gate`]).
-    fn reader_wrote(&mut self, id: &str, files: &BTreeMap<String, State>) {
-        if self.untaken.wrote.contains(id) {
-            return;
-        }
-        // Read as kept, so one shared no longer has none to read.
-        let Ok(ledger) = self.places.ledgers().read(id) else {
-            return;
-        };
-        let changed = |(key, theirs): &(&String, &State)| {
-            let ours = ledger.state_of(key);
-            shared_of(key)
-                .filter(crosses)
-                .is_some_and(|shared| worker_writes(&shared))
-                && theirs.hash.as_deref().is_some_and(is_hash)
-                && ours.hash != theirs.hash
-                && !ours.version.holds(&theirs.version.of(&self.other))
-                && (ours.version.against(&theirs.version) == Standing::Older
-                    || !only_behind(&ledger, &self.other, key, theirs))
-        };
-        let wrote = files.iter().filter(changed).count();
-        if wrote == 0 {
+    fn reader_wrote(&mut self, id: &str, wrote: usize) {
+        if wrote == 0 || self.untaken.unheld || self.untaken.wrote.contains(id) {
             return;
         }
         let (other, here) = (self.other.clone(), self.machine.clone());
-        // Gifts that can't be held are tried once a look, not at each
-        // word of the worker's, and said once a link.
-        if self.untaken.unheld.contains(id) {
-            return;
-        }
         let gifts = match self.places.holds_gifts() {
             Ok(gifts) => gifts,
             Err(error) => {
-                self.untaken.unheld.insert(id.to_owned());
+                self.untaken.unheld = true;
                 if !std::mem::replace(&mut self.untaken.unheld_said, true) {
+                    // The command's own refusal asks to be said again,
+                    // and nobody said this.
+                    let why = match error.kind() {
+                        io::ErrorKind::WouldBlock => gifts_held_still(),
+                        _ => error.to_string(),
+                    };
                     said!(
                         "{other}, a worker given {id} only to read, says it changed files of \
                          its record there, and its mark can't be read holding this machine's \
-                         gifts ({error}), so nobody is told at this word of it; said once on \
-                         this link"
+                         gifts ({why}), so nobody is told at this word of it: a word of its \
+                         after this link's next look is tried again; said once on this link"
                     );
                 }
                 return;
@@ -7775,22 +7896,31 @@ impl Exchange {
         self.untaken.wrote.insert(id.to_owned());
         let says = format!(
             "{other}, a worker given {id} only to read, says it changed at least {wrote} of \
-             the files of its record there"
+             the files of its record there beside its own journal"
         );
         said!("{says}, which stay there; said once on this link while it stays given so");
+        if !tells_more(&self.places.state, &other, id, wrote) {
+            return;
+        }
+        let told = self.findings.len();
         self.tell(
             id,
             &format!(
                 "{says}. That is {other}'s own word, which nothing here proves, and \
-                 telling it changes nothing: no file of {id}'s record comes to {here} \
-                 from {other} while it is given so, and none is taken by this. Whether \
-                 {other} should write {id} is the person's or the quest's owner's to say. \
-                 Only where a session was meant to write it there does `mycelium share \
-                 {id} --to {other} --seat`, said on {here}, give that writing a way to \
-                 {here}: each file as it next changes, and the rest when the link between \
-                 the two next begins anew."
+                 telling it changes nothing: of {id}'s record only {other}'s own journal \
+                 of each day comes to {here} from it while it is given so, and nothing \
+                 more is taken by this. Whether {other} should write {id} is the person's \
+                 or the quest's owner's to say. Only where a session was meant to write it \
+                 there does `mycelium share {id} --to {other} --seat`, said on {here}, \
+                 give that writing a way to {here}, which then asks {other} for the files \
+                 it has said it changed."
             ),
         );
+        // Told to the log alone, the sessions are told of at the next
+        // link as they would have been.
+        if self.findings.len() == told {
+            told_no_more(&self.places.state, &other, id);
+        }
     }
 
     /// Forgets that the sessions of each quest were told on this
@@ -7800,16 +7930,13 @@ impl Exchange {
     /// seat given and taken back with no word of the worker's
     /// between, as a seat that sits idle has none, is then told of
     /// anew, as is a gift taken back whole and given again. A gift
-    /// changed and changed back between two looks is not found. And
-    /// lets the gifts be tried again for each quest they couldn't be
-    /// held for since the last look.
+    /// changed and changed back between two looks is not found.
     fn tells_anew(&mut self) {
-        self.untaken.unheld.clear();
         let told = self.untaken.wrote.iter();
         let anew = |id: &&String| self.writes(id) || !self.serves(id);
         let anew: Vec<String> = told.filter(anew).cloned().collect();
         for id in anew {
-            self.untaken.wrote.remove(&id);
+            self.told_anew(&id);
         }
     }
 
@@ -7882,7 +8009,13 @@ impl Exchange {
     fn over_ungiven(&mut self, say: Say) -> Say {
         match say {
             Say::Holds { quest, files } if self.worker && self.serves(&quest) => {
-                let mut kept = self.ungiven_holds.remove(&quest).unwrap_or_default();
+                // What it said it changed as a reader, once it writes, under
+                // what it said of the quest while it wasn't given it.
+                let mut kept = BTreeMap::new();
+                if self.untaken.read_holds.contains_key(&quest) && self.writes(&quest) {
+                    kept = self.untaken.read_holds.remove(&quest).unwrap_or_default();
+                }
+                kept.extend(self.ungiven_holds.remove(&quest).unwrap_or_default());
                 kept.extend(files);
                 Say::Holds { quest, files: kept }
             }
@@ -7897,6 +8030,18 @@ impl Exchange {
     /// this end asks for of them. One whose hearing fails is kept for the
     /// next look, since that Holds isn't said again until it changes.
     fn hear_ungiven_holds(&mut self) -> Vec<Say> {
+        // What a worker said it changed of a quest it only read is
+        // heard as it is found given the quest to write, and from
+        // then told of anew should that be taken back.
+        let read = self.untaken.read_holds.keys();
+        let written: Vec<String> = read.filter(|id| self.writes(id)).cloned().collect();
+        for quest in written {
+            self.told_anew(&quest);
+            if let Some(mut files) = self.untaken.read_holds.remove(&quest) {
+                files.extend(self.ungiven_holds.remove(&quest).unwrap_or_default());
+                self.keep_to_hear(quest, files);
+            }
+        }
         let given: Vec<String> = self
             .ungiven_holds
             .keys()
@@ -9408,6 +9553,7 @@ impl Exchange {
         self.refused.remove(id);
         self.refused_holds.remove(id);
         self.ungiven_holds.remove(id);
+        self.untaken.read_holds.remove(id);
         self.untaken.mark.waited.remove(id);
         self.owed.retain(|say| say.quest() != Some(id));
         self.to_want.remove(id);
@@ -9449,10 +9595,12 @@ impl Exchange {
                 let mut wants = self.gates_wanted(quest, files);
                 if self.writes(quest) {
                     // Its writing taken back again, it is told of anew.
-                    self.untaken.wrote.remove(quest);
+                    self.told_anew(quest);
                     wants.extend(self.written_by_worker(quest, files));
                 } else if !self.undeclared {
-                    self.reader_wrote(quest, files);
+                    wants.extend(self.asks_own(quest, files));
+                    let wrote = self.keeps_changed(quest, files);
+                    self.reader_wrote(quest, wrote);
                 }
                 Some(self.read_by_worker(quest, files.clone()).map(|()| wants))
             }
@@ -10216,8 +10364,8 @@ impl Exchange {
                 Ok(Vec::new())
             }
             Say::Holds { quest, .. } if !self.takes(&quest, Spoke::Of) => Ok(Vec::new()),
-            Say::Piece { quest, .. } | Say::File { quest, .. }
-                if !self.takes(&quest, Spoke::Sent) =>
+            Say::Piece { quest, file, .. } | Say::File { quest, file, .. }
+                if !(self.asked_own(&quest, &file) || self.takes(&quest, Spoke::Sent)) =>
             {
                 Ok(Vec::new())
             }
@@ -11265,6 +11413,27 @@ impl Exchange {
         self.forgets_places(id);
     }
 
+    /// Forgets all this link asked of quest `id`, and would ask in its
+    /// turn, of the other end, a worker given the quest only to read,
+    /// but its own journal of each day ([`Self::takes_own`]): the one
+    /// file asked of such a worker, so what was asked of it while it
+    /// was given the quest to write is asked no longer.
+    fn asks_own_alone(&mut self, id: &str) {
+        let reads = self.lent() && !self.undeclared && self.serves(id);
+        let other = self.other.clone();
+        let own = |key: &str| reads && own_journal(key, &other);
+        if let Some(queued) = self.to_want.get_mut(id) {
+            queued.retain(|key| own(key));
+            if queued.is_empty() {
+                self.to_want.remove(id);
+            }
+        }
+        self.wanted
+            .retain(|(quest, key), _| quest != id || own(key));
+        self.unanswered
+            .retain(|(quest, key)| quest != id || own(key));
+    }
+
     /// How many files of quest `id`'s handover are asked of the other
     /// end and not yet taken ([`HANDOVER_AT_ONCE`]).
     fn handover_asked_of(&self, id: &str) -> usize {
@@ -11278,7 +11447,8 @@ impl Exchange {
     /// lacks, as many as leave [`ASKED_AT_ONCE`] of them asked and not yet
     /// taken, its handover's ahead of the rest up to [`HANDOVER_AT_ONCE`].
     fn ask_more(&mut self, id: &str) -> Vec<Say> {
-        // A worker is asked only what it was given to write, and nothing
+        // A worker is asked only what it was given to write, and of
+        // what it only reads its own journal of a day, and nothing
         // once it wrote all it may: once the writing is taken back or
         // the bound reached, what it would send is refused as it comes,
         // so none of it is asked any longer. What was refused as the
@@ -11286,7 +11456,15 @@ impl Exchange {
         // ([`Self::waited_on`]). Nor is any asked of a quest shared here
         // no longer, which another link's look may have stopped: its
         // files are let be as they come.
-        let spent = self.worker && (!self.writes(id) || self.full.contains_key(id));
+        // Of a quest it only reads, its own journal of a day alone
+        // keeps a turn ([`Self::takes_own`]).
+        let reads = self.worker && !self.writes(id);
+        if reads {
+            self.asks_own_alone(id);
+        }
+        let lapsed = self.unanswered.iter().any(|(quest, _)| quest == id);
+        let asks = lapsed || self.to_want.contains_key(id) || self.asked_of(id) > 0;
+        let spent = self.worker && (self.full.contains_key(id) || (reads && !asks));
         if spent || !self.places.ledgers().shares(id) {
             self.asks_none(id);
             return Vec::new();
@@ -12420,9 +12598,9 @@ impl Exchange {
         let stood = (theirs.hash.clone(), ours.hash.clone());
         if self.stands_over.insert(file, stood.clone()) != Some(stood) {
             let how = if self.worker {
-                "a worker given it to write, adds nothing to"
+                format!("{}, adds nothing to", self.given_how(id))
             } else {
-                "which wrote it apart, only begins"
+                "which wrote it apart, only begins".to_owned()
             };
             said!(
                 "{} of {} from {}, {how} this machine's, which stands",
@@ -12658,11 +12836,11 @@ impl Exchange {
         let at = beside.at.path;
         if self.worker && !matches!(beside.put, Put::Held) {
             said!(
-                "put {} of {} from {}, a worker given it to write, beside this machine's \
-                 copy of it, as {}",
+                "put {} of {} from {}, {}, beside this machine's copy of it, as {}",
                 crate::declared::controls_escaped(key),
                 crate::declared::controls_escaped(id),
                 self.other,
+                self.given_how(id),
                 crate::declared::controls_escaped(&at),
             );
         }
@@ -12745,12 +12923,13 @@ impl Exchange {
         self.tell(
             id,
             &format!(
-                "{other}, a worker given {id} to write, has written as much of its \
+                "{other}, a worker given {id} {given}, has written as much of its \
                  record as a worker may, {WORKER_IN_ALL} bytes in all, so what it writes \
                  now isn't taken on {here}, whose log names the file. Files it wrote \
                  that are taken out of the record on {here} make room, once its link \
                  is made again.",
                 here = self.machine,
+                given = self.given_so(id),
             ),
         );
         false
@@ -12843,7 +13022,7 @@ impl Exchange {
         let text = !readme || body.is_none_or(|body| std::str::from_utf8(body).is_ok());
         let why = if !text {
             "which is no text, as a README is"
-        } else if !(self.writes(id)
+        } else if !((self.writes(id) || self.takes_own(id, &key_of(shared)))
             && body.is_some()
             && (worker_writes(shared) || self.handed_home(id, &key_of(shared))))
         {
@@ -13061,10 +13240,11 @@ impl Exchange {
         }
         if taken && self.worker {
             said!(
-                "took {} of {} from {}, a worker given it to write",
+                "took {} of {} from {}, {}",
                 crate::declared::controls_escaped(key),
                 crate::declared::controls_escaped(id),
-                self.other
+                self.other,
+                self.given_how(id),
             );
         }
         ledger.read_by(&self.other, files)
@@ -13146,6 +13326,82 @@ fn sent_len(body: Option<&str>) -> u64 {
 /// programs read.
 fn worker_writes(shared: &Shared) -> bool {
     shared.place == Place::Record && shared.path != "harness.log"
+}
+
+/// Whether file `key` of a quest is the journal a session on
+/// `worker` keeps of one day: under `record/attachments/journey/`,
+/// exactly a date as `YYYY-MM-DD`, `-from-`, the worker's name
+/// whole and `.md`. No name that only begins or ends as that does
+/// is one, none in a folder under the journey's, and none for a
+/// worker whose name would name a folder.
+fn own_journal(key: &str, worker: &str) -> bool {
+    let day = key
+        .strip_prefix("record/attachments/journey/")
+        .and_then(|name| name.strip_suffix(".md"))
+        .and_then(|name| name.strip_suffix(worker))
+        .and_then(|name| name.strip_suffix("-from-"));
+    let dated = |day: &str| {
+        day.len() == 10
+            && day.bytes().enumerate().all(|(at, byte)| match at {
+                4 | 7 => byte == b'-',
+                _ => byte.is_ascii_digit(),
+            })
+    };
+    !worker.is_empty() && !worker.contains('/') && day.is_some_and(dated)
+}
+
+/// How many files the sessions of each quest were last told a
+/// worker given it only to read changed there, by this machine's
+/// own folder, the worker and the quest.
+#[derive(Default)]
+struct ToldOf {
+    /// By this machine's own folder, the worker and the quest.
+    most: std::collections::HashMap<(PathBuf, String, String), usize>,
+}
+
+/// What the sessions of each quest were last told of each worker
+/// that only reads it ([`tells_more`]), kept while this node runs:
+/// a link holds what it told only until it ends, and a worker's
+/// link begins anew as often as its waits allow.
+static TOLD_OF: std::sync::LazyLock<std::sync::Mutex<ToldOf>> =
+    std::sync::LazyLock::new(std::sync::Mutex::default);
+
+/// How many workers and quests are kept so at most: one more lets
+/// all go, so each is told of once more. Only a quest this machine
+/// itself gave a worker is kept, so its own marks bound them first.
+const TOLD_OF_KEPT: usize = 16_384;
+
+/// Whether the sessions of quest `id` are told that `worker`, given
+/// it only to read, says it changed `wrote` files there: where they
+/// were told nothing of it while this node ran, or `wrote` is at
+/// least twice what they were last told ([`TOLD_OF`]), under this
+/// machine's folder `state`, and from then kept as told. Twice, so
+/// a worker that says one file more at each link begun anew has
+/// them told a few times in all, and not once a link.
+fn tells_more(state: &Path, worker: &str, id: &str, wrote: usize) -> bool {
+    let mut told = TOLD_OF
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if told.most.len() >= TOLD_OF_KEPT {
+        told.most.clear();
+    }
+    let key = (state.to_owned(), worker.to_owned(), id.to_owned());
+    let most = told.most.entry(key).or_insert(0);
+    let more = *most == 0 || wrote >= most.saturating_mul(2);
+    if more {
+        *most = wrote;
+    }
+    more
+}
+
+/// Forgets what the sessions of quest `id` were told of `worker`
+/// ([`tells_more`]), under this machine's folder `state`.
+fn told_no_more(state: &Path, worker: &str, id: &str) {
+    let mut told = TOLD_OF
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let key = (state.to_owned(), worker.to_owned(), id.to_owned());
+    told.most.remove(&key);
 }
 
 /// The size file `key` of `quest` is past that keeps it from
@@ -14585,15 +14841,24 @@ struct Untaken {
     /// quest to write ([`Exchange::heard_of_gate`]), or is found so
     /// or given it no longer at a look ([`Exchange::tells_anew`]).
     wrote: BTreeSet<String>,
-    /// Each such quest whose mark couldn't be read holding this
-    /// machine's gifts since this link's last look
-    /// ([`Exchange::reader_wrote`]): not tried again until the next,
-    /// so gifts that can't be held cost a link their wait once a
-    /// look for a quest, and not at each word of the worker's.
-    unheld: BTreeSet<String>,
+    /// Whether the mark of such a quest couldn't be read holding
+    /// this machine's gifts since this link's last look began
+    /// ([`Exchange::reader_wrote`]): none is tried again until the
+    /// next begins ([`Exchange::look`]), the gifts being the
+    /// machine's and not a quest's, so gifts that can't be held cost
+    /// a link their wait once a look, and not at each word of the
+    /// worker's or for each quest it speaks of.
+    unheld: bool,
     /// Whether the log was told on this link that the gifts couldn't
     /// be held.
     unheld_said: bool,
+    /// What the worker said it changed of each quest given it only
+    /// to read ([`Exchange::keeps_changed`]), heard as a live Holds
+    /// is once it is given the quest to write
+    /// ([`Exchange::hear_ungiven_holds`]): a worker says a file
+    /// only as it changes, so what it wrote before the gift would
+    /// be asked for only as each file next changed.
+    read_holds: BTreeMap<String, BTreeMap<String, State>>,
 }
 
 impl Untaken {
@@ -24721,8 +24986,9 @@ mod tests {
         assert_eq!(said.len(), 1, "named again, it is said no more: {said:?}");
     }
 
-    /// A journey file a seat on tern would write of [`QUEST`].
-    const WRITTEN_ON_TERN: &str = "record/attachments/journey/2026-12-08-from-tern.md";
+    /// A file a seat on tern would write of [`QUEST`] that is none of
+    /// its journal of a day, which is taken of a reader.
+    const WRITTEN_ON_TERN: &str = "record/attachments/notes-of-tern.md";
 
     /// `text` as a worker says it holds it under `version`.
     fn said_at(text: &[u8], version: Version) -> State {
@@ -24794,13 +25060,13 @@ mod tests {
              the mark is to change, and what gives a seat: {told:?}"
         );
         assert!(
-            !told[0].contains("journey") && !told[0].contains("README"),
+            !told[0].contains("notes-of-tern") && !told[0].contains("README"),
             "and no file's name, which is the worker's word: {told:?}"
         );
         let logged = || said_since(before, "says it changed at least");
         assert_eq!(logged().len(), 1, "and the log says it: {:?}", logged());
         assert!(
-            !logged()[0].contains("journey") && !logged()[0].contains("README"),
+            !logged()[0].contains("notes-of-tern") && !logged()[0].contains("README"),
             "by no file's name either: {:?}",
             logged()
         );
@@ -25135,6 +25401,392 @@ mod tests {
             told_since(&mut near).is_empty(),
             "of a quest shared here no longer nobody is told"
         );
+    }
+
+    /// The journal a session on tern keeps of [`QUEST`] on one day, as
+    /// the harness names it there, under the quest's record.
+    const TERNS_JOURNAL: &str = "attachments/journey/2026-12-09-from-tern.md";
+
+    /// Notes a session on tern keeps of [`QUEST`], under its record.
+    const TERNS_NOTES: &str = "attachments/notes-from-tern.md";
+
+    /// Skiff and tern, a worker given [`QUEST`] to write and then, as
+    /// on 7 December 2026, only to read, with each one's end of their
+    /// link.
+    fn written_then_read_by_tern() -> (Machine, Machine, Exchange, Exchange) {
+        let (skiff, tern, near, far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.places.give("tern", QUEST).expect("only to read");
+        (skiff, tern, near, far)
+    }
+
+    // A copy by hand on 10 December 2026 brought 1,025 journey
+    // files, under 419 quests, from 31 rooms to the machine that
+    // made them: a room given a quest only to read had nothing of
+    // its record taken.
+    #[test]
+    fn a_readers_own_journal_of_a_day_is_taken_and_no_file_named_nearly_so() {
+        let (skiff, tern, mut near, mut far) = written_then_read_by_tern();
+        near.findings();
+        let before = crate::lines::said().len();
+        let nearly = [
+            "attachments/journey/2026-12-09-from-wren.md",
+            "attachments/journey/2026-12-09-from-a-tern.md",
+            "attachments/journey/2026-12-09-from-tern-2.md",
+            "attachments/journey/2026-12-9-from-tern.md",
+            "attachments/journey/2026-12-09-from-tern.md.txt",
+            "attachments/journey/more/2026-12-09-from-tern.md",
+            "attachments/2026-12-09-from-tern.md",
+            TERNS_NOTES,
+        ];
+        for path in nearly {
+            tern.write(path, "none of its journal\n");
+        }
+        tern.write(TERNS_JOURNAL, "a line\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read(TERNS_JOURNAL).as_deref(),
+            Some("a line\n"),
+            "its own journal of the day is taken"
+        );
+        for path in nearly {
+            assert_eq!(skiff.read(path), None, "{path} stays on tern");
+        }
+        assert_eq!(
+            said_since(before, "read, its own journal"),
+            [format!(
+                "took record/{TERNS_JOURNAL} of {QUEST} from tern, a worker given it only to \
+                 read, its own journal"
+            )],
+            "and the log says whose it took, and as what"
+        );
+        let told = told_since(&mut near);
+        assert!(
+            matches!(told.as_slice(), [one] if one.contains("at least 8 of the files")),
+            "the quest's sessions are told of what stays, the journal apart: {told:?}"
+        );
+
+        // Its next line, written on the copy skiff took.
+        tern.write(TERNS_JOURNAL, "a line\nand one more\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read(TERNS_JOURNAL).as_deref(),
+            Some("a line\nand one more\n"),
+            "and so is its next line"
+        );
+    }
+
+    // What a worker given the quest to write may not do, a reader may
+    // not either: its journal never replaces a copy this machine
+    // changed apart, nor is its deletion taken.
+    #[test]
+    fn a_readers_journal_goes_beside_a_copy_changed_here_and_is_never_deleted_here() {
+        let (skiff, tern, mut near, mut far) = written_then_read_by_tern();
+        tern.write(TERNS_JOURNAL, "a line\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read(TERNS_JOURNAL).as_deref(),
+            Some("a line\n"),
+            "its journal is taken"
+        );
+
+        let before = crate::lines::said().len();
+        skiff.write(TERNS_JOURNAL, "skiff's\n");
+        tern.write(TERNS_JOURNAL, "a line\nand tern's\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        let beside = theirs_beside(TERNS_JOURNAL, "tern");
+        assert_eq!(
+            (skiff.read(TERNS_JOURNAL), skiff.read(&beside)),
+            (
+                Some("skiff's\n".to_owned()),
+                Some("a line\nand tern's\n".to_owned())
+            ),
+            "written apart, tern's is kept beside skiff's, which stands"
+        );
+        assert_eq!(
+            said_since(before, "from tern, a worker"),
+            [format!(
+                "put record/{TERNS_JOURNAL} of {QUEST} from tern, a worker given it only to \
+                 read, its own journal, beside this machine's copy of it, as {beside}"
+            )],
+            "said put beside, and as a reader's"
+        );
+
+        fs::remove_file(tern.places.quests.join(QUEST).join(TERNS_JOURNAL)).expect("removed");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read(TERNS_JOURNAL).as_deref(),
+            Some("skiff's\n"),
+            "removed on tern, it stays here"
+        );
+    }
+
+    // A room that journalled for days into two quests it only read
+    // was given seats on them on 10 December 2026, and four minutes
+    // on the machine that gave them had taken nothing: a worker says
+    // a file only as it changes, so what it said before the gift
+    // was heard by nobody.
+    #[test]
+    fn what_a_reader_said_it_changed_is_asked_for_as_it_is_given_a_seat() {
+        let (skiff, tern, mut near, mut far) = written_then_read_by_tern();
+        tern.write(TERNS_NOTES, "tern's notes\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(skiff.read(TERNS_NOTES), None, "a reader's notes stay there");
+
+        skiff
+            .places
+            .give_a_seat("tern", QUEST)
+            .expect("given a seat");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read(TERNS_NOTES).as_deref(),
+            Some("tern's notes\n"),
+            "given a seat, they are taken with nothing written again there"
+        );
+    }
+
+    // The security register's row on the telling: a worker whose link
+    // begins anew, as often as its waits allow, had the quest's
+    // sessions told again each time.
+    #[test]
+    fn a_reader_told_of_on_one_link_is_told_of_on_the_next_only_where_it_says_more() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        near.findings();
+        let before = crate::lines::said().len();
+        let made = said_at(b"notes\n", Version::default().changed_on("tern"));
+        let notes = format!("record/{TERNS_NOTES}");
+        let one = || holds_of_it(BTreeMap::from([(notes.clone(), made.clone())]));
+        near.hear(one()).expect("what it wrote is heard");
+        assert_eq!(told_since(&mut near).len(), 1, "told of on the first link");
+
+        let mut anew = skiff.exchange(&Machine::new("tern")).for_worker();
+        anew.hear(one()).expect("what it wrote is heard again");
+        assert!(
+            told_since(&mut anew).is_empty(),
+            "on a link begun anew, saying no more, it has nobody told again"
+        );
+        assert_eq!(
+            said_since(before, "says it changed at least").len(),
+            2,
+            "though the log of each link says it once"
+        );
+
+        let mut third = skiff.exchange(&Machine::new("tern")).for_worker();
+        let two = holds_of_it(BTreeMap::from([
+            (notes.clone(), made.clone()),
+            (
+                "record/attachments/more-from-tern.md".to_owned(),
+                made.clone(),
+            ),
+        ]));
+        third.hear(two).expect("what more it wrote is heard");
+        let told = told_since(&mut third);
+        assert!(
+            matches!(told.as_slice(), [one] if one.contains("at least 2 of the files")),
+            "saying it changed twice as many, it is told of anew: {told:?}"
+        );
+
+        // One more a link is how a room that forges would be heard.
+        let mut fourth = skiff.exchange(&Machine::new("tern")).for_worker();
+        let three = holds_of_it(BTreeMap::from([
+            (notes, made.clone()),
+            (
+                "record/attachments/more-from-tern.md".to_owned(),
+                made.clone(),
+            ),
+            ("record/attachments/most-from-tern.md".to_owned(), made),
+        ]));
+        fourth.hear(three).expect("what more it wrote is heard");
+        assert!(
+            told_since(&mut fourth).is_empty(),
+            "one file more is not twice what was told, so nobody is told again"
+        );
+    }
+
+    // Our council on the journal (000014): an ask of a reader's
+    // journal that lapsed was forgotten, so its late answer was
+    // refused as unasked, where a writer's is waited on and taken.
+    #[test]
+    fn a_readers_journal_whose_ask_lapsed_is_taken_as_it_comes_late() {
+        let (skiff, tern, mut near, mut far) = written_then_read_by_tern();
+        tern.write(TERNS_JOURNAL, "a line\n");
+        let key = format!("record/{TERNS_JOURNAL}");
+        let mut wants = Vec::new();
+        for say in far.look().expect("tern looks") {
+            wants.extend(near.hear(say).expect("skiff hears"));
+        }
+        wants.retain(|say| matches!(say, Say::Want { file, .. } if *file == key));
+        assert_eq!(wants.len(), 1, "its journal is asked for");
+
+        let _ = near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert_eq!(near.waiting(), 1, "the ask lapsed, it is waited on still");
+        for want in wants {
+            for answer in far.hear(want).expect("tern hears") {
+                near.hear(answer).expect("skiff hears");
+            }
+        }
+        assert_eq!(
+            skiff.read(TERNS_JOURNAL).as_deref(),
+            Some("a line\n"),
+            "and its answer, late, is taken"
+        );
+    }
+
+    // What the take of a reader's own journal must not widen to.
+    #[test]
+    fn a_readers_journal_is_asked_of_no_undeclared_end_and_for_no_quest_shared_no_longer() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        let made = said_at(b"a line\n", Version::default().changed_on("tern"));
+        let journal = format!("record/{TERNS_JOURNAL}");
+        let says = || holds_of_it(BTreeMap::from([(journal.clone(), made.clone())]));
+
+        let tern = Machine::new("tern");
+        let mut undeclared = skiff.exchange(&tern).for_worker_undeclared();
+        let asks = undeclared.hear(says()).expect("what it says is heard");
+        assert!(
+            asks.is_empty(),
+            "served as a worker undeclared, it is asked for nothing: {asks:?}"
+        );
+
+        skiff.places.ledgers().stop(QUEST).expect("stopped");
+        let asks = near.hear(says()).expect("what it says is heard");
+        assert!(
+            asks.is_empty(),
+            "of a quest shared here no longer nothing is asked: {asks:?}"
+        );
+    }
+
+    // Our council on the telling (000013): the pin above of a file
+    // said gone named one this machine never held, and nothing had
+    // the worker hold this machine's own bytes under a count of its
+    // own.
+    #[test]
+    fn a_reader_is_told_of_for_no_file_held_here_that_it_says_gone_or_holds_alike() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger read");
+        let ours = ledger.state_of(README);
+        near.findings();
+        let own = ours.version.changed_on("tern");
+        let says = |hash: Option<String>| {
+            let state = State {
+                hash,
+                version: own.clone(),
+            };
+            holds_of_it(BTreeMap::from([(README.to_owned(), state)]))
+        };
+
+        near.hear(says(None)).expect("what it says gone is heard");
+        near.hear(says(ours.hash.clone()))
+            .expect("what it holds alike is heard");
+        assert!(
+            told_since(&mut near).is_empty(),
+            "a file gone there and one held as here, each under its own count, tell nobody"
+        );
+        let other = Some(content(b"# Written on tern\n").hash);
+        near.hear(says(other)).expect("what it changed is heard");
+        assert_eq!(
+            told_since(&mut near).len(),
+            1,
+            "other bytes under that same count are its change"
+        );
+    }
+
+    // Our council on the telling (000013): nothing failed were the
+    // line said at each look while the gifts stayed another's.
+    #[test]
+    fn a_reader_has_the_log_say_once_a_link_that_the_gifts_stay_anothers_over_a_look() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        near.findings();
+        let before = crate::lines::said().len();
+        let made = said_at(b"a line\n", Version::default().changed_on("tern"));
+        let says = || holds_of_it(BTreeMap::from([(WRITTEN_ON_TERN.to_owned(), made.clone())]));
+        let unread = || said_since(before, "so nobody is told at this word of it");
+
+        gifts_wait_here(Duration::from_millis(50));
+        let held = skiff
+            .places
+            .holds_gifts()
+            .expect("held, as a person's word holds them");
+        near.hear(says()).expect("what it wrote is heard");
+        assert_eq!(unread().len(), 1, "the log says why: {:?}", unread());
+        near.look().expect("the link looks");
+        near.hear(says()).expect("and heard after the look");
+        assert!(
+            told_since(&mut near).is_empty(),
+            "the gifts another's still, nobody is told"
+        );
+        assert_eq!(
+            unread().len(),
+            1,
+            "and the log says it no more: {:?}",
+            unread()
+        );
+
+        drop(held);
+        near.look().expect("the link looks again");
+        near.hear(says())
+            .expect("and heard once the gifts are free");
+        assert_eq!(told_since(&mut near).len(), 1, "which then tells");
+    }
+
+    // Our council on the journal (000014): a file under a journal's
+    // name sent unasked would have been said at each sending.
+    #[test]
+    fn a_reader_that_sends_its_journal_unasked_has_the_log_say_so_once_a_link() {
+        let (_skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        let before = crate::lines::said().len();
+        let sends = || Say::File {
+            quest: QUEST.to_owned(),
+            file: format!("record/{TERNS_JOURNAL}"),
+            state: said_at(b"a line\n", Version::default().changed_on("tern")),
+            body: Some(STANDARD.encode(b"a line\n")),
+            mode: None,
+        };
+        for _ in 0..3 {
+            let says = near.hear(sends()).expect("what it sends is heard");
+            assert!(says.is_empty(), "sent unasked, it is answered nothing");
+        }
+        let said = said_since(before, "so it isn't taken");
+        assert_eq!(said.len(), 1, "and the log says so once: {said:?}");
+    }
+
+    // Our council on the journal (000014): told to the log alone, as
+    // of a quest a worker began, the sessions would have been kept as
+    // told for as long as the node ran.
+    #[test]
+    fn a_reader_told_of_to_the_log_alone_is_told_of_so_on_the_next_link_too() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        skiff
+            .places
+            .begun_beside("osprey", QUEST)
+            .expect("marked as a worker's");
+        let before = crate::lines::said().len();
+        let made = said_at(b"notes\n", Version::default().changed_on("tern"));
+        let says = || holds_of_it(BTreeMap::from([(WRITTEN_ON_TERN.to_owned(), made.clone())]));
+        near.hear(says()).expect("what it wrote is heard");
+        let mut anew = skiff.exchange(&Machine::new("tern")).for_worker();
+        anew.hear(says()).expect("and heard on a link begun anew");
+        let said = said_since(before, "so no group of sessions was told");
+        assert_eq!(said.len(), 2, "each link's log holds the finding: {said:?}");
     }
 
     /// Has `near` hear the other end name `quests` as those it shares.

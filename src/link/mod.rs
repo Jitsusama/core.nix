@@ -1710,7 +1710,8 @@ impl Homed {
             (_, _, Carrying::AsWorker) => Some(format!(
                 "{other} declares itself a worker, so it is shared only the quests given to \
                  it, and of what it says of one only what it was given to write is taken, a \
-                 quest it began among them"
+                 quest it began among them, and its own journal of a day of one given it \
+                 only to read"
             )),
             (_, _, Carrying::ForCarries) => Some(format!(
                 "this machine and {other} each declare themselves a worker and neither \
