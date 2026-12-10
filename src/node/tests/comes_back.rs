@@ -600,3 +600,307 @@ async fn a_link_under_a_lines_other_name_is_removed_and_never_written_through() 
         json!("0e51")
     );
 }
+
+/// The hold skiff's node reads the session addressed `address` as
+/// held in, once it has read its sessions.
+fn read_as_held_in(skiff: &Shared<Memory>, address: &str) -> Option<String> {
+    skiff.read_sessions();
+    let sessions = skiff.lock().state.sessions();
+    let one = sessions.into_iter().find(|one| one.address == address);
+    one.and_then(|one| one.held)
+}
+
+// A hosted conversation sits in a window a hold here keeps: the
+// hold's program is the join that names it after `--session`, and
+// that hold is the one its presence is read as held in. Its host
+// brings it back. A line of it would begin a plain pi beside the
+// host after a boot, two programs writing one log, as on 10
+// November 2026.
+#[tokio::test]
+async fn a_hosted_session_joined_to_a_held_window_keeps_no_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    let join = json!({"command": ["pi-join", "--session", "s-h1"]});
+    holds(dir.path(), "h1", &join);
+    let hosted = json!({"hosted": {"host": "h-1"}});
+    stands_in(&store, dir.path(), ("s-h1", "LANE01"), "h1", &hosted);
+    holds(dir.path(), "h2", &json!({}));
+    stands_in(&store, dir.path(), ("s-h2", "LANE02"), "h2", &json!({}));
+    assert_eq!(
+        read_as_held_in(&skiff, "LANE01").as_deref(),
+        Some("h1"),
+        "the hold that joins it is the one it is read as held in"
+    );
+    looks(&skiff);
+
+    assert!(
+        line(dir.path(), "h2").is_some(),
+        "a plain session's is kept"
+    );
+    assert!(
+        line(dir.path(), "h1").is_none(),
+        "a hosted session keeps no line, though a hold here joins it"
+    );
+}
+
+// The fence a line keeps is its session's: another session that
+// stands in the same hold later is kept by what it says and was seen
+// in, not by what the one before it ran in. A fence word this build
+// can't read is kept as strict.
+#[tokio::test]
+async fn a_fence_is_kept_of_the_session_that_stands_and_one_unread_is_strict() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    holds(dir.path(), "j1", &json!({}));
+    let strict = json!({"fence": "strict"});
+    stands_in(&store, dir.path(), ("s-j1", "LANE01"), "j1", &strict);
+    looks(&skiff);
+    let kept = line(dir.path(), "j1").expect("its line");
+    assert_eq!(kept["ran"], json!("strict"), "{kept}");
+
+    let gone = json!({"fence": "strict", "state": "ended"});
+    stands_in(&store, dir.path(), ("s-j1", "LANE01"), "j1", &gone);
+    let fenced = json!({"fence": "fence"});
+    stands_in(&store, dir.path(), ("s-j2", "LANE02"), "j1", &fenced);
+    looks(&skiff);
+    let kept = line(dir.path(), "j1").expect("its line");
+    assert_eq!(
+        (&kept["session"], &kept["ran"]),
+        (&json!("s-j2"), &json!("fence")),
+        "the session that stands there now, in its own fence: {kept}"
+    );
+
+    holds(dir.path(), "j3", &json!({}));
+    let newer = json!({"fence": "a-fence-of-a-later-build"});
+    stands_in(&store, dir.path(), ("s-j3", "LANE03"), "j3", &newer);
+    looks(&skiff);
+    let kept = line(dir.path(), "j3").expect("its line");
+    assert_eq!(kept["ran"], json!("strict"), "one unread is strict: {kept}");
+}
+
+// A hold's command may be named again with no word of a model, as a
+// holder's next start is: the words that chose its model stay as
+// they were while the same session stands there.
+#[tokio::test]
+async fn the_words_that_chose_a_model_stay_where_the_command_later_names_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    let chosen = json!({"command": ["pi", "--model", "anthropic/claude-opus-5"]});
+    holds(dir.path(), "m1", &chosen);
+    stands_in(&store, dir.path(), ("s-m1", "LANE01"), "m1", &json!({}));
+    looks(&skiff);
+    let flags = json!(["--model", "anthropic/claude-opus-5"]);
+    let kept = line(dir.path(), "m1").expect("its line");
+    assert_eq!(kept["flags"], flags, "{kept}");
+
+    holds(
+        dir.path(),
+        "m1",
+        &json!({"command": ["pi", "--session", "s-m1"]}),
+    );
+    looks(&skiff);
+    let kept = line(dir.path(), "m1").expect("its line");
+    assert_eq!(kept["flags"], flags, "kept as they were: {kept}");
+}
+
+// Only a file named by a hold's id and saying that id is a line: one
+// that says another hold's, a link under a line's name, and a file
+// of another name are read by none.
+#[tokio::test]
+async fn only_a_plain_file_that_says_the_hold_it_is_named_by_is_read_as_a_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    let folder = dir.path().join("comes-back");
+    fs::create_dir(&folder).expect("the folder of lines");
+    let said = |id: &str| {
+        json!({"id": id, "boot": "an-earlier-boot", "since": "2026-12-09T05:00:00Z",
+               "folder": "/home/skiff/harbour", "session": format!("s-{id}"),
+               "address": "LANE01"})
+        .to_string()
+    };
+    fs::write(folder.join("n1.json"), said("n1")).expect("a line");
+    fs::write(folder.join("n2.json"), said("n9")).expect("one saying another hold");
+    fs::write(folder.join("notes.txt"), said("n3")).expect("a file of another name");
+    let elsewhere = dir.path().join("n4-elsewhere.json");
+    fs::write(&elsewhere, said("n4")).expect("a line elsewhere");
+    std::os::unix::fs::symlink(&elsewhere, folder.join("n4.json")).expect("a link to it");
+
+    let read = skiff.kept_holds().lines().expect("the folder lists");
+    let read: Vec<&str> = read.iter().map(|line| line.id.as_str()).collect();
+    assert_eq!(read, ["n1"], "the one that is a line and no other");
+}
+
+// A line taken away is said in the node's log with why, and a line
+// that can't be written is said once: a folder lying under a line's
+// other name can't be removed as a file is, so that line is not
+// kept.
+#[tokio::test]
+async fn the_log_says_a_line_taken_away_and_one_that_cannot_be_written() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    let before = crate::lines::said().len();
+    holds(dir.path(), "p1", &json!({}));
+    stands_in(&store, dir.path(), ("s-p1", "LANE01"), "p1", &json!({}));
+    looks(&skiff);
+    goes(dir.path(), "p1");
+    ended_here(dir.path(), "p1", 0, &json!({"signal": 15, "asked": true}));
+    looks(&skiff);
+    let said = crate::lines::said()[before..].join("\n");
+    let told = "the hold p1 of s-p1 is no longer kept to come back after a boot: it ended as \
+                asked";
+    assert!(said.contains(told), "the log says it went and why: {said}");
+
+    let before = crate::lines::said().len();
+    fs::create_dir(dir.path().join("comes-back").join(".p2.new")).expect("a folder there");
+    holds(dir.path(), "p2", &json!({}));
+    stands_in(&store, dir.path(), ("s-p2", "LANE02"), "p2", &json!({}));
+    looks(&skiff);
+    looks(&skiff);
+    assert_eq!(line(dir.path(), "p2"), None, "its line is not kept");
+    let said = crate::lines::said()[before..].to_vec();
+    let told: Vec<&String> = (said.iter())
+        .filter(|line| line.contains("a line can't be written"))
+        .collect();
+    assert_eq!(told.len(), 1, "and the log says so once: {said:?}");
+}
+
+// A carry ordered at the very instant a hold began was ordered since
+// it began, and takes its line; so does one whose hold's beginning
+// can't be read as a time, as before either was judged.
+#[tokio::test]
+async fn a_carry_at_the_instant_a_hold_began_or_of_one_unread_takes_its_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    let at = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(2);
+    let since = [("q1", at.to_string()), ("q2", "no time at all".to_owned())];
+    for (id, since) in &since {
+        let session = format!("s-{id}");
+        holds(dir.path(), id, &json!({"since": since}));
+        stands_in(&store, dir.path(), (&session, "LANE01"), id, &json!({}));
+    }
+    looks(&skiff);
+    for (id, _) in &since {
+        assert!(line(dir.path(), id).is_some(), "{id} is kept while it runs");
+        let session = format!("s-{id}");
+        let carry = json!({"at": at.to_string(), "by": "WCJQSG", "session": session,
+                           "address": "LANE01", "quest": "QEST-20261115-HARBOR",
+                           "from": "skiff", "to": "tern", "fence": "none"});
+        ordered::keep(&skiff.carries, &carry).expect("its carry is kept");
+        goes(dir.path(), id);
+        ended_here(dir.path(), id, 0, &json!({"signal": 15}));
+        let gone = json!({"state": "ended"});
+        stands_in(&store, dir.path(), (&session, "LANE01"), id, &gone);
+    }
+    looks(&skiff);
+    assert!(
+        line(dir.path(), "q1").is_none(),
+        "one ordered as the hold began takes its line"
+    );
+    assert!(
+        line(dir.path(), "q2").is_none(),
+        "and one of a hold whose beginning can't be read"
+    );
+}
+
+// The folder a node was told is judged for others as for a group:
+// a bit for either refuses it. Where a file stands in its place
+// nothing is written into it nor into the node's state.
+#[tokio::test]
+async fn a_named_folder_open_to_others_is_refused_and_a_file_there_is_left_as_it_is() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_, named) = kept_disk(dir.path());
+    let store = Memory::default();
+    let skiff = keeping_in(dir.path(), &store, &named);
+    fs::create_dir(&named).expect("the folder");
+    for (mode, whose) in [(0o701, "others may enter"), (0o704, "others may read")] {
+        fs::set_permissions(&named, fs::Permissions::from_mode(mode)).expect("opened");
+        assert!(
+            skiff.kept_holds().lines().is_err(),
+            "one {whose} is refused"
+        );
+    }
+    fs::set_permissions(&named, fs::Permissions::from_mode(0o700)).expect("shut again");
+    assert!(skiff.kept_holds().lines().is_ok(), "its own alone is read");
+
+    fs::remove_dir(&named).expect("the folder goes");
+    fs::write(&named, "what stood there").expect("a file in its place");
+    holds(dir.path(), "r1", &json!({}));
+    stands_in(&store, dir.path(), ("s-r1", "LANE01"), "r1", &json!({}));
+    looks(&skiff);
+    assert_eq!(
+        fs::read_to_string(&named).expect("the file"),
+        "what stood there",
+        "the file is left as it is"
+    );
+    assert_eq!(
+        line(dir.path(), "r1"),
+        None,
+        "and no line is kept in its state"
+    );
+}
+
+// A hold here is the seat of this machine's sessions alone: one the
+// node holds as another machine's keeps no line, though it is read
+// as held in a hold that lies here.
+#[tokio::test]
+async fn a_session_held_as_another_machines_keeps_no_line_of_a_hold_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    holds(dir.path(), "t1", &json!({}));
+    stands_in(&store, dir.path(), ("s-t1", "LANE01"), "t1", &json!({}));
+    assert_eq!(
+        read_as_held_in(&skiff, "LANE01").as_deref(),
+        Some("t1"),
+        "it is read as held in the hold"
+    );
+    let mut sessions = skiff.lock().state.sessions();
+    for one in &mut sessions {
+        one.machine = "tern".to_owned();
+    }
+    skiff.keep_holds(&sessions, jiff::Timestamp::now());
+    assert_eq!(line(dir.path(), "t1"), None, "tern's keeps no line here");
+
+    looks(&skiff);
+    assert!(line(dir.path(), "t1").is_some(), "and skiff's own is kept");
+}
+
+// Home's holds of 10 December 2026 name a session by its log's path
+// under a pi in the store. A line's session is what its presence
+// says, never a word of that command, and the model the command
+// chose is kept beside it.
+#[tokio::test]
+async fn a_hold_naming_its_session_by_its_logs_path_keeps_the_id_its_presence_says() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    let session = "01a22da8-30f3-763c-a199-99f6dbcf9629";
+    let log = format!(
+        "/home/skiff/.pi/agent/sessions/--home-skiff-src--/2026-11-30T18-12-07-028Z_{session}.jsonl"
+    );
+    let command = json!([
+        "/nix/store/x-pi-windowed-1.6.1/bin/pi",
+        "--session",
+        log,
+        "--model",
+        "anthropic/claude-opus-5"
+    ]);
+    holds(dir.path(), "u1", &json!({"command": command}));
+    stands_in(&store, dir.path(), (session, "LANE01"), "u1", &json!({}));
+    looks(&skiff);
+
+    let kept = line(dir.path(), "u1").expect("its line");
+    assert_eq!(kept["session"], json!(session), "{kept}");
+    assert_eq!(
+        kept["flags"],
+        json!(["--model", "anthropic/claude-opus-5"]),
+        "{kept}"
+    );
+    assert!(!kept.to_string().contains(".jsonl"), "no path: {kept}");
+}
