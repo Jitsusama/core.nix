@@ -4584,7 +4584,10 @@ Singleton {
 
     // Whether the window with the keys shows `session`: its own window,
     // or a portal showing its cell, `cell` being what focusCell read for
-    // this pass. A cell he watches through the portal had no window here,
+    // this pass, read here where a caller gives none. It's asked at the
+    // moment of a want and never bound: nothing tells the engine the
+    // file or the portal changed, so a held answer would go stale as he
+    // moves. A cell he watches through the portal had no window here,
     // so what asks «is he looking at it» answered no for every room's
     // session and yes for a session of this machine in the same state
     // (Joel, 2026-12-10: "cloud machines and non cloud machines need to
@@ -4593,7 +4596,7 @@ Singleton {
         if (session.window && String(session.window.id) === String(Niri.current))
             return true;
         const address = PiSource.capitals(String(session.address ?? ""));
-        return address !== "" && cell === address;
+        return address !== "" && (cell ?? focusCell()) === address;
     }
     // The window niri says has the keys, as niri lists it, or else as the
     // windows daemon's records have it; none for none.
@@ -4612,11 +4615,13 @@ Singleton {
     // launcher opens, each portal among them writing over that name, nor
     // a window opened under a session's class while that kitty's pid
     // isn't known, nor one whose pid niri doesn't say. While that pid
-    // isn't known a window another program named as a portal's is read
-    // as one (drawnHere), and shows what the true portal's file says.
+    // isn't known no window is read as one the launcher opened, since
+    // any program can name a window as a portal's and drawnHere then
+    // takes every window for the sessions' kitty's: a bell for a cell he
+    // looks at, until the pid is read, rather than one spared wrongly.
     function portalFile(window) {
         const named = String(window?.opened ?? "");
-        if (aPortalsName(named) && drawnHere(window))
+        if (aPortalsName(named) && sessionsKittyPid !== "" && drawnHere(window))
             return portalOpenedOn(named);
         const pid = String(window?.pid ?? "");
         const ours = named.startsWith("pi-") || pid === sessionsKittyPid;
@@ -4624,28 +4629,48 @@ Singleton {
     }
     // The cell the portal in the window with the keys shows now, in
     // capitals, or "" where that window holds no portal the shell can
-    // tell of. The portal keeps its file only while its terminal has the
-    // keys, and writes it again as he moves from cell to cell inside
-    // (modules/portal), so a tab beside the portal's, or a window held
-    // open after its join ended, shows none. Its line is believed only
-    // whole, and only while the pid it names is a portal's, by the name
-    // the kernel keeps of its program: a portal killed before it took its
-    // file away names a pid another program is given in time, as a
+    // tell of. What this asks of the portal, which its writer is held to
+    // (modules/portal, agreed with its owner 2026-12-10, in no tree
+    // yet): it keeps its file only while its terminal has the keys, and
+    // writes it again as he moves from cell to cell inside, so a tab
+    // beside the portal's, or a window held open after its join ended,
+    // shows none; and it writes before it first draws, so a window with
+    // no line shows none, one the launcher opened included. Its line is
+    // believed only whole, and only while the pid it names is a program
+    // the kernel names a portal: a portal killed before it took its file
+    // away names a pid another program is given in time, as a
     // recording's does (Recorder.qml), and a line naming any pid that
-    // runs would be believed for good. A window with no such line shows
-    // none, one the launcher opened included: its portal writes before it
-    // first draws. Read as it's asked, a small file and a line of /proc,
-    // once for a pass over the sessions and never watched: a watch on a
-    // folder of files that come and go would run for every move he makes.
+    // runs would be believed for good. That narrows a pid handed on to
+    // one handed to another portal; it doesn't close it. Read as it's
+    // asked, a small file and a line of /proc, once for a pass over the
+    // sessions and never watched: a watch on a folder of files that come
+    // and go would run for every move he makes.
     readonly property string portalProgram: "portal"
     function focusCell() {
         const name = portalFile(focusedWindow());
         if (name === "")
             return "";
-        const said = SessionWindows.shown(
-            readNow(`${Quickshell.env("XDG_RUNTIME_DIR")}/portal/shows/${name}`));
-        const runs = said !== null && readNow(`/proc/${said.pid}/comm`) === `${portalProgram}\n`;
-        return runs ? PiSource.capitals(said.cell) : "";
+        const text = readNow(`${Quickshell.env("XDG_RUNTIME_DIR")}/portal/shows/${name}`);
+        const said = SessionWindows.shown(text);
+        const comm = said === null ? "" : readNow(`/proc/${said.pid}/comm`);
+        const portals = comm === `${portalProgram}\n`;
+        const cell = portals ? PiSource.capitals(said.cell) : "";
+        if (cell === "" && text !== "")
+            portalDisbelieved(name, SessionWindows.disbelieved(said, comm, portals));
+        return cell;
+    }
+    // Says once, for each file and reason, that a portal's file held a
+    // line the shell didn't believe: he hears only a bell for a cell on
+    // his screen, and a portal laid out under another name, or writing
+    // another line, would else leave no word of why. The line's own
+    // words are never said, being any program's.
+    readonly property var portalDisbelievedFor: ({})
+    function portalDisbelieved(name, why) {
+        if (portalDisbelievedFor[name] === why)
+            return;
+        portalDisbelievedFor[name] = why;
+        console.info(`sessions: the portal's file ${name} isn't believed, ${why}, so its window `
+            + "shows no cell");
     }
     // A file's words as they stand at the ask, or "" for none.
     function readNow(path) {
