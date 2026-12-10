@@ -78,7 +78,7 @@ const KEPT: usize = 512 * 1024;
 
 /// How many logs back a session's words are read from, where its log
 /// rolled over from another and that one from one more.
-const ROLLED: usize = 8;
+pub(crate) const ROLLED: usize = 8;
 
 /// How many of a cell's lines that hold what's typed are rows, the
 /// newest: a word a cell wrote a thousand times would bury every
@@ -249,7 +249,7 @@ fn session_of(name: &str) -> Option<&str> {
 /// session its name is of: the record names it by its path, of which
 /// the name alone is read. None for any other line of a log, its
 /// first too, which names a parent for a fork as for a rollover.
-fn rolled_from(line: &str) -> Option<String> {
+pub(crate) fn rolled_from(line: &str) -> Option<String> {
     if !line.contains(RECORD) {
         return None;
     }
@@ -263,7 +263,7 @@ fn rolled_from(line: &str) -> Option<String> {
 /// Every log in `folder` and, where `deeper`, in the folders it holds,
 /// by the session each is of. Only a plain file is one: nothing a
 /// link points at is opened.
-fn logs(folder: &Path, deeper: bool, by: &mut HashMap<String, PathBuf>) {
+pub(crate) fn logs(folder: &Path, deeper: bool, by: &mut HashMap<String, PathBuf>) {
     let Ok(held) = fs::read_dir(folder) else {
         return;
     };
@@ -304,7 +304,7 @@ fn opened(path: &Path) -> io::Result<File> {
 ///
 /// The log couldn't be read, is no plain file, or is shorter than
 /// `from`, which a log only added to never is.
-fn read(path: &Path, from: u64, mut heard: impl FnMut(&str)) -> io::Result<u64> {
+pub(crate) fn read(path: &Path, from: u64, mut heard: impl FnMut(&str)) -> io::Result<u64> {
     let mut log = opened(path)?;
     if log.metadata()?.len() < from {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "a shorter log"));
