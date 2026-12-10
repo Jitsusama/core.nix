@@ -26569,8 +26569,27 @@ one starts with the echo off too. The cost: a program that reads by
 the line and sets no modes of its own, started after the first, a
 shell named to run next among them, reads each line and shows none
 of it until it or a hand turns the echo on (`stty echo`). A hold's
-first start is on the modes as opened, and where a terminal's modes
-couldn't be read as it was opened none is set at any start.
+first start is on the modes as opened, but where its holder was
+started with `--no-echo`: there the echo is set off as the
+terminal is opened and at the first start as at each after. The
+node says that word of each hold it starts whose command names a
+session to resume (`--session` or `--session-id`), as one begun
+again, one a carry brought and a copy of one do: such a program
+is most often a pi coming back, which draws each key itself, and
+by the same reading its first start waits its turn, so what was
+typed until it had set modes of its own showed as stray words too
+(10 December 2026). The node reads those words and not the
+program, so whatever runs first under them starts with the echo
+off as well, the steps of a carry's arrival ahead of its pi among
+them: the cost above is such a hold's from its first start. A
+holder reads no command for it: whoever asks the start
+says it. A holder is the program of the node that starts it, so
+none from before the word is ever given it. A hold begun from a
+terminal (`mycelium hold`) is never told it, whatever it runs,
+nor is one the node starts on a command that names no session;
+the cost above is theirs only from a second start. Where a
+terminal's modes couldn't be read as it was opened none is set
+at any start.
 They are set as a start begins, and the echo alone is set off once
 before that, as the holder takes the end of the program before:
 one that draws each key itself may put the echo back as it ends,
@@ -26584,9 +26603,10 @@ off in the modes read at that end, so where a terminal's modes
 couldn't be read as it was opened and can be at an end, it is set
 off there though none is set at a start. Shown still: what is
 typed between a program's putting the echo back and the holder's
-taking its end, and what is typed behind the key that starts a
-hold whose first start waited its turn, which has had no end
-taken. The holder ends nothing the last run left: anything that
+taking its end, and, where the holder was not told `--no-echo`,
+what is typed behind the key that starts a hold whose first
+start waited its turn, which has had no end taken. The holder
+ends nothing the last run left: anything that
 run started that outlives it reads the same terminal still, finds
 its echo off from that end on, and may set modes of its own under
 the program started after it. A holder runs the build that started

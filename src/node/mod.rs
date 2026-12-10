@@ -28715,6 +28715,10 @@ impl<S: Store> Shared<S> {
         let how = start::How {
             exactly,
             never_joined: none_joined || self.never_joined(&command).await,
+            // One that names a session to resume is a pi coming back,
+            // which draws each key itself, and by the same reading
+            // its holder has its first start wait its turn.
+            no_echo: resumes,
         };
         let (processes, beside) = (self.processes.clone(), self.held.clone());
         // Through the login shell, each start of it: the holder has only

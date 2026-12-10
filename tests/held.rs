@@ -2,6 +2,11 @@
 //! one whose window closed, which isn't told: the holder is a `mycelium`
 //! process of its own, as a scope holds it, with a window joined to it as
 //! a terminal's would be.
+//!
+//! Long because each case starts the real holder by the helpers here
+//! and reads what it did from outside it, and a file beside would make
+//! them again; a case of what a holder does once joined goes in
+//! `windowed.rs`.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -585,6 +590,76 @@ fn a_holder_told_none_ever_joined_says_no_time_until_one_joins_and_leaves() {
     drop(window);
     let left = says(&record, |said| said["joined"] == 0);
     assert!(time(&left).is_some(), "the last one left it then: {left}");
+}
+
+/// What `stty -a` said of a held program's terminal as the program
+/// began, which the program wrote to `modes` under `home`: read
+/// once it has said the last of its lines, a line of its own, failing
+/// past the test's patience with what it said. Linux's cases alone
+/// ask it, so it is built there alone.
+#[cfg(target_os = "linux")]
+fn modes_as_begun(home: &Path) -> String {
+    let asked = Instant::now();
+    loop {
+        let said = fs::read_to_string(home.join("modes")).unwrap_or_default();
+        if said.lines().any(|line| line == "read") {
+            return said;
+        }
+        assert!(
+            asked.elapsed() < PATIENCE,
+            "the program never said its terminal's modes; it said {said:?}"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// A program that says its terminal's modes as it begins, then that
+/// they are read, and stays. It names its file by `home`'s own path:
+/// a holder lays the person's service manager's environment over its
+/// program's where one answers, so the program's `$HOME` may be none
+/// of the test's.
+#[cfg(target_os = "linux")]
+fn says_its_modes(home: &Path) -> String {
+    let modes = home.join("modes");
+    let modes = modes.display();
+    format!("stty -a > '{modes}'; echo read >> '{modes}'; sleep 1000")
+}
+
+// A hold's first start is on the terminal's modes as opened, its
+// echo on: a shell held from a terminal shows what is typed to it.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_holder_told_nothing_of_its_echo_starts_its_program_echoing() {
+    let home = short_home();
+    let _holder = holder(home.path(), &says_its_modes(home.path()));
+    let modes = modes_as_begun(home.path());
+    assert!(
+        modes.split_whitespace().any(|mode| mode == "echo"),
+        "its first start echoes: {modes}"
+    );
+}
+
+// A program that draws each key itself takes a while to set the
+// echo off, and until it has, a first start showed each key typed
+// as stray words in the window. Whoever asks a holder's start says
+// what it starts, and the holder reads no command for it: one told
+// the echo is off sets it off at the first start as at each after.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_holder_told_no_echo_starts_its_program_with_the_echo_off() {
+    let home = short_home();
+    let says = says_its_modes(home.path());
+    let _holder = holder_told(home.path(), "quiet1", &["--no-echo"], &says);
+    let modes = modes_as_begun(home.path());
+    let set = |wanted: &str| modes.split_whitespace().any(|mode| mode == wanted);
+    assert!(
+        set("-echo") && set("-echonl"),
+        "its first start has the echo off, the line's among it: {modes}"
+    );
+    assert!(
+        set("icanon") && set("isig"),
+        "and its other modes as opened: {modes}"
+    );
 }
 
 // What a holder counted goes with its record as it ends, and whoever
