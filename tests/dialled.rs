@@ -1389,6 +1389,71 @@ fn a_room_holds_to_no_name_a_line_its_ways_file_names_while_the_way_kept_is_else
     );
 }
 
+// A name that held as its line was first dialled was never weighed
+// again while the line stayed dialled. Where the way kept under it
+// then moved to another address, the ways kept spoke against the old
+// line's far end at its next link for as long as that way stood, and
+// once it lapsed nothing did: whatever answered at the old address
+// was held to the name with no way kept under it at all (our council
+// on the first weighing, 000053: F1, F8, F11). Each link over such a
+// line weighs its name as it opens, by the rule it was first weighed
+// by, and where no way kept bears it out the name waits from then.
+#[test]
+fn a_room_weighs_as_each_link_opens_a_name_that_held_as_its_line_was_first_dialled() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[("wren", "192.0.2.10")], &there);
+    made_by(home, "tern");
+    named(home, &there);
+    // Nothing answers there yet, so no link opens before the way
+    // kept has moved: each dial ends before any hello.
+    let says = home.join("bin").join("says-192.0.2.10");
+    fs::remove_file(&says).expect("nothing answers there yet");
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+    let ways = home.join("s").join("mycelium").join("ways");
+
+    // Said once the name is weighed, as its line is first dialled.
+    let first = log.through("names ssh mycelium@192.0.2.10, dialled now");
+    assert!(
+        !first
+            .iter()
+            .any(|line| line.contains("dialled held to no name")),
+        "a name its maker's word bears out at the address dialled waits: {first:?}"
+    );
+    // The way moves, and then something answers at the old address
+    // as wren: written beside and put in its place, so no dial under
+    // way reads who is there as nobody (our council 000059: F28,
+    // F33, F37, F45).
+    kept_anew(&ways, "wren", "192.0.2.11");
+    let staged = home.join("bin").join(".says.staged");
+    fs::write(&staged, "wren").expect("who is there");
+    fs::rename(&staged, &says).expect("who is there is put in its place");
+    // Its link stands by the time its start is answered.
+    let _ = answered(home, "192.0.2.10");
+    fs::remove_file(ways.join("wren")).expect("the way that moved lapses");
+
+    // No way kept speaks against the far end now, and none bears
+    // its name out. A name restored there is said in the same look,
+    // after this line, so the log is read on to one a later look
+    // says: why the name waits, once a way is kept at a third
+    // address (our council 000056: F1, F9, F12, F17).
+    let mut said = log.through(
+        "wren, which a line of the SSH file reached at 192.0.2.10, is taken as that machine \
+         from now",
+    );
+    kept_anew(&ways, "wren", "192.0.2.12");
+    said.extend(log.through(
+        "wren, which a line of the SSH file reached at 192.0.2.10, is held to no name still, \
+         though the file written from the ways this node holds names it so: the way kept for \
+         it is at 192.0.2.12",
+    ));
+    assert!(
+        !said.iter().any(|line| line.contains("held to that name")),
+        "a name no way kept bears out held the far end of its old line: {said:?}"
+    );
+}
+
 // A record of which machine made this one that was kept on an end's
 // own first word names no maker for this, and the log said of a way
 // heard from the machine it names that it «is neither that machine

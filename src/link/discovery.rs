@@ -711,10 +711,12 @@ impl Followed {
     /// its far end to the name from the moment a way kept bears it
     /// out, so a room started while its ways were a day unsaid has
     /// its names back as its maker says each again (our council
-    /// 000048: F1, F14, F21). It is only ever weighed upward: a
-    /// name that held as its line was first dialled holds for as
-    /// long as the line stays dialled. Read on a thread of its own,
-    /// as the file is.
+    /// 000048: F1, F14, F21). One a way kept bears out here
+    /// ([`Lined::borne`]) is weighed again all the same as each
+    /// link over the line opens: one never weighed after held the
+    /// far end of a line whose way had moved, once that way lapsed
+    /// (our council on the first weighing, 000053: F1, F8, F11).
+    /// Read on a thread of its own, as the file is.
     async fn weighed(&mut self, ssh: Ssh) -> Ssh {
         let name = (ssh.lined.as_ref())
             .and_then(Lined::holds)
@@ -728,7 +730,10 @@ impl Followed {
             .await
             .unwrap_or_else(|error| Some(format!("the ways kept couldn't be read ({error})")));
         let Some(why) = why else {
-            return ssh;
+            return Ssh {
+                lined: Some(Lined::borne(name)),
+                ..ssh
+            };
         };
         said!(
             "the links file {}, written from the ways this node holds, names the machine {} \

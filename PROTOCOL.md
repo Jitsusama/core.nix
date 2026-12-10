@@ -4616,10 +4616,13 @@ Three seams shape a link:
   said in the log as a name that holds as a link opens is. A
   way kept under the name at another address bears nothing out
   for the machine at this one, whoever it was heard from, and
-  the log says why a name waits still as that changes. It is
-  only ever weighed upward: a name that held as its line was
-  first dialled holds while the line stays dialled, and one a
-  link bears out holds while that link stands. A file lying
+  the log says why a name waits still as that changes. A name
+  that held as its line was first dialled is weighed again, by
+  the same rule, as each link over the line opens, and waits
+  from then where no way kept bears it out: the way may have
+  moved or lapsed since. Over one link it is only ever weighed
+  upward: a name a link holds its far end to holds while that
+  link stands. A file lying
   elsewhere names as its writer says. Or a
   provider's program
   (`--via PROGRAM:PLACE`, or a line of `--vias-file PATH`, which the

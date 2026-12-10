@@ -210,43 +210,75 @@ pub struct Ssh {
 /// reaches, and whether it holds that line's far end yet. One a
 /// file that lies apart from the ways its node writes gives holds
 /// from the first: it is its writer's word. One the file written
-/// from those ways gives holds only once a way kept bears it out,
-/// and where none did as its line was first dialled it waits for
-/// one: each link over the line weighs it again as it opens and as
-/// the ways kept change, upward only, so a name a link holds its
-/// far end to is never let go while that link stands. It reads as
-/// the name it carries.
+/// from those ways gives holds only where a way kept bears it out:
+/// it is weighed as its line is first dialled and again as each
+/// link over the line opens, since the way that bore it out may
+/// have moved or lapsed since, and where none bears it out it
+/// waits for one, weighed again as the ways kept change. Over one
+/// link it is weighed upward only, so a name a link holds its far
+/// end to is never let go while that link stands. It reads as the
+/// name it carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Lined {
     /// The name.
     name: String,
-    /// Whether a way kept must bear it out before it holds.
-    waits: bool,
+    /// Whose word it is, and how it stood as its line was first
+    /// dialled.
+    stood: Stood,
+}
+
+/// Whose word the name a file gives a line is, and how it stood as
+/// the line was first dialled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stood {
+    /// Its writer's word, which holds from the first.
+    Written,
+    /// The word of the ways the node holds, which a way kept bore
+    /// out.
+    Borne,
+    /// The word of the ways the node holds, which no way kept bore
+    /// out.
+    Awaited,
 }
 
 impl Lined {
-    /// `name`, which holds from the first.
+    /// `name`, its writer's word, which holds from the first.
     #[must_use]
     pub fn held(name: String) -> Self {
-        Self { name, waits: false }
+        let stood = Stood::Written;
+        Self { name, stood }
     }
 
-    /// `name`, which waits for a way kept to bear it out.
+    /// `name`, given by the file written from the ways the node
+    /// holds, which a way kept bore out as its line was first
+    /// dialled.
+    #[must_use]
+    pub fn borne(name: String) -> Self {
+        let stood = Stood::Borne;
+        Self { name, stood }
+    }
+
+    /// `name`, given by the file written from the ways the node
+    /// holds, which waits for a way kept to bear it out.
     #[must_use]
     pub fn awaiting(name: String) -> Self {
-        Self { name, waits: true }
+        let stood = Stood::Awaited;
+        Self { name, stood }
     }
 
-    /// The name, where it holds from the first.
+    /// The name, where it held as its line was first dialled.
     #[must_use]
     pub fn holds(&self) -> Option<&str> {
-        (!self.waits).then_some(self.name.as_str())
+        (self.stood != Stood::Awaited).then_some(self.name.as_str())
     }
 
-    /// The name, where it waits for a way kept to bear it out.
+    /// The name, where the file written from the ways the node
+    /// holds gives it, so that each link over its line weighs it as
+    /// it opens, whether or not it held as the line was first
+    /// dialled.
     #[must_use]
-    pub fn awaits(&self) -> Option<&str> {
-        self.waits.then_some(self.name.as_str())
+    pub fn weighed(&self) -> Option<&str> {
+        (self.stood != Stood::Written).then_some(self.name.as_str())
     }
 }
 
