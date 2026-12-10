@@ -4040,28 +4040,62 @@ mod tests {
             (handed, watch::channel(Vec::new()).1),
         );
         let mut node = carrying.node();
-        carries_and_hangs_up(&listener).await;
+        tokio::time::timeout(PATIENCE, carries_and_hangs_up(&listener))
+            .await
+            .expect("the link asks its node");
         // The node goes: nothing is at its socket for three askings.
         drop(listener);
         std::fs::remove_file(&path).expect("its socket goes with it");
-        let went = node.wait_for(|node| node.away.is_some()).await;
-        let went = went.expect("the asking stands").away.expect("away since");
-        tokio::time::sleep_until(went + ASKED_AGAIN_AFTER * 3 + ASKED_AGAIN_AFTER / 2).await;
+        let went = tokio::time::timeout(PATIENCE, node.wait_for(|node| node.away.is_some())).await;
+        let went = went
+            .expect("the link finds none")
+            .expect("the asking stands");
+        let since = went.away.expect("away since");
+        drop(went);
+        let went_away = |said: &[String]| {
+            let line =
+                "mycelium: this link carries its node's asks of tern, and its node went away";
+            said.iter().filter(|said| said.as_str() == line).count()
+        };
+        // Said at the asking after the one that first found none, and
+        // so while the node is away: never by the first, which a node
+        // back by the next one would make a going of.
+        tokio::time::sleep_until(since + ASKED_AGAIN_AFTER / 2).await;
+        let said = crate::lines::said();
+        assert_eq!(
+            went_away(&said),
+            0,
+            "said by the first that found none: {said:?}"
+        );
+        tokio::time::sleep_until(since + ASKED_AGAIN_AFTER + ASKED_AGAIN_AFTER / 2).await;
+        let said = crate::lines::said();
+        assert_eq!(went_away(&said), 1, "unsaid by the asking after: {said:?}");
+        tokio::time::sleep_until(since + ASKED_AGAIN_AFTER * 3 + ASKED_AGAIN_AFTER / 2).await;
         let listener = tokio::net::UnixListener::bind(&path).expect("the node binds anew");
-        carries_and_hangs_up(&listener).await;
-        let back = node.wait_for(|node| node.answered == 2).await;
-        assert_eq!(back.expect("the asking stands").answered, 2);
+        tokio::time::timeout(PATIENCE, carries_and_hangs_up(&listener))
+            .await
+            .expect("the link asks the node that came");
+        let back = tokio::time::timeout(PATIENCE, node.wait_for(|node| node.answered == 2)).await;
+        let back = back
+            .expect("a node answers again")
+            .expect("the asking stands");
+        assert_eq!(back.answered, 2);
+        drop(back);
 
         let said = crate::lines::said();
-        let of = |words: &str| said.iter().filter(|line| line.contains(words)).count();
         assert_eq!(
-            of("its node went away"),
+            went_away(&said),
             1,
             "said once, however many askings found none: {said:?}"
         );
-        assert_eq!(
-            of("its node answers again, after "),
-            1,
+        // None answered from the going until the fourth asking after
+        // it, each half a second on.
+        let again: Vec<u64> = (said.iter())
+            .filter_map(|line| line.split_once("and its node answers again, after "))
+            .filter_map(|(_, ms)| ms.strip_suffix(" ms")?.parse().ok())
+            .collect();
+        assert!(
+            matches!(again[..], [2000..=2100]),
             "said once as one answers, with how long none did: {said:?}"
         );
     }
@@ -4082,16 +4116,79 @@ mod tests {
             (handed, watch::channel(Vec::new()).1),
         );
         let mut node = carrying.node();
-        carries_and_hangs_up(&listener).await;
-        carries_and_hangs_up(&listener).await;
-        let back = node.wait_for(|node| node.answered == 2).await;
-        assert_eq!(back.expect("the asking stands").answered, 2);
+        for _ in 0..2 {
+            tokio::time::timeout(PATIENCE, carries_and_hangs_up(&listener))
+                .await
+                .expect("the link asks its node");
+        }
+        let back = tokio::time::timeout(PATIENCE, node.wait_for(|node| node.answered == 2)).await;
+        let back = back
+            .expect("a node answers again")
+            .expect("the asking stands");
+        assert_eq!(back.answered, 2);
+        drop(back);
 
         let said = crate::lines::said();
         let of = |words: &str| said.iter().any(|line| line.contains(words));
         assert!(
             !of("its node went away") && !of("its node answers again"),
             "a node back by the next asking is said to have gone: {said:?}"
+        );
+    }
+
+    // Our council on the going and coming (000060: F1, F6, F15): no
+    // case took the node away a second time, so a link that forgot
+    // to say a later going, once it had said the first coming back,
+    // passed them all.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_says_each_going_and_coming_of_its_node() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("node.sock");
+        let mut listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
+        let (_handing, handed) = watch::channel(None);
+        let (_asked, carrying, _taken) = from_node(
+            path.clone(),
+            ("tern", false),
+            (handed, watch::channel(Vec::new()).1),
+        );
+        let mut node = carrying.node();
+        tokio::time::timeout(PATIENCE, carries_and_hangs_up(&listener))
+            .await
+            .expect("the link asks its node");
+        for answered in 2..=3 {
+            // The node goes: nothing is at its socket for three askings.
+            drop(listener);
+            std::fs::remove_file(&path).expect("its socket goes with it");
+            let went = node.wait_for(|node| node.away.is_some());
+            let went = tokio::time::timeout(PATIENCE, went).await;
+            let went = went
+                .expect("the link finds none")
+                .expect("the asking stands");
+            let since = went.away.expect("away since");
+            drop(went);
+            tokio::time::sleep_until(since + ASKED_AGAIN_AFTER * 3 + ASKED_AGAIN_AFTER / 2).await;
+            listener = tokio::net::UnixListener::bind(&path).expect("the node binds anew");
+            tokio::time::timeout(PATIENCE, carries_and_hangs_up(&listener))
+                .await
+                .expect("the link asks the node that came");
+            let back = node.wait_for(|node| node.answered == answered);
+            let back = tokio::time::timeout(PATIENCE, back).await;
+            let back = back
+                .expect("a node answers again")
+                .expect("the asking stands");
+            assert_eq!(back.answered, answered);
+            drop(back);
+        }
+
+        let said = crate::lines::said();
+        let of = |words: &str| said.iter().filter(|line| line.contains(words)).count();
+        assert_eq!(
+            (
+                of("its node went away"),
+                of("its node answers again, after ")
+            ),
+            (2, 2),
+            "each going and each coming back is said once: {said:?}"
         );
     }
 
