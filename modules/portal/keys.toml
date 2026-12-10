@@ -634,6 +634,13 @@ when = "while selecting"
 act = "other-end"
 group = "selecting"
 
+# Vim's own pair, with a selection standing or none: over one being
+# made, that one and the last change places.
+[[key]]
+chord = "g v"
+does = "Select again what was last selected"
+group = "selecting"
+
 [[key]]
 chord = "y"
 does = "Copy what's selected"
