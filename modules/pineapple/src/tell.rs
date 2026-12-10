@@ -69,7 +69,7 @@ pub struct Kept {
     /// Every session a live stop parked, as the harness wrote it.
     pub parked: Vec<Value>,
     /// Each other machine that couldn't take a stop when last given it,
-    /// or hasn't yet answered a give that is running, by the stop's id.
+    /// by the stop's id.
     pub unreached: BTreeMap<String, Vec<String>>,
 }
 

@@ -90,13 +90,16 @@
 //! record it holds under that id, whichever it took first. A stop
 //! pressed again over its resume is sent later than the resume, and is
 //! kept over it. The order is the one the copies were put in here, not
-//! the clock's: each is stamped as the clock reads and never sooner
-//! than one past the last put for its stop, which is noted before it
-//! is put (`note.rs`), so a clock stepped back misorders nothing while
-//! the note is kept. Joel's stop on everything, which isn't carried
-//! from here, notes its stamp so in its pause's record before any
-//! machine is asked (src/pause/beyond.rs), and each try of its
-//! resume's once the try has answered (src/pause/undoing.rs).
+//! the clock's: the copies of one give are stamped as the clock reads
+//! and never sooner than one past the last put for their stop before
+//! it, nor a later lot's sooner than the lot's before it. The stamp
+//! is noted before a give's first lot is put, and once the give has
+//! answered for each lot after it, so a clock stepped back misorders
+//! nothing by itself; `note.rs` says what more it takes. Joel's stop
+//! on everything, which isn't carried from here, notes its stamp so
+//! in its pause's record before any machine is asked
+//! (src/pause/beyond.rs), and each try of its resume's once the try
+//! has answered (src/pause/undoing.rs).
 //! Where the note is lost, as with a state folder
 //! put back, the clock alone orders them: a keep is then refused until
 //! the clock passes what the node holds, and is asked again each
@@ -193,9 +196,10 @@ const COPIED: [&str; 7] = [
 /// this machine's name.
 const ENDER: &str = "pineapple, which keeps it no longer on ";
 
-/// The field of a copy that says when it was sent, in milliseconds as
-/// this machine's clock reads or one past the last sent for its stop,
-/// whichever is later: what a node orders the keeps of one id by.
+/// The field of a copy that says when it was sent, in milliseconds:
+/// as this machine's clock reads, or one past the last copy of its
+/// stop that a give before its own sent, whichever is later. A node
+/// orders the keeps of one id by it.
 const SENT: &str = "sent";
 
 /// The most characters of a stop's words a copy holds as they were

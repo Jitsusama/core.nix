@@ -415,19 +415,19 @@ impl Carrier {
     }
 
     /// Notes, before the stop kept under `name`, or its end, is put to
-    /// `lacking`, each of them `note` doesn't name, as one that may
-    /// hold it, and when its next copy says it was sent: no sooner
-    /// than now, and later than the last put for it, whatever the
-    /// clock reads (`note.rs`). A note that can't be written is unsaid here: the
-    /// give's own note, written once it has answered, says so and is
-    /// kept in memory in its place.
+    /// `lacking`, each of them `note` doesn't name, as one asked,
+    /// which may hold it, and when its next copy says it was sent: no
+    /// sooner than now, and later than the last put for it, whatever
+    /// the clock reads (`note.rs`). A note that can't be written is
+    /// unsaid here: the give's own note, written once it has answered,
+    /// says so and is kept in memory in its place.
     fn owed(here: Here<'_>, runs: &dyn Runs, name: &str, note: &mut Note, lacking: &[Reached]) {
         if lacking.is_empty() {
             return;
         }
         for target in lacking {
             if note.holds(&target.machine).is_none() {
-                note.machines.push((target.clone(), Value::Null));
+                note.machines.push((target.clone(), note::asking()));
             }
         }
         note.sent = reach::now_from(runs, here.at).max(note.sent.saturating_add(1));
@@ -561,15 +561,24 @@ impl Carrier {
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
         let mut waiting = false;
+        let asked = note::asking();
         for target in one_each(&targets) {
-            let unheld = note.holds(&target.machine).is_none();
-            if unheld && self.waits(&target.machine, here.at, gift, name) {
-                // A machine waiting to be tried again after another stop
-                // is noted as lacking this one too, so Joel's row names it
-                // until it takes it.
-                note.machines.push((target.clone(), Value::Null));
-                waiting = true;
+            if !self.waits(&target.machine, here.at, gift, name) {
+                continue;
             }
+            // A machine waiting to be tried again after another stop
+            // is noted as lacking this one too, so Joel's row names it
+            // until it takes it: one the note doesn't name, and one a
+            // give that was cut off left noted as asked, of which no
+            // more is known.
+            let named = &target.machine;
+            let mut noted = note.machines.iter_mut();
+            match noted.find(|(one, _)| one.machine == *named) {
+                None => note.machines.push((target.clone(), Value::Null)),
+                Some((_, holds)) if *holds == asked => *holds = Value::Null,
+                Some(_) => continue,
+            }
+            waiting = true;
         }
         for (target, answer) in lacking.into_iter().zip(answers) {
             let failed = answer.err();

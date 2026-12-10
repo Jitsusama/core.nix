@@ -47,6 +47,10 @@ impl Runs for Peeking {
         self.held.push(held.unwrap_or_default());
         self.machine.run(program, args)
     }
+
+    fn now_ms(&self) -> Option<u64> {
+        self.machine.now_ms()
+    }
 }
 
 /// A stop of `realms` said under `state` on `machine`, its record
