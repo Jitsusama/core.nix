@@ -1,6 +1,7 @@
 //! What `mycelium sprout` says last of the session it started: the
 //! address it is present as, as the node that answered proved it, and
-//! the words that open it in the portal; and what it says where the
+//! the words that open it in the portal, which name the realm and
+//! the socket the sprout was asked by; and what it says where the
 //! node said none, before it asks, and as JSON.
 //!
 //! The person, 10 December 2026: "i don't like how the mycelium
@@ -64,11 +65,17 @@ fn a_sprout_says_last_the_address_it_is_present_as_and_what_opens_it() {
         present_as(&rows, Some("TEA001")),
     );
 
+    // The socket the sprout named is said with the realm: the portal
+    // asked of another node finds no such cell.
     assert_eq!(
         said.last().map(String::as_str),
         Some(
-            "mycelium sprout: it is present as TEA001; open it with: portal TEA001 (inside \
-             the portal: :e TEA001)"
+            format!(
+                "mycelium sprout: it is present as TEA001; open it with: portal --realm work \
+                 --socket {} TEA001 (inside a portal on that socket: :e TEA001)",
+                socket.display()
+            )
+            .as_str()
         ),
         "{said:?}"
     );
@@ -77,6 +84,83 @@ fn a_sprout_says_last_the_address_it_is_present_as_and_what_opens_it() {
         before.starts_with("mycelium sprout: started on tern in ")
             && before.ends_with("; join it with: mycelium --realm work attach 5e55"),
         "the words that join it stay, the line before: {said:?}"
+    );
+}
+
+/// The last line is read in one terminal and typed in another, whose
+/// shell may hold another realm, and the portal looks for an address
+/// on one realm's node alone. So the line says the realm the sprout
+/// itself asked its node in, and no socket where it named none.
+#[test]
+fn a_sprout_asked_by_its_realm_alone_says_that_realm_with_what_opens_it() {
+    let (home, rows) = checkout_on_tern();
+    let sockets = home.path().join("r/mycelium");
+    std::fs::create_dir_all(&sockets).expect("the folder a realm's socket stands in");
+    let answer = present_as(&rows, Some("TEA001"));
+    let _asked = node_answering(&sockets.join("work.sock"), vec![always(answer)]);
+
+    let (ran, said) = worker_sprouts(home.path(), &rows, None, &[]);
+
+    assert!(ran, "it started: {said}");
+    assert_eq!(
+        said.lines().last(),
+        Some(
+            "mycelium sprout: it is present as TEA001; open it with: portal --realm work \
+             TEA001 (inside a portal of that realm: :e TEA001)"
+        ),
+        "{said}"
+    );
+}
+
+/// A portal told a socket keeps nothing of the realm's buffers, so
+/// a sprout that named the realm's own socket outright is told the
+/// realm alone, which reaches the same node.
+#[test]
+fn a_sprout_naming_its_realms_own_socket_says_the_realm_alone() {
+    let (home, rows) = checkout_on_tern();
+    let sockets = home.path().join("r/mycelium");
+    std::fs::create_dir_all(&sockets).expect("the folder a realm's socket stands in");
+
+    let said = said_of(
+        home.path(),
+        &rows,
+        &sockets.join("work.sock"),
+        present_as(&rows, Some("TEA001")),
+    );
+
+    assert_eq!(
+        said.last().map(String::as_str),
+        Some(
+            "mycelium sprout: it is present as TEA001; open it with: portal --realm work \
+             TEA001 (inside a portal of that realm: :e TEA001)"
+        ),
+        "{said:?}"
+    );
+}
+
+/// A socket's path is the person's own word, and one that holds a
+/// space typed as it is would be other words: the line types no path
+/// it can't type whole, and says what the portal is to be given.
+#[test]
+fn a_sprout_asked_by_a_socket_no_line_types_whole_is_given_no_command() {
+    let (home, rows) = checkout_on_tern();
+    let socket = home.path().join("a b.sock");
+
+    let said = said_of(
+        home.path(),
+        &rows,
+        &socket,
+        present_as(&rows, Some("TEA001")),
+    );
+
+    assert_eq!(
+        said.last().map(String::as_str),
+        Some(
+            "mycelium sprout: it is present as TEA001; open it with portal, given --realm \
+             work, the --socket this was asked of and TEA001 (inside a portal on that \
+             socket: :e TEA001)"
+        ),
+        "{said:?}"
     );
 }
 

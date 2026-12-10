@@ -319,7 +319,8 @@ reader.
   or is cut short
 - `sprouted_as.rs`: what `mycelium sprout` says last of the session
   it started. The address it is present as and the words that open
-  it in the portal, where the node said one; that none is said,
+  it in the portal, where the node said one, naming the realm the
+  sprout was asked in and the socket it named; that none is said,
   where it didn't; no words to type of an address that isn't letters
   and digits alone, 32 at most, and a long one shown by its first
   characters; what it waits on, said before the node answers;
