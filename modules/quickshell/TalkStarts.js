@@ -169,13 +169,11 @@ const ROUND_PLACE = /^[("'`[<]+|[)\]>"'`.,;:!?]+$/gu;
 // names by a //path, which another machine finds by that name alone. In the
 // Cloud's rows leave out a zone two checkouts here share, which its folder
 // names there (Wheres.js's wheres), so his words are held to these as well.
-// Only a name of plain characters is one (TalkPuts.js's plain): the foot and
-// the void are told the zone near his, and a name with a space in it read
-// there as more words than it is.
+// Any the node lists is one he may name outright; which of them is offered
+// as the zone near his is TalkPuts.js's nearOf's to say.
 function zonesNamed(places) {
     return (Array.isArray(places) ? places : [])
-        .filter(one => one?.kind === "zone" && Puts.zoneIn(one.name) === one.name
-            && Puts.plain(one.name))
+        .filter(one => one?.kind === "zone" && Puts.zoneIn(one.name) === one.name)
         .map(one => one.name);
 }
 
@@ -188,11 +186,11 @@ function zonesNamed(places) {
 // a file's path or a link in the task stopped a start that had a place, and
 // a repository's name after any "in" moved one ("in the world", a council,
 // 2026-12-10). So a //path names it right after the thing they start, a word
-// that puts a place and a "the" between or not (TalkPuts.js's putAfter), whatever its
-// shape, so one mistyped is said and never started somewhere else; a
-// repository of `wheres` names it there after "in" alone, since a plain
-// word is a place's name only by that list; and further on, only a zone
-// that's listed, right after "in" or "inside" (putLater). The node starts
+// that puts a place and whose it is between or not (TalkPuts.js's putAfter),
+// whatever its shape, so one mistyped is said and never started somewhere
+// else; a repository of `wheres` names it there after "in" alone, since a
+// plain word is a place's name only by that list; and further on, only a
+// zone that's listed, right after "in" or "inside" (putLater). The node starts
 // only at a place it lists (KP0L6A [9aba57d9]), a zone never checked out
 // here among them, so a //path that is none of `wheres` nor of `zones`, the
 // node's own names for them (zonesNamed), is no place, unless it's the
@@ -200,8 +198,9 @@ function zonesNamed(places) {
 // heard) and may want it, which the node is then left to say. A zone two
 // checkouts hold is passed by its name alone, and the node begins it in the
 // checkout whose folder sorts first (KP0L6A [de459e3c]). A line that starts
-// nothing names no place, and a task set off by a colon after the thing is
-// all task: "start a cell: //areas/reef/main.rs won't build" put none.
+// nothing names no place, and what a colon sets off is all task, after the
+// thing or after the place: "start a cell: //areas/reef/main.rs won't
+// build" put none (TalkPuts.js's endsAt).
 // What's named and isn't a place is kept as it's said (TalkPuts.js's told).
 // Said over Slack, a start whose words named its zone's //path outright was
 // told to say which repository (Joel's, 2026-12-09 22:58Z).
@@ -215,18 +214,20 @@ function placeSaid(text, wheres, cut, zones) {
     const starts = (Array.isArray(wheres) ? wheres : []).map(row => String(row.start));
     const known = starts.filter(one => one.startsWith("//"))
         .concat(Array.isArray(zones) ? zones : []);
-    const put = endsBy(typed[thing], ":") ? { word: "", by: "" } : Puts.putAfter(words, thing);
+    const repos = starts.filter(one => !one.startsWith("//")).map(one => one.toLowerCase());
+    const ends = Puts.endsAt(typed, thing);
+    const put = Puts.putAfter(words, thing, ends, repos);
     const zone = Puts.zoneIn(put.word);
     if (zone !== "") {
         if (known.includes(zone) || (cut === true && Puts.shaped(zone))) {
             return { place: zone, named: zone, near: "" };
         }
-        return { place: "", named: Puts.told(zone), near: Puts.nearOf(zone, known) };
+        return { place: "", named: Puts.told(zone), near: Puts.told(Puts.nearOf(zone, known)) };
     }
     const said = put.by === "in" ? put.word.toLowerCase() : "";
     const repo = starts.find(one => said !== "" && !one.startsWith("//")
         && one.toLowerCase() === said);
-    const later = repo ?? Puts.putLater(words, thing + 2, known);
+    const later = repo ?? Puts.putLater(words, thing + 2, known, ends);
     return { place: later, named: later, near: "" };
 }
 
