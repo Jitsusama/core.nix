@@ -20,14 +20,37 @@ fn a_disks_stat_says_what_it_wrote_since_boot_in_bytes() {
     assert_eq!(disks::written_since_boot(""), None);
 }
 
+#[test]
+fn a_disks_stat_says_what_it_was_told_to_discard_where_the_kernel_counts_it() {
+    assert_eq!(
+        disks::discarded_since_boot(&stat(1)),
+        Some(3_944_338_832 * 512),
+        "the fourteenth field, in sectors"
+    );
+    assert_eq!(
+        disks::discarded_since_boot("5 0 80 9 7 0 6 11 0 20 30\n"),
+        None,
+        "a kernel before 4.18 counts no discards, and its stat still says what was written"
+    );
+    assert_eq!(
+        disks::written_since_boot("5 0 80 9 7 0 6 11 0 20 30\n"),
+        Some(6 * 512),
+        "the same short stat's writes"
+    );
+}
+
 /// An NVMe health log whose wear is `used` percent of its rating, having
-/// written `units` thousands of 512-byte blocks in its life.
+/// written `units` thousands of 512-byte blocks in its life, over 1,161
+/// hours powered on.
 fn health(used: u8, units: u128) -> Vec<u8> {
     let mut log = vec![0u8; 512];
     log[5] = used;
     // Data units read, which isn't what wears it, so it must be left out.
     log[32..48].copy_from_slice(&7u128.to_le_bytes());
     log[48..64].copy_from_slice(&units.to_le_bytes());
+    // Its power cycles, the field before its hours, which must be left out.
+    log[112..128].copy_from_slice(&9u128.to_le_bytes());
+    log[128..144].copy_from_slice(&1_161u128.to_le_bytes());
     log
 }
 
@@ -38,9 +61,15 @@ fn an_nvme_health_log_says_its_wear_and_what_it_wrote_in_its_life() {
         Some(Wear {
             used: 2,
             written: 80_000_000 * 512_000,
+            hours_on: 1_161,
         })
     );
     assert_eq!(disks::health(&[0u8; 63]), None, "a log cut short");
+    assert_eq!(
+        disks::health(&[0u8; 143]),
+        None,
+        "a log cut short of its hours powered on"
+    );
 }
 
 /// Disks a test sets, counting how often their health was asked for.
@@ -128,6 +157,7 @@ fn health_is_asked_once_an_awake_hour_and_kept_between() {
     let worn = Some(Wear {
         used: 2,
         written: 40_000 * GB,
+        hours_on: 1_161,
     });
     set.wrote(100 * GB, worn);
     for awake in [3600.0, 3660.0, 5000.0, 7200.0, 7260.0] {
@@ -151,6 +181,7 @@ fn a_disk_that_stops_answering_for_its_health_says_none_at_the_next_ask() {
         Some(Wear {
             used: 2,
             written: 40_000 * GB,
+            hours_on: 1_161,
         }),
     );
     watch.observe(&at(3600.0, 0.0));
@@ -188,6 +219,7 @@ fn its_rated_wear_comes_at_the_pace_since_boot_slept_time_and_all() {
         Some(Wear {
             used: 2,
             written: 40_000 * GB,
+            hours_on: 1_161,
         }),
     );
     watch.observe(&at(4.0 * 3600.0, 6.0 * 3600.0));
@@ -202,6 +234,7 @@ fn no_rated_wear_is_said_until_it_can_be() {
     let unworn = Wear {
         used: 0,
         written: 100 * GB,
+        hours_on: 1_161,
     };
     set.wrote(10 * GB, Some(unworn));
     watch.observe(&at(7200.0, 0.0));
@@ -253,6 +286,7 @@ fn a_count_that_goes_back_drops_the_wear_and_asks_again() {
     let worn = Some(Wear {
         used: 9,
         written: 400 * GB,
+        hours_on: 1_161,
     });
     set.wrote(100 * GB, worn);
     watch.observe(&at(3600.0, 0.0));
@@ -354,6 +388,7 @@ fn each_nvme_disks_health_is_asked_of_its_own_controller() {
     let worn = Some(Wear {
         used: 2,
         written: 80_000_000 * 512_000,
+        hours_on: 1_161,
     });
     let wear: Vec<_> = read.iter().map(|reading| reading.wear).collect();
     assert_eq!(wear, [worn, worn, None]);
