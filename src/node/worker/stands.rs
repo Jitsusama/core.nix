@@ -9,7 +9,9 @@
 //! another ends it, or until the hold ends or parks, since a parked
 //! hold runs no program to start again. No timer lets it go, and a
 //! session in no hold is let go as its connection closes. Nor does
-//! one stand whose hold was asked to end, which starts nothing again.
+//! one stand whose hold was asked to end, which starts nothing again,
+//! nor one this node's carries say was carried from here, whose hold
+//! lives on to keep its window ([`Present::goes_carried`]).
 //!
 //! A park is no end where the session said so: one whose last word
 //! was that it parked is there to be woken, so its presence is kept
@@ -222,6 +224,16 @@ pub(super) fn unmark(wake: Option<&str>, session: &str) {
     }
 }
 
+/// When the log last said each kind of [`Paced`] line but a finding
+/// held back, which its hold paces.
+#[derive(Default)]
+pub(super) struct Paces {
+    stood: super::watch::Left,
+    presented: super::watch::Left,
+    refused: super::watch::Left,
+    carried: super::watch::Left,
+}
+
 /// What a program below a hold can have the node's log say as often
 /// as it connects, each said at a pace of its own, so a minute of one
 /// hides none of the other.
@@ -229,6 +241,9 @@ pub(super) fn unmark(wake: Option<&str>, session: &str) {
 pub(super) enum Paced {
     /// A presence stands as its connection closes.
     Stood,
+    /// One is let go as its connection closes in a hold that lives,
+    /// its session carried from here.
+    Carried,
     /// One that stood is let go as another session presents in its
     /// hold.
     Presented,
@@ -242,9 +257,10 @@ impl Paced {
     /// When the log last said one of this kind, of those `held` keeps.
     const fn pace(self, held: &mut super::Held) -> &mut super::watch::Left {
         match self {
-            Self::Stood => &mut held.stood_said,
-            Self::Presented => &mut held.presented_said,
-            Self::Refused => &mut held.refused_said,
+            Self::Stood => &mut held.stands_said.stood,
+            Self::Carried => &mut held.stands_said.carried,
+            Self::Presented => &mut held.stands_said.presented,
+            Self::Refused => &mut held.stands_said.refused,
             Self::HeldBack => &mut held.told.said,
         }
     }
@@ -253,6 +269,10 @@ impl Paced {
     const fn many(self) -> &'static str {
         match self {
             Self::Stood => "of this node's workers' presences stood past their connections' close",
+            Self::Carried => {
+                "of this node's workers' presences were let go as their connections closed, \
+                 their sessions carried from here"
+            }
             Self::Presented => {
                 "of this node's workers' presences that stood were let go as another \
                  session presented in their hold"
@@ -312,7 +332,7 @@ impl Holdings {
             return;
         }
         let (living, parked) = wakes(&shared.held);
-        let mut read = None;
+        let (mut read, mut away) = (None, None);
         for (id, pid, wake) in standing {
             let stood = Present {
                 shared,
@@ -323,8 +343,10 @@ impl Holdings {
             };
             if wake.as_ref().is_some_and(|wake| living.contains(wake)) {
                 // One nothing said again is told once its wait is
-                // over, and stands as it did.
-                stood.tell(&Became::Unsaid, &mut read);
+                // over, and stands as it did, unless it was carried.
+                if !stood.goes_carried(&mut away) {
+                    stood.tell(&Became::Unsaid, &mut read);
+                }
                 continue;
             }
             if stood.keeps(wake.as_deref(), &parked, &mut read) {
@@ -485,6 +507,34 @@ impl<S: Store> Present<'_, S> {
         Some(holding.session)
     }
 
+    /// Lets go what this connection holds where the hold it ran in
+    /// lives and this node's carries say its session's end here is a
+    /// carry ([`Shared::carried_past_close`]), read once a look into
+    /// `away`; whether it did. A pi its holder runs itself hands its
+    /// window to the join of its carried session and leaves by a
+    /// park woken at once, so its hold lives on running no session,
+    /// and the presence that stood for it refused the living word of
+    /// the machine the session went to. A seat whose program starts
+    /// again in place while its carry is in flight goes so too, and
+    /// is present again as it presents. What it gives: a carried
+    /// session is read where it runs.
+    fn goes_carried(&self, away: &mut Option<HashSet<String>>) -> bool {
+        let Some(session) = self.holdings.of(self.id).map(|holding| holding.session) else {
+            return false;
+        };
+        let away = away.get_or_insert_with(|| self.shared.carried_past_close());
+        if !away.contains(&session) {
+            return false;
+        }
+        self.let_go();
+        let line = format!(
+            "a worker's presence of {session} is let go as its connection closes, though \
+             the hold it ran in lives: this node's carries say it was carried from here"
+        );
+        self.holdings.say_paced(Paced::Carried, &session, &line);
+        true
+    }
+
     /// Whether what this connection holds is kept though the hold
     /// `wake` wakes starts no program: that hold is parked, and the
     /// session's last word was that it parked, so it is there to be
@@ -595,6 +645,10 @@ impl<S: Store> Present<'_, S> {
         let (living, parked) = (held_in.as_ref())
             .map(|_| wakes(&self.shared.held))
             .unwrap_or_default();
+        let lives = (held_in.as_ref()).is_some_and(|wake| living.contains(wake));
+        if lives && self.goes_carried(&mut None) {
+            return;
+        }
         let stood = (held_in.clone())
             .filter(|wake| living.contains(wake))
             .and_then(|_| {

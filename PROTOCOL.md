@@ -17762,7 +17762,18 @@ keeps, as found when it last presented: a hold starts its program
 again in place, as the same session on a new connection, so there the
 presence stands, and the leases the node wrote for it (below), until
 a process below that hold presents or the hold ends or parks, since a
-parked hold runs no program to start again. The same session
+parked hold runs no program to start again. Nor does it stand where
+this node's record of carries says its session was carried from
+here, read as the node reads a carried end but for the sight of
+that session on this machine, which is this very presence: a pi its
+holder runs itself hands its window to the join of its carried
+session and leaves by a park woken at once, so the hold lives on
+and runs no session, and a presence standing for it would refuse
+the living word of the machine the session went to. Such a one is
+let go as its connection closes, or at the look that first reads its
+carry, which the log says; a seat whose program starts again in
+place while its own carry is in flight is let go so too, and is
+present again as it presents. The same session
 presenting there takes both over as they stand, its leases reading as
 they did until it says its own; another session presenting there ends
 them, whether or not its own presence is then taken; and the hold's

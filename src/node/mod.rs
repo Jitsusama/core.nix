@@ -12428,6 +12428,30 @@ impl<S: Store> Shared<S> {
     /// Where the carries can't be read, saying so, since which session
     /// is away can't be told then.
     fn carried_away(&self) -> Result<HashSet<String>, String> {
+        self.carried_seen(|_| true)
+    }
+
+    /// The sessions whose end here is a carry, as
+    /// [`Self::carried_away`] judges one, but for one sight: where a
+    /// session is seen on this machine is left out. It is asked of a
+    /// worker's presence that stands past its connection's close
+    /// ([`worker::stands`]), and that presence is the sight: it is
+    /// the node's own, so it lives while the node does, and from the
+    /// moment its session's done file says it left, a carry whose
+    /// session is seen here reads as back, for as long as the
+    /// presence stood. A sight of it on another machine counts as
+    /// before. None where the carries can't be read, so what stands
+    /// then stands as it did. What it gives: a seat whose session
+    /// was carried is not kept present here by the hold that keeps
+    /// its window, so the machine it went to is believed.
+    fn carried_past_close(&self) -> HashSet<String> {
+        self.carried_seen(|machine| machine != self.machine)
+            .unwrap_or_default()
+    }
+
+    /// [`Self::carried_away`], a session's sight on a machine taken
+    /// only where `counts` says so.
+    fn carried_seen(&self, counts: impl Fn(&str) -> bool) -> Result<HashSet<String>, String> {
         let carries = kept::read(&self.carries, shown_since())
             .map_err(|error| format!("{}: {error}", self.carries_unread()))?;
         // The record read, so a later outage of it is said again, though
@@ -12441,7 +12465,8 @@ impl<S: Store> Shared<S> {
         // reopen here a session still on its way.
         let judge = |carry: &kept::Kept| {
             let mut seen = self.handed(carry);
-            seen.runs_on = runs_on.get(carry.said("session")).cloned();
+            let on = runs_on.get(carry.said("session"));
+            seen.runs_on = on.filter(|on| counts(on.as_str())).cloned();
             kept::standing(carry, &seen)
         };
         Ok(ended::carried(&carries, judge, now))

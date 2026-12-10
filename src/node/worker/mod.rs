@@ -253,12 +253,9 @@ struct Held {
     /// When the log last said a watch left as its first state was
     /// read ([`Holdings::watch_left`]).
     watches_left: watch::Left,
-    /// When it last said a presence stands as its connection closes,
-    /// one that stood is let go as another presents, and one kept for
-    /// a parked hold isn't taken up, each at its own pace ([`stands`]).
-    stood_said: watch::Left,
-    presented_said: watch::Left,
-    refused_said: watch::Left,
+    /// When it last said each thing a program below a hold can have
+    /// it say of a presence past its connection ([`stands::Paces`]).
+    stands_said: stands::Paces,
     /// When a finding was last told of each hold ([`unsaid`]).
     told: unsaid::Paces,
 }

@@ -7,6 +7,13 @@ helpers:
 - `asked.rs`: how a session stands, asked by its id through the
   worker socket by the line the node's own socket takes, answered
   to a process in no hold and on a connection holding a presence.
+- `carried.rs`: a seat whose session was carried from here. One
+  this node's carries say was carried is let go as its connection
+  closes in a hold that lives, or at the look that first reads its
+  carry, so the word of the machine it went to is kept; one no
+  carry took stands as it did; across a start again in place while
+  its carry is in flight nobody is told of it; and brought back
+  after a carry that failed before a start, it is the one seat.
 - `drawn.rs`: how a seat kept for a parked hold stands in the
   node's own records of sessions, which a launcher sorts them by:
   parked, by what the node kept, whatever its account marked.
