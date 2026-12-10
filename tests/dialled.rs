@@ -293,7 +293,11 @@ fn named(home: &Path, there: &[(&str, &str)]) {
     let lines = home.join("lines");
     let mut said = fs::read_to_string(&lines).expect("the file of SSH links is read");
     for (address, name) in there {
-        said.push_str(&format!("# mycelium@{address} is named {name}\n"));
+        said.push_str("# mycelium@");
+        said.push_str(address);
+        said.push_str(" is named ");
+        said.push_str(name);
+        said.push('\n');
     }
     fs::write(lines, said).expect("the file of SSH links names them");
 }
