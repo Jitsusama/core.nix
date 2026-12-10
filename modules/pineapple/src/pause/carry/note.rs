@@ -128,6 +128,8 @@ impl Note {
 /// is given the stop again, and whatever follows, should the give be
 /// cut off, or the same record be kept here again after an end that
 /// was, and not null, since nothing has failed there for a row to tell.
+/// It says so only where the note took its write before the put: one
+/// that couldn't be written leaves a restart what was noted before.
 /// One left so by a give that was cut off, and waiting untried since,
 /// is noted as null in its place (`give_each`).
 pub(super) fn asking() -> Value {
@@ -178,7 +180,8 @@ pub(super) fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
         failed: Some(format!(
             "couldn't note what was given under the state folder's {CARRIED}/, so it is \
              kept in mind until that takes a write, and a restart before then may leave a \
-             resume or an end ungiven, or a copy refused as sent before the last: {error}"
+             stop, a resume or an end ungiven, or a copy refused as sent before the last: \
+             {error}"
         )),
     }
 }

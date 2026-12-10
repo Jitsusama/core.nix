@@ -132,8 +132,9 @@
 //! that copy's resume would be a run, which never starts there: the
 //! copy would stand, its machine stopped, until the mycelium here was
 //! brought forward again, or the person dropped the copy by hand with
-//! `mycelium stops drop MACHINE ID`, the id being the name the stop
-//! is kept under here, from a machine whose mycelium has the act. A
+//! `mycelium stops drop MACHINE ID`, with `--realm` for a realm
+//! named, the id being the name the stop is kept under here, from a
+//! machine whose mycelium has the act. A
 //! pineapple from before this road leaves a copy standing the same
 //! way, since the run is all it asks.
 

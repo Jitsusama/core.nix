@@ -15,10 +15,13 @@ pub(super) const LINK_DOWN: &str = "the room's link";
 /// handed and its answer lost on the way back.
 pub(super) const ANSWER_LOST: &str = "the room's answer";
 
-/// The fields a node keeps of a stop, and of when it was resumed: a
-/// record holding any other is refused before it is asked of a link
-/// (mycelium's `src/stop_kept.rs` at 72485992), and needs none but
-/// its id.
+/// The fields a node keeps of a stop, and of when it was resumed
+/// (mycelium's `src/stop_kept.rs` at 72485992), which needs none but
+/// its id. Its client refuses a record holding any other before any
+/// link is asked, ending 64, which pineapple reads as an act that
+/// isn't for the machine and follows with a run: so the fake fails
+/// the case that put such a record, whatever machine it names, where
+/// an answer of 64 would pass unseen by each case that counts no run.
 const KEPT: [&str; 8] = [
     "id", "shadow", "said_by", "where", "words", "reaches", "resumed", "sent",
 ];
@@ -37,12 +40,12 @@ fn unkept(copy: &Value) -> Option<&String> {
 /// named, as its client ends and what it says (mycelium's design of
 /// the act): `room` keeps a stops folder of its node's, which keeps
 /// each copy under its id and names where it came from, while its link
-/// is up, takes no record that holds a field no node keeps, and
-/// refuses one sent before the copy it holds of that id;
+/// is up, and refuses one sent before the copy it holds of that id;
 /// `full` holds as many as it may; `slow` didn't answer in time, so
 /// whether it kept the copy isn't known; `away` has no link up; `bare` was
 /// told no folder; and any other, as the Mac, is one of Joel's own that
-/// this machine never made. Words set any other way than a realm, a
+/// this machine never made. A record holding a field no node keeps
+/// fails its case. Words set any other way than a realm, a
 /// `--`, the machine and one word more fail as nothing here reads, so
 /// no case passes on them.
 pub(super) fn stops(machine: &mut Machine, act: &str, asked: &[&str]) -> Result<String, String> {
@@ -56,17 +59,18 @@ pub(super) fn stops(machine: &mut Machine, act: &str, asked: &[&str]) -> Result<
             1,
         );
     }
+    let mut copy: Value = serde_json::from_str(last).expect("a record as JSON");
+    let stray = unkept(&copy);
+    assert!(
+        stray.is_none(),
+        "a node keeps no field {stray:?} of a stop, which {at} was asked to keep"
+    );
     match *at {
         "room" if machine.unreached == Some(LINK_DOWN) => {
             ended("unreached: no link reaches room now", 69)
         }
         "room" => {
-            let mut copy: Value = serde_json::from_str(last).expect("a record as JSON");
             let id = copy["id"].as_str().expect("a copy names its id").to_owned();
-            if let Some(field) = unkept(&copy) {
-                let none = format!("a room keeps no field {field:?} of a stop");
-                return ended(&format!("unasked: {none}"), 64);
-            }
             let key = ("room".to_owned(), id);
             let held = machine
                 .kept

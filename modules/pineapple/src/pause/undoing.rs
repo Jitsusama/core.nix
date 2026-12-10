@@ -152,12 +152,12 @@ fn here(host: &str, id: &str, failed: Vec<String>) -> Took {
 /// go, and its own are of the realm it was given in
 /// (src/pause/stop.sh).
 pub(super) const NO_RECORD: &str = "the stop's record here is gone or is none of its own, so \
-     nothing here can ask a resume there: what the stop holds there holds on until the \
-     stop's record is back here, resumed, which asks the resume there and ends this \
-     telling; resuming its record there, or dropping it from here by mycelium stops \
-     drop MACHINE ID where its node keeps it, and letting go any starts the stop itself refused \
-     there as mycelium starts resume does for their realm, ends the hold there and not \
-     this telling";
+     nothing here can ask a resume there: what the stop holds there holds on until its \
+     record is back here, resumed, which asks one there and ends this telling; resuming \
+     it there, or dropping it from here by mycelium stops drop MACHINE ID, with --realm \
+     for a realm named, where its node keeps it, and letting go any starts the stop \
+     refused there as mycelium starts resume does for their realm, ends the hold there, \
+     not this telling";
 
 /// The stop `id`'s own record out of what was `read` under its name,
 /// as a listing would take it: by the id it gives, or else its file's

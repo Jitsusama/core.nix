@@ -658,14 +658,14 @@ impl Carrier {
         let targets: Vec<Reached> = taking.iter().map(|(target, _)| target.clone()).collect();
         // Until its end answers, each is noted as asked, holding the
         // stop or its end: the same record kept here again is then
-        // given there anew, whatever cuts the end off.
+        // given there anew, where the note took its write.
         for (target, holds) in &mut note.machines {
             if targets.iter().any(|one| one.machine == target.machine) {
                 *holds = note::asking();
             }
         }
         // A stop heard again under the name is so sent after this end,
-        // whatever cuts the end off and whatever the clock reads then.
+        // whatever the clock reads then, where the note took its write.
         Self::owed(here, runs, name, &mut note, &targets);
         let mut sent = note.sent;
         let ended = (name, Act::End(here.host, here.at));
@@ -693,10 +693,10 @@ impl Carrier {
             );
             if let Some(failed) = &failed {
                 // An end that may have landed leaves its machine
-                // holding the stop or its end, as a give that failed
-                // leaves it holding the stop or not; one that can't
-                // have leaves it holding what it held.
-                let held = if failed.may_have_landed() {
+                // holding the stop or its end, as does one its node
+                // refused, which holds a copy sent later than any
+                // noted here; one never sent leaves what it held.
+                let held = if failed.may_have_landed() || failed.refused {
                     Value::Null
                 } else {
                     holds

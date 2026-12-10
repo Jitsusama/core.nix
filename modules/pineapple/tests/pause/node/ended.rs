@@ -1,17 +1,18 @@
 //! A stop's end at a machine whose node keeps its stops, where the end
 //! fails: one whose answer is lost though it landed, one the node
-//! refuses as sent before the copy it holds, and what a keep put
-//! before an end meets once the end has landed.
+//! refuses as sent before the copy it holds, one no link carried,
+//! and one cut off as it is put. The last case holds the fake node to
+//! the fields a node keeps.
 
 use std::fs;
 use std::path::Path;
 
-use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, copy};
+use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift};
 use pineapple::pause::{Plan, Runs};
 use serde_json::{Value, json};
 
 use super::super::carry::{gave, heard, keep};
-use super::super::realms::ANSWER_LOST;
+use super::super::realms::{ANSWER_LOST, LINK_DOWN};
 use super::super::{json, machine, scratch};
 use super::sent::{noted_at_first_put, peeking, stands_as_sent};
 use super::{NAME, kept_on, look, naming};
@@ -113,16 +114,17 @@ fn an_end_that_may_have_landed_has_the_same_record_kept_again_given_anew() {
 #[test]
 fn an_end_a_node_refuses_as_sent_before_the_copy_it_holds_is_asked_again_until_it_lands() {
     let state = scratch("node-ended-refused");
-    let (record, named) = heard_here(&state);
+    let (_, named) = heard_here(&state);
     let mut here = machine();
     let mut carrier = Carrier::default();
     look(&mut carrier, &named, &state, AHEAD, &mut here);
-    // The note is put back as it was before the give, as a power loss
-    // may leave it, the clock here stepped back, and the record gone.
+    // The note's stamp is behind the copy the node holds, as a note
+    // put back from before copies were stamped leaves it, the clock
+    // here stepped back, and the record gone.
     let note = state.join(format!("carried/{NAME}.json"));
     let mut older = json(&note);
     older["sent"] = json!(0);
-    fs::write(&note, older.to_string()).expect("the note as it was before");
+    fs::write(&note, older.to_string()).expect("the note with no stamp");
     forget(&state);
     let refused = |sent: u64| Carried {
         failed: Some(format!(
@@ -144,11 +146,12 @@ fn an_end_a_node_refuses_as_sent_before_the_copy_it_holds_is_asked_again_until_i
         (
             vec![refused(5_000)],
             Some((true, AHEAD)),
-            record.clone(),
+            Value::Null,
             Some(AGAIN_MS)
         ),
         "the node holds a copy sent later, so it refuses the end, which is told; \
-         the room is noted as holding what it held, and its end is due in a minute"
+         the room is noted as holding the stop or not, the note not knowing the \
+         copy its node holds, and its end is due in a minute"
     );
     let again = look(&mut carrier, &named, &state, 5_000 + AGAIN_MS, &mut here);
     assert_eq!(
@@ -174,36 +177,86 @@ fn an_end_a_node_refuses_as_sent_before_the_copy_it_holds_is_asked_again_until_i
 }
 
 #[test]
-fn a_keep_put_before_a_stops_end_that_lands_after_it_is_refused_by_the_node() {
-    let state = scratch("node-ended-late-keep");
+fn an_end_no_link_carried_leaves_the_room_noted_as_holding_what_it_held() {
+    let state = scratch("node-ended-unreached");
     let (record, named) = heard_here(&state);
     let mut here = machine();
     let mut carrier = Carrier::default();
-    look(&mut carrier, &named, &state, AHEAD, &mut here);
-    forget(&state);
-    // The clock here stepped back before the look that ends the stop.
     look(&mut carrier, &named, &state, 5_000, &mut here);
-    let mycelium = named.mycelium.clone().expect("the plan names a mycelium");
-    let late = ["stops", "keep", "--", "room"]
-        .map(str::to_owned)
-        .into_iter()
-        .chain([copy(NAME, &record, AHEAD).to_string()])
-        .collect::<Vec<_>>();
+    forget(&state);
+    here.unreached = Some(LINK_DOWN);
 
-    let answer = here.run(&mycelium, &late);
+    let gives = look(&mut carrier, &named, &state, 6_000, &mut here);
+
+    let down = "mycelium: unreached: no link reaches room now (exit status: 69)";
+    assert_eq!(
+        (to_room(gives), noted_of_room(&state), stands_as_sent(&here)),
+        (
+            vec![Carried {
+                failed: Some(down.to_owned()),
+                ..gave(NAME, "room", Gift::Removal)
+            }],
+            record.clone(),
+            Some((true, 5_000))
+        ),
+        "an end no link carried can't have landed, so the room is noted as \
+         holding the stop, as its node does"
+    );
+    keep(&state, NAME, &record);
+    here.unreached = None;
+
+    let gives = look(&mut carrier, &named, &state, 6_000 + AGAIN_MS, &mut here);
 
     assert_eq!(
-        (answer, stands_as_sent(&here)),
-        (
-            Err(format!(
-                "mycelium: refused: the record of that id there was sent at {}, later \
-                 than this one's {AHEAD} (exit status: 65)",
-                AHEAD + 1
-            )),
-            Some((false, AHEAD + 1))
-        ),
-        "the stop's copy, put before its end and landing after it, is refused by the \
-         end the node holds, which says it was sent later whatever the clock read"
+        (to_room(gives), stands_as_sent(&here)),
+        (Vec::new(), Some((true, 5_000))),
+        "the same record kept here again is the one the room holds, so it is \
+         given nothing more"
     );
     let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn an_end_cut_off_as_it_is_put_has_the_same_record_kept_again_given_anew() {
+    let state = scratch("node-ended-cut-off");
+    let (record, named) = heard_here(&state);
+    let mut here = peeking(&state);
+    Carrier::default().carry(&named, &state, "here", AHEAD, &mut here);
+    forget(&state);
+    let asked = here.machine.asked.len();
+    // The clock here stepped back, and the daemon is cut off once the
+    // room's node has kept the end: the note stands as it was written
+    // before the put, and a daemon started since knows nothing more.
+    Carrier::default().carry(&named, &state, "here", 5_000, &mut here);
+    let cut_off = noted_at_first_put(&here, asked);
+    fs::write(&here.record, cut_off.to_string()).expect("the note as the put found it");
+    keep(&state, NAME, &record);
+    let mut here = here.machine;
+
+    let gives = look(&mut Carrier::default(), &named, &state, 6_000, &mut here);
+
+    assert_eq!(
+        (of_room(&cut_off), to_room(gives), stands_as_sent(&here)),
+        (
+            json!("asking"),
+            vec![gave(NAME, "room", Gift::Stop)],
+            Some((true, AHEAD + 2))
+        ),
+        "the room, noted as asked when its end was cut off, is given the same \
+         record kept here again, sent after the end its node holds"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+#[should_panic(expected = "a node keeps no field Some(\"ended\") of a stop")]
+fn a_copy_holding_a_field_no_node_keeps_fails_the_case_that_put_it() {
+    let named = naming(&["room"]);
+    let mycelium = named.mycelium.expect("the plan names a mycelium");
+    let stray = json!({"id": NAME, "ended": true}).to_string();
+    let put = ["stops", "keep", "--", "away"].map(str::to_owned);
+
+    // The fake stands for a client that refuses such a record before
+    // any link is asked, so it fails whatever machine is named.
+    let _ = machine().run(&mycelium, &[&put[..], &[stray][..]].concat());
 }
