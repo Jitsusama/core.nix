@@ -24,12 +24,23 @@ use crate::sense::{Refused, Wanted};
 /// its want goes by.
 type Key = (String, String);
 
-/// The keys left, each by the cell's address and the want's id.
-pub(super) struct Left(BTreeMap<(String, String), Key>);
+/// The keys left, each by the cell's address and the want's id, and
+/// what moved of them.
+pub(super) struct Left {
+    keys: BTreeMap<(String, String), Key>,
+    /// Whether a record moved, so what rests moves with it: a node
+    /// started again finds it under the key it moved to.
+    pub(super) moved: bool,
+    /// Whether a record its cell never read moved, which wakes the
+    /// cells that wait: one may wait under the new key for it.
+    pub(super) unread: bool,
+}
 
 impl Left {
     /// The keys of `records` that no sense of `cells` stands at and
     /// that aren't `asked` for, which are set aside ([`super::aside`]).
+    /// Where two such keys hold the same cell's same want, the first
+    /// by the order of keys is the one kept on; the other goes.
     pub(super) fn of(
         records: &BTreeMap<Key, Record>,
         cells: &BTreeMap<String, Cell>,
@@ -53,7 +64,11 @@ impl Left {
         for (of, key) in left {
             keys.entry(of).or_insert(key);
         }
-        Self(keys)
+        Self {
+            keys,
+            moved: false,
+            unread: false,
+        }
     }
 
     /// The record left of the cell at `cell` of `wanted`, taken out
@@ -91,14 +106,17 @@ impl Left {
         stands: &Stands,
     ) -> Option<Record> {
         let of = (cell.to_owned(), id.to_owned());
-        let key = self.0.get(&of)?;
+        let key = self.keys.get(&of)?;
         if records
             .get(key)
             .is_none_or(|record| &record.stands != stands)
         {
             return None;
         }
-        let key = self.0.remove(&of)?;
-        records.remove(&key)
+        let key = self.keys.remove(&of)?;
+        let record = records.remove(&key)?;
+        self.moved = true;
+        self.unread |= !record.was_read();
+        Some(record)
     }
 }

@@ -45,6 +45,64 @@ fn a_cell_kept_under_another_key_keeps_each_record_at_its_count() {
 }
 
 #[test]
+fn a_record_kept_under_another_key_rests_under_it() {
+    // A row of 10 December 2026: what rested of a move kept the key
+    // it left, so a node started again took the record anew.
+    let dir = tempfile::tempdir().expect("a folder");
+    let folder = dir.path().join("receptors");
+    let (tray, _) = Tray::at(Some(&folder));
+    tray.stand(&cells(&[("aaaaaa", cell("AAAAAA", &[TERN]))]), 1_000);
+    let seq = tray.seq();
+    read_by(&tray, "aaaaaa", 0);
+    read_by(&tray, "aaaaaa", seq);
+    tray.rest().expect("it rests");
+    let moved = cells(&[("aaaaaa#2", cell("AAAAAA", &[TERN]))]);
+
+    tray.stand(&moved, 3_000);
+
+    assert!(tray.unrested(), "the move is yet to rest");
+    tray.rest().expect("it rests");
+    let (again, _) = Tray::at(Some(&folder));
+    again.stand(&moved, 5_000);
+    assert_eq!(
+        read_by(&again, "aaaaaa#2", seq),
+        [json!(null); 0],
+        "a node started again takes it up as read, no word to a wait"
+    );
+}
+
+#[test]
+fn a_record_kept_under_another_key_unread_wakes_a_wait() {
+    let tray = tray();
+    tray.stand(&cells(&[("aaaaaa", cell("AAAAAA", &[TERN]))]), 1_000);
+    let waits = tray.told.subscribe();
+
+    tray.stand(&cells(&[("aaaaaa#2", cell("AAAAAA", &[TERN]))]), 3_000);
+
+    assert!(
+        waits.has_changed().expect("the tray stands"),
+        "a cell that waits may wait under the new key for what it never read"
+    );
+}
+
+#[test]
+fn a_record_kept_under_another_key_read_wakes_no_wait() {
+    let tray = tray();
+    tray.stand(&cells(&[("aaaaaa", cell("AAAAAA", &[TERN]))]), 1_000);
+    let seq = tray.seq();
+    read_by(&tray, "aaaaaa", 0);
+    read_by(&tray, "aaaaaa", seq);
+    let waits = tray.told.subscribe();
+
+    tray.stand(&cells(&[("aaaaaa#2", cell("AAAAAA", &[TERN]))]), 3_000);
+
+    assert!(
+        !waits.has_changed().expect("the tray stands"),
+        "one its cell read is no word to a cell that waits"
+    );
+}
+
+#[test]
 fn a_record_of_a_key_that_still_stands_or_of_another_sense_is_not_moved() {
     let tray = tray();
     tray.stand(&one(&[TERN]), 1_000);
