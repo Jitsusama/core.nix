@@ -4850,7 +4850,8 @@ Three seams shape a link:
   which gives that quest alone and none above it, and nothing it says
   of a quest is taken unless that quest was given to it to write, as
   one it began is once taken up: what it writes to one it was given
-  to read stays on it. Its `Ended` for a session this node
+  to read stays on it, but its own journal of a day, taken as the
+  sharing of quests says below. Its `Ended` for a session this node
   keeps through its machine's link is held 20 seconds by a node that
   is nobody's worker, counted from the first said, before it is
   carried out, and dropped where the session returns first: a
@@ -6373,7 +6374,8 @@ naming each other can't keep each other. A parent shared before ends
 said `above` carries no mark, so it never stops.
 
 A worker is served only the quests given to it, and nothing it writes
-of one is taken, unless it was given to write: `mycelium share QEST-...
+of one is taken but its own journal of a day (below), unless it was
+given to write: `mycelium share QEST-...
 --to MACHINE --wait --write` marks it so in `given`, and sharing it
 again to that machine without `--write` leaves it marked so, since a
 share that says nothing of writing takes none back: `--read` in
@@ -6382,7 +6384,8 @@ read, and `mycelium unshare QEST-... --from MACHINE` takes the quest
 back, writing and all. `--read` takes the writing back before it
 shares the quest, so one refused or held up after has taken it back
 all the same, and what the worker wrote that this machine hadn't
-taken by then comes no longer. The share's answer says which stands,
+taken by then comes no longer, but its own journal of a day (below).
+The share's answer says which stands,
 as `writing`, and a share with neither flag that finds a machine
 writing says on stderr that it leaves it so. A worker given a quest
 to write so is given it whole, its scratch and each attachment with
@@ -6561,7 +6564,8 @@ in its turn, and what the worker sends of a file whose ask waits its
 turn isn't taken, which the log says as that and not as sent unasked.
 So a worker's pieces fill no more of this disk than 16
 files, or as many as this machine asks of it at once, none of which is
-ever turned away: 8 files of each quest given it to write, each gate's
+ever turned away: 8 files of each quest given it to write, 8 of its
+own journals of each given it only to read, each gate's
 file it says of a quest given it while this machine's gates name it,
 and each outbox's file it says of one while the node's outbox list
 names it. How many gates' files are asked at once has no bound yet,
@@ -6695,7 +6699,8 @@ version this machine's doesn't hold; a file the worker says again is
 said so again only once that copy is settled, so nothing it wrote and
 hasn't sent is said over. A version naming more than 16 machines, or
 one by a name past 255 bytes, is said over no further. A file of a
-quest the worker is given only to read, or one it may not write of a
+quest the worker is given only to read, its own journal of a day
+apart (below), or one it may not write of a
 quest it may, as its harness log and a scratch folder's are, held
 other than as this machine holds it, is not said over yet, and stays
 as it is on the worker. A copy this machine's stands over, said
@@ -6713,16 +6718,41 @@ beside is said as that, with where it is, and never as taken: `put
 FILE of QUEST from WORKER, a worker given it to write, beside this
 machine's copy of it, as PATH`.
 
-A worker given a quest only to read has nothing of the quest's record
-taken, whatever it writes there; of its scratch, only the gates' and
-the outbox's files this machine asks for are. Where such a worker says
-it holds a file of the record that a worker given the quest to write
-may write, other than as this machine holds it and under a change of
-its own that this machine's version of the file hasn't seen, the node
-tells the quest's sessions so, as a finding, and its log says `WORKER,
-a worker given QUEST only to read, says it changed at least N of the
-files of its record there, which stay there; said once on this link
-while it stays given so`. Where the sessions' group can't be read, or
+A worker given a quest only to read has one file of the quest's record
+taken: the journal a session on it keeps of a day,
+`record/attachments/journey/YYYY-MM-DD-from-WORKER.md`, the date as
+four digits, a dash, two digits, a dash and two digits, and WORKER the
+worker's name whole, as this machine names its link to it. No name
+that only begins or ends so is that file, none in a folder under the
+journey's, and no other file of the record, whatever the worker writes
+there. That widens who writes this machine's record: every worker
+given a quest only to read gains one file a day in that quest's
+Journey, under its own name, whether or not a session lives there. Any
+eight digits so shaped are a date here, so a worker may name more
+files than there are days, within the bounds that follow. The file is
+asked for and taken as a file of a worker given the quest to write is,
+in the same turns and within the same bounds: whole, nothing unasked
+or past 16 MiB, inside the 1 GiB a worker and a quest, never its
+deletion, and put beside this machine's copy where that was changed
+apart. The log says `took FILE of QUEST from WORKER, a worker given it
+only to read, its own journal`, and says whose it is so of one put
+beside or stood over. One asked for is waited on at the worker's
+leaving as a writer's is; one refused at a bound is not, where a
+writer's is, and the finding of it says the worker is given the quest
+only to read. One the worker sends unasked is said once a link, as any
+file a reader sends is. Of its scratch, only the gates' and the
+outbox's files this machine asks for are taken. None of this holds of
+an end served as a worker that never said it is one, of which nothing
+is taken or told.
+
+Where such a worker says it holds another file of the record that a
+worker given the quest to write may write, other than as this machine
+holds it and under a change of its own that this machine's version of
+the file hasn't seen, the node's log says `WORKER, a worker given
+QUEST only to read, says it changed at least N of the files of its
+record there beside its own journal, which stay there; said once on
+this link while it stays given so`, and the node tells the quest's
+sessions so, as a finding. Where the sessions' group can't be read, or
 a worker began the quest, the log says the finding's words too and
 nobody is told. Both say how many files that one `Holds` named so,
 with those the worker named while this machine shared the quest and
@@ -6731,34 +6761,44 @@ worker changed. Neither says a file's name, each name being the
 worker's word. The finding says that all of it is the worker's own
 word, which nothing proves, that telling it changes nothing, and that
 whether the worker should write the quest is the person's or the
-quest's owner's to say. It is told once on a link while the worker
-stays given the quest only to read: no later `Holds` on that link
-tells again, and one on a link begun anew tells once more. So does one
-heard after the link found the worker given the quest to write, by a
-`Holds` of the quest heard then or at one of its looks, each a second
-after the last ended, or found it given the quest no longer, at a
-look, and the worker was then given it only to read again; a gift
-changed and changed back between two looks, with no `Holds` heard
-between, is not found. Nothing is taken, asked for or kept by it, and
-nothing is given: the mark in `given` is this machine's to change, and
-is read once more, holding this machine's gifts, before anything is
-told, so a mark a hand is still writing tells nothing; where the gifts
-can't be held, as where another holds them still after five seconds,
-the log says so once a link, nobody is told at that `Holds`, and they
-are tried again for that quest at a `Holds` heard after the link's
-next look. The finding names the word that gives the worker a seat.
-After that word the worker's files come as it next says each, which is
-as each next changes, and all it holds as the link between the two
-next begins. A copy the worker only took from here carries no change
-of its own, so a room that reads a quest and writes nothing has
+quest's owner's to say. The log's line is said once on a link while
+the worker stays given the quest only to read: no later `Holds` on
+that link says it again, and one on a link begun anew says it once
+more. So does one heard after the link found the worker given the
+quest to write, by a `Holds` of the quest heard then or at one of its
+looks, each a second after the last ended, or found it given the quest
+no longer, at a look, and the worker was then given it only to read
+again; a gift changed and changed back between two looks, with no
+`Holds` heard between, is not found. The sessions are told with the
+log's line, but once for a worker and a quest while this node runs:
+again only where the line's count is at least twice what they were
+last told, or after the worker was found given the quest to write or
+given it no longer. What they were told is kept for 16,384 workers and
+quests, and one more lets all go, so each is told of once more.
+Nothing more is taken or asked for by the telling, and nothing is
+given: the mark in `given` is this machine's to change, and is read
+once more, holding this machine's gifts, before anything is told, so a
+mark a hand is still writing tells nothing; where the gifts can't be
+held, as where another holds them still after five seconds, the log
+says so once a link, nobody is told at that `Holds`, and no quest's
+are tried again on that link before its next look begins. The finding
+names the word that gives the worker a seat. What the worker said it
+changed is kept on the link, up to 10,000 files a quest, and heard as
+a `Holds` is once a look of the link, or a `Holds` heard on it, finds
+the worker given the quest to write, so those files are asked for then
+with no word more from the worker; a link begun since hears all the
+worker holds anew. A copy the worker only took from here carries no
+change of its own, so a room that reads a quest and writes nothing has
 nothing told of it; nor has the copy of this machine's that the worker
 last said it held, whatever count of its own it comes under, unless
 its version follows this machine's, when it was written on this
-machine's copy; nor has a quest this machine shares no longer, nor an
-end served as a worker that never said it is one. On 7 December 2026 a
-mark that gave a room its seat's quest to write was written again
-empty, and three days of the seat's journal stayed on the room, said
-only by the line the log says of every reader.
+machine's copy; nor has a quest this machine shares no longer. On 7
+December 2026 a mark that gave a room its seat's quest to write was
+written again empty, and three days of the seat's journal stayed on
+the room, said only by the line the log says of every reader; a copy
+by hand on 10 December brought 1,025 journey files, under 419 quests,
+from 31 rooms to the machine that made them, and how many of those it
+lacked was not counted.
 
 A quest a worker began is taken up, so what a lane on a room makes
 reaches the machines this one shares with. One a worker names in
@@ -6992,7 +7032,9 @@ that declares itself a worker, or speaks of a quest
 having never said what it declares, is served as a worker is, though
 its way in makes it none: only the quests given to it, and of what it
 says of one
-only what it was given to write is taken. So a room that dials the
+only what it was given to write is taken, and of one that declares
+itself a worker its own journal of a day (below). So a room that
+dials the
 machine it works for takes no more through that link than it was
 given. Only what is shared is narrowed so: what a worker may not ask
 of this machine goes by the way in, and between two workers by what
@@ -7352,7 +7394,8 @@ worker where that worker's record names no other, is heard as the
 worker's home is: it reads the quests that
 worker shares and writes into them, as the home does, and the worker
 says what was written on to its home as its own, where a worker's
-files are taken only of a quest given to it to write, as a quest that
+files are taken only of a quest given to it to write, its own
+journal of a day apart, as a quest that
 end plants on the worker is once the worker names it to its home, as
 one the worker began. An end saying
 falsely to a machine that is no worker that it is none either, or
