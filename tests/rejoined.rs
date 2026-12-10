@@ -1352,6 +1352,98 @@ fn ctrl_c_handed_on_as_a_key_closes_a_window_that_stays_as_ctrl_c_does() {
     assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
 }
 
+/// Whether `modes`, as `stty -a` says a terminal's, are of one
+/// read by the line that takes its signals' keys and echoes: each
+/// of the three said as set, a word of its own, and none as unset.
+fn by_the_line(modes: &str) -> bool {
+    let said = |mode: &str| {
+        modes
+            .split(|at: char| at.is_whitespace() || at == ';')
+            .any(|word| word == mode)
+    };
+    ["icanon", "isig", "echo"]
+        .iter()
+        .all(|mode| said(mode) && !said(&format!("-{mode}")))
+}
+
+// A join at a terminal of its person's, in no hold, set nothing on
+// that terminal and so put nothing back: after a program that
+// ended as a link that dropped does and put nothing back, the try
+// after it began on a terminal that read no line and echoed no
+// key, and the join there began with those modes (our council
+// 000145, 10 December 2026).
+#[test]
+fn a_join_at_a_terminal_tried_again_after_an_ssh_left_it_raw_starts_on_it_as_it_began() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 255");
+    let modes = dir.path().join("modes");
+    program(
+        dir.path(),
+        "mycelium",
+        &format!("stty -a > '{}' 2>&1\nexit 0\n", modes.display()),
+    );
+    let words = [
+        "--on",
+        "skiff",
+        "--first-wait",
+        "5",
+        "5e55",
+        "--",
+        "ssh",
+        "-t",
+        "--",
+        "skiff",
+        "mycelium",
+        "attach",
+        "5e55",
+    ];
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &words,
+    ));
+
+    assert_eq!(window.ends(), Some(0), "joined again: {:?}", window.said);
+    let said = fs::read_to_string(&modes).expect("the join there says its terminal's modes");
+    assert!(
+        by_the_line(&said),
+        "the try after the drop reads its terminal by the line: {said}"
+    );
+}
+
+// And it left the terminal so as the command ended, for whatever
+// its person ran there next (our council 000145). On Linux alone:
+// there a terminal's modes can be read after all that ran on it
+// has ended.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_join_at_a_terminal_its_ssh_left_raw_leaves_it_as_the_command_began() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &["--on", "skiff", "5e55"],
+    ));
+
+    assert_eq!(window.ends(), Some(7), "as its join: {:?}", window.said);
+    assert!(
+        !window.hands_ctrl_c_on_as_a_key(),
+        "the terminal takes Ctrl+C for its signal's key again"
+    );
+    assert!(
+        !window.reads_by_the_character(),
+        "and is read by the line again"
+    );
+    let modes = rustix::termios::tcgetattr(&*window.terminal).expect("the terminal's modes");
+    assert!(
+        (modes.local_modes).contains(rustix::termios::LocalModes::ECHO),
+        "and echoes what is typed again"
+    );
+}
+
 // Round council-20261209T032200000-000021 (F16, F27; F23): a join's
 // program shares the window's terminal, and one that left it answering
 // a read at once closed the window as it said it stayed, the first
@@ -1869,7 +1961,11 @@ fn ctrl_c_spelt_out_with_its_modifiers_first_closes_a_window_that_stays() {
 #[test]
 fn ctrl_c_spelt_out_under_a_lock_closes_a_window_that_stays_and_with_shift_does_not() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    // Each of the two joins leaves the terminal handing keys over
+    // as typed, so a spelling is read as it is typed after either:
+    // a terminal read by the line hands one over only at Return.
+    let ends = "stty -isig -icanon -echo\necho \"join $tries ended\"\nexit 7";
+    stand_ins_ending(dir.path(), 2, ends);
     let node = dir.path().join("work.sock");
     node_listing_harbour_work(&node);
 
@@ -1879,7 +1975,7 @@ fn ctrl_c_spelt_out_under_a_lock_closes_a_window_that_stays_and_with_shift_does_
     window.press("\u{1b}[99;6u");
     window.press("\r");
     assert!(
-        window.says("joined by --realm work attach 5e55"),
+        window.says("join 2 ended"),
         "with Shift held it closes nothing, and Return joins again: {:?}",
         window.said
     );
@@ -1945,7 +2041,12 @@ fn ctrl_c_typed_at_a_join_that_never_read_it_closes_no_window_that_stays() {
 #[test]
 fn a_spelling_too_long_closes_nothing_and_ctrl_c_as_a_key_inside_one_closes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    // Each of the two joins leaves the terminal handing keys over
+    // as typed, so the Ctrl+C after the second comes as a key: one
+    // that takes it for its signal's ends the window so too
+    // (council 000066, F1), and proves nothing of a key read.
+    let ends = "stty -isig -icanon -echo\necho \"join $tries ended\"\nexit 7";
+    stand_ins_ending(dir.path(), 2, ends);
     let node = dir.path().join("work.sock");
     node_listing_harbour_work(&node);
 
@@ -1955,7 +2056,7 @@ fn a_spelling_too_long_closes_nothing_and_ctrl_c_as_a_key_inside_one_closes() {
     window.press(&format!("\u{1b}[{}99;5u", "0".repeat(30)));
     window.press("\r");
     assert!(
-        window.says("joined by --realm work attach 5e55"),
+        window.says("join 2 ended"),
         "it is there still, and Return joins it again: {:?}",
         window.said
     );
@@ -1963,6 +2064,10 @@ fn a_spelling_too_long_closes_nothing_and_ctrl_c_as_a_key_inside_one_closes() {
         window.says(CLOSES),
         "it stays again as that join ends: {:?}",
         window.said
+    );
+    assert!(
+        window.hands_ctrl_c_on_as_a_key(),
+        "the second join left the terminal handing Ctrl+C on as a key"
     );
     window.press("\u{1b}[99");
     window.press("\u{3}");

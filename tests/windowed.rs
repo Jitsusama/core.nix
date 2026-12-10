@@ -2354,6 +2354,61 @@ fn a_join_run_again_after_an_ssh_that_left_the_terminal_raw_starts_on_it_as_it_b
     );
 }
 
+/// An `ssh` in `home` as [`ssh_that_says_its_terminal`]'s, whose
+/// first run leaves the terminal it reads as
+/// [`ssh_that_leaves_its_terminal_raw`]'s does and ends as a link
+/// that dropped does, 255.
+fn ssh_that_drops_leaving_its_terminal_raw(home: &Path) {
+    program(
+        home,
+        "ssh",
+        &format!(
+            "stty -a >> '{modes}' 2>&1\necho -- >> '{modes}'\necho run >> '{asked}'\n\
+             if [ \"$(($(wc -l < '{asked}')))\" -le 1 ]; then\n\
+             stty raw -echo\nexit 255\nfi\nexit 3\n",
+            modes = home.join("modes").display(),
+            asked = home.join("asked").display()
+        ),
+    );
+}
+
+// A join put its terminal back only where it had set it itself, as
+// a window that stayed does. After a link that dropped it sets
+// nothing, so where what it ran had put nothing back as it ended
+// so, the try after it began on a terminal that read no line,
+// took no key for a signal's and echoed none, and the SSH run
+// then handed those modes on to the far session (our council
+// 000145, 10 December 2026). It is now put back as each try
+// begins wherever it reads other than it did as the command began.
+#[test]
+fn a_join_tried_again_after_an_ssh_that_dropped_leaving_the_terminal_raw_starts_as_it_began() {
+    let home = short_home();
+    ssh_that_drops_leaving_its_terminal_raw(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let words = own_words(home.path(), "5");
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let _holder = holder_of(home.path(), "drop1", &["--never-joined"], &words);
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let _first = window(&held, "drop1");
+
+    let modes = home.path().join("modes");
+    until("the words run again", || {
+        (lines_of(&modes, "--") == 2).then_some(())
+    });
+    let said = fs::read_to_string(&modes).expect("the modes are said");
+    let (first_run, again) = said.split_once("--").expect("two runs");
+    assert!(
+        by_the_line(first_run),
+        "the first run reads its terminal by the line: {first_run}"
+    );
+    assert!(
+        by_the_line(again),
+        "and so does the try after an SSH that dropped leaving it raw: {again}"
+    );
+}
+
 /// An `ssh` in `home` that says each run in `asked` with the words
 /// it was given and shows `far joined`. One asked for skiff then
 /// stays until something is written to `ends` in `home`, made here

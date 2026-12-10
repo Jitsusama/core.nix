@@ -1833,9 +1833,9 @@ fn terminal_kept() {
 }
 
 /// Puts the terminal this process reads back as it was as the
-/// command began, dropping what was typed and not read; nothing
-/// where it was not set to hand each key over as typed since it
-/// was last put back. Left so, the SSH
+/// command began. Where the join set it to hand each key over as
+/// typed since it was last put back, what was typed and not read
+/// is dropped. Left so, the SSH
 /// run next started on a terminal that takes no key for a signal's:
 /// a Ctrl+C typed between its tries was kept and handed to it, and
 /// so reached the far session, and the far terminal began with the
@@ -1853,17 +1853,53 @@ fn terminal_kept() {
 /// again as the next begins or as the command ends (our council
 /// 000135). One it refused as the command ends is made no more,
 /// the process ending there (our council 000145).
+///
+/// Where the join set nothing, the terminal is put back all the
+/// same wherever it reads other than it did as the command began,
+/// and nothing typed is dropped then. Until 10 December 2026
+/// nothing was done there: a program that ends having put nothing
+/// back, as an SSH that is killed does, left the try after it,
+/// after a drop or at Return, to begin on a terminal that read no
+/// line and echoed no key, which the SSH run then handed on to the
+/// far session, and a join at its person's own terminal left it
+/// so as the command ended (our council 000145). One that reads
+/// as it did then is not set again, and none is set by a join
+/// that may not set it unasked ([`sets_unasked`]). Between the
+/// tries it stays as that program left it.
 fn terminal_put_back() {
-    use rustix::termios::{OptionalActions, tcsetattr};
-    if !AS_TYPED.load(Ordering::SeqCst) {
-        return;
-    }
+    use rustix::termios::{OptionalActions, tcgetattr, tcsetattr};
     let Some(was) = AS_BEGUN.lock().ok().and_then(|begun| begun.clone()) else {
         return;
     };
-    if tcsetattr(rustix::stdio::stdin(), OptionalActions::Flush, &was).is_ok() {
+    let terminal = rustix::stdio::stdin();
+    let how = if AS_TYPED.load(Ordering::SeqCst) {
+        OptionalActions::Flush
+    } else if sets_unasked(terminal) && tcgetattr(terminal).is_ok_and(|now| !reads_as(&now, &was)) {
+        OptionalActions::Now
+    } else {
+        return;
+    };
+    if tcsetattr(terminal, how, &was).is_ok() {
         AS_TYPED.store(false, Ordering::SeqCst);
     }
+}
+
+/// Whether this process may set `terminal`, which it reads, where
+/// nothing it did asks for it: its group is the one in that
+/// terminal's foreground, or the terminal is not the one that
+/// controls it, as a hold's is not. A group in the background of
+/// its person's terminal is stopped for setting it, so a join
+/// started there that set nothing before stopped as it ended,
+/// where it had ended (our council 000148 of 10 December 2026).
+fn sets_unasked(terminal: std::os::fd::BorrowedFd<'_>) -> bool {
+    rustix::termios::tcgetpgrp(terminal).map_or(true, |group| group == rustix::process::getpgrp())
+}
+
+/// Whether a terminal whose modes are `now` reads as one whose are
+/// `was`, by all that modes say of themselves, which is the one
+/// whole reading of them their type gives.
+fn reads_as(now: &rustix::termios::Termios, was: &rustix::termios::Termios) -> bool {
+    format!("{now:?}") == format!("{was:?}")
 }
 
 /// Has the terminal this process reads hand each key over as it is
@@ -2820,9 +2856,10 @@ impl Joining for Over {
         if self.words.is_empty() {
             return Err(no_words());
         }
-        // A window that stayed had its keys handed over as typed:
-        // whatever this try comes to, it begins on the terminal as
-        // it was before.
+        // A window that stayed had its keys handed over as typed,
+        // and a program that was killed put nothing back: whatever
+        // this try comes to, it begins on the terminal as it was
+        // as the command began.
         terminal_put_back();
         if let Some(ended) = self.waits_for_a_window().await {
             return Ok(ended);
@@ -3145,10 +3182,12 @@ async fn ends_with(
 /// where its person can read it, and is cleared only then. One line
 /// is said a try, so no faster than the least wait.
 /// Ctrl+C, as `interrupted` resolves, ends it with [`INTERRUPTED`].
-/// By whichever of those ends it comes to, a terminal set to hand
-/// keys over as typed is put back as it was as the command began
-/// ([`terminal_put_back`]), its modes read here before the first
-/// try; a join that is killed puts nothing back.
+/// By whichever of those ends it comes to, a terminal that reads
+/// other than it did as the command began, set by the join to hand
+/// keys over as typed or left so by a program that put nothing
+/// back, is put back as it was then ([`terminal_put_back`]), its
+/// modes read here before the first try; a join that is killed
+/// puts nothing back.
 pub async fn rejoin(
     on: &str,
     joining: &mut impl Joining,

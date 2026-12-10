@@ -11833,7 +11833,20 @@ the command begins, and it is set from that to hand keys over as
 typed: read as keys were first heard, after an SSH that died
 putting nothing back, as one that is killed does, it was that
 SSH's own modes that were kept and put back, and the words run
-again started on a terminal that read no line. A put-back the
+again started on a terminal that read no line. A join that set
+nothing puts the terminal back all the same, as each try begins
+and as the command ends, wherever it reads other than it did as
+the command began, and drops nothing typed then: a program that
+ends having put nothing back, as an SSH that is killed does, left
+the try after it, after a drop or at Return, to begin on a
+terminal that read no line and echoed no key, which the SSH run
+then handed on to the far session, and a join at its person's own
+terminal left it so as the command ended (10 December 2026).
+Between the tries it stays as that program left it. A join whose
+group is not the one in the foreground of the terminal that
+controls it, as one started in the background of a shell, sets
+nothing there that it did not set before: it would be stopped
+for it. A put-back the
 terminal refused as a try begins is made again as the next begins
 or as the command ends; one it refused as the command ends is
 made no more. A join ended by a signal it does not
