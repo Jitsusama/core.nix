@@ -1970,3 +1970,83 @@ fn a_home_asks_how_a_take_went_only_of_a_room_at_the_place_it_names_itself_as() 
         "tern was asked how its take went all the same"
     );
 }
+
+/// Has the stand-in at `address`, which says it is `name`, say its
+/// own way there and then osprey's, a way under a name this node
+/// holds none for, each as of now, once it is answered ([`told`]).
+fn passing_on(home: &Path, address: &str, name: &str) {
+    let at = now().to_string();
+    let says = json!({"Ways": {"ways": [
+        {"way": way(name, address), "at": at},
+        {"way": way("osprey", "192.0.2.30"), "at": at},
+    ]}});
+    fs::write(
+        home.join("bin").join(format!("own-{address}")),
+        format!("{says}\n"),
+    )
+    .expect("the ways it says");
+}
+
+/// Lays in `home` the record that tern made kestrel, with the mark
+/// that it was kept on an end's own first word.
+fn made_on_a_first_word(home: &Path) {
+    made_by(home, "tern");
+    fs::write(home.join("s").join("mycelium").join("said-made-by"), "tern")
+        .expect("the mark of a first word is laid");
+}
+
+// A line of the file written from the ways this node holds dials a
+// place a way kept gives, so where that way was heard from a maker
+// kept on an end's own first word the place is that maker's word,
+// as a key pinned from its way is. Such a maker vouches for no end
+// its way's key let in (#2386), and still vouched for the far end
+// of this node's own dial of the line written from its way: a room
+// first to say it made this one passed a way on under another's
+// name at an address it answers at, the line written from it was
+// dialled held to no name, and its far end, saying that very way,
+// passed on ways under any name not held (our council 000067: F55,
+// F62, F66, F72).
+#[test]
+fn a_room_keeps_no_way_passed_on_over_a_line_written_from_a_first_word_makers_way() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[("wren", "192.0.2.10")], &there);
+    made_on_a_first_word(home);
+    named(home, &there);
+    passing_on(home, "192.0.2.10", "wren");
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+
+    log.says(
+        "which is kept as having made this one only on its own first word: its line is \
+         dialled held to no name",
+    );
+    told(home, "192.0.2.10");
+    let ways = home.join("s").join("mycelium").join("ways");
+    assert!(
+        !ways.join("osprey").exists(),
+        "the far end of a line written from a first-word maker's way passed a way on"
+    );
+}
+
+// And where the file written from the ways names nothing for the
+// line: it is that file's line all the same, at a place a way kept
+// gave (the security desk's row on a line passed on, 295c125e).
+#[test]
+fn a_room_keeps_no_way_passed_on_over_a_nameless_line_of_its_ways_file_by_a_first_word() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[("wren", "192.0.2.10")], &there);
+    made_on_a_first_word(home);
+    passing_on(home, "192.0.2.10", "wren");
+    let (_node, _log) = Log::writing_ways(home, &home.join("told"));
+
+    told(home, "192.0.2.10");
+    let ways = home.join("s").join("mycelium").join("ways");
+    assert!(
+        !ways.join("osprey").exists(),
+        "the far end of a nameless line of the file written from the ways passed a way on, \
+         its own held as heard from a first-word maker"
+    );
+}
