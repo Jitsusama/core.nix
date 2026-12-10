@@ -11654,6 +11654,73 @@ mod tests {
         );
     }
 
+    /// The one line `state` keeps of a refusal.
+    fn one_refusal(state: &tempfile::TempDir) -> serde_json::Value {
+        let kept = std::fs::read_to_string(state.path().join("refused-keys.jsonl"))
+            .expect("the refusal is kept");
+        serde_json::from_str(kept.trim_end()).expect("one JSON line")
+    }
+
+    // Our council on the change that cut a kept refusal short
+    // (000066, four findings) and the lead: why was cut from its
+    // front, and a refusal's why opens with what was asked, so for
+    // a long ask the line held the ask twice and lost the reason.
+    #[test]
+    fn a_long_asks_refusal_keeps_the_reason_whichever_end_of_why_says_it() {
+        let asked = "a".repeat(100_000);
+        for (why, opens, ends) in [
+            (
+                format!("{asked:?} isn't plain words, which a node asks in"),
+                "\"aaaa",
+                "isn't plain words, which a node asks in",
+            ),
+            (
+                format!("a node asks in plain words, which this isn't: {asked:?}"),
+                "a node asks in plain words, which this isn't: ",
+                "aaaa\"",
+            ),
+        ] {
+            let state = refusals_of(&[]);
+            super::keep_refused(state.path(), "osprey", Some(&asked), &why);
+            let line = one_refusal(&state);
+            let kept = line["why"].as_str().expect("why is kept");
+            assert!(
+                kept.starts_with(opens) && kept.ends_with(ends),
+                "what opens why and what ends it are both kept: {}…{}",
+                &kept[..60],
+                &kept[kept.len() - 60..]
+            );
+            assert!(
+                kept.contains(" [cut] ") && kept.chars().count() == 2048,
+                "with what was cut marked between, 2048 characters in all"
+            );
+            assert_eq!(
+                line["why_chars"],
+                serde_json::json!(why.chars().count()),
+                "beside its whole length"
+            );
+        }
+        let state = refusals_of(&[]);
+        super::keep_refused(state.path(), "osprey", None, "a short why");
+        let line = one_refusal(&state);
+        assert_eq!(
+            (&line["why"], &line["why_chars"]),
+            (&serde_json::json!("a short why"), &serde_json::json!(11)),
+            "a why no longer than that is kept whole"
+        );
+    }
+
+    // The same council: the name a key's line gives was kept whole,
+    // and for a line a way passed on that name is another machine's
+    // word, as long as it likes.
+    #[test]
+    fn the_name_a_keys_line_gives_is_kept_cut_short_too() {
+        let state = refusals_of(&[]);
+        super::keep_refused(state.path(), &"o".repeat(5000), None, "why");
+        let from = one_refusal(&state)["from"].as_str().map(str::len);
+        assert_eq!(from, Some(200), "its first 200 characters");
+    }
+
     // Our council (000064) and the tests' keeper: the test of the
     // pacing over real links held no hour and no edge of it. Held
     // here over a given time, before the change beside it.
