@@ -83,6 +83,7 @@ mod notices;
 mod opens;
 mod pace;
 mod parked;
+mod parked_wakes;
 mod pass;
 #[cfg(target_os = "linux")]
 mod pass_keeps;

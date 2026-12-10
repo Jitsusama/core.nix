@@ -38,14 +38,16 @@ fn say_unread(line: &mut Value, unread: &[PathBuf]) {
 }
 
 /// Says in a survey's `line` how many quests the markers of parked
-/// sessions held and how many markers told less than one should, each
-/// where it isn't none.
-fn say_parked(line: &mut Value, [held, untold]: [usize; 2]) {
-    if held > 0 {
+/// sessions `held` and how many markers told less than one should, each
+/// where it isn't none, and which the first few `untold` were.
+fn say_parked(line: &mut Value, (held, untold): &(usize, Vec<PathBuf>)) {
+    if *held > 0 {
         line["parked"] = json!(held);
     }
-    if untold > 0 {
-        line["parked_untold"] = json!(untold);
+    if !untold.is_empty() {
+        let first = untold.iter().take(UNREAD_NAMED);
+        line["parked_untold"] = json!(untold.len());
+        line["parked_untold_first"] = first.map(|marker| marker.to_string_lossy()).collect();
     }
 }
 
@@ -207,9 +209,10 @@ pub enum Line {
         /// line counts them and names the first few, where there are any.
         unread: Vec<PathBuf>,
         /// How many quests a parked session's marker held as worked on,
-        /// and how many markers told less than one should: the line says
-        /// each where it isn't none.
-        parked: [usize; 2],
+        /// and the markers that told less than one should: the line says
+        /// each where it isn't none, counting those and naming the first
+        /// few.
+        parked: (usize, Vec<PathBuf>),
     },
     /// A filling disk mounted at `path` left with nothing to clear twice
     /// running, and how long it rests before it's surveyed again: until
@@ -302,7 +305,7 @@ impl Line {
                     "walk_read": reads.walks, "reads": reads.sources,
                 });
                 say_unread(&mut line, unread);
-                say_parked(&mut line, *parked);
+                say_parked(&mut line, parked);
                 line
             }
             Line::Start {
