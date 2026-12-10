@@ -18016,17 +18016,20 @@ makes the later seat the first, and two looks that read one time
 seat together, so neither is first. The first seat rests on a
 presence still, and four ends of it stay open, which a starter
 that mints the session's id into the command it keeps, for a
-sprout too, would close. A seat so started and
-named again before a look seated it, as within its first minute,
-marks its hold. Where a hold's first seat was moved to another
-hold, whose command names it, the one seated next is first. A
-host's conversation seated first that later says `hosted` no more
-is taken as a seat. And a presence a program in that hold said
-under an id of its own making, before the session the hold was
-started for was first seated there, is seated alone at its look,
-so it is first and kept as the hold's own: the one end that fails
-open, and what it gives a program already inside that hold is its
-own hold's name for a session of its choosing, no other hold's.
+sprout too, would close. One costs a seat its asker and gives
+nothing: a seat so started and named again before a look seated
+it, as within its first minute, marks its hold. The three others
+leave a hold unmarked for a session it was not started for, and
+each gives a program already inside that hold its own hold's name
+for that session, no other hold's. Where a hold's first seat was
+moved to another hold, whose command names it, the one seated next
+is first. A host's conversation seated first that later says
+`hosted` no more is taken as a seat. And a presence a program in
+that hold said under an id of its own making, while the session
+the hold was started for is not seated there, is seated alone at
+its look, so it is first and kept as the hold's own: for a hold
+whose own session is never seated that is the hold's whole life,
+and not only the time before its first look.
 Any other word, order or shape marks as before:
 a flag said twice, another hold's session, one seated there after
 the first. The holder starts what was named in its own environment, as
