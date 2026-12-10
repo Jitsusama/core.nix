@@ -1,13 +1,95 @@
 //! A record a machine's node refused: held back alone, so every other
 //! stop still reaches the machine, and read as the machine in reach.
 
-use pineapple::pause::carry::{AGAIN_MS, Carrier, Gift};
+use std::path::PathBuf;
+
+use pineapple::pause::Plan;
+use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift};
 use serde_json::{Value, json};
 
 use super::super::carry::{gave, heard, keep};
 use super::super::realms::LINK_DOWN;
-use super::super::{asked_with, machine, scratch};
+use super::super::{Machine, asked_with, machine, scratch};
 use super::{LATER, NAME, kept_on, look, naming};
+
+/// The record `record` as Joel resumed it.
+fn resumed(record: &Value) -> Value {
+    let mut record = record.clone();
+    record["resumed"] = json!({"at": 5, "by": "joel"});
+    record
+}
+
+/// A room given two stops whose first, resumed here since, it was out
+/// of reach for at three looks, so that resume waits four minutes; its
+/// link up again, it holds the later stop as sent after this machine's
+/// clock reads at `soon`, a minute past the last failure, so it
+/// refuses whatever is put of that stop then.
+struct Grown {
+    state: PathBuf,
+    named: Plan,
+    here: Machine,
+    carrier: Carrier,
+    soon: u64,
+}
+
+impl Grown {
+    fn in_folder(folder: &str) -> Self {
+        let state = scratch(folder);
+        keep(&state, NAME, &heard("slack:C1:1.000000"));
+        keep(&state, LATER, &heard("slack:C2:2.000000"));
+        let named = naming(&["room"]);
+        let mut here = machine();
+        let mut carrier = Carrier::default();
+        look(&mut carrier, &named, &state, 0, &mut here);
+        keep(&state, NAME, &resumed(&heard("slack:C1:1.000000")));
+        here.unreached = Some(LINK_DOWN);
+        let mut due = AGAIN_MS;
+        let mut failed_at = 0;
+        for _ in 0..3 {
+            failed_at = due;
+            look(&mut carrier, &named, &state, failed_at, &mut here);
+            due = carrier
+                .again_at("room", Gift::Resume, NAME)
+                .expect("it waits to be tried again");
+        }
+        assert_eq!(
+            due - failed_at,
+            4 * AGAIN_MS,
+            "out of reach three times, the room's resume waits four minutes"
+        );
+        here.unreached = None;
+        let later = ("room".to_owned(), LATER.to_owned());
+        here.kept.get_mut(&later).expect("the room holds it")["sent"] = json!(due);
+        Self {
+            state,
+            named,
+            here,
+            carrier,
+            soon: failed_at + AGAIN_MS,
+        }
+    }
+
+    /// What a look at `at` gave the room: each stop's name, the gift,
+    /// and whether it failed.
+    fn look(&mut self, at: u64) -> Vec<Carried> {
+        look(
+            &mut self.carrier,
+            &self.named,
+            &self.state,
+            at,
+            &mut self.here,
+        )
+    }
+}
+
+/// Each stop `gives` names for the room, and whether its give failed.
+fn of_room(gives: &[Carried]) -> Vec<(&str, bool)> {
+    gives
+        .iter()
+        .filter(|one| one.machine == "room")
+        .map(|one| (one.name.as_str(), one.failed.is_some()))
+        .collect()
+}
 
 #[test]
 fn a_stop_a_full_room_refuses_holds_no_other_stop_back_from_it() {
@@ -35,62 +117,23 @@ fn a_stop_a_full_room_refuses_holds_no_other_stop_back_from_it() {
 
 #[test]
 fn a_refusal_shows_a_room_in_reach_so_a_resume_it_is_owed_waits_out_no_grown_wait() {
-    let state = scratch("node-refused-reach");
-    let (first, second) = (heard("slack:C1:1.000000"), heard("slack:C2:2.000000"));
-    keep(&state, NAME, &first);
-    keep(&state, LATER, &second);
-    let named = naming(&["room"]);
-    let mut here = machine();
-    let mut carrier = Carrier::default();
-    look(&mut carrier, &named, &state, 0, &mut here);
-    let resumed = |record: &Value| {
-        let mut record = record.clone();
-        record["resumed"] = json!({"at": 5, "by": "joel"});
-        record
-    };
-    keep(&state, NAME, &resumed(&first));
-    here.unreached = Some(LINK_DOWN);
-    let mut due = AGAIN_MS;
-    let mut failed_at = 0;
-    for _ in 0..3 {
-        failed_at = due;
-        look(&mut carrier, &named, &state, failed_at, &mut here);
-        due = carrier
-            .again_at("room", Gift::Resume, NAME)
-            .expect("it waits to be tried again");
-    }
-    assert_eq!(
-        due - failed_at,
-        4 * AGAIN_MS,
-        "out of reach three times, the room's resume waits four minutes"
-    );
+    let mut grown = Grown::in_folder("node-refused-reach");
+    let soon = grown.soon;
+    keep(&grown.state, LATER, &resumed(&heard("slack:C2:2.000000")));
+    let gives = grown.look(soon);
 
-    // Its link up again, the room holds the later stop as sent after
-    // this machine's clock now reads, so it refuses that stop's resume.
-    here.unreached = None;
-    let later = ("room".to_owned(), LATER.to_owned());
-    here.kept.get_mut(&later).expect("the room holds it")["sent"] = json!(due);
-    keep(&state, LATER, &resumed(&second));
-    let soon = failed_at + AGAIN_MS;
-    let gives = look(&mut carrier, &named, &state, soon, &mut here);
-
-    let of_room: Vec<(&str, bool)> = gives
-        .iter()
-        .filter(|one| one.machine == "room")
-        .map(|one| (one.name.as_str(), one.failed.is_some()))
-        .collect();
     assert_eq!(
-        of_room,
+        of_room(&gives),
         [(LATER, true)],
         "a minute on, the first resume still waiting, the one never failed there is \
          asked, and refused"
     );
     assert_eq!(
-        carrier.again_at("room", Gift::Resume, NAME),
+        grown.carrier.again_at("room", Gift::Resume, NAME),
         Some(soon),
         "the room's node answered, so the wait is cut back to the minute, which is out"
     );
-    let gives = look(&mut carrier, &named, &state, soon + 1_000, &mut here);
+    let gives = grown.look(soon + 1_000);
     assert_eq!(
         gives,
         vec![gave(NAME, "room", Gift::Resume)],
@@ -98,8 +141,33 @@ fn a_refusal_shows_a_room_in_reach_so_a_resume_it_is_owed_waits_out_no_grown_wai
          back alone"
     );
     assert_eq!(
-        kept_on(&here, "room").map(|kept| kept["resumed"].is_null()),
+        kept_on(&grown.here, "room").map(|kept| kept["resumed"].is_null()),
         Some(false),
         "and the room's node keeps the first stop as resumed"
+    );
+}
+
+#[test]
+fn a_standing_stop_a_room_refuses_lets_the_resume_it_is_owed_through_in_the_same_look() {
+    let mut grown = Grown::in_folder("node-refused-stands");
+    let soon = grown.soon;
+    // The later stop, standing, reaches more than the copy the room
+    // was given, so it is put again, and refused.
+    let mut wider = heard("slack:C2:2.000000");
+    wider["reaches"] = json!(["pr:owner/name#12", "pr:owner/name#13"]);
+    keep(&grown.state, LATER, &wider);
+    let gives = grown.look(soon);
+
+    assert_eq!(
+        of_room(&gives),
+        [(LATER, true), (NAME, false)],
+        "the stop that stands goes first and is refused; the room's node having \
+         answered, the resume its machine was owed waits out no grown wait, and is \
+         given in the same look"
+    );
+    assert_eq!(
+        kept_on(&grown.here, "room").map(|kept| kept["resumed"].is_null()),
+        Some(false),
+        "so the room's node keeps the first stop as resumed, four minutes sooner"
     );
 }

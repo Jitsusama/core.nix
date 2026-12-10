@@ -94,11 +94,15 @@ const ACT: &str = "stops";
 /// act put and not answered, which may be done, ends another way.
 const UNREACHED: i32 = 69;
 
-/// How mycelium's client ends where a node refused the record it was
-/// asked to keep: one sent before the copy it holds, one too long, or
-/// one more than it holds. The refusal is of that record, whatever
-/// else the machine takes, though a folder full of stops that stand
-/// refuses every stop after them.
+/// How mycelium's client ends where the machine refused the record it
+/// was asked to keep: one sent before the copy it holds, one more than
+/// its folder holds, or one it couldn't write. The refusal is of that
+/// record, whatever else the machine takes, though a folder full of
+/// stops that stand refuses every stop after them. By its owners' word
+/// on 10 Dec it is said only of an ask that went to the machine's link
+/// and was judged there, so it shows the machine in reach: a record
+/// refused on this side, before any link is tried, ends
+/// [`UNREAD_HERE`] with the word `unasked`.
 const REFUSED: i32 = 65;
 
 /// How mycelium's client ends where the act isn't for the machine, so
@@ -143,11 +147,17 @@ const NO_FOLDER: i32 = 78;
 /// its owners' word on 10 Dec, what mycelium says then names whose.
 const TOO_OLD: i32 = 76;
 
-/// Of the ways [`UNKEPT`] names, the one where the client here read no
-/// act in what it was asked and asked no node: it is from before the
-/// act, or reads these words another way than they are laid out here,
-/// which on a machine made for agents leaves a run that never starts,
-/// and only what the client said to tell the two apart by.
+/// Of the ways [`UNKEPT`] names, the one where nothing was asked of
+/// the other machine. The client here read no act in what it was
+/// asked: it is from before the act, or reads these words another way
+/// than they are laid out here. Or, by its owners' word on 10 Dec, it
+/// or this machine's node refused to ask, saying `unasked`: the record
+/// isn't one a node keeps, as one past its bound, or the asker isn't
+/// taken as the person. A run may still put the stop on one of Joel's
+/// own machines; on a machine made for agents it never starts, which
+/// leaves only what the client said to tell these apart by, and, as
+/// after any failed run, holds that machine back a minute from the
+/// stops given after this one.
 const UNREAD_HERE: i32 = 64;
 
 /// What opens the line, told after why a run failed, of what the
@@ -156,11 +166,13 @@ pub(super) const NODE_SAID: &str = "its node, asked first, said ";
 
 /// What opens the line, told after why a run failed, of what was said
 /// where something on the way was from before the act: it names
-/// none of them, and the words after it say whose.
+/// none of them, and the words after it say whose, mycelium's line
+/// naming it, by its owners' word on 10 Dec, inside the start of an
+/// answer that is told (src/pause/reach.rs).
 pub(super) const ACT_SAID: &str = "the act, asked first, was answered ";
 
 /// What opens the line, told after why a run failed, of what the
-/// client here said of an act it read none in.
+/// client here said of an act it read none in, or didn't ask.
 pub(super) const HERE_SAID: &str = "mycelium here, asked the act first, said ";
 
 /// What a copy's words end with where they were cut.
@@ -180,8 +192,9 @@ pub(in crate::pause) enum Answer {
     /// It kept or dropped the copy.
     Done,
     /// The act isn't for this machine, so the run is asked of it: with
-    /// what its node said of why, or the client here where it read no
-    /// act, as a failed run is told with it. A machine that takes no
+    /// what was said of why, by its node of no folder, by whichever
+    /// was from before the act, or by the client here where it read
+    /// no act, as a failed run is told with it. A machine that takes no
     /// word of this one's as its maker's leaves nothing to tell: each
     /// of Joel's own answers so, as it was made, at every ask.
     Unkept(Option<String>),
@@ -303,7 +316,8 @@ fn ended(why: &str) -> Option<i32> {
 /// at a time, and of each machine the act isn't for, the run that does
 /// the same there; answers each in the order named. A run that fails
 /// is told with what was said of the act before it, where a node said
-/// it kept no folder or was too old, or the client here read no act: a
+/// it kept no folder, something on the way was from before the act, or
+/// the client here read no act: a
 /// machine made for agents fails every run, and what was said of the
 /// act is then what there is to mend.
 pub(super) fn give(
@@ -503,10 +517,21 @@ mod tests {
             assert_eq!(
                 reads(Err(&said), KEPT),
                 ("unkept", false, "", told),
-                "ending {status}, the act isn't for the machine, and what a node said of \
-                 why, or the client here of an act it read none in, is kept to tell"
+                "ending {status}, the act isn't for the machine, and what was said of why \
+                 is kept to tell, opened by who is known to have said it"
             );
         }
+        let room = "r".repeat(34);
+        let old = format!(
+            "mycelium: too-old: {room}'s link here is too old to carry a stop's record \
+             (exit status: 76)"
+        );
+        let (.., told) = reads(Err(&old), KEPT);
+        assert!(
+            told.starts_with(&format!("{ACT_SAID}mycelium: too-old: {room}'s link here ")),
+            "the longest of the lines its owners word for 76, of a room named in 34 \
+             characters, still says whose is too old in the start that is told: {told}"
+        );
         let unreached = "mycelium: unreached: no link reaches room now (exit status: 69)";
         assert_eq!(
             reads(Err(unreached), KEPT),

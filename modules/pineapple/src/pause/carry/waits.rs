@@ -27,8 +27,9 @@ pub(super) struct Waiting {
     /// the wait for those it has failed counts from.
     pub(super) backed_from: u64,
     /// How long those wait from then, in milliseconds, doubled each time
-    /// one it failed before never runs there again. A stop's failures, a
-    /// minute apart, leave it as it is.
+    /// one it failed before never runs there again. A stop the machine
+    /// failed, a minute apart, leaves it as it is; a record its node
+    /// refused, a stop's as any, cuts it back to the minute.
     pub(super) wait: u64,
     /// The stops whose resume or end it has failed, by name, which share
     /// the wait; one not among them waits only the minute.
