@@ -3800,9 +3800,10 @@ Provider {
     // listed the two that were gone and neither that came (Y2YBTS's run
     // on niri, 2026-12-10). Written as For You is listed (waitingRows)
     // and never as its filter is, which lists Agents whole, with what he
-    // took out, and reads that from the row as made (`made`). A plain
-    // object never reassigned, as a keeper is, so writing into it
-    // notifies nothing.
+    // took out, and reads that from the row as made (`made`). Its side
+    // and its mark's hue stay as it was made: another count is another
+    // row to the launcher, and the hue is left. A plain object never
+    // reassigned, as a keeper is, so writing into it notifies nothing.
     readonly property var kindHolds: ({})
 
     function madeKindRow(kind, rows) {
@@ -4510,8 +4511,19 @@ Provider {
     readonly property var forYouTold: Hearing.carried(() => provider.forYouMoved())
 
     function forYouMoved() {
+        if (forYouLeads())
+            waitingRows();
         if (heldKeys().length > 0)
             changedTo(all);
+    }
+    // Whether For You is the step the launcher holds as Now's own, as when
+    // he found it by name from home (latelySteps): no row of Now's stands
+    // above it to be asked what it holds (changedTo asks only a row held
+    // below Now's own), so For You is listed again here, which is what
+    // tells each kind's row what it holds now (kindHolds).
+    function forYouLeads() {
+        const steps = launcher && launcher.open ? launcher.held ?? [] : [];
+        return steps.find(step => step.row?.from === provider)?.row?.key === "on:waitingOnYou";
     }
 
     // The words a filter's kinds and sources are said in, for its head.
