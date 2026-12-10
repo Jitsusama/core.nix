@@ -23,8 +23,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 # orders lie in and what each was asked is kept in.
 export STUB="${work}/orders" XDG_STATE_HOME="${work}/state"
 mkdir "${work}/bin"
-cat > "${work}/bin/nix" << 'NIX'
-#!/usr/bin/env bash
+printf '#!%s\n' "${BASH}" > "${work}/bin/nix"
+cat >> "${work}/bin/nix" << 'NIX'
 case ${1-} in
   develop)
     shift
@@ -40,8 +40,8 @@ case ${1-} in
   *) exit 1 ;;
 esac
 NIX
-cat > "${work}/bin/nix-offload" << 'OFFLOAD'
-#!/usr/bin/env bash
+printf '#!%s\n' "${BASH}" > "${work}/bin/nix-offload"
+cat >> "${work}/bin/nix-offload" << 'OFFLOAD'
 echo "$*" >> "${STUB}/offload"
 sha=${4##*/}
 sha=${sha##*rev=}
@@ -53,8 +53,8 @@ fi
 mkdir -p "${XDG_STATE_HOME}/nix-offload/passed"
 printf '{"check":"%s","dir":null}\n' "$@" > "${XDG_STATE_HOME}/nix-offload/passed/${sha}"
 OFFLOAD
-cat > "${work}/bin/cargo" << 'CARGO'
-#!/usr/bin/env bash
+printf '#!%s\n' "${BASH}" > "${work}/bin/cargo"
+cat >> "${work}/bin/cargo" << 'CARGO'
 echo "$*" >> "${STUB}/cargo"
 ordered() {
   local code=0
@@ -81,10 +81,15 @@ case "$*" in
   *) said rest "test result: ok. 2 passed; 0 failed; 0 ignored" "test result: ok. 2 passed; 0 failed; 0 ignored" ;;
 esac
 CARGO
-printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "${work}/bin/rumdl"
-printf '%s\n' '#!/usr/bin/env bash' 'exit 1' > "${work}/bin/nix-store"
-cat > "${work}/bin/rustc" << 'RUSTC'
-#!/usr/bin/env bash
+# rumdl's says whether the last run's `rc` still stood as a step ran.
+printf '#!%s\n' "${BASH}" > "${work}/bin/rumdl"
+cat >> "${work}/bin/rumdl" << 'RUMDL'
+[[ ! -e ${STUB%/*}/out/rc ]] || echo "rc stood" > "${STUB}/stale"
+exit 0
+RUMDL
+printf '#!%s\n%s\n' "${BASH}" 'exit 1' > "${work}/bin/nix-store"
+printf '#!%s\n' "${BASH}" > "${work}/bin/rustc"
+cat >> "${work}/bin/rustc" << 'RUSTC'
 echo "${STUB}/host"
 RUSTC
 chmod +x "${work}"/bin/*
@@ -269,6 +274,19 @@ if [[ ${said_rc} != rc=0 ]]; then
   echo "FAIL a run that ended well says rc=0 in its rc file: ${said_rc}" >&2
   failed=1
 fi
+# A second run in that folder reads nothing the first left: not its
+# `rc` while a step runs, nor what nix said of the tip then.
+echo "error: Cannot build '/nix/store/the-last-runs.drv'." >> "${work}/out/at-tip-${tip:0:8}.log"
+orders
+mac_fetched
+shell_says
+attempt "${plain}" "${tip}"
+check 0 has "${log}" "at the tip: Cannot build said 0 times" \
+  "a run in a folder used before counts none of the last run's words"
+if [[ -e ${STUB}/stale ]]; then
+  echo "FAIL the last run's rc is gone before a step of the next runs: it stood" >&2
+  failed=1
+fi
 
 # With no tip the head's own gate names what is built at the head, but
 # clippy and the Mac's type-check, which cargo runs.
@@ -322,7 +340,6 @@ ran "${work}/origin" "${unkempt}"
 check 1 has "${log}" "counts-rc=1" "a head whose counts rose is red"
 check 1 has "${log}" "a quick lint is red, so clippy, red-first" "and the run says nothing else was run"
 check 1 lacks "${cargos}" "clippy" "clippy isn't run after a red lint"
-check 1 has "${asked}:" ":" "and nix is asked for nothing"
 if [[ -n ${asked} ]]; then
   echo "FAIL nix is asked for nothing after a red lint: ${asked}" >&2
   failed=1

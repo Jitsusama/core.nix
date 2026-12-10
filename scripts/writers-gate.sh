@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # A writer's own run of a head before it lands, on a room lent for
-# builds: everything the merge gate will ask of it and everything main
-# will then build, so a red is the writer's to find and not main's.
+# builds: the lints, the tests and the checks a merge waits for, so a
+# red among them is the writer's to find and not main's.
 #
 #   writers-gate.sh HEAD [TIP]
 #
 # HEAD is the head's whole sha; TIP the whole sha of the tip made of it
 # on main, where one is made. Run main's own copy, as the merge gate is
-# run, in a checkout kept for runs, so a head can't soften the run it is
-# judged by and what main has learned since the head was cut is asked
-# of it:
+# run, in a checkout kept for runs, so the steps and their order are
+# main's and what main has learned since the head was cut is asked of
+# it. What a step runs of the tree is the head's own: `nix/counts.sh`,
+# `nix/tree.sh`, `scripts/red-first.sh` and, with no tip, the list its
+# own gate names:
 #
 #   git fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main &&
 #     run=$(git show refs/remotes/origin/main:scripts/writers-gate.sh) &&
@@ -23,8 +25,10 @@
 # head: the log, `gate-HEAD8.log`, with each step's rc, seconds and
 # end in the order the steps ended; each step's words in a file of its
 # own; the keeper's record of what passed at the tip and at the head,
-# unchanged, with its sum; and `rc`. It ends 0 where every step did,
-# 1 where one didn't, 2 where it was asked for nothing it could run.
+# unchanged, with its sum; and `rc`, with `rc.txt` saying the same.
+# It ends 0 where every step did, 1 where one didn't or where the
+# head, its base or main's gate couldn't be read, 2 where it was asked
+# for nothing it could run.
 #
 # THE STEPS. The quick lints come first, one after another: rustfmt,
 # `nix/counts.sh`, `nix/tree.sh` and rumdl. Where one is red nothing
@@ -74,7 +78,12 @@
 # util-linux alone on its path, a home it can't write, no node's socket
 # and no network, where this run has the dev shell's programs and the
 # room's home; so a test leaning on either passes here and may fail at
-# main. A head that changes Cargo.lock always names a tip, since only
+# main. Of the checks left for main only the tests in a debug build
+# are ever built here, and only where owed: the release build, the
+# build as shipped and the build that needs no libraries are main's
+# set's to find. The head's lists are counted by the head's own
+# `nix/counts.sh`, where the merge gate counts them by main's. A head
+# that changes Cargo.lock always names a tip, since only
 # the build in nix reads the hash of what is fetched. And the tests
 # under tests/ run while the library's test program still builds beside
 # them, so a test holding a bar of time may fail here and nowhere else.
@@ -98,10 +107,12 @@ out=$(cd "${out}" && pwd) || usage "${out} can't be read"
 L=${out}/gate-${H:0:8}.log
 {
   date -u +%FT%TZ
-  hostname
+  uname -n
   nproc
   uptime
 } > "${L}" 2>&1
+# A folder used before says nothing of that run while this one runs.
+rm -f "${out}/rc" "${out}/rc.txt" "${out}"/at-tip-*.log "${out}"/at-head-*.log
 end() {
   {
     date -u +%FT%TZ
@@ -125,9 +136,9 @@ if on=$(git symbolic-ref -q --short HEAD) && [[ ${stands} != "${H}" ]]; then
   exit 2
 fi
 # Four target folders under the one named, since two cargos on one
-# folder wait on each other's lock. Three are kept from run to run;
-# red-first's is emptied at the end, as it builds in a clone at a path
-# cargo hasn't seen and so leaves a whole build behind each time.
+# folder wait on each other's lock. Each is kept from run to run;
+# red-first keeps main's build in a place of its own under the one it
+# is handed, held by a lock, so a run beside this one takes the next.
 K=${CARGO_TARGET_DIR:-${out}/target}/gate
 mkdir -p "${K}"
 # The dev shell's cargo is cargo itself here: the run is on a lent room
@@ -152,11 +163,11 @@ gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh 2>> "${L}") || {
 # One step on the target folder named: its words in a file of its own;
 # its rc, seconds and end in the log.
 step() {
-  local name=$1 target=$2 code=0 from=${SECONDS} ended
+  local name=$1 target=$2 code=0 began=${SECONDS} ended
   shift 2
   CARGO_TARGET_DIR=${target} "$@" > "${out}/${name}.out" 2>&1 || code=$?
   ended=$(date -u +%T)
-  echo "${name}-rc=${code} seconds=$((SECONDS - from)) ended ${ended}" >> "${L}"
+  echo "${name}-rc=${code} seconds=$((SECONDS - began)) ended ${ended}" >> "${L}"
   return "${code}"
 }
 # Checks by name at one commit, built in nix's sandbox on this room, so
@@ -184,11 +195,11 @@ built() {
   return "${code}"
 }
 beside() {
-  local name=$1 code=0 from=${SECONDS} ended
+  local name=$1 code=0 began=${SECONDS} ended
   shift
   "$@" || code=$?
   ended=$(date -u +%FT%TZ)
-  echo "${name}-rc=${code} seconds=$((SECONDS - from)) ended ${ended}" >> "${L}"
+  echo "${name}-rc=${code} seconds=$((SECONDS - began)) ended ${ended}" >> "${L}"
   return "${code}"
 }
 # The keeper's record at one commit, brought out unchanged, its time kept.
@@ -458,7 +469,6 @@ wait "${lp}" || bad=1
 wait "${op}" || bad=1
 grep -v '^warning\|Compiling\|Finished\|Running\|^$' "${out}/red-first.out" |
   tail -n 1 | cut -c1-300 >> "${L}"
-rm -rf "${K}/rf"
 grep -hE ' \.\.\. FAILED$|panicked at' "${out}/lib.out" "${out}/rest.out" "${out}/doc.out" |
   cut -c1-300 | sed -n '1,40p' >> "${L}"
 # The last step: every test program cargo lists said a result. Cargo
