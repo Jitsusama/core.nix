@@ -16,7 +16,8 @@ use alacritty_terminal::selection::{Selection, SelectionRange, SelectionType};
 use alacritty_terminal::term::Term;
 use alacritty_terminal::term::cell::LineLength;
 
-use crate::modes::Span;
+use crate::modes::{Object, Span};
+use crate::objects;
 use crate::words;
 
 /// How much a selection holds, as his editor's line says it: in
@@ -74,20 +75,42 @@ pub fn follow<T>(screen: &mut Term<T>) {
 /// goes to the square it began on, as Vim's does, not its line's
 /// first. Nothing where the screen holds no selection.
 pub fn other<T>(screen: &mut Term<T>) {
-    let stands = screen.vi_mode_cursor.point;
-    let Some(held) = screen.selection.as_ref() else {
+    let kind = screen.selection.as_ref().map(|held| held.ty);
+    let (Some(kind), Some((began, stands))) = (kind, between(screen)) else {
         return;
     };
+    screen.selection = Some(Selection::new(kind, stands, Side::Left));
+    screen.vi_mode_cursor.point = began;
+    follow(screen);
+}
+
+/// The two squares the screen's selection was made between: where it
+/// began, and where the window's own cursor stands. None where the
+/// screen holds no selection.
+fn between<T>(screen: &Term<T>) -> Option<(Point, Point)> {
+    let stands = screen.vi_mode_cursor.point;
     // Read by squares, a selection by lines says the two squares it
     // was made between, where by lines it says its lines' ends.
-    let mut between = held.clone();
+    let mut between = screen.selection.as_ref()?.clone();
     between.ty = SelectionType::Simple;
-    let Some(SelectionRange { start, end, .. }) = between.to_range(screen) else {
+    let SelectionRange { start, end, .. } = between.to_range(screen)?;
+    let began = if stands == start { end } else { start };
+    Some((began, stands))
+}
+
+/// Takes one of Vim's objects into the selection, `times` over, as
+/// `iw` and `aw` take a word in his editor's visual mode
+/// (objects.rs): the selection is then by letters whatever it was,
+/// its two ends where Vim's would be, and the window's own cursor on
+/// the one the keys then move. Nothing where the screen holds no
+/// selection.
+pub fn object<T>(screen: &mut Term<T>, object: Object, times: u32) {
+    let Some(ends) = between(screen) else {
         return;
     };
-    let began = if stands == start { end } else { start };
-    screen.selection = Some(Selection::new(held.ty, stands, Side::Left));
-    screen.vi_mode_cursor.point = began;
+    let (begins, goes) = objects::word(screen, ends, (object.around, object.word), times);
+    screen.selection = Some(Selection::new(SelectionType::Simple, begins, Side::Left));
+    screen.vi_mode_cursor.point = goes;
     follow(screen);
 }
 

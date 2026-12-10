@@ -541,9 +541,9 @@ group = "searching"
 # moves the selection's end. The key that began it ends it, and the other
 # makes it the other kind. What's copied stays lit a moment, as his
 # editor lights what it yanked, and goes to his clipboard through the
-# window's terminal. The keys that give the cell the keys, i, a and
-# Return, are refused while one stands: `viw` is in his hand, and its i
-# must not hand the w to the cell. And * and # seek what's selected, as
+# window's terminal. While one stands i and a begin an object, as they
+# do in his editor's visual mode, and never give the cell the keys; and
+# Return, which would, is refused. And * and # seek what's selected, as
 # his editor's do there: wherever it is, whatever its case until it
 # holds a capital, the selection ended and the text kept for n and N.
 
@@ -600,6 +600,39 @@ does = "End the selection"
 when = "while selecting"
 act = "back"
 group = "selecting"
+
+# Vim's objects, which a selection takes in: the word under the cursor,
+# or with a count that many, a run of blanks counted as one, as his
+# editor counts them. The selection is by letters from then on, and a
+# count goes before the i or the a, as in `v3iw`. A line is what the
+# screen wrapped across its rows, as it is for the keys that go by
+# words. They're a group of their own inside Selecting, where the
+# objects still to come will go.
+[[key]]
+chord = "i w"
+does = "Take the word under the cursor"
+when = "while selecting"
+act = "in-word"
+group = "selecting/objects"
+
+[[key]]
+chord = "a w"
+does = "Take the word and the blanks beside it"
+when = "while selecting"
+act = "a-word"
+group = "selecting/objects"
+
+[[key]]
+chord = "i W"
+does = "Take what's between two blanks"
+when = "while selecting"
+group = "selecting/objects"
+
+[[key]]
+chord = "a W"
+does = "Take what's between two blanks, and the blanks beside it"
+when = "while selecting"
+group = "selecting/objects"
 
 # The finder's keys are the ones his own finder takes: Ctrl+J and Ctrl+K
 # move the choice there too, which the key language has no act for.

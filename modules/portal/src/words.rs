@@ -28,14 +28,14 @@ pub enum Word {
 
 /// What Vim takes a square for as it parts words.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Kind {
+pub(crate) enum Kind {
     Blank,
     Letters,
     Marks,
 }
 
 impl Word {
-    fn kind(self, letter: char) -> Kind {
+    pub(crate) fn kind(self, letter: char) -> Kind {
         if letter.is_whitespace() || letter == '\0' {
             Kind::Blank
         } else if self == Self::Big || letter.is_alphanumeric() || letter == '_' {
