@@ -805,12 +805,13 @@ where the mesh's root and its folder of presences are that node's
 account's alone to write in: where another account may write in
 either, each far word is written whole and none is behind its file.
 A session held
-only as another node's stub says no `at` as a link keeps it, and
+only as the stub a home node relays of another machine's session,
+which says `relayedFrom`, says no `at` as a link keeps it, and
 with none it is read as no session at all: it goes by no name
-here, lends none and has left none. One that says an address and
-is kept with a time, as a store from before links took it away may
-hold, is read as a session of the machine that relayed it, by that
-time. A session that
+here, lends none and has left none. One kept with a time, as a
+store from before links took it away may hold, is read as a
+session of the machine that relayed it, by that time, under its
+address or, where it lists none, its id. A session that
 took a name up and ended on a machine in reach leaves no presence
 here, its link having said its end, so the name it took is lent
 again. A session out of reach that waited while one beside it
@@ -832,13 +833,16 @@ where one's end was said from a machine since out of reach its `at`
 is a far one, read as the link last carried it: the `at` its
 presence said as it said the end, which a link sends within its ten
 seconds' pace, so the ten minutes reach this order only where a
-session writes its `at` anew after it says it ended. A presence
-told to a worker as a stub (`Presence`, below) carries no `ended`
-field. The end of a session is told by an
+session writes its `at` anew after it says it ended. A session a
+machine tells of itself cut to a stub's fields, or to fewer
+(`Presence`, below), is no relayed stub: it keeps its `at`, and
+carries no `ended` field. The end of a session is told by an
 `Ended` frame of its own, whole or stub, at the pass that finds it
 no longer living; where the link drops before that pass, the
-hearer reads the session as out of reach, not ended, until a link
-with that machine says otherwise. At
+hearer reads a session whose body carries no `ended` as out of
+reach, not ended, until a link with that machine says otherwise.
+One told whole whose body says `ended` already is out of reach to
+the mesh all the same, and ended to the rank above. At
 home a question to a named group wakes each member.
 That home and rooms differ here is a known
 difference, kept until a link marks a
@@ -2058,10 +2062,12 @@ The lines are:
    went on, and how long an end it keeps may be a leaving for the
    machine that says the session; takes it as when a lane went idle
    that says no other mark; dates by it, at its first look, a going
-   from before that look, and tells of none it dates over a day
-   back; says a session elsewhere runs or is parked only where it
-   is no older than this machine's boot, where the machine says
-   when it booted; and keeps it as when a session was last heard.
+   from before that look, tells of none it dates over a day back,
+   and of one it dates ahead of its own clock only once that clock
+   is ten minutes past the date; says a session elsewhere runs or
+   is parked only where it is no older than this machine's boot,
+   where the machine says when it booted; and keeps it as when a
+   session was last heard.
    Each of these takes the far machine's word for the time: nothing
    holds it to this node's clock. So it goes
    from a worker to a sibling it links. To either, none reads what a
