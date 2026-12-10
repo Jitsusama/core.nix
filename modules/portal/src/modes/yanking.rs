@@ -6,8 +6,9 @@
 //! that moves Normal's cursor copies what it would cross, as `yw`
 //! and `y$` do, one to a letter of the line once its letter is
 //! typed; and `Y` is `y$`, as his editor maps it. `yG` copies the
-//! lines to the screen's last and `ygg` those to its first, neither
-//! with a count yet, which names a line. A count before
+//! lines to the screen's last and `ygg` those to its first, and
+//! after a count either copies those to the line it names, where
+//! the cursor's own `G` goes after it. A count before
 //! the `y` and one after it are multiplied, as his editor
 //! multiplies them, and the keys waiting are said where a count is,
 //! as its `showcmd` says them. Any other key is spent with those
@@ -33,6 +34,9 @@ pub enum Taken {
     /// Whole lines from the cursor's to the screen's last, or to
     /// its first when `back`: `yG` and `ygg`.
     End { back: bool },
+    /// Whole lines from the cursor's to the one a count names,
+    /// which is said as how many times over: `y3G` and `y3gg`.
+    Line,
 }
 
 /// A `y` that waits: the count typed before it, and the key typed
@@ -70,7 +74,16 @@ impl Modes {
             _ => return None,
         };
         let times = before.unwrap_or(1).saturating_mul(count.unwrap_or(1));
+        // After a count his editor's G and gg go to the line it
+        // names, and so both copy to that line.
         let counted = before.or(count).is_some();
+        let ends = |back| {
+            if counted {
+                Taken::Line
+            } else {
+                Taken::End { back }
+            }
+        };
         let taken = match (way, key.code) {
             // Escape lets the keys waiting go, and says nothing.
             (_, KeyCode::Esc) => return Some(vec![]),
@@ -86,12 +99,8 @@ impl Modes {
                 return Some(vec![]);
             }
             (None, KeyCode::Char('y')) if plain => Some(Taken::Lines),
-            // After a count his editor's G and gg go to the line it
-            // names, which nothing copies to here yet.
-            (None, KeyCode::Char('G')) if plain => (!counted).then_some(Taken::End { back: false }),
-            (Some('g'), KeyCode::Char('g')) if plain => {
-                (!counted).then_some(Taken::End { back: true })
-            }
+            (None, KeyCode::Char('G')) if plain => Some(ends(false)),
+            (Some('g'), KeyCode::Char('g')) if plain => Some(ends(true)),
             (Some('g'), _) => None,
             (None, KeyCode::Char(again @ (';' | ','))) if plain => {
                 // With no letter gone to yet there's none to go to
@@ -328,20 +337,41 @@ mod tests {
             assert_eq!(pressed(&mut modes, &[held]), [], "after {first}");
             assert!(!modes.flashes(), "Alt after {first} lit something");
         }
+    }
+
+    #[test]
+    fn y_then_a_counted_capital_g_or_gg_copies_the_lines_to_the_one_it_names() {
         // After a count each goes to the line it names in his
-        // editor, which nothing copies to here yet.
+        // editor, a count before the y and one after it multiplied.
         let counted = [
-            ("y2G", "y G not here"),
-            ("2yG", "y G not here"),
-            ("y2gg", "y g g not here"),
-            ("2ygg", "y g g not here"),
+            ("y2G", 2),
+            ("2yG", 2),
+            ("y1G", 1),
+            ("y12gg", 12),
+            ("3ygg", 3),
+            ("2y3G", 6),
+            ("3y2gg", 6),
         ];
-        for (keys, said) in counted {
+        for (keys, line) in counted {
             let mut modes = normal();
-            assert_eq!(pressed(&mut modes, &typed(keys)), [], "{keys}");
-            assert_eq!(noted(&modes)[0], said, "{keys}");
-            assert!(!modes.flashes(), "{keys} lit something");
+            let to = [Does::Yanks(Taken::Line, line)];
+            assert_eq!(pressed(&mut modes, &typed(keys)), to, "{keys}");
+            assert_eq!(noted(&modes), [""; 0], "{keys} still said");
+            assert!(modes.flashes(), "what {keys} copied isn't lit");
         }
+        // The keys waiting are said with their counts.
+        let mut modes = normal();
+        assert_eq!(pressed(&mut modes, &typed("2y3g")), [], "2y3g");
+        assert_eq!(noted(&modes), ["2y3g"]);
+        // A count that names no line, typed and then let go by a
+        // key that isn't the y's, copies nothing.
+        assert_eq!(pressed(&mut modes, &typed("x")), [], "2y3gx");
+        assert_eq!(noted(&modes)[0], "y g x not here");
+        assert_eq!(
+            pressed(&mut modes, &typed("yG")),
+            [Does::Yanks(Taken::End { back: false }, 1)],
+            "a count spent stayed"
+        );
     }
 
     #[test]
