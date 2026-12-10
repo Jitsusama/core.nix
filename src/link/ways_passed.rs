@@ -1977,12 +1977,16 @@ mod tests {
     // The word let go for a first-word maker was let go with the
     // words any other is: that it «keeps only the very way already
     // held as its own word or its maker's», where the way on disk
-    // IS held as heard from the machine `made-by` names. Nothing
-    // said the mark is why, nor what mends it, to whoever reads a
-    // room's log to learn why two machines lapsed for their
-    // maker's silence (000052: F2, F14, F18).
+    // IS held as heard from the machine `made-by` names (000052:
+    // F2, F14, F18). The words say which maker counts. They name
+    // neither the machine the record holds nor its mark: an end's
+    // lines go to the log of the machine that dialled it, so over
+    // a link dialled in the end let go reads them, and a line that
+    // named either told an end nothing held to its name which
+    // machine this one keeps as its maker, and on what (our
+    // council on these words, 000054: F1, F13, F18).
     #[test]
-    fn an_unheld_ends_word_let_go_for_a_first_word_maker_says_its_mark_is_why() {
+    fn an_unheld_ends_word_let_go_for_a_first_word_maker_names_no_maker_nor_mark() {
         let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
         let maker = Maker::OnItsWord("heron".to_owned());
         let long_ago = now - SignedDuration::from_hours(4);
@@ -1994,10 +1998,17 @@ mod tests {
         let told: Vec<_> = told.filter(|line| line.contains("osprey's own")).collect();
         assert!(
             told.iter().any(|line| {
-                line.contains("heard from heron, which is kept as having made this one only on")
-                    && line.contains("`said-made-by`")
+                line.contains(
+                    "or as the word of the maker a record laid as this machine was made names",
+                )
             }),
-            "the log is told the mark is why, and what mends it: {told:?}"
+            "the log is told which maker's word such a way is kept as: {told:?}"
+        );
+        assert!(
+            !told
+                .iter()
+                .any(|line| line.contains("heron") || line.contains("made-by")),
+            "a line the end let go may read names the maker kept, or its mark: {told:?}"
         );
     }
 
