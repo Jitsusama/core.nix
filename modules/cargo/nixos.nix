@@ -15,8 +15,9 @@
 # keeps a run of blocks whole while any block in it is still written: an
 # image made with every byte reserved, as older machines', and trimmed
 # since kept nearly all of it, 45.3 GiB of the disk for 1.3 GB on 10
-# December, so one holding far more than its builds use is copied afresh
-# at a start, before it's mounted (builds.sh). At 48 GB, on 13
+# December, so one holding far more than its filesystem uses is copied
+# afresh at a start, before it's mounted, while what it uses is a quarter
+# of its size or less (builds.sh). At 48 GB, on 13
 # November, one workspace's 25 GiB of intermediates beside the others'
 # filled it while the disk had 313 GiB free, and links failed with "Disk
 # full?"; a build still running holds its folder, so the guard can't help. Reserving it whole kept
