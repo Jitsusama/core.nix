@@ -11,8 +11,15 @@
 //! alone, so the edge isn't written in the pattern: the word is sought
 //! as its letters, and a match with a letter beside it on its line is
 //! passed over.
+//!
+//! While he selects, the two seek what's selected and no word, as his
+//! editor's do: letter for letter wherever it is, and whatever its
+//! case until it holds a capital, as a pattern he typed. The search
+//! stops at a line's end, so what's selected over more than one line
+//! isn't sought.
 
 use alacritty_terminal::event::EventListener;
+use alacritty_terminal::index::Point;
 use alacritty_terminal::term::Term;
 use alacritty_terminal::term::search::{Match, RegexSearch};
 
@@ -27,6 +34,14 @@ const READ: &str = r"\.+*?()|[]{}^$#&-~";
 /// backslash in the pattern it keeps.
 const VIMS: &str = r"\/.*$^~[";
 
+/// The text with a backslash before each of the marks.
+fn written(text: &str, marks: &str) -> String {
+    let slashed = |letter: char| marks.contains(letter).then_some('\\');
+    text.chars()
+        .flat_map(|letter| slashed(letter).into_iter().chain([letter]))
+        .collect()
+}
+
 /// Whether a match is a whole word: no letter is beside either end of
 /// it on its line.
 pub(super) fn whole<T>(screen: &Term<T>, matched: &Match) -> bool {
@@ -40,17 +55,11 @@ impl Sought {
     /// for one; none where the search can't read it.
     pub fn word(word: &str, back: bool) -> Option<Self> {
         let whole = word.chars().next().is_some_and(words::lettered);
-        let written = |marks: &str| -> String {
-            let slashed = |letter: char| marks.contains(letter).then_some('\\');
-            word.chars()
-                .flat_map(|letter| slashed(letter).into_iter().chain([letter]))
-                .collect()
-        };
-        let finds = RegexSearch::new(&format!("(?i){}", written(READ))).ok()?;
+        let finds = RegexSearch::new(&format!("(?i){}", written(word, READ))).ok()?;
         let said = if whole {
-            format!(r"\<{}\>", written(VIMS))
+            format!(r"\<{}\>", written(word, VIMS))
         } else {
-            written(VIMS)
+            written(word, VIMS)
         };
         Some(Self {
             said,
@@ -58,14 +67,32 @@ impl Sought {
             finds,
             whole,
             word: Some(word.to_owned()),
+            picked: None,
+        })
+    }
+
+    /// What was selected, sought as `*` seeks it while he selects, or
+    /// as `#` does when `back`: wherever it is, and whatever its case
+    /// until it holds a capital. It's said as Vim says the pattern it
+    /// keeps for one; none where the search can't read it.
+    pub fn picked(text: &str, back: bool) -> Option<Self> {
+        let finds = RegexSearch::new(&written(text, READ)).ok()?;
+        Some(Self {
+            said: format!(r"\V{}", written(text, r"\")),
+            back,
+            finds,
+            whole: false,
+            word: None,
+            picked: Some(text.to_owned()),
         })
     }
 
     /// The same pattern sought the same way, for another screen.
     pub(super) fn anew(&self) -> Option<Self> {
-        match &self.word {
-            Some(word) => Self::word(word, self.back),
-            None => Self::new(&self.said, self.back),
+        match (&self.word, &self.picked) {
+            (Some(word), _) => Self::word(word, self.back),
+            (_, Some(text)) => Self::picked(text, self.back),
+            _ => Self::new(&self.said, self.back),
         }
     }
 }
@@ -92,6 +119,40 @@ impl Seeking {
         self.kept = Some(sought);
         self.on(screen, start, false, times)
     }
+
+    /// Seeks what's selected as Vim's `*` does while it selects, or
+    /// its `#` when `back`: `times` matches on from the cursor, or
+    /// back from the selection's `first` square, so what's selected
+    /// is never the match it lands on, and the text is kept as the
+    /// pattern. Whole lines are selected with their end, which is no
+    /// part of what's sought. With nothing selected, or more than one
+    /// line, the pattern kept before stays and the cursor where it
+    /// stood.
+    pub fn picked<T: EventListener>(
+        &mut self,
+        screen: &mut Term<T>,
+        (text, first): (&str, Point),
+        back: bool,
+        times: u32,
+    ) -> Found {
+        let text = text.strip_suffix('\n').unwrap_or(text);
+        if text.is_empty() {
+            return Found::Wordless;
+        }
+        if text.contains('\n') {
+            return Found::Lines;
+        }
+        let Some(sought) = Sought::picked(text, back) else {
+            return Found::Unread(text.to_owned());
+        };
+        self.kept = Some(sought);
+        let from = if back {
+            first
+        } else {
+            screen.vi_mode_cursor.point
+        };
+        self.on(screen, from, false, times)
+    }
 }
 
 #[cfg(test)]
@@ -101,6 +162,8 @@ mod tests {
 
     use super::super::{End, Place};
     use super::*;
+    use crate::modes::Span;
+    use crate::select;
     use crate::written::screen;
 
     /// What Neovim's own buffer held when it was asked where `*` and
@@ -288,5 +351,151 @@ mod tests {
         let mut carried = seeking.carried();
         assert_eq!(carried.again(&mut whole, false, 1), Found::At(None));
         assert_eq!(whole.vi_mode_cursor.point, at(1, 0));
+    }
+
+    /// What Neovim's buffer held when it was asked where `*` and `#`
+    /// go from a selection, with `ignorecase` and `smartcase` set.
+    const SELECTED: &str = "foo bar foo.bar Foo\r\n  --foo food foo_bar\r\n... ---\r\nx foo\r\n\
+                            aaaa b\\c b\\c\r\nx foo";
+
+    /// How `*` came out for a cursor that selected from one square to
+    /// another, or `#` when `back`: what was found, where the cursor
+    /// was left, and the pattern kept as it's said.
+    fn picked(
+        span: Span,
+        ends: ((i32, usize), (i32, usize)),
+        back: bool,
+        times: u32,
+    ) -> (Found, (i32, usize), String) {
+        picked_on(SELECTED, span, ends, (back, times))
+    }
+
+    /// The same on a screen that was written `said`.
+    fn picked_on(
+        said: &str,
+        span: Span,
+        (from, to): ((i32, usize), (i32, usize)),
+        (back, times): (bool, u32),
+    ) -> (Found, (i32, usize), String) {
+        let mut screen = screen(said);
+        screen.vi_mode_cursor.point = at(from.0, from.1);
+        select::begin(&mut screen, span);
+        screen.vi_mode_cursor.point = at(to.0, to.1);
+        select::follow(&mut screen);
+        let text = screen.selection_to_string().unwrap_or_default();
+        let first = select::first(&screen).expect("something is selected");
+        let mut seeking = Seeking::default();
+        let found = seeking.picked(&mut screen, (&text, first), back, times);
+        let stands = screen.vi_mode_cursor.point;
+        let said = seeking.kept.map(|kept| kept.said).unwrap_or_default();
+        (found, (stands.line.0, stands.column.0), said)
+    }
+
+    /// A match the cursor was left on, the end gone round to reach it,
+    /// and the pattern kept.
+    fn left(round: Option<End>, on: (i32, usize), said: &str) -> (Found, (i32, usize), String) {
+        (Found::At(round), on, said.to_owned())
+    }
+
+    #[test]
+    fn star_over_a_selection_seeks_what_it_holds_on_from_the_cursor_as_neovim_s_does() {
+        let on = |ends, times| picked(Span::Letters, ends, false, times);
+        // From either end of it, the next that isn't it; a count goes
+        // that many on, to a capital and into a longer word.
+        assert_eq!(on(((0, 0), (0, 2)), 1), left(None, (0, 8), r"\Vfoo"));
+        assert_eq!(on(((0, 2), (0, 0)), 1), left(None, (0, 8), r"\Vfoo"));
+        assert_eq!(on(((0, 0), (0, 2)), 2), left(None, (0, 16), r"\Vfoo"));
+        assert_eq!(on(((0, 0), (0, 2)), 4), left(None, (1, 8), r"\Vfoo"));
+        // With a capital it's sought as written, and round to itself.
+        let round = Some(End::Bottom);
+        assert_eq!(on(((0, 16), (0, 18)), 1), left(round, (0, 16), r"\VFoo"));
+        // A mark is sought as itself, a backslash written twice.
+        assert_eq!(on(((0, 8), (0, 14)), 1), left(round, (0, 8), r"\Vfoo.bar"));
+        assert_eq!(on(((2, 0), (2, 2)), 1), left(round, (2, 0), r"\V..."));
+        assert_eq!(on(((4, 5), (4, 7)), 1), left(None, (4, 9), r"\Vb\\c"));
+        // Blanks are sought with the rest.
+        assert_eq!(on(((0, 3), (0, 3)), 1), left(None, (0, 7), r"\V "));
+        assert_eq!(on(((0, 3), (0, 4)), 1), left(None, (4, 4), r"\V b"));
+        assert_eq!(on(((0, 0), (0, 6)), 1), left(round, (0, 0), r"\Vfoo bar"));
+        assert_eq!(on(((4, 0), (4, 1)), 1), left(None, (4, 2), r"\Vaa"));
+        // It's on from the cursor and not from where what's selected
+        // starts: a match the cursor's square begins is passed.
+        let within = |ends| picked_on("baaaa\r\nx", Span::Letters, ends, (false, 1));
+        assert_eq!(within(((0, 2), (0, 3))), left(round, (0, 1), r"\Vaa"));
+        assert_eq!(within(((0, 3), (0, 2))), left(None, (0, 3), r"\Vaa"));
+        // To the row's last square it's the line's text without its
+        // end.
+        assert_eq!(
+            on(((0, 0), (0, 19)), 1),
+            left(round, (0, 0), r"\Vfoo bar foo.bar Foo")
+        );
+    }
+
+    #[test]
+    fn hash_over_a_selection_seeks_back_from_its_start_as_neovim_s_does() {
+        let back = |ends, times| picked(Span::Letters, ends, true, times);
+        // From either end of it, the one before it.
+        assert_eq!(back(((0, 8), (0, 10)), 1), left(None, (0, 0), r"\Vfoo"));
+        assert_eq!(back(((0, 10), (0, 8)), 1), left(None, (0, 0), r"\Vfoo"));
+        let round = Some(End::Top);
+        assert_eq!(back(((0, 8), (0, 10)), 2), left(round, (5, 2), r"\Vfoo"));
+        assert_eq!(back(((0, 0), (0, 2)), 1), left(round, (5, 2), r"\Vfoo"));
+        assert_eq!(back(((0, 16), (0, 18)), 1), left(round, (0, 16), r"\VFoo"));
+        assert_eq!(back(((2, 4), (2, 6)), 1), left(round, (2, 4), r"\V---"));
+    }
+
+    #[test]
+    fn a_line_selected_whole_is_sought_as_its_text_and_more_than_one_line_isn_t() {
+        let lines = |ends, back| picked(Span::Lines, ends, back, 1);
+        assert_eq!(
+            lines(((3, 0), (3, 0)), false),
+            left(None, (5, 0), r"\Vx foo")
+        );
+        assert_eq!(
+            lines(((3, 2), (3, 2)), false),
+            left(None, (5, 0), r"\Vx foo")
+        );
+        assert_eq!(
+            lines(((3, 2), (3, 2)), true),
+            left(Some(End::Top), (5, 0), r"\Vx foo")
+        );
+        assert_eq!(
+            lines(((5, 2), (5, 2)), true),
+            left(None, (3, 0), r"\Vx foo")
+        );
+        // The screen's search stops at a line's end: nothing is
+        // sought, and the cursor stays.
+        let none = String::new();
+        assert_eq!(
+            lines(((0, 0), (1, 0)), false),
+            (Found::Lines, (1, 0), none.clone())
+        );
+        assert_eq!(
+            picked(Span::Letters, ((0, 4), (1, 3)), true, 1),
+            (Found::Lines, (1, 3), none)
+        );
+    }
+
+    #[test]
+    fn with_nothing_selected_nothing_is_sought_and_what_was_is_carried_as_it_was_sought() {
+        let mut first = screen("foo.bar fooxbar\r\n\r\nfoo.bar");
+        let mut seeking = Seeking::default();
+        // An empty line, by letters or whole, holds nothing to seek.
+        for text in ["", "\n"] {
+            let found = seeking.picked(&mut first, (text, at(1, 0)), false, 1);
+            assert_eq!(found, Found::Wordless, "{text:?}");
+        }
+        assert_eq!(seeking.again(&mut first, false, 1), Found::Unsought);
+        first.vi_mode_cursor.point = at(0, 6);
+        let found = seeking.picked(&mut first, ("foo.bar", at(0, 0)), false, 1);
+        assert_eq!(found, Found::At(None));
+        assert_eq!(first.vi_mode_cursor.point, at(2, 0));
+        assert_eq!(seeking.place(&first), Some(Place { nth: 2, of: 2 }));
+        // Another cell's screen takes it up with its marks sought as
+        // themselves still.
+        let mut other = screen("x fooxbar\r\nfoo.bar");
+        let mut carried = seeking.carried();
+        assert_eq!(carried.again(&mut other, false, 1), Found::At(None));
+        assert_eq!(other.vi_mode_cursor.point, at(1, 0));
     }
 }

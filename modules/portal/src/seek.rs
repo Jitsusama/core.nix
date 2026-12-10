@@ -37,6 +37,8 @@ pub struct Sought {
     whole: bool,
     /// The word `*` or `#` sought, where one of them sought it.
     word: Option<String>,
+    /// What was selected when one of them sought that.
+    picked: Option<String>,
 }
 
 impl Sought {
@@ -50,6 +52,7 @@ impl Sought {
             finds,
             whole: false,
             word: None,
+            picked: None,
         })
     }
 }
@@ -195,8 +198,11 @@ pub enum Found {
     /// No pattern has been sought yet.
     Unsought,
     /// No word is under the cursor or after it on its line for `*`
-    /// or `#` to seek.
+    /// or `#` to seek, or nothing is selected for them.
     Wordless,
+    /// What's selected for `*` or `#` to seek is on more than one
+    /// line, and the screen's search stops at a line's end.
+    Lines,
 }
 
 /// An end of what the screen holds, which a search went round.
