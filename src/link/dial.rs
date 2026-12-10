@@ -2595,4 +2595,66 @@ mod tests {
             "and one that takes its name away says so"
         );
     }
+
+    // A file that gives another name by the same word changes what
+    // a link is held by, and one that gives the very name by the
+    // very word changes nothing: the name and the word are each
+    // compared (our council on these pins, 000073: F1, F2, F7, F8,
+    // F21).
+    #[test]
+    fn a_line_passed_on_tells_of_another_name_by_the_same_word_and_of_no_same_one() {
+        let lined = Lined::held("plover".to_owned());
+        lined.passes(&Lined::held("plover".to_owned()), "/a".to_owned());
+        assert_eq!(
+            (held_by(&lined), lined.opened().tells("gull")),
+            ((Some("plover"), None), None),
+            "the very name by its writer's word is no passing"
+        );
+
+        lined.passes(&Lined::held("wren".to_owned()), "/b".to_owned());
+
+        assert_eq!(
+            held_by(&lined),
+            (Some("wren"), None),
+            "another name by the same word holds from the passing"
+        );
+        assert_eq!(
+            lined.opened().tells("gull").as_deref(),
+            Some(
+                "gull is reached by a line of this node's SSH file that passed to the links \
+                 file /b, which names its machine wren, where the file it passed from named \
+                 it plover: this is the first link held as that file has it"
+            ),
+            "and the first link opened since says so"
+        );
+
+        let unnamed = Lined::unnamed();
+        unnamed.passes(&Lined::unnamed(), "/c".to_owned());
+        assert_eq!(
+            unnamed.opened().tells("gull"),
+            None,
+            "nor is no name a passing where none was given"
+        );
+    }
+
+    // What a passing from the file written from the ways says that
+    // file gave: its name, as one for the ways to bear out (our
+    // council on these pins, 000073: F3).
+    #[test]
+    fn a_line_passed_on_from_the_ways_file_says_its_name_was_for_the_ways_to_bear_out() {
+        let lined = Lined::borne("plover".to_owned());
+
+        lined.passes(&Lined::unnamed(), "/a".to_owned());
+
+        assert_eq!(
+            lined.opened().tells("gull").as_deref(),
+            Some(
+                "gull is reached by a line of this node's SSH file that passed to the links \
+                 file /a, which gives its machine no name, where the file it passed from \
+                 named it plover, for the ways this node holds to bear out: this is the first \
+                 link held as that file has it"
+            ),
+            "the name a way kept bore out is said as the ways' to bear out"
+        );
+    }
 }
