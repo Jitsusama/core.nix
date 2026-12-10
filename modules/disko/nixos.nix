@@ -262,12 +262,17 @@ in
   # keep the disk from being mended.
   # A step moves a few chunks, ten of data or four of metadata, and is
   # gone over again while it moved that many and left more room, so one
-  # ended for someone loses little, and each says what it moved. Under
+  # ended for someone loses little, and each says what it moved; a
+  # count btrfs doesn't say is said once and taken as that many. Only a
+  # half-full step that ran out of chunks, or of room, says files must
+  # go. Under
   # a fifth of the room wanted in no chunk the disk can't wait for
   # whoever is there: data chunks are then balanced with them there, a
-  # chunk at a time with ten seconds between, until that fifth is in no
-  # chunk, and the night says what was in no chunk before and after.
-  # Metadata chunks are packed only with nobody there.
+  # chunk at a time with ten seconds between, until a GiB past that
+  # fifth is in no chunk, and the night says what was in no chunk before
+  # and after. Metadata chunks are packed only with nobody there, and
+  # a wait of theirs gives way to the data chunks once the room falls
+  # under the fifth.
   # The timer fires at 03:00, and the script itself balances only from
   # 01:00 to 06:00, ending a step still running at 06:00, since a laptop
   # asleep at 03:00 fires it on waking and a switch can fire it at any
@@ -281,7 +286,8 @@ in
   # folder, in memory, since a disk short of room may take no new file.
   # The unit reads the accounts' runtime folders as root, so it sets
   # nothing that hides them, maps root to another account or runs it
-  # as one: a folder it couldn't look in is taken for someone there.
+  # as one: a folder it couldn't look in is taken for someone there,
+  # and the night ends failed for it.
   config.systemd.services.chunks-given-back = {
     description = "Give back the chunks Btrfs holds empty";
     restartIfChanged = false;

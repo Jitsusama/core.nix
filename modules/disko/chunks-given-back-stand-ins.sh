@@ -1,6 +1,7 @@
 # shellcheck shell=bash # The check that reads it runs under bash.
-# What chunks-given-back-check.sh runs chunks-given-back.sh, the script
-# named first, among: stand-ins for btrfs, date, timeout and sleep, each
+# What chunks-given-back-check.sh and chunks-given-back-floor-check.sh
+# run chunks-given-back.sh, the script named first, among: stand-ins
+# for btrfs, date, timeout and sleep, each
 # answering only the calls the script may make, and the accounts'
 # runtime folders in a folder of its own, where a mark says someone is
 # at the machine. btrfs's usage says the disk's size, the bytes in no
@@ -60,7 +61,9 @@ fi
 # named m and its fullness, takes it off what the metadata chunks hold.
 # The chunks a step may move at the most are noted, and it says, as
 # btrfs does, how many it moved: one, unless its line says another
-# number or "most", for as many as it may, or "unsaid", for none said.
+# number, "most", for as many as it may, "over", for one more than
+# that, as a metadata step that moved a system chunk too says, or
+# "unsaid", for none said.
 filter=\${3%,limit=*}
 most=\${3##*,limit=}
 echo "\$most" >>"$work/limits"
@@ -97,7 +100,8 @@ said() {
   case "\${moves:-1}" in
   unsaid) ;;
   most) echo "Done, had to relocate \$most out of 900 chunks" ;;
-  *) echo "Done, had to relocate \$moves out of 900 chunks" ;;
+  over) echo "Done, had to relocate \$((most + 1)) out of 900 chunks" ;;
+  *) echo "Done, had to relocate \${moves:-1} out of 900 chunks" ;;
   esac
 }
 # Runs until a signal ends the step, which it notes, giving the bytes
@@ -121,13 +125,17 @@ lasts() {
 }
 comes() {
   : >"$mark"
+  if [ -e "$work/took" ]; then
+    echo 0 >"$work/free"
+  fi
 }
 begun() {
   : >"$work/begun"
 }
 # A held step has someone come to the machine as it runs, for the asks
 # the file says first, and runs until it is ended, as one a signal
-# killed, having given the bytes the file says second.
+# killed, having given the bytes the file says second. Where a case
+# says they took the room as they came, nothing is in no chunk by then.
 if [ -e "$work/hold" ]; then
   read -r stays gives <"$work/hold"
   echo "\$stays" >"$work/stays"
@@ -228,7 +236,7 @@ EOF
 # seconds move the clock on, and whoever is there goes once the half
 # minutes they stay for are spent, or at the first rest where a case
 # says so. Where a case says so, their writes take what was in no chunk
-# as a half minute passes.
+# as a half minute passes, or btrfs's usage can't be read from then on.
 cat >"$work/bin/sleep" <<EOF
 #!$BASH
 set -euo pipefail
@@ -252,6 +260,9 @@ case "\$*" in
   on 30
   if [ -e "$work/takes" ]; then
     echo 0 >"$work/free"
+  fi
+  if [ -e "$work/garbles" ]; then
+    : >"$work/garbled"
   fi
   stays=\$(cat "$work/stays")
   if [ "\$stays" -le 1 ]; then
@@ -315,8 +326,8 @@ chmod +x "$work/bin/btrfs" "$work/bin/date" "$work/bin/timeout" "$work/bin/sleep
 # ended, with nobody there) or "stays+" and GiB (given after half a
 # second, unless a signal ends it), and the clock after it, if the step
 # moves it. GiB may be followed by "x" and the chunks the step says it
-# moved: a number, "most" for as many as it may, or "unsaid" for a
-# step that says none; one, left out. A step named on several lines
+# moved: a number, "most" for as many as it may, "over" for one more,
+# or "unsaid" for a step that says none; one, left out. A step named on several lines
 # takes them a run each, and the last from then on. Its metadata
 # chunks take
 # 10 GiB and hold 8, which nothing packs, until metadata says otherwise.
@@ -325,7 +336,7 @@ chmod +x "$work/bin/btrfs" "$work/bin/date" "$work/bin/timeout" "$work/bin/sleep
 disk() {
   rm -f "$work/garbled" "$work/no-metadata" "$work/hold" "$work/outlived"
   rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes"
-  rm -f "$work/overrun" "$work/misplaced"
+  rm -f "$work/overrun" "$work/misplaced" "$work/garbles" "$work/took"
   rm -rf "$work/run" "$work/kept" "$work/tmp"
   mkdir -p "$work/run/1000" "$work/kept" "$work/tmp"
   echo 0 >"$work/stays"

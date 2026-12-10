@@ -57,13 +57,24 @@
   # balanced while someone is at the machine: a step under way is ended
   # as they come, and run again once they have gone. Only data chunks
   # with under a fifth of the room wanted in no chunk don't wait: they
-  # are balanced a chunk at a time with someone there, up to that fifth.
+  # are balanced a chunk at a time with someone there, a GiB past that
+  # fifth. The chunks a step moved are read from btrfs's own sentence,
+  # which the stand-in only repeats: the btrfs a machine is given must
+  # hold it still, where there is one.
   chunks-are-given-back-only-while-short =
     pkgs.runCommandLocal "chunks-are-given-back-only-while-short" { }
       ''
-        PATH=${pkgs.gawk}/bin:$PATH ${pkgs.bash}/bin/bash \
-          ${./chunks-given-back-check.sh} ${./chunks-given-back.sh} \
-          ${./chunks-given-back-stand-ins.sh}
+        for check in ${./chunks-given-back-check.sh} ${./chunks-given-back-floor-check.sh}; do
+          PATH=${pkgs.gawk}/bin:$PATH ${pkgs.bash}/bin/bash \
+            "$check" ${./chunks-given-back.sh} ${./chunks-given-back-stand-ins.sh}
+        done
+        ${lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+          grep -qaF 'had to relocate %llu out of' ${pkgs.btrfs-progs}/bin/btrfs || {
+            echo "btrfs no longer says 'had to relocate N out of' of a balance, which" \
+              "chunks-given-back.sh reads the chunks a step moved from"
+            exit 1
+          }
+        ''}
         touch $out
       '';
 
@@ -122,19 +133,22 @@
           };
         }
       ];
-      service = machine.config.systemd.services.chunks-given-back.serviceConfig;
+      unit = machine.config.systemd.services.chunks-given-back;
+      service = unit.serviceConfig;
       timer = machine.config.systemd.timers.chunks-given-back;
       inherit (timer) timerConfig;
       # What would keep the unit from seeing an account's mark: a setting
       # that hides the accounts' runtime folders or puts others in their
       # place, and one that runs it as an account that may not look in
-      # them. One set to false hides nothing.
+      # them. One set to false hides nothing. Named, and not every
+      # setting but the unit's own refused, since NixOS gives a unit
+      # settings of its own that a list of ours would have to follow.
       hides =
-        name:
-        (service.${name} or false) != false
-        && (service.${name} or false) != "no"
-        && (service.${name} or false) != "off";
-      unseen = lib.filter hides [
+        settings: name:
+        (settings.${name} or false) != false
+        && (settings.${name} or false) != "no"
+        && (settings.${name} or false) != "off";
+      names = [
         "PrivateUsers"
         "ProtectHome"
         "DynamicUser"
@@ -143,7 +157,28 @@
         "TemporaryFileSystem"
         "RootDirectory"
         "RootImage"
+        "BindPaths"
+        "BindReadOnlyPaths"
+        "MountImages"
       ];
+      unseen = settings: lib.filter (hides settings) names;
+      # The refusal itself, tried here since the unit sets none of them:
+      # each name set is refused, as a word or as a list, and set off in
+      # any of systemd's ways it isn't.
+      refuses =
+        lib.all (
+          name: unseen { ${name} = true; } == [ name ] && unseen { ${name} = [ "/run/user" ]; } == [ name ]
+        ) names
+        && lib.all (off: unseen (lib.genAttrs names (_: off)) == [ ]) [
+          false
+          "no"
+          "off"
+        ];
+      # The script's own name for another folder of runtime folders is
+      # its check's alone: a unit given one would look for marks there.
+      elsewhere =
+        unit.environment ? CHUNKS_GIVEN_BACK_RUNTIME
+        || lib.hasInfix "CHUNKS_GIVEN_BACK_RUNTIME" (builtins.toJSON (service.Environment or ""));
     in
     holds "chunks-are-given-back-each-night"
       (
@@ -161,7 +196,9 @@
         && service.IOWeight == 1
         && service.CPUWeight == 1
         && (service.RuntimeDirectory or "") == "chunks-given-back"
-        && unseen == [ ]
+        && unseen service == [ ]
+        && refuses
+        && !elsewhere
       );
 }
 # What follows builds Linux's disk unlocking, which a Mac has none of.
