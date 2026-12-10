@@ -250,6 +250,89 @@ async fn a_room_beside_that_answers_nothing_in_time_is_carried_no_seat() {
     assert!(again.is_err(), "and tern isn't asked again: {again:?}");
 }
 
+/// The carry of skiff's seat to heron that a program on kestrel asks.
+fn asks_heron() -> Request {
+    let said = json!({"CarryAsked": {
+        "quest": QUEST, "to": "heron", "from": "kestrel", "unit": "mover.service", "why": WHY,
+    }});
+    serde_json::from_value(said).expect("a node of this build reads the ask")
+}
+
+// The ask of a room beside was made under the lock every carry of
+// the node is made under, so one room that answered nothing held
+// each other carry back for its ten seconds. It is made with no
+// lock held: while tern answers nothing, the carry of the same seat
+// to heron, which says yes, is asked, judged and made.
+#[tokio::test]
+async fn a_room_beside_that_answers_nothing_holds_no_other_carry_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated_alone(dir.path(), &store).await;
+    let state = dir.path().join("places").join("state");
+    let mark = state.join("siblings").join("heron").join(QUEST);
+    fs::create_dir_all(&mark).expect("the mark's folder");
+    fs::write(mark.join("given"), "").expect("kestrel said heron was given the quest");
+    let mut silent = weighs_beside(&room, "tern", None).await;
+    drop(weighs_beside(&room, "heron", Some(WEIGHED)).await);
+    let end = as_its_links_end(dir.path(), &room);
+    let waits = tokio::spawn({
+        let end = end.clone();
+        async move { answered(&end, Ok(asks_tern())).await }
+    });
+    assert!(
+        handed(&mut silent).await.is_some(),
+        "tern is asked, and answers nothing"
+    );
+    let began = std::time::Instant::now();
+    let told = answered(&end, Ok(asks_heron())).await;
+    let took = began.elapsed();
+    // Stopped, so the carry it carries on goes no further.
+    stopped(&room);
+    assert!(
+        matches!(&told, Answer::Ok(Response::Carried(_))),
+        "the carry to heron is made on heron's yes: {told:?}"
+    );
+    assert!(
+        took < Duration::from_secs(5),
+        "while tern is still waited on, not once its ten seconds are out: {took:?}"
+    );
+    let first = waits.await.expect("the carry to tern is answered");
+    assert!(
+        refused(&first).contains(UNSAID),
+        "and tern's silence still refuses the carry asked of it: {first:?}"
+    );
+}
+
+// A room beside whose link the node let rest is dialled before it
+// is asked. The dial was waited on for as long as a start waits for
+// a link that dropped, and the ask's ten seconds came after it, with
+// the carries' lock held throughout. The ten seconds are over the
+// whole of it, the dial among them.
+#[tokio::test]
+async fn a_room_beside_whose_link_rests_is_waited_on_ten_seconds_with_its_dial() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated_alone(dir.path(), &store).await;
+    assert!(
+        room.at_rest.ask("tern", "nothing keeps it"),
+        "its rest is asked"
+    );
+    room.at_rest.taken("tern", 7).expect("tern is at rest");
+    let end = as_its_links_end(dir.path(), &room);
+    let began = std::time::Instant::now();
+    let told = asked_of(&end).await;
+    let took = began.elapsed();
+    assert!(
+        refused(&told).contains(UNSAID),
+        "a link that doesn't come up refuses the carry: {told:?}"
+    );
+    assert!(
+        took >= Duration::from_secs(9) && took < Duration::from_secs(15),
+        "once the ask's ten seconds are out, its dial among them: {took:?}"
+    );
+    assert!(untold(dir.path()), "its seat is told nothing");
+}
+
 /// Has tern say `word` of what its launcher makes of an arrival, or
 /// nothing, as a room of an image from before the word says nothing.
 fn tern_says_of_arrivals(store: &Memory, word: Option<Value>) {

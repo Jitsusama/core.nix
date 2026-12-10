@@ -25,6 +25,22 @@
 //! that is down or too old to carry the ask. It is asked once and
 //! never again of itself: a carry asked anew asks anew.
 //!
+//! The ask waits on another machine, so it is made with nothing
+//! held: the lock every carry here is judged and kept under
+//! (`carrying`) is let go for it. A carry is judged once under that
+//! lock, and where it would be made and its room must be asked
+//! first it comes back owing the ask ([`Owing`]), having written
+//! nothing. The room is asked, [`ASKED_WITHIN`] at most from the
+//! first of it to its answer, the dial of a link let rest among
+//! that; and with its yes the carry is judged again from its
+//! beginning under the lock, so one told a carry in between is seen
+//! as it would be by any carry asked then. A yes is a yes to one
+//! carry, of one session to one room in one quest by one asker for
+//! one reason ([`Ask`]): where the carry judged again is another,
+//! it is refused, and asked anew asks anew. Until 10 December 2026
+//! the ask was awaited under the lock, for as long as thirty-five
+//! seconds, and every other carry on the machine waited behind it.
+//!
 //! What it can't foresee: a launcher that starts the arrival and
 //! dies, a node that refuses to place the start when it comes, or a
 //! mark that can't be made then. Those leave the seat ended with its
@@ -43,6 +59,60 @@ use crate::carry::{Done, Ordered, easing};
 use crate::record::Session;
 use crate::store::Store;
 use crate::wire::Response;
+use std::time::Duration;
+
+/// The longest a room beside is waited on for its yes, from the
+/// first of the ask to its answer, the dial of a link let rest among
+/// it: a seat's carry is asked by a command that waits, and every
+/// step before this one answers at once.
+pub(super) const ASKED_WITHIN: Duration = Duration::from_secs(10);
+
+/// What refuses a carry at its first judging where the room it goes
+/// to must be asked first: never shown, since whoever judged it asks
+/// and judges it again ([`Shared::asks_first`]).
+const OWED: &str = "the room it goes to is asked first, with no carry's lock held";
+
+/// One carry as the room it goes to is asked of it: the session, the
+/// address it stands by here, its quest, the room, who ordered it
+/// and why. A yes is to these and no others.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Ask {
+    session: String,
+    address: String,
+    quest: String,
+    to: String,
+    by: String,
+    why: String,
+}
+
+impl Ask {
+    /// The ask of the carry of `target`, standing here by `address`,
+    /// to `to` in `quest`, as ordered by `by` for `why`.
+    pub(super) fn of(
+        target: &Session,
+        address: &str,
+        (quest, to): (&str, &str),
+        (by, why): (&str, &str),
+    ) -> Self {
+        Self {
+            session: easing::id(target).to_owned(),
+            address: address.to_owned(),
+            quest: quest.to_owned(),
+            to: to.to_owned(),
+            by: by.to_owned(),
+            why: why.to_owned(),
+        }
+    }
+}
+
+/// What one carry carries between its two judgings: the ask its
+/// first judging found it owes the room it goes to, and the ask that
+/// room said yes to.
+#[derive(Debug, Default)]
+pub(super) struct Owing {
+    owed: Option<Ask>,
+    let_by: Option<Ask>,
+}
 
 impl<S: Store> Shared<S> {
     /// Whether `to` is a room beside this one, itself a room: this
@@ -145,56 +215,131 @@ impl<S: Store> Shared<S> {
         ))
     }
 
-    /// Asks `to` whether it would take `target`, standing here by
-    /// `address`, carried there in `quest` as ordered by `by` for
-    /// `why`, before anything is kept or told: nothing where `to` is
-    /// no room beside this one, and else what `to` declares
-    /// ([`Self::arrives_beside`]) and then its end of the link, once,
-    /// with the start the carry would ask once the seat has left.
+    /// Whether the carry `ask` says, judged and found one this node
+    /// would make, may go on to be kept and told: at once where the
+    /// room it goes to is no room beside this one, and else once
+    /// that room declares what it must ([`Self::arrives_beside`])
+    /// and said yes to this same carry (`first`). Nothing is asked
+    /// here, since whoever judges a carry holds the lock carries are
+    /// made under: where the room hasn't been asked, `first` is left
+    /// owing the ask.
     ///
     /// # Errors
     ///
-    /// Why the carry isn't made: whether `to` is a room beside
-    /// couldn't be read, or `to` doesn't declare it, would not let
-    /// the arrival, or didn't answer.
-    pub(super) async fn weighed_there(
-        &self,
-        target: &Session,
-        address: &str,
-        (quest, to): (&str, &str),
-        (by, why): (&str, &str),
-    ) -> Result<(), String> {
-        let beside = self.is_a_room_beside(to).map_err(|unread| {
-            let opening = format!(
-                "{} isn't carried to {}, and still runs here: ",
-                address.escape_debug(),
-                to.escape_debug()
-            );
-            Self::beside_unread(&opening, to, &unread)
+    /// Why the carry isn't made now: whether its room is a room
+    /// beside couldn't be read; that room doesn't declare it; its
+    /// yes was to another carry than this; or it is yet to be asked,
+    /// which `first` says and [`Self::asks_first`] mends.
+    pub(super) fn let_first(&self, ask: Ask, first: &mut Owing) -> Result<(), String> {
+        let (address, to) = (ask.address.escape_debug(), ask.to.escape_debug());
+        let beside = self.is_a_room_beside(&ask.to).map_err(|unread| {
+            let opening = format!("{address} isn't carried to {to}, and still runs here: ");
+            Self::beside_unread(&opening, &ask.to, &unread)
         })?;
         if !beside {
             return Ok(());
         }
-        self.arrives_beside(to, address)?;
+        self.arrives_beside(&ask.to, &ask.address)?;
+        match &first.let_by {
+            Some(let_by) if *let_by == ask => Ok(()),
+            Some(_) => Err(format!(
+                "{address} isn't carried to {to}, and still runs here: {to} was asked first \
+                 whether it would let its arrival, and by its answer the carry that would \
+                 be made was another than the one it was asked of, so its yes isn't taken \
+                 for this one; a carry asked anew asks it anew"
+            )),
+            None => {
+                first.owed = Some(ask);
+                Err(OWED.to_owned())
+            }
+        }
+    }
+
+    /// Asks the room a carry goes to what its first judging left
+    /// owing (`first`), with no lock held, and keeps its yes there
+    /// for the judging that follows; answers whether anything was
+    /// owed, so whether the carry is judged again.
+    ///
+    /// # Errors
+    ///
+    /// Why the carry isn't made, in place of what its first judging
+    /// answered: the room would not let the arrival, or didn't
+    /// answer ([`Self::asks_its_room`]).
+    pub(super) async fn asks_first(&self, first: &mut Owing) -> Result<bool, String> {
+        let Some(ask) = first.owed.take() else {
+            return Ok(false);
+        };
+        self.asks_its_room(&ask).await?;
+        first.let_by = Some(ask);
+        Ok(true)
+    }
+
+    /// The whole of what the carry of `target`, standing here by
+    /// `address`, to `to` in `quest` owes the room it goes to, as a
+    /// caller that holds no lock comes to it: judged, asked where it
+    /// is owed, and judged again ([`Self::let_first`]). The tests
+    /// hold the judgement itself by it, where every carry a node
+    /// makes is refused by a read ahead of it.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::let_first`] and [`Self::asks_first`] say.
+    #[cfg(test)]
+    pub(super) async fn weighed_there(
+        &self,
+        target: &Session,
+        address: &str,
+        going: (&str, &str),
+        ordered: (&str, &str),
+    ) -> Result<(), String> {
+        let mut first = Owing::default();
+        let ask = Ask::of(target, address, going, ordered);
+        let judged = self.let_first(ask.clone(), &mut first);
+        if !self.asks_first(&mut first).await? {
+            return judged;
+        }
+        self.let_first(ask, &mut first)
+    }
+
+    /// Asks the room `ask` goes to, a room beside this one, whether
+    /// it would take that carry, before anything is kept or told:
+    /// its end of the link, once, with the start the carry would ask
+    /// once the seat has left, waiting [`ASKED_WITHIN`] at most for
+    /// the whole of it.
+    ///
+    /// # Errors
+    ///
+    /// Why the carry isn't made: the room would not let the arrival,
+    /// or didn't answer by then.
+    async fn asks_its_room(&self, ask: &Ask) -> Result<(), String> {
         let one = Done {
-            session: easing::id(target).to_owned(),
+            session: ask.session.clone(),
             started_before: None,
         };
         let ordered = Ordered {
-            by: by.to_owned(),
-            why: why.to_owned(),
+            by: ask.by.clone(),
+            why: ask.why.clone(),
         };
-        let start = crate::carry::arriving(quest, &self.machine, to, &one, Some(&ordered));
-        let unlet = match self.asks.weigh(to, start).await {
-            Ok(Ok(Response::Weighed)) => return Ok(()),
-            Ok(Ok(other)) => format!("it answered {other:?}, which is no yes"),
-            Ok(Err(why)) => why,
-            Err(unsent) => unsent.why,
+        let to = ask.to.as_str();
+        let start = crate::carry::arriving(&ask.quest, &self.machine, to, &one, Some(&ordered));
+        // One bound over the dial and the answer both: an ask let go
+        // here wrote nothing there, and its answer, should one come,
+        // is read by nobody.
+        let asked = tokio::time::timeout(ASKED_WITHIN, self.asks.weigh(to, start)).await;
+        let unlet = match asked {
+            Ok(Ok(Ok(Response::Weighed))) => return Ok(()),
+            Ok(Ok(Ok(other))) => format!("it answered {other:?}, which is no yes"),
+            Ok(Ok(Err(why))) => why,
+            Ok(Err(unsent)) => unsent.why,
+            // The link's own words of an answer that didn't come
+            // in its time, which is the same time: whichever of the
+            // two ends first, a silence reads one way.
+            Err(_) => format!("{to} didn't answer within {ASKED_WITHIN:?}"),
         };
         // Another machine's words, or the link's of it: laid on one
         // line, with nothing in them that turns it backwards.
         let unlet = crate::forage::one_line(&unlet);
-        let (address, to) = (address.escape_debug(), to.escape_debug());
+        let (address, to) = (ask.address.escape_debug(), to.escape_debug());
         Err(format!(
             "{address} isn't carried to {to}, and still runs here: {to} was asked first \
              whether it would let its arrival, and didn't say it would: {unlet}"

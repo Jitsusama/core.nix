@@ -45,6 +45,7 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 use tokio::net::unix::OwnedWriteHalf;
 
+use super::super::weighed::Owing;
 use super::super::{Shared, Vouched, easing, write};
 use super::{Holdings, Reply, Said, own, reads, sprout};
 use crate::carry::ordered;
@@ -322,10 +323,30 @@ fn asks_none(hold: &str, why: &str) -> String {
 /// ([`Shared::carry_from_here`]).
 async fn answer<S: Store>(
     shared: &Shared<S>,
-    (client, holdings): ((i32, Option<u64>), &Holdings),
+    by: ((i32, Option<u64>), &Holdings),
     asked: Carrying,
 ) -> Reply {
+    let mut first = Owing::default();
+    let came = judged(shared, by, &asked, &mut first).await;
+    if !shared.asks_first(&mut first).await? {
+        return came;
+    }
+    judged(shared, by, &asked, &mut first).await
+}
+
+/// [`answer`], judged once from its beginning under the lock carries
+/// are made under, and made where nothing is owed the room it goes
+/// to: `first` says what is, and what that room said yes to
+/// ([`Shared::let_first`]). So the room is asked with no lock held,
+/// and the seat's carry is judged again from here with its yes.
+async fn judged<S: Store>(
+    shared: &Shared<S>,
+    (client, holdings): ((i32, Option<u64>), &Holdings),
+    asked: &Carrying,
+    first: &mut Owing,
+) -> Reply {
     let Carrying { quest, to, why } = asked;
+    let (quest, to, why) = (quest.clone(), to.clone(), why.clone());
     if why.trim().is_empty() || !crate::carry::seats_why_holds(&why) {
         return Err(
             "a seat's carry of itself says why in a line of 1024 bytes at most, with no \
@@ -389,8 +410,8 @@ async fn answer<S: Store>(
             (&sessions, target, Some(started)),
             (&address, &said),
             carried,
-            vouched,
-            Some(Box::new(going)),
+            (vouched, Some(Box::new(going))),
+            first,
         )
         .await?;
     Going::told(&shared.held, &hold, Instant::now());
