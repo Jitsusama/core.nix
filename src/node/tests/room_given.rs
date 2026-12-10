@@ -144,6 +144,41 @@ async fn a_rooms_look_passes_over_a_room_whose_launcher_takes_no_arrival() {
     );
 }
 
+// What leaving such a room out buys: the next room is tried. Heron
+// stands beside skiff as tern does and was given the seat's quest
+// too, and both say their launcher takes an arrival: the look
+// chooses one of them. With that one saying no such thing, the other
+// is chosen; chosen each time, the first kept the seat from it for
+// as long as it stood so.
+#[tokio::test]
+async fn a_rooms_look_tries_the_next_room_past_one_whose_launcher_takes_no_arrival() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (room, _holdings, _seat) = skiff_over_with_a_seat_to_choose(dir.path(), &store).await;
+    let state = dir.path().join("places").join("state");
+    let mark = state.join("siblings").join("heron").join(QUEST);
+    fs::create_dir_all(&mark).expect("the mark's folder");
+    fs::write(mark.join("given"), "").expect("kestrel said heron was given the quest");
+    let beside = as_a_room_beside(dir.path());
+    let line = last_look_beside(&room, &["heron"], &beside).await;
+    assert_eq!(line["choice"], "carry", "one of the two is chosen: {line}");
+    let first = line["to"].as_str().expect("a room").to_owned();
+    let next = if first == "tern" { "heron" } else { "tern" };
+    let first_unsaid = |one: &mut facts::Machine| {
+        beside(one);
+        if one.name == first {
+            let declared = one.declared.as_mut().expect("it declares");
+            declared.arrives_fenced = crate::declared::ArrivesFenced::No;
+        }
+    };
+    let line = last_look_beside(&room, &["heron"], first_unsaid).await;
+    assert_eq!(
+        (&line["choice"], line["to"].as_str()),
+        (&json!("carry"), Some(next)),
+        "{next} is chosen past {first}, which takes no arrival: {line}"
+    );
+}
+
 // What its maker said fails closed in the look too: with the record
 // marked as last kept with a fault, tern is left out though it was
 // given the quest, in words that send the reader to this node's log.

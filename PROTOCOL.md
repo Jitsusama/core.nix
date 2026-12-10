@@ -10249,9 +10249,12 @@ start placed on that machine before the session's own is asked can
 fill it, and the carry then fails at its start. The node's own
 carry of a session
 bound for such a machine is refused before it is kept, in the same
-words: nobody asks that machine whether it takes the session, as
-the command of an asked carry does, so only the start would say it
-is full, once the session had left.
+words: nobody asks that machine whether it has room for the
+session, as the command of an asked carry does, so only the start
+would say it is full, once the session had left. A room beside is
+asked first whether it would let the arrival (`Weigh`, A Link), and
+that ask weighs who asks, the command and whose word lets it, and
+nothing of how many sessions the room holds.
 
 The carry-on lives in the node's memory and waits an hour for the
 session to leave. Where the node is stopped by then, or the session
