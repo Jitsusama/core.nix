@@ -276,9 +276,16 @@ impl<S: Store> Shared<S> {
     /// would otherwise have the seat told twice and two carries
     /// kept. Until 10 December 2026 a program's asking read only the
     /// carries made for a program or to ease the machine, and a
-    /// seat's own read none. Where the carries kept here can't be
-    /// read, which are on their way can't be told, and the seat is
-    /// told nothing ([`OnWay::Unread`]). Nothing is asked of what
+    /// seat's own read none. One still told to its session that
+    /// was kept before this node began holds nothing back: a carry
+    /// is carried on from the memory of the node that told it, so
+    /// nothing waits on that session now, and an asking let here
+    /// tells it again with this node to carry it on. One whose
+    /// session has gone counts whenever it was kept, as before:
+    /// whether anything carries that one on after a restart is
+    /// not read here. Where the carries kept here can't be read,
+    /// which are on their way can't be told, and the seat is told
+    /// nothing ([`OnWay::Unread`]). Nothing is asked of what
     /// was seen of any session where no carry kept is of this one.
     pub(super) fn none_on_way(&self, id: &str, address: &str) -> Result<(), OnWay> {
         let now = jiff::Timestamp::now();
@@ -290,12 +297,14 @@ impl<S: Store> Shared<S> {
             return Ok(());
         }
         let sightings = self.sightings();
+        let began = jiff::Timestamp::from_millisecond(self.run.began).ok();
         let on_way = |one: &&&kept::Kept| {
             let seen = sightings.seen(one, self.handed(one));
-            matches!(
-                kept::judged(one, &seen, now),
-                kept::State::Ordered | kept::State::Carrying
-            )
+            match kept::judged(one, &seen, now) {
+                kept::State::Carrying => true,
+                kept::State::Ordered => began.is_none_or(|began| one.at >= began),
+                _ => false,
+            }
         };
         match of_it.iter().find(on_way) {
             Some(one) => Err(OnWay::Told(format!(
