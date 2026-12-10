@@ -15444,7 +15444,12 @@ kernel names it and as for a take, with `for MACHINE` after it
 where an end handed it on; how it ended, `stop of MACHINE ended: ID
 WORD, asked by ASKER`, with `: WHY` after the word where it wasn't
 done; and an ask whose id names no file, `stop asked of MACHINE is
-refused unread: WHY, by ASKER`.
+refused unread: WHY, by ASKER`. The machine whose folder it is says
+of a drop it did which it was, `dropped, its record taken away` or
+`dropped, none stood there`: the answer is `dropped` for both, and
+only the first ended a stop some session there read. The machine
+that asked it of a room hears the answer alone, and its log says
+`dropped`.
 
 `mycelium stops keep MACHINE RECORD` asks it of this machine's
 node, `RECORD` being the JSON object itself or `-` to read it from
