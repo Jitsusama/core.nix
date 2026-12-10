@@ -12827,6 +12827,34 @@ mod tests {
         }
     }
 
+    // Our council on the change that keeps each word escaped (000094,
+    // F3, F8, F16): a letter kept escaped is written ten bytes at the
+    // most, where six were the most before, and the case below still
+    // tries six. And nothing held that a word is cut before it is
+    // escaped, so that the cut counts its letters as they came.
+    #[test]
+    fn a_line_of_the_costliest_letters_is_cut_then_escaped_and_still_read_whole() {
+        let state = refusals_of(&[]);
+        let costly = "\u{e0001}".repeat(100_000);
+        super::keep_refused(state.path(), &costly, Some(&costly), &costly);
+        let line = one_refusal(&state);
+        let escapes =
+            |field: &str| (line[field].as_str()).map(|kept| kept.matches("\\u{e0001}").count());
+        assert_eq!(
+            (escapes("from"), escapes("asked"), escapes("why")),
+            (Some(200), Some(512), Some(2041)),
+            "the first 200, the first 512, and 2041 around what marks the cut, each whole"
+        );
+        let kept = std::fs::metadata(state.path().join("refused-keys.jsonl"))
+            .expect("the file of refusals")
+            .len();
+        assert!(
+            kept < super::REFUSED_TAIL / 2,
+            "a line of nothing but letters written ten bytes each stays well within what \
+             the pacing reads: {kept}"
+        );
+    }
+
     #[test]
     fn what_a_key_asked_is_cut_by_its_letters_however_many_bytes_each_is() {
         let state = refusals_of(&[]);
