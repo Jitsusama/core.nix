@@ -824,10 +824,13 @@ impl Asks {
     /// the ask go unanswered, which may have been done there all the
     /// same.
     pub async fn stops(&self, machine: &str, act: crate::stop_kept::Act) -> Result<Reply, Unsent> {
-        let _ = (machine, act);
-        Err(Unsent {
-            why: "a stop's record is asked by the commit after its tests".to_owned(),
-            sent: false,
+        // Said so no way takes a rest of it until this is answered.
+        let _asked = self.at_rest().asked_of(machine);
+        let (_, answered) = self.put(machine, Asked::Stops(act), Some(ANSWERED_WITHIN))?;
+        let answered = waited(machine, Some(ANSWERED_WITHIN), answered).await?;
+        answered.ok_or_else(|| Unsent {
+            why: format!("the link to {machine} dropped before it answered"),
+            sent: true,
         })
     }
 
@@ -1973,6 +1976,53 @@ pub(super) async fn stays(node: PathBuf, here: String, from: String, lift: bool)
              ask again to read how it stands: {error}"
         )),
     }
+}
+
+/// Hands the word of the machine that made `here`, `from`, that the
+/// record of a stop be kept in this machine's stops folder or dropped
+/// from it, as `act` says, to this machine's node at `node`, which
+/// judges for itself who hands it, and answers how that ended. A
+/// node that couldn't be reached did nothing, which is said as
+/// unreached. One that was asked and went before it answered may have
+/// kept or dropped the record, so that is said as unknown and never
+/// as a record left as it was.
+pub(super) async fn stops(
+    node: PathBuf,
+    here: String,
+    from: String,
+    act: crate::stop_kept::Act,
+) -> Reply {
+    use crate::stop_kept::{Answered, Asked, Ended};
+    let machine = here.clone();
+    let asked = tokio::task::spawn_blocking(move || {
+        let mut client = Client::connect(&node).map_err(|error| (false, error))?;
+        let stop = Request::Stops(Asked {
+            machine: here,
+            act,
+            from: Some(from),
+        });
+        client.ask(&stop).map_err(|error| (true, error))
+    })
+    .await;
+    let ended = match asked {
+        Ok(Ok(reply)) => return reply,
+        Ok(Err((false, error))) => Ended::Unreached {
+            why: format!("its node couldn't be asked, so its record is as it was: {error}"),
+        },
+        Ok(Err((true, error))) => Ended::Unknown {
+            why: format!(
+                "its node was asked and went before it answered, so its record may be kept \
+                 or dropped or as it was: {error}"
+            ),
+        },
+        Err(error) => Ended::Unknown {
+            why: format!(
+                "the ask of its node stopped, so its record may be kept or dropped or as it \
+                 was: {error}"
+            ),
+        },
+    };
+    Ok(Response::Stops(Answered { machine, ended }))
 }
 
 /// Hands the ask of the machine `from`, whether the arrival of

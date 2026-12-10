@@ -1888,8 +1888,18 @@ impl Node {
     /// would keep a stop's record in whatever folder it was started
     /// in, where no session reads it.
     fn stops(&self) -> io::Result<Option<PathBuf>> {
-        let _ = &self.stops;
-        Ok(None)
+        let told = self
+            .stops
+            .as_deref()
+            .filter(|folder| !folder.as_os_str().is_empty());
+        match told {
+            Some(folder) if !folder.is_absolute() => Err(asked_wrongly_by(format!(
+                "a node is told of its stops folder by one named whole from the root, and \
+                 {} isn't",
+                folder.display()
+            ))),
+            told => Ok(told.map(Path::to_path_buf)),
+        }
     }
 
     /// The stops folder it keeps a stop's record in: the one it was
@@ -5371,6 +5381,10 @@ fn on_trial_at_start(
 /// reads past the variable.
 const QUEUE_RECORD_SAID: &str = "MYCELIUM_QUEUE_RECORD";
 
+/// The variable a node's unit names its stops folder in, as `--stops`
+/// names it, for the same reason ([`QUEUE_RECORD_SAID`]).
+const STOPS_SAID: &str = "MYCELIUM_STOPS";
+
 /// Where this node's unit said something of its start in its
 /// environment, starts the node again as it was asked for, with each
 /// said as its flag instead, unless `node` was given that flag too, and
@@ -5385,7 +5399,8 @@ const QUEUE_RECORD_SAID: &str = "MYCELIUM_QUEUE_RECORD";
 /// its unit's own build ([`mycelium::take::started::OWN_BUILD`]), which
 /// said as nothing is none, and the queue's record another account
 /// keeps ([`QUEUE_RECORD_SAID`]), which said as nothing, or as a name
-/// not whole from the root, is none, the node saying so of the name.
+/// not whole from the root, is none, the node saying so of the name,
+/// and its stops folder ([`STOPS_SAID`]), read as that record is.
 /// Whatever the node starts inherits its environment, and a node a
 /// session started with these there would take builds by the key,
 /// count no start of its own, let its link go for a build its own unit
@@ -5405,7 +5420,8 @@ fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
         std::env::var_os(OWN_BUILD),
         std::env::var_os(QUEUE_RECORD_SAID),
     );
-    let unsaid = key.is_none() && also.is_none() && counted.is_none();
+    let stops = std::env::var_os(STOPS_SAID);
+    let unsaid = key.is_none() && also.is_none() && counted.is_none() && stops.is_none();
     if unsaid && own.is_none() && record.is_none() {
         return Ok(());
     }
@@ -5416,7 +5432,23 @@ fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
         .env_remove(KEYS_ALSO)
         .env_remove(START_COUNTED)
         .env_remove(OWN_BUILD)
-        .env_remove(QUEUE_RECORD_SAID);
+        .env_remove(QUEUE_RECORD_SAID)
+        .env_remove(STOPS_SAID);
+    // As the queue's record below: a name not whole from the root is
+    // said and left out, never what keeps the node down.
+    match stops.filter(|stops| !stops.is_empty() && node.stops.is_none()) {
+        Some(stops) if Path::new(&stops).is_absolute() => {
+            let mut said = std::ffi::OsString::from("--stops=");
+            said.push(stops);
+            again.arg(said);
+        }
+        Some(stops) => tell!(
+            "mycelium: this node is told of no stops folder: {} isn't named whole from the \
+             root, as its unit's {STOPS_SAID} must name it",
+            Path::new(&stops).display()
+        ),
+        None => {}
+    }
     let record = record.filter(|record| !record.is_empty() && node.queue_record.is_none());
     // A name not whole from the root is refused as a flag, and here is
     // said and left out: a build from before the flag read past it, and
@@ -11124,8 +11156,77 @@ fn print_stays(socket: &Path, stay: mycelium::wire::Stay) -> io::Result<()> {
 /// link reaches the room, which may last hours and is asked again
 /// ever more slowly, and a node here is back in seconds.
 fn stops(socket: &Path, act: StopsAct) -> io::Result<ExitCode> {
-    let _ = (socket, act);
-    todo!("filled by the commit after its tests")
+    use mycelium::stop_kept::{Act, Asked, Ended, Record};
+    let (machine, act) = match act {
+        StopsAct::Keep { machine, record } => {
+            let said = if record == "-" {
+                io::read_to_string(io::Read::take(io::stdin().lock(), STOP_READ_AT_MOST))
+            } else {
+                Ok(record)
+            };
+            let record = said
+                .map_err(|error| format!("the record couldn't be read from the input: {error}"))
+                .and_then(|said| Record::read(&said));
+            match record {
+                Ok(record) => (machine, Act::Keep(Box::new(record))),
+                Err(why) => return stop_ended(&Ended::Unasked { why }),
+            }
+        }
+        StopsAct::Drop { machine, id } => (machine, Act::Drop(id)),
+    };
+    if let Some(why) = act.untaken() {
+        return stop_ended(&Ended::Unasked { why });
+    }
+    let asked = Request::Stops(Asked {
+        machine,
+        act,
+        from: None,
+    });
+    let mut client = Client::connect(socket).map_err(|error| {
+        let why = format!("this machine's node couldn't be asked: {error}");
+        io::Error::new(error.kind(), why)
+    })?;
+    let answered = client.ask(&asked).map_err(|error| Ended::Unknown {
+        why: format!(
+            "this machine's node was asked and didn't answer, so the record may be kept or \
+             dropped or as it was: {error}"
+        ),
+    });
+    let ended = match answered {
+        Ok(Ok(Response::Stops(answered))) => answered.ended,
+        // What it did with the ask can't be read from such an answer.
+        Ok(Ok(_)) => Ended::Unknown {
+            why: "this machine's node answered something other than how a stop's record \
+                  ended, so the record may be kept or dropped or as it was"
+                .to_owned(),
+        },
+        Ok(Err(why)) if why.starts_with(mycelium::stop_kept::UNREAD_BY_AN_OLDER_NODE) => {
+            Ended::TooOld {
+                why: format!("this machine's node is from before the ask ({why})"),
+            }
+        }
+        // The node here answers every ask it takes as how it ended,
+        // so its refusal is of the ask itself, before any link.
+        Ok(Err(why)) => Ended::Unasked { why },
+        Err(unknown) => unknown,
+    };
+    stop_ended(&ended)
+}
+
+/// The most of a record `mycelium stops keep` reads from its input:
+/// past the most a room keeps of one, so one too long is read far
+/// enough to be refused for its length, and no further.
+const STOP_READ_AT_MOST: u64 = 2 * mycelium::stop_kept::Record::MOST_BYTES as u64;
+
+/// Prints the one word of how a stop's record `ended`, says why on
+/// one line of stderr where it wasn't done, and answers its status.
+fn stop_ended(ended: &mycelium::stop_kept::Ended) -> io::Result<ExitCode> {
+    let word = ended.word();
+    if let Some(why) = ended.why() {
+        tell!("mycelium: {word}: {why}");
+    }
+    writeln!(io::stdout().lock(), "{word}")?;
+    Ok(ExitCode::from(ended.status()))
 }
 
 fn print_line(value: &impl serde::Serialize) -> io::Result<()> {

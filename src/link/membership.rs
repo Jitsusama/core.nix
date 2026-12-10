@@ -547,7 +547,7 @@ impl Membership for Realm {
             stays: true,
             unbegun: true,
             secrets: true,
-            stops: false,
+            stops: true,
             hyphae: true,
             senses: true,
             views: true,

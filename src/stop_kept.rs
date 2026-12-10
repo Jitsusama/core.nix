@@ -50,13 +50,19 @@ impl Act {
     /// The id of the record it is asked of.
     #[must_use]
     pub fn id(&self) -> &str {
-        todo!("filled by the commit after its tests")
+        match self {
+            Self::Keep(record) => &record.id,
+            Self::Drop(id) => id,
+        }
     }
 
     /// What it asks, as a log says it.
     #[must_use]
     pub const fn word(&self) -> &'static str {
-        panic!("filled by the commit after its tests")
+        match self {
+            Self::Keep(_) => "keep",
+            Self::Drop(_) => "drop",
+        }
     }
 
     /// Why no node takes this, where its id is none a file is named
@@ -64,7 +70,13 @@ impl Act {
     /// it reaches, before the id is said in any log.
     #[must_use]
     pub fn untaken(&self) -> Option<String> {
-        todo!("filled by the commit after its tests")
+        if !is_an_id(self.id()) {
+            return Some(NO_ID.to_owned());
+        }
+        match self {
+            Self::Keep(record) => record.too_long(),
+            Self::Drop(_) => None,
+        }
     }
 }
 
@@ -73,14 +85,22 @@ impl Act {
 pub const NO_ID: &str = "a stop's id is 1 to 200 letters, digits, `.` and `-`, the first of them \
                          no `.`, and this one isn't";
 
+/// The longest id, which with `.json` after it still names a file.
+const ID_LONGEST: usize = 200;
+
 /// Whether `id` is one a room names a record's file by: letters,
 /// digits, `.` and `-` alone, so it holds no slash and is one name in
 /// one folder, and no `.` first, so it is neither `..` nor a name the
 /// node stages a record under.
 #[must_use]
 pub fn is_an_id(id: &str) -> bool {
-    let _ = id;
-    todo!("filled by the commit after its tests")
+    let letters = id.bytes();
+    !id.is_empty()
+        && id.len() <= ID_LONGEST
+        && !id.starts_with('.')
+        && letters
+            .into_iter()
+            .all(|letter| letter.is_ascii_alphanumeric() || letter == b'.' || letter == b'-')
 }
 
 /// What a room keeps of a stop: what a session there reads of one, and
@@ -177,6 +197,12 @@ pub const MOST_RECORDS: usize = 4096;
 /// record says which road laid it. No asker says it.
 pub const CARRIED_FROM: &str = "carried_from";
 
+/// The fields a room keeps of a stop, as a refusal lists them.
+const KEPT: &str = "id, shadow, said_by, where, words, reaches, resumed and sent";
+
+/// The most of a field's name a refusal shows: it is the asker's word.
+const NAME_SHOWN: usize = 40;
+
 impl Record {
     /// The most bytes of a record as it crosses, which is this record
     /// written as one line of JSON. It crosses as one line of a link
@@ -195,8 +221,55 @@ impl Record {
     /// shape than a room keeps it in, its id names no file, or it is
     /// longer than a room keeps.
     pub fn read(said: &str) -> Result<Self, String> {
-        let _ = said;
-        todo!("filled by the commit after its tests")
+        let no_record =
+            |error: &dyn std::fmt::Display| format!("this is no stop's record: {error}");
+        let said: Value = serde_json::from_str(said).map_err(|error| no_record(&error))?;
+        let Value::Object(fields) = &said else {
+            return Err(no_record(&"it is no JSON object"));
+        };
+        let unkept = |within: &str, kept: &[&str], listed: &str| {
+            let fields = match within {
+                "" => Some(fields),
+                within => fields.get(within).and_then(Value::as_object),
+            };
+            let name = fields?.keys().find(|name| !kept.contains(&name.as_str()))?;
+            let name: String = name.chars().take(NAME_SHOWN).collect();
+            let of = match within {
+                "" => "a stop".to_owned(),
+                within => format!("a stop's `{within}`"),
+            };
+            Some(format!(
+                "a room keeps no field {name:?} of {of}: it keeps {listed}"
+            ))
+        };
+        let top = [
+            "id", "shadow", "said_by", "where", "words", "reaches", "resumed", "sent",
+        ];
+        let refused = unkept("", &top, KEPT)
+            .or_else(|| unkept("where", &["link", "thread"], "link and thread"))
+            .or_else(|| unkept("resumed", &["at", "by"], "at and by"));
+        if let Some(why) = refused {
+            return Err(why);
+        }
+        let record: Self = serde_json::from_value(said).map_err(|error| no_record(&error))?;
+        match Act::Keep(Box::new(record.clone())).untaken() {
+            Some(why) => Err(why),
+            None => Ok(record),
+        }
+    }
+
+    /// Why this is more than a room keeps, where it is
+    /// ([`Self::MOST_BYTES`]).
+    fn too_long(&self) -> Option<String> {
+        let most = Self::MOST_BYTES;
+        // A record that can't be written crosses no link either.
+        let bytes = serde_json::to_vec(self).map_or(usize::MAX, |line| line.len());
+        (bytes > most).then(|| {
+            format!(
+                "a stop's record is {bytes} bytes as it crosses, and a room keeps one of at \
+                 most {most}"
+            )
+        })
     }
 }
 
@@ -278,7 +351,17 @@ impl Ended {
     /// The one word this is said in, first on a line.
     #[must_use]
     pub const fn word(&self) -> &'static str {
-        panic!("filled by the commit after its tests")
+        match self {
+            Self::Kept => "kept",
+            Self::Dropped => "dropped",
+            Self::Unreached { .. } => "unreached",
+            Self::Unknown { .. } => "unknown",
+            Self::Refused { .. } => "refused",
+            Self::Unasked { .. } => "unasked",
+            Self::NotItsMaker { .. } => "not-its-maker",
+            Self::NoFolder => "no-folder",
+            Self::TooOld { .. } => "too-old",
+        }
     }
 
     /// The status `mycelium stops` ends with for this: 0 where it was
@@ -291,13 +374,31 @@ impl Ended {
     /// it can't read: it asked nothing of the machine either.
     #[must_use]
     pub const fn status(&self) -> u8 {
-        panic!("filled by the commit after its tests")
+        match self {
+            Self::Kept | Self::Dropped => 0,
+            Self::Unreached { .. } => 69,
+            Self::Unknown { .. } => 75,
+            Self::Refused { .. } => 65,
+            Self::Unasked { .. } => 64,
+            Self::NotItsMaker { .. } => 77,
+            Self::NoFolder => 78,
+            Self::TooOld { .. } => 76,
+        }
     }
 
     /// Why it wasn't done, where it wasn't.
     #[must_use]
     pub fn why(&self) -> Option<&str> {
-        todo!("filled by the commit after its tests")
+        match self {
+            Self::Kept | Self::Dropped => None,
+            Self::Unreached { why }
+            | Self::Unknown { why }
+            | Self::Refused { why }
+            | Self::Unasked { why }
+            | Self::NotItsMaker { why }
+            | Self::TooOld { why } => Some(why),
+            Self::NoFolder => Some(NO_FOLDER),
+        }
     }
 }
 
@@ -334,8 +435,9 @@ pub fn standing() -> Option<PathBuf> {
 /// ([`standing`]): none under one not named whole from the
 /// root, which would be found from wherever the node was started.
 fn standing_in(state_home: &Path) -> Option<PathBuf> {
-    let _ = state_home;
-    None
+    let folder = state_home.join("pineapple").join("stops");
+    (folder.is_absolute() && std::fs::metadata(&folder).is_ok_and(|found| found.is_dir()))
+        .then_some(folder)
 }
 
 #[cfg(test)]
