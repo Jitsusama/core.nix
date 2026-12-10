@@ -1,6 +1,6 @@
 //! What is noted of each stop given to other machines, one file for
 //! each stop under the state folder's `carried/`: what each machine
-//! holds of it, and when the latest copy of it says it was sent.
+//! holds of it, and the stamp the next copy of it is sent after.
 //!
 //! A machine's node orders the copies of one stop by when each says it
 //! was sent (`node.rs`), and this machine is the only one that sends a
@@ -51,8 +51,12 @@ pub(super) struct Note {
     /// or the machine waiting untried, or [`asking`] for one whose
     /// give hasn't answered.
     pub(super) machines: Vec<(Reached, Value)>,
-    /// When the latest copy of it put to a node says it was sent, in
-    /// milliseconds; nought where none was put.
+    /// The stamp its next copy is sent after, in milliseconds: when
+    /// the latest copy put to a node says it was sent, or later, a
+    /// stamp being noted before its put, whether or not that lands,
+    /// and moved on for a lot of drops, which say none. Nought where
+    /// none is noted, as in a note from before copies were ordered
+    /// so. The file's header says how it can fall behind a copy.
     pub(super) sent: u64,
 }
 

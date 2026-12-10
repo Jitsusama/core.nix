@@ -222,8 +222,8 @@ fn a_room_that_kept_a_stop_on_everything_and_refuses_its_resume_is_asked_until_i
     };
     pause::stop(&named, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
     // The pause notes no moment its copies were sent, as one kept by a
-    // pineapple from before that note doesn't, or a state folder put
-    // back: only then does the clock alone say when a resume is sent.
+    // pineapple from before that note doesn't: only then does the
+    // clock alone say when a resume is sent.
     let paused = state.join("paused/stop-all-1.json");
     let mut unnoted = json(&paused);
     unnoted["sent"] = Value::Null;
