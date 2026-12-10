@@ -1636,6 +1636,31 @@ QtObject {
         check(failures, "one thrown with no prototype is said by its type, the rest run still",
             [unsaid.join(), ran[ran.length - 1]].join(" / "),
             "Error: object thrown / after");
+        // It gives how many threw, which Return over a selection keeps the
+        // launcher by and counts its opened rows without: counted as
+        // opened, a row that threw shut the launcher as the rows beside
+        // it went, nothing said (a council, 2026-12-10). The launcher's
+        // source is read, since no case here runs the launcher itself.
+        const threw = Thrown.runEach([() => {
+            throw new Error("one");
+        }, () => ran.push("between"), () => {
+            throw new Error("two");
+        }], line => unsaid.push(line));
+        check(failures, "what ran says how many of them threw", threw, 2);
+        const ends = [[false, 0, 3], [true, 0, 3], [false, 1, 3], [true, 2, 3]]
+            .map(one => Thrown.overEnded(one[0], one[1], one[2]))
+            .map(ended => `${ended.kept} ${ended.opened}`);
+        check(failures, "a selection's Return keeps the launcher where a row asked or one threw,"
+            + " and counts as opened only the rows that didn't throw", ends.join(),
+            "false 3,true 3,true 2,true 1");
+        const view = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
+        const wired = ["const threw = Thrown.runEach(opening.filter(one => one.now)",
+            "const ended = Thrown.overEnded(stayedOver, threw, opening.length);"
+            + " const kept = ended.kept;",
+            "if (threw > 0) { operatorSays(Operators.openedSaid(ended.opened, rows.length,"
+            + " Words.field.visual ?? {})); Report.say(`${threw} of them threw`); }"];
+        check(failures, "the launcher keeps itself by that rule and says its count where a row"
+            + " of a selection threw", wired.filter(line => !view.includes(line)).join(" | "), "");
     }
 
     // Every row waiting for the launcher to be gone runs together, so a row
@@ -1659,18 +1684,13 @@ QtObject {
         check(failures, "a row asked with the launcher up waits for a closed frame afresh,"
             + " whatever is waited for already", up.join(), "frame,frame,frame,frame");
         // Held rows whose moment ended run the moment they are let go,
-        // so a row that begins a wait must leave none due: left due, a
-        // let-go ran one asked with the launcher up before its closed
-        // frame (a council, 2026-12-10).
-        const due = ["frame", "moment", ""].map(waits => OnceGone.dueStill(waits, true));
-        check(failures, "held rows are due still only where the row asked joined their wait,"
-            + " never where it began a frame's or a moment's", due.join(), "false,false,true");
-        const never = ["frame", "moment", ""].map(waits => OnceGone.dueStill(waits, false));
-        check(failures, "and rows not due are made due by no row asked", never.join(),
-            "false,false,false");
+        // so a row asked leaves none due, whatever it waits on: left due,
+        // a let-go ran one asked with the launcher up before its closed
+        // frame (two councils, 2026-12-10). Held by the source's text
+        // below alone, as no case here runs the launcher.
         const view = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
         const wired = "const waits = OnceGone.waitsOn(shown, undrawn.running, later.running);"
-            + " goneDue = OnceGone.dueStill(waits, goneDue);"
+            + " goneDue = false;"
             + " if (waits === \"frame\") { closedFrame = false; later.stop(); undrawn.restart(); }"
             + " else if (waits === \"moment\") { later.start(); }";
         check(failures, "the launcher asks the rule what a row waits on, the two waits as they"
