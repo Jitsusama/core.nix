@@ -10,13 +10,20 @@
 //! A page is given the record one entry at a time, each as the line
 //! of JSON pi's log keeps it as (`Page::take`), so it reads the same
 //! from a log on this machine and from a node that says another
-//! machine's entries. It keeps no file and asks nothing itself.
+//! machine's entries. A session whose log is here is read from it
+//! (`Log`), found and opened as the search across cells finds and
+//! opens one (wrote.rs): by the session its name ends in, as a plain
+//! file, no link followed.
 //!
 //! What he typed is his own alone, as the search across cells tells
 //! it (`wrote::own`): what the harness, the machine or a peer said in
 //! his place is no line yet, nor is what the model thought or what a
 //! tool printed, by the megabyte. Each line is one printable line,
 //! shown as text and never acted on.
+
+use std::collections::HashMap;
+use std::io;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use terminal_kit::layout::{cut, one_line};
@@ -88,6 +95,57 @@ impl Page {
 
     pub fn lines(&self) -> &[Line] {
         &self.lines
+    }
+}
+
+/// One session's record as its log on this machine holds it: read
+/// whole once, and from where it was left after that.
+pub struct Log {
+    path: PathBuf,
+    /// Where the log was read to.
+    to: u64,
+    page: Page,
+}
+
+impl Log {
+    /// Reads the log of `session` whole, found by its name under
+    /// `folder`, pi's sessions folder.
+    ///
+    /// # Errors
+    ///
+    /// The session has no log here, which is said as a file not
+    /// found and is another machine's to say, or its log couldn't be
+    /// read.
+    pub fn of(folder: &Path, session: &str) -> io::Result<Self> {
+        let mut by = HashMap::new();
+        wrote::logs(folder, true, &mut by);
+        let none = || io::Error::new(io::ErrorKind::NotFound, "no log of the session here");
+        let path = by.remove(session).ok_or_else(none)?;
+        let mut log = Self {
+            path,
+            to: 0,
+            page: Page::default(),
+        };
+        log.more()?;
+        Ok(log)
+    }
+
+    /// Reads what the log holds past where it was last read to, and
+    /// says whether that added a line to the page.
+    ///
+    /// # Errors
+    ///
+    /// The log can't be read on or was cut short: it is read anew
+    /// with `of`.
+    pub fn more(&mut self) -> io::Result<bool> {
+        let held = self.page.lines.len();
+        let page = &mut self.page;
+        self.to = wrote::read(&self.path, self.to, |entry| page.take(entry))?;
+        Ok(self.page.lines.len() != held)
+    }
+
+    pub fn page(&self) -> &Page {
+        &self.page
     }
 }
 
@@ -164,10 +222,12 @@ fn called(call: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use serde_json::json;
 
     use super::*;
-    use crate::wrote::{replied, typed};
+    use crate::wrote::{Folder, add, replied, typed};
 
     /// The page of a record's `entries`, each line as its kind, the
     /// entry it is of and its text.
@@ -176,6 +236,12 @@ mod tests {
         for entry in entries {
             page.take(&entry.to_string());
         }
+        said(&page)
+    }
+
+    /// A page's lines, each as its kind, the entry it is of and its
+    /// text.
+    fn said(page: &Page) -> Vec<String> {
         let said = |line: &Line| format!("{:?} {}: {}", line.kind, line.at, line.text);
         page.lines().iter().map(said).collect()
     }
@@ -215,6 +281,57 @@ mod tests {
             "Model e4:   Nothing is left to do.",
         ];
         assert_eq!(page(&entries), read, "the page of a made log");
+    }
+
+    #[test]
+    fn a_session_s_log_is_read_whole_and_then_what_was_added_to_it() {
+        use std::io::Write;
+        let folder = Folder::of("record-log");
+        let named = "--src--/2026-12-09T10-00-00-000Z_s1.jsonl";
+        let path = folder.log(named, None, &[typed("e1", "One"), replied("e2", "Two")]);
+        let mut log = Log::of(&folder.0, "s1").expect("the session's log is read");
+        assert_eq!(said(log.page()), ["Person e1: One", "Model e2: Two"]);
+        assert_eq!(log.more().ok(), Some(false), "a log nothing was added to");
+        // An entry half written is read once its end is.
+        let whole = typed("e3", "Three").to_string();
+        let (start, end) = whole.split_at(40);
+        let mut held = fs::OpenOptions::new().append(true).open(&path);
+        let held = held.as_mut().expect("the log");
+        write!(held, "{start}").expect("half a line");
+        assert_eq!(log.more().ok(), Some(false), "half an entry");
+        writeln!(held, "{end}").expect("the rest of it");
+        // What is no line of the page is read and adds none.
+        add(
+            &path,
+            &[json!({"type": "custom", "id": "e4", "customType": "standing"})],
+        );
+        assert_eq!(log.more().ok(), Some(true), "an entry added");
+        assert_eq!(log.more().ok(), Some(false), "an entry read twice");
+        let held = ["Person e1: One", "Model e2: Two", "Person e3: Three"];
+        assert_eq!(said(log.page()), held, "what was added, after the rest");
+    }
+
+    #[test]
+    fn a_session_with_no_log_here_and_a_log_cut_short_are_each_said() {
+        let folder = Folder::of("record-none");
+        let named = "2026-12-09T10-00-00-000Z_s1.jsonl";
+        folder.log(named, None, &[typed("e1", "One long line of his")]);
+        let none = Log::of(&folder.0, "s2").map(|log| said(log.page()));
+        let none = none.map_err(|error| error.kind());
+        assert_eq!(
+            none,
+            Err(io::ErrorKind::NotFound),
+            "a session with no log here"
+        );
+        let nowhere = Log::of(&folder.0.join("gone"), "s1").map(|log| said(log.page()));
+        let nowhere = nowhere.map_err(|error| error.kind());
+        assert_eq!(nowhere, Err(io::ErrorKind::NotFound), "no sessions folder");
+        let mut log = Log::of(&folder.0, "s1").expect("the session's log is read");
+        folder.log(named, None, &[typed("e9", "New")]);
+        assert!(log.more().is_err(), "a log cut short was read on");
+        assert_eq!(said(log.page()), ["Person e1: One long line of his"]);
+        let anew = Log::of(&folder.0, "s1").expect("the log is read anew");
+        assert_eq!(said(anew.page()), ["Person e9: New"], "read whole again");
     }
 
     #[test]
