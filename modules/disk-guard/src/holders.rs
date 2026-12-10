@@ -9,15 +9,19 @@ use crate::activity::Use;
 use crate::anchor::{Counted, Dir};
 use crate::config::{Config, Source};
 use crate::keeps::{Keep, Keeps, covering};
-use crate::ledger::{Grown, Growth};
+use crate::ledger::{Growth, Noted};
 use crate::subvolume::Stamp;
 use crate::units::shown;
 use crate::words::{span, tilde};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+mod walks;
+pub use walks::{COSTLY, LastWalk, RESTS, SAID, Unkept};
 
 /// How many holders a status file lists, biggest first.
 pub const SHOWN: usize = 10;
@@ -108,6 +112,10 @@ pub struct Holder {
     /// The budget it's past, when it's a quest's scratch holding more.
     #[serde(default)]
     pub over: Option<u64>,
+    /// When its size is of, in wall seconds, where the measure rested it
+    /// as costly to walk; none where the measure sized it.
+    #[serde(default)]
+    pub as_of: Option<f64>,
     pub says: String,
 }
 
@@ -239,103 +247,164 @@ pub const SIZED: &str = "sized.json";
 
 /// What each place that lies in a subvolume took when it was last sized,
 /// by its path, with the stamp its subvolume had just before, and the
-/// boot the stamps were read in, or none before any were.
+/// boot the stamps were read in, or none before any were; and what each
+/// place's last walk cost, whether or not a stamp keeps its size, with
+/// the places the last whole measure rested and when their sizes are of.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Sized {
     pub boot: Option<String>,
     #[serde(with = "crate::state::paths::keys")]
     pub places: BTreeMap<PathBuf, (Stamp, u64)>,
+    #[serde(default, with = "crate::state::paths::keys")]
+    pub walks: BTreeMap<PathBuf, LastWalk>,
+    #[serde(default, with = "crate::state::paths::keys")]
+    pub rested: BTreeMap<PathBuf, f64>,
+}
+
+/// What a measure asks as it goes.
+pub struct Asking<'a> {
+    /// When it began, in wall seconds.
+    pub now: f64,
+    /// The stamp of the subvolume an open place lies in, or why none.
+    pub stamp: &'a dyn Fn(&Path, &Dir) -> Result<Stamp, Unkept>,
+    /// Whether to end at the next folder, as a writers' hold has it.
+    pub stop: &'a dyn Fn() -> bool,
+    /// What its thread has read from the disk so far, where that's told.
+    pub read: &'a dyn Fn() -> Option<u64>,
+    /// The paths clears took from since the last measure began.
+    pub cleared: &'a BTreeSet<PathBuf>,
+}
+
+/// What a measure found: each place's size, how many were spared the
+/// walk, each place rested with when its size is of, in wall seconds,
+/// and the costliest of the walks it made.
+#[derive(Debug, Default, PartialEq)]
+pub struct Measured {
+    pub sized: Vec<(Place, u64)>,
+    pub spared: usize,
+    pub rested: BTreeMap<PathBuf, f64>,
+    pub costliest: Vec<(PathBuf, LastWalk)>,
 }
 
 /// Each place's size, as it takes the disk: its blocks, with hard links
-/// counted once, read beneath it and never through a link, and how many
-/// were spared the walk. A place whose subvolume `stamp` says is as it
-/// was when `kept` sized it takes that size again, nothing beneath it
-/// read; any other is walked, and kept by the stamp read before its walk,
-/// so a change during the walk moves the stamp past the one kept. A place
-/// no stamp is told for, or whose walk failed, is kept no longer, and
-/// neither is one no longer named, nor one whose walk a fault cut into,
-/// as `keeps` says.
+/// counted once, read beneath it and never through a link. A place whose
+/// subvolume `asking.stamp` says is as it was when `kept` sized it takes
+/// that size again, nothing beneath it read, and is spared. Of the others
+/// one whose last walk was costly and within the day rests, taking that
+/// walk's size, unless a clear took from it since. Any other is walked,
+/// and kept by the stamp read before its walk, so a change during the
+/// walk moves the stamp past the one kept. A place no stamp is told for,
+/// or whose walk failed, is kept by none, and neither is one no longer
+/// named, nor one whose walk a fault cut into, as `keeps` says; what each
+/// walk cost is kept either way.
 ///
-/// None once `stop` says yes at a folder on the way, as a writers' hold
-/// beginning has it say: the walk ends there, `kept` taking what was
+/// None once `asking.stop` says yes at a folder on the way, as a writers'
+/// hold beginning has it say: the walk ends there, `kept` taking what was
 /// sized before it and keeping what it held of every place not reached,
 /// so the measure that begins again walks only those.
-pub fn measure(
-    places: Vec<Place>,
-    kept: &mut Sized,
-    stamp: &dyn Fn(&Path, &Dir) -> Option<Stamp>,
-    stop: &dyn Fn() -> bool,
-) -> Option<(Vec<(Place, u64)>, usize)> {
+pub fn measure(places: Vec<Place>, kept: &mut Sized, asking: &Asking) -> Option<Measured> {
     let mut sized = BTreeMap::new();
-    let mut spared = 0;
-    let mut measured = Vec::with_capacity(places.len());
+    let mut walks = BTreeMap::new();
+    let mut walked = Vec::new();
+    let mut measured = Measured::default();
     for place in places {
         let Ok(dir) = Dir::open(&place.path) else {
-            measured.push((place, 0));
+            measured.sized.push((place, 0));
             continue;
         };
-        let stamped = stamp(&place.path, &dir);
-        let known = kept.places.get(&place.path);
-        let mut counted = Counted::default();
-        let bytes = match stamped.zip(known) {
-            Some((now, &(then, bytes))) if now == then => {
-                spared += 1;
-                Ok(bytes)
-            }
-            _ => dir.size_until(&mut counted, stop),
+        let stamped = (asking.stamp)(&place.path, &dir);
+        let last = kept.walks.get(&place.path);
+        if let Some(&(then, bytes)) = kept.places.get(&place.path)
+            && stamped == Ok(then)
+        {
+            measured.spared += 1;
+            sized.insert(place.path.clone(), (then, bytes));
+            walks.extend(last.map(|last| (place.path.clone(), last.clone())));
+            measured.sized.push((place, bytes));
+            continue;
+        }
+        let rests = |last: &&LastWalk| {
+            last.rests(asking.now) && !walks::cleared(asking.cleared, &place.path)
         };
+        if let Some(last) = last.filter(rests) {
+            measured.rested.insert(place.path.clone(), last.at);
+            walks.insert(place.path.clone(), last.clone());
+            measured.sized.push((place, last.bytes));
+            continue;
+        }
+        let (began, before) = (Instant::now(), (asking.read)());
+        let mut counted = Counted::default();
+        let bytes = dir.size_until(&mut counted, asking.stop);
         if matches!(&bytes, Err(error) if error.kind() == io::ErrorKind::Interrupted) {
             kept.places.extend(sized);
+            kept.walks.extend(walks);
             return None;
         }
-        if let Some(keep) = keeps(stamped, &bytes, &counted) {
-            sized.insert(place.path.clone(), keep);
-        }
-        measured.push((place, bytes.unwrap_or(0)));
+        let keep = keeps(stamped, &bytes, &counted);
+        let bytes = bytes.unwrap_or(0);
+        let walk = LastWalk {
+            at: asking.now,
+            bytes,
+            seconds: began.elapsed().as_secs_f64(),
+            read: crate::disk_reads::read_between(before, (asking.read)()),
+            unkept: keep.as_ref().err().copied(),
+        };
+        sized.extend(keep.ok().map(|keep| (place.path.clone(), keep)));
+        walks.insert(place.path.clone(), walk.clone());
+        walked.push((place.path.clone(), walk));
+        measured.sized.push((place, bytes));
     }
     kept.places = sized;
-    Some((measured, spared))
+    kept.walks = walks;
+    kept.rested.clone_from(&measured.rested);
+    measured.costliest = walks::costliest(walked);
+    Some(measured)
 }
 
 /// What a place's size is kept as: by the stamp read before its walk,
 /// where one was told and the walk gave a size, unless a fault had the
-/// walk leave something out, as `counted` says. Short by a folder a failed
-/// read hid, the size would be taken again for as long as the subvolume
-/// rests, which moves no stamp when the fault passes.
+/// walk leave something out, as `counted` says; or why it's kept by
+/// none. Short by a folder a failed read hid, the size would be taken
+/// again for as long as the subvolume rests, which moves no stamp when
+/// the fault passes.
 fn keeps(
-    stamped: Option<Stamp>,
+    stamped: Result<Stamp, Unkept>,
     bytes: &io::Result<u64>,
     counted: &Counted,
-) -> Option<(Stamp, u64)> {
-    let bytes = *bytes.as_ref().ok()?;
-    stamped
-        .filter(|_| !counted.missed())
-        .map(|stamp| (stamp, bytes))
+) -> Result<(Stamp, u64), Unkept> {
+    let Ok(bytes) = bytes else {
+        return Err(Unkept::Failed);
+    };
+    if counted.missed() {
+        return Err(Unkept::Missed);
+    }
+    stamped.map(|stamp| (stamp, *bytes))
 }
 
-/// Each place's size and how many were spared the walk, or none once
-/// `stop` cut it short, as `measure` says, by the sizes kept in the state
-/// folder `state`, keeping what this measure sized there. Sizes kept in a
-/// boot other than `boot`, or when the boot can't be told, are let go,
-/// since a machine that went down hard comes back with what was synced
-/// and the stamps of before it.
+/// What a measure found, or none once `asking.stop` cut it short, as
+/// `measure` says, by the sizes kept in the state folder `state`, keeping
+/// what this measure sized there. Sizes kept by a stamp in a boot other
+/// than `boot`, or when the boot can't be told, are let go, since a
+/// machine that went down hard comes back with what was synced and the
+/// stamps of before it. What each walk cost stands across boots: it is
+/// of the place, and a rested size a day old is no worse for the boot.
 pub fn measure_kept(
     state: &Path,
     places: Vec<Place>,
     boot: Option<String>,
-    stamp: &dyn Fn(&Path, &Dir) -> Option<Stamp>,
-    stop: &dyn Fn() -> bool,
-) -> Option<(Vec<(Place, u64)>, usize)> {
+    asking: &Asking,
+) -> Option<Measured> {
     let file = state.join(SIZED);
     // Sizes that won't read are sized again, as a guard's first are.
     let mut kept = crate::state::load::<Sized>(&file)
         .ok()
         .flatten()
-        .filter(|kept| boot.is_some() && kept.boot == boot)
         .unwrap_or_default();
+    if boot.is_none() || kept.boot != boot {
+        kept.places.clear();
+    }
     kept.boot = boot;
-    let measured = measure(places, &mut kept, stamp, stop);
+    let measured = measure(places, &mut kept, asking);
     // Sizes that won't save cost the next measure its spares, no more.
     // Flushed by nobody: they need only outlive the guard, as another
     // boot's are let go, and a measure runs on a disk short of room, where
@@ -346,10 +415,32 @@ pub fn measure_kept(
     measured
 }
 
+/// When the size of each place the last whole measure rested is of, in
+/// wall seconds, as the state folder `state` keeps it, for a guard
+/// started again to say until its own first measure ends.
+#[must_use]
+pub fn rested(state: &Path) -> BTreeMap<PathBuf, f64> {
+    // Sizes that won't read name no place rested: each holder then says
+    // its size with no day beside it, until the next measure.
+    let kept = crate::state::load::<Sized>(&state.join(SIZED));
+    kept.ok()
+        .flatten()
+        .map(|kept| kept.rested)
+        .unwrap_or_default()
+}
+
 /// The stamp of the subvolume the open place `dir` lies in, as Btrfs
-/// tells it, for `measure`.
-pub fn stamped(_place: &Path, dir: &Dir) -> Option<Stamp> {
-    crate::subvolume::stamp(dir.fd())
+/// tells it, for `measure`, or why it tells none to go by.
+///
+/// # Errors
+///
+/// When no record was told, or one too fresh to tell from a change to
+/// come.
+pub fn stamped(_place: &Path, dir: &Dir) -> Result<Stamp, Unkept> {
+    crate::subvolume::stamp_or_fresh(dir.fd()).map_err(|fresh| match fresh {
+        Some(_) => Unkept::Unsettled,
+        None => Unkept::Unstamped,
+    })
 }
 
 /// One thing the last survey offered: where, how big, and whether a clear
@@ -471,15 +562,17 @@ fn over(place: &Place, bytes: u64) -> Option<u64> {
 
 /// The biggest holders, and any that grew fast or is past its budget,
 /// from what was measured, what the last survey offered, none before the
-/// first, the trees it kept for their use, and how much each grew in the
-/// last day.
+/// first, the trees it kept for their use, and what the measure `noted`
+/// beside the sizes: how much each grew in the last day, and when the
+/// size of each it rested is of.
 pub fn holders(
     measured: &[(Place, u64)],
     offered: Option<&Offers>,
     kept: &[(PathBuf, Use)],
-    grew: &Grown,
+    noted: &Noted,
     home: Option<&Path>,
 ) -> Vec<Holder> {
+    let grew = &noted.grew;
     // The shown are chosen first, by size alone, and only they are matched
     // with what's offered and worded: the status is built three times a
     // step, every five seconds, and doing it for every place measured
@@ -525,6 +618,7 @@ pub fn holders(
                 kept: None,
                 grew: grew.get(&place.path).copied(),
                 over: over(place, *bytes),
+                as_of: noted.sized_at.get(&place.path).copied(),
                 says: String::new(),
             };
             holder.says = says(&holder, home);
@@ -548,8 +642,8 @@ pub fn mark(holders: &mut [Holder], keeps: &Keeps, clearing: &[PathBuf], home: O
 }
 
 /// What a holder says: whose it is, how much it holds, what keeps it or
-/// how much of it the guard clears, the budget it's past, and how much it
-/// grew in a day.
+/// how much of it the guard clears, the budget it's past, how much it
+/// grew in a day, and when its size is of where the measure rested it.
 fn says(holder: &Holder, home: Option<&Path>) -> String {
     let said = held(holder, home);
     let said = match holder.over {
@@ -559,7 +653,7 @@ fn says(holder: &Holder, home: Option<&Path>) -> String {
         ),
         None => said,
     };
-    match holder.grew {
+    let said = match holder.grew {
         Some(grew) if grew.bytes >= SAID_GROWING => {
             format!(
                 "{said} It grew {} in {}.",
@@ -568,6 +662,25 @@ fn says(holder: &Holder, home: Option<&Path>) -> String {
             )
         }
         _ => said,
+    };
+    match holder.as_of {
+        Some(at) => format!(
+            "{said} That's its size on {}: costly to size, it's sized once a day.",
+            dated(at)
+        ),
+        None => said,
+    }
+}
+
+/// The day and minute `at`, in wall seconds, falls on in UTC, as
+/// `2026-12-09 at 14:23 UTC`.
+fn dated(at: f64) -> String {
+    // As `swap::day` reads a wall clock's seconds.
+    let seconds = i64::try_from(crate::units::whole(at)).unwrap_or(i64::MAX);
+    let stamp = terminal_kit::time::rfc3339(seconds);
+    match (stamp.get(..10), stamp.get(11..16)) {
+        (Some(day), Some(minute)) => format!("{day} at {minute} UTC"),
+        _ => stamp,
     }
 }
 
@@ -626,7 +739,7 @@ fn called(owner: &Owner, path: &Path, home: Option<&Path>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::keeps;
+    use super::{Unkept, keeps};
     use crate::anchor::Counted;
     use crate::subvolume::Stamp;
     use std::io::Error;
@@ -641,18 +754,33 @@ mod tests {
         };
         let mut whole = Counted::default();
         assert_eq!(
-            keeps(Some(stamp), &Ok(7), &whole),
-            Some((stamp, 7)),
+            keeps(Ok(stamp), &Ok(7), &whole),
+            Ok((stamp, 7)),
             "a size that left nothing out, by the stamp told"
         );
-        assert_eq!(keeps(None, &Ok(7), &whole), None, "no stamp was told");
+        for why in [Unkept::Unstamped, Unkept::Unsettled] {
+            assert_eq!(
+                keeps(Err(why), &Ok(7), &whole),
+                Err(why),
+                "no stamp to go by"
+            );
+        }
         let failed = Err(Error::from_raw_os_error(libc::EIO));
-        assert_eq!(keeps(Some(stamp), &failed, &whole), None, "the walk failed");
+        assert_eq!(
+            keeps(Ok(stamp), &failed, &whole),
+            Err(Unkept::Failed),
+            "the walk failed"
+        );
         whole.miss(&Error::from_raw_os_error(libc::EIO));
         assert_eq!(
-            keeps(Some(stamp), &Ok(7), &whole),
-            None,
+            keeps(Ok(stamp), &Ok(7), &whole),
+            Err(Unkept::Missed),
             "short of what a failed read hid, it would be taken again at this stamp"
+        );
+        assert_eq!(
+            keeps(Err(Unkept::Unstamped), &Ok(7), &whole),
+            Err(Unkept::Missed),
+            "a fault is said before a stamp untold: it is the one to mend"
         );
     }
 }

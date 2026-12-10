@@ -184,11 +184,25 @@ pub fn whole(_path: &std::path::Path) -> Option<f64> {
 /// none: off Btrfs, where the kernel won't say, or while its last change
 /// is too fresh to tell another from. The clock is read before Btrfs is
 /// asked, so a change between the two only makes a stamp look fresher.
-#[cfg(target_os = "linux")]
 #[must_use]
 pub fn stamp(dir: &std::os::fd::OwnedFd) -> Option<Stamp> {
-    let now = now()?;
-    record(dir).filter(|stamp| stamp.settled(now))
+    stamp_or_fresh(dir).ok()
+}
+
+/// The settled stamp of the subvolume the open folder `dir` lies in, as
+/// `stamp` gives it.
+///
+/// # Errors
+///
+/// With the record itself where one was told but its last change is too
+/// fresh to tell another from, and with none where nothing was told.
+#[cfg(target_os = "linux")]
+pub fn stamp_or_fresh(dir: &std::os::fd::OwnedFd) -> Result<Stamp, Option<Stamp>> {
+    let now = now().ok_or(None)?;
+    match record(dir) {
+        Some(stamp) if stamp.settled(now) => Ok(stamp),
+        fresh => Err(fresh),
+    }
 }
 
 /// The record of the subvolume the open folder `dir` lies in, or none:
@@ -215,10 +229,13 @@ fn record(dir: &std::os::fd::OwnedFd) -> Option<Stamp> {
 }
 
 /// Anywhere else nothing says when a folder's whole tree last changed.
+///
+/// # Errors
+///
+/// Always, with none: no record is told.
 #[cfg(not(target_os = "linux"))]
-#[must_use]
-pub fn stamp(_dir: &std::os::fd::OwnedFd) -> Option<Stamp> {
-    None
+pub fn stamp_or_fresh(_dir: &std::os::fd::OwnedFd) -> Result<Stamp, Option<Stamp>> {
+    Err(None)
 }
 
 /// This boot's id, or none where the kernel names none, as on a Mac, so

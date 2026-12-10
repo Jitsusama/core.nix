@@ -47,6 +47,7 @@ mod garbage_delete;
 mod generations;
 mod git;
 mod holders;
+mod holders_rest;
 #[cfg(target_os = "linux")]
 mod host;
 #[cfg(target_os = "linux")]

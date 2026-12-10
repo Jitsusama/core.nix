@@ -139,7 +139,7 @@ impl Guard {
             survey_said: None,
             offered: None,
             sizes: crate::sizes::Sizes::load(state),
-            remeasure: false,
+            remeasure: super::measuring::Again::default(),
             measured: Arc::new(Mutex::new(measured)),
             measuring: None,
             #[cfg(target_os = "linux")]

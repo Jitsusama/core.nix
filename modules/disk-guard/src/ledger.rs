@@ -42,9 +42,27 @@ pub struct Growth {
 /// Each place that grew, by its path.
 pub type Grown = BTreeMap<PathBuf, Growth>;
 
+/// What a measure says of its places beside their sizes: how much each
+/// had grown by then, and when the size of each it rested is of, in wall
+/// seconds.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Noted {
+    pub grew: Grown,
+    pub sized_at: BTreeMap<PathBuf, f64>,
+}
+
+impl From<Grown> for Noted {
+    fn from(grew: Grown) -> Self {
+        Noted {
+            grew,
+            sized_at: BTreeMap::new(),
+        }
+    }
+}
+
 /// One measure of what holds the disks: when, in wall seconds, each place
-/// and its bytes, and how much each had grown by then.
-pub type Measure = (f64, Vec<(Place, u64)>, Grown);
+/// and its bytes, and what it noted beside them.
+pub type Measure = (f64, Vec<(Place, u64)>, Noted);
 
 /// The measurements in the state folder `state`, oldest first: none when
 /// there's no file, or one that won't read, since the ledger is a signal
@@ -78,6 +96,8 @@ pub fn record(state: &Path, at: f64, measured: &[(Place, u64)]) -> io::Result<Gr
 /// then. A guard started again says these until its own first measure
 /// ends, which on a full home takes minutes, rather than holding nothing.
 /// A place it didn't size, gone since or newly named, waits for that.
+/// Each place that measure rested says when its size is of, as the sizes
+/// kept beside the ledger hold it.
 pub fn last(state: &Path, places: Vec<Place>) -> Option<Measure> {
     let mut entries = load(state);
     let newest = entries.pop()?;
@@ -88,8 +108,11 @@ pub fn last(state: &Path, places: Vec<Place>) -> Option<Measure> {
             Some((place, bytes))
         })
         .collect();
-    let grew = grown(&entries, newest.at, &sized);
-    Some((newest.at, sized, grew))
+    let noted = Noted {
+        grew: grown(&entries, newest.at, &sized),
+        sized_at: crate::holders::rested(state),
+    };
+    Some((newest.at, sized, noted))
 }
 
 /// How much each place in `measured` grew since the earliest measurement

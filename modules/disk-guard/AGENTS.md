@@ -1547,7 +1547,8 @@ or launchd, and [`home.nix`][2] the account's.
   short of room and they need not outlast the boot. Known and left:
   - A place that is a folder in a busy subvolume, as a cache under the
     home is, shares that subvolume's stamp, which moves with any write
-    there, so it is walked each time, as before.
+    there, so no stamp spares it: it rests instead where its walk is
+    costly, as the next point says.
   - A stamp under a tenth of a second old is none, since a second write
     to one file within the kernel's clock tick stamps nothing until its
     blocks are written out.
@@ -1555,8 +1556,40 @@ or launchd, and [`home.nix`][2] the account's.
     moving the stamp, so sizes kept in another boot are let go, and the
     first measure after a boot walks everything.
   - Off Btrfs, and on a Mac, nothing is kept and every place is walked.
-  - Nothing asks for a whole measure, and a kept size has no age: one
-    is taken again only once its stamp moves or the boot changes.
+  - Nothing asks for a whole measure, and a size kept by a stamp has
+    no age: one is taken again only once its stamp moves or the boot
+    changes.
+- **A place costly to walk rests.** A stamp spares a place that is a
+  subvolume of its own and none of those in a home's one subvolume,
+  which any write in the home moves: on 10 December a measure spared
+  821 places and still read 7.8 GB walking the rest, four times a day.
+  Nothing tells a guard without root what changed inside a subvolume,
+  so a measure keeps what each place's walk cost beside the sizes, in
+  `sized.json`'s `walks`: when, the size it gave, how long it took,
+  what it read from disk and why no stamp keeps the size, where none
+  does (`unstamped`, `unsettled` for a subvolume changed within a tenth
+  of a second of the ask, `missed` for a fault that hid part of it,
+  `failed`). A place whose stamp doesn't spare it, and whose last walk
+  read 16 MiB or more from disk within the day, isn't walked: it takes
+  that walk's size. A walk reads only what the page cache doesn't
+  hold, so one that read less is cheap to make again and is made each
+  measure. What a walk cost outlives a boot, as a size kept by a stamp
+  doesn't. The measure's `walk` line says how many places it `rested`,
+  and after it one `sized` line for each of its three costliest walks
+  names the place with what the walk read, how long it took, the size
+  and why no stamp keeps it. A rested holder's `as_of` is when its size
+  is of, and it says so in words: the day and the minute, in UTC.
+  `src/holders/walks.rs` holds it. Known and left:
+  - A rested size is up to a day old, and the ledger reads no growth
+    of a place while it rests, then a day's at once.
+  - A place a clear took from is sized at the next measure whatever
+    rest it had, by the paths the guard's own passes reclaimed since
+    the last measure began, a clear asked of it among them, 4,096 at
+    most, past which no place rests that once. A guard started again
+    has lost them, and what anything else removed it never knew: such
+    a place says its older size, with its day, until its rest ends.
+  - A walk whose reads can't be told never rests, as on a Mac, nor one
+    a fault cut into, nor one kept from ahead of a clock set back.
 - **Wear.** The machine's guard on Linux also says how hard each disk
   is written and how worn it is: what it wrote since boot, from the
   kernel's count at every step, and over the last hour awake, once ten
@@ -1757,6 +1790,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
 | `src/holders.rs`          | what holds each disk, and whose it is                    |
+| `src/holders/walks.rs`    | what each place's last walk cost, and whether it rests   |
 | `src/subvolume.rs`        | when anything in a Btrfs subvolume last changed, as it says |
 | `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |

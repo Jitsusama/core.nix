@@ -108,7 +108,9 @@ fn a_guard_started_again_has_its_last_measure_of_the_places_still_named() {
         "a place no longer named, or never measured, is left for the next measure"
     );
     assert_eq!(
-        grew.get(&PathBuf::from("/a")).map(|growth| growth.bytes),
+        grew.grew
+            .get(&PathBuf::from("/a"))
+            .map(|growth| growth.bytes),
         Some(2 * GIB),
         "its growth is read as it was when measured"
     );
@@ -143,7 +145,7 @@ fn a_place_whose_name_isnt_utf8_is_kept_and_found_again() {
         "its size wasn't found again by its name"
     );
     assert_eq!(
-        grew.get(&odd.path).map(|growth| growth.bytes),
+        grew.grew.get(&odd.path).map(|growth| growth.bytes),
         Some(3 * GIB),
         "its growth wasn't read from the measurement before"
     );
@@ -193,7 +195,7 @@ fn a_quests_scratch_past_its_budget_says_so_and_is_listed_whatever_its_rank() {
         &measured,
         Some(&Offers::default()),
         &[],
-        &Grown::new(),
+        &Grown::new().into(),
         None,
     );
     let listed: Vec<&str> = said.iter().map(|holder| holder.name.as_str()).collect();

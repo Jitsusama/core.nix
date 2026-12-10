@@ -444,6 +444,7 @@ mod by_night {
                 seconds: walked.seconds,
                 read: walked.read,
                 spared,
+                rested: None,
                 cut_short: spared.is_none(),
             });
             if matches!(one, One::Moved) {
