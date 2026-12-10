@@ -73,27 +73,33 @@ onLinux {
       );
 
   # A machine that stays up has no start to copy its image afresh at, so
-  # each night the program is asked to let go of the mounted one, over
-  # the image, size, folder and accounts the unit attaches, only while
-  # it's mounted, yielding to all else, and with no catching up, since a
-  # night missed is a start, which copies it.
+  # each night the program is asked to let go of the mounted one, by
+  # night only, over the image, size, folder and accounts the unit
+  # attaches, with no catching up, since a night missed is a start, which
+  # copies it. A run is left alone by a switch, and started again where it
+  # fails, since the program then mounts the folder it left unmounted,
+  # though not for a lock it waited out, and under no condition that
+  # would skip that mending.
   cargos-image-lets-go-each-night =
     let
       units = workstation.config.systemd;
       nightly = units.services.cargo-builds-let-go;
       timer = units.timers.cargo-builds-let-go;
       attach = units.services.cargo-builds.serviceConfig.ExecStart;
-      folder = workstation.config.jitsusama.cargo.builds.folder;
+      asked = builtins.replaceStrings [ " attach " ] [ " let-go --by-night " ] attach;
     in
     holds "cargos-image-lets-go-each-night"
-      "A workstation doesn't ask cargo's mounted image to let go each night at 04:15, asks it of another image or folder than it attaches, asks while it isn't mounted, catches up a night missed, or doesn't yield to all else."
+      "A workstation doesn't ask cargo's mounted image to let go each night at 04:15 and by night only, asks it of another image or folder than it attaches, catches up a night missed, lets a switch end a run, or doesn't start again a run that failed with the folder unmounted."
       (
         timer.timerConfig.OnCalendar == "*-*-* 04:15"
         && !(timer.timerConfig.Persistent or false)
         && timer.wantedBy == [ "timers.target" ]
-        && nightly.serviceConfig.ExecStart == builtins.replaceStrings [ " attach " ] [ " let-go " ] attach
-        && nightly.unitConfig.ConditionPathIsMountPoint == folder
-        && nightly.serviceConfig.Nice == 19
-        && nightly.serviceConfig.IOSchedulingClass == "idle"
+        && nightly.serviceConfig.ExecStart == asked
+        && !nightly.restartIfChanged
+        && nightly.serviceConfig.Restart == "on-failure"
+        && nightly.serviceConfig.RestartPreventExitStatus == 75
+        && nightly.unitConfig.StartLimitBurst == 4
+        && !(nightly.unitConfig ? ConditionPathIsMountPoint)
+        && !(nightly.serviceConfig ? ExecCondition)
       );
 }

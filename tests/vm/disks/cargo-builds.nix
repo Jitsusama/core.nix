@@ -5,7 +5,10 @@
 # whole copied afresh when attached, so the disk itself stores only that,
 # though at an attach never while mounted, nor while it holds many builds,
 # and left as it was for a week where a copy fails; a mounted one copied
-# where it stands when asked to let go, under no build; root's alone; kept
+# where it stands when asked to let go, under no build and by night, one
+# verb at a time, a folder a let-go left unmounted attached again, and an
+# image still open under another mount given no second loop device; the
+# nightly unit starting as written; root's alone; kept
 # across a detach and attach, and across a switch's reload with a file
 # open in it; made again when it's past repairing; and made at half what's
 # free when asked for more than the disk holds.
@@ -26,7 +29,11 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       fsType = "btrfs";
       autoFormat = true;
     };
-    environment.systemPackages = [ pkgs.e2fsprogs ];
+    environment.systemPackages = [
+      pkgs.e2fsprogs
+      # Sets the hour the nightly asking reads.
+      pkgs.libfaketime
+    ];
   };
 
   tests = ./cargo-builds-vm-test.py;

@@ -38,13 +38,13 @@ let
   cfg = config.jitsusama.cargo.builds;
   accounts = lib.filterAttrs (_: user: user.isNormalUser) config.users.users;
   owners = lib.mapAttrsToList (name: user: "${name}:${user.group}") accounts;
-  # The program asked for one of its verbs over the machine's image.
+  # The program asked, in the words given, over the machine's image.
   asked =
-    verb:
+    words:
     lib.escapeShellArgs (
-      [
-        (lib.getExe script)
-        verb
+      [ (lib.getExe script) ]
+      ++ words
+      ++ [
         cfg.image
         cfg.size
         cfg.folder
@@ -98,7 +98,7 @@ in
 
   config.systemd.services.cargo-builds =
     let
-      attach = asked "attach";
+      attach = asked [ "attach" ];
     in
     {
       description = "Gives cargo's builds a filesystem of their own";
@@ -130,17 +130,33 @@ in
   # unit. So each night the same copy is asked of the mounted image, which
   # is unmounted for it only where nothing holds the folder, a build above
   # all, and mounted again (builds.sh). In the small hours, since a build
-  # begun in the seconds it takes finds no folder of its own and fails;
-  # not caught up after a night missed, since the next start copies it.
+  # begun in the seconds it takes finds no folder of its own and fails:
+  # the program itself copies only from 01:00 to 06:00, since a laptop
+  # asleep at 04:15 fires the timer as it wakes; and not caught up after
+  # a night missed, since the next start copies it. It's given no lower
+  # weight, since the folder is away for as long as the copy takes. A
+  # switch leaves a run alone, and one that fails or is killed is started
+  # again, three times at most, since the program then mounts the folder
+  # it left unmounted, at any hour.
   config.systemd.services.cargo-builds-let-go = {
     description = "Copies cargo's image afresh where it holds far more than it uses";
     after = [ "cargo-builds.service" ];
-    unitConfig.ConditionPathIsMountPoint = cfg.folder;
+    restartIfChanged = false;
+    unitConfig = {
+      StartLimitIntervalSec = "30min";
+      StartLimitBurst = 4;
+    };
     serviceConfig = {
       Type = "oneshot";
-      ExecStart = asked "let-go";
-      Nice = 19;
-      IOSchedulingClass = "idle";
+      ExecStart = asked [
+        "let-go"
+        "--by-night"
+      ];
+      Restart = "on-failure";
+      RestartSec = "30s";
+      # Another verb holding the lock a quarter of an hour isn't mended
+      # by waiting on it again.
+      RestartPreventExitStatus = 75;
     };
   };
   config.systemd.timers.cargo-builds-let-go = {

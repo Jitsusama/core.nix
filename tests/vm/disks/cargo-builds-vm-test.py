@@ -19,6 +19,11 @@ if TYPE_CHECKING:
 SERVICE = "cargo-builds.service"
 IMAGE = "/var/cache/cargo-builds.img"
 FOLDER = "/var/cache/cargo-builds"
+# The clock the nightly unit's asking reads, in its hours and out of them.
+NIGHT = "faketime '2026-12-10 03:00:00'"
+NOON = "faketime '2026-12-10 12:00:00'"
+# A wait a unit's own program starts, which finds no command by its name alone.
+FOR_GOOD = "$(command -v sleep) infinity"
 
 
 @pytest.fixture
@@ -106,6 +111,26 @@ def test_an_image_made_whole_hands_back_what_is_free_once_attached(up: BaseMachi
     up.succeed(f"{script} detach {folder} && rm {image}")
 
 
+def script_of(machine: BaseMachine) -> str:
+    """Name the program the service attaches with."""
+    return machine.succeed(f"systemctl show -P ExecStart {SERVICE}").split("path=")[1].split()[0]
+
+
+def nightly(machine: BaseMachine) -> str:
+    """Give the words the nightly unit asks the program in, before its image."""
+    return f"{script_of(machine)} let-go --by-night"
+
+
+def mounted_whole(machine: BaseMachine, image: str, folder: str) -> str:
+    """Mount an image made whole, a file of joel's in it, as an older machine's stands."""
+    file = whole(machine, image)
+    machine.succeed(f"mkdir -p {folder}")
+    machine.succeed(f"mount $(losetup --find --show --direct-io=on {image}) {folder}")
+    machine.succeed(f"install -d -o joel -g users -m 0700 {folder}/joel")
+    as_account(machine, f"echo kept > {folder}/joel/kept")
+    return file
+
+
 def whole(machine: BaseMachine, image: str) -> str:
     """Make an image with every byte reserved, as an older machine's was, and give its inode."""
     machine.succeed(f"touch {image} && chattr +C {image} && fallocate -l 300M {image}")
@@ -144,7 +169,7 @@ def test_an_image_using_over_a_quarter_of_its_size_waits_for_fewer_builds(up: Ba
     up.succeed(f"mkdir -p {folder} && mount $(losetup --find --show {image}) {folder}")
     up.succeed(f"head -c 100M /dev/urandom > {folder}/built && {script} detach {folder}")
     said = up.succeed(f"{script} attach {image} 300M {folder} joel:users 2>&1")
-    assert "at a start that finds it using under 75M" in said, f"it said: {said}"
+    assert "once it uses under 75M" in said, f"it said: {said}"
     assert up.succeed(f"stat -c %i {image}") == file, "the image became another file"
     up.succeed(f"test -e {folder}/built && {script} detach {folder} && rm {image}")
 
@@ -153,12 +178,7 @@ def test_a_mounted_image_is_copied_afresh_only_at_its_next_attach(up: BaseMachin
     """Attached again while mounted, as a switch does, an image stays the file a build writes to."""
     script = up.succeed(f"systemctl show -P ExecStart {SERVICE}").split("path=")[1].split()[0]
     image, folder = "/var/cache/held.img", "/mnt/held"
-    # Made whole and mounted as an older machine's was, with nothing trimmed yet.
-    file = whole(up, image)
-    up.succeed(f"mkdir -p {folder}")
-    up.succeed(f"mount $(losetup --find --show --direct-io=on {image}) {folder}")
-    up.succeed(f"install -d -o joel -g users -m 0700 {folder}/joel")
-    as_account(up, f"echo kept > {folder}/joel/kept")
+    file = mounted_whole(up, image, folder)
     said = up.succeed(f"{script} attach {image} 300M {folder} joel:users 2>&1")
     # Neither copied nor tried: a copy that failed would say the image was left as it was.
     assert "afresh" not in said, f"mounted, it said: {said}"
@@ -177,31 +197,76 @@ def test_a_mounted_image_nothing_holds_is_copied_afresh_where_it_stands(up: Base
     A laptop up since 29 November had no start to copy its image at, and no account there may
     restart the unit.
     """
-    script = up.succeed(f"systemctl show -P ExecStart {SERVICE}").split("path=")[1].split()[0]
     image, folder = "/var/cache/idle.img", "/mnt/idle"
-    file = whole(up, image)
-    up.succeed(f"mkdir -p {folder}")
-    up.succeed(f"mount $(losetup --find --show --direct-io=on {image}) {folder}")
-    up.succeed(f"install -d -o joel -g users -m 0700 {folder}/joel")
-    as_account(up, f"echo kept > {folder}/joel/kept")
+    file = mounted_whole(up, image, folder)
+    ask = f"{nightly(up)} {image} 300M {folder} joel:users 2>&1"
     # Working in the folder holds the mount, as a build does.
     up.succeed(
         f"systemd-run --uid=joel --unit=holder -p Type=exec "
         f"-p WorkingDirectory={folder}/joel sleep infinity"
     )
-    held = up.succeed(f"{script} let-go {image} 300M {folder} joel:users 2>&1")
+    held = up.succeed(f"{NIGHT} {ask}")
     assert "left mounted" in held, f"under a build, it said: {held}"
     assert up.succeed(f"stat -c %i {image}") == file, "under a build, the image was copied"
     up.succeed(f"mountpoint -q {folder} && systemctl stop holder")
-    said = up.succeed(f"{script} let-go {image} 300M {folder} joel:users 2>&1")
+    # By day, as when a laptop asleep at the timer's hour wakes, it's left for the night.
+    by_day = up.succeed(f"exec 7<{folder}/joel/kept; {NOON} {ask}")
+    assert by_day == "", f"by day, it said: {by_day}"
+    said = up.succeed(f"{NIGHT} {ask}")
     assert "copied afresh" in said, f"with nothing holding it, it said: {said}"
     assert up.succeed(f"stat -c %i {image}") != file, "it's the file it was"
     up.succeed(f"mountpoint -q {folder}")
     assert up.succeed(f"cat {folder}/joel/kept").strip() == "kept"
     # Holding what it uses, it isn't unmounted again: a file open in it stays open.
-    again = up.succeed(f"exec 7<{folder}/joel/kept; {script} let-go {image} 300M {folder} x:x 2>&1")
+    again = up.succeed(f"exec 7<{folder}/joel/kept; {NIGHT} {ask}")
     assert again == "", f"asked a second time, it said: {again}"
-    up.succeed(f"{script} detach {folder} && rm {image}")
+    up.succeed(f"{script_of(up)} detach {folder} && rm {image}")
+
+
+def test_a_let_go_takes_its_turn_and_mounts_what_one_cut_short_left(up: BaseMachine) -> None:
+    """One verb works at a time, and a folder a let-go left unmounted is attached at the next."""
+    image, folder = "/var/cache/turn.img", "/mnt/turn"
+    mounted_whole(up, image, folder)
+    ask = f"{nightly(up)} {image} 300M {folder} joel:users 2>&1"
+    beside = f"/run/cargo-builds{folder.replace('/', '-')}"
+    up.succeed(f"systemd-run --unit=turn -p Type=exec flock {beside}.lock {FOR_GOOD}")
+    up.wait_until_succeeds(f"! flock -n {beside}.lock true")
+    # Stopped by timeout, it ends 124: it was still waiting, having said so.
+    waiting = up.succeed(f"timeout 3 {ask} || test $? = 124")
+    assert "waits for another" in waiting, f"behind another verb, it said: {waiting}"
+    up.succeed("systemctl stop turn")
+    # As a let-go killed while it copied leaves things: unmounted, its note standing.
+    up.succeed(f"loop=$(findmnt -n -o SOURCE {folder}) && umount {folder} && losetup -d $loop")
+    up.succeed(f"touch {beside}.unmounted")
+    mended = up.succeed(f"{NOON} {ask}")
+    assert "attached again" in mended, f"after one cut short, it said: {mended}"
+    assert up.succeed(f"cat {folder}/joel/kept").strip() == "kept"
+    up.succeed(f"mountpoint -q {folder} && test ! -e {beside}.unmounted")
+    up.succeed(f"{script_of(up)} detach {folder} && rm {image}")
+
+
+def test_an_image_open_under_another_mount_is_mounted_as_it_was(up: BaseMachine) -> None:
+    """Unmounted here but live in a container's own mounts, it gets no second loop device."""
+    image, folder = "/var/cache/elsewhere.img", "/mnt/elsewhere"
+    file = mounted_whole(up, image, folder)
+    apart = f"unshare -m --propagation private {FOR_GOOD}"
+    up.succeed(f"systemd-run --unit=elsewhere -p Type=exec {apart}")
+    ours = "$(readlink /proc/1/ns/mnt)"
+    theirs = "$(readlink /proc/$(systemctl show -P MainPID elsewhere)/ns/mnt)"
+    up.wait_until_succeeds(f'test "{theirs}" != "{ours}"')
+    said = up.succeed(f"{NIGHT} {nightly(up)} {image} 300M {folder} joel:users 2>&1")
+    assert "open elsewhere" in said, f"open under another mount, it said: {said}"
+    assert up.succeed(f"stat -c %i {image}") == file, "open elsewhere, the image was copied"
+    assert up.succeed(f"losetup -n -O NAME -j {image} | wc -l").strip() == "1"
+    assert up.succeed(f"cat {folder}/joel/kept").strip() == "kept"
+    up.succeed("systemctl stop elsewhere")
+    up.succeed(f"{script_of(up)} detach {folder} && rm {image} {image}.left")
+
+
+def test_the_nightly_unit_starts_and_its_timer_waits(up: BaseMachine) -> None:
+    """The unit that asks each night runs as written, leaving a fresh image mounted."""
+    up.succeed("systemctl start cargo-builds-let-go.service")
+    up.succeed(f"systemctl is-active cargo-builds-let-go.timer && mountpoint -q {FOLDER}")
 
 
 def test_the_image_is_roots_alone_and_never_copies_on_write(up: BaseMachine) -> None:

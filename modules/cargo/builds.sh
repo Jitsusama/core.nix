@@ -8,12 +8,13 @@
 set -euo pipefail
 
 # Whether the image's filesystem is sound, repairing what e2fsck can: 0 is
-# clean and 1 repaired, and anything above means it's past repairing.
+# clean and 1 repaired, and anything above means it's past repairing. Read
+# as the file it is: through a loop device of its own, the device was at
+# times still attached when the copy looked, udev reading it as it was
+# let go, and the copy was passed by without a word.
 sound() {
-  local loop status=0
-  loop=$(losetup --find --show "$1")
-  e2fsck -p "$loop" >/dev/null 2>&1 || status=$?
-  losetup -d "$loop"
+  local status=0
+  e2fsck -p "$1" >/dev/null 2>&1 || status=$?
   [ "$status" -le 1 ]
 }
 
@@ -65,10 +66,9 @@ held_on_disk() {
   echo 0
 }
 
-# How many bytes the filesystem in IMAGE uses, its own journal and tables
-# among them, by its count of blocks, which e2fsck has just set right. 0
-# where dumpe2fs can't say.
-used_inside() {
+# What the filesystem in IMAGE says of itself: its count of blocks, how
+# many are free and a block's bytes, each 0 where dumpe2fs can't say.
+counted() {
   local listing name value count=0 free=0 block=0
   listing=$(dumpe2fs -h "$1" 2>/dev/null) || listing=""
   while IFS=: read -r name value; do
@@ -82,7 +82,35 @@ used_inside() {
   count=$(number "$count")
   free=$(number "$free")
   block=$(number "$block")
+  echo "$count $free $block"
+}
+
+# How many bytes the filesystem in IMAGE uses, its own journal and tables
+# among them, by its count of blocks, which e2fsck has just set right. 0
+# where dumpe2fs can't say.
+used_inside() {
+  local says count free block
+  says=$(counted "$1")
+  read -r count free block <<<"$says"
   echo $(((count - free) * block))
+}
+
+# The same of an image mounted at FOLDER, whose own count of free blocks
+# is only written as it's unmounted: all its blocks, less those the
+# mounted filesystem says are free. So a mounted image is judged by the
+# figure its copy reads once it's unmounted, its tables among it. 0 or
+# less where either can't say.
+used_mounted() {
+  local says count block free size
+  says=$(counted "$1")
+  read -r count _ block <<<"$says"
+  says=$(stat -f -c '%f %S' "$2") || says="0 0"
+  read -r free size <<<"$says"
+  if [ "$free" -le 0 ]; then
+    echo 0
+    return
+  fi
+  echo $((count * block - free * size))
 }
 
 # Says IMAGE, holding HELD of the disk for the USED its filesystem uses, is
@@ -90,6 +118,42 @@ used_inside() {
 left() {
   printf 'cargo-builds: %s holds %s of the disk for the %s its filesystem uses, %s\n' \
     "$1" "$2" "$3" "and is left as it was: $4" >&2
+}
+
+# Whether IMAGE, holding HELD bytes of a Btrfs disk for the USED its
+# filesystem uses, is to be copied afresh, said as yes or no: yes where
+# it holds over a sixteenth of its size more than it uses, uses a quarter
+# of its size or less, no copy failed in the last week, and the disk has
+# twice what it uses free, since the copy stands beside the image until
+# it's whole. One rule, so a mounted image is never unmounted for a copy
+# the attaching then declines. Why not is said where it's worth a line.
+wanted() {
+  local image=$1 held=$2 used=$3 disk recent size holds uses most blocks block
+  disk=$(dirname "$image")
+  recent=$(find "$image.left" -mtime -7 2>/dev/null) || recent=""
+  size=$(stat -c %s "$image") || size=0
+  # A filesystem that uses nothing is one that couldn't be read.
+  if [ -n "$recent" ] || [ "$used" -le 0 ] || [ $((held - used)) -le $((size / 16)) ]; then
+    echo no
+    return
+  fi
+  holds=$(numfmt --to=iec "$held") || holds=$held
+  uses=$(numfmt --to=iec "$used") || uses=$used
+  if [ "$used" -gt $((size / 4)) ]; then
+    most=$(numfmt --to=iec $((size / 4))) || most=$((size / 4))
+    printf 'cargo-builds: %s holds %s of the disk for the %s its filesystem uses, %s %s\n' \
+      "$image" "$holds" "$uses" "and is copied afresh once it uses under" "$most" >&2
+    echo no
+    return
+  fi
+  blocks=$(stat -f -c %a "$disk") || blocks=0
+  block=$(stat -f -c %S "$disk") || block=0
+  if [ $((blocks * block)) -le $((used * 2)) ]; then
+    left "$image" "$holds" "$uses" "the disk hasn't twice that free for a copy"
+    echo no
+    return
+  fi
+  echo yes
 }
 
 # Copies IMAGE afresh where it holds far more of a Btrfs disk than the
@@ -103,13 +167,12 @@ left() {
 #
 # It comes before logins, so it's kept short: only an image whose
 # filesystem uses a quarter of its size or less is copied, within five
-# minutes, and one using more waits for a start that finds its builds
-# collected. Only an image attached nowhere is copied, so no build writes
-# while it is. Whatever fails leaves the image as it was and the start to
-# carry on, and is tried again a week on rather than at each start.
+# minutes, and one using more waits until its builds are collected. Only
+# an image attached nowhere is copied, so no build writes while it is.
+# Whatever fails leaves the image as it was and the start to carry on,
+# and is tried again a week on rather than at each start.
 let_go() {
-  local image=$1 disk kind attached held used size free blocks block
-  local holds uses most recent why status=0
+  local image=$1 disk kind attached held used size holds uses copy why status=0
   disk=$(dirname "$image")
   kind=$(stat -f -c %T "$disk") || return 0
   if [ "$kind" != btrfs ]; then
@@ -117,6 +180,8 @@ let_go() {
   fi
   attached=$(losetup -j "$image" 2>/dev/null) || attached=""
   if [ -n "$attached" ]; then
+    printf 'cargo-builds: %s is still attached, so it is left as it was: %s\n' \
+      "$image" "$attached" >&2
     return 0
   fi
   # What a copy cut short left, which holds as much again until it goes.
@@ -126,36 +191,16 @@ let_go() {
       "$image.new" "can't be removed, so the image is left as it was" "$why" >&2
     return 0
   fi
-  recent=$(find "$image.left" -mtime -7 2>/dev/null) || recent=""
-  if [ -n "$recent" ]; then
-    return 0
-  fi
   sync -f "$disk" || return 0
   held=$(held_on_disk "$image")
   used=$(used_inside "$image")
-  size=$(stat -c %s "$image") || return 0
-  # A filesystem that uses nothing is one that couldn't be read.
-  if [ "$used" -le 0 ] || [ $((held - used)) -le $((size / 16)) ]; then
+  copy=$(wanted "$image" "$held" "$used")
+  if [ "$copy" != yes ]; then
     return 0
   fi
+  size=$(stat -c %s "$image") || return 0
   holds=$(numfmt --to=iec "$held") || return 0
   uses=$(numfmt --to=iec "$used") || return 0
-  if [ "$used" -gt $((size / 4)) ]; then
-    most=$(numfmt --to=iec $((size / 4))) || return 0
-    printf 'cargo-builds: %s holds %s of the disk for the %s its filesystem uses, %s %s\n' \
-      "$image" "$holds" "$uses" "and is copied afresh at a start that finds it using under" \
-      "$most"
-    return 0
-  fi
-  blocks=$(stat -f -c %a "$disk") || return 0
-  block=$(stat -f -c %S "$disk") || return 0
-  free=$((blocks * block))
-  # The copy stands beside the image until it's whole, with as much again
-  # left over for the disk.
-  if [ "$free" -le $((used * 2)) ]; then
-    left "$image" "$holds" "$uses" "the disk hasn't twice that free for a copy"
-    return 0
-  fi
   printf 'cargo-builds: copying %s afresh, which holds %s of the disk for the %s %s\n' \
     "$image" "$holds" "$uses" "its filesystem uses"
   # A fault only a whole check sees would fail the copy's check each time,
@@ -172,7 +217,7 @@ let_go() {
   # image's, and never smaller than it, whose size the unit grows only. The
   # image takes the copy's place only once e2fsck finds no fault in it.
   if why=$({
-    touch "$image.new" && chattr +C "$image.new" &&
+    (umask 077 && touch "$image.new") && chattr +C "$image.new" &&
       chmod --reference="$image" "$image.new" &&
       chown --reference="$image" "$image.new" &&
       timeout 300 e2image -ra "$image" "$image.new" &&
@@ -204,8 +249,13 @@ attach() {
   # Root's alone, as each account's folder in it is that account's: the
   # file holds every account's builds, and read raw it would show them to
   # any other. An image made before this keeps the mode it was made with
-  # until it's attached.
+  # until it's attached, and one already root's alone is written nothing,
+  # so a disk too full to take a write still mounts it.
+  local mode=600
   if [ -e "$image" ]; then
+    mode=$(stat -c %a "$image")
+  fi
+  if [ "$mode" != 600 ]; then
     chmod 0600 "$image"
   fi
   if [ -e "$image" ] && ! mountpoint -q "$folder"; then
@@ -214,9 +264,10 @@ attach() {
   if [ ! -e "$image" ]; then
     # Copy-on-write is turned off while the file is still empty, the only
     # time Btrfs lets it be, so a block the filesystem inside writes over is
-    # written in place. Other filesystems never copy on write.
-    touch "$image.new"
-    chmod 0600 "$image.new"
+    # written in place. Other filesystems never copy on write. Root's alone
+    # from its making, so no account opens it before it's narrowed.
+    rm -f -- "$image.new"
+    (umask 077 && touch "$image.new")
     if [ "$(stat -f -c %T "$(dirname "$image")")" = btrfs ]; then
       chattr +C "$image.new"
     fi
@@ -271,8 +322,44 @@ detach() {
   if mountpoint -q "$folder"; then
     loop=$(findmnt -n -o SOURCE --target "$folder")
     umount "$folder"
-    losetup -d "$loop"
+    # One a let-go found open elsewhere lets go of its file by itself, as
+    # the last of its openers does.
+    if losetup "$loop" >/dev/null 2>&1; then
+      losetup -d "$loop"
+    fi
   fi
+}
+
+# The file of the KIND named that the program keeps for FOLDER in /run,
+# which root alone writes, a disk too full to take a write still takes,
+# and a reboot clears: the lock its verbs take, and the note a let-go
+# leaves while the folder is unmounted.
+beside() {
+  local folder=$1
+  echo "/run/cargo-builds${folder//\//-}.$2"
+}
+
+# The image and folder a let-go has unmounted and not yet mounted again.
+unmounted=()
+
+# Mounts the folder a let-go unmounted, where it ends before it has, as
+# when a step of attaching fails or the unit is stopped: through the loop
+# device the image is still attached to, or a new one, as it was. Its note
+# stays where that fails, for the next let-go to attach it.
+back() {
+  local image=${unmounted[0]} folder=${unmounted[1]} listing loop note
+  if ! mountpoint -q "$folder"; then
+    listing=$(losetup -n -O NAME -j "$image")
+    read -r loop <<<"$listing"
+    if [ -z "$loop" ]; then
+      loop=$(losetup --find --show --direct-io=on "$image")
+    fi
+    mount -o noatime,discard "$loop" "$folder"
+    printf 'cargo-builds: %s is mounted again as it was, its let-go having ended early\n' \
+      "$folder" >&2
+  fi
+  note=$(beside "$folder" unmounted)
+  rm -f -- "$note"
 }
 
 # Copies a mounted image afresh where nothing holds its folder: a start
@@ -282,50 +369,103 @@ detach() {
 # it, leaving all as it was, and attaches it again, where the copy is
 # made. Meanwhile the folder is the bare one underneath, root's, so a
 # build begun in those seconds fails to make its own in it, where one
-# begun before holds the mount and stops the unmounting. So it's run in
-# the small hours, and asked only of an image a start would copy.
+# begun before holds the mount and stops the unmounting. So its unit asks
+# by night, which the script holds to itself, from 01:00 to 06:00, since
+# a laptop asleep at the timer's hour fires it on waking; and it's asked
+# only of an image the attaching will copy, by the same rule (wanted).
+#
+# A let-go that ends with the folder unmounted, as when it's killed,
+# leaves a note, and the next one, at any hour, attaches the folder
+# again. One whose unmounting leaves the filesystem open elsewhere, as
+# under a container's own mount of it, mounts it back through the same
+# loop device, since a second one would give one filesystem two writers.
+# Either that or an attaching that copied nothing puts it off a week.
 idle() {
-  local image=$1 folder=$3 disk kind recent held size blocks free block used loop why
-  if [ ! -e "$image" ] || ! mountpoint -q "$folder"; then
+  local night=$1
+  shift
+  local image=$1 folder=$3 note disk kind held used copy loop why before after still hour
+  note=$(beside "$folder" unmounted)
+  if ! mountpoint -q "$folder"; then
+    if [ -e "$note" ]; then
+      printf 'cargo-builds: %s was left unmounted by a let-go that ended early, %s\n' \
+        "$folder" "so it is attached again" >&2
+      attach "$@"
+      rm -f -- "$note"
+    fi
     return 0
+  fi
+  rm -f -- "$note"
+  if [ ! -e "$image" ]; then
+    return 0
+  fi
+  if [ "$night" = by-night ]; then
+    hour=$(date +%-H)
+    if [ "$hour" -lt 1 ] || [ "$hour" -ge 6 ]; then
+      return 0
+    fi
   fi
   disk=$(dirname "$image")
   kind=$(stat -f -c %T "$disk") || return 0
   if [ "$kind" != btrfs ]; then
     return 0
   fi
-  recent=$(find "$image.left" -mtime -7 2>/dev/null) || recent=""
-  if [ -n "$recent" ]; then
-    return 0
-  fi
   sync -f "$folder" || return 0
   sync -f "$disk" || return 0
   held=$(held_on_disk "$image")
-  size=$(stat -c %s "$image") || return 0
-  # What its files use, as the mounted filesystem counts it, which leaves
-  # out its own tables; the copy counts those once it's unmounted.
-  read -r blocks free block < <(stat -f -c '%b %f %S' "$folder") || return 0
-  used=$(((blocks - free) * block))
-  if [ $((held - used)) -le $((size / 16)) ] || [ "$used" -gt $((size / 4)) ]; then
+  used=$(used_mounted "$image" "$folder")
+  copy=$(wanted "$image" "$held" "$used")
+  if [ "$copy" != yes ]; then
     return 0
   fi
   loop=$(findmnt -n -o SOURCE --target "$folder") || return 0
+  before=$(stat -c %i "$image") || return 0
+  touch "$note"
   if ! why=$(umount "$folder" 2>&1); then
+    rm -f -- "$note"
     printf 'cargo-builds: %s is left mounted, and its image as it was: %s\n' "$folder" "$why"
     return 0
   fi
+  unmounted=("$image" "$folder")
+  trap back EXIT
   losetup -d "$loop" || true
-  attach "$@"
+  still=$(losetup -n -O NAME -j "$image" 2>/dev/null) || still=""
+  if [ -n "$still" ]; then
+    mount -o noatime,discard "$loop" "$folder"
+    touch "$image.left" || true
+    printf 'cargo-builds: %s is open elsewhere once unmounted, as under a mount of its own, %s\n' \
+      "$image" "so it's mounted as it was and not asked again for a week" >&2
+  else
+    attach "$@"
+    after=$(stat -c %i "$image") || after=$before
+    if [ "$after" = "$before" ]; then
+      touch "$image.left" || true
+      printf 'cargo-builds: %s was unmounted and not copied, %s\n' \
+        "$image" "so it is not asked again for a week" >&2
+    fi
+  fi
+  trap - EXIT
+  rm -f -- "$note"
 }
 
-# One at a time, by a lock beside the folder: a switch's reload arriving
-# while an image is copied would otherwise clear the copy away as one cut
-# short.
+# One at a time, by a lock in /run that root alone opens: a switch's
+# reload arriving while an image is copied would otherwise clear the copy
+# away as one cut short. A verb that finds another at work says it waits,
+# for a copy's fifteen minutes at most, and then ends 75 rather than hang
+# a switch for good.
 alone() {
-  local folder=$1 lock
-  mkdir -p "$(dirname "$folder")"
-  exec {lock}>"$folder.lock"
-  flock "$lock"
+  local file lock mask
+  file=$(beside "$1" lock)
+  mask=$(umask)
+  umask 077
+  exec {lock}>>"$file"
+  umask "$mask"
+  if ! flock -n "$lock"; then
+    echo "cargo-builds: waits for another of its verbs to end, a copy's minutes at most" >&2
+    if ! flock -w 900 "$lock"; then
+      echo "cargo-builds: another of its verbs still holds $file after 15 minutes" >&2
+      exit 75
+    fi
+  fi
 }
 
 # Says how it's asked and ends 64, where it's given under COUNT words.
@@ -348,8 +488,8 @@ cargo-builds  give cargo's builds a filesystem of their own
   An image holding far more of a Btrfs disk than its
   filesystem uses is copied afresh before it's mounted.
   let-go does that for a mounted image, attaching it
-  again, where nothing holds FOLDER. Its units run all
-  three.
+  again, where nothing holds FOLDER, and with --by-night
+  only from 01:00 to 06:00. Its units run all three.
 
 EXAMPLES
   cargo-builds attach /var/cache/cargo-builds.img 96G \
@@ -361,6 +501,7 @@ EXAMPLES
 EXIT
   0   attached or detached, or left as it was, saying why
   64  asked wrongly
+  75  another of its verbs held its lock for 15 minutes
   else what failed: losetup, mkfs, e2fsck or mount
 EOF
     ;;
@@ -372,9 +513,14 @@ EOF
     ;;
   let-go)
     shift
+    night=any-hour
+    if [ "${1-}" = --by-night ]; then
+      night=by-night
+      shift
+    fi
     asked 3 $#
     alone "$3"
-    idle "$@"
+    idle "$night" "$@"
     ;;
   detach)
     shift
