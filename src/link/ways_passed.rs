@@ -9,7 +9,9 @@
 //! end to its name before it said one: over a link nothing held,
 //! its word keeps alive the very way already held as its own or
 //! its maker's, and writes and changes no other
-//! ([`Passing::named_ahead`]). A way passed on is kept only from the machine that
+//! ([`Passing::named_ahead`]); a maker kept on an end's own first
+//! word is none for this, and a way heard from it stands as it
+//! said it ([`Maker::OnItsWord`]). A way passed on is kept only from the machine that
 //! made this one or from one that has said its own, only where none
 //! is held for its name, and never for that maker's name from
 //! another, so no machine's way is written over by another's word.
@@ -633,7 +635,8 @@ impl Passing {
     /// more, so its word writes no record anew and changes no way
     /// held: it is kept only where the very way already stands as
     /// its machine's own word or its maker's
-    /// ([`Self::stands_already`]), and else let go. A way kept as
+    /// ([`Self::stands_already`]), and else let go, the log told
+    /// why ([`Self::let_go`]). A way kept as
     /// heard from its own machine is one a maker says on to each
     /// machine it made, which keeps it as its maker's word
     /// ([`Self::say`]), so an end first to say a name, or let in by
@@ -648,11 +651,7 @@ impl Passing {
         }
         let file = self.folder.join(&name);
         if !self.named_ahead && !self.stands_already(&way, now, maker) {
-            return Err(format!(
-                "it is {name}'s own, and a machine's own word of its way, said over a link \
-                 nothing held to its name before it said one, keeps only the very way \
-                 already held as its own word or its maker's"
-            ));
+            return Err(self.let_go());
         }
         let heard = Heard {
             way,
@@ -660,6 +659,30 @@ impl Passing {
             at: now,
         };
         keep_one(&file, &heard).map_err(|error| cant_be_kept(&name, &error))
+    }
+
+    /// Why the other end's own word of its way, said over a link
+    /// nothing held to its name, is let go
+    /// ([`Self::hear_its_own`]). The words say which maker's word
+    /// such a way is kept as, one a record laid as this machine was
+    /// made names: said as «its maker's», they read false beside a
+    /// way held as heard from a maker kept on an end's own first
+    /// word (our council on the first-word maker, 000052: F2, F14,
+    /// F18). They name neither the machine the record holds nor its
+    /// mark, whatever the way is held as: an end's lines go to the
+    /// log of the machine that dialled it, so over a link dialled
+    /// in the end let go reads them, and words that named either
+    /// told an end nothing held to its name which machine this one
+    /// keeps as its maker and on what, which no other line says to
+    /// it (our council on these words, 000054: F1, F13, F18).
+    fn let_go(&self) -> String {
+        let name = &self.other;
+        format!(
+            "it is {name}'s own, and a machine's own word of its way, said over a link \
+             nothing held to its name before it said one, keeps only the very way already \
+             held as its own word, or as the word of the maker a record laid as this \
+             machine was made names"
+        )
     }
 
     /// Whether the folder of ways lists fewer entries than the ways a
@@ -691,7 +714,9 @@ impl Passing {
     /// only the maker's saying keeps its name there. Past that, or
     /// where the machine says another way, the record is its
     /// machine's own as of now, so a way never lapses for the
-    /// maker's silence.
+    /// maker's silence, but over a link nothing held to its name
+    /// where that maker was kept on an end's own first word
+    /// ([`Self::stands_already`]).
     fn stands_as_its_makers(&self, way: &Way, now: Timestamp, maker: &Maker) -> bool {
         let Some(made) = maker.another() else {
             return false;
@@ -1818,6 +1843,7 @@ mod tests {
             Maker::Unknown,
             Maker::TheOther,
             Maker::Another("heron".to_owned()),
+            Maker::OnItsWord("heron".to_owned()),
             Maker::Unread("it names no machine".to_owned()),
         ];
         for maker in makers {
@@ -1889,6 +1915,86 @@ mod tests {
                 "the very way held as heard from {from} at {at}"
             );
         }
+    }
+
+    // A maker kept on an end's own first word is no laid one. The
+    // very way held as heard from it stays its word, name and time,
+    // on the word of an end nothing held, however long ago it said
+    // it, where a laid maker's past three hours becomes the
+    // machine's own. The way held as the machine's own is kept
+    // alive as ever, and an end held to its name ahead takes the
+    // record as its own. No test beside the code built such a
+    // maker (our council on the first-word maker, 000052: F3, F6,
+    // F15, F22).
+    #[test]
+    fn an_unheld_ends_own_word_takes_no_way_heard_from_a_first_word_maker() {
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let maker = Maker::OnItsWord("heron".to_owned());
+        let lately = now - SignedDuration::from_hours(1);
+        let long_ago = now - SignedDuration::from_hours(4);
+        let stands = [
+            ("osprey", lately, ("osprey", now)),
+            ("heron", long_ago, ("heron", long_ago)),
+            ("heron", lately, ("heron", lately)),
+        ];
+        for (from, at, (then_from, then_at)) in stands {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            holds(dir.path(), "osprey", from, at);
+            let mut passing = with_osprey_unheld(dir.path());
+            passing.hear(vec![says("osprey", now)], now, &maker);
+            assert_eq!(
+                record(dir.path(), now),
+                Some((then_from.to_owned(), way("osprey"), then_at)),
+                "the very way held as heard from {from} at {at}"
+            );
+        }
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        holds(dir.path(), "osprey", "heron", long_ago);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says("osprey", now)], now, &maker);
+        assert_eq!(
+            record(dir.path(), now),
+            Some(("osprey".to_owned(), way("osprey"), now)),
+            "an end held to its name ahead takes the record as its own"
+        );
+    }
+
+    // The word let go for a first-word maker was let go with the
+    // words any other is: that it «keeps only the very way already
+    // held as its own word or its maker's», where the way on disk
+    // IS held as heard from the machine `made-by` names (000052:
+    // F2, F14, F18). The words say which maker counts. They name
+    // neither the machine the record holds nor its mark: an end's
+    // lines go to the log of the machine that dialled it, so over
+    // a link dialled in the end let go reads them, and a line that
+    // named either told an end nothing held to its name which
+    // machine this one keeps as its maker, and on what (our
+    // council on these words, 000054: F1, F13, F18).
+    #[test]
+    fn an_unheld_ends_word_let_go_for_a_first_word_maker_names_no_maker_nor_mark() {
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let maker = Maker::OnItsWord("heron".to_owned());
+        let long_ago = now - SignedDuration::from_hours(4);
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        holds(dir.path(), "osprey", "heron", long_ago);
+        let mut passing = with_osprey_unheld(dir.path());
+        passing.hear(vec![says("osprey", now)], now, &maker);
+        let told = passing.refused.iter();
+        let told: Vec<_> = told.filter(|line| line.contains("osprey's own")).collect();
+        assert!(
+            told.iter().any(|line| {
+                line.contains(
+                    "or as the word of the maker a record laid as this machine was made names",
+                )
+            }),
+            "the log is told which maker's word such a way is kept as: {told:?}"
+        );
+        assert!(
+            !told
+                .iter()
+                .any(|line| line.contains("heron") || line.contains("made-by")),
+            "a line the end let go may read names the maker kept, or its mark: {told:?}"
+        );
     }
 
     // A way held as heard from any other end is that end's word:
