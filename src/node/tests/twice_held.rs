@@ -23,6 +23,12 @@ async fn held_twice(shared: &Shared<Memory>) -> BTreeMap<String, Value> {
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
+    on_record(shared)
+}
+
+/// The machines the node's record of each session here says hold it
+/// twice, by session, of those that say any, as it stands now.
+fn on_record(shared: &Shared<Memory>) -> BTreeMap<String, Value> {
     let sessions = shared.lock().state.sessions();
     (sessions.iter())
         .map(|session| serde_json::to_value(session).expect("a session is written"))
@@ -143,6 +149,26 @@ impl Drop for AbortOnDrop {
     fn drop(&mut self) {
         self.0.abort();
     }
+}
+
+// A test lead's row of 10 December 2026: what a link says held twice
+// wakes a judgement of its own, as the node runs, with nothing else
+// to wake one and nobody asking.
+#[tokio::test(start_paused = true)]
+async fn what_a_link_says_held_twice_the_record_says_with_nothing_else_to_wake_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = skiff_holding(dir.path());
+    let _judging = AbortOnDrop(tokio::spawn(shared.clone().judge_on_twice()));
+    let carry = json!({"Carry": {"machine": "kestrel", "reopens": true}});
+    let (_lines, mut writing) = carried(&shared, &carry).await;
+    said(&mut writing, &json!({"twice": ["lane-7"]})).await;
+
+    let seven = twice_by(&["lane-7"], &["kestrel"]);
+    let until = tokio::time::Instant::now() + PATIENCE;
+    while on_record(&shared) != seven && tokio::time::Instant::now() < until {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(on_record(&shared), seven, "lane-7 held twice by kestrel");
 }
 
 #[tokio::test(start_paused = true)]
