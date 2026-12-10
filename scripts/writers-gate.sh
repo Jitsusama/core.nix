@@ -233,9 +233,26 @@ aged=
 # after 10 December 2026's fourth neither stood in the log, so a
 # head read against another place's main, or tested by another
 # program, showed nowhere.
+# An address is said without whoever it names before its host, who
+# may be a key: a log is carried to other rooms. Until the change
+# after 10 December 2026's sixth an address handed with one was said
+# as handed.
+hostward() {
+  sed -E 's#^([A-Za-z][A-Za-z0-9+.-]*://)[^/@]*@#\1#'
+}
+named=$(hostward <<< "${from}")
+named=${named:0:200}
 if [[ ${from} != origin ]]; then
-  echo "WRITERS_GATE_FROM names ${from:0:200}: main is fetched from there" >> "${L}"
+  echo "WRITERS_GATE_FROM names ${named}: main is fetched from there" >> "${L}"
 fi
+# The address itself is said as git reads it, whatever names it:
+# what `origin` or a name handed stands for is the checkout's and
+# the account's settings' to say, one that rewrites another among
+# them, and until the change after 10 December 2026's sixth a main
+# fetched from another repository by such a setting showed nowhere.
+reads=$(git ls-remote --get-url "${from}" 2>> "${L}" | hostward) || reads=
+echo "main is fetched from ${reads:0:200}, as git reads ${named} by this checkout's" \
+  "and this account's settings" >> "${L}"
 if [[ -n ${RED_FIRST_CARGO:-} ]]; then
   echo "RED_FIRST_CARGO names ${RED_FIRST_CARGO:0:200}: red-first runs that as cargo" >> "${L}"
 fi
@@ -294,7 +311,7 @@ fetched() {
 # after 10 December 2026's fourth the run went on with whatever main
 # the checkout last held, and red-first read the head against that.
 fetched +refs/heads/main:refs/remotes/origin/main || {
-  echo "main can't be fetched from ${from:0:200}, so nothing here says what main holds" >> "${L}"
+  echo "main can't be fetched from ${named}, so nothing here says what main holds" >> "${L}"
   end no-main
   exit 1
 }
@@ -702,7 +719,7 @@ fi
 # another head's.
 if [[ ${TIP} != none ]]; then
   had "${TIP}" || {
-    echo "the tip ${TIP} can't be had from ${from:0:200}, so nothing is run at it" >> "${L}"
+    echo "the tip ${TIP} can't be had from ${named}, so nothing is run at it" >> "${L}"
     end no-tip
     exit 1
   }
