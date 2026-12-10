@@ -21,9 +21,9 @@
   runs, a night with a step to run and nowhere to keep them failing in its own words; a step
   something else kills as it runs is said as killed; a step moves ten data chunks or four of
   metadata at the most, says what it moved and left, and is gone over again only while it
-  moved that many and left more room; and with under a fifth of the room wanted in no chunk, read again at each
-  ask, data chunks are balanced with someone there, a chunk a step that isn't ended for them,
-  with a rest after each, until that fifth is in no chunk, saying once as each such stretch
-  begins and once what was in no chunk before and after it, while metadata chunks are never
-  packed with someone there
+  moved that many and left more room; and with under a fifth of the room wanted in no chunk,
+  read again at each ask, data chunks are balanced with someone there, a chunk a step that
+  isn't ended for them, with a rest after each, until that fifth is in no chunk, saying once as
+  each such stretch begins and once what was in no chunk before and after it, while metadata
+  chunks are never packed with someone there
 ''
