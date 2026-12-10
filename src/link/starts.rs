@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 
 use crate::client::Client;
 use crate::hold::end::Asker;
@@ -394,6 +394,10 @@ struct Links {
     /// The machines whose link the node lets rest ([`Asks::resting`]):
     /// none ever, where the node didn't say.
     at_rest: AtRest,
+    /// What tells each link the node keeps in its own process that
+    /// what this machine says of itself moved ([`Asks::machine_moved`]),
+    /// made as the first link listens or the first move is said.
+    moved: Option<watch::Sender<u64>>,
     /// How a command runs on each machine the node has dialled, kept even
     /// when a link that machine dialled carries what it is asked instead.
     ways: HashMap<String, There>,
@@ -472,7 +476,54 @@ async fn waited(
     Ok(answered.ok())
 }
 
+/// What tells a link begun with `starting` that what its machine
+/// says of itself moved ([`Asks::machine_moved`]): none but for a
+/// link the node keeps in its own process, the one kind the node
+/// can wake.
+pub(super) fn moves_of(starting: Option<&Starting>) -> Option<watch::Receiver<u64>> {
+    match starting?.asking.as_ref()? {
+        Asking::Kept(asks, _) => Some(asks.moves()),
+        Asking::Dialled => None,
+    }
+}
+
+/// Waits until `moves` says another move, or forever where there
+/// is none or what said them is gone, which it then lets go, so one
+/// that is gone is never waited on again.
+pub(super) async fn moved(moves: &mut Option<watch::Receiver<u64>>) {
+    if let Some(told) = moves.as_mut()
+        && told.changed().await.is_ok()
+    {
+        return;
+    }
+    *moves = None;
+    std::future::pending::<()>().await;
+}
+
 impl Asks {
+    /// Tells each link the node keeps in its own process that what
+    /// this machine says of itself moved, so each says its machine
+    /// again now rather than at its next keep: one frame a link, and
+    /// nothing dialled. The node says it as the file that marks
+    /// whether the person is here changes
+    /// ([`super::here_watch`]), which paces it.
+    pub fn machine_moved(&self) {
+        self.moves_said()
+            .send_modify(|moves| *moves = moves.wrapping_add(1));
+    }
+
+    /// What hears each [`Self::machine_moved`] said from here on.
+    fn moves(&self) -> watch::Receiver<u64> {
+        self.moves_said().subscribe()
+    }
+
+    /// What says each move, made the first time it is asked for.
+    fn moves_said(&self) -> watch::Sender<u64> {
+        let mut links = self.lock();
+        let said = links.moved.get_or_insert_with(|| watch::channel(0).0);
+        said.clone()
+    }
+
     /// The asks of a node in `realm`, which builds the words that join
     /// what another machine starts for it in that realm
     /// ([`Self::joined_from_here`]).

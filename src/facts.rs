@@ -303,23 +303,34 @@ impl HereMark {
     /// in fewer, and one holding more holds neither word alone.
     const MOST: u64 = 16;
 
+    /// How long after a file read empty it is read once more, and
+    /// how lately it must have been written for that: a desktop
+    /// that empties the file and then writes its word leaves it
+    /// empty for a moment, and a reader that met it then would say
+    /// no mark where there is one. A file left empty longer than
+    /// this holds no word, and is read once.
+    const EMPTY_AGAIN: std::time::Duration = std::time::Duration::from_millis(100);
+
     /// The mark `file` holds, with when it was last written, or none
     /// where it is no plain file, can't be read, or holds anything
     /// but `here` or `away` with or without space about it. No more
     /// than [`Self::MOST`] bytes are read, whatever the file holds.
+    /// One that reads empty within [`Self::EMPTY_AGAIN`] of its
+    /// writing is read once more that long after, on the thread
+    /// that asked, before it is said to hold no word.
     #[must_use]
     pub fn read(file: &Path) -> Option<Self> {
-        use std::io::Read as _;
-        // A plain file alone is opened: a pipe laid there would hold
-        // whoever opens it, which is the node as it says its machine.
-        if !std::fs::metadata(file).ok()?.is_file() {
-            return None;
+        let (mut word, mut written) = Self::word(file)?;
+        let lately = || {
+            let since = jiff::Timestamp::now()
+                .as_millisecond()
+                .saturating_sub(written);
+            u128::try_from(since).is_ok_and(|since| since <= Self::EMPTY_AGAIN.as_millis())
+        };
+        if word.trim().is_empty() && lately() {
+            std::thread::sleep(Self::EMPTY_AGAIN);
+            (word, written) = Self::word(file)?;
         }
-        let opened = std::fs::File::open(file).ok()?;
-        let written = opened.metadata().ok()?.modified().ok()?;
-        let written = jiff::Timestamp::try_from(written).ok()?.as_millisecond();
-        let mut word = String::new();
-        opened.take(Self::MOST).read_to_string(&mut word).ok()?;
         let mark = match word.trim() {
             "here" => Here::Here,
             "away" => Here::Away,
@@ -330,6 +341,29 @@ impl HereMark {
             written,
             heard: None,
         })
+    }
+
+    /// What `file` holds, [`Self::MOST`] bytes of it at the most,
+    /// and when it was last written, in milliseconds since 1970:
+    /// none where it can't be opened or read, or is no plain file.
+    fn word(file: &Path) -> Option<(String, i64)> {
+        use rustix::fs::{Mode, OFlags};
+        use std::io::Read as _;
+        // Opened without waiting and judged once open: a pipe laid
+        // there would hold whoever opens it to read, which is the
+        // node as it says its machine, and a file judged plain by
+        // its path could be a pipe by the time it is opened.
+        let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
+        let opened = rustix::fs::open(file, flags, Mode::empty()).ok()?;
+        let opened = std::fs::File::from(opened);
+        let facts = opened.metadata().ok()?;
+        if !facts.is_file() {
+            return None;
+        }
+        let written = jiff::Timestamp::try_from(facts.modified().ok()?).ok()?;
+        let mut word = String::new();
+        opened.take(Self::MOST).read_to_string(&mut word).ok()?;
+        Some((word, written.as_millisecond()))
     }
 }
 

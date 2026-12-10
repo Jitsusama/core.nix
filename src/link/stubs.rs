@@ -619,17 +619,29 @@ impl Written {
         Self { bare, links }
     }
 
-    /// What `said` says more than this.
+    /// What `said` says more than this. When this end heard
+    /// whether the person is at the machine
+    /// ([`crate::facts::HereMark::heard`]) moves with each saying,
+    /// so it is set aside: a word said again unchanged is written
+    /// with the links the last written had and what it gained
+    /// ([`More::Links`]), which rewrites nothing but when it was
+    /// heard.
     pub fn more(&self, said: &Machine) -> More {
         let mut bare = said.clone();
         bare.links.clear();
+        let heard_then = (self.bare.here_mark.as_ref()).and_then(|mark| mark.heard);
+        let heard_now = bare
+            .here_mark
+            .as_mut()
+            .map(|mark| std::mem::replace(&mut mark.heard, heard_then));
         if *self.bare != bare {
             return More::Else;
         }
+        let heard_again = heard_now.is_some_and(|heard| heard != heard_then);
         let gained = |one: &&String| !self.links.contains(one);
         let mut all = self.links.clone();
         all.extend(said.links.iter().filter(gained).cloned());
-        if all.len() == self.links.len() {
+        if all.len() == self.links.len() && !heard_again {
             return More::Nothing;
         }
         all.sort_unstable();
@@ -648,7 +660,8 @@ impl Written {
 pub enum More {
     /// Nothing, so it isn't written.
     Nothing,
-    /// Only a machine it links: these, the ones it says with the ones
+    /// Only a machine it links, or when its word of the person was
+    /// heard: these, the ones it says with the ones
     /// the last written linked. It is written linking them all, so
     /// links that drop and come back by turns, as a room's all do
     /// after it restarts, are each written once and not at each
