@@ -414,19 +414,16 @@ pub struct Guard {
     /// or the keep that held it off. For the daemon's own surveys to
     /// say: a plan's survey finds them too, and says nothing.
     unoffered: BTreeMap<String, String>,
-    /// What the last whole survey did, as its journal line, until a
-    /// daemon's own survey says it.
+    /// The last whole survey's journal line, until a daemon's own says it.
     survey_said: Option<crate::journal::Line>,
-    /// What the markers of parked sessions held lately, which stays held
-    /// a few minutes past a marker's going.
+    /// What parked sessions' markers held lately, held past their going.
     lingering: crate::parks::Lingering,
     /// What the last survey offered, less what passes took since, so a
     /// holder can say how much of it the guard may clear, and how much a
     /// clear would take now; none before the first survey, which a disk
     /// well under its budget may not make for six hours.
     offered: Option<crate::holders::Offers>,
-    /// What surveys sized, so the next sizes again only what changed
-    /// since.
+    /// What surveys sized, so the next sizes only what changed since.
     sizes: crate::sizes::Sizes,
     /// Whether the holders are to be measured again on the next step,
     /// a clear having just changed them, and what clears took from since.
