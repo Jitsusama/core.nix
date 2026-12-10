@@ -90,6 +90,19 @@ impl Room {
         says(writing, frames).await;
     }
 
+    /// Says each of `frames` to skiff in one write, so no turn of
+    /// skiff's falls between them: its link takes them off the pipe
+    /// together, as it takes what a room said while it was busy.
+    pub(super) async fn breathes(&mut self, frames: &[link::Frame]) {
+        let writing = self.writing.as_mut().expect("the room opened its link");
+        let mut breath = Vec::new();
+        for frame in frames {
+            serde_json::to_writer(&mut breath, frame).expect("a frame is written");
+            breath.push(b'\n');
+        }
+        writing.write_all(&breath).await.expect("the room speaks");
+    }
+
     /// Ends its link, as a room that stops does.
     pub(super) async fn stops(&mut self) {
         let mut writing = self.writing.take().expect("the room opened its link");
