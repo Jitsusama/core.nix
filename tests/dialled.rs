@@ -342,9 +342,22 @@ impl Log {
     /// what it says to its log, read as it is said so the node never
     /// waits to say it.
     fn of(home: &Path) -> (Running, Self) {
+        Self::of_node(node(home))
+    }
+
+    /// Kestrel's node started in `home` as [`Self::of`] starts it,
+    /// told besides to write the ways it holds to `told`: a file of
+    /// SSH links in that file's folder is the one written from them.
+    fn writing_ways(home: &Path, told: &Path) -> (Running, Self) {
+        let mut node = node(home);
+        node.arg("--ways").arg(told);
+        Self::of_node(node)
+    }
+
+    /// `node` started, with what it says to its log.
+    fn of_node(mut node: Command) -> (Running, Self) {
         let mut node = Running(
-            node(home)
-                .stderr(Stdio::piped())
+            node.stderr(Stdio::piped())
                 .spawn()
                 .expect("the node starts"),
         );
@@ -1108,6 +1121,76 @@ fn a_room_holds_to_no_name_a_line_its_files_unended_last_line_names_and_says_so(
          its line is dialled held to no name, as one it names nothing for, until it is taken \
          out of its files for two reads and put back, or the node starts again",
     );
+}
+
+/// Lays in `home` the record of which machine made kestrel, as it is
+/// laid when a machine is made: before its node first starts.
+fn made_by(home: &Path, maker: &str) {
+    let state = home.join("s").join("mycelium");
+    fs::create_dir_all(&state).expect("its state folder is made");
+    fs::write(state.join("made-by"), format!("{maker}\n")).expect("the record is laid");
+}
+
+/// What a room's log says of a line its file names as its far end
+/// says, as the link opens.
+const HELD_AHEAD: &str = "wren is reached by a line of this node's SSH file that its file names \
+                          so: it is held to that name before its hello";
+
+// A room is given two files of SSH links: one written from its
+// maker's list, and one written from the ways it holds, which lies
+// in the folder of the file its node writes those ways to. A name
+// the second gives a line is its maker's word where the way it was
+// written from was heard from the maker, and holds the line's far
+// end as any name does.
+#[test]
+fn a_room_holds_to_its_name_a_line_its_ways_file_names_by_its_makers_word() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[("wren", "192.0.2.10")], &there);
+    made_by(home, "tern");
+    named(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+
+    log.says(HELD_AHEAD);
+}
+
+// And where the way was heard from the very machine the name is,
+// over a link something held to that name.
+#[test]
+fn a_room_holds_to_its_name_a_line_its_ways_file_names_by_that_machines_own_word() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[], &there);
+    made_by(home, "skiff");
+    kept_anew(
+        &home.join("s").join("mycelium").join("ways"),
+        "wren",
+        "192.0.2.10",
+    );
+    named(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+
+    log.says(HELD_AHEAD);
+}
+
+// The file written from its maker's list lies elsewhere, and names
+// as it did whatever the ways kept say of whom a way was heard
+// from: each line of it is the maker's word.
+#[test]
+fn a_room_holds_to_its_name_a_line_named_by_a_file_that_lies_apart_from_its_ways() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[("wren", "192.0.2.10")], &there);
+    made_by(home, "skiff");
+    named(home, &there);
+    let apart = home.join("apart");
+    fs::create_dir(&apart).expect("a folder apart");
+    let (_node, log) = Log::writing_ways(home, &apart.join("told"));
+
+    log.says(HELD_AHEAD);
 }
 
 /// Stands in for a provider's program, and for the room it reaches:
