@@ -25,6 +25,9 @@ let
   plain = "/[A-Za-z0-9@_+=:,./-]+";
   # Whether the source the node is built from names the flag, read as
   # text: a node from before the flag would end as it starts if told.
+  # A build a Linux node's link names in its place is asked itself, as
+  # it is started, and not told a flag it doesn't list
+  # (starts-its-link.sh).
   main = "${mycelium}/src/main.rs";
   knowsIt =
     mycelium ? outPath
@@ -58,7 +61,9 @@ in
       machine made. A source that names no such flag is not told and the
       switch warns, rather than the node ending as it starts. On Linux,
       where no switch restarts a node, it takes hold at each node's next
-      start.
+      start, and a node started as an older build its link names, one
+      that lists no such flag, is not told either: its journal says so
+      at that start, and no switch does.
     '';
   };
 
