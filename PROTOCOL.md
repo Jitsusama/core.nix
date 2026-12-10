@@ -9811,8 +9811,8 @@ chosen. On a room that fence is
 the one its node started the seat's hold in, or a stricter one the
 seat says or has shown, so a seat in a hold its node says strict or
 says no fence of, or in no hold of its node's, is neither chosen to
-be carried nor carried. A sleep reads no fence, so such a seat is
-put to sleep as any is. Carries from here are judged
+be carried nor carried. A sleep reads no fence, and a room's look
+puts no seat to sleep, as said below. Carries from here are judged
 and kept one at a time. A session carried by anyone within the day
 stays, whether this node kept the carry or another machine's node
 told of it, and one whose carry was refused once it was kept
@@ -10040,8 +10040,14 @@ another account tells who orchestrates by its own record of
 orchestrations and its lanes' words alone, and each of its lines
 says so as `orchestrators_by`. What that costs: a seat that only the
 quests' record at home names as another quest's orchestrator is
-chosen on a room as any seat is, to be put to sleep as to be
-carried. Where its record of its maker can't be read, or names its
+chosen on a room as any seat is, to be carried. No seat is put to
+sleep there: a look that tells who orchestrates so chooses no
+session for a sleep, since that seat would sleep as any seat and a
+room's node wakes a parked seat for fewer lines than a person's
+machine wakes one. Where memory held short leaves such a look doing
+nothing, its line says that it puts no session to sleep and why,
+and a carry is judged as it would be, of sessions that never
+slept. Where its record of its maker can't be read, or names its
 maker and the node doesn't read its maker by it (the mark, or what
 its machine declares not read as a worker's), or its sessions run as
 its own account, who orchestrates can't be told there either, and

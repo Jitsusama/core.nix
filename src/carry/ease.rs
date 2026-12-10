@@ -310,6 +310,9 @@ pub struct History {
     /// Why its node carries no session at all to ease it, where it
     /// last said so.
     carries_none: Option<String>,
+    /// Why its look puts no session at all to sleep, where it was
+    /// last told so.
+    sleeps_none: Option<String>,
     /// How many of the machine's sessions the latest look was handed
     /// none of, each chosen within [`PIN`].
     passed_over: usize,
@@ -334,6 +337,7 @@ impl Default for History {
             on_way: Vec::new(),
             kept_from: KeptFrom::new(),
             carries_none: None,
+            sleeps_none: None,
             passed_over: 0,
             chosen: BTreeSet::new(),
             kept_eases: Err(
@@ -505,6 +509,16 @@ impl History {
     /// each time it is asked.
     pub fn carries_none(&mut self, why: Option<String>) {
         self.carries_none = why;
+    }
+
+    /// Notes `why` this machine's look puts no session at all to
+    /// sleep, where it puts none, as where it tells who orchestrates
+    /// with no quest's record to read. A look told so chooses none
+    /// for a sleep, says why where memory held short leaves it doing
+    /// nothing, and judges a carry as it would, of sessions that
+    /// never slept.
+    pub fn sleeps_none(&mut self, why: Option<String>) {
+        self.sleeps_none = why;
     }
 
     /// Those of `peers` the node's own carry may take `session` to,
@@ -725,8 +739,12 @@ pub fn choose(
             here.name
         ));
     }
+    // Told why it puts none to sleep, it chooses none, and says why
+    // where memory held short would have put one to sleep.
+    let unslept = history.sleeps_none.as_ref().filter(|_| short);
     let sleepy: Vec<String> = cells
         .iter()
+        .filter(|_| history.sleeps_none.is_none())
         .filter(|cell| !cell.asleep && cell.stays(here.name).is_none())
         .map(|cell| cell.session.id.clone())
         .collect();
@@ -758,14 +776,24 @@ pub fn choose(
                 why: None,
             };
         }
+        let none = unslept.map_or_else(
+            || "no more sessions to sleep".to_owned(),
+            |why| format!("no session to sleep, {why}"),
+        );
         return nothing(format!(
-            "{} puts no more sessions to sleep, and isn't held over while another machine \
-             has room to carry one to",
+            "{} puts {none}, and isn't held over while another machine has room to carry \
+             one to",
             here.name
         ));
     }
     if !sleep_first {
-        return carry(here, cells, reading, history, now);
+        return match (carry(here, cells, reading, history, now), unslept) {
+            (Choice::Nothing { why }, Some(unslept)) => nothing(format!(
+                "{why}; and {} puts no session to sleep, {unslept}",
+                here.name
+            )),
+            (choice, _) => choice,
+        };
     }
     // One waiting anew is never carried before it has slept, as no
     // session was before a carry could go while others slept, and a
