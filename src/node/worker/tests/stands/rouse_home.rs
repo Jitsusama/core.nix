@@ -347,3 +347,51 @@ async fn a_question_to_a_named_group_wakes_not_a_seat_led_by_a_name_its_sender_g
     let asked = lands(&shared, &asked).await;
     assert_eq!(woken_for(&wake), Some(asked), "its leader's question");
 }
+
+// The same council: who leads a seat is the seat's own word, and it
+// may say it after its leader's question landed: a presence
+// written before its harness knew who leads it, or a seat handed
+// to another. A line is judged against a seat once for what the
+// seat says of itself, and who it says leads it is part of that:
+// a seat that names its leader anew is judged again for a
+// question still kept here.
+#[tokio::test]
+async fn a_parked_seat_that_names_its_leader_after_the_question_landed_is_woken_for_it() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, holdings) = grouped_room(room.path()).await;
+    let (_, wake, _) = hold_of(&shared);
+    let asked = line(1, ITS, "question");
+    wakes_none(&shared, std::slice::from_ref(&asked)).await;
+    parks_led(&shared, &holdings, Some("7WRKR1")).await;
+    shared.read_sessions();
+    looked(&shared).await;
+    assert_eq!(
+        woken_for(&wake).as_deref(),
+        asked["id"].as_str(),
+        "its leader's question, landed before it said who leads it"
+    );
+}
+
+// And the session that leads a seat goes by more names than the
+// one the seat says: its id, and each address its presence lists,
+// while its lines say the first. A seat that names its leader by
+// another of them is led by it as much, and its leader's question
+// to the seat's group wakes it.
+#[tokio::test]
+async fn a_question_to_a_named_group_wakes_a_seat_that_names_its_leader_by_another_of_its_names() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, holdings) = led_room(room.path(), Some("alt002")).await;
+    let (_, wake, _) = hold_of(&shared);
+    goes_by_elsewhere(&shared, "0a11", &["7WRKR1", "ALT002"]);
+    let asked = lands(&shared, &line(1, ITS, "question")).await;
+    assert_eq!(
+        woken_for(&wake),
+        Some(asked),
+        "led by another of its leader's addresses"
+    );
+    fs::remove_file(&wake).expect("the wake is taken");
+    parks_led(&shared, &holdings, Some("0A11")).await;
+    shared.read_sessions();
+    let asked = lands(&shared, &line(2, ABOVE, "question")).await;
+    assert_eq!(woken_for(&wake), Some(asked), "led by its leader's id");
+}
