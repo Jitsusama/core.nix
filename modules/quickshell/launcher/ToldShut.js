@@ -216,10 +216,11 @@ function saidShut(kept, { up, walked }, given, at) {
 // wasn't done, and the journal. Held by a word said outright alone, a
 // refusal told as the walked act ran, the commoner road, still waited (a
 // council, 2026-12-10). Only what's told as the act runs is known for a
-// walk's: a daemon's answer heard after the walk has answered, or what an
-// act put off until the launcher is gone tells, is told as any is, since
-// nothing says then whose act it answers, so a walk can still leave one
-// by those roads.
+// walk's: a daemon's answer heard after the walk has answered is told as
+// any is, since nothing says then whose act it answers, so a walk can
+// still leave one by that road. An act put off until the launcher is gone
+// runs as walked too (Launcher.qml's ranWalkedLater), so what it tells then
+// waits for no opening either.
 function toldShut(kept, one, walked) {
     return walked ? kept : waiting(kept, one);
 }

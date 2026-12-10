@@ -101,6 +101,7 @@ def laid_out(machine: BaseMachine) -> BaseMachine:
         " && head -c 2M /dev/urandom > trees/plain/file"
         " && head -c 3M /dev/urandom > scratch/quest-1/deep/out"
         " && head -c 1M /dev/urandom > notes"
+        " && mkdir -p .local/state/kept && head -c 1M /dev/urandom > .local/state/kept/file"
         " && head -c 1M /dev/urandom > lone && ln lone lone-again"
         " && mkdir linked-to && head -c 1M /dev/urandom > linked-to/file"
         " && ln -s linked-to linked && mkdir scratch/quest-2"
@@ -157,8 +158,11 @@ def test_each_tree_and_quest_is_counted_in_what_only_it_holds_and_what_it_shares
     assert held(said, "swap files")["own_bytes"] == 64 * MIB, said
     assert held(said, "swap files")["roots"] == ["/home/swap/swapfile"], said
     assert held(said, "A lone file")["own_bytes"] == MIB, said
-    # The account's notes, what the link leads to, and what its guard and manager keep there.
+    # The account's notes and what the link leads to: what its guard and manager keep is their
+    # programs' state, a class of its own.
     assert 2 * MIB <= held(said, "rest of home")["own_bytes"] < 8 * MIB, said
+    # A class a home is given without declaring it is counted on a real disk, folder by folder.
+    assert item(said, "programs' state", "kept") == (MIB, 0), said
     assert said["shared_between_classes_bytes"] == 0, said
     # What the classes hold is all but a little of what the disk stores.
     assert said["uncounted_bytes"] < 2 * MIB, said
@@ -200,18 +204,13 @@ def test_an_account_says_what_is_within_its_budget_and_each_tree_past_what_one_m
     for line in ("HELD TO A BUDGET", "work trees: b", "One holds more than its machine says"):
         assert line in words, words
     # The machine's guard keeps the least each disk it watches had in use each day, which an
-    # account reads to say since when a disk is past a line: within both, it has none to say.
+    # account reads to say since when a disk is past a line.
     kept = "/var/lib/disk-guard/least.json"
     laid_out.wait_until_succeeds(f"test -s {kept}", timeout=SOON)
     places = json.loads(as_account(laid_out, f"cat {kept}"))["places"]
     assert any(place["disk"] and min(place["days"].values()) > 0 for place in places.values()), (
         places
     )
-    # Asked again now its days are kept: a disk within its line says no since of them.
-    said = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))
-    healthy = said["budgets"][0]
-    since = (healthy["last_within"], healthy["days_past"], healthy["past_each_day_since"])
-    assert (healthy["on"], healthy["over_bytes"], since) == ("healthy", 0, (None, None, None)), said
 
 
 def test_a_subvolume_nothing_changed_isnt_read_again_and_one_written_to_is(

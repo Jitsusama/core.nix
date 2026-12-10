@@ -66,16 +66,107 @@ def test_the_image_holds_only_what_its_builds_use(up: BaseMachine) -> None:
     )
 
 
+def stored(machine: BaseMachine) -> int:
+    """Say how many bytes of data the system's disk stores, as the disk itself counts them."""
+    machine.succeed("btrfs filesystem sync /var/cache")
+    used = "s/^Data,[^:]*: .*Used:\\([0-9]*\\).*/\\1/p"
+    return int(machine.succeed(f"btrfs filesystem usage -b /var/cache | sed -n '{used}'"))
+
+
 def test_an_image_made_whole_hands_back_what_is_free_once_attached(up: BaseMachine) -> None:
-    """An image made before, every byte reserved, is trimmed down to what it holds when attached."""
+    """An image made before, every byte reserved, lets go of all but what it holds when attached.
+
+    Read from the disk, not the file: Btrfs keeps whole a run a hole was punched in while any
+    part of it is named, so a trim alone leaves the file's blocks few and the disk's as they were.
+    On 10 December a laptop's image held 1.3 GB by its blocks and 45.3 GiB of its disk.
+    """
     script = up.succeed(f"systemctl show -P ExecStart {SERVICE}").split("path=")[1].split()[0]
     image, folder = "/var/cache/whole.img", "/mnt/whole"
+    before = stored(up)
     up.succeed(f"touch {image} && chattr +C {image} && fallocate -l 300M {image}")
-    up.succeed(f"mkfs.ext4 -q -E nodiscard {image}")
+    up.succeed(f"mkfs.ext4 -q -E nodiscard {image} && chmod 600 {image}")
     assert allocated(up, image) >= 300 * 1024 * 1024
-    up.succeed(f"{script} attach {image} 300M {folder} joel:users")
+    assert stored(up) - before >= 250 * 1024 * 1024, "reserved whole, the disk stores no more"
+    said = up.succeed(f"{script} attach {image} 300M {folder} joel:users")
     held = allocated(up, image)
     assert held < 300 * 1024 * 1024 / 4, f"attached, it still holds {held} bytes"
+    kept = stored(up) - before
+    assert kept < 300 * 1024 * 1024 / 4, f"attached, the disk still stores {kept} bytes for it"
+    assert "copied afresh" in said, f"it said: {said}"
+    assert "C" in up.succeed(f"lsattr {image}").split()[0], "the copy copies on write"
+    assert up.succeed(f"stat -c %a {image}").strip() == "600", "the copy took another mode"
+    up.succeed(f"mountpoint -q {folder} && test -d {folder}/joel")
+    # Copied once, it holds what it uses, so the next attach leaves it the file it is.
+    file = up.succeed(f"stat -c %i {image}")
+    up.succeed(f"{script} detach {folder}")
+    again = up.succeed(f"{script} attach {image} 300M {folder} joel:users 2>&1")
+    assert "afresh" not in again, f"attached a second time, it said: {again}"
+    assert up.succeed(f"stat -c %i {image}") == file, "a copy was copied again"
+    up.succeed(f"{script} detach {folder} && rm {image}")
+
+
+def whole(machine: BaseMachine, image: str) -> str:
+    """Make an image with every byte reserved, as an older machine's was, and give its inode."""
+    machine.succeed(f"touch {image} && chattr +C {image} && fallocate -l 300M {image}")
+    machine.succeed(f"mkfs.ext4 -q -E nodiscard {image}")
+    return machine.succeed(f"stat -c %i {image}")
+
+
+def test_a_copy_that_fails_leaves_the_image_and_waits_a_week(up: BaseMachine) -> None:
+    """What stops a copy leaves the image mounted as it was, and it isn't tried at each start."""
+    script = up.succeed(f"systemctl show -P ExecStart {SERVICE}").split("path=")[1].split()[0]
+    image, folder = "/var/cache/failed.img", "/mnt/failed"
+    file = whole(up, image)
+    # A folder where the copy is made, which the run can't clear away.
+    up.succeed(f"mkdir -p {image}.new/in-the-way")
+    said = up.succeed(f"{script} attach {image} 300M {folder} joel:users 2>&1")
+    assert "left as it was" in said, f"its copy in the way, it said: {said}"
+    assert up.succeed(f"stat -c %i {image}") == file, "the image became another file"
+    up.succeed(f"mountpoint -q {folder} && test -d {folder}/joel && test -e {image}.left")
+    # The way cleared, the next start still leaves it, the failure being under a week old.
+    up.succeed(f"{script} detach {folder} && rm -r {image}.new")
+    soon = up.succeed(f"{script} attach {image} 300M {folder} joel:users 2>&1")
+    assert "afresh" not in soon, f"a start after the failure said: {soon}"
+    assert up.succeed(f"stat -c %i {image}") == file, "it was copied within the week"
+    up.succeed(f"{script} detach {folder} && touch -d '8 days ago' {image}.left")
+    later = up.succeed(f"{script} attach {image} 300M {folder} joel:users 2>&1")
+    assert "copied afresh" in later, f"a week on, it said: {later}"
+    up.fail(f"test -e {image}.left")
+    up.succeed(f"{script} detach {folder} && rm {image}")
+
+
+def test_an_image_using_over_a_quarter_of_its_size_waits_for_fewer_builds(up: BaseMachine) -> None:
+    """A copy comes before logins, so an image holding many builds is left, and says until when."""
+    script = up.succeed(f"systemctl show -P ExecStart {SERVICE}").split("path=")[1].split()[0]
+    image, folder = "/var/cache/full.img", "/mnt/full"
+    file = whole(up, image)
+    up.succeed(f"mkdir -p {folder} && mount $(losetup --find --show {image}) {folder}")
+    up.succeed(f"head -c 100M /dev/urandom > {folder}/built && {script} detach {folder}")
+    said = up.succeed(f"{script} attach {image} 300M {folder} joel:users 2>&1")
+    assert "at a start that finds it using under 75M" in said, f"it said: {said}"
+    assert up.succeed(f"stat -c %i {image}") == file, "the image became another file"
+    up.succeed(f"test -e {folder}/built && {script} detach {folder} && rm {image}")
+
+
+def test_a_mounted_image_is_copied_afresh_only_at_its_next_attach(up: BaseMachine) -> None:
+    """Attached again while mounted, as a switch does, an image stays the file a build writes to."""
+    script = up.succeed(f"systemctl show -P ExecStart {SERVICE}").split("path=")[1].split()[0]
+    image, folder = "/var/cache/held.img", "/mnt/held"
+    # Made whole and mounted as an older machine's was, with nothing trimmed yet.
+    file = whole(up, image)
+    up.succeed(f"mkdir -p {folder}")
+    up.succeed(f"mount $(losetup --find --show --direct-io=on {image}) {folder}")
+    up.succeed(f"install -d -o joel -g users -m 0700 {folder}/joel")
+    as_account(up, f"echo kept > {folder}/joel/kept")
+    said = up.succeed(f"{script} attach {image} 300M {folder} joel:users 2>&1")
+    # Neither copied nor tried: a copy that failed would say the image was left as it was.
+    assert "afresh" not in said, f"mounted, it said: {said}"
+    assert "left as it was" not in said, f"mounted, it said: {said}"
+    assert up.succeed(f"stat -c %i {image}") == file, "mounted, the image became another file"
+    up.succeed(f"{script} detach {folder}")
+    again = up.succeed(f"{script} attach {image} 300M {folder} joel:users")
+    assert "copied afresh" in again, f"attached anew, it said: {again}"
+    assert up.succeed(f"cat {folder}/joel/kept").strip() == "kept"
     up.succeed(f"{script} detach {folder} && rm {image}")
 
 
@@ -94,10 +185,12 @@ def test_each_account_has_a_folder_only_it_reads(up: BaseMachine) -> None:
 def test_what_is_built_is_kept_across_a_detach_and_attach(up: BaseMachine) -> None:
     """Stopping detaches the image and starting attaches the same one, builds and all."""
     as_account(up, f"echo kept > {FOLDER}/joel/kept")
+    file = up.succeed(f"stat -c %i {IMAGE}")
     up.succeed(f"systemctl stop {SERVICE}")
     up.fail(f"mountpoint -q {FOLDER}")
     up.succeed(f"systemctl start {SERVICE}")
     assert up.succeed(f"cat {FOLDER}/joel/kept").strip() == "kept"
+    assert up.succeed(f"stat -c %i {IMAGE}") == file, "an image made sparse was copied afresh"
 
 
 def test_a_reload_leaves_a_build_running(up: BaseMachine) -> None:

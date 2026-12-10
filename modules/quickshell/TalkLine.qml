@@ -179,6 +179,7 @@ Scope {
         hears = from?.voidOf() ?? null;
         window = null;
         commanding = false;
+        whereAsked = false;
         picked = -1;
         openedHeld = "";
         nerdy = false;
@@ -223,7 +224,18 @@ Scope {
             const over = Over.overOf(found, () => root.shownIn(focused));
             root.unnamedOver = over.unnamed;
             root.session = over.session;
+            if (over.refused)
+                root.shapeRefused();
         });
+    }
+    // The daemon named the window's session by what is no address's shape, which the
+    // journal couldn't tell from a window that's nobody's (a council, 2026-12-10): said
+    // by count and never by the address, which is a session's writing.
+    property int shapesRefused: 0
+    function shapeRefused() {
+        shapesRefused += 1;
+        console.warn("talk line: the daemon named a window's session by no address's shape, "
+            + `${shapesRefused} so far while this shell ran; the shell's own reading stands in`);
     }
     // The session `window` shows where the daemon names none for it, as it names none
     // for a cell on another machine or for the portal's once he has moved to another
@@ -349,7 +361,11 @@ Scope {
         if (up)
             sawShown();
         launcher.drafts.flush();
+        // An ask left open goes with the line, or the foot still asked where at its next
+        // opening and the next : let go resumed as the ask does (a council, 2026-12-10).
         commanding = false;
+        whereAsked = false;
+        whereWaits = false;
         prompt.unlinked();
         up = false;
     }
@@ -358,7 +374,7 @@ Scope {
     // under them how the talk stands; in an open thread they go as its reply, which the
     // thread shows as they go. Nobody to hear it keeps the words on the line, as does a
     // thread the void hasn't written yet, which has no key to reply to.
-    function send() {
+    function send(anyway) {
         const text = prompt.text.trim();
         const replyTo = thread?.key ?? "";
         if (text === "" || hears === null || (thread !== null && replyTo === ""))
@@ -366,10 +382,15 @@ Scope {
         const sent = thread === null ? Said.said(text, rows)
             : Thread.replying(replyTo, Said.said(text, rows));
         if (starts) {
-            if (start === null && Where.asks(startAhead, startPlaces))
+            if (start === null && anyway !== true && Where.waits(startAhead)) {
+                console.info("talk line: a start typed here waits for the places to be heard");
+                whereWaits = true;
+                wherePatience.restart();
+            } else if (start === null && Where.asks(startAhead, startPlaces)) {
                 askWhere();
-            else
+            } else {
                 begin(text, sent);
+            }
             return;
         }
         launcher.drafts.handed(key, hears.to, sent);
@@ -439,8 +460,35 @@ Scope {
     // by from then on, so he's asked once; kept while the shell runs.
     property string startPicked: ""
     property string startLast: ""
-    // Whether the : line is open asking where a start begins (askWhere).
+    // Whether the : line is open asking where a start begins (askWhere), and the mode his
+    // Return opened it from, which the keys go back to (TalkWhere.js's resumed).
     property bool whereAsked: false
+    property string whereFrom: "insert"
+    // Whether his Return on a start waits for the places to be heard, his words still
+    // typed (TalkWhere.js's waits). Once they are, or aren't to be, the Return is taken up
+    // as it stood, to start, to ask him where or to say why not; a line put away since,
+    // or a letter changed, lets it go, since the Return was for the words as they stood.
+    property bool whereWaits: false
+    onStartAheadChanged: {
+        if (!whereWaits || Where.waits(startAhead))
+            return;
+        whereWaits = false;
+        wherePatience.stop();
+        if (startAhead !== null)
+            Qt.callLater(root.send);
+    }
+    // The places may never be heard, so a Return waiting on them is begun anyway after as
+    // long as a start waits on what the cloud offers, and Agents says which didn't come.
+    Timer {
+        id: wherePatience
+        interval: 40000
+        onTriggered: {
+            if (!root.whereWaits)
+                return;
+            root.whereWaits = false;
+            root.send(true);
+        }
+    }
     // What the foot says over a line that begins a start: that Return starts it and
     // where, since the place is worked out and none of it typed, and said over a session
     // working in no place listed it's the one he last started work in, which the foot
@@ -452,6 +500,7 @@ Scope {
     // (TalkWhere.js's asks), it says that, and what to do while he's asked.
     readonly property string startsSaid: startAhead === null ? ""
         : whereAsked ? said.startWhereAsked ?? ""
+        : whereWaits ? said.startWhereWaits ?? ""
         : Where.asks(startAhead, startPlaces) ? said.startsAsks ?? ""
         : Starts.saidAhead(startAhead.place, startAhead, said)
     readonly property var startAhead: starts && agents() !== null
@@ -545,6 +594,7 @@ Scope {
     function askWhere() {
         console.info("talk line: a start typed here says no place; he's asked where");
         whereAsked = true;
+        whereFrom = prompt.mode;
         commanding = true;
         commandLine.take("", `${Where.COMMAND} `);
     }
@@ -892,14 +942,14 @@ Scope {
         return starts ? [where].concat(own) : own;
     }
 
-    // The : line let go or run: the keys go back to what's typed, in insert where it
-    // was opened to ask where a start begins, since his Return opened it from there,
-    // and else in normal, where his : did.
+    // The : line let go or run: the keys go back to what's typed, in the mode his Return
+    // opened it from where it asked where a start begins, and else in normal, where his
+    // : did (TalkWhere.js's resumed).
     function uncommanded() {
-        const asked = whereAsked;
+        const to = Where.resumed(whereAsked, whereFrom);
         whereAsked = false;
         commanding = false;
-        prompt.resume(asked ? "insert" : "normal");
+        prompt.resume(to);
     }
 
     function ran(read) {
@@ -1092,6 +1142,7 @@ Scope {
                         onTextChanged: {
                             root.refused = "";
                             root.startPicked = "";
+                            root.whereWaits = false;
                             root.picked = Thread.afterTyping(root.picked, root.opened !== null);
                             root.typed();
                         }

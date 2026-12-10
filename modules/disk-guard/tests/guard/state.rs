@@ -163,6 +163,26 @@ fn what_an_earlier_guard_left_readable_is_made_private_but_the_journal() {
     );
 }
 
+// A guard from before a file was shared, run over the folder since,
+// made it its owner's alone, which no later save undoes where none is
+// made: the guard that shares it opens it again as it starts.
+#[test]
+fn what_every_account_reads_is_made_readable_again_where_an_earlier_guard_closed_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    for name in ["account.json", "least.json"] {
+        let path = dir.path().join(name);
+        fs::write(&path, "{}").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    private(dir.path()).unwrap();
+    for name in ["account.json", "least.json"] {
+        let found = fs::metadata(dir.path().join(name)).unwrap();
+        let mode = found.permissions().mode() & 0o777;
+        assert_eq!(mode, 0o644, "{name} is every account's to read again");
+    }
+}
+
 #[test]
 fn fields_a_newer_guard_wrote_are_kept() {
     let dir = tempfile::tempdir().unwrap();

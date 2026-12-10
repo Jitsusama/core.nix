@@ -4794,6 +4794,17 @@ ShellRoot {
             JSON.stringify([now.lookTexts["x.json"], now.looksSettling["x.json"] ?? null]));
         expect("and opens the launcher to say why", theLauncher.hereTold === 1,
             String(theLauncher.hereTold));
+        // Asked from outside, as a program's walk runs it, it's no press of his: the
+        // launcher stays shut, never opened over what he types in.
+        theLauncher.hereTold = 0;
+        theLauncher.walking = true;
+        Sessions.goes = false;
+        const walkedFar = now.openLook(farLook);
+        Sessions.goes = true;
+        theLauncher.walking = false;
+        expect("asked by a walk from outside, it opens nothing and no launcher",
+            walkedFar === false && theLauncher.hereTold === 0,
+            JSON.stringify([walkedFar, theLauncher.hereTold]));
         Sessions.wentTo = null;
         now.lookTexts = textsGone;
         theLauncher.goneTold = 0;

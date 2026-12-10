@@ -82,6 +82,12 @@ ShellRoot {
                     heard("a003") === "check the lights, wrap up the release", heard("a003"));
                 expect("an inbox's talks are its own", heard("A117") === "look at the disk",
                     heard("A117"));
+                // A talk record is a session's own file: one at a long s isn't filed
+                // with the session at the S, nor under any name.
+                expect("a talk record at a name out of an address's shape is no session's talk",
+                    heard("S120") === "the real one" && heard("\u017f120") === ""
+                        && Object.keys(orchestrators.talks).every(name => /^[A-Z0-9]+$/.test(name)),
+                    JSON.stringify([heard("S120"), Object.keys(orchestrators.talks)]));
                 // The record of how a session took an answer of his is no talk, though
                 // its delivered line holds words: none is listed, none folded for the
                 // rows and drafts that read the talks whole, and one named almost so is
@@ -172,6 +178,9 @@ ShellRoot {
                             root.talk("A003", "t-1", [root.delivered("00", "wrap up the release")]),
                             root.talk("A003", "t-2", [root.delivered("10", "check the lights")]),
                             root.talk("A117", "t-3", [root.delivered("20", "look at the disk")]),
+                            root.talk("S120", "t-8", [root.delivered("21", "the real one")]),
+                            root.talk("\u017f120", "t-9",
+                                [root.delivered("22", "the lookalike's")]),
                             // How A117 took an answer of his, its delivered line holding
                             // words as a talk's does, and a talk named almost so.
                             root.talk("A117", "answer-1796851844785-2",

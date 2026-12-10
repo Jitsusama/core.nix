@@ -261,6 +261,14 @@ in
         jetbrains = lib.mkDefault (
           cache 80 (if isDarwin then "${home}/Library/Caches/JetBrains" else "${cacheHome}/JetBrains")
         );
+        # pi's code as node compiled it, which node makes again as each
+        # file is next loaded, at a slower start and no download: the
+        # first cache to go. Whole, as any cache: a version's folder
+        # past its use can't be told from one in use where the guard
+        # can't date it, and on 10 December two of one laptop's
+        # nineteen held 149,000 and 411,000 entries, past what the guard
+        # reads to date a folder, in 4 GiB between them all.
+        pi-compiled = lib.mkDefault (cache 5 "${stateHome}/pi/agentic-harness.pi/node-compile-cache");
         # Xcode's builds, which it makes again as a target is.
         derived-data = lib.mkIf isDarwin (
           lib.mkDefault (cache 50 "${home}/Library/Developer/Xcode/DerivedData")

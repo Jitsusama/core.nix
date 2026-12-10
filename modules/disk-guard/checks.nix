@@ -226,6 +226,12 @@
   # transcriber's is the graphical role's, which a workstation needn't
   # have, so it is held as written. Where the machine gives cargo's
   # builds a filesystem of their own, the file behind it is a class too.
+  # What programs keep beside their caches is named as well: pi's state
+  # folder by its five largest keepers and then folder by folder, the
+  # folder its code is compiled into read from where pi's module has
+  # node compile, which is also the folder the account's guard empties
+  # as the first of its caches; every other
+  # program's state and data by its folder; and an account's toolchains.
   disk-account-names-what-a-home-holds =
     let
       inherit (workstation.config.jitsusama.disk-guard.settings.account) classes;
@@ -233,16 +239,19 @@
       reclaimed = home.jitsusama.disk-guard.settings.sources;
       each = name: roots: classes.${name}.roots == roots && classes.${name}.each;
       whole = name: roots: classes.${name}.roots == roots && !(classes.${name}.each or false);
-      logs = "${home.home.homeDirectory}/.pi/agent/sessions";
+      at = folder: "${home.home.homeDirectory}/${folder}";
+      logs = at ".pi/agent/sessions";
+      pi = "${home.xdg.stateHome}/pi/agentic-harness.pi";
+      compiled = home.home.sessionVariables.NODE_COMPILE_CACHE;
       made = home.home.activation.piKeepsItsFolderPrivate.data;
     in
     holds "disk-account-names-what-a-home-holds"
-      "A workstation's account of its disks no longer names the agents' work trees, the quests' scratch, the checkouts, the caches, the agents' packages, pi's session logs, the package stores, the containers, the call transcriber's models or cargo's builds as classes of their own, the first five folder by folder, or names one where its owner doesn't keep it."
+      "A workstation's account of its disks no longer names the agents' work trees, the quests' scratch, the checkouts, the caches, the agents' packages, pi's session logs, the package stores, the containers, the call transcriber's models or cargo's builds as classes of their own, the first five folder by folder, or names one where its owner doesn't keep it; or it no longer names pi's state by its keepers and then by folder, programs' state and data by folder, or an account's toolchains; or the account's guard no longer empties, as the first of its caches, the folder pi's module has node compile into."
       (
         reclaimed.installs.roots == (
           classes.checkouts.roots ++ classes."agents' work trees".roots ++ classes."quests' scratch".roots
         )
-        && each "checkouts" [ "${home.home.homeDirectory}/src" ]
+        && each "checkouts" [ (at "src") ]
         && each "agents' work trees" [ "${home.xdg.stateHome}/pi/agentic-harness.pi/work/trees" ]
         && each "quests' scratch" [ reclaimed.workspaces.path ]
         && each "caches" [ home.xdg.cacheHome ]
@@ -257,6 +266,24 @@
         ]
         && whole "accounts' containers" [ (dirOf reclaimed.podman.path) ]
         && whole "cargo's builds" [ workstation.config.jitsusama.cargo.builds.image ]
+        && whole "pi's tool results" [ "${pi}/tool-results" ]
+        && whole "pi's hosted conversations" [ "${pi}/host-engine" ]
+        && whole "pi's review rounds" [ "${pi}/review" ]
+        && whole "pi's compiled code" [ compiled ]
+        &&
+          reclaimed.pi-compiled == {
+            kind = "cache";
+            path = compiled;
+            rank = 5;
+          }
+        && whole "pi's mesh records" [ "${pi}/mesh-workflow" ]
+        && each "pi's other state" [ pi ]
+        && each "programs' state" [ home.xdg.stateHome ]
+        && each "programs' data" [ home.xdg.dataHome ]
+        && whole "toolchains" [
+          (at ".rustup")
+          (at ".debug")
+        ]
       );
 
   # What a home holds is declared to fit the machine. One without
@@ -288,6 +315,11 @@
         && alone ? "pi's session logs"
         && builtins.length shared."pi's session logs".roots == 2
         && !(none ? "pi's session logs")
+        # Nor any other class of a home's, whichever are added: none
+        # with a root in one, and none left with no root at all.
+        && lib.all (class: class.roots != [ ] && !(lib.any (lib.hasPrefix "/home/") class.roots)) (
+          builtins.attrValues none
+        )
         && none ? "Nix store"
       );
 

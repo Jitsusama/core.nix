@@ -123,6 +123,71 @@ in
           made_by = "pi-packages";
           for = "what the agents run, by the host it was fetched from, and the stores it installs from";
         };
+        # What pi keeps in its state folder, which read as the rest of
+        # home: on 10 December about 47 GiB of the 91 that no class named
+        # lay there. Each of the five largest is a class, since each has
+        # its own keeper and its own bound, and the folder itself is
+        # one more, folder by folder, so what grows there next is said
+        # by its name, as a copy a move left beside its folder is.
+        "pi's tool results" = inHome {
+          roots = inHomes [ ".local/state/pi/agentic-harness.pi/tool-results" ];
+          made_by = "pi's sessions";
+          for = "what a tool answered at length, kept for the conversation that asked";
+        };
+        "pi's hosted conversations" = inHome {
+          roots = inHomes [ ".local/state/pi/agentic-harness.pi/host-engine" ];
+          made_by = "pi's host, a store for each conversation it holds";
+          for = "what a hosted conversation is resumed from";
+        };
+        "pi's review rounds" = inHome {
+          roots = inHomes [ ".local/state/pi/agentic-harness.pi/review" ];
+          made_by = "pi's reviews";
+          for = "what each reviewer of a round said, which pi sweeps after a week";
+        };
+        "pi's compiled code" = inHome {
+          roots = inHomes [ ".local/state/pi/agentic-harness.pi/node-compile-cache" ];
+          made_by = "node, as pi starts";
+          for = "pi's code compiled for each version run, made again at a start";
+        };
+        "pi's mesh records" = inHome {
+          roots = inHomes [ ".local/state/pi/agentic-harness.pi/mesh-workflow" ];
+          made_by = "pi's mesh";
+          for = "the mesh's own records, which pi sweeps after a week";
+        };
+        "pi's other state" = inHome {
+          roots = inHomes [ ".local/state/pi/agentic-harness.pi" ];
+          each = named;
+          made_by = "pi's extensions, each in a folder of its name";
+          for = "what pi keeps between sessions that no class above names";
+        };
+        # Where programs keep what they must not lose and what they
+        # can't make again, by the folder each keeps it in: a program
+        # that begins to grow is said by its name with no class added.
+        # The names are which programs an account runs, for any account
+        # to read, as its caches' are.
+        "programs' state" = inHome {
+          roots = inHomes [ ".local/state" ];
+          each = named;
+          made_by = "each program, in a folder of its name";
+          for = "what a program keeps between its runs";
+        };
+        "programs' data" = inHome {
+          roots = inHomes [ ".local/share" ];
+          each = named;
+          made_by = "each program, in a folder of its name";
+          for = "what a program was given or fetched to work with";
+        };
+        # Where rustup and perf keep theirs unless told otherwise. What
+        # an account lays out for itself, as its backups, is its
+        # machine's to declare beside these, and to name or not.
+        "toolchains" = inHome {
+          roots = inHomes [
+            ".rustup"
+            ".debug"
+          ];
+          made_by = "rustup and perf";
+          for = "the compilers a build asked for, and what a profile was read against";
+        };
         # pi's own folder of logs alone: what else keeps a record of an
         # agent's run keeps it elsewhere, in whichever class holds that.
         # Whole, not log by log: its folders are named for where each
