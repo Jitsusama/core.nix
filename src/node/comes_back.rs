@@ -58,6 +58,15 @@
 //! new, whatever lay under that name removed first, so a link laid
 //! there has nothing of the node's written over.
 //!
+//! A line is read back to a length ([`LINE_MOST`]), so none is
+//! written longer: why a session wasn't begun again is cut where it
+//! is long ([`WHY_MOST`]), and a line still too long is not written,
+//! which the log says. On 10 December 2026 a room's first boot kept
+//! the seventeen thousand bytes of a refusal on each of two lines,
+//! and neither could be read again. A file named as a line that
+//! can't be read back is said once in the log with why
+//! ([`Kept::read`]); it is left where it lies, for a hand.
+//!
 //! The line holds no command. A hold's command may carry the first
 //! words its session was given, which can say anything, so of it
 //! only four flags and the plain name after each are kept; the id of
@@ -96,6 +105,11 @@ const OUTLIVED: jiff::SignedDuration = jiff::SignedDuration::from_mins(2);
 /// The most lines read at a look, and the longest one read.
 const KEPT_MOST: usize = 1024;
 const LINE_MOST: u64 = 16 << 10;
+
+/// The most bytes a line keeps of why its session wasn't begun
+/// again, and the most files a look says it couldn't read back.
+const WHY_MOST: usize = 1 << 10;
+const UNREAD_MOST: usize = 16;
 
 /// The flags of a hold's command a line keeps, each with the word
 /// after it: those that choose the model a session runs on, which a
@@ -279,17 +293,31 @@ impl Kept {
 
     /// Every line that reads, at most [`KEPT_MOST`]: none where the
     /// folder isn't there yet. One that won't read, or names another
-    /// hold than its file does, is passed over.
+    /// hold than its file does, is passed over ([`Self::read`]).
     ///
     /// # Errors
     ///
     /// When the folder is there and can't be listed, or is a named
     /// one that isn't this account's alone.
     pub(super) fn lines(&self) -> io::Result<Vec<Line>> {
+        self.read().map(|(lines, _)| lines)
+    }
+
+    /// Every line that reads, as [`Self::lines`] gives them, and
+    /// beside them each file named as a hold's line that didn't,
+    /// with why, at most [`UNREAD_MOST`] of them.
+    ///
+    /// What it gives: a line that can't be read back is no longer
+    /// lost in silence; the look that finds it says so.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::lines`].
+    pub(super) fn read(&self) -> io::Result<(Vec<Line>, Vec<String>)> {
         let Some(folder) = self.there()? else {
-            return Ok(Vec::new());
+            return Ok((Vec::new(), Vec::new()));
         };
-        let mut lines = Vec::new();
+        let (mut lines, mut unread) = (Vec::new(), Vec::new());
         for entry in rustix::fs::Dir::read_from(&folder)? {
             if lines.len() == KEPT_MOST {
                 break;
@@ -297,11 +325,16 @@ impl Kept {
             let entry = entry?;
             let name = entry.file_name().to_str().ok();
             let id = name.and_then(|name| name.strip_suffix(".json"));
-            if let Some(line) = id.and_then(|id| Self::line(&folder, id)) {
-                lines.push(line);
+            let Some(id) = id.filter(|id| hold::is_an_id(id)) else {
+                continue;
+            };
+            match Self::line(&folder, id) {
+                Ok(line) => lines.push(line),
+                Err(why) if unread.len() < UNREAD_MOST => unread.push(format!("{id}.json: {why}")),
+                Err(_) => {}
             }
         }
-        Ok(lines)
+        Ok((lines, unread))
     }
 
     /// Whether the line kept of the hold `id`, and the folder it is
@@ -314,31 +347,85 @@ impl Kept {
     }
 
     /// The line kept in `folder` of the hold `id`, where one reads:
-    /// a plain file, read never through a link.
-    fn line(folder: &OwnedFd, id: &str) -> Option<Line> {
-        if !hold::is_an_id(id) {
-            return None;
-        }
+    /// a plain file, read never through a link, no longer than
+    /// [`LINE_MOST`]. Where none does, why.
+    fn line(folder: &OwnedFd, id: &str) -> Result<Line, String> {
         let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
-        let file = rustix::fs::openat(folder, format!("{id}.json"), flags, Mode::empty()).ok()?;
+        let file = rustix::fs::openat(folder, format!("{id}.json"), flags, Mode::empty())
+            .map_err(|error| format!("it can't be opened: {}", io::Error::from(error)))?;
         let file = fs::File::from(file);
-        if !file.metadata().ok()?.is_file() {
-            return None;
+        let about = (file.metadata()).map_err(|error| format!("it can't be looked at: {error}"))?;
+        if !about.is_file() {
+            return Err("it is no plain file".to_owned());
+        }
+        if about.len() > LINE_MOST {
+            let bytes = about.len();
+            return Err(format!(
+                "it is {bytes} bytes, and a line is read to {LINE_MOST}"
+            ));
         }
         let mut said = Vec::new();
-        file.take(LINE_MOST).read_to_end(&mut said).ok()?;
-        (serde_json::from_slice::<Line>(&said).ok()).filter(|line| line.id == id)
+        (file.take(LINE_MOST).read_to_end(&mut said))
+            .map_err(|error| format!("it can't be read: {error}"))?;
+        (serde_json::from_slice::<Line>(&said).ok())
+            .filter(|line| line.id == id)
+            .ok_or_else(|| "it reads as no line of the hold it is named by".to_owned())
+    }
+
+    /// The bytes `line` is kept as, never more than are read back
+    /// ([`LINE_MOST`]): why its session wasn't begun again is cut to
+    /// [`WHY_MOST`] bytes, at a letter's end, saying how many more
+    /// the log holds.
+    ///
+    /// # Errors
+    ///
+    /// When the line is longer than is read back even so, as one
+    /// whose session says a quest or a folder of thousands of bytes.
+    fn said(line: &Line) -> io::Result<Vec<u8>> {
+        let long = (line.again.as_ref())
+            .and_then(|again| again.why.as_deref())
+            .filter(|why| why.len() > WHY_MOST);
+        let said = match long {
+            Some(why) => {
+                let end = (0..=WHY_MOST).rev().find(|at| why.is_char_boundary(*at));
+                let end = end.unwrap_or_default();
+                let more = why.len() - end;
+                let why = format!("{} ... ({more} bytes more, in the log)", &why[..end]);
+                let again = line.again.clone().map(|again| Again {
+                    why: Some(why),
+                    ..again
+                });
+                serde_json::to_vec(&Line {
+                    again,
+                    ..line.clone()
+                })
+            }
+            None => serde_json::to_vec(line),
+        }
+        .map_err(io::Error::other)?;
+        if u64::try_from(said.len()).is_ok_and(|bytes| bytes <= LINE_MOST) {
+            return Ok(said);
+        }
+        Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!(
+                "it would be {} bytes, and a line is read to {LINE_MOST}",
+                said.len()
+            ),
+        ))
     }
 
     /// Keeps `line`, whole or not at all: written and synced under
     /// another name beside its place, in a file made new and never
     /// through a link, then renamed there, in a folder and a file
-    /// this account alone may read or write.
+    /// this account alone may read or write. It is written no longer
+    /// than it is read back ([`Self::said`]).
     ///
     /// # Errors
     ///
-    /// When its id is none a hold could have, or the folder or the
-    /// file can't be written.
+    /// When its id is none a hold could have, the line is longer
+    /// than is read back, or the folder or the file can't be
+    /// written.
     pub(super) fn keep(&self, line: &Line) -> io::Result<()> {
         if !hold::is_an_id(&line.id) {
             return Err(io::Error::new(
@@ -346,9 +433,9 @@ impl Kept {
                 "a hold's id names its line",
             ));
         }
+        let said = Self::said(line)?;
         let folder = self.made_open()?;
         let (writing, kept) = (format!(".{}.new", line.id), format!("{}.json", line.id));
-        let said = serde_json::to_vec(line).map_err(io::Error::other)?;
         // One left under that name, by a write that never ended or
         // by another, goes first: a link there is removed, never
         // followed, and the file is made new.
@@ -411,10 +498,11 @@ impl<S: Store> Shared<S> {
         let Some(boot) = crate::store::folders::boot_id() else {
             return self.holds_unkept("this boot's id can't be read");
         };
-        let kept = match folder.lines() {
-            Ok(kept) => kept,
+        let (kept, unread) = match folder.read() {
+            Ok(read) => read,
             Err(error) => return self.holds_unkept(&format!("they can't be listed: {error}")),
         };
+        self.lines_unread(&unread);
         let mut kept: HashMap<String, Line> =
             (kept.into_iter().map(|line| (line.id.clone(), line))).collect();
         let seated = self.seat_holds(&folder, &boot, sessions, &mut kept);
@@ -630,6 +718,21 @@ impl<S: Store> Shared<S> {
                 line.session.escape_debug()
             ),
             Err(error) => self.holds_unkept(&format!("a line can't be taken away: {error}")),
+        }
+    }
+
+    /// Says once in the log each of `unread`, a file named as a
+    /// hold's line that can't be read back, with why
+    /// ([`Kept::read`]).
+    fn lines_unread(&self, unread: &[String]) {
+        for file in unread {
+            let why = format!(
+                "the line kept in {file}; it isn't read, so no session comes back by it \
+                 after a boot, and it is left where it lies"
+            );
+            if self.unreadable.first(&why) {
+                said!("{why}");
+            }
         }
     }
 
