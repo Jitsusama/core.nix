@@ -5517,7 +5517,10 @@ mod tests {
     /// of its window, within `within`: the node, at `listens`, keeps
     /// each word and lets its connection go after `stands`, the first
     /// word after the first of them, and so on, every word past them
-    /// after the last.
+    /// after the last. The clock is paused, so it runs on whenever the
+    /// runtime is idle: each time leans on the kernel handing a word
+    /// over the socket before the runtime parks, which on a loaded
+    /// room may come late and read as a wait gone long.
     async fn told_at(
         listens: &tokio::net::UnixListener,
         stands: &[Duration],
@@ -5565,32 +5568,56 @@ mod tests {
         // 1, 2, 4, 8 and 16 s apart, each a part of a second more:
         // six in a minute, where a second apart would be thirty.
         assert!(
-            (2..=7).contains(&asked.len()),
+            (5..=7).contains(&asked.len()),
             "told again ever more slowly, not a second apart: {asked:?}"
         );
     }
 
-    #[tokio::test(start_paused = true)]
-    async fn a_node_that_kept_a_window_as_long_as_a_try_holds_is_told_again_a_second_on() {
+    /// How long after the node let it go a join told it of its window
+    /// a third time, beyond the wait's part of a second, where the node
+    /// let the first word go at once, so the wait doubled to 2 s, and
+    /// kept the second `kept`; with each time it was told, to say.
+    async fn told_again_after(kept: Duration) -> (Option<Duration>, Vec<Duration>) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let node = dir.path().join("work.sock");
         let listens = tokio::net::UnixListener::bind(&node).expect("a node's socket");
         let target = Target::Held("5e55".to_owned());
         let told = tells(node, "skiff", &target, kitty(), Waits::default());
 
-        // The first word let go at once, so the wait has doubled to
-        // 2 s; the second kept past a try's `held` of 45 s.
-        let stands = [Duration::ZERO, Duration::from_secs(50)];
-        let asked = told_at(&listens, &stands, Duration::from_secs(60)).await;
+        let asked = told_at(&listens, &[Duration::ZERO, kept], Duration::from_secs(60)).await;
         drop(told);
+        let apart = Duration::from_millis(u64::from(std::process::id() % 1000));
+        let again = (asked.get(1).zip(asked.get(2))).and_then(|(second, third)| {
+            third
+                .checked_sub(*second)?
+                .checked_sub(kept)?
+                .checked_sub(apart)
+        });
+        (again, asked)
+    }
 
-        // So the first wait again, 1 s and a part of one, not the
-        // 2 s and a part the doubling had come to.
-        let again = (asked.get(1).zip(asked.get(2)))
-            .and_then(|(second, third)| third.checked_sub(*second)?.checked_sub(stands[1]));
-        assert!(
-            again.is_some_and(|after| after < Duration::from_secs(2)),
+    #[tokio::test(start_paused = true)]
+    async fn a_node_that_kept_a_window_as_long_as_a_try_holds_is_told_again_a_second_on() {
+        // Kept a second past a try's `held` of 45 s: the first wait
+        // again, not the 2 s the doubling had come to.
+        let (again, asked) = told_again_after(Duration::from_secs(46)).await;
+        assert_eq!(
+            again,
+            Some(Duration::from_secs(1)),
             "told again a second on: {asked:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_node_that_let_a_window_go_just_short_of_a_try_holding_waits_on_doubling() {
+        // A test lead's row of 10 December 2026: kept a second short
+        // of a try's `held`, the wait goes on as the doubling had
+        // come to, 2 s, not back to the first.
+        let (again, asked) = told_again_after(Duration::from_secs(44)).await;
+        assert_eq!(
+            again,
+            Some(Duration::from_secs(2)),
+            "told again as it doubled: {asked:?}"
         );
     }
 }
