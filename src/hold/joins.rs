@@ -43,8 +43,11 @@ const WRITING: &str = "left";
 /// file each. A mark past it is counted all the same, waited on as a
 /// wait ahead of it ends, and asked at each change of the folder,
 /// without waiting, whether its join has gone ([`gone`]): an open
-/// and a try at its lock for each such mark at each change, and each
-/// time so said is a change of the folder itself.
+/// and a try at its lock for each such mark at each change, and for
+/// one found gone a listing of the folder and a reading of its
+/// hold's marks besides ([`says`]); each time so said is a change of
+/// the folder itself. One given a place only after its join left
+/// says the time the place was given.
 const WAITS_MOST: usize = 256;
 
 /// Marks the hold whose holder serves `socket` as joined by this
