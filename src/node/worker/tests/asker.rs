@@ -325,3 +325,46 @@ async fn a_process_that_took_an_askers_number_borrows_as_no_hold() {
         "another process by then: {refused}"
     );
 }
+
+// Our council on the change that knows a lane's own record by its
+// hold's wake alone (000075, F9): the read of this machine's cells
+// found its reader's hold by the bare number too, where every other
+// read of the socket holds its asker to the process that connected.
+// A lane could connect, hand the connection on, let its process end
+// and wait for one below another hold to take its number, and be
+// handed that hold's own record whole, which the cut withholds from
+// every other lane.
+#[tokio::test]
+async fn a_process_that_took_an_askers_number_reads_no_cells_as_its_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), None);
+    // The process that connected, still itself, is read its cells.
+    let (_, read) = asked(
+        client_with(&room, &Holdings::default()),
+        json!({"Cells": {}}),
+    )
+    .await;
+    assert!(
+        read["Ok"]["Cells"]["sessions"].is_array(),
+        "the process that connected reads its machine's cells: {read}"
+    );
+    let client = client_with(&room, &Holdings::default());
+    // As above: the node has read who connected by the first yield.
+    tokio::task::yield_now().await;
+    started(dir.path(), 501);
+    let (_, refused) = asked(client, json!({"Cells": {}})).await;
+    assert!(
+        refuses(&refused, TAKEN),
+        "another process by then reads no cells: {refused}"
+    );
+    // One whose start can't be read is told from no other.
+    let stat = dir
+        .path()
+        .join("proc")
+        .join(std::process::id().to_string())
+        .join("stat");
+    fs::remove_file(stat).expect("its start is unsaid");
+    let unread = client_with(&room, &Holdings::default());
+    let (_, refused) = asked(unread, json!({"Cells": {}})).await;
+    assert!(refuses(&refused, TAKEN), "no start read: {refused}");
+}
