@@ -16,9 +16,13 @@
 //! `at` anew after that. As any node does, a worker's reads a far `at`
 //! too in telling a lane lost from one that went on, in how long an
 //! end it keeps may be a leaving, and as when a lane went idle that
-//! says no other mark; and it dates and orders the node's records and
-//! health's count of presences left saying they run, which no
-//! launcher reads. So does a worker's link to a
+//! says no other mark; it dates by it, at its first look, a going
+//! from before that look, and tells of none it dates over a day
+//! back; it says a session elsewhere runs or is parked only where
+//! that is no older than this machine's boot; and it dates and
+//! orders the node's records and health's count of presences left
+//! saying they run, which no launcher reads. Each takes the far
+//! machine's word for the time. So does a worker's link to a
 //! sibling it links, and to either what a session's step, what it
 //! has used, the lines it pins and what it waits on say is unread as
 //! its `at` is ([`WORKER_UNREAD`]): on 7 December 2026 a room where nobody
