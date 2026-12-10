@@ -3604,6 +3604,30 @@ mod tests {
         );
     }
 
+    // The crossing cell's term (bbc24ee3, 10 December 2026): the
+    // mark of where a carry goes lies beside the done files a carry
+    // reads, and a carry reads there only names that end as a done
+    // file's does, so the mark is neither started from nor said as
+    // a done file nothing starts from.
+    #[test]
+    fn a_mark_of_where_a_carry_goes_is_no_done_file_and_no_stray_to_a_carry() {
+        let dir = tempfile::tempdir().expect("a handover");
+        let done = json!({"session": "s-one", "trees": []});
+        fs::write(dir.path().join("s-one.done.json"), done.to_string()).expect("a done file");
+        fs::write(dir.path().join("s-one.going"), "s-one\ntern\nits-hash\n").expect("a mark");
+        let read = super::handed(dir.path()).expect("the handover is read");
+        let sessions: Vec<&str> = read
+            .unstarted
+            .iter()
+            .map(|(one, _)| one.session.as_str())
+            .collect();
+        assert_eq!(
+            (sessions, read.strays.len()),
+            (vec!["s-one"], 0),
+            "the done file beside the mark is started from, and the mark is no stray"
+        );
+    }
+
     #[test]
     fn a_node_too_old_to_know_the_ask_is_said_as_this_machines() {
         // A node from before the ask reads requests as this one, with no
