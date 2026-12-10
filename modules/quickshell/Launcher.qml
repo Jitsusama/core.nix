@@ -4047,9 +4047,11 @@ Scope {
     // so it never stands over a line it didn't offer.
     property var offerHeld: null
     // What the last page's offer said of where its words came from, kept to
-    // the closing past the line's leaving, which ends offerHeld: left by a
-    // place's chord with no key, the foot said it still, and shut on, it
+    // the shutting past what ends offerHeld, the closing's own letting go of
+    // the line or its words given: the foot may say it still, and shut on, it
     // waited for the next opening as a tell unread (a council, 2026-12-10).
+    // A line left while the launcher is up takes it back at once
+    // (onHeldChanged).
     property var offerFoot: null
     // Said alone or among the tells an opening said with it (ToldShut.among).
     readonly property bool offerSaid: offerHeld !== null && held.length === offerHeld.depth
@@ -4069,9 +4071,17 @@ Scope {
     // shut it, the word waits for the next opening as a tell does, to lapse
     // as one (ToldShut.saidShut): kept in the foot, it stood on whichever
     // opening came next, since no key comes to a shut launcher to let it go.
+    // One said then while a walk from outside runs an act (walkedRun) waits
+    // for none: the journal counts it, never its words, which a session may
+    // have written.
     function say(keys, loose) {
-        const waits = ToldShut.saidShut(toldOnOpen, open || opening, { keys, loose }, Date.now());
+        const walked = walkTold !== null;
+        const waits = ToldShut.saidShut(toldOnOpen, { up: open || opening, walked },
+            { keys, loose }, Date.now());
         if (waits !== null) {
+            if (walked)
+                console.info(`launcher: kept ${keys.length} words for no opening, said on `
+                    + "a shut launcher as a walk from outside ran an act");
             toldOnOpen = waits;
             return;
         }
@@ -4080,13 +4090,15 @@ Scope {
         sayingKeys = prompt.keysTaken;
         toldOutright = null;
     }
-    // Lets go of what the foot says as a row is clicked, as a key would, but
-    // for where a page's words came from, said again alone while its line is
-    // held (ToldShut.clickedSays).
+    // Lets go of what the foot says as a row is clicked, as a key would: a
+    // click on a row is his answer to what the foot says, and no key moved
+    // for it, so a refusal he read and then clicked past stood until the
+    // shutting, and waited again for the next opening as one unread (a
+    // council, 2026-12-10). The line a page offered lists no rows to click,
+    // so where its words came from is never the word let go.
     function clickLetsGo() {
-        const left = ToldShut.clickedSays(sayingNow, offerSaid ? offerHeld.foot : null);
-        if (left !== null)
-            say(left, left.length > 0);
+        if (sayingNow)
+            say([]);
     }
     // The tell said outright while the launcher was open (tellOnOpen), null
     // once anything else is said: kept whole, so one the launcher shuts
@@ -5000,8 +5012,17 @@ Scope {
         // reached later at the same depth isn't said to be a page's.
         const leftOffer = offerHeld !== null && held.length !== offerHeld.depth;
         if (leftOffer) {
+            const whence = offerHeld.foot;
             offerHeld = null;
             prompt.endWaits = false;
+            // Left while the launcher is up, as by a place's chord with no
+            // key, the foot lets where the words came from go with the line:
+            // it said it still, over a line no page offered (a council,
+            // 2026-12-10). Shut on, the closing holds it out of what waits.
+            if (open || opening) {
+                offerFoot = null;
+                untell(whence);
+            }
         }
         // A row to land on was for the place it opened into (intoOn).
         landOn = null;
@@ -14565,13 +14586,16 @@ Scope {
     function unopened() {
         // What it said as it was drawn waits again for the next opening, to
         // lapse as any tell does, before anything here takes back a tell
-        // (lookLetGo), while the card still counts as up.
-        const waitsAgain = ToldShut.shutUnfilled(toldSaid, saying, sayingNow, toldOnOpen);
-        if (waitsAgain !== null) {
-            toldOnOpen = waitsAgain;
-            toldSaid = { tells: [], said: null };
-            say([]);
-        }
+        // (lookLetGo), while the card still counts as up; and whatever else
+        // the foot says goes, as it does at the closing (ToldShut.shutSaid):
+        // left there, a word said while the card was up stood on whichever
+        // opening came next, and where a page's words came from waited
+        // beside the tells (a council, 2026-12-10).
+        toldOnOpen = ToldShut.shutSaid({ outright: toldOutright, state: toldSaid,
+            offered: offerFoot }, saying, sayingNow, toldOnOpen);
+        offerFoot = null;
+        toldSaid = { tells: [], said: null };
+        say([]);
         opening = false;
         // Nor does a source told to follow as it wakes wait into the next.
         // A fill opens in the call that tells it so, so only one that threw
