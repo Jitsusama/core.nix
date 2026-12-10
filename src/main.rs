@@ -11397,6 +11397,85 @@ mod tests {
         );
     }
 
+    // Our council (000064) and the tests' keeper: the test of the
+    // pacing over real links held no hour and no edge of it. Held
+    // here over a given time, before the change beside it.
+    #[test]
+    fn a_refused_name_is_hushed_for_the_hour_past_by_its_own_name_and_key_alone() {
+        let now = jiff::Timestamp::now();
+        let by_osprey = Some(("osprey", "hand"));
+        let hushed = |kept: serde_json::Value, key: Option<(&str, &str)>, said: &str| {
+            lately(&refusals_of(&[kept]), key, said, now)
+        };
+        assert!(
+            hushed(refused_name(None, "tern", (59, now)), None, "TERN"),
+            "a line of 59 minutes ago hushes its name, whatever the case of its letters"
+        );
+        assert!(
+            !hushed(refused_name(None, "tern", (61, now)), None, "tern"),
+            "one of 61 minutes ago hushes nothing"
+        );
+        assert!(
+            !hushed(refused_name(None, "tern", (5, now)), by_osprey, "tern"),
+            "a line by no key hushes none by a key"
+        );
+        assert!(
+            !hushed(refused_name(by_osprey, "tern", (5, now)), None, "tern"),
+            "nor a key's line one by no key"
+        );
+        assert!(
+            !hushed(refused_name(None, "wren", (5, now)), None, "tern"),
+            "nor a line of another name"
+        );
+        let mut undated = refused_name(None, "tern", (5, now));
+        undated["at"] = serde_json::json!("no time at all");
+        assert!(
+            !hushed(undated, None, "tern"),
+            "nor one whose time can't be read"
+        );
+        let a_keys_ask = serde_json::json!({
+            "at": now.to_string(),
+            "from": "osprey",
+            "asked": "tern",
+            "why": "tern",
+        });
+        assert!(
+            !hushed(a_keys_ask, by_osprey, "tern"),
+            "nor what that key asked and was refused, which is no refusal of the name"
+        );
+    }
+
+    // The same council: only the end of the file is read, so a line
+    // pushed out of it by what was kept since hushes no more, and a
+    // tail that opens in the middle of a line passes that line over.
+    #[test]
+    fn a_refused_name_is_hushed_by_a_line_in_the_end_of_the_file_alone() {
+        let now = jiff::Timestamp::now();
+        let ours = refused_name(None, "tern", (5, now));
+        let other = serde_json::json!({
+            "at": now.to_string(),
+            "from": "osprey",
+            "asked": "a".repeat(200),
+            "why": "another refusal",
+        });
+        let others = vec![other; 400];
+        let pushed_out = [std::slice::from_ref(&ours), &others[..]].concat();
+        let still_in = [&others[..], std::slice::from_ref(&ours)].concat();
+        assert!(
+            std::fs::metadata(refusals_of(&others).path().join("refused-keys.jsonl"))
+                .is_ok_and(|file| file.len() > super::REFUSED_TAIL),
+            "the others alone fill more than is read"
+        );
+        assert_eq!(
+            (
+                lately(&refusals_of(&pushed_out), None, "tern", now),
+                lately(&refusals_of(&still_in), None, "tern", now)
+            ),
+            (false, true),
+            "a line pushed out hushes nothing, and one at the end does past a torn first line"
+        );
+    }
+
     // The security seat's rows on the machine that keeps copies (9
     // December 2026): its dial pinned no name, so whoever held a key
     // in its file said whichever name it chose, and a record let go
