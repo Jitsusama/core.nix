@@ -403,24 +403,26 @@ group = "scrolling"
 # its row as the screen's oldest line lets it be. A line near the
 # newest is put first or in the middle all the same, with rows of
 # nothing under the cell's last line as his editor shows them past a
-# buffer's end.
+# buffer's end. After a count it's the line of that number that is
+# put, the cursor taken to it first, and the last line where the
+# count is past it.
 # The three are a group of their own inside scrolling, which would
 # otherwise list more rows than a level of Shortcuts may.
 [[key]]
 chord = "z t"
-does = "The cursor's line first in view"
+does = "The cursor's line, or a count's, first in view"
 act = "place-top"
 group = "scrolling/placing"
 
 [[key]]
 chord = "z z"
-does = "The cursor's line in the middle of the view"
+does = "The cursor's line, or a count's, in the middle of the view"
 act = "place-middle"
 group = "scrolling/placing"
 
 [[key]]
 chord = "z b"
-does = "The cursor's line last in view"
+does = "The cursor's line, or a count's, last in view"
 act = "place-bottom"
 group = "scrolling/placing"
 
