@@ -267,6 +267,41 @@ fn words_mycelium_itself_refuses_end_as_asked_wrongly_with_their_line() {
     }
 }
 
+// A lead's row of 10 December 2026: a realm is typed after `--realm`
+// in lines this program runs and prints, where one that opens with a
+// dash reads as a flag. The flag's own `=` and the environment both
+// passed one, so it is asked by each; a dash further in is a realm's
+// still, and its asking goes on to the node.
+#[test]
+fn a_realm_that_opens_with_a_dash_is_asked_wrongly_however_it_is_said() {
+    for realm in ["-x", "--socket", "-"] {
+        let line = format!(
+            "mycelium: {realm:?} is not a realm: one can't open with -, since a line \
+             that names it after --realm would read it as a flag\n"
+        );
+        let by_flag = format!("--realm={realm}");
+        for (words, set) in [
+            (&[by_flag.as_str(), "sessions"][..], None),
+            (&["sessions"][..], Some(realm)),
+        ] {
+            let ran = mycelium(words, set);
+            let stderr = said(&ran.stderr);
+            assert_eq!(ran.status.code(), Some(64), "{words:?} {set:?}: {stderr}");
+            assert_eq!(stderr, line, "{words:?} {set:?}");
+        }
+    }
+    let scratch = tempfile::tempdir().expect("a scratch folder");
+    let socket = scratch.path().join("none.sock");
+    let socket = socket.to_str().expect("a path in words");
+    let ran = mycelium(&["--realm", "a-b", "--socket", socket, "sessions"], None);
+    let stderr = said(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.starts_with("mycelium: no node answers at "),
+        "{stderr}"
+    );
+}
+
 #[test]
 fn a_misnamed_host_on_another_machine_is_refused_before_any_dial() {
     // An ssh first on the path that keeps a mark and fails, so a dial ends

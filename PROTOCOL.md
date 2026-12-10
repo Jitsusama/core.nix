@@ -16308,7 +16308,10 @@ ADDRESS; open it with: portal --realm REALM ADDRESS (inside a
 portal of that realm: :e ADDRESS)`. REALM is the realm the sprout
 itself was asked in: the line is read in one terminal and typed
 in another, whose shell may hold another realm, and the portal
-looks for an address on one node alone. Where the sprout named a
+looks for an address on one node alone. A realm that opens with
+`-` is refused as asked wrongly, with exit 64, before anything is
+asked, said by `--realm` or by `MYCELIUM_REALM`, so REALM is never
+read as a flag where the words are typed. Where the sprout named a
 `--socket` that isn't the realm's own, the words say `--socket
 PATH` after the realm and `a portal on that socket`, PATH from the
 root; a path that isn't letters, digits, `/`, `.`, `_` and `-`
