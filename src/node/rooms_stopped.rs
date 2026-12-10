@@ -89,15 +89,30 @@ struct Kept {
     /// stop stands, since this node started: what a room was asked
     /// under one is asked again under the next.
     said: u64,
-    /// The link of each room that was last asked what it is owed,
-    /// and under which word: that link is asked no second time
-    /// under that word. Never written down: after a restart each
-    /// room is asked once more as it links, and answers as it
-    /// stands.
-    asked: HashMap<String, (u64, u64)>,
+    /// What each room was last put ([`Put`]): that link is put
+    /// nothing more under that word, however the ask ended. Never
+    /// written down: after a restart each room is asked once more
+    /// as it links, and answers as it stands.
+    asked: HashMap<String, Put>,
     /// Why the record couldn't be read as this node started, until
     /// it is said.
     unread: Option<String>,
+}
+
+/// The link a room was last put what it is owed through, and the
+/// word it was put under. It is kept before the room is asked, so
+/// where other links take their machines' asks while a room answers
+/// nothing, the asks those takings begin find it put already and
+/// put it nothing more: a silent room is asked once a link, not
+/// once for each link any machine takes.
+#[derive(Debug, Clone, Copy)]
+struct Put {
+    link: u64,
+    said: u64,
+    /// Whether the ask's ending said how the room stands, or that
+    /// it takes none from here. Where it didn't, the person's next
+    /// word here has the room asked once more, changed or not.
+    known: bool,
 }
 
 /// The rooms the person's stop here reaches, kept beside the stop's
@@ -202,11 +217,13 @@ impl Rooms {
     /// Keeps that the person's stop said here `stands` now. Their
     /// resume lets go every room that was theirs by name: that held
     /// only while the stop stood. A word that changes nothing, as a
-    /// stop said twice, changes nothing here, so no room is asked
-    /// again for it.
+    /// stop said twice, changes nothing here but this: a room whose
+    /// last ask ended unknown is asked once more for it, and no
+    /// other room is.
     fn reach(&self, stands: bool) -> io::Result<()> {
         let mut kept = self.lock();
         if kept.reaching == stands {
+            kept.asked.retain(|_, put| put.known);
             return Ok(());
         }
         kept.reaching = stands;
@@ -218,13 +235,16 @@ impl Rooms {
     }
 
     /// What `machine`, reached by the link numbered `link`, is owed
-    /// now, and the word it is owed under: nothing where that link
-    /// was asked it under that word already, or the room is the
-    /// person's by name, or nothing is kept of it and no stop
-    /// stands.
+    /// now, and the word it is owed under, kept from here as put to
+    /// that link under that word: nothing where it was put so
+    /// already, or the room is the person's by name, or nothing is
+    /// kept of it and no stop stands. Asked under the room's turn,
+    /// by the one that then asks it.
     fn owed(&self, machine: &str, link: u64) -> Option<(Owed, u64)> {
-        let kept = self.lock();
-        if !named_plainly(machine) || kept.asked.get(machine) == Some(&(link, kept.said)) {
+        let mut kept = self.lock();
+        let said = kept.said;
+        let put = |put: &Put| (put.link, put.said) == (link, said);
+        if !named_plainly(machine) || kept.asked.get(machine).is_some_and(put) {
             return None;
         }
         let owed = match (kept.reaching, kept.rooms.get(machine)) {
@@ -234,13 +254,17 @@ impl Rooms {
             },
             (false, Some(Whose::Ours)) => Owed::Resume,
         };
-        Some((owed, kept.said))
+        let known = false;
+        (kept.asked).insert(machine.to_owned(), Put { link, said, known });
+        Some((owed, said))
     }
 
-    /// Keeps that `link` was asked what `machine` is owed under the
-    /// word `said`, and how that ended is known.
-    fn asked(&self, machine: &str, link: u64, said: u64) {
-        self.lock().asked.insert(machine.to_owned(), (link, said));
+    /// Keeps that how the ask put to `link` of `machine` under the
+    /// word `said` ended is known, so the person's next word here
+    /// asks it nothing more.
+    fn known(&self, machine: &str, link: u64, said: u64) {
+        let known = true;
+        (self.lock().asked).insert(machine.to_owned(), Put { link, said, known });
     }
 
     /// Keeps `machine` as stopped by this node's word.
@@ -360,11 +384,11 @@ impl<S: Store> Shared<S> {
     /// stands, each room kept as this node's is asked to start
     /// again and let go where it says it does.
     ///
-    /// An ask whose ending says how the room stands, or that it
-    /// takes none from here, is not put to that link again under
-    /// the same word. One that went unanswered or found no link is
-    /// asked again as the room next links, or at the person's next
-    /// word here: by nothing else, and never by time.
+    /// A link is put what its room is owed once under one word,
+    /// however that ended. A room whose ask went unanswered or
+    /// found no link is asked again as it next links itself, or at
+    /// the person's next word here: by nothing else, not by
+    /// another machine's linking, and never by time.
     async fn room_asked(self, machine: String, link: u64) {
         let turn = self.rooms.turn(&machine);
         let _turn = turn.lock().await;
@@ -429,7 +453,7 @@ impl<S: Store> Shared<S> {
             },
         };
         if known {
-            self.rooms.asked(&machine, link, said);
+            self.rooms.known(&machine, link, said);
         }
     }
 
