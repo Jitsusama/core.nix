@@ -843,6 +843,26 @@ def from_part_to_part(desk: Desk, pictures: Path) -> None:
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
 
 
+def to_a_mark_s_line(
+    desk: Desk, pictures: Path, oldest: Callable[[], bool], midway: Callable[[], bool]
+) -> None:
+    """Copy from the oldest line to the one a mark names midway, and go back to that one.
+
+    After y, a quote and the mark's letter copy every line from the cursor's to
+    the mark's, whole, and the cursor stays on the earlier of the two.
+    """
+    press("gg")
+    desk.held(oldest, "g twice hadn't brought the view to the oldest line to copy from")
+    press("y'a")
+    desk.held(
+        lambda: (copied()[:1], copied()[-1:]) == ([OLDEST], [MIDWAY]),
+        "y, a quote and the letter hadn't copied from the oldest line to the one m named",
+    )
+    shot(pictures, "22b-y-to-a-mark")
+    press("'a")
+    desk.held(midway, "a quote and the letter hadn't gone back to the line named, after a copy")
+
+
 def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
     """Go down from the oldest line to one midway, put it first, between and last, and page on.
 
@@ -887,6 +907,7 @@ def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
     held(oldest, "g twice hadn't brought the view to the oldest line after a mark")
     press("'a")
     held(midway, "a quote and the letter hadn't gone back to the line m named by it")
+    to_a_mark_s_line(desk, pictures, oldest, midway)
     press("zt")
     held(lambda: at(MARGIN), "z and t hadn't put the cursor's line first but for his margin")
     shot(pictures, "23-z-t")

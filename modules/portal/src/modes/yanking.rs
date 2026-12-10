@@ -15,14 +15,20 @@
 //! the `y` and one after it are multiplied, as his editor
 //! multiplies them, and the keys waiting are said where a count is,
 //! as its `showcmd` says them. Any other key is spent with those
-//! waiting and said not to be here, Escape aside. What was copied
+//! waiting and said not to be here, Escape aside. A `'` or a
+//! backtick after the `y` waits for a mark's letter or the same
+//! key again, and copies up to that place: by `'` the whole lines
+//! from the cursor's to its line, by the backtick what stands
+//! before the later of the two squares, and a count is spent as
+//! his editor spends one to a mark (jumping.rs). What was copied
 //! is lit a moment, as his editor lights what it yanked.
 
 use std::time::Instant;
 
+use alacritty_terminal::index::Point;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::{Does, MOVES, Modes, Motion, Object, Of, named};
+use super::{Does, Jump, MOVES, Modes, Motion, Object, Of, named};
 use crate::language;
 
 /// What `y` takes from Normal.
@@ -44,12 +50,19 @@ pub enum Taken {
     /// of the way down the screen's lines names, the count said as
     /// how many times over: `y50%`.
     Percent,
+    /// What stands between the cursor and a square of the screen
+    /// the cell names, a place the cursor jumped from or one he
+    /// marked: whole `lines` from one to the other, as `y'a`
+    /// takes them, or else what's before the later of the two, as
+    /// a backtick's does. No key says this one: the cell makes it
+    /// of the place a `Does::YanksTo` names.
+    To { to: Point, lines: bool },
 }
 
 /// A `y` that waits: the count typed before it, and the key typed
 /// after it that waits for one more, once one was: `i` or `a` for
-/// an object's, a key to a letter of the line for the letter, or
-/// `g` for its second.
+/// an object's, a key to a letter of the line for the letter, a
+/// key to a mark for its letter, or `g` for its second.
 pub(super) type Waiting = (Option<u32>, Option<char>);
 
 impl Modes {
@@ -80,6 +93,12 @@ impl Modes {
             (Some('y'), _) => self.yank,
             _ => return None,
         };
+        if let Some(mark @ ('\'' | '`')) = way
+            && let Some(to) = Jump::after(mark, key.code).filter(|_| plain)
+        {
+            self.flash = Some(now + language::yank_flash());
+            return Some(vec![Does::YanksTo(to)]);
+        }
         let times = before.unwrap_or(1).saturating_mul(count.unwrap_or(1));
         // After a count his editor's G and gg go to the line it
         // names, and so both copy to that line.
@@ -101,7 +120,9 @@ impl Modes {
                 self.waits_to_yank((before, None), self.count, now);
                 return Some(vec![]);
             }
-            (None, KeyCode::Char(way @ ('i' | 'a' | 'f' | 'F' | 't' | 'T' | 'g'))) if plain => {
+            (None, KeyCode::Char(way @ ('i' | 'a' | 'f' | 'F' | 't' | 'T' | 'g' | '\'' | '`')))
+                if plain =>
+            {
                 self.waits_to_yank((before, Some(way)), count, now);
                 return Some(vec![]);
             }
@@ -110,7 +131,7 @@ impl Modes {
             (Some('g'), KeyCode::Char('g')) if plain => Some(ends(true)),
             (Some('g'), KeyCode::Char('e')) if plain => Some(Taken::By(Motion::WordEndBack)),
             (Some('g'), KeyCode::Char('E')) if plain => Some(Taken::By(Motion::BigWordEndBack)),
-            (Some('g'), _) => None,
+            (Some('g' | '\'' | '`'), _) => None,
             (None, KeyCode::Char(again @ (';' | ','))) if plain => {
                 // With no letter gone to yet there's none to go to
                 // again, and his editor says nothing of it.

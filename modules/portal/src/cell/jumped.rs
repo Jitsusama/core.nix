@@ -1,7 +1,7 @@
 //! The cell's side of the places its cursor jumped from (jumps.rs):
 //! the keys that jump leave one here, Vim's keys through them go
-//! back to where each now is on the screen, and a mark of his own
-//! names one by a letter.
+//! back to where each now is on the screen, a mark of his own
+//! names one by a letter, and `y` copies up to one.
 
 use std::sync::atomic::Ordering;
 use std::sync::{MutexGuard, PoisonError};
@@ -11,7 +11,8 @@ use alacritty_terminal::term::Term;
 
 use super::{Joined, Listener, NOWHERE, seat, settle, step};
 use crate::jumps::{self, Jumps, Place};
-use crate::modes::{Jump, Motion};
+use crate::modes::{Jump, Motion, Taken};
+use crate::select::Picked;
 use crate::{select, view};
 
 impl Joined {
@@ -63,44 +64,23 @@ impl Joined {
         let owed = self.hold(&mut screen, Instant::now());
         seat(&mut screen);
         self.moved.store(true, Ordering::Relaxed);
-        let from = jumps::place(&screen);
-        let mut kept = self.jumps();
-        let to = match jump {
-            Jump::Walk { back: true, times } => kept
-                .walks(&from, true, times)
-                .cloned()
-                .ok_or("no older place jumped from"),
-            Jump::Walk { back: false, times } => kept
-                .walks(&from, false, times)
-                .cloned()
-                .ok_or("no newer place jumped from"),
-            Jump::Before { .. } => kept.before().cloned().ok_or("no jump made here yet"),
-            Jump::Named { letter, .. } => kept.named(letter).cloned().ok_or("mark not set"),
-        };
-        // Back to where the last jump was made, or to a mark, is a
-        // jump from here.
-        let made = to.is_ok() && !matches!(jump, Jump::Walk { .. });
-        if made {
-            kept.leaves(from);
-        }
-        drop(kept);
-        let to = match to {
+        let to = match self.place_of(jump, jumps::place(&screen)) {
             Ok(to) => to,
             Err(why) => {
                 self.left(&mut screen, owed);
                 return Err(why);
             }
         };
+        // Back to where the last jump was made, or to a mark, is a
+        // jump from here.
+        let made = !matches!(jump, Jump::Walk { .. });
         self.wanted.store(NOWHERE, Ordering::Relaxed);
         let back = screen.grid().display_offset();
         let square = jumps::square(&screen, &to);
         screen.vi_mode_cursor.point.line = square.line;
         let breaks = self.breaks(&screen);
         settle(&mut screen, square.column.0, breaks);
-        if matches!(
-            jump,
-            Jump::Before { square: false } | Jump::Named { square: false, .. }
-        ) {
+        if jump.by_line() {
             step(&mut screen, Motion::LineFirst, 1, breaks);
         }
         if made {
@@ -115,6 +95,59 @@ impl Joined {
         self.left(&mut screen, owed);
         Ok(())
     }
+
+    /// The place a key to one goes to `from` where the cursor is,
+    /// or why there's none. Back to where the last jump was made,
+    /// or to a mark, is a jump from here, which leaves `from`.
+    fn place_of(&self, jump: Jump, from: Place) -> Result<Place, &'static str> {
+        let mut kept = self.jumps();
+        let to = match jump {
+            Jump::Walk { back: true, times } => kept
+                .walks(&from, true, times)
+                .cloned()
+                .ok_or("no older place jumped from"),
+            Jump::Walk { back: false, times } => kept
+                .walks(&from, false, times)
+                .cloned()
+                .ok_or("no newer place jumped from"),
+            Jump::Before { .. } => kept.before().cloned().ok_or("no jump made here yet"),
+            Jump::Named { letter, .. } => kept.named(letter).cloned().ok_or("mark not set"),
+        };
+        if to.is_ok() && !matches!(jump, Jump::Walk { .. }) {
+            kept.leaves(from);
+        }
+        to
+    }
+
+    /// What `y` takes between the window's own cursor and the place
+    /// the last jump was made from or one he named by a letter, as
+    /// his clipboard takes it, with how much that is: `y'a` the
+    /// whole lines from the cursor's to the place's, a backtick's
+    /// what stands before the later of the two squares. The place
+    /// is where its line now is on the screen. Going to one is a
+    /// jump from where the cursor stood even under `y`, as Vim's
+    /// is, and where the cursor rests once it has copied is the
+    /// place that jump landed. Why, where there's no such place;
+    /// nothing where the two are one square.
+    pub fn operated_to(&self, jump: Jump) -> Result<Option<(String, Picked)>, &'static str> {
+        let mut screen = self.screen.lock();
+        let owed = self.hold(&mut screen, Instant::now());
+        seat(&mut screen);
+        let to = match self.place_of(jump, jumps::place(&screen)) {
+            Ok(to) => to,
+            Err(why) => {
+                self.left(&mut screen, owed);
+                return Err(why);
+            }
+        };
+        let taken = Taken::To {
+            to: jumps::square(&screen, &to),
+            lines: jump.by_line(),
+        };
+        let took = self.takes(&mut screen, (taken, 1), owed);
+        self.jumps().lands(&jumps::place(&screen));
+        Ok(took)
+    }
 }
 
 #[cfg(test)]
@@ -125,7 +158,6 @@ mod tests {
     use super::*;
     use crate::modes::{Fold, Move, Put, Seek, Span};
     use crate::seek::Found;
-    use crate::select::Picked;
 
     const LINE: Jump = Jump::Before { square: false };
     const SQUARE: Jump = Jump::Before { square: true };
@@ -234,6 +266,53 @@ mod tests {
         assert_eq!(here(&joined), at(5, "line 42"));
         assert_eq!(joined.jump(BACK), Ok(()));
         assert_eq!(here(&joined), at(5, "line 45"));
+    }
+
+    #[test]
+    fn y_to_a_mark_copies_up_to_it_and_is_a_jump_from_where_he_stood() {
+        let joined = on_line_58();
+        let named = |letter, square| Jump::Named { letter, square };
+        let copied = |text: &str, picked| Ok(Some((text.to_owned(), picked)));
+        // With no such place nothing is copied, why is said, the
+        // cursor stays and no place is left.
+        assert_eq!(joined.operated_to(named('a', false)), Err("mark not set"));
+        assert_eq!(joined.operated_to(SQUARE), Err("no jump made here yet"));
+        assert_eq!(here(&joined), at(3, "line 58"), "it went somewhere");
+        assert_eq!(joined.jump(LINE), NONE_YET, "it left a place");
+        joined.scroll(Move::Top);
+        joined.go(Motion::Down, 1);
+        joined.mark(Some('a'));
+        joined.go(Motion::Down, 2);
+        joined.go(Motion::Right, 2);
+        // By a quote it's whole lines, and from below the mark the
+        // cursor rests on the first letter of the mark's line.
+        let lines = copied("line 2\nline 3\nline 4\n", Picked::Lines(3));
+        assert_eq!(joined.operated_to(named('a', false)), lines);
+        assert_eq!(here(&joined), at(0, "line 2"));
+        // It was a jump from where he stood.
+        assert_eq!(joined.jump(SQUARE), Ok(()));
+        assert_eq!(here(&joined), at(5, "line 4"));
+        // By a backtick it's what stands before the later square,
+        // and from before the mark the cursor stays.
+        joined.go(Motion::Up, 3);
+        let letters = copied("1\nlin", Picked::Lines(2));
+        assert_eq!(joined.operated_to(named('a', true)), letters);
+        assert_eq!(here(&joined), at(5, "line 1"));
+        // A jump that left him where he was leaves the place before
+        // it as the one to go back to, as Vim's does.
+        assert_eq!(joined.jump(SQUARE), Ok(()));
+        assert_eq!(here(&joined), at(0, "line 2"));
+        // To where the last jump was made from, by the key twice:
+        // up to a line's first square is to the end of the line
+        // before, as his editor's is.
+        let back = copied("1", Picked::Characters(1));
+        assert_eq!(joined.operated_to(SQUARE), back);
+        assert_eq!(here(&joined), at(5, "line 1"));
+        assert_eq!(joined.jump(SQUARE), Ok(()));
+        assert_eq!(here(&joined), at(0, "line 2"));
+        // And nothing where the place is the square he stands on.
+        joined.mark(Some('b'));
+        assert_eq!(joined.operated_to(named('b', true)), Ok(None));
     }
 
     #[test]

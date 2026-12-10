@@ -335,6 +335,10 @@ pub enum Does {
     /// What `y` takes from Normal's cursor is copied to his
     /// clipboard, that many of it, with nothing selected first.
     Yanks(Taken, u32),
+    /// What stands between Normal's cursor and a place it jumped
+    /// from, or one he marked, is copied to his clipboard, as his
+    /// editor's `y` and a key to a mark copy it.
+    YanksTo(Jump),
     /// Normal's cursor goes to the selection's other end, which is
     /// then where it began.
     OtherEnd,

@@ -1204,6 +1204,29 @@ chord = "y ,"
 does = "Copy to that letter again, the other way"
 group = "copying/letters"
 
+# Up to a mark, as his editor's y takes a motion to one: whole lines
+# by a quote, and by a backtick what's before the later of the two
+# places. Going to one is a jump from where he stood, under y too.
+[[key]]
+chord = "y '"
+does = "Copy whole lines to the line of the place named by the letter typed after it"
+group = "copying/marks"
+
+[[key]]
+chord = "y `"
+does = "Copy up to the place named by the letter typed after it"
+group = "copying/marks"
+
+[[key]]
+chord = "y ' '"
+does = "Copy whole lines to the line the last jump was made from"
+group = "copying/marks"
+
+[[key]]
+chord = "y ` `"
+does = "Copy up to the place the last jump was made from"
+group = "copying/marks"
+
 # What brackets hold, named as the selection's objects are.
 [[key]]
 chord = "y i ("
