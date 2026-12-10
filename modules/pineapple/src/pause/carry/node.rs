@@ -204,9 +204,9 @@ pub(in crate::pause) enum Answer {
     /// what was said of why, by its node of no folder, by whichever
     /// was from before the act, or by the client here where it read
     /// no act or didn't ask, as a failed run is told with it. A machine
-    /// that takes no
-    /// word of this one's as its maker's leaves nothing to tell: each
-    /// of Joel's own answers so, as it was made, at every ask.
+    /// that takes no word of this one's as its maker's leaves nothing
+    /// to tell: each of Joel's own answers so, as it was made, at every
+    /// ask.
     Unkept(Option<String>),
     /// It didn't, or didn't say.
     Failed(Failed),

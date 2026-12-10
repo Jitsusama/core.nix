@@ -232,7 +232,7 @@ pub(super) struct Failed {
     pub(super) why: String,
     pub(super) never_ran: bool,
     alone: bool,
-    refused: bool,
+    pub(super) refused: bool,
 }
 
 /// Where a look of the carrier stands: the plan, the state folder, this

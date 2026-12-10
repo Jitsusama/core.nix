@@ -160,10 +160,19 @@ fn refuse(
 /// was said of the act, where anything was: by the machine's node of
 /// no folder, by whichever on the way was from before the act, or by
 /// the client here where it read no act or didn't ask. A machine
-/// whose node
-/// kept the copy parks each session that reads it, and one started
-/// there after reads it as it starts; its starts aren't refused by
-/// this, as a run's are.
+/// whose node kept the copy parks each session that reads it, and one
+/// started there after reads it as it starts; its starts aren't
+/// refused by this, as a run's are.
+///
+/// A machine counts as reached, so that its resume is owed, wherever
+/// the stop may have landed: not where no link carried the act, nor
+/// where its node refused the copy, since a node writes a record whole
+/// and answers only then, so one that refused holds none of it. The
+/// road is chosen afresh at each ask and nothing notes which a stop
+/// took, as no machine known takes both: each of Joel's own leaves the
+/// act to the run at every ask, and a machine made for agents fails
+/// every run. Were one to take the stop by the run and its resume by
+/// the act, the starts its run refused would stay refused.
 ///
 /// The copy and the run are each stamped as sent as this machine's
 /// clock reads now and no sooner than `since`, the moment its stop was
@@ -198,7 +207,8 @@ pub(super) fn elsewhere(
     let node = match node::read(runs.run(mycelium, &args), done, &unstarted(mycelium)) {
         Answer::Done => return took(Vec::new(), true),
         Answer::Failed(failed) => {
-            return took(vec![couldnt(&there, &failed.why)], !failed.never_ran);
+            let landed = !(failed.never_ran || failed.refused);
+            return took(vec![couldnt(&there, &failed.why)], landed);
         }
         Answer::Unkept(node) => node,
     };
@@ -281,7 +291,8 @@ mod tests {
         };
         let mut paused = json!({"id": "stop-all-1", "starts_asked": 1, "starts": []});
         let (mut failed, mut here) = (Vec::new(), Refusing(Vec::new(), lists));
-        let said = json!({"id": "stop-all-1"});
+        // An id no stop is given, to see the copy named as its file is.
+        let said = json!({"id": "stop:all:1"});
         let took = asked(
             &plan,
             "here",
@@ -341,7 +352,8 @@ mod tests {
                     r#"stops keep -- mac {"id":"stop-all-1","sent":0}"#
                 ],
                 "{name}: agents' starts aren't asked refused, and the Mac is asked to keep \
-                 the stop, which a node that says nothing of the act is asked no run for"
+                 the stop, under the name its file goes by here, which a node that says \
+                 nothing of the act is asked no run for"
             );
         }
     }
