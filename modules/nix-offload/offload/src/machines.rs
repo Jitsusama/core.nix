@@ -2768,16 +2768,19 @@ mod tests {
             ),
             "full"
         );
-        let ending = Instant::now() + Duration::from_secs(5);
-        while !ran.exists() && Instant::now() < ending {
+        // Waited for until it holds a line, not until it is there, since
+        // the shell makes the file before it writes to it; half a minute
+        // at the most, for a machine under load.
+        let ending = Instant::now() + Duration::from_secs(30);
+        let mut freed = String::new();
+        while !freed.ends_with('\n') && Instant::now() < ending {
             machines.show(None);
             std::thread::sleep(Duration::from_millis(10));
+            if ran.exists() {
+                freed = fs::read_to_string(&ran).expect("freed");
+            }
         }
-        assert_eq!(
-            fs::read_to_string(&ran).expect("freed"),
-            "freed\n",
-            "a full one is freed once"
-        );
+        assert_eq!(freed, "freed\n", "a full one is freed once");
         drop(listening);
     }
 
