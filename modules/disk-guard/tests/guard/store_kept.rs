@@ -4,11 +4,12 @@
 
 use crate::garbage::script;
 use disk_guard::store_holders::{Declaration, Declared, Held, Holder, OTHER};
-use disk_guard::store_kept::{FILE, Kept, LISTED, Said, keep, load, read};
+use disk_guard::store_kept::{FILE, Kept, LISTED, STOOD_DOWN, Said, keep, load, read};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 /// What `nix-store --dump-db` prints of a system and a shell that share
 /// a library, and a path nothing keeps.
@@ -19,7 +20,12 @@ pub(crate) const DUMPED: &str = "/nix/store/system\n0f\n100\n\n1\n/nix/store/lib
 
 /// A `nix` under `dir` beside a `nix-store` that prints the file `dump`
 /// there for `--dump-db` and `roots` for `--gc --print-roots`, failing
-/// either while a file named for it with `-fails` stands, in its words.
+/// either while a file named for it with `-fails` stands, in its words,
+/// the dump once more for a file `dump-fails-once` it removes, and
+/// waiting ten minutes in either while one with `-waits` stands. Each
+/// dump asked for adds a line to the file `dumps`, and a listing of the
+/// roots that waits makes `roots-began` first. The `nix` says that Nix
+/// keeps no derivations, and outputs only while `keeps-outputs` stands.
 pub(crate) fn nix(dir: &Path, dump: &str, roots: &str) -> PathBuf {
     fs::write(dir.join("dump"), dump).unwrap();
     fs::write(dir.join("roots"), roots).unwrap();
@@ -28,10 +34,14 @@ pub(crate) fn nix(dir: &Path, dump: &str, roots: &str) -> PathBuf {
         &dir.join("nix-store"),
         &format!(
             "case \"$*\" in\n\
-             '--dump-db') [ -e {at}/dump-fails ] && {{ cat {at}/dump-fails >&2; exit 1; }}\n\
+             '--dump-db') echo asked >> {at}/dumps\n\
+               [ -e {at}/dump-fails-once ] && {{ rm {at}/dump-fails-once\n\
+                 echo 'error: path is not valid' >&2; exit 1; }}\n\
+               [ -e {at}/dump-fails ] && {{ cat {at}/dump-fails >&2; exit 1; }}\n\
                [ -e {at}/dump-waits ] && exec sleep 600\n\
                cat {at}/dump ;;\n\
              '--gc --print-roots') [ -e {at}/roots-fails ] && {{ cat {at}/roots-fails >&2; exit 1; }}\n\
+               [ -e {at}/roots-waits ] && {{ : > {at}/roots-began; exec sleep 600; }}\n\
                cat {at}/roots ;;\n\
              *) exit 9 ;;\n\
              esac\n"
@@ -39,7 +49,14 @@ pub(crate) fn nix(dir: &Path, dump: &str, roots: &str) -> PathBuf {
     );
     script(
         &dir.join("nix"),
-        "[ \"$3 $4 $5\" = 'config show keep-derivations' ] || exit 9\necho false\n",
+        &format!(
+            "[ \"$3 $4\" = 'config show' ] || exit 9\n\
+             case \"$5\" in\n\
+             keep-derivations) echo false ;;\n\
+             keep-outputs) [ -e {at}/keeps-outputs ] && echo true || echo false ;;\n\
+             *) exit 9 ;;\n\
+             esac\n"
+        ),
     );
     dir.join("nix")
 }
@@ -59,14 +76,24 @@ pub(crate) fn declares() -> Declared {
 
 /// The store's holders read through the stand-in `nix`, never stopped.
 fn reading(nix: &Path) -> Result<Kept, String> {
-    let never = AtomicBool::new(false);
+    stopped_by(nix, &AtomicBool::new(false))
+}
+
+/// The store's holders read through the stand-in `nix`, until `stop`.
+fn stopped_by(nix: &Path, stop: &AtomicBool) -> Result<Kept, String> {
     read(
         nix,
         Path::new("/nix/store"),
         &declares(),
-        (false, &never),
+        (false, stop),
         5.0,
     )
+}
+
+/// How many dumps the stand-in under `dir` was asked for.
+pub(crate) fn dumps(dir: &Path) -> usize {
+    // None asked for yet leaves no file.
+    fs::read_to_string(dir.join("dumps")).map_or(0, |asked| asked.lines().count())
 }
 
 #[test]
@@ -110,6 +137,11 @@ fn the_stores_holders_are_read_of_nix_and_kept_for_every_account() {
     assert_eq!(mode & 0o777, 0o644, "and it stays theirs to read");
     let said = fs::read_to_string(state.join(FILE)).unwrap();
     assert!(said.contains("\"for\":"), "{said}");
+    assert!(
+        !said.contains("keeps_outputs"),
+        "said only where so: {said}"
+    );
+    assert_eq!(dumps(dir.path()), 1, "one dump answers a reading");
     // A file that isn't what the guard keeps is as none kept.
     fs::write(state.join(FILE), "{\"at\": \"never\"}").unwrap();
     assert_eq!(load(&state), None, "a file that can't be read");
@@ -137,6 +169,33 @@ fn a_paths_derivation_is_kept_as_nix_says_its_collector_keeps_it() {
             "where Nix says it keeps them, or can't say ({says}), the system keeps its own"
         );
     }
+}
+
+#[test]
+fn what_a_kept_derivation_built_is_kept_where_nix_says_it_keeps_outputs() {
+    // A root on a derivation alone, as a build's own root is.
+    let dump = "/nix/store/system\n0f\n100\n/nix/store/system.drv\n0\n\
+                /nix/store/system.drv\n0d\n2\n\n0\n";
+    let roots = "/home/u/.cache/build -> /nix/store/system.drv\n";
+    let dir = tempfile::tempdir().unwrap();
+    let nix = nix(dir.path(), dump, roots);
+    let kept = reading(&nix).unwrap();
+    assert_eq!(
+        (kept.unrooted_paths, kept.unrooted_bytes, kept.keeps_outputs),
+        (1, 100, false),
+        "Nix said it keeps no outputs, so what the derivation built is no root's"
+    );
+    fs::write(dir.path().join("keeps-outputs"), "").unwrap();
+    let kept = reading(&nix).unwrap();
+    assert_eq!(
+        (kept.unrooted_paths, kept.unrooted_bytes, kept.keeps_outputs),
+        (0, 0, true),
+        "where it says it does, the derivation keeps it, and the reading says so"
+    );
+    let state = dir.path().join("state");
+    fs::create_dir(&state).unwrap();
+    keep(&state, &kept).unwrap();
+    assert_eq!(load(&state), Some(kept), "kept and read back as it was");
 }
 
 #[test]
@@ -168,36 +227,72 @@ fn a_listing_nix_fails_is_said_in_nixs_last_words() {
     .unwrap();
     assert_eq!(
         reading(&nix).unwrap_err(),
-        "nix-store failed: error: no daemon"
+        "nix-store --gc --print-roots failed: error: no daemon",
+        "by the listing that failed, since one program gives both"
     );
     fs::remove_file(dir.path().join("roots-fails")).unwrap();
     fs::write(dir.path().join("dump-fails"), "error: database is locked\n").unwrap();
+    let asked = dumps(dir.path());
     assert_eq!(
         reading(&nix).unwrap_err(),
-        "nix-store failed: error: database is locked"
+        "nix-store --dump-db failed: error: database is locked"
     );
+    assert_eq!(dumps(dir.path()) - asked, 2, "asked once more, and no more");
     fs::remove_file(dir.path().join("dump-fails")).unwrap();
     // A dump cut short is refused rather than read as a smaller store.
     fs::write(dir.path().join("dump"), "/nix/store/system\n0f\n100\n").unwrap();
     let cut = reading(&nix).unwrap_err();
-    assert!(cut.contains("nix-store"), "{cut}");
+    assert!(
+        cut.contains("nix-store --dump-db") && cut.contains("within a path's lines"),
+        "{cut}"
+    );
 }
 
 #[test]
-fn a_read_ends_once_the_guard_stops() {
+fn a_dump_that_fails_once_is_asked_for_once_more_and_read() {
+    // As where a collection deletes a path Nix was about to describe.
     let dir = tempfile::tempdir().unwrap();
-    let nix = nix(dir.path(), DUMPED, "");
-    // The stand-in would print nothing for ten minutes.
+    let roots = "/run/current-system -> /nix/store/system\n";
+    let nix = nix(dir.path(), DUMPED, roots);
+    fs::write(dir.path().join("dump-fails-once"), "").unwrap();
+    let kept = reading(&nix).expect("the second dump is read");
+    assert_eq!((kept.paths, dumps(dir.path())), (4, 2));
+}
+
+#[test]
+fn a_read_stood_down_asks_nothing_more_and_says_it_was_stood_down() {
+    let dir = tempfile::tempdir().unwrap();
+    let roots = "/run/current-system -> /nix/store/system\n";
+    let nix = nix(dir.path(), DUMPED, roots);
+    // Stood down before it began: the stand-in's dump would wait ten
+    // minutes, and a dump that failed so is not asked for again.
     fs::write(dir.path().join("dump-waits"), "").unwrap();
     let stopped = AtomicBool::new(true);
-    let ended = read(
-        &nix,
-        Path::new("/nix/store"),
-        &declares(),
-        (false, &stopped),
-        5.0,
-    );
-    assert_eq!(ended.unwrap_err(), "nix-store was stopped with the guard");
+    assert_eq!(stopped_by(&nix, &stopped).unwrap_err(), STOOD_DOWN);
+    let asked = dumps(dir.path());
+    assert!(asked <= 1, "{asked} dumps were asked for");
+    fs::remove_file(dir.path().join("dump-waits")).unwrap();
+
+    // Stood down once the roots are being listed, which would wait too.
+    fs::write(dir.path().join("roots-waits"), "").unwrap();
+    let stop = AtomicBool::new(false);
+    let began = dir.path().join("roots-began");
+    let bound = Duration::from_secs(30);
+    let ended = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let waited = test_pace::Timed::start();
+            while !began.exists() && waited.within(bound) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            stop.store(true, Ordering::Relaxed);
+        });
+        let read = test_pace::Timed::start();
+        let ended = stopped_by(&nix, &stop);
+        assert!(read.within(bound), "it read on: {}", read.said(bound));
+        ended
+    });
+    assert!(began.exists(), "the roots were being listed");
+    assert_eq!(ended.unwrap_err(), STOOD_DOWN);
 }
 
 #[test]

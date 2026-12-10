@@ -323,6 +323,10 @@ fn signal(child: &Child, signal: libc::c_int) {
 trait ReadFd: Read + AsRawFd {}
 impl<T: Read + AsRawFd> ReadFd for T {}
 
+/// How many pieces of a stream are read before its command's stop and
+/// deadline are looked at again: a mebibyte, at 64 KiB a piece.
+const PIECES: usize = 16;
+
 struct Stream<'a> {
     reader: Option<Box<dyn ReadFd>>,
     kept: Vec<u8>,
@@ -347,16 +351,18 @@ impl<'a> Stream<'a> {
         })
     }
 
-    /// Reads whatever is waiting, keeping up to `limit`: true if some had
+    /// Reads what is waiting, keeping up to `limit`: true if some had
     /// to be dropped. With a sink, each piece goes to it and none is
-    /// kept or dropped.
+    /// kept or dropped. At most [`PIECES`] a call, so a command that
+    /// writes as fast as it is read, as one whose sink is slow, never
+    /// keeps its runner from its stop and its deadline.
     fn drain(&mut self, limit: usize) -> io::Result<bool> {
         let Some(reader) = &mut self.reader else {
             return Ok(false);
         };
         let mut dropped = false;
         let mut buffer = vec![0; 64 << 10];
-        loop {
+        for _ in 0..PIECES {
             match reader.read(&mut buffer) {
                 Ok(0) => {
                     self.reader = None;
@@ -365,17 +371,18 @@ impl<'a> Stream<'a> {
                 Ok(read) => {
                     if let Some(sink) = &mut self.sink {
                         sink(&buffer[..read])?;
-                        continue;
+                    } else {
+                        let room = limit.saturating_sub(self.kept.len()).min(read);
+                        self.kept.extend_from_slice(&buffer[..room]);
+                        dropped |= room < read;
                     }
-                    let room = limit.saturating_sub(self.kept.len()).min(read);
-                    self.kept.extend_from_slice(&buffer[..room]);
-                    dropped |= room < read;
                 }
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Ok(dropped),
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                 Err(error) => return Err(error),
             }
         }
+        Ok(dropped)
     }
 }
 

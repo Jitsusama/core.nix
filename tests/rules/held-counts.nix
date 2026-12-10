@@ -224,6 +224,9 @@
 # one another driver has claimed failing a start, and a let-go ended
 # while it copies, by a signal or its unit's stop, waiting that out and
 # mounting the folder as it was, through a device opened meanwhile,
+# then by 8 that day for what keeps the store read of a real Nix: only
+# Nix itself shows its dump and its roots read as it prints them, and a
+# system's roots found by the links a real machine gives them,
 # and duplicated lines lowered that day to the 10762 counted, below the
 # figure they were held at.
 # `held` is the most each may count, and `setOn` the day it was set, so a
@@ -242,7 +245,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47628;
+    vm-test-lines = 47636;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

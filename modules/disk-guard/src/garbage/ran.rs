@@ -40,7 +40,9 @@ const STOP_GRACE: Duration = Duration::from_secs(2);
 
 /// Hands what a command prints to `sink` as it comes, for a listing too
 /// long to hold, or says why it failed: in its own last words, or the
-/// sink's. It ends once `stop` is set.
+/// sink's. It ends once `stop` is set, or the guard is stopped. A
+/// failure names the command by all it was asked, since one program
+/// gives more than one listing.
 pub(crate) fn streamed(
     argv: &[&OsStr],
     timeout: Duration,
@@ -48,15 +50,25 @@ pub(crate) fn streamed(
     stop: &std::sync::atomic::AtomicBool,
     sink: &mut dyn FnMut(&[u8]) -> Result<(), String>,
 ) -> Result<(), String> {
-    let name = name(argv);
+    let asked: Vec<String> = std::iter::once(name(argv))
+        .chain(
+            argv.iter()
+                .skip(1)
+                .map(|word| word.to_string_lossy().into_owned()),
+        )
+        .collect();
+    let asked = asked.join(" ");
     let job = job(argv, timeout, idle);
     let mut handed = |piece: &[u8]| sink(piece).map_err(std::io::Error::other);
     let ran = commands::streamed(&job, stop, STOP_GRACE, &mut handed);
-    match ran.map_err(|error| format!("{name}: {error}"))? {
-        Ran::TimedOut => Err(format!("{name} ran past {timeout:?}")),
-        Ran::Stopped => Err(format!("{name} was stopped with the guard")),
+    match ran.map_err(|error| format!("{asked}: {error}"))? {
+        Ran::TimedOut => Err(format!("{asked} ran past {timeout:?}")),
+        Ran::Stopped => Err(format!("{asked} was stopped before it ended")),
         Ran::Finished(output) if output.status == Some(0) => Ok(()),
-        Ran::Finished(output) => Err(failed(argv, &String::from_utf8_lossy(&output.stderr))),
+        Ran::Finished(output) => Err(match last_words(&String::from_utf8_lossy(&output.stderr)) {
+            Some(why) => format!("{asked} failed: {why}"),
+            None => format!("{asked} failed, saying nothing"),
+        }),
     }
 }
 

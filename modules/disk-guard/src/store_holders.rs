@@ -170,13 +170,16 @@ const LONGEST: usize = 4096;
 /// it refers to and each of those, a line each. A large store's is
 /// hundreds of megabytes, so it is taken a piece at a time and only
 /// each path's name, size and references are kept. With `derivers`, a
-/// path keeps
-/// the derivation Nix recorded as building it, as Nix's collector has
-/// it under `keep-derivations`.
+/// path keeps the derivation Nix recorded as building it, as Nix's
+/// collector has it under `keep-derivations`.
 #[derive(Debug)]
 pub struct Dump {
     store: Store,
     derivers: bool,
+    /// Whether a derivation keeps what it built, and each derivation
+    /// recorded so far with the path it built.
+    outputs: bool,
+    built: Vec<(u32, u32)>,
     next: Line,
     /// The line begun and not yet ended.
     begun: Vec<u8>,
@@ -192,12 +195,25 @@ impl Dump {
         Dump {
             store: Store::default(),
             derivers,
+            outputs: false,
+            built: Vec::new(),
             next: Line::Path,
             begun: Vec::new(),
             place: 0,
             size: 0,
             refers: Vec::new(),
         }
+    }
+
+    /// With `kept`, a derivation keeps each path recorded as built by
+    /// it, as Nix's collector has it under `keep-outputs`. Nix keeps a
+    /// path there for every valid derivation that builds it, and
+    /// records one: what such a reading finds unkept is the most a
+    /// collection takes, not what it takes.
+    #[must_use]
+    pub fn keeping_outputs(mut self, kept: bool) -> Dump {
+        self.outputs = kept;
+        self
     }
 
     /// Takes the next piece of what Nix printed, cut wherever it was.
@@ -227,6 +243,10 @@ impl Dump {
 
     /// Takes one whole line, as the one before it says to read it.
     fn line(&mut self, line: &[u8]) -> Result<(), String> {
+        // Wherever its piece was cut, and so however much of it came at once.
+        if line.len() > LONGEST {
+            return Err(unread("a line longer than any path"));
+        }
         let line = std::str::from_utf8(line).map_err(|_| unread("what isn't text"))?;
         let number = || line.parse::<u64>().map_err(|_| unread(line));
         self.next = match self.next {
@@ -242,8 +262,14 @@ impl Dump {
                 Line::Deriver
             }
             Line::Deriver => {
-                if self.derivers && !line.is_empty() {
-                    self.refer(line);
+                if !line.is_empty() && (self.derivers || self.outputs) {
+                    let deriver = self.store.place(line);
+                    if self.derivers {
+                        self.refers.push(deriver);
+                    }
+                    if self.outputs {
+                        self.built.push((deriver, self.place));
+                    }
                 }
                 Line::Count
             }
@@ -289,7 +315,12 @@ impl Dump {
         if self.next != Line::Path || !self.begun.is_empty() {
             return Err(unread("no more, within a path's lines"));
         }
-        Ok(self.store)
+        let mut store = self.store;
+        // Only now, since a path's own lines replace what it refers to.
+        for (deriver, built) in self.built {
+            store.paths[deriver as usize].refers.push(built);
+        }
+        Ok(store)
     }
 }
 
@@ -309,23 +340,123 @@ pub struct Root {
     pub path: String,
 }
 
-/// The roots `nix-store --gc --print-roots` lists, a line each as
-/// `link -> path`, those naming a path in `store` alone. Nix from 2.35
-/// says the link in quotes, which are taken off.
-pub fn roots(listed: &str, store: &str) -> Vec<Root> {
-    let within = format!("{}/", store.trim_end_matches('/'));
-    listed
-        .lines()
-        .filter_map(|line| line.rsplit_once(" -> "))
-        .filter_map(|(link, path)| {
-            // A root may name a file within a store path.
-            let name = path.strip_prefix(&within)?.split('/').next()?;
-            (!name.is_empty()).then(|| Root {
+/// Where a reading of the roots stands within one root's line.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Within {
+    Start,
+    Plain,
+    Quoted,
+    Escaped,
+}
+
+/// The longest line a root takes: its link with a backslash before
+/// every letter, and the path it keeps.
+const LONGEST_ROOT: usize = 4 * LONGEST;
+
+/// The most of the roots' listing held: two million short links.
+const ROOTS_MOST: usize = 256 << 20;
+
+/// The roots `nix-store --gc --print-roots` lists, read as they come:
+/// a line each as `link -> path`, those naming a path in the store
+/// alone. Nix from 2.35 says the link in quotes, with a backslash
+/// before a quote or a backslash of the link's own and a line break of
+/// its own as it is, so a line ends only outside them: a link holding
+/// a line break stays one root, where cut at every break its second
+/// half reads as a root by whatever link it spells, a system's own
+/// among them. An older Nix quotes nothing, and there it still does.
+/// A link that isn't text is taken with U+FFFD where it isn't, since
+/// it is only matched and shown.
+#[derive(Debug)]
+pub struct Listing {
+    /// The store's own folder, with the stroke after it.
+    store: String,
+    roots: Vec<Root>,
+    /// The line begun and not yet ended, and where it stands.
+    line: Vec<u8>,
+    at: Within,
+    held: usize,
+}
+
+impl Listing {
+    /// A reading of the roots that keep a path in `store`.
+    #[must_use]
+    pub fn new(store: &str) -> Listing {
+        Listing {
+            store: format!("{}/", store.trim_end_matches('/')),
+            roots: Vec::new(),
+            line: Vec::new(),
+            at: Within::Start,
+            held: 0,
+        }
+    }
+
+    /// Takes the next piece of what Nix printed, cut wherever it was.
+    ///
+    /// # Errors
+    ///
+    /// When a line runs past any root's, or the roots past what is held.
+    pub fn take(&mut self, piece: &[u8]) -> Result<(), String> {
+        for &byte in piece {
+            self.at = match (self.at, byte) {
+                (Within::Start | Within::Plain, b'\n') => {
+                    self.root();
+                    continue;
+                }
+                (Within::Start, b'"') | (Within::Escaped, _) => Within::Quoted,
+                (Within::Start, _) | (Within::Quoted, b'"') => Within::Plain,
+                (Within::Quoted, b'\\') => Within::Escaped,
+                (at, _) => at,
+            };
+            self.line.push(byte);
+            if self.line.len() > LONGEST_ROOT {
+                return Err(unlisted("a line longer than any root's"));
+            }
+        }
+        if self.held > ROOTS_MOST {
+            return Err(unlisted("more roots than are held"));
+        }
+        Ok(())
+    }
+
+    /// Takes the line just ended as one root, where it names a path in
+    /// the store.
+    fn root(&mut self) {
+        let ended = String::from_utf8_lossy(&std::mem::take(&mut self.line)).into_owned();
+        self.at = Within::Start;
+        let Some((link, path)) = ended.rsplit_once(" -> ") else {
+            return;
+        };
+        // A root may name a file within a store path.
+        let name = path
+            .strip_prefix(&self.store)
+            .and_then(|within| within.split('/').next());
+        if let Some(name) = name.filter(|name| !name.is_empty()) {
+            let root = Root {
                 link: unquoted(link),
-                path: format!("{within}{name}"),
-            })
-        })
-        .collect()
+                path: format!("{}{name}", self.store),
+            };
+            self.held += root.link.len() + root.path.len();
+            self.roots.push(root);
+        }
+    }
+
+    /// The roots read, once Nix has printed all of them.
+    ///
+    /// # Errors
+    ///
+    /// When what was taken ends within a line: a listing cut short
+    /// would have the store kept by fewer roots than it is.
+    pub fn end(self) -> Result<Vec<Root>, String> {
+        if !self.line.is_empty() {
+            return Err(unlisted("no more, within a root's line"));
+        }
+        Ok(self.roots)
+    }
+}
+
+/// Why a reading of Nix's roots ended, given what it met.
+fn unlisted(met: &str) -> String {
+    format!("nix-store --gc --print-roots printed {met}, which isn't its listing")
 }
 
 /// A link as Nix names it, out of the quotes Nix from 2.35 puts it in:
@@ -449,12 +580,23 @@ fn sorted<'a>(store: &Store, roots: &'a [Root], kinds: &[Kind]) -> Sorted<'a> {
 /// What keeps `store`, given the roots Nix names and the kinds a
 /// machine declares, of which the first by its place that names a
 /// root's link has it. Past `KINDS` of them, the rest name nothing.
-pub fn held(store: &Store, roots: &[Root], kinds: &[Kind]) -> Held {
+/// None once `stop` says so, asked before each kind and each root no
+/// kind names: any account makes such roots, and each costs a walk of
+/// what it keeps.
+pub fn held(
+    store: &Store,
+    roots: &[Root],
+    kinds: &[Kind],
+    stop: &dyn Fn() -> bool,
+) -> Option<Held> {
     let kinds = &kinds[..kinds.len().min(KINDS)];
     let sorted = sorted(store, roots, kinds);
     // Which kinds keep each path, a bit a kind.
     let mut holders = vec![0u64; store.paths.len()];
     for (kind, from) in sorted.starts.iter().enumerate() {
+        if stop() {
+            return None;
+        }
         let bit = 1u64 << kind;
         reach(store, from, |place| {
             let new = holders[place as usize] & bit == 0;
@@ -466,7 +608,7 @@ pub fn held(store: &Store, roots: &[Root], kinds: &[Kind]) -> Held {
     let mut held = Held {
         paths,
         bytes,
-        others: others(store, &sorted.lone, &holders, 1u64 << (kinds.len() + 1)),
+        others: others(store, &sorted.lone, &holders, kinds.len() + 1, stop)?,
         ..Held::default()
     };
     // What each kind keeps alone, and with another.
@@ -502,47 +644,73 @@ pub fn held(store: &Store, roots: &[Root], kinds: &[Kind]) -> Held {
         })
         .collect();
     largest_first(&mut held.kinds);
-    held
+    Some(held)
 }
 
 /// Each of `lone`, the roots no kind names, as a holder of its own:
 /// alone it keeps what no kind and no other such root keeps. `holders`
-/// says which kinds keep each path, and `other` is these roots' own.
-fn others(store: &Store, lone: &[(&str, u32)], holders: &[u64], other: u64) -> Vec<Holder> {
-    // For each path: the last root that reached it, and whether another did.
+/// says which kinds keep each path, and `other` is these roots' own
+/// place among the kinds. A path many of them name is walked once, so
+/// the links an account makes to one path cost one walk; none once
+/// `stop` says so, asked before each walk.
+fn others(
+    store: &Store,
+    lone: &[(&str, u32)],
+    holders: &[u64],
+    other: usize,
+    stop: &dyn Fn() -> bool,
+) -> Option<Vec<Holder>> {
+    // Each path these roots name, once, with how many of them name it.
+    let mut named: HashMap<u32, usize> = HashMap::new();
+    let mut starts: Vec<(u32, usize)> = Vec::new();
+    for (_, place) in lone {
+        let next = starts.len();
+        let at = *named.entry(*place).or_insert(next);
+        if at == next {
+            starts.push((*place, 0));
+        }
+        starts[at].1 += 1;
+    }
+    // For each path: the last start that reached it, and whether more
+    // than one root did.
     let mut last = vec![usize::MAX; store.paths.len()];
     let mut many = vec![false; store.paths.len()];
-    let mut whole = vec![0u64; lone.len()];
-    for (root, (_, place)) in lone.iter().enumerate() {
+    let mut whole = vec![0u64; starts.len()];
+    for (start, (place, roots)) in starts.iter().enumerate() {
+        if stop() {
+            return None;
+        }
         reach(store, &[*place], |place| {
             let at = place as usize;
-            if last[at] == root {
+            if last[at] == start {
                 return false;
             }
-            many[at] = last[at] != usize::MAX;
-            last[at] = root;
-            whole[root] += store.paths[at].size.unwrap_or_default();
+            many[at] = *roots > 1 || last[at] != usize::MAX;
+            last[at] = start;
+            whole[start] += store.paths[at].size.unwrap_or_default();
             true
         });
     }
-    let mut alone = vec![0u64; lone.len()];
+    let mut alone = vec![0u64; starts.len()];
     for (at, path) in store.paths.iter().enumerate() {
-        if last[at] != usize::MAX && !many[at] && holders[at] == other {
+        if last[at] != usize::MAX && !many[at] && holders[at] == 1u64 << other {
             alone[last[at]] += path.size.unwrap_or_default();
         }
     }
     let mut held: Vec<Holder> = lone
         .iter()
-        .zip(alone.iter().zip(&whole))
-        .map(|((link, _), (alone, whole))| Holder {
-            name: (*link).to_owned(),
-            roots: 1,
-            alone: *alone,
-            shared: whole - alone,
+        .map(|(link, place)| {
+            let start = named[place];
+            Holder {
+                name: (*link).to_owned(),
+                roots: 1,
+                alone: alone[start],
+                shared: whole[start] - alone[start],
+            }
         })
         .collect();
     largest_first(&mut held);
-    held
+    Some(held)
 }
 
 /// Orders holders by what each keeps alone, the most first, then by

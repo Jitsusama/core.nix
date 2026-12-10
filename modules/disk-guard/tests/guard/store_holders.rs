@@ -2,10 +2,31 @@
 //! over stores made up here.
 
 use disk_guard::store_holders::{
-    Declaration, Declared, Dump, Held, Holder, KINDS, Kind, NO_ROOT, OTHER, RUNNING, Root, Store,
-    held, roots,
+    self, Declaration, Declared, Dump, Held, Holder, KINDS, Kind, Listing, NO_ROOT, OTHER, RUNNING,
+    Root, Store,
 };
 use regex_lite::Regex;
+use std::cell::Cell;
+
+/// What keeps `store`, with nothing standing its sums down.
+fn held(store: &Store, roots: &[Root], kinds: &[Kind]) -> Held {
+    store_holders::held(store, roots, kinds, &|| false).expect("nothing stood it down")
+}
+
+/// The roots Nix `listed` that keep a path in `store`, handed over in
+/// pieces of `piece` bytes.
+fn listed(listed: &[u8], store: &str, piece: usize) -> Result<Vec<Root>, String> {
+    let mut listing = Listing::new(store);
+    for piece in listed.chunks(piece) {
+        listing.take(piece)?;
+    }
+    listing.end()
+}
+
+/// The roots Nix `listed` in text that keep a path in `store`.
+fn roots(text: &str, store: &str) -> Vec<Root> {
+    listed(text.as_bytes(), store, text.len().max(1)).expect("a listing as Nix prints it")
+}
 
 /// A store of the paths given, each as its name, its size and what it
 /// refers to, read as Nix would dump it.
@@ -260,11 +281,14 @@ fn a_dump_that_isnt_nixs_or_is_cut_short_is_refused() {
         .take(b"/a\n\xff\n")
         .expect_err("a hash that isn't text");
     assert!(refused.contains("isn't text"), "{refused}");
-    // A line with no end is refused as it grows, before it is all held.
-    let refused = Dump::new(false)
-        .take(long.as_bytes())
-        .expect_err("a line longer than any path");
-    assert!(refused.contains("longer than any path"), "{refused}");
+    // A line with no end is refused as it grows, before it is all held,
+    // and one that ends is refused however much of it came at once.
+    for long in [long.clone(), format!("{long}\n")] {
+        let refused = Dump::new(false)
+            .take(long.as_bytes())
+            .expect_err("a line longer than any path");
+        assert!(refused.contains("longer than any path"), "{refused}");
+    }
     // And nothing at all is a store with nothing in it.
     assert_eq!(
         dumped("", 16, false).unwrap().whole(),
@@ -283,8 +307,8 @@ fn roots_are_read_a_line_each_and_only_those_into_the_store() {
                   \"/home/u/quoted\" -> /nix/store/jkl-quoted\n\
                   \"/home/u/a \\\"b\\\" \\\\ c\" -> /nix/store/mno-escaped\n\
                   \"{censored}\" -> /nix/store/pqr-running\n\
-                  \"half -> /nix/store/stu-half\n\
-                  no arrow here\n";
+                  no arrow here\n\
+                  \n";
     assert_eq!(
         roots(listed, "/nix/store"),
         [
@@ -294,10 +318,114 @@ fn roots_are_read_a_line_each_and_only_those_into_the_store() {
             root("/home/u/quoted", "jkl-quoted"),
             root(r#"/home/u/a "b" \ c"#, "mno-escaped"),
             root("{censored}", "pqr-running"),
-            root("\"half", "stu-half"),
         ],
         "a root within a path keeps the path, and one outside the store keeps nothing"
     );
+}
+
+#[test]
+fn a_link_holding_a_line_break_is_one_root_and_forges_no_other() {
+    // Nix from 2.35.6 prints a link's own line break as it is, within
+    // its quotes: cut at every break, the second half would read as the
+    // system's own link keeping a path of the account's choosing.
+    let forged = "\"/home/m/x\n/run/current-system\" -> /nix/store/abc-mine\n\
+                  \"/run/current-system\" -> /nix/store/def-system\n";
+    for piece in [1, 7, forged.len()] {
+        assert_eq!(
+            listed(forged.as_bytes(), "/nix/store", piece).unwrap(),
+            [
+                root("/home/m/x\n/run/current-system", "abc-mine"),
+                root("/run/current-system", "def-system"),
+            ],
+            "in pieces of {piece}"
+        );
+    }
+    // A quote of the link's own, which Nix says after a backslash,
+    // ends no quotes: the break after it is the link's still.
+    let quoted = "\"/home/m/q\\\"\n/run/current-system\" -> /nix/store/abc-mine\n";
+    assert_eq!(
+        roots(quoted, "/nix/store"),
+        [root("/home/m/q\"\n/run/current-system", "abc-mine")]
+    );
+    let kinds = [kind("the system", "^/run/current-system$")];
+    let store = store(&[("abc-mine", 9, &[]), ("def-system", 100, &[])]);
+    let held = held(&store, &roots(forged, "/nix/store"), &kinds);
+    assert_eq!(
+        said(&held.kinds),
+        [("the system", 1, 100, 0), (OTHER, 1, 9, 0)],
+        "the link with a break in it is no kind's"
+    );
+}
+
+#[test]
+fn a_link_that_isnt_text_is_one_root_like_any_and_a_listing_cut_short_is_refused() {
+    let odd = b"\"/home/u/caf\xe9/result\" -> /nix/store/abc-shell\n\
+                /run/current-system -> /nix/store/def-system\n";
+    assert_eq!(
+        listed(odd, "/nix/store", 5).unwrap(),
+        [
+            root("/home/u/caf\u{fffd}/result", "abc-shell"),
+            root("/run/current-system", "def-system"),
+        ],
+        "one link in another encoding costs no other root its place"
+    );
+    for cut in [
+        &b"/run/current-system -> /nix/store/def-sys"[..],
+        b"\"/home/u/half -> /nix/store/abc-shell\n",
+    ] {
+        let refused = listed(cut, "/nix/store", 16).expect_err("fewer roots than there are");
+        assert!(
+            refused.contains("--print-roots") && refused.contains("within a root's line"),
+            "{refused}"
+        );
+    }
+    let long = format!("/{} -> /nix/store/abc-shell\n", "a".repeat(20_000));
+    let refused = listed(long.as_bytes(), "/nix/store", 4096).expect_err("no root's line");
+    assert!(refused.contains("longer than any root's"), "{refused}");
+}
+
+#[test]
+fn the_sums_end_where_they_are_stood_down_and_roots_of_one_path_cost_one_walk() {
+    let store = machine();
+    // With no kind declared the sums ask before running programs,
+    // before the roots no kind names, and before each path those name.
+    let asks = |roots: &[Root], most: usize| {
+        let asked = Cell::new(0);
+        let stop = || {
+            asked.set(asked.get() + 1);
+            asked.get() > most
+        };
+        let held = store_holders::held(&store, roots, &[], &stop);
+        (held.is_some(), asked.get())
+    };
+    let two = [root("/a/result", "shell"), root("/b/result", "system")];
+    assert_eq!(asks(&two, 0), (false, 1), "stood down before any sum");
+    assert_eq!(asks(&two, 3), (false, 4), "and between two roots' walks");
+    assert_eq!(asks(&two, 4), (true, 4), "and not once the last is walked");
+    let same = [root("/a/result", "shell"), root("/b/result", "shell")];
+    assert_eq!(asks(&same, 3), (true, 3), "two roots of one path, one walk");
+    assert_eq!(
+        said(&held(&store, &same, &[]).others),
+        [("/a/result", 1, 0, 42), ("/b/result", 1, 0, 42)],
+        "and neither keeps alone what the other keeps too"
+    );
+}
+
+#[test]
+fn a_derivation_keeps_what_it_built_only_where_nix_keeps_outputs() {
+    let tool = "/nix/store/tool\nff\n5\n/nix/store/tool.drv\n0\n";
+    let derivation = "/nix/store/tool.drv\nff\n2\n\n0\n";
+    // Whichever of the two Nix describes first.
+    for dump in [format!("{tool}{derivation}"), format!("{derivation}{tool}")] {
+        let kept = |outputs| {
+            let mut read = Dump::new(false).keeping_outputs(outputs);
+            read.take(dump.as_bytes()).unwrap();
+            let store = read.end().unwrap();
+            held(&store, &[root("/a/result", "tool.drv")], &[]).unrooted
+        };
+        assert_eq!(kept(false), 5, "what it built is no root's");
+        assert_eq!(kept(true), 0, "what it built is kept with it");
+    }
 }
 
 #[test]

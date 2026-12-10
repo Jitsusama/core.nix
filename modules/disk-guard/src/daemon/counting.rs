@@ -130,6 +130,8 @@ mod by_night {
         waited: Option<f64>,
         /// The roots passed over as links, each said once.
         linked: BTreeSet<PathBuf>,
+        /// The reads of what keeps the store, one owed as a night ends.
+        store: super::store::Reads,
         /// What counts a disk, where a case gave its own.
         counter: Option<Counter>,
         /// What says a disk is being moved, where a case gave its own.
@@ -469,10 +471,41 @@ mod by_night {
         }
 
         /// Whether a count is under way, or has ended and isn't yet
-        /// taken up: what a case asks after a step, since the count's
-        /// own thread runs when the machine gives it a turn.
+        /// taken up, or the read of the store its night owes isn't
+        /// over: what a case asks after a step, since each runs on a
+        /// thread of its own when the machine gives it a turn.
         pub fn counting(&self) -> bool {
-            self.counts.thread.is_some()
+            self.counts.thread.is_some() || self.counts.store.busy()
+        }
+
+        /// Moves the read of what keeps the store on, which a night's
+        /// count owes as it ends: one under way stands down as a count
+        /// does, for a hold, the hours' end, low power or a nearly full
+        /// disk, and is read again once the guard may. Says whether one
+        /// is under way, so no count begins beside it.
+        fn reads_store(&mut self, may: bool, powered: bool) -> bool {
+            let roomy = self.worst_band() < Band::NearlyFull;
+            let why = (!(may && powered && roomy))
+                .then(|| crate::counting::said::stands_down_for(self.writers_held, may, powered));
+            let state = self.state().to_owned();
+            let (nix, account) = (&self.config.nix, &self.config.account);
+            let asked = move || {
+                let asked = super::store::Asked {
+                    nix: nix.bin.clone(),
+                    store: nix.store.clone(),
+                    declared: account.store.clone(),
+                };
+                (asked, state)
+            };
+            let hears = self.counts.hears.as_ref();
+            let (line, under_way) = self.counts.store.step(why, asked, hears);
+            if let Some(line) = line
+                && let Err(error) = self.journal.write(&line)
+            {
+                let unwritten = format!("disk-guard: journalling a walk: {error}");
+                said(self.counts.hears.as_ref(), &unwritten);
+            }
+            under_way
         }
 
         /// Whether a count has to wait at `now` for a disk that is being
@@ -534,7 +567,13 @@ mod by_night {
         /// subvolumes it finished the next time one may start.
         pub(super) fn count_disks(&mut self, now: f64, powered: bool) {
             let asked = &self.config.account;
-            if self.config.scope != Scope::System || asked.classes.is_empty() {
+            if self.config.scope != Scope::System {
+                return;
+            }
+            if self.counts.store.drops(&asked.store) {
+                super::store::drop_kept(self.state(), self.counts.hears.as_ref());
+            }
+            if asked.classes.is_empty() {
                 return;
             }
             let may = crate::counting::may_go(asked.hours.as_ref(), now, self.writers_held);
@@ -567,7 +606,11 @@ mod by_night {
                 self.counts.looked = true;
             }
             let roomy = self.worst_band() < Band::NearlyFull;
-            if !may || !powered || !roomy || !crate::counting::due(self.counts.last, now) {
+            let begins = may && powered && roomy && crate::counting::due(self.counts.last, now);
+            if begins {
+                self.counts.store.left_to_the_count();
+            }
+            if self.reads_store(may, powered) || !begins {
                 return;
             }
             // Asked last, and only of a count that would begin.
@@ -589,11 +632,6 @@ mod by_night {
             let hears = self.counts.hears.clone();
             let lost = self.counts.lost.clone();
             let placing = self.counts.placing.clone();
-            let store = super::store::Asked {
-                nix: self.config.nix.bin.clone(),
-                store: self.config.nix.store.clone(),
-                declared: self.config.account.store.clone(),
-            };
             let started = std::thread::Builder::new()
                 .name("account".to_owned())
                 .spawn(move || {
@@ -609,13 +647,7 @@ mod by_night {
                         stop: &|| stop.load(Ordering::Relaxed),
                         hears: hears.as_ref(),
                     };
-                    let (mut lines, ended, night) =
-                        count_each(&classes, &swaps, &state, &with, now, night);
-                    // The store is read where the night's count is over.
-                    if ended.over(&night) {
-                        lines.extend(super::store::read(&store, &state, &stop, with.hears));
-                    }
-                    (lines, ended, night)
+                    count_each(&classes, &swaps, &state, &with, now, night)
                 });
             match started {
                 Ok(thread) => self.counts.thread = Some(thread),
@@ -682,6 +714,11 @@ mod by_night {
                 self.counts.last = Some(self.counts.began);
                 return;
             };
+            // The store is read where the night's count is over, once
+            // what the count did is kept and journalled below.
+            if ended.over(&night) {
+                self.counts.store.owe(&self.config.account.store);
+            }
             match ended {
                 Ended::Whole => self.ran_whole(),
                 Ended::Nothing => self.counted_nothing(),

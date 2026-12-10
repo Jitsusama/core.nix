@@ -1565,28 +1565,46 @@ or launchd, and [`home.nix`][2] the account's.
   reads what keeps the store once where a night's count is over:
   counted whole, with nothing to count, or left for a disk held at
   every pass; never where a hold or a move cut the count short, which
-  goes on. It reads on the count's thread at idle priority, by two of
-  Nix's listings and no lock of its: `nix-store --dump-db` for every
-  path's size and references, taken as it comes, then
-  `nix-store --gc --print-roots`. Each root is sorted by its link's own
-  path into the kinds the machine declares as `account.store.holders`:
+  goes on. It reads on a thread of its own at idle priority, once the
+  count's record is kept and journalled, so a slow Nix delays neither,
+  and no count begins beside it. It reads by two of Nix's listings and
+  no lock of its: `nix-store --dump-db` for every path's size,
+  references and deriver, taken as it comes and asked for once more
+  where it fails, as when a collection deletes a path Nix was about to
+  describe; then `nix-store --gc --print-roots`, taken as it comes too,
+  a root's line ending only outside the quotes Nix puts round a link,
+  so a link that holds a line break stays one root. As Nix's collector
+  does, a path keeps the derivation that built it unless
+  `keep-derivations` is off, and where `keep-outputs` is on a kept
+  derivation keeps what it built. The dump names one derivation a path
+  where more may build it, so there what no root keeps is said as the
+  most a collection takes. What stands a count down (a writers' hold,
+  its hours' end, low power, a nearly full disk) stands the read down
+  at whichever step it is in, the dump, the roots or the sums: said
+  once, journalled as a `walk` of step `store` cut short, and read
+  again once the guard may. That is owed in memory alone, so a guard
+  started again reads with its next night's count. Each root is sorted
+  by its link's own path into the kinds the machine declares as
+  `account.store.holders`:
   a kind names `links`, patterns over the link's path, with `anywhere`
   for a link wherever it lies, asked after the kinds bound to a place,
   and `made_by` and `for`, said beside what it keeps. A process's root
   is `running programs`, and one no kind names is `other roots`, the
-  forty of those that keep most alone said by their own links. Each
-  kind's closure is said as what it alone keeps and what it keeps with
-  another. Sizes are Nix's own, of each path unpacked, so they say
-  which holder to look at, not what letting one go would free. The
+  forty of those that keep most alone said by their own links in a
+  table of their own, each with what no other root at all keeps; roots
+  of one path are walked once. Each kind's closure is said as what it
+  alone keeps and what it keeps with another. Sizes are Nix's own, of
+  each path unpacked, so they say which kind to look at, not what
+  letting one go would free. The
   reading is kept in the state folder's `store.json` for every
   account, and `disk-guard account` says it after what each disk was
   written, its JSON as `store`, null where none is kept. A read that
-  fails, or is stopped with the guard, is said and journalled as a
-  `walk` of step `store` cut short, and the last reading stands until
-  the next night's. A machine with no classes counts nothing by night
-  and so reads no store; one that wants none read sets
-  `account.store.holders = lib.mkForce { }`, and drops one kind by
-  setting it to null. The guard clears no holder: this is said, never
+  fails is said and journalled cut short too, and the last reading
+  stands until the next night's. A machine with no classes counts
+  nothing by night and so reads no store; one that wants none read
+  sets `account.store.holders = lib.mkForce { }`, where the guard
+  drops the reading an earlier one kept, and drops one kind by setting
+  it to null. The guard clears no root: this is said, never
   acted on. `src/store_holders.rs` holds the sorting,
   `src/store_kept.rs` the read and the file,
   `src/daemon/counting/store.rs` the night's read and

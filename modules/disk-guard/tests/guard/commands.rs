@@ -236,6 +236,42 @@ fn a_sink_that_fails_ends_the_command_and_its_failure_is_given() {
     assert_eq!(taken, 1, "nothing more is handed to a sink that failed");
 }
 
+#[test]
+fn a_command_that_writes_faster_than_its_sink_takes_still_ends_at_a_stop_and_its_deadline() {
+    // Its pipe never runs dry, so only a reader that looks up between
+    // pieces sees the stop, or that its time is over.
+    let mut job = job(&[
+        "sh",
+        "-c",
+        "while :; do echo a line a sink is slow to take; done",
+    ]);
+    let stop = AtomicBool::new(false);
+    let mut taken = 0;
+    let mut slow = |_: &[u8]| {
+        taken += 1;
+        stop.store(taken > 3, Ordering::Relaxed);
+        // Slower than a shell fills a pipe, which is the whole case.
+        std::thread::sleep(Duration::from_millis(2));
+        Ok(())
+    };
+    let began = test_pace::Timed::start();
+    let ran = streamed(&job, &stop, Duration::ZERO, &mut slow).unwrap();
+    let bound = Duration::from_secs(10);
+    assert!(matches!(ran, Ran::Stopped), "{ran:?}");
+    assert!(began.within(bound), "ran on: {}", began.said(bound));
+    job.timeout = Duration::from_millis(300);
+    let never = AtomicBool::new(false);
+    let mut slow = |_: &[u8]| {
+        // As slow as above, with no stop to see: only its time ends it.
+        std::thread::sleep(Duration::from_millis(2));
+        Ok(())
+    };
+    let began = test_pace::Timed::start();
+    let ran = streamed(&job, &never, Duration::ZERO, &mut slow).unwrap();
+    assert!(matches!(ran, Ran::TimedOut), "{ran:?}");
+    assert!(began.within(bound), "ran on: {}", began.said(bound));
+}
+
 /// Whether the process at `pid` that started at `began`, in clock ticks
 /// since boot as its stat line's 22nd field says, is gone: nothing at the
 /// pid, a zombie or a dead one there, or another process started there

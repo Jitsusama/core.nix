@@ -139,6 +139,14 @@ def test_the_machines_guard_counts_a_btrfs_disk_by_itself(laid_out: BaseMachine)
     assert laid_out.succeed("stat -c %a /var/lib/disk-guard/account").strip() == "700"
     # The guard's own note of the count it ran to its end, which the next guard is due by.
     laid_out.wait_until_succeeds(f"jq -e '. > 0' {LAST}", timeout=SOON)
+    # What keeps the store is read once that is kept, of the VM's own Nix: only a real Nix shows
+    # its two listings read as it prints them, and a system's roots found by their real links.
+    read = 'select(.event == "walk" and .step == "store")'
+    laid_out.wait_until_succeeds(f"jq -e '{read} | .cut_short != true' {JOURNAL}", timeout=SOON)
+    store = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))["store"]
+    system = next(kind for kind in store["kinds"] if kind["name"].startswith("the system running"))
+    assert system["roots"] >= 1 and system["alone_bytes"] + system["shared_bytes"] > 0, store
+    assert store["unrooted_paths"] < store["paths"], store
 
 
 def test_each_tree_and_quest_is_counted_in_what_only_it_holds_and_what_it_shares(

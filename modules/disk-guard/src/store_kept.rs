@@ -6,14 +6,16 @@
 //! own listings and no lock of its: `nix-store --dump-db`, taken as it
 //! comes since a large store's is hundreds of megabytes, then the
 //! roots, so a path added between the two is either described or
-//! rooted to nothing known, which keeps nothing.
+//! rooted to nothing known, which keeps nothing. With no lock, a
+//! collection may delete a path the dump was about to describe, which
+//! fails it: it is asked once more.
 
-use crate::garbage::{LIST_TIMEOUT, ran, streamed};
-use crate::store_holders::{Declared, Dump, Held, Holder, held, roots};
+use crate::garbage::{LIST_TIMEOUT, streamed};
+use crate::store_holders::{Declared, Dump, Held, Holder, Listing, Root, Store, held};
 use serde::{Deserialize, Serialize};
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The file in the machine's state folder the holders are kept in.
 pub const FILE: &str = "store.json";
@@ -73,6 +75,11 @@ pub struct Kept {
     pub unrooted_bytes: u64,
     /// What more than one kind keeps.
     pub shared_bytes: u64,
+    /// Whether the machine keeps what a kept derivation built, so a
+    /// collection takes less than no root keeps: Nix keeps a path for
+    /// every derivation that builds it, and its listing names one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keeps_outputs: bool,
 }
 
 impl Kept {
@@ -94,19 +101,65 @@ impl Kept {
             unrooted_paths: held.unrooted_paths,
             unrooted_bytes: held.unrooted,
             shared_bytes: held.by_many,
+            keeps_outputs: false,
         }
+    }
+}
+
+/// Why a read ended where the count's stop was set, which the guard
+/// says by what set it.
+pub const STOOD_DOWN: &str = "it was stood down";
+
+/// One read of the store, as it is asked.
+struct Asking<'a> {
+    nix_store: PathBuf,
+    idle: bool,
+    stop: &'a AtomicBool,
+}
+
+impl Asking<'_> {
+    /// Hands what `nix-store` prints for `words` to `sink` as it comes.
+    fn listing(
+        &self,
+        words: &[&str],
+        sink: &mut dyn FnMut(&[u8]) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let program = std::iter::once(self.nix_store.clone().into_os_string());
+        let argv: Vec<OsString> = program.chain(words.iter().map(Into::into)).collect();
+        let argv: Vec<&OsStr> = argv.iter().map(AsRef::as_ref).collect();
+        streamed(&argv, LIST_TIMEOUT, self.idle, self.stop, sink)
+    }
+
+    /// The store as Nix describes it, keeping derivations and what
+    /// they built as `keeping` says.
+    fn described(&self, (derivers, outputs): (bool, bool)) -> Result<Store, String> {
+        let mut dump = Dump::new(derivers).keeping_outputs(outputs);
+        self.listing(&["--dump-db"], &mut |piece| dump.take(piece))?;
+        dump.end()
+    }
+
+    /// The roots Nix's collector starts from that keep a path in `store`.
+    fn roots(&self, store: &Path) -> Result<Vec<Root>, String> {
+        let mut listing = Listing::new(&store.to_string_lossy());
+        self.listing(&["--gc", "--print-roots"], &mut |piece| listing.take(piece))?;
+        listing.end()
+    }
+
+    fn stopped(&self) -> bool {
+        self.stop.load(Ordering::Relaxed)
     }
 }
 
 /// What keeps the store at `store`, as `nix-store` beside `nix` lists
 /// it now, sorted into the kinds `declared` names. The commands run at
-/// idle priority with `idle`, and end when `stop` is set.
+/// idle priority with `idle`, and they and the sums end when `stop` is
+/// set, which is told as [`STOOD_DOWN`].
 ///
 /// # Errors
 ///
-/// When Nix fails a listing, one isn't what Nix prints, or the roots
-/// name none of the store's paths though it has some: every path would
-/// read as kept by nothing.
+/// When Nix fails a listing, the dump a second time, one isn't what
+/// Nix prints, or the roots name none of the store's paths though it
+/// has some: every path would read as kept by nothing.
 pub fn read(
     nix: &Path,
     store: &Path,
@@ -114,31 +167,46 @@ pub fn read(
     (idle, stop): (bool, &AtomicBool),
     at: f64,
 ) -> Result<Kept, String> {
-    let nix_store = nix.with_file_name("nix-store");
-    let asking = |words: &[&'static str]| -> Vec<std::ffi::OsString> {
-        let program = std::iter::once(nix_store.clone().into_os_string());
-        program.chain(words.iter().map(Into::into)).collect()
+    let asking = Asking {
+        nix_store: nix.with_file_name("nix-store"),
+        idle,
+        stop,
     };
-    // As Nix's collector keeps a path's derivation, unless told not to.
-    let derivers = !crate::dead::said_off(nix, "keep-derivations", idle);
-    let mut dump = Dump::new(derivers);
-    let argv = asking(&["--dump-db"]);
-    let argv: Vec<&OsStr> = argv.iter().map(AsRef::as_ref).collect();
-    let mut take = |piece: &[u8]| dump.take(piece);
-    streamed(&argv, LIST_TIMEOUT, idle, stop, &mut take)?;
-    let described = dump.end()?;
-    let argv = asking(&["--gc", "--print-roots"]);
-    let argv: Vec<&OsStr> = argv.iter().map(AsRef::as_ref).collect();
-    let listed = ran(&argv, LIST_TIMEOUT, idle)?;
-    let roots = roots(&listed, &store.to_string_lossy());
-    let held = held(&described, &roots, &declared.kinds());
+    let stood_down = |why: String| {
+        if asking.stopped() {
+            STOOD_DOWN.to_owned()
+        } else {
+            why
+        }
+    };
+    // As Nix's collector keeps a path's derivation, and what a kept
+    // derivation built, unless told not to. A read stood down before
+    // it is asked anything asks nothing.
+    let keeping = |setting| !asking.stopped() && !crate::dead::said_off(nix, setting, idle);
+    let keeps = (keeping("keep-derivations"), keeping("keep-outputs"));
+    // Once more where it failed with nothing stopping it, as where a
+    // collection deleted a path it was about to describe.
+    let again = |why| {
+        if asking.stopped() {
+            Err(why)
+        } else {
+            asking.described(keeps)
+        }
+    };
+    let described = asking.described(keeps).or_else(again).map_err(stood_down)?;
+    let roots = asking.roots(store).map_err(stood_down)?;
+    let held = held(&described, &roots, &declared.kinds(), &|| asking.stopped())
+        .ok_or_else(|| STOOD_DOWN.to_owned())?;
     if held.paths > 0 && held.unrooted_paths == held.paths {
         return Err(format!(
             "nix-store --gc --print-roots named no root in {}, so nothing would read as kept",
             store.display()
         ));
     }
-    Ok(Kept::of(&held, declared, store, at))
+    Ok(Kept {
+        keeps_outputs: keeps.1,
+        ..Kept::of(&held, declared, store, at)
+    })
 }
 
 /// Keeps `kept` in the state folder `state` for every account to read.
