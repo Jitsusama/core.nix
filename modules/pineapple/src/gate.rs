@@ -58,6 +58,9 @@ pub struct Sent {
     pub thread: String,
     /// Which reply it was.
     pub reply: Reply,
+    /// Whether a reader in shadow wrote it, so it went nowhere: it
+    /// holds back no reply of a reader let go live.
+    pub shadow: bool,
 }
 
 /// What the gate says of a decision's reply.
@@ -152,6 +155,7 @@ mod tests {
             at,
             thread: thread.to_owned(),
             reply: Reply::WhatStopped,
+            shadow: false,
         }
     }
 

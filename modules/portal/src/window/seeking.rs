@@ -25,6 +25,7 @@ impl<Out: Write> Window<Out> {
             Some(Found::Unread(said)) => format!("Not a pattern: {said}"),
             Some(Found::Unsought) => "No previous regular expression".to_owned(),
             Some(Found::Wordless) => "No string under cursor".to_owned(),
+            Some(Found::Lines) => "can't search for more than one line".to_owned(),
             Some(Found::At(None)) | None => return,
         };
         self.modes.note = Some(vec![says]);

@@ -96,6 +96,7 @@ pub fn ledger(text: &str) -> Vec<Sent> {
                 at: one.get("at").and_then(Value::as_u64)?,
                 thread: one.get("thread").and_then(Value::as_str)?.to_owned(),
                 reply,
+                shadow: one["shadow"] == true,
             })
         })
         .collect()
@@ -295,7 +296,9 @@ fn put(log: &mut impl Write, line: &Value, torn: bool) -> std::io::Result<()> {
 /// disk. A record already there that reads is left as it stands,
 /// with nothing synced, though another's sync of it may not be done,
 /// since a stop said again is the same stop; what is there and isn't
-/// a record stands for no stop, so the stop said is kept over it. A
+/// a record stands for no stop, so the stop said is kept over it, as
+/// a stop said live is, the folder held, over one that isn't said
+/// live and nobody has resumed by then, which holds nothing. A
 /// stop that may not last holds where none would hold nothing, so one
 /// that only couldn't be synced is kept all the same, which is said
 /// on the error output. Where this makes the folder, for the first
@@ -310,8 +313,8 @@ pub fn keep(folder: &Path, name: &str, record: &Value) -> std::io::Result<bool> 
     kept(folder, name, record, Unsynced::Stands)
 }
 
-/// As [`keep`], with nothing synced, so it answers as soon as the
-/// record is in place: for a stop on everything, which has agents'
+/// As [`keep`], with nothing synced, so it waits on no sync of its
+/// record: for a stop on everything, which has agents'
 /// work to freeze before it waits on the disk, and asks [`sync`] once
 /// that is done. Until then the record may be lost to a power loss.
 ///
@@ -335,7 +338,11 @@ pub(crate) fn sync(folder: &Path, name: &str) -> [Option<std::io::Error>; 2] {
 fn kept(folder: &Path, name: &str, record: &Value, unsynced: Unsynced) -> std::io::Result<bool> {
     fs::create_dir_all(folder)?;
     let path = folder.join(format!("{}.json", file_name(name)));
-    crate::placed::unless(&path, record, unsynced)
+    // A stop that doesn't say it is live, which nobody resumed, holds
+    // no agent back, and gives way to one said live.
+    let live = record["shadow"] == false;
+    let gives_way = |there: &Value| there["shadow"] != false && !crate::resume::ended(there);
+    crate::placed::unless(&path, record, unsynced, |there| !(live && gives_way(there)))
 }
 
 /// The record kept under `name` as it stands in place; none where
@@ -440,7 +447,8 @@ mod tests {
             [Sent {
                 at: 7,
                 thread: "slack:C1:1.0".to_owned(),
-                reply: Reply::WhatStopped
+                reply: Reply::WhatStopped,
+                shadow: true
             }],
             "the whole line is read and the torn one skipped"
         );

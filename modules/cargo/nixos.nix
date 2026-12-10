@@ -51,6 +51,15 @@ in
         account, which the account's cargo builds its intermediates in.
       '';
     };
+    image = lib.mkOption {
+      type = lib.types.str;
+      default = "/var/cache/cargo-builds.img";
+      readOnly = true;
+      description = ''
+        The file on the system's disk that holds cargo's own filesystem,
+        which the disk's account counts as a class of its own.
+      '';
+    };
     size = lib.mkOption {
       type = lib.types.str;
       default = "96G";
@@ -69,7 +78,7 @@ in
         [
           (lib.getExe script)
           "attach"
-          "/var/cache/cargo-builds.img"
+          cfg.image
           cfg.size
           cfg.folder
         ]

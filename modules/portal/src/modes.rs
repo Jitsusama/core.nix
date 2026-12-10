@@ -11,7 +11,8 @@
 //! Normal has a cursor of its own over the cell's screen and what has
 //! scrolled off it, moved by the letters Vim moves one by, each after a
 //! count where he types one, and the keys Vim scrolls a window by take
-//! it with them. A key Vim has that isn't here yet says so rather than
+//! it with them; `f`, `F`, `t` and `T` go to a letter of its line
+//! (modes/lettered.rs). A key Vim has that isn't here yet says so rather than
 //! doing half of what Vim's does. Space is his leader there: it waits
 //! for the verb's letter for as long as he likes, with each verb named
 //! once it has waited as long as his editor's list of keys does, and
@@ -37,6 +38,7 @@ use crate::verbs;
 
 mod command;
 mod ending;
+mod lettered;
 mod rows;
 mod selecting;
 mod wheel;
@@ -184,8 +186,9 @@ impl Fold {
 
 /// How Normal's cursor moves, each as Vim's key of the same work
 /// moves one: by a square or a line, to a word's start or end, by
-/// Vim's small word or its big one, to an end of its line, or by
-/// paragraphs, to the next line that holds nothing or the one before.
+/// Vim's small word or its big one, to an end of its line, by
+/// paragraphs, to the next line that holds nothing or the one before,
+/// or to a letter of its line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Motion {
     Left,
@@ -202,6 +205,19 @@ pub enum Motion {
     LineEnd,
     ParagraphOn,
     ParagraphBack,
+    Letter(Letter),
+}
+
+/// A letter of the cursor's line to go to, as Vim's `f` goes onto the
+/// next one typed after it: back along the line as `F` does, up to
+/// the letter and no further as `t` and `T` do, and again as `;` and
+/// `,` go to the letter kept, which pass one the cursor stands beside.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Letter {
+    pub letter: char,
+    pub back: bool,
+    pub till: bool,
+    pub again: bool,
 }
 
 impl Motion {
@@ -247,6 +263,9 @@ pub enum Seek {
     /// many matches as the count before the key said, and kept as
     /// the pattern.
     Word { back: bool, times: u32 },
+    /// What's selected is sought as the word is, wherever it is, and
+    /// kept as the pattern.
+    Picked { back: bool, times: u32 },
 }
 
 /// The letters that move Normal's cursor, each Vim's own for it.
@@ -437,6 +456,9 @@ pub struct Modes {
     lists: bool,
     /// The count typed so far, until the key it's for is pressed.
     count: Option<u32>,
+    /// The letter of a line last gone to and how, which `;` and `,`
+    /// go to again, on whatever line the cursor is by then.
+    letter: Option<Letter>,
     /// What was typed in the finder whose list a command line stands
     /// over, until that line ends: `:q` there closes the finder, as
     /// it closes the window his cursor is in and no other.
@@ -473,6 +495,7 @@ impl Default for Modes {
             leaving: Leaving::No,
             lists: false,
             count: None,
+            letter: None,
             over: None,
             completing: None,
             selects: None,
@@ -963,13 +986,14 @@ impl Modes {
 
     /// Takes a pair's first key, which waits for its second. A count
     /// goes with it but after a bracket, whose pair with itself goes
-    /// that many parts on, and after `g`, whose pair with itself goes
-    /// to the line of that number. The key waiting is said where a
+    /// that many parts on, after `g`, whose pair with itself goes to
+    /// the line of that number, and after a key to a letter of the
+    /// line, which goes to that many on. The key waiting is said where a
     /// count is, after the count it keeps, as his editor's `showcmd`
     /// says them.
     fn waits_on(&mut self, pair: char, count: Option<u32>, now: Instant) {
         self.pair = Some((pair, now));
-        self.count = count.filter(|_| "][g".contains(pair));
+        self.count = count.filter(|_| "][gfFtT".contains(pair));
         let kept = self.count.map(|count| count.to_string());
         self.note = Some(vec![format!("{}{pair}", kept.unwrap_or_default())]);
     }
@@ -1061,7 +1085,7 @@ impl Modes {
         let control = key.modifiers == KeyModifiers::CONTROL;
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         let scrolls = scrolls(key, count);
-        let between = self.between(first, key, count, now);
+        let between = self.aside(first, key, count, now);
         match (first, key.code) {
             (Some(' '), KeyCode::Esc) => vec![],
             (Some(' '), KeyCode::Char('f')) if plain => {
@@ -1093,8 +1117,8 @@ impl Modes {
                 self.asked = Some((key.code, now, Pressed::Once));
                 vec![Does::Next]
             }
-            // The keys from one buffer to another (`between`).
-            _ if between.is_some() => between.into_iter().collect(),
+            // From one buffer to another, and to a letter (`aside`).
+            _ if between.is_some() => between.unwrap_or_default(),
             // Vim's own key for a page's outline.
             (Some('g'), KeyCode::Char('O')) if plain => self.floated(Does::Outline),
             // Vim's own keys from heading to heading of a page, which

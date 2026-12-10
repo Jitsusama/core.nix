@@ -488,11 +488,14 @@ fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &We
     let said_at =
         micros(source.said_at).map_or(0, |at| u64::try_from(at / MICROS).unwrap_or(u64::MAX));
     let went_out = state.join("replies.jsonl");
-    // A stop Joel resumed no longer holds its thread's reply back.
-    let sent = record::ledger(&resume::cleared(
+    // A stop Joel resumed no longer holds its thread's reply back,
+    // nor does a reply a reader in shadow only would have sent hold
+    // back one of a reader let go live: it went nowhere.
+    let mut sent = record::ledger(&resume::cleared(
         &record::held(&went_out),
         &state.join("stops"),
     ));
+    sent.retain(|one| reader.shadow || !one.shadow);
     let asked = Asked {
         reply: decision.reply,
         thread: &weighed.thread,

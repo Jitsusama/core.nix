@@ -145,7 +145,7 @@ fn a_live_stop_joel_pressed_or_widened_where_it_stood_outlasts_his_resume_said_b
     );
     let dir = state("weighed-widened");
     kept(&dir);
-    widen(&dir.join("stops"), "s1", 60_000).expect("widened");
+    widen(&dir.join("stops"), "pineapple:s1", "s1", 60_000).expect("widened");
     assert!(
         outlasts(&dir, "s1", 50_000_000) && !outlasts(&dir, "s1", 70_000_000),
         "a widening keeps when it was, so a resume said before it leaves the stop \

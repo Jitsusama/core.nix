@@ -146,16 +146,25 @@ fn a_stop_kept_rounds_after_it_was_first_written_down_counts_what_was_said_since
         line("slack:C1:1.0", thread, "stop", 12),
     ];
     let by_record = rows(&kept, 30, &words());
+    // One first written down in the round its own was counts as a
+    // repeat of it: a tie can't say which of the two was said first.
+    kept.decisions = vec![
+        line("slack:C1:1.0", thread, "stop", 3),
+        line("slack:C1:2.0", thread, "stop", 3),
+    ];
+    let tied = rows(&kept, 30, &words());
     let count = |rows: &[Value]| rows.iter().find(|row| row["what"] == "stop").cloned();
     assert!(
         count(&late).is_some_and(|row| row["count"] == 2 && row["since"] == 10)
             && count(&begun_again).is_some_and(|row| row["count"] == 2)
             && count(&alone).is_some_and(|row| row["count"] == 1)
-            && count(&by_record).is_some_and(|row| row["count"] == 2),
+            && count(&by_record).is_some_and(|row| row["count"] == 2)
+            && count(&tied).is_some_and(|row| row["count"] == 2),
         "the stop said after it while its record couldn't be kept is a repeat of it, \
          though that one's first line is heard before its record says it was, and \
          the one said before it is none; its row still says it stands since its \
-         record does: {late:?} {begun_again:?} {alone:?} {by_record:?}"
+         record does; one written down in the same round as it counts too: {late:?} \
+         {begun_again:?} {alone:?} {by_record:?} {tied:?}"
     );
 }
 

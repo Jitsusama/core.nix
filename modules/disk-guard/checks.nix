@@ -167,6 +167,98 @@
         touch $out
       '';
 
+  # A workstation's account of its disks names what an account working
+  # with agents fills its home with, each a class of its own, so a home
+  # past its owner's line says which of them grew. Each folder is read
+  # from whatever owns it, so one that moves there moves here: the work
+  # trees, the quests' scratch, the checkouts, the package stores and
+  # the containers from where the account's guard reclaims, the caches
+  # and the agents' packages from the account's own settings. The call
+  # transcriber's is the graphical role's, which a workstation needn't
+  # have, so it is held as written. Where the machine gives cargo's
+  # builds a filesystem of their own, the file behind it is a class too.
+  disk-account-names-what-a-home-holds =
+    let
+      inherit (workstation.config.jitsusama.disk-guard.settings.account) classes;
+      home = account workstation;
+      reclaimed = home.jitsusama.disk-guard.settings.sources;
+      each = name: roots: classes.${name}.roots == roots && classes.${name}.each;
+      whole = name: roots: classes.${name}.roots == roots && !(classes.${name}.each or false);
+    in
+    holds "disk-account-names-what-a-home-holds"
+      "A workstation's account of its disks no longer names the agents' work trees, the quests' scratch, the checkouts, the caches, the agents' packages, the package stores, the containers, the call transcriber's models or cargo's builds as classes of their own, the first five folder by folder, or names one where its owner doesn't keep it."
+      (
+        reclaimed.installs.roots == (
+          classes.checkouts.roots ++ classes."agents' work trees".roots ++ classes."quests' scratch".roots
+        )
+        && each "checkouts" [ "${home.home.homeDirectory}/src" ]
+        && each "agents' work trees" [ "${home.xdg.stateHome}/pi/agentic-harness.pi/work/trees" ]
+        && each "quests' scratch" [ reclaimed.workspaces.path ]
+        && each "caches" [ home.xdg.cacheHome ]
+        && each "agents' packages" [ home.jitsusama.pi-packages.root ]
+        && whole "call transcriber's models" [ "${home.xdg.cacheHome}/call-transcripts" ]
+        && whole "package stores" [
+          reclaimed.go-mod.path
+          reclaimed.npm.path
+          reclaimed.pnpm.path
+        ]
+        && whole "accounts' containers" [ (dirOf reclaimed.podman.path) ]
+        && whole "cargo's builds" [ workstation.config.jitsusama.cargo.builds.image ]
+      );
+
+  # What a home holds is declared to fit the machine. One without
+  # cargo's module has no class for cargo's builds, rather than a null
+  # one, which a guard given its settings raw refuses. One with two
+  # ordinary accounts counts each class whole over both homes, since a
+  # name counted folder by folder is any account's to read. One with no
+  # ordinary account declares none of a home's classes.
+  disk-account-fits-the-machine =
+    let
+      classes =
+        modules:
+        (bareNixos ([ self.nixosModules.disk-guard ] ++ modules))
+        .config.jitsusama.disk-guard.settings.account.classes;
+      alone = classes [ ];
+      shared = classes [ { users.users.another.isNormalUser = true; } ];
+      none = classes [ { users.users.someone.isNormalUser = lib.mkForce false; } ];
+      unset = lib.filterAttrs (_: class: class == null);
+    in
+    holds "disk-account-fits-the-machine"
+      "A machine without cargo's module is given a class for cargo's builds or a null class, one with two ordinary accounts names a home's folders one by one or leaves a home out, or one with no ordinary account still declares a home's classes."
+      (
+        !(alone ? "cargo's builds")
+        && unset alone == { }
+        && alone.checkouts.each
+        && builtins.length shared.checkouts.roots == 2
+        && lib.all (class: !(class.each or false)) (builtins.attrValues shared)
+        && !(none ? checkouts)
+        && none ? "Nix store"
+      );
+
+  # The two ways the guide gives a machine out of core's classes: all of
+  # them forced to none, which turns its nightly count off, and one set
+  # to null, which the guard then never reads. Each is read from the
+  # config as the guard is given it.
+  disk-account-is-turned-off-as-the-guide-says =
+    let
+      # The text names store paths, which reading it as JSON refuses.
+      given =
+        machine: builtins.unsafeDiscardStringContext machine.config.jitsusama.disk-guard.configFile.text;
+      classes =
+        account:
+        (builtins.fromJSON (
+          given (bareNixos [
+            self.nixosModules.workstation
+            { jitsusama.disk-guard.settings.account = account; }
+          ])
+        )).account.classes;
+      off = classes { classes = lib.mkForce { }; };
+      less = classes { classes.caches = null; };
+    in
+    holds "disk-account-is-turned-off-as-the-guide-says"
+      "Forcing a machine's account classes to none no longer leaves it none to count, or a class set to null is still given to the guard."
+      (off == { } && !(less ? caches) && less ? checkouts);
+
   # The guard reads each realm's ledgers where that realm's node keeps
   # them: the home realm's in mycelium's own state, a further realm's in
   # the state its node is started with. A ledger read elsewhere reads as a
