@@ -567,7 +567,10 @@ async fn a_start_the_book_keeps_as_the_persons_books_nothing() {
 // the session says owns it. Here the hold w1's program is another
 // process, so skiff's OAR001 is held as no hold, and the book's start
 // of skiff's w1 names no session of the quest: kestrel's declarer
-// holds by the order before the book.
+// holds by the order before the book. Alone, this would pass on a
+// node that reads no hold's record at all; it is
+// [`of_a_double_the_one_this_nodes_book_started_here_keeps_the_purpose`]
+// that fails such a node, so the two stand or go together.
 #[tokio::test]
 async fn a_booked_hold_whose_program_is_another_process_books_nothing_here() {
     let dir = tempfile::tempdir().expect("a temporary folder");

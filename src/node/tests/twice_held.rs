@@ -232,6 +232,33 @@ async fn what_a_link_says_held_twice_before_the_judging_first_runs_the_record_sa
     assert_eq!(held, seven, "lane-7 held twice by kestrel, said first");
 }
 
+// A test lead's row of 10 December 2026, on the case before: two words
+// a link says before the judging first runs, the second taking back
+// half of the first, wake it once, and it judges the last alone.
+#[tokio::test(start_paused = true)]
+async fn two_words_said_before_the_judging_first_runs_are_judged_as_the_last() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = skiff_holding(dir.path());
+    let judging = shared.clone().judge_on_twice();
+    let carry = json!({"Carry": {"machine": "kestrel", "reopens": true}});
+    let (_lines, mut writing) = carried(&shared, &carry).await;
+    said(&mut writing, &json!({"twice": ["lane-7", "lane-8"]})).await;
+    said(&mut writing, &json!({"twice": ["lane-8"]})).await;
+    let said_now = || shared.asks.twice().into_keys().collect::<Vec<String>>();
+    let until = tokio::time::Instant::now() + PATIENCE;
+    while said_now() != ["lane-8"] && tokio::time::Instant::now() < until {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let said_last = said_now();
+    assert_eq!(said_last, ["lane-8"], "kestrel's link says lane-8 alone");
+    assert!(on_record(&shared).is_empty(), "nothing judged it yet");
+
+    let _judging = AbortOnDrop(tokio::spawn(judging));
+    let eight = twice_by(&["lane-8"], &["kestrel"]);
+    let held = on_record_comes_to(&shared, &eight).await;
+    assert_eq!(held, eight, "lane-8 held twice by kestrel, lane-7 not");
+}
+
 #[tokio::test(start_paused = true)]
 async fn what_a_dialled_link_says_held_twice_the_record_says_until_the_link_goes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
