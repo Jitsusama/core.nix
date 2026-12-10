@@ -433,6 +433,10 @@ struct Links {
     /// machine says live there ([`Asks::twice`]), from when it reaches
     /// its machine until it lets go.
     twice: super::twice::Held,
+    /// What tells the node that a link took a machine's asks
+    /// ([`Asks::taken_moved`]): how many have, made as it is first
+    /// listened to, so a node that listens to none counts none.
+    took: Option<watch::Sender<u64>>,
 }
 
 struct Reaches {
@@ -1640,7 +1644,39 @@ impl Asks {
                 copies,
             },
         );
+        // Said under the lock that took it, so whoever hears it reads
+        // this link among those that reach ([`Self::reached_by`]).
+        if let Some(took) = &links.took {
+            took.send_modify(|taken| *taken += 1);
+        }
         (link, asked)
+    }
+
+    /// What changes each time a link here takes a machine's asks,
+    /// whether the node keeps that link in its own process or the
+    /// end of one another process runs asked to carry them: a link
+    /// says to no one else that it stands. It changes for nothing
+    /// else, a link's going among them, and tells nothing of which
+    /// link it was: [`Self::reached_by`] does.
+    #[must_use]
+    pub fn taken_moved(&self) -> watch::Receiver<u64> {
+        let mut links = self.lock();
+        let took = (links.took).get_or_insert_with(|| watch::channel(0).0);
+        took.subscribe()
+    }
+
+    /// The machines a link here reaches now, each with the number
+    /// of the link that carries the node's asks of it, in the order
+    /// of their names: a number is given once, so a machine whose
+    /// number changed is reached by another link than before.
+    #[must_use]
+    pub fn reached_by(&self) -> Vec<(String, u64)> {
+        let links = self.lock();
+        let mut reached: Vec<(String, u64)> = (links.by_machine.iter())
+            .map(|(machine, reaches)| (machine.clone(), reaches.link))
+            .collect();
+        reached.sort_unstable();
+        reached
     }
 
     /// What holds the link numbered `link` as reaching `machine`.
