@@ -459,10 +459,13 @@ impl Places {
         // ([`Self::give_to_write_for_a_carry`]): once a person has
         // taken the quest back, none given after is that carry's.
         let noted = fs::remove_file(carry.join(CARRYS_GIFT));
+        // And which quests stood above it as it was given to write
+        // or as a seat ([`Self::keep_above`]), served no longer.
+        let above = fs::remove_file(carry.join(ABOVE));
         // The folder holds another's mark too, so it goes only once
         // empty, and one that stays is let be.
         let _ = fs::remove_dir(&carry);
-        [again, given, marked, home, listed, noted]
+        [again, given, marked, home, listed, noted, above]
             .into_iter()
             .find(|taken| {
                 taken
@@ -1192,8 +1195,192 @@ impl Places {
             );
             return Ok(());
         }
+        self.keep_above(worker, id)?;
         self.give_held(worker, id)?;
         fs::write(self.given_to(worker).join(id), WRITES)
+    }
+
+    /// Keeps which quests stand above quest `id` as worker `worker`
+    /// is newly given it to write or as a seat, for one that holds
+    /// this machine's gifts: the README alone of each is served that
+    /// worker while the gift stands ([`Self::above_given`]). They
+    /// are this machine's own word and never the worker's: a worker
+    /// that writes a quest writes its README, so a walk upward from
+    /// the README once the gift stood would let it name any quest
+    /// as the one above. So where another worker writes the quest
+    /// now, as the room a seat is moved from does, what was kept as
+    /// one of them was given it is kept for this one
+    /// ([`Self::kept_for`]), and nothing where none kept any; where
+    /// none does, the READMEs here are
+    /// walked as far as they are this machine's to say
+    /// ([`Self::above_ours`]), but of no quest a worker began
+    /// ([`Self::begun_read`]), whose README was a worker's from the
+    /// first, nor of one where that can't be read. A README a
+    /// worker wrote under a gift taken back since is walked as it
+    /// stands. The nearest [`ABOVE_KEPT`] are kept; with none,
+    /// nothing kept before is left.
+    fn keep_above(&self, worker: &str, id: &str) -> io::Result<()> {
+        // The gift itself refuses such a name, so no folder is named by it.
+        if !(may_be_machine(worker) && is_quest(id)) {
+            return Ok(());
+        }
+        let pair = self.carry_from(worker, id);
+        let writers = self.writers_of(id, worker);
+        let above = if !writers.is_empty() {
+            self.kept_for(&writers, id)
+        } else if self.begun_read(id).unwrap_or(true) {
+            // One whose marks can't be looked at keeps nothing either.
+            Vec::new()
+        } else {
+            self.above_ours(id)
+        };
+        if above.is_empty() {
+            return match fs::remove_file(pair.join(ABOVE)) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+                _ => Ok(()),
+            };
+        }
+        let kept: Vec<&str> = above.iter().take(ABOVE_KEPT).map(String::as_str).collect();
+        fs::create_dir_all(&pair)?;
+        fs::write(pair.join(ABOVE), kept.join("\n") + "\n")
+    }
+
+    /// The quests above quest `id` by this machine's own word: its
+    /// READMEs are walked up their `parent` ([`Self::above`]) as far
+    /// as the first quest that a worker is given to write or as a
+    /// seat, or began, whose README is that worker's to write. That
+    /// quest is kept, being named by a README that is none, and past
+    /// it only what was kept above it as its writer was given it
+    /// ([`Self::above_given`]): nothing where nothing was, where a
+    /// worker began it, or where who began it can't be read.
+    fn above_ours(&self, id: &str) -> Vec<String> {
+        let mut ours = Vec::new();
+        for above in self.above(id) {
+            let writers = self.writers_of(&above, "");
+            let theirs = !writers.is_empty() || self.begun_read(&above).unwrap_or(true);
+            let past = self.kept_for(&writers, &above);
+            ours.push(above);
+            if theirs {
+                ours.extend(past);
+                break;
+            }
+        }
+        ours
+    }
+
+    /// What was kept above quest `id` as one of `writers`, workers
+    /// given it to write or as a seat, was given it
+    /// ([`Self::above_given`]): the first of them, in the order
+    /// given, that kept any, each being this machine's own word, so
+    /// one whose gift kept nothing, as a mark from before this rule
+    /// did, hides no other's.
+    fn kept_for(&self, writers: &[String], id: &str) -> Vec<String> {
+        let kept = writers.iter().map(|writer| self.above_given(writer, id));
+        kept.into_iter()
+            .find(|kept| !kept.is_empty())
+            .unwrap_or_default()
+    }
+
+    /// The workers but `but` given quest `id` to write or as a seat,
+    /// in the order of their names: those whose marks can be read,
+    /// under names a machine may have.
+    fn writers_of(&self, id: &str, but: &str) -> Vec<String> {
+        let Ok(workers) = fs::read_dir(self.state.join("given")) else {
+            return Vec::new();
+        };
+        let names = workers.filter_map(|worker| worker.ok()?.file_name().into_string().ok());
+        let holds = |name: &String| {
+            name != but
+                && may_be_machine(name)
+                && (self.given_to_write(name, id) || self.given_a_seat(name, id))
+        };
+        let mut writers: Vec<String> = names.filter(holds).collect();
+        writers.sort();
+        writers
+    }
+
+    /// Whether a gift that stands, to any worker, of a quest shared
+    /// here still, keeps quest `id` as one above the quest given
+    /// ([`Self::above_kept_for`]): such a quest stays shared for
+    /// that worker though no README names it above any longer.
+    /// Where what was kept can't be listed it is taken to keep the
+    /// quest, so a fault of the disk ends no quest's sharing.
+    fn kept_above(&self, id: &str) -> bool {
+        let workers = match fs::read_dir(self.state.join("siblings")) {
+            Ok(workers) => workers,
+            Err(error) => return error.kind() != io::ErrorKind::NotFound,
+        };
+        let names = workers.filter_map(|worker| worker.ok()?.file_name().into_string().ok());
+        names.into_iter().any(|worker| {
+            let Ok(kept) = self.above_kept_for(&worker) else {
+                return true;
+            };
+            kept.iter().any(|above| above == id)
+        })
+    }
+
+    /// Every quest kept above one that worker `worker` is given to
+    /// write or as a seat ([`Self::above_given`]), while the quest
+    /// given is shared here still: one a person stopped sharing
+    /// serves nothing above it, whatever mark stands. They are
+    /// found from the folders of what stands between this machine
+    /// and the worker ([`Self::carry_from`]), a few, and never by
+    /// asking of each of its marks: a room given many quests only to
+    /// read would cost each look of its link a read of every one.
+    ///
+    /// # Errors
+    ///
+    /// When those folders are there and can't be listed.
+    fn above_kept_for(&self, worker: &str) -> io::Result<BTreeSet<String>> {
+        let mut above = BTreeSet::new();
+        if !may_be_machine(worker) {
+            return Ok(above);
+        }
+        let pairs = match fs::read_dir(self.state.join("siblings").join(worker)) {
+            Ok(pairs) => pairs,
+            // A file where a worker's folder would be holds nothing.
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+                ) =>
+            {
+                return Ok(above);
+            }
+            Err(error) => return Err(error),
+        };
+        let ledgers = self.ledgers();
+        for pair in pairs {
+            let Ok(id) = pair?.file_name().into_string() else {
+                continue;
+            };
+            let kept = self.above_given(worker, &id);
+            if !kept.is_empty() && ledgers.shares(&id) {
+                above.extend(kept);
+            }
+        }
+        Ok(above)
+    }
+
+    /// The quests above quest `id` whose README alone worker
+    /// `worker` is served, nearest first: those kept as it was given
+    /// the quest to write or as a seat ([`Self::keep_above`]), while
+    /// that gift stands, each a quest's id, and none where the gift
+    /// stands no longer or nothing was kept.
+    #[must_use]
+    pub fn above_given(&self, worker: &str, id: &str) -> Vec<String> {
+        if !(may_be_machine(worker) && is_quest(id)) {
+            return Vec::new();
+        }
+        let kept = fs::read_to_string(self.carry_from(worker, id).join(ABOVE));
+        let kept = kept.unwrap_or_default();
+        // The mark is read only where something was kept.
+        let stands = || self.given_to_write(worker, id) || self.given_a_seat(worker, id);
+        if kept.is_empty() || !stands() {
+            return Vec::new();
+        }
+        let above = kept.lines().filter(|above| is_quest(above));
+        above.take(ABOVE_KEPT).map(str::to_owned).collect()
     }
 
     /// Whether quest `id` was given to worker `worker` to write, whole
@@ -1405,6 +1592,7 @@ impl Places {
         if may_be_machine(worker) && stands {
             return Ok(());
         }
+        self.keep_above(worker, id)?;
         self.give_held(worker, id)?;
         fs::write(self.given_to(worker).join(id), SEATED)
     }
@@ -1441,6 +1629,7 @@ impl Places {
             return Ok(());
         }
         let mark = self.gift_folder(worker, id)?.join(id);
+        self.keep_above(worker, id)?;
         let aside = self.state.join("given.new");
         let marked = fs::write(&aside, ASKED).and_then(|()| fs::rename(&aside, mark));
         if marked.is_err() {
@@ -2555,7 +2744,9 @@ impl Places {
 
     /// Shares `quest` as [`Self::offer`] does, asked for machine `to`,
     /// and gives it to `to`, so a worker there is served it; nothing
-    /// above it is given, so a worker is served the quest alone. One
+    /// above it is given, so a worker is served the quest alone, but
+    /// for the README of each quest kept above one it is given to
+    /// write or as a seat ([`Self::above_given`]). One
     /// given it to write already ([`Self::give_to_write`]) stays given
     /// so: a share that says nothing of writing takes none back, as a
     /// room's start shares the quests above its lanes' with no word of
@@ -2815,6 +3006,17 @@ const ASKED: &[u8] = b"seat for a carry\n";
 /// ([`Places::give_to_write_for_a_carry`]): what that one carry
 /// goes by, until it or a person says the gift stands.
 const CARRYS_GIFT: &str = "carrys-gift";
+
+/// The name, beside what else stands between this machine and a
+/// worker of a quest ([`Places::carry_from`]), of what keeps the
+/// quests above that quest as this machine named them when it gave
+/// the worker the quest to write or as a seat
+/// ([`Places::keep_above`]), nearest first, one id a line.
+const ABOVE: &str = "above";
+
+/// How many quests above one are kept so at most, the nearest: a
+/// worker is served the README of no more.
+const ABOVE_KEPT: usize = 16;
 
 /// The second line of a carry's mark under `asking` where its ask
 /// marked the machine carried to as beginning the quest too
@@ -4757,9 +4959,10 @@ impl Exchange {
     /// Withholds from the other end every quest shared only for those under
     /// it, as from a worker, or carries them again. A worker isn't one of
     /// the person's own machines, so nothing travels there but the work:
-    /// none of what orchestrates it, not even a README. A worker's
-    /// ([`Self::for_worker`]) are withheld for good, whatever its machine
-    /// says of itself.
+    /// none of what orchestrates it, but the README alone of each
+    /// quest kept above one it is given to write or as a seat
+    /// ([`Self::serves_above`]). A worker's ([`Self::for_worker`]) are
+    /// withheld for good, whatever its machine says of itself.
     pub fn withhold_above(&mut self, withheld: bool) {
         self.above = if withheld || self.worker || self.sibling() {
             Above::Withheld
@@ -4777,15 +4980,104 @@ impl Exchange {
 
     /// Whether the quest `ledger` keeps is withheld from the other end: one
     /// shared only for those under it, while those are withheld.
-    fn withholds(&self, ledger: &Ledger) -> bool {
-        self.above_withheld() && ledger.above
+    fn withholds(&self, id: &str, ledger: &Ledger) -> bool {
+        self.above_withheld() && ledger.above && !self.serves_above(id)
+    }
+
+    /// Whether quest `id` stands above one the other end, a worker,
+    /// is given to write or as a seat, by this machine's own word
+    /// kept as that gift was made ([`Places::above_given`]), as the
+    /// link's last look found it ([`Self::finds_above`]): it is said
+    /// and served to the worker as a quest given it only to read
+    /// is, its README alone ([`Self::above_alone`]), so a session
+    /// there reads what orchestrates its quest as this machine
+    /// holds it.
+    fn serves_above(&self, id: &str) -> bool {
+        self.untaken.above.contains(id)
+    }
+
+    /// Whether the other end, a worker, is served quest `id` only as
+    /// one above a quest it writes ([`Self::serves_above`]), so its
+    /// README alone crosses, whoever shares the quest by name here:
+    /// never one given to the worker itself, which it is served as
+    /// that gift says.
+    fn above_alone(&self, id: &str) -> bool {
+        self.serves_above(id) && !self.places.given(&self.other, id)
+    }
+
+    /// Says to the log, and tells the sessions of quest `id`, that
+    /// the other end, a worker served `id` for its README alone as a
+    /// quest above one it writes (`how`), says it changed `wrote` of
+    /// its files there, its own journal among them: none is taken
+    /// ([`Self::takes_own`]), so a line a session there meant for
+    /// this quest's journal stays on the worker, and its sessions
+    /// are told as a reader's are ([`Self::reader_wrote`]), in words
+    /// true of a quest the worker was never given, that name no
+    /// gift of a seat on it.
+    fn above_wrote(&mut self, id: &str, wrote: usize, how: &str) {
+        let (other, here) = (self.other.clone(), self.machine.clone());
+        let says = format!(
+            "{other}, {how}, says it changed at least {wrote} of the files of its record \
+             there"
+        );
+        said!("{says}, which stay there; said once on this link while it is served so");
+        if !tells_more(&self.places.state, &other, id, wrote) {
+            return;
+        }
+        let told = self.findings.len();
+        self.tell(
+            id,
+            &format!(
+                "{says}. That is {other}'s own word, which nothing here proves, and \
+                 telling it changes nothing: nothing of {id}'s record comes to {here} \
+                 from {other} while it is served so, its own journal of a day there not \
+                 either. Whether {other} should write anything of {id} is the person's \
+                 or the quest's owner's to say."
+            ),
+        );
+        // Told to the log alone, the sessions are told of at the next
+        // link as they would have been.
+        if self.findings.len() == told {
+            told_no_more(&self.places.state, &other, id);
+        }
+    }
+
+    /// What a look says of a quest by its `ledger`, as [`told_of`]
+    /// has it, but never as a quest above to a worker that holds
+    /// quests by this machine's marks: such a worker takes up nothing
+    /// said so, and one it is served for what it writes
+    /// ([`Self::serves_above`]) is said as any quest given it.
+    fn says_of(&self, ledger: &Ledger, bare_reads: (bool, bool), ended: bool) -> Told {
+        let mut told = told_of(ledger, bare_reads, ended);
+        told.above &= !self.lent();
+        told
+    }
+
+    /// Finds anew the quests above those the other end, a worker
+    /// by its way in or one that said it is one, is given to write
+    /// or as a seat
+    /// ([`Places::above_kept_for`]), at each look: so a gift made is
+    /// served what stands above it within a look, and one taken
+    /// back, or of a quest shared here no longer, is served it no
+    /// longer.
+    fn finds_above(&mut self) {
+        if !self.lent() || self.undeclared {
+            self.untaken.above.clear();
+            return;
+        }
+        // What can't be listed leaves what the last look found, as a
+        // fault of the disk leaves served what it did.
+        if let Ok(above) = self.places.above_kept_for(&self.other) {
+            self.untaken.above = above;
+        }
     }
 
     /// Whether quest `id`, which this end shares, is withheld from the
     /// other end, as [`Self::withholds`] says.
     fn withholds_quest(&self, id: &str) -> io::Result<bool> {
         let ledgers = self.places.ledgers();
-        Ok(self.above_withheld() && ledgers.shares(id) && ledgers.look(id)?.above)
+        let withheld = self.above_withheld() && !self.serves_above(id);
+        Ok(withheld && ledgers.shares(id) && ledgers.look(id)?.above)
     }
 
     /// Whether this link carries quest `id`'s whole record, as `ledger`
@@ -4795,6 +5087,9 @@ impl Exchange {
     /// one a person stopped sharing here ([`Ledgers::unshared`]), shared
     /// since only for the quests under it, whoever shares it by name.
     fn whole(&self, id: &str, ledger: &Ledger) -> bool {
+        if self.above_alone(id) {
+            return false;
+        }
         let theirs = self.theirs.as_ref();
         !ledger.above
             || theirs.is_some_and(|theirs| theirs.quests.contains(id) && !theirs.above.contains(id))
@@ -4809,7 +5104,7 @@ impl Exchange {
             return Ok(false);
         }
         let held = ledgers.hold(id)?;
-        Ok(!self.withholds(&held.ledger) && self.whole(id, &held.ledger))
+        Ok(!self.withholds(id, &held.ledger) && self.whole(id, &held.ledger))
     }
 
     /// Where this machine keeps quest `id`, carrying what this link carries
@@ -5065,7 +5360,12 @@ impl Exchange {
             }
             return self.cut_anew(shares, linked);
         }
-        let quests = shares.keys().cloned().collect();
+        // None is named of a quest served for its README alone, as
+        // one above a quest the other end writes: a room holds such
+        // a quest by no gift, so what it does for a room beside that
+        // was given a quest goes by none of it.
+        let named = shares.keys().filter(|id| !self.above_alone(id));
+        let quests = named.cloned().collect();
         self.cuts.found.clear();
         for (id, mut names) in self.places.given_beside(&self.other, &quests) {
             if names.len() > MOST_SIBLINGS {
@@ -5182,6 +5482,10 @@ impl Exchange {
             judged.get(&pair).copied().unwrap_or(false)
         };
         for (id, told) in shares.iter_mut() {
+            // Nor is a machine named that reaches one served so.
+            if self.above_alone(id) {
+                continue;
+            }
             let reaching = beside.keys().filter(|name| yes(name, id));
             let mut names: BTreeSet<String> = reaching.cloned().collect();
             if names.len() > MOST_SIBLINGS {
@@ -5358,7 +5662,9 @@ impl Exchange {
     /// quest ([`Self::takes`]) but, of one given it, its own journal
     /// of a day ([`Self::takes_own`]), so a worker reads only what it was given
     /// and writes over none of this machine's quests. Every quest shared only for those under it is withheld from
-    /// it for good ([`Self::withhold_above`]), given or not.
+    /// it for good ([`Self::withhold_above`]), given or not, but one
+    /// kept above a quest it writes ([`Self::serves_above`]), which
+    /// is served by its README alone.
     #[must_use]
     pub fn for_worker(self) -> Self {
         Self {
@@ -5479,16 +5785,20 @@ impl Exchange {
 
     /// Whether quest `id` is said and served to the other end: a
     /// worker, made by this machine or beside it, only one given to
-    /// it, and the machine that keeps copies every one, as a machine
-    /// that is no worker is.
+    /// it or kept above one it writes ([`Self::serves_above`]), and
+    /// the machine that keeps copies every one, as a machine that is
+    /// no worker is.
     fn serves(&self, id: &str) -> bool {
-        !(self.lent() || self.sibling()) || self.places.given(&self.other, id)
+        !(self.lent() || self.sibling())
+            || self.places.given(&self.other, id)
+            || self.serves_above(id)
     }
 
     /// The quests this machine shares that are said and served to the
     /// other end ([`Self::serves`]), in the order of their ids, as a
     /// look takes them. A worker's are found from its own marks, the
-    /// few quests it was given, each asked of the disk as before, and
+    /// few quests it was given, with those kept above one it writes
+    /// ([`Self::finds_above`]), each asked of the disk as before, and
     /// never by asking of every quest shared here whether it was given
     /// that one: on 7 December 2026 a node sharing 710 quests asked
     /// that of each, at each look of each link to a worker, a second
@@ -5501,6 +5811,11 @@ impl Exchange {
         } else {
             None
         };
+        // With each quest above one it writes, found from the gifts too.
+        let listed = listed.map(|mut given| {
+            given.extend(self.untaken.above.iter().cloned());
+            given
+        });
         let Some(given) = listed else {
             let mut quests = ledgers.quests()?;
             quests.retain(|id| self.serves(id));
@@ -6030,7 +6345,9 @@ impl Exchange {
             }
             return false;
         }
-        let given = if served {
+        let given = if served && self.above_alone(id) {
+            "a quest above one it writes, served for its README alone"
+        } else if served {
             "a quest it was given to read"
         } else if ours {
             "a quest of this machine's it wasn't given"
@@ -6063,7 +6380,8 @@ impl Exchange {
     /// such a quest is here by the worker's word alone.
     fn gates_wanted(&mut self, id: &str, files: &BTreeMap<String, State>) -> Vec<Say> {
         let mut wants = Vec::new();
-        if self.places.began(&self.other, id) {
+        // Nor of one it is served for the README above its own.
+        if self.places.began(&self.other, id) || self.above_alone(id) {
             return wants;
         }
         // The node's outbox list, and the files the outbox holds here,
@@ -6200,7 +6518,9 @@ impl Exchange {
             Err(None) if file.outbox => return Err(None),
             Err(why) => return Err(Some(why.unwrap_or(Refused::Unlisted))),
         }
-        if !self.serves(id) || self.places.began(&self.other, id) {
+        // One served for the README above its own is none given it.
+        let ungiven = !self.serves(id) || self.above_alone(id);
+        if ungiven || self.places.began(&self.other, id) {
             return Err(Some(Refused::NotGiven));
         }
         if len > file.largest {
@@ -7210,6 +7530,7 @@ impl Exchange {
         // The gifts are tried again from here, so what this look
         // itself hears of a worker's kept words is this look's try.
         self.untaken.unheld = false;
+        self.finds_above();
         // What a worker said of a quest given it since is asked for with
         // the turns, so a look that fails loses none of it.
         let mut turns = self.hear_ungiven_holds();
@@ -7692,7 +8013,9 @@ impl Exchange {
     /// link. Not from an end served as a worker that never declared
     /// itself one, nor of a quest it isn't given.
     fn takes_own(&self, id: &str, key: &str) -> bool {
-        self.lent() && !self.undeclared && own_journal(key, &self.other) && self.serves(id)
+        let own = self.lent() && !self.undeclared && own_journal(key, &self.other);
+        // Never of a quest it is served for the README above its own.
+        own && self.serves(id) && !self.above_alone(id)
     }
 
     /// Whether file `key` of quest `id`, sent by the other end, is
@@ -7752,7 +8075,8 @@ impl Exchange {
         let own: BTreeMap<String, State> = (files.iter().filter(own))
             .map(|(key, theirs)| (key.clone(), theirs.clone()))
             .collect();
-        if own.is_empty() {
+        // Never of a quest it is served for the README above its own.
+        if own.is_empty() || self.above_alone(id) {
             return Vec::new();
         }
         self.written_by_worker(id, &own)
@@ -7763,8 +8087,9 @@ impl Exchange {
     /// the quest to write ([`Untaken::read_holds`]), up to
     /// [`MOST_FILES`] a quest, and answers how many of `files` those
     /// are: each that a worker given the quest to write may write
-    /// ([`worker_writes`]), its own journal of a day apart, which is
-    /// asked for ([`Self::asks_own`]), held other than as this end
+    /// ([`worker_writes`]), its own journal of a day apart where it
+    /// is taken ([`Self::takes_own`]), which is asked for
+    /// ([`Self::asks_own`]), held other than as this end
     /// holds it under a change of the worker's own that this end's
     /// version hasn't seen. A copy it only took from here carries no
     /// change of its own, and one it wrote while it was given the
@@ -7788,7 +8113,7 @@ impl Exchange {
             shared_of(key)
                 .filter(crosses)
                 .is_some_and(|shared| worker_writes(&shared))
-                && !own_journal(key, &self.other)
+                && !self.takes_own(id, key)
                 && theirs.hash.as_deref().is_some_and(is_hash)
                 && ours.hash != theirs.hash
                 && !ours.version.holds(&theirs.version.of(&self.other))
@@ -7867,6 +8192,13 @@ impl Exchange {
             return;
         }
         let (other, here) = (self.other.clone(), self.machine.clone());
+        // One served for the README above its own is given nothing.
+        let above = self.above_alone(id);
+        let how = if above {
+            format!("a worker served the README alone of {id}, as a quest above one it writes")
+        } else {
+            format!("a worker given {id} only to read")
+        };
         let gifts = match self.places.holds_gifts() {
             Ok(gifts) => gifts,
             Err(error) => {
@@ -7879,7 +8211,7 @@ impl Exchange {
                         _ => error.to_string(),
                     };
                     said!(
-                        "{other}, a worker given {id} only to read, says it changed files of \
+                        "{other}, {how}, says it changed files of \
                          its record there, and its mark can't be read holding this machine's \
                          gifts ({why}), so nobody is told at this word of it: a word of its \
                          after this link's next look is tried again; said once on this link"
@@ -7894,8 +8226,12 @@ impl Exchange {
             return;
         }
         self.untaken.wrote.insert(id.to_owned());
+        if above {
+            self.above_wrote(id, wrote, &how);
+            return;
+        }
         let says = format!(
-            "{other}, a worker given {id} only to read, says it changed at least {wrote} of \
+            "{other}, {how}, says it changed at least {wrote} of \
              the files of its record there beside its own journal"
         );
         said!("{says}, which stay there; said once on this link while it stays given so");
@@ -8191,7 +8527,7 @@ impl Exchange {
             if !looked.above && self.ends_stopped(&ledgers, &id)? {
                 continue;
             }
-            if self.withholds(&looked) {
+            if self.withholds(&id, &looked) {
                 passed_over.insert(id);
                 continue;
             }
@@ -8261,7 +8597,7 @@ impl Exchange {
             // The machine that keeps copies is told no folder of a
             // quest's scratch, as an end sent its README alone isn't.
             let bare = carried.readme_alone || self.untaken.keeper.is_some();
-            shares.insert(id, told_of(&ledger, (bare, reads), ended));
+            shares.insert(id, self.says_of(&ledger, (bare, reads), ended));
         }
         let reached = self.name_given(&mut shares);
         // Which folders are shared is said first, so the other end carries
@@ -11029,7 +11365,10 @@ impl Exchange {
                 return Ok(false);
             }
         }
-        Ok(true)
+        // Nor is it spent while a gift that stands keeps it above the
+        // quest given, whatever that quest's README names since: read
+        // only once nothing else keeps it, so most looks read no gift.
+        Ok(!self.places.kept_above(id))
     }
 
     /// Starts sharing each of `folders` of `id`'s scratch this end doesn't
@@ -11420,6 +11759,7 @@ impl Exchange {
     /// was given the quest to write is asked no longer.
     fn asks_own_alone(&mut self, id: &str) {
         let reads = self.lent() && !self.undeclared && self.serves(id);
+        let reads = reads && !self.above_alone(id);
         let other = self.other.clone();
         let own = |key: &str| reads && own_journal(key, &other);
         if let Some(queued) = self.to_want.get_mut(id) {
@@ -14859,6 +15199,12 @@ struct Untaken {
     /// only as it changes, so what it wrote before the gift would
     /// be asked for only as each file next changed.
     read_holds: BTreeMap<String, BTreeMap<String, State>>,
+    /// Each quest above one the worker is given to write or as a
+    /// seat, by this machine's word kept as that gift was made, as
+    /// the link's last look found them ([`Exchange::finds_above`]):
+    /// its README alone is served the worker
+    /// ([`Exchange::serves_above`]).
+    above: BTreeSet<String>,
 }
 
 impl Untaken {

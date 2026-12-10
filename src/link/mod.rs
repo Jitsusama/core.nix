@@ -816,8 +816,9 @@ pub enum Ending {
 /// which it does first of all when both ends take facts, so nothing above
 /// the quests shared crosses before then. An end that takes none can
 /// declare nothing, so it is never sent a quest above, and this node logs
-/// so unless the link is a worker's, which is never sent one whatever its
-/// node.
+/// so unless the link is a worker's, which is never sent one as a quest
+/// above whatever its node: one it is served for a quest it writes is
+/// said to it as a quest given it to read.
 ///
 /// The end whose hello says its way in releases the other's machine,
 /// while the other's says no such thing, is taken for the one that made
@@ -1709,9 +1710,9 @@ impl Homed {
             )),
             (_, _, Carrying::AsWorker) => Some(format!(
                 "{other} declares itself a worker, so it is shared only the quests given to \
-                 it, and of what it says of one only what it was given to write is taken, a \
-                 quest it began among them, and its own journal of a day of one given it \
-                 only to read"
+                 it, with the README of each quest kept above one it writes, and of what it \
+                 says of one given it only what it was given to write is taken, a quest it \
+                 began among them, and its own journal of a day of one given it only to read"
             )),
             (_, _, Carrying::ForCarries) => Some(format!(
                 "this machine and {other} each declare themselves a worker and neither \

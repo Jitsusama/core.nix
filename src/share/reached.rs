@@ -148,7 +148,9 @@ pub trait Watching {
     fn linked(&mut self, machine: &str) -> Option<bool>;
     /// Whether the link withholds the quests above a shared one from
     /// `machine`, as it does from a worker, or from a machine that
-    /// declares nothing of itself, so a wait counts none of their READMEs.
+    /// declares nothing of itself, so a wait counts none of their READMEs
+    /// but those kept as a worker by its way in was given the quest to
+    /// write or as a seat ([`reach`]).
     /// Where this machine's own node couldn't be asked, what it last
     /// said, and before it has said anything, that it withholds none.
     fn withholds_above(&mut self, machine: &str) -> bool;
@@ -219,14 +221,34 @@ fn here(
 /// Every file a wait for `quest` counts, by key: its own, as
 /// [`holds_here`], and the README of each quest above it, by that quest's
 /// id and its key, as `QEST-.../record/README.md`.
-pub fn awaited(places: &Places, quest: &str, machine: &str) -> io::Result<BTreeMap<String, State>> {
+pub fn awaited(
+    places: &Places,
+    quest: &str,
+    (machine, to): (&str, &str),
+) -> io::Result<BTreeMap<String, State>> {
     let mut files = holds_here(places, quest, machine)?;
-    for parent in places.above(quest) {
+    for parent in above_for(places, quest, to) {
         if let Some(readme) = holds_here(places, &parent, machine)?.remove(README) {
             files.insert(format!("{parent}/{README}"), readme);
         }
     }
     Ok(files)
+}
+
+/// The quests above `quest` whose READMEs a wait for `to` may count:
+/// those kept as `to` was given the quest to write or as a seat
+/// ([`Places::above_given`]) that this machine shares still, since
+/// the link serves no other, and where none is kept those the
+/// READMEs here name ([`Places::above`]). [`reach`] counts either
+/// only while the link serves them.
+fn above_for(places: &Places, quest: &str, to: &str) -> Vec<String> {
+    let kept = places.above_given(to, quest);
+    if kept.is_empty() {
+        return places.above(quest);
+    }
+    let ledgers = places.ledgers();
+    let shared = kept.into_iter().filter(|above| ledgers.shares(above));
+    shared.collect()
 }
 
 /// A quest's README, by its key.
@@ -252,7 +274,7 @@ fn held_there(
     if !above {
         return Ok(Some(files));
     }
-    for parent in places.above(quest) {
+    for parent in above_for(places, quest, to) {
         if let Some(readme) = theirs(&parent)?.and_then(|mut held| held.remove(README)) {
             files.insert(format!("{parent}/{README}"), readme);
         }
@@ -286,7 +308,11 @@ pub fn lacking(here: &BTreeMap<String, State>, there: &BTreeMap<String, State>) 
 /// as no link. A quest this machine shares no longer is said at once,
 /// as ended where it did, as stopped where it didn't. The READMEs of
 /// the quests above it
-/// are waited for only while the link serves them to `to`, so a worker,
+/// are waited for only while the link serves them to `to`: a worker
+/// given the quest to write or as a seat is served those kept as it
+/// was given it ([`Places::above_given`]) and waited for them where
+/// this machine's node holds it as a worker by its way in
+/// ([`Watching::worker`]), and any other worker,
 /// served the quest alone, holds it once it holds the quest's own files,
 /// but for the scratch files it is never sent for their size, which are
 /// named as withheld and not waited for. One given the quest only to
@@ -309,9 +335,13 @@ pub fn reach(
         .into_iter()
         .collect();
     let mut seen = Seen::unlooked();
+    let kept = !places.above_given(to, quest).is_empty();
     loop {
         let waited = watching.waited();
-        let above = !watching.withholds_above(to);
+        // Those kept at its gift are served a worker alone, so of an
+        // end this machine's node holds as none a wait counts none.
+        let kept = kept && watching.worker(to);
+        let above = kept || !watching.withholds_above(to);
         // The link sends a worker no large scratch file no carry names,
         // and of a quest it only reads neither a large attachment nor
         // its scratch, so a wait that counted one would read behind for
@@ -574,7 +604,7 @@ impl Counted {
     /// What a wait for `quest`, shared from `machine`, to reach `to`
     /// may count, `large` being what `to` is never sent if a worker.
     fn of(places: &Places, quest: &str, (machine, to): (&str, &str)) -> io::Result<Self> {
-        let whole = awaited(places, quest, machine)?;
+        let whole = awaited(places, quest, (machine, to))?;
         let (own, large) = here(places, quest, machine, Some(to))?;
         let home = home_from(places, quest, to, &own)?;
         // Left home for what it is, whatever its size, so not named as
@@ -850,7 +880,7 @@ mod tests {
         places.offer(QUEST, &[]).expect("shared");
         let above = format!("{parent}/record/README.md");
         assert_eq!(
-            awaited(&places, QUEST, "kestrel")
+            awaited(&places, QUEST, ("kestrel", "skiff"))
                 .expect("read")
                 .keys()
                 .collect::<Vec<_>>(),
