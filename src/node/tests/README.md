@@ -263,6 +263,13 @@ areas sharing one would hide one from a reader:
   itself is pinned, each with nobody told and no carry kept: a hold
   not its node's word, a quest that is no plain name, a room beside
   that is full.
+- `room_given.rs`: a room's own carry held to what its own disk says
+  the room beside would refuse the seat's start for. Its carry
+  refuses, and its look passes over every room for, a quest the room
+  shares none of itself and a name that is no quest's id, in words
+  that hold none of what the seat said; where what its maker said
+  can't be read the look carries nothing, and the log is told once
+  each time the fault comes.
 - `runs_beside.rs`: a run a room beside asks of a machine that keeps
   which one made it. It is taken on the word of its link's end alone,
   where no person works too, strictly fenced, begun in the scratch of

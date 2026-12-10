@@ -615,8 +615,8 @@ async fn a_rooms_carry_refuses_a_room_its_maker_never_gave_the_seats_quest() {
 
 // What its maker said fails closed: a record last kept with a fault
 // may name a pair its maker no longer says, so the carry is refused
-// to tern too, in words that name none of this node's files, since
-// a refusal goes on into the reason a later carry is told by.
+// to tern too, in words that name none of this node's files and
+// send their reader to this node's log.
 #[tokio::test]
 async fn a_rooms_carry_refuses_where_what_its_maker_gave_cant_be_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -628,7 +628,8 @@ async fn a_rooms_carry_refuses_where_what_its_maker_gave_cant_be_read() {
         room.carry_to_ease(&its_seat_to_tern(), None).await,
         Err(format!(
             "what the machine that made skiff said of the rooms beside it can't be read \
-             now, as its log says why, so skiff carries none of {QUEST} there to ease itself"
+             now, as this node's log says why, so skiff carries none of {QUEST} there to ease \
+             itself"
         )),
         "a record that can't be read gives no room the quest"
     );
