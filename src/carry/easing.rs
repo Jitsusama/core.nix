@@ -486,6 +486,12 @@ fn lane_word(here: &str, looked: &Looked, lane: &Session) -> Option<Word> {
                 "{who}, parked, though whether in this boot can't be told"
             ))),
         },
+        // No link of this machine's goes to itself, so one out of reach
+        // under its own name is out of no link's reach, and the marks
+        // its drop is timed by go unread with its body
+        // ([`crate::mesh::session`]): untold, it would keep the session
+        // it names here for as long as it stood.
+        State::Unreachable if lane.machine == here => None,
         State::Unreachable => {
             let away = format!("{who}, out of reach on {}", lane.machine);
             let out = seen_out_of_reach(&lane.presence, looked.now.as_millisecond());
@@ -2319,9 +2325,55 @@ mod tests {
             stays,
             [
                 json!("whether S1 is on the person's screen can't be told"),
-                json!("S2 is parked where no holder or host would wake it")
+                json!("no session runs on skiff")
             ],
-            "and a look carries neither, running or parked"
+            "and a look carries neither: parked, it reads as ended and no more"
+        );
+    }
+
+    // Our council on the mend that lists a presence naming its reader
+    // with nothing of its body (000259, 10 December 2026): the marks a
+    // drop is timed by are words of that body, so a lane out of reach
+    // under this machine's own name would read as out of reach since a
+    // time not said, and keep the session it names here for as long as
+    // it stood. On main it kept it for the hour. No link of a machine's
+    // goes to itself, so such a lane leads nobody.
+    #[test]
+    fn a_lane_out_of_reach_under_this_machines_own_name_leads_nobody() {
+        let mut body = dropped("s2", 10);
+        body["addresses"] = json!(["S2"]);
+        body["orchestratedBy"] = json!("S1");
+        body["at"] = json!(EARLIER);
+        let read = crate::store::Presence {
+            session: "s2".to_owned(),
+            unreachable_since: body["unreachableSince"].as_i64(),
+            body: std::sync::Arc::new(body),
+            elsewhere: Some("skiff".to_owned()),
+            lives: true,
+        };
+        let lane = crate::mesh::session(&read, "skiff").expect("a session of skiff's");
+        assert_eq!(
+            (lane.state, lane.orchestrated_by.as_deref()),
+            (State::Unreachable, Some("S1")),
+            "listed out of reach, naming who leads it"
+        );
+        let sessions = [session("s1", "skiff", &json!({})), lane];
+        let looked = Looked {
+            sessions: &sessions,
+            fences: &BTreeMap::new(),
+            holdings: &[],
+            queued: &BTreeSet::new(),
+            unparked: &BTreeSet::new(),
+            sizes: &BTreeMap::new(),
+            orchestrators: Some(&BTreeSet::new()),
+            boot: Some("b2"),
+            began: Some(began()),
+            now: now(),
+        };
+        let led = leading(&looked);
+        assert!(
+            led.is_empty(),
+            "s1 is kept here by no word of a lane under skiff's own name: {led:?}"
         );
     }
 

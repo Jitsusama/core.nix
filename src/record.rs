@@ -244,7 +244,10 @@ pub struct Session {
     pub at: String,
     /// Its presence whole, as its session wrote it, for a reader that
     /// shows more of it than the fields above; a session elsewhere's has
-    /// its process taken out. Whether it lives is `state`, never this.
+    /// its process taken out, and one whose presence names the machine
+    /// reading it has none of it, an empty object
+    /// ([`crate::mesh::session`]). Whether it lives is `state`, never
+    /// this.
     /// Shared with the store's reading of it, as every copy of the
     /// sessions taken would otherwise copy each presence whole.
     #[serde(default, skip_serializing_if = "is_null")]

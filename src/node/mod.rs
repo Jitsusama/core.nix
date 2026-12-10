@@ -41536,10 +41536,10 @@ esac
     /// chooses a carry: tern and each of `beside` say they have room
     /// each minute, as [`tern_with_room`] has tern and `dress` then
     /// makes each. Each is the one room made that minute, under its
-    /// own name: a room made apart is measured apart, on the disk of
-    /// whatever runs the test, and a look takes the roomier of two
-    /// rooms before it reads their names, so a byte written between
-    /// two measures chose between rooms a test meant alike.
+    /// own name: rooms made apart were once measured apart, on the
+    /// disk of whatever ran the test, and a look takes the roomier of
+    /// two rooms before it reads their names, so a byte written
+    /// between two measures chose between rooms a test meant alike.
     async fn last_look_beside(
         shared: &Shared<Memory>,
         beside: &[&str],
@@ -48367,9 +48367,10 @@ esac
             "serves": [{"cell": "TERN01", "need": "a tow", "since": "2026-11-16T09:00:00Z"}],
             "relies": "nothing",
         });
-        store
-            .put_presence("rower", "skiff", &presence)
-            .expect("the presence is kept");
+        // A cell of skiff's own, which names no machine: one put
+        // under skiff's name, as only a link puts another's, names
+        // its reader and is listed with an empty presence.
+        store.start_here("rower", presence, true);
         let forage = watched_until(&mut client, "forage:ROWER1", |_| true).await;
         assert_eq!(
             (

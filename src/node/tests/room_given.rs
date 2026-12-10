@@ -156,7 +156,7 @@ async fn a_rooms_look_passes_over_a_room_whose_launcher_takes_no_arrival() {
 // otherwise: measured apart, as they were until 10 December 2026,
 // the free disk of whatever ran the test moved between the two
 // measures on a busy machine, and the look took the roomier of the
-// two. Alike, the first of them by name is chosen.
+// two.
 #[tokio::test]
 async fn a_rooms_look_tries_the_next_room_past_one_whose_launcher_takes_no_arrival() {
     let dir = tempfile::tempdir().expect("a temporary folder");

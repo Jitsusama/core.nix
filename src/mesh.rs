@@ -459,6 +459,12 @@ pub fn crossed(message: &Message, from_realm: &str, pid: u32) -> Value {
 /// What a link writes into one it carried, the hold, the starter and
 /// the holder's count ([`HELD_AS`], [`STARTED_BY_AS`], [`JOINED_AS`]),
 /// is read only of one that names another machine than `here`.
+/// One that names `here` itself is no machine's word, whoever wrote
+/// it: it is listed by its id, its address and what else is read of
+/// it into a field of its own, with no host, no conversation and an
+/// empty `presence`, so no reader of a session's `presence` reads a
+/// word of its body. The store's own reading of that body is not
+/// this listing's, and what reads it there reads it still.
 /// One parked reads as ended, its process gone, wherever it is parked:
 /// another machine's link keeps it standing for its address, and a
 /// parked one here lives no more.
@@ -504,14 +510,17 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
     // this machine's holders hold no presence that names a machine
     // ([`held_by`], [`joined_by`]).
     let far = (presence.elsewhere.as_ref()).filter(|machine| machine.as_str() != here);
-    // The host a presence says it runs in, and its conversation
-    // there, are its machine's words of it, this machine's own or
-    // another's as its link carried them. One that names this
-    // machine came by a link too and is no machine's word, so it
-    // says neither: saying a background host, it stood to a look
-    // easing this machine as a session off the person's screen.
+    // Whether what the presence says of itself is its machine's
+    // word of it: this machine's own, or another's as its link
+    // carried it. One that names this machine is neither, whoever
+    // wrote it: no link's far end goes by this machine's name, and
+    // none of this machine's sessions writes a machine into its own.
+    let its_machines = presence.elsewhere.is_none() || far.is_some();
+    // So such a one says no host and no conversation: saying a
+    // background host, it stood to a look easing this machine as a
+    // session off the person's screen.
     let hosted = |word: &str| {
-        (far.is_some() || presence.elsewhere.is_none())
+        its_machines
             .then(|| said.hosted[word].as_str().map(str::to_owned))
             .flatten()
     };
@@ -587,7 +596,17 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         conversation,
         twice: Vec::new(),
         at: said.at,
-        presence: presence.body.clone(),
+        // Nor is its body handed on: it is listed with an empty
+        // presence, so each reader of a session's reads every word
+        // of it as unsaid. Saying its window long out of focus, it
+        // stood to the same look as off the person's screen by that
+        // word. Empty rather than left out, so a record never lacks
+        // the field a reader of it has always found.
+        presence: if its_machines {
+            presence.body.clone()
+        } else {
+            json!({}).into()
+        },
     })
 }
 
@@ -1674,6 +1693,134 @@ mod tests {
             (None, None),
             "one that names its reader says neither"
         );
+    }
+
+    // A reading of the host's mend (our security reader's, 10 December
+    // 2026): the body of a presence that names its reader was still
+    // handed whole to every reader of a session's presence, so what it
+    // said of its screen, its fence or its wake was read as a
+    // machine's word of it. It is listed with an empty presence, by
+    // what the listing reads into fields of its own, and our council on
+    // that (000259, the same day) asked for the rest held here: the
+    // fields that stay, the record as it is written, one out of reach,
+    // and the wake a parked one names.
+    #[test]
+    fn a_presence_naming_this_machine_is_listed_with_an_empty_presence() {
+        let body = json!({
+            "session": "01a1", "addresses": ["KESTRL", "OSPREY"],
+            "at": "2026-12-10T04:00:00Z", "title": "Lay the keel", "step": "caulking",
+            "worksOn": "the keel", "quest": "QEST-20261115-HARBOR",
+            "orchestratedBy": "HARBOR",
+            "terminal": {"driverId": "kitty", "value": "7", "scope": "1"},
+            "screen": {"focused": false, "since": "2026-12-09T04:00:00Z"},
+            "driven": false, "fence": "strict", "wake": "/run/holds/5e551011.wake",
+        });
+        let read = |out: Option<i64>| Presence {
+            session: "01a1".to_owned(),
+            body: body.clone().into(),
+            elsewhere: Some("skiff".to_owned()),
+            lives: true,
+            unreachable_since: out,
+        };
+        let here = session(&read(None), "skiff").expect("a presence reads");
+        assert_eq!(
+            *here.presence,
+            json!({}),
+            "one that names its reader, no word of it"
+        );
+        assert_eq!(
+            (here.id.as_str(), here.address.as_str(), here.state),
+            ("01a1", "KESTRL", State::Idle),
+            "and it is listed still, by its id, its address and how it says it stands"
+        );
+        assert_eq!(
+            (
+                here.title.as_deref(),
+                here.step.as_deref(),
+                here.working_on.as_deref(),
+                here.quest.as_deref(),
+                here.orchestrated_by.as_deref(),
+                here.window.is_some(),
+            ),
+            (
+                Some("Lay the keel"),
+                Some("caulking"),
+                Some("the keel"),
+                Some("QEST-20261115-HARBOR"),
+                Some("HARBOR"),
+                false,
+            ),
+            "what is read into a field of its own stays, but for a window"
+        );
+        assert!(
+            !here.goes_by("OSPREY"),
+            "and it goes by its address alone, its other names unread"
+        );
+        let written = serde_json::to_value(&here).expect("a record");
+        assert_eq!(
+            written["presence"],
+            json!({}),
+            "the record as it is written keeps the field, empty"
+        );
+        let away = session(&read(Some(1_765_339_200_000)), "skiff").expect("a presence reads");
+        assert_eq!(
+            (away.state, &*away.presence),
+            (State::Unreachable, &json!({})),
+            "one marked out of reach is listed so, with as little"
+        );
+    }
+
+    // The wake that reading named: on main a steer to the address of a
+    // presence naming its reader, saying it is parked and naming the
+    // wake of another session's live hold, was answered by that file.
+    #[test]
+    fn a_parked_presence_naming_this_machine_names_no_wake() {
+        let held = Path::new("/run/skiff/work.sock.held");
+        let wake = crate::hold::wake(held, "5e551011");
+        let read = Presence {
+            session: "01a1".to_owned(),
+            body: json!({
+                "session": "01a1", "addresses": ["KESTRL"], "at": "2026-12-10T04:00:00Z",
+                "state": "parked", "wake": wake,
+            })
+            .into(),
+            elsewhere: Some("skiff".to_owned()),
+            lives: true,
+            unreachable_since: None,
+        };
+        let here = session(&read, "skiff").expect("a presence reads");
+        assert_eq!(here.state, State::Ended, "parked, it reads as ended");
+        assert_eq!(
+            crate::steer::wake_among(&here, None, held, |_, _| Some(true)),
+            None,
+            "and the hold it names, live, is woken by no word of it"
+        );
+    }
+
+    // What that mend must not take: this machine's own presence, which
+    // names no machine, and another machine's, as its link wrote it,
+    // are listed with their body whole.
+    #[test]
+    fn a_presence_naming_no_machine_or_another_is_listed_with_its_body_whole() {
+        let body = json!({
+            "session": "01a1", "addresses": ["KESTRL"], "at": "2026-12-10T04:00:00Z",
+            "screen": {"focused": false, "since": "2026-12-09T04:00:00Z"},
+            "driven": false, "fence": "strict", "wake": "/run/holds/5e551011.wake",
+        });
+        for machine in [None, Some("kestrel")] {
+            let read = Presence {
+                session: "01a1".to_owned(),
+                body: body.clone().into(),
+                elsewhere: machine.map(str::to_owned),
+                lives: true,
+                unreachable_since: None,
+            };
+            let listed = session(&read, "skiff").expect("a presence reads");
+            assert_eq!(
+                *listed.presence, body,
+                "this machine's own and another's, as its link wrote it: {machine:?}"
+            );
+        }
     }
 
     #[test]
