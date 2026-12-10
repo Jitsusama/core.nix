@@ -12319,6 +12319,27 @@ mod tests {
         );
     }
 
+    // The tests' keeper's finding (10 December 2026): a refusal was
+    // kept by opening its file alone, so where the folder a key's
+    // line names was not there yet the refusal was lost. The folder
+    // is made, its account's alone.
+    #[test]
+    fn a_refusal_is_kept_where_its_folder_is_yet_to_be_made() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let state = dir.path().join("not").join("yet");
+        super::keep_refused(&state, "osprey", None, "why");
+        let kept = std::fs::read_to_string(state.join("refused-keys.jsonl")).unwrap_or_default();
+        assert!(
+            kept.contains(r#""from":"osprey""#),
+            "the refusal is kept: {kept:?}"
+        );
+        let mode = std::fs::metadata(&state)
+            .map(|folder| folder.permissions().mode() & 0o777)
+            .ok();
+        assert_eq!(mode, Some(0o700), "in a folder its account alone reads");
+    }
+
     #[test]
     fn what_a_key_asked_is_cut_by_its_letters_however_many_bytes_each_is() {
         let state = refusals_of(&[]);

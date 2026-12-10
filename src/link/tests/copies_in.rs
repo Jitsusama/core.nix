@@ -387,3 +387,28 @@ async fn the_machine_told_to_dial_in_and_held_off_is_refused_in_the_holds_own_wo
          {kept:?}"
     );
 }
+
+// The link keeper's row and our council's (000070): a key whose
+// line has the word and that names no machine it is pinned to was
+// let in under the name told, since only a key pinned to another
+// name was refused it. No membership says the two apart today;
+// one that came to would let any far end in under the name. It
+// is refused.
+#[test]
+fn a_key_with_the_word_that_names_no_machine_it_is_pinned_to_is_refused_the_name_told() {
+    let skiff = Memory::default();
+    told_dials_in(&skiff, "tern");
+    let refused = copies::its_own_way_alone(&skiff, "tern", (true, None));
+    assert!(
+        refused.as_ref().is_err_and(|why| {
+            why.contains("that key is pinned to no name")
+                && why.contains("this node is told that tern")
+        }),
+        "a key that names no machine lets in no name: {refused:?}"
+    );
+    assert_eq!(
+        copies::its_own_way_alone(&skiff, "tern", (true, Some("tern"))),
+        Ok(()),
+        "and one pinned to the name is let in, as it was"
+    );
+}

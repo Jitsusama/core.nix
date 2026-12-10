@@ -1666,3 +1666,60 @@ fn a_node_told_the_machine_that_dials_it_answers_nothing_that_machine_asks() {
         "and the link says what it let go: {said}"
     );
 }
+
+// Our council (000070): a node that drops the name to dial in said
+// how that name is linked from then on, and nothing of a link of
+// that name let in under the word before this start, which goes on
+// leaving its record out until it ends.
+#[test]
+fn a_node_that_drops_the_name_to_dial_in_says_a_link_let_in_under_it_is_to_be_ended_once() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let known = keys(home, "known", A_KEY);
+    let word = format!("tern=mycelium@192.0.2.7={}", known.display());
+    let both = [
+        "--ssh",
+        "mycelium@192.0.2.7",
+        "--ssh-keeps-copies",
+        word.as_str(),
+        "--copies-link-in",
+        "osprey",
+    ];
+    let (_node, bin) = dialling(home, &both);
+    let _ = asked(home, &bin, "mycelium@192.0.2.7");
+    let said = says(home, "--copies-link-in osprey is not taken");
+    assert!(
+        said.contains(
+            "a link of osprey let in under that word before this start goes on leaving \
+             its record out until it ends, so it is to be ended once"
+        ),
+        "it says what a link let in under the word still does: {said}"
+    );
+}
+
+// The same council: where the record an earlier link left can't be
+// taken away as the node starts, no test read the line, and it said
+// nothing of the link trying again as it is let in, nor of a link
+// that stands from before the start.
+#[test]
+fn a_node_that_cant_take_a_record_away_as_it_starts_says_the_link_tries_again() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    // A folder where the record's file would be, which nothing
+    // takes away as a file.
+    let record = (home.join("s").join("mycelium").join("claims")).join("tern.machine");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&record)
+        .expect("a folder in the record's place");
+    let _node = kestrel_serving(home, &["--copies-link-in", "tern"]);
+    let said = says(
+        home,
+        "the record an earlier link left of tern can't be taken away",
+    );
+    assert!(
+        said.contains("tries again to take it away") && said.contains("to be ended once"),
+        "the node says what follows: {said}"
+    );
+}

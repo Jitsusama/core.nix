@@ -559,3 +559,36 @@ async fn a_room_says_it_sends_the_machine_that_dials_in_no_line_though_a_person_
         "the log says of no line that it is sent that machine: {said:?}, {ended:?}"
     );
 }
+
+// The same council (four findings): the log said how many sessions
+// are let go by how many it found, whether or not one went. It
+// says how many went, and says those that could not.
+#[tokio::test]
+async fn a_session_that_cant_be_let_go_is_said_so_and_not_as_let_go() {
+    let skiff = Memory::default();
+    let lane = json!({"session": "lane-9", "addresses": ["TERN09"]});
+    skiff
+        .put_presence("lane-9", "tern", &lane)
+        .expect("a memory store puts");
+    skiff.fail_removes(true);
+    let before = crate::lines::said().len();
+    let ends = skiff_dialled_by_tern(skiff.clone(), None, None);
+    let (kinds, ended) = heard_of(ends, "tern").await;
+    assert!(
+        ended.is_ok() && kinds.iter().any(|kind| kind == "Machine"),
+        "the link came up all the same: {kinds:?}, {ended:?}"
+    );
+    let said: Vec<String> = (crate::lines::said()[before..].iter())
+        .filter(|line| line.contains("an earlier link kept"))
+        .cloned()
+        .collect();
+    assert!(
+        !said.iter().any(|line| line.contains("which are let go")),
+        "none went, so none is said let go: {said:?}"
+    );
+    assert!(
+        said.len() == 1
+            && said[0].contains("1 of tern's sessions an earlier link kept here can't be let go"),
+        "and the one that stands is said: {said:?}"
+    );
+}
