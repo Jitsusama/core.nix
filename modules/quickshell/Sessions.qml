@@ -4584,7 +4584,10 @@ Singleton {
 
     // Whether the window with the keys shows `session`: its own window,
     // or a portal showing its cell, `cell` being what focusCell read for
-    // this pass, read here where a caller gives none. It's asked at the
+    // this pass. Asked with none, for one session alone, it reads the
+    // cell itself, two files on the shell's own thread: a pass over the
+    // sessions reads focusCell once and hands it to each, so all are
+    // answered from one moment. It's asked at the
     // moment of a want and never bound: nothing tells the engine the
     // file or the portal changed, so a held answer would go stale as he
     // moves. A cell he watches through the portal had no window here,
@@ -4640,37 +4643,53 @@ Singleton {
     // the kernel names a portal: a portal killed before it took its file
     // away names a pid another program is given in time, as a
     // recording's does (Recorder.qml), and a line naming any pid that
-    // runs would be believed for good. That narrows a pid handed on to
-    // one handed to another portal; it doesn't close it. Read as it's
-    // asked, a small file and a line of /proc, once for a pass over the
-    // sessions and never watched: a watch on a folder of files that come
-    // and go would run for every move he makes.
+    // runs would be believed for good. The name is one any program can
+    // give itself, so it says a portal likely still runs and not that
+    // this one wrote the line: a pid handed on is believed again only of
+    // a program wearing the name. Read as it's asked, a small file and a
+    // line of /proc, once for a pass over the sessions and never
+    // watched: a watch on a folder of files that come and go would run
+    // for every move he makes. A window the launcher opened, asked of
+    // while the sessions' terminal's pid isn't known, has that pid's
+    // file read again first, as a window come before it was read does
+    // (heardWindow), and is said as unread where it still says none.
     readonly property string portalProgram: "portal"
     function focusCell() {
-        const name = portalFile(focusedWindow());
-        if (name === "")
+        const window = focusedWindow();
+        const opened = String(window?.opened ?? "");
+        if (sessionsKittyPid === "" && aPortalsName(opened))
+            readKittyPid();
+        const name = portalFile(window);
+        if (name === "") {
+            if (sessionsKittyPid === "" && portalOpenedOn(opened) !== "")
+                portalTold(portalOpenedOn(opened), SessionWindows.unread());
             return "";
+        }
         const text = readNow(`${Quickshell.env("XDG_RUNTIME_DIR")}/portal/shows/${name}`);
         const said = SessionWindows.shown(text);
         const comm = said === null ? "" : readNow(`/proc/${said.pid}/comm`);
         const portals = comm === `${portalProgram}\n`;
         const cell = portals ? PiSource.capitals(said.cell) : "";
         if (cell === "" && text !== "")
-            portalDisbelieved(name, SessionWindows.disbelieved(said, comm, portals));
+            portalTold(name, SessionWindows.disbelieved(said, comm, portals));
+        else if (cell !== "" && portalToldFor[name] !== undefined)
+            portalToldFor[name] = SessionWindows.believed(portalToldFor[name]);
         return cell;
     }
-    // Says once, for each file and reason, that a portal's file held a
-    // line the shell didn't believe: he hears only a bell for a cell on
-    // his screen, and a portal laid out under another name, or writing
-    // another line, would else leave no word of why. The line's own
-    // words are never said, being any program's.
-    readonly property var portalDisbelievedFor: ({})
-    function portalDisbelieved(name, why) {
-        if (portalDisbelievedFor[name] === why)
-            return;
-        portalDisbelievedFor[name] = why;
-        console.info(`sessions: the portal's file ${name} isn't believed, ${why}, so its window `
-            + "shows no cell");
+    // Says that a portal's file wasn't believed, or wasn't read, and why:
+    // he hears only a bell for a cell on his screen, and a portal laid
+    // out under another name, or writing another line, would else leave
+    // no word of why. Each kind of reason is said once for a file until
+    // its line is next believed, and a file is given eight lines at most
+    // while the shell runs (SessionWindows' told). The line's own words
+    // are never said, being any program's.
+    readonly property var portalToldFor: ({})
+    function portalTold(name, reason) {
+        const next = SessionWindows.told(portalToldFor[name], reason.kind);
+        portalToldFor[name] = next.kept;
+        if (next.says !== null)
+            console.info(`sessions: the portal's file ${name} ${reason.why}, so its window `
+                + `shows no cell${next.says}`);
     }
     // A file's words as they stand at the ask, or "" for none.
     function readNow(path) {

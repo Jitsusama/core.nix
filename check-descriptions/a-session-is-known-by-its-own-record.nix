@@ -34,10 +34,14 @@
   any want does; and the window with the keys shows a session where it is that session's own,
   or a portal's whose file says it shows that session's cell now, the file found by the
   address the launcher opened the portal on or by the pid of a kitty of his own, its line
-  believed only as a cell, a space, a pid and its end, and only while that pid is a program
+  believed only as a cell, a space, a pid of seven figures at most and its end, and only
+  while that pid is a program
   named portal by its whole name, a portal that wrote none and one whose file isn't there
   showing none, and never by the sessions' kitty's pid, nor for a window whose pid niri
   doesn't say, nor for a window named as a portal's that the sessions' kitty didn't draw or
-  while that kitty's pid isn't known, a file that says something and isn't believed said
-  once for each reason as it changes, and one asked with no cell read reading it itself
+  while that kitty's pid isn't known, that pid's file read again at the ask and the window
+  said unread where it still says none, a file that says something and isn't believed said by
+  its own name once for each kind of reason until its line is believed again, eight lines a
+  file at most, a program's name said plainly less its line end, and one asked with no cell
+  read reading it itself
 ''

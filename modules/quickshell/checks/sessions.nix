@@ -269,9 +269,10 @@ in
       portalRunning = pkgs.writeShellScriptBin "portal" (
         builtins.readFile ../tests/stand-ins/portal-running.sh
       );
-      # And one the kernel names by a longer word that holds the portal's,
-      # as a wrapper round it would be: no portal, by its whole name.
-      portalLike = pkgs.writeShellScriptBin "portal-wrapped" (
+      # And one the kernel names by a longer word that begins and ends with
+      # the portal's, as a wrapper round it or a desktop's own portal would
+      # be: no portal, by its whole name.
+      portalLike = pkgs.writeShellScriptBin "portal-portal" (
         builtins.readFile ../tests/stand-ins/portal-running.sh
       );
       # Three windows of the same title, one of kitty 500's and two of 600's,
@@ -356,10 +357,13 @@ in
       # It reads and writes nowhere, so the build's log isn't held open by it.
       ${portalRunning}/bin/portal < /dev/null > /dev/null 2>&1 &
       export PORTAL_PID=$!
-      ${portalLike}/bin/portal-wrapped < /dev/null > /dev/null 2>&1 &
+      ${portalLike}/bin/portal-portal < /dev/null > /dev/null 2>&1 &
       export PORTAL_LIKE_PID=$!
-      timeout 60 ${qs} -p shell.qml 2>&1 | tee said.log
+      # Both are ended however the shell's run ends.
+      ran=0
+      timeout 60 ${qs} -p shell.qml 2>&1 | tee said.log || ran=$?
       kill "$PORTAL_PID" "$PORTAL_LIKE_PID"
+      [ "$ran" = 0 ]
       ${lib.getExe pkgs.bash} ${../tests/sessions-heard.sh} said.log
       KEPT=put timeout 30 ${qs} -p sessions-kept.qml 2>&1 | tee put.log
       [ "$(grep -c 'dropped operation' put.log)" = 0 ]

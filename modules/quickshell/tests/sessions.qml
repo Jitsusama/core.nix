@@ -50,6 +50,7 @@ import Quickshell.Io
 import QtQuick
 import "Hearing.js" as Hearing
 import "Reopening.js" as Reopening
+import "SessionWindows.js" as SessionWindows
 import "WantsLeft.js" as WantsLeft
 
 ShellRoot {
@@ -664,12 +665,14 @@ ShellRoot {
     // the check runs a program named so (stand-ins/portal-running.sh) and
     // says its pid, this run's own first process stands for a program that
     // runs and is no portal, as does one the check runs under a longer name
-    // holding the portal's, and a pid no machine counts to for one gone.
-    // Each row says every file it reads, the rest emptied, so none leans
-    // on the row before.
+    // that begins and ends with the portal's, and a pid no machine counts to
+    // for one gone. Each row says every file it reads, the rest emptied, and
+    // what the sessions kitty's pid file says, so none leans on the row
+    // before but for what the journal was already told of a file, which
+    // sessions-heard.sh counts.
     function portalsShown(far, out, live) {
         const kept = { listed: Niri.windows, current: Niri.current, pid: Sessions.kittyPidRead,
-            windows: Sessions.windowsKept };
+            windows: Sessions.windowsKept, filed: Sessions.kittyPidNow() };
         const named = Sessions.portalNamed("FARAWY");
         const p = Quickshell.env("PORTAL_PID");
         const like = Quickshell.env("PORTAL_LIKE_PID");
@@ -677,7 +680,7 @@ ShellRoot {
         // that and not as a row's reader gone wrong.
         expect("the check's own portal runs under the portal's name, and its like under another",
             Sessions.readNow(`/proc/${p}/comm`) === "portal\n"
-                && Sessions.readNow(`/proc/${like}/comm`) === "portal-wrapped\n",
+                && Sessions.readNow(`/proc/${like}/comm`) === "portal-portal\n",
             `${Sessions.readNow(`/proc/${p}/comm`)} ${Sessions.readNow(`/proc/${like}/comm`)}`);
         Niri.windows = Object.assign({}, kept.listed, {
             "77": { id: 77, pid: 4242, title: "Far", opened: named },
@@ -696,7 +699,8 @@ ShellRoot {
             return [far, out, live].map(one => Sessions.focusShows(one, cell) ? 1 : 0).join("");
         };
         // Each row: what it holds, the sessions kitty's pid as read, the
-        // window with the keys, what each file says, and who is shown.
+        // window with the keys, what each file says, who is shown, and
+        // what that pid's file says where it isn't the pid read.
         const rows = [
             ["no window has the keys, whatever a file named for no pid says", "4242", null,
                 { unnamed: `FARAWY ${p}\n` }, "000"],
@@ -711,11 +715,14 @@ ShellRoot {
             ["whatever the case its line spells it in", "4242", 77,
                 { far: `outrch ${p}\n` }, "010"],
             ["a line whose portal runs no longer shows none", "4242", 77,
-                { far: "OUTRCH 99999999\n" }, "000"],
+                { far: "OUTRCH 4194304\n" }, "000"],
             ["nor one whose pid runs and is no portal's", "4242", 77,
                 { far: "OUTRCH 1\n" }, "000"],
+            ["one believed again shows its cell", "4242", 77, { far: `FARAWY ${p}\n` }, "100"],
             ["nor one whose program's name only holds the portal's", "4242", 77,
                 { far: `OUTRCH ${like}\n` }, "000"],
+            ["nor a pid of more figures than the kernel counts to", "4242", 77,
+                { far: "OUTRCH 12345678\n" }, "000"],
             ["nor a line with no pid", "4242", 77, { far: "OUTRCH\n" }, "000"],
             ["nor two lines", "4242", 77, { far: `OUTRCH ${p}\nFARAWY ${p}\n` }, "000"],
             ["nor a cell and a pid on a line each", "4242", 77, { far: `OUTRCH\n${p}\n` }, "000"],
@@ -724,12 +731,18 @@ ShellRoot {
                 { far: `OUTRCH ${p}/../${p}\n` }, "000"],
             ["nor a cell whose capitals alone make an address", "4242", 77,
                 { far: `L\u0131VE01 ${p}\n` }, "000"],
+            ["nor again a line with no pid, no line believed since the last", "4242", 77,
+                { far: "OUTRCH\n" }, "000"],
+            ["nor does a terminal of his own whose file's line has no pid, said by its own name",
+                "4242", 90, { kitty: "OUTRCH\n" }, "000"],
             ["a window another program named as a portal's shows none", "4242", 78,
                 { far: `FARAWY ${p}\n` }, "000"],
             ["nor is it read as a portal's while the sessions kitty's pid isn't known", "", 78,
                 { far: `FARAWY ${p}\n` }, "000"],
             ["nor is the launcher's own, until that pid is read", "", 77,
                 { far: `FARAWY ${p}\n` }, "000"],
+            ["which it is at the ask, once its file says it", "", 77,
+                { far: `FARAWY ${p}\n` }, "100", "4242"],
             ["a portal's name whose letters make no address reads no file", "4242", 79,
                 { outside: `FARAWY ${p}\n` }, "000"],
             ["a terminal of his own with no portal's file shows none", "4242", 90, {}, "000"],
@@ -744,7 +757,8 @@ ShellRoot {
             ["but never one opened under a session's class", "", 93,
                 { ours: `FARAWY ${p}\n` }, "000"]
         ];
-        const got = rows.map(([, pid, current, says]) => {
+        const got = rows.map(([, pid, current, says, , filed]) => {
+            kittyPidFile.setText(`${filed ?? pid}\n`);
             Sessions.kittyPidRead = pid;
             Niri.current = current;
             for (const [which, file] of Object.entries(files))
@@ -755,10 +769,12 @@ ShellRoot {
             got[at] === wanted, `${got[at]}, wanted ${wanted}`));
         expect("the window with the keys shows no session that has no address",
             Sessions.focusShows({ address: "" }, "") === false, "shown");
+        Sessions.kittyPidRead = "4242";
+        const unsaid = [Sessions.portalFile(undefined),
+            Sessions.portalFile({ pid: null, opened: "kitty" })];
         expect("no file is named for no window, or for one whose pid niri doesn't say",
-            Sessions.portalFile(undefined) === ""
-                && Sessions.portalFile({ pid: null, opened: "kitty" }) === "",
-            `${Sessions.portalFile(undefined)} ${Sessions.portalFile({ pid: null })}`);
+            unsaid.join("") === "", JSON.stringify(unsaid));
+        portalsSaid();
         // A window niri's own list lacks is read from the windows daemon's
         // records, as a session's window is.
         Niri.windows = kept.listed;
@@ -775,9 +791,47 @@ ShellRoot {
             `${Sessions.focusShows(out)} ${Sessions.focusShows(far)}`);
         Sessions.windowsKept = kept.windows;
         Niri.current = kept.current;
+        kittyPidFile.setText(`${kept.filed}\n`);
         Sessions.kittyPidRead = kept.pid;
         for (const file of Object.values(files))
             file.setText("");
+    }
+
+    // What the journal is told of a portal's file (SessionWindows'
+    // disbelieved, told and believed), which no row above can count: the
+    // kernel's name for a program is its program's to choose, an escape
+    // or a line end in it included, so it is said less its own line end
+    // and with each character that isn't plain as a question mark; and
+    // each kind of reason is said once for a file until its line is
+    // believed, eight lines at most.
+    function portalsSaid() {
+        const why = (comm, portals) =>
+            SessionWindows.disbelieved({ cell: "X", pid: "7" }, comm, portals).why;
+        const whys = [why("a b\u001b[1m\nc\n", false), why("portal \n", false), why("\n", false)];
+        expect("a program's name is said plainly, how it differs from the portal's shown",
+            JSON.stringify(whys) === JSON.stringify([
+                "isn't believed, pid 7 running a?b??1m?c, no portal",
+                "isn't believed, pid 7 running portal?, no portal",
+                "isn't believed, pid 7 running a program of no name, no portal"]),
+            JSON.stringify(whys));
+        const pids = ["X 4194304\n", "X 12345678\n"].map(line => SessionWindows.shown(line)?.pid);
+        expect("a pid is seven figures at most", pids[0] === "4194304" && pids[1] === undefined,
+            JSON.stringify(pids));
+        const turns = ["line", "gone", "line", null, "line", "gone"].reduce((was, kind) => {
+            if (kind === null)
+                return { kept: SessionWindows.believed(was.kept), says: was.says };
+            const next = SessionWindows.told(was.kept, kind);
+            return { kept: next.kept, says: was.says.concat([next.says]) };
+        }, { kept: undefined, says: [] });
+        expect("two reasons taking turns are said once each, and again once a line is believed",
+            JSON.stringify(turns.says) === '["","",null,"",""]', JSON.stringify(turns.says));
+        const many = Array.from({ length: 10 }).reduce(was => {
+            const next = SessionWindows.told(SessionWindows.believed(was.kept), "line");
+            return { kept: next.kept, says: was.says.concat([next.says]) };
+        }, { kept: { kinds: [], lines: 0 }, says: [] });
+        expect("a file is given eight lines, the eighth saying it is the last",
+            JSON.stringify(many.says) === JSON.stringify(["", "", "", "", "", "", "",
+                "; no more is said of this file", null, null]), JSON.stringify(many.says));
     }
 
     // A node out of reach refuses a wake at once, inside wake(), so that

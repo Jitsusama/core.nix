@@ -7,7 +7,9 @@
 # begun; and one handed over to open no window that's parked here is said woken as it is,
 # its window with it; and a want's bell is said held once, while his desktop marks him away,
 # and rung twice, before that and after; and a portal's file that says something and isn't
-# believed is said once for each reason as it changes, its line's own words never repeated.
+# believed is said once for each kind of reason until its line is believed again, by its own
+# name, its line's own words never repeated, as is one unread for want of the sessions
+# terminal's pid.
 # Every count that's off is said before the log, and
 # a log that can't be read fails as that, not as an empty count.
 set -euo pipefail
@@ -54,12 +56,18 @@ unbelieved="sessions: the portal's file FARAWY isn't believed, "
 heard "a portal's line that is no line, once for the rows of it that follow each other" 1 \
   "${unbelieved}its line being no cell, a space, a pid and its end, so its window shows no cell"
 heard "a portal's line whose pid runs nothing" 1 \
-  "${unbelieved}pid 99999999 running no program, so"
+  "${unbelieved}pid 4194304 running no program, so"
+# Said though one of its kind was said before it, a line having been believed between.
 heard "a portal's line whose pid runs under a name that only holds the portal's" 1 \
-  "running portal-wrapped, no portal, so its window shows no cell"
+  "running portal-portal, no portal, so its window shows no cell"
 heard "a portal's line whose cell is no address" 1 "${unbelieved}its cell being no address, so"
-heard "a portal's file not believed, once for each reason as it changes and no more" 5 \
+heard "a portal's file left unread while the sessions terminal's pid isn't known, once" 1 \
+  "sessions: the portal's file FARAWY isn't read, the sessions' terminal's pid not being known, so"
+heard "another portal's file not believed, by its own name" 1 \
+  "sessions: the portal's file kitty-900 isn't believed, its line being no cell, a space, a pid"
+heard "a portal's file not believed or unread, once for each kind of reason and no more" 7 \
   "sessions: the portal's file "
+heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
 
 if [ "$off" != 0 ]; then
   echo "what the shell said:"
