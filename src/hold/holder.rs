@@ -3957,24 +3957,33 @@ mod tests {
         );
     }
 
-    // A program that ended with its terminal echoing leaves the next
-    // start one that echoes: a line typed to the program started
-    // again is shown as it is typed, as a line reader that sets no
-    // modes of its own needs.
+    // A program that draws each key itself may put the terminal's
+    // echo back as it ends: the runtime under a pi sets the modes it
+    // found at its own start again as it exits, by code or by a
+    // signal it handles (a run of 10 December 2026). Started again,
+    // it takes a while to turn the echo off, and a holder that kept
+    // the echo off only where the last run left it off showed every
+    // key typed in that while as stray words in the person's window.
+    // So the stand-in ends as unkindly: it reads each key and shows
+    // none, then puts both back and ends by the signal.
     #[cfg(target_os = "linux")]
     #[tokio::test]
-    async fn keys_typed_to_a_program_started_again_are_shown_where_the_last_showed_them() {
+    async fn keys_typed_to_a_program_started_again_are_not_shown_though_the_last_put_its_echo_back()
+    {
         let root = tempfile::tempdir().expect("a temporary folder");
         let (dir, held, _holder) = holding_sh(root.path()).await;
         let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
         let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
-        window.types("kill -USR2 $$\r").await;
+        window
+            .types("stty -icanon -echo; echo set $((40 + 2)); stty icanon echo; kill -USR2 $$\r")
+            .await;
+        window.sees("set 42").await;
         runs_anew(&dir, &mut changes, held.pid).await;
-        window.types("echo across $((5 + 6))\r").await;
-        window.sees("across 11").await;
+        window.types("echo across $((3 + 4))\r").await;
+        window.sees("across 7").await;
         assert!(
-            window.seen.contains("$((5 + 6))"),
-            "the line typed is shown by the terminal, as well as what it ran: {:?}",
+            !window.seen.contains("$((3 + 4))"),
+            "the line typed is read and run, and the terminal shows none of it: {:?}",
             window.seen
         );
     }
