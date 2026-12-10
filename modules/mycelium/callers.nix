@@ -145,12 +145,13 @@ in
       "machine=somewhere"
     ]
   ))
-  # pineapple's keep of a stop on a machine's own node, and its drop. The
-  # machine and the record or name follow a `--`, which help doesn't read.
+  # pineapple's keep of a stop on a machine's own node, which is how it
+  # ends one there too. The machine and the copy follow a `--`, which
+  # help doesn't read.
   (holds ../pineapple/src/pause/carry/node.rs
     [
       "const ACT: &str = \"stops\";"
-      "(\"keep\", KEPT)"
+      "&[ACT, \"keep\"]"
       "args.push(\"--\".to_owned());"
     ]
     "stops keep"
@@ -162,13 +163,19 @@ in
       ++ realm
     )
   )
-  (holds ../pineapple/src/pause/carry/node.rs [ "(\"drop\", DROPPED)" ] "stops drop" (
-    [
-      "stops"
-      "drop"
-    ]
-    ++ realm
-  ))
+  # pineapple makes no drop of its own, and tells one as the hand way out
+  # where a stop's record here is gone: words a person types, so the lock
+  # must take them as much as a call's.
+  (holds ../pineapple/src/pause/undoing.rs [ "by mycelium [--realm REALM] stops drop -- " ]
+    "stops drop"
+    (
+      [
+        "stops"
+        "drop"
+      ]
+      ++ realm
+    )
+  )
   # elsewhere's run of a job, and its placing of one.
   (holds ../elsewhere/src/main.rs [ "[\"run\", \"--need\", &need]" ".arg(\"--folder\")" ] "run" (
     [
