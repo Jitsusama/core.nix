@@ -341,11 +341,19 @@ fn follow(
                     }
                 }
                 let file = &mut files[at];
-                for dial in file.dials(taken, &reading) {
+                let Taken { said: text, lines } = taken;
+                for dial in file.dials(lines, &reading) {
                     let described = dial.describe();
                     if ended.contains(&described) || !dialled.insert(described.clone()) {
                         continue;
                     }
+                    // Named here and at no read after: a name is
+                    // read as its line is first dialled, so nothing
+                    // is said of one dialled already.
+                    let dial = match dial {
+                        Way::Ssh(ssh) => Way::Ssh(file.lined(ssh, &text)),
+                        dial @ Way::Program(_) => dial,
+                    };
                     let from = file.file.display();
                     said!("the links file {from} names {described}, dialled now");
                     let named = file.filed.names(described);
@@ -390,7 +398,8 @@ struct Followed {
     /// The file.
     file: PathBuf,
     /// Each line of it said on the log as one that can't be dialled,
-    /// and each it gives more than one name ([`Self::lined`]).
+    /// and each said there as held to no name as it was dialled
+    /// ([`Self::lined`]).
     misread: HashSet<String>,
     /// Why it couldn't be read at the last read, where it couldn't.
     unreadable: Option<String>,
@@ -464,14 +473,14 @@ impl Followed {
         self.filed.read(&taken.said, self.named.iter().cloned())
     }
 
-    /// How each line `taken` names is dialled, one that can't be said
-    /// on the log the once.
-    fn dials(&mut self, taken: Taken, reading: &Reading) -> Vec<Way> {
-        let Taken { said, lines } = taken;
+    /// How each of `lines`, those a read of the file took, is
+    /// dialled, one that can't be said on the log the once. None is
+    /// named here: a line dialled already is named as it was
+    /// ([`Self::lined`]).
+    fn dials(&mut self, lines: Vec<String>, reading: &Reading) -> Vec<Way> {
         let mut dials = Vec::new();
         for line in lines {
             match reading.dial(&line) {
-                Ok(Way::Ssh(ssh)) => dials.push(Way::Ssh(self.lined(ssh, &said))),
                 Ok(dial) => dials.push(dial),
                 Err(why) => {
                     if self.misread.insert(line) {
@@ -483,17 +492,22 @@ impl Followed {
         dials
     }
 
-    /// `ssh`, the dial of a line of this file, with the name the
-    /// file, which said `said` at this read, gives the machine that
-    /// line reaches ([`named_in`]): the word of whoever wrote the
-    /// line, which holds its far end to that name before it says one
-    /// ([`Ssh::lined`]). Two names for one line are no word of
-    /// which machine it reaches, so it is held to neither, as a
-    /// line its file names nothing for, which the log says the once.
-    /// So is one the file's last line names with no newline to end
-    /// it ([`names_unended`]), whatever else names it: the file may
-    /// be a write caught part-way, with the name cut short or one
-    /// that was to be taken out, and the log says that the once too.
+    /// `ssh`, the dial of a line of this file as it is first
+    /// dialled, with the name the file, which said `said` at this
+    /// read, gives the machine that line reaches ([`named_in`]): the
+    /// word of whoever wrote the line, which holds its far end to
+    /// that name before it says one ([`Ssh::lined`]). Two names for
+    /// one line are no word of which machine it reaches, so it is
+    /// held to neither, as a line its file names nothing for, which
+    /// the log says the once. So is one the file's last line names,
+    /// or may go on to name, with no newline to end it
+    /// ([`names_unended`]), whatever else names it: the file may be
+    /// a write caught part-way, with the name cut short or one that
+    /// was to be taken out, and the log says that the once too,
+    /// each with what has the name read anew. No read after judges
+    /// the line again, whatever its file says by then: it stays
+    /// held as it was dialled, and nothing is said of it
+    /// (our council 000038: F1, F9, F14 and F18).
     fn lined(&mut self, ssh: Ssh, said: &str) -> Ssh {
         if names_unended(said, &ssh.destination) {
             if self
@@ -502,7 +516,9 @@ impl Followed {
             {
                 said!(
                     "the links file {} gives the machine {} reaches a name on a last line no \
-                     newline ends: its line is held to no name, as one it names nothing for",
+                     newline ends: its line is dialled held to no name, as one it names \
+                     nothing for, until it is taken out of its files for two reads and put \
+                     back, or the node starts again",
                     self.file.display(),
                     ssh.destination
                 );
@@ -518,7 +534,9 @@ impl Followed {
                 let names: Vec<String> = names.into_iter().collect();
                 said!(
                     "the links file {} gives the machine {} reaches more than one name, {}: \
-                     its line is held to none of them, as one it names nothing for",
+                     its line is dialled held to none of them, as one it names nothing for, \
+                     until it is taken out of its files for two reads and put back, or the \
+                     node starts again",
                     self.file.display(),
                     ssh.destination,
                     names.join(", ")
@@ -540,7 +558,8 @@ impl Followed {
 /// no more, the destination letter for letter as its own line has it.
 /// A last line no newline ends names nothing: it may be one caught
 /// half written, and a name is read the once, as its line is first
-/// dialled, so one cut short would hold for the node's life.
+/// dialled, so one cut short would hold for as long as its line
+/// stays dialled.
 fn named_in(said: &str, destination: &str) -> BTreeSet<String> {
     said.split_inclusive('\n')
         .filter_map(|line| line.strip_suffix('\n'))
@@ -557,10 +576,32 @@ fn named_in(said: &str, destination: &str) -> BTreeSet<String> {
 
 /// Whether `said` ends, with no newline, on a line that would name
 /// the machine its line `destination` reaches were it ended
-/// ([`named_in`]).
+/// ([`named_in`]), or may go on to: a `#`, then as much of
+/// `DESTINATION is named NAME` as is written, the last word of it
+/// cut anywhere where no space ends it. A write caught a word
+/// before the name is one caught part-way as much as one caught
+/// within it (our council 000038: F3, F10, F16 and F19).
 fn names_unended(said: &str, destination: &str) -> bool {
     let last = said.rsplit('\n').next().unwrap_or_default();
-    !last.is_empty() && !named_in(&format!("{last}\n"), destination).is_empty()
+    let Some(written) = last.trim_start().strip_prefix('#') else {
+        return false;
+    };
+    let begins = [destination, "is", "named"];
+    let ended = written.ends_with(char::is_whitespace);
+    let words: Vec<&str> = written.split_whitespace().collect();
+    let (whole, cut) = match words.split_last() {
+        None => return true,
+        Some(_) if words.len() > 4 => return false,
+        Some((_, whole)) if words.len() == 4 => (whole, None),
+        Some((last, whole)) if !ended => (whole, Some(*last)),
+        Some(_) => (words.as_slice(), None),
+    };
+    let goes_on = |cut: &str| {
+        begins
+            .get(whole.len())
+            .is_some_and(|word| word.starts_with(cut))
+    };
+    begins.starts_with(whole) && cut.is_none_or(goes_on)
 }
 
 /// What names each machine a links file named, read after read.
@@ -1331,6 +1372,170 @@ mod tests {
             ["ssh mycelium@osprey"],
             "only the new line, neither a flag nor a line with a space dialled"
         );
+    }
+
+    /// The dials found in the file of SSH links in `dir`, read every
+    /// ten milliseconds.
+    fn ssh_filed(dir: &Path) -> mpsc::UnboundedReceiver<Found<Way>> {
+        Filed {
+            listed: Vec::new(),
+            file: None,
+            ssh_file: Some(SshFile {
+                files: vec![dir.join("vias")],
+                options: Vec::new(),
+                command: "mycelium".to_owned(),
+            }),
+            every: Duration::from_millis(10),
+        }
+        .found()
+    }
+
+    /// The next dial `found` has, which is one over SSH, with what
+    /// names it, failing past [`PATIENCE`].
+    async fn over_ssh(found: &mut mpsc::UnboundedReceiver<Found<Way>>) -> (Ssh, Named) {
+        let found = tokio::time::timeout(PATIENCE, found.recv())
+            .await
+            .expect("a dial in time")
+            .expect("a dial");
+        let Way::Ssh(ssh) = found.dial else {
+            panic!("a dial over SSH: {:?}", found.dial);
+        };
+        (ssh, found.named)
+    }
+
+    // A name is read as its line is first dialled, and a line taken
+    // out of its file and put back is dialled afresh, so it is
+    // named as its file says by then. Nothing held that (our council
+    // 000038: F4 and F13).
+    #[tokio::test]
+    async fn a_line_put_back_is_named_as_its_file_then_says() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (wren, osprey) = ("mycelium@192.0.2.10", "mycelium@192.0.2.11");
+        written(
+            dir.path(),
+            &format!("{wren}\n# {wren} is named wren\n{osprey}\n"),
+        );
+        let mut found = ssh_filed(dir.path());
+        let (first, named) = over_ssh(&mut found).await;
+        assert_eq!(
+            (first.destination.as_str(), first.lined.as_deref()),
+            (wren, Some("wren")),
+            "a line is named as its file says when it is first dialled"
+        );
+        let (other, _still) = over_ssh(&mut found).await;
+        assert_eq!(
+            other.destination, osprey,
+            "the line after it is dialled too"
+        );
+
+        written(dir.path(), &format!("{osprey}\n"));
+        tokio::time::timeout(PATIENCE, named.unnamed())
+            .await
+            .expect("a line taken out of the file ends its link");
+        written(
+            dir.path(),
+            &format!("{osprey}\n{wren}\n# {wren} is named gull\n"),
+        );
+        let (again, _) = over_ssh(&mut found).await;
+        assert_eq!(
+            (again.destination.as_str(), again.lined.as_deref()),
+            (wren, Some("gull")),
+            "a line put back is named as its file says by then"
+        );
+    }
+
+    // A name is read as its line is first dialled, yet every read
+    // judged each line's names anew: of a line long dialled, and
+    // held to the name it was dialled with, a later read said it
+    // «is held to no name», which was untrue and spent the once it
+    // is said (our council 000038: F1, F9, F14 and F18).
+    #[tokio::test]
+    async fn a_read_says_of_no_line_dialled_already_that_it_is_held_to_no_name() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (wren, osprey) = ("mycelium@192.0.2.10", "mycelium@192.0.2.11");
+        let heron = "mycelium@192.0.2.12";
+        written(dir.path(), &format!("{wren}\n# {wren} is named wren\n"));
+        let mut found = ssh_filed(dir.path());
+        let (first, _named) = over_ssh(&mut found).await;
+        assert_eq!(
+            (first.destination.as_str(), first.lined.as_deref()),
+            (wren, Some("wren")),
+            "a line is named as its file says when it is first dialled"
+        );
+
+        // Its file then gives it a second name, and a line more:
+        // the read that dials that line has read the first's too.
+        written(
+            dir.path(),
+            &format!("{wren}\n# {wren} is named wren\n# {wren} is named gull\n{osprey}\n"),
+        );
+        let (second, _still) = over_ssh(&mut found).await;
+        assert_eq!(second.destination, osprey, "the line added is dialled");
+        // And then ends on a name for it cut short, with one more.
+        written(
+            dir.path(),
+            &format!("{wren}\n# {wren} is named wren\n{osprey}\n{heron}\n# {wren} is named gu"),
+        );
+        let (third, _kept) = over_ssh(&mut found).await;
+        assert_eq!(third.destination, heron, "the line added is dialled");
+
+        let said = crate::lines::said();
+        let judged: Vec<&String> = (said.iter())
+            .filter(|line| line.contains("held to no"))
+            .collect();
+        assert!(
+            judged.is_empty(),
+            "a line dialled already, held to the name it was dialled with, was said to be \
+             held to none: {judged:?}"
+        );
+    }
+
+    // A last line no newline ends was taken for a naming line cut
+    // short only once the first letter of its name was written: a
+    // write caught a word sooner left the name before it standing,
+    // and said nothing (our council 000038: F3, F10, F16 and F19).
+    // It is one wherever what is written so far could go on to
+    // name the destination.
+    #[test]
+    fn a_last_line_cut_short_at_any_word_of_a_naming_line_is_one_no_newline_ends() {
+        let at = "mycelium@192.0.2.1";
+        let whole = format!("{at}\n# {at} is named wren\n");
+        let cut = [
+            "#",
+            "# ",
+            "# myc",
+            "# mycelium@192.0.2.1",
+            "# mycelium@192.0.2.1 ",
+            "# mycelium@192.0.2.1 i",
+            "# mycelium@192.0.2.1 is",
+            "# mycelium@192.0.2.1 is nam",
+            "# mycelium@192.0.2.1 is named",
+            "# mycelium@192.0.2.1 is named ",
+            "# mycelium@192.0.2.1 is named gu",
+            "  # mycelium@192.0.2.1 is named gu ",
+        ];
+        for tail in cut {
+            assert!(
+                names_unended(&format!("{whole}{tail}"), at),
+                "{tail:?} may go on to name the line's machine"
+            );
+        }
+        let other = [
+            "",
+            "# note",
+            "# mycelium@192.0.2.10",
+            "# mycelium@192.0.2.1 was",
+            "# mycelium@192.0.2.1 isn",
+            "# mycelium@192.0.2.1x is named gu",
+            "# mycelium@192.0.2.1 is named gull too",
+            "mycelium@192.0.2.2",
+        ];
+        for tail in other {
+            assert!(
+                !names_unended(&format!("{whole}{tail}"), at),
+                "{tail:?} can go on to no name for the line's machine"
+            );
+        }
     }
 
     // What a file of SSH links may say of the machine a line reaches
