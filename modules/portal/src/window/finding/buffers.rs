@@ -70,6 +70,7 @@ impl<Out: Write> Window<Out> {
             Does::Buffers => self.lists_buffers(),
             Does::Browse => self.browses(),
             Does::Complete { said, back, every } => self.completes(&said, back, every),
+            Does::Sprout { words, place } => self.sprouts(words, place),
             // Every other is done where the keys are heard, and
             // never comes here.
             _ => {}

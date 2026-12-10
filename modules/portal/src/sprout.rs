@@ -1,0 +1,422 @@
+//! New work started from the window: `:Sprout WORDS` has `mycelium
+//! sprout` asked, as Joel asks it from a terminal, and the window
+//! opens the cell it starts once the node holds one (Joel, 10
+//! December 2026: the portal gave him no way to sprout a cell, and
+//! the command said nothing he could open one by). The command is
+//! run by its own words, through no `sh`: what he typed goes as one
+//! word after `--`, so nothing in it is read as an option, and the
+//! command judges it as it judges a line of his, a link alone or
+//! words. It is run from the folder of the cell the window shows,
+//! where that cell runs on this machine, so the work begins where a
+//! sprout asked from that cell's own terminal would: in a link's
+//! repository, else in that folder. `++in=PLACE` before the words
+//! names a folder or a place instead, as the command's `--in` does.
+//!
+//! The command answers one line of JSON (`-o json`): that it
+//! started, with the machine and the hold it runs under, or why not,
+//! in the node's words, which the line under the cell says as they
+//! are. A node that says the address its session was present as is
+//! taken at its word; one from before it says none, and the cell is
+//! found by its session's record, which names the hold (`holder`).
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+use serde_json::Value;
+use terminal_kit::layout::one_line;
+
+use crate::cells::Asks;
+use crate::shell::{self, Unanswered};
+
+/// The node's own command, as Joel's machines have it on their path.
+const MYCELIUM: &str = "mycelium";
+
+/// How long the command has to answer. The node answers once a
+/// session of the start is present, or once it knows none will be,
+/// which a machine that is busy or far takes a while to say.
+const ANSWERS: Duration = Duration::from_secs(180);
+
+/// What a refusal's code is where the work has no repository to
+/// begin in (mycelium's src/flow.rs, `Code::NeedsFolder`).
+const NEEDS_FOLDER: &str = "needs_folder";
+
+/// New work, as he typed it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sprout {
+    /// The work: a link alone, or words, whole as he typed them.
+    pub words: String,
+    /// The folder or the place `++in=` named, where he named one.
+    pub place: Option<String>,
+}
+
+/// A session started, held in no window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Started {
+    /// The machine it runs on.
+    pub machine: String,
+    /// The hold it runs under there.
+    pub held: String,
+    /// The address its session was present as when the node saw it
+    /// start, where the node said one.
+    pub address: Option<String>,
+}
+
+/// The folder a session's record says its cell works in, where it
+/// says this machine runs it: a whole path, since the command is
+/// run from it.
+pub fn folder(session: &Value) -> Option<PathBuf> {
+    let said = session["presence"]["cwd"].as_str();
+    let whole = said.filter(|folder| folder.starts_with('/'))?;
+    (!shell::elsewhere(session)).then(|| PathBuf::from(whole))
+}
+
+/// The words after the command's name that ask for `sprout`, of the
+/// node the window reads its cells from.
+fn words(asks: Asks, sprout: &Sprout) -> Vec<String> {
+    let socket = asks.socket.map(|socket| ["--socket", socket]);
+    let realm = asks.realm.map(|realm| ["--realm", realm]);
+    // One word with its `=`, so a place that opens with a dash is
+    // the option's value and never an option.
+    let place = sprout.place.as_ref().map(|place| format!("--in={place}"));
+    let named = socket.into_iter().chain(realm).flatten();
+    let asked = named.chain(["sprout", "-o", "json"]).map(str::to_owned);
+    let work = ["--".to_owned(), sprout.words.clone()];
+    asked.chain(place).chain(work).collect()
+}
+
+/// Has the node start new work, held in no window, asked from
+/// `from` where that is a folder here.
+///
+/// # Errors
+///
+/// Why nothing is known to have started, in parts for the line under
+/// the cell: the node's refusal in its own words, that the command
+/// didn't run, or that it hadn't answered in time, which isn't that
+/// nothing started.
+pub fn start(asks: Asks, sprout: &Sprout, from: Option<&Path>) -> Result<Started, Vec<String>> {
+    asked(Command::new(MYCELIUM), asks, sprout, from, ANSWERS)
+}
+
+/// Asks as `start` does of the command `mycelium` runs, which has
+/// `within` to answer.
+fn asked(
+    mut mycelium: Command,
+    asks: Asks,
+    sprout: &Sprout,
+    from: Option<&Path>,
+    within: Duration,
+) -> Result<Started, Vec<String>> {
+    mycelium.args(words(asks, sprout));
+    // A folder that has gone since the node said it would stop the
+    // command running at all, and say nothing of why.
+    if let Some(folder) = from.filter(|folder| folder.is_dir()) {
+        mycelium.current_dir(folder);
+    }
+    let said = shell::answered(mycelium, within).map_err(|unanswered| match unanswered {
+        Unanswered::Unrun(why) => unsprouted(&format!("{MYCELIUM} didn't run: {why}")),
+        Unanswered::Late => vec![
+            format!("{MYCELIUM} hasn't answered in {} s", within.as_secs()),
+            "the sprout may have started all the same".to_owned(),
+        ],
+    })?;
+    let (answered, erred) = (
+        String::from_utf8_lossy(&said.stdout),
+        String::from_utf8_lossy(&said.stderr),
+    );
+    answer(&answered, &erred)
+}
+
+/// The line's parts for a sprout that didn't start, and why.
+fn unsprouted(why: &str) -> Vec<String> {
+    vec!["not sprouted".to_owned(), one_line(why).into_owned()]
+}
+
+/// What the command's answer says: the last line it wrote that is
+/// JSON, as the node answers a sprout, else the first thing it wrote
+/// of what went wrong.
+fn answer(answered: &str, erred: &str) -> Result<Started, Vec<String>> {
+    let read = |line: &str| serde_json::from_str::<Value>(line).ok();
+    let Some(said) = answered.lines().rev().find_map(read) else {
+        let wrote = erred.lines().map(str::trim).find(|line| !line.is_empty());
+        return Err(unsprouted(wrote.unwrap_or("mycelium said nothing")));
+    };
+    let started = &said["Ok"]["Started"];
+    let text = |field: &str| {
+        let said = started[field].as_str().map(one_line)?;
+        Some(said.trim().to_owned()).filter(|said| !said.is_empty())
+    };
+    if let Some(held) = text("held") {
+        // An address is letters and figures, and is read as one only
+        // where it is: it's typed back at a command line.
+        let lettered = |word: &String| word.bytes().all(|byte| byte.is_ascii_alphanumeric());
+        return Ok(Started {
+            machine: text("machine").unwrap_or_default(),
+            held,
+            address: text("address").filter(lettered),
+        });
+    }
+    let refused = &said["Refused"];
+    if refused["code"].as_str() == Some(NEEDS_FOLDER) {
+        return Err(vec![
+            "not sprouted: it needs a repository to work in".to_owned(),
+            ":Sprout ++in=FOLDER WORDS names one".to_owned(),
+        ]);
+    }
+    let why = refused["why"].as_str().or_else(|| said["Err"].as_str());
+    Err(unsprouted(why.unwrap_or("the node answered no start")))
+}
+
+/// The session that holds what was started, by the id the node keys
+/// it by, among its sessions as it lists them with each one's hold
+/// and machine (`node::holds`). A hold's name is its machine's own,
+/// so it is the session that says that hold on the machine the
+/// start named: one that says it on another machine is another's,
+/// and the window's keys are never given to it.
+pub fn holder(sessions: &[Value], started: &Started) -> Option<String> {
+    let said = |session: &Value, field: &str| {
+        let said = session.get(field).and_then(Value::as_str);
+        said.unwrap_or_default().to_owned()
+    };
+    let holds = |session: &&Value| {
+        said(session, "held") == started.held && said(session, "machine") == started.machine
+    };
+    // A start that names no hold is held by no session that says none.
+    let named = !started.held.is_empty();
+    let one = sessions.iter().find(holds).filter(|_| named)?;
+    let key = said(one, "key");
+    let id = key.strip_prefix("session:").filter(|id| !id.is_empty());
+    id.map(str::to_owned)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+    use test_pace::Timed;
+
+    use super::*;
+    use crate::cells::tests::work;
+    use crate::shell::tests::stand_in;
+
+    fn mend() -> Sprout {
+        Sprout {
+            words: "mend the gate's hinge".to_owned(),
+            place: None,
+        }
+    }
+
+    fn gate() -> Started {
+        Started {
+            machine: "kestrel".to_owned(),
+            held: "fc4a5671".to_owned(),
+            address: None,
+        }
+    }
+
+    #[test]
+    fn what_he_typed_goes_as_one_word_after_the_options_end() {
+        assert_eq!(
+            words(work(), &mend()),
+            [
+                "--realm",
+                "work",
+                "sprout",
+                "-o",
+                "json",
+                "--",
+                "mend the gate's hinge"
+            ]
+        );
+        // Words that open with a dash are the work all the same, and
+        // a place that does is the option's value.
+        let asks = Asks {
+            realm: None,
+            socket: Some("/run/user/1000/mycelium/work.sock"),
+        };
+        let dashed = Sprout {
+            words: "--join the two halves".to_owned(),
+            place: Some("-odd".to_owned()),
+        };
+        assert_eq!(
+            words(asks, &dashed),
+            [
+                "--socket",
+                "/run/user/1000/mycelium/work.sock",
+                "sprout",
+                "-o",
+                "json",
+                "--in=-odd",
+                "--",
+                "--join the two halves"
+            ]
+        );
+    }
+
+    #[test]
+    fn the_command_is_run_with_those_words_from_the_cell_s_folder() {
+        // It answers that it started only where every word reached it
+        // as its own and it stands in the folder named.
+        let folder = std::env::temp_dir();
+        let stands = folder.canonicalize().expect("the folder is there");
+        let reads = format!(
+            "[ \"$0 $1 $2 $3 $4 $5\" = '--realm work sprout -o json --' ] \
+             && [ \"$6\" = \"mend the gate's hinge\" ] && [ \"$(pwd -P)\" = '{}' ] \
+             && echo '{{\"Ok\":{{\"Started\":{{\"machine\":\"kestrel\",\
+             \"held\":\"fc4a5671\"}}}}}}'",
+            stands.display()
+        );
+        let brief = Duration::from_secs(20);
+        let started = asked(stand_in(&reads), work(), &mend(), Some(&folder), brief);
+        assert_eq!(started, Ok(gate()));
+        // Asked from nowhere it stands where the portal does, and
+        // from a folder that has gone too, which stops nothing.
+        let elsewhere = asked(stand_in(&reads), work(), &mend(), None, brief);
+        let gone = Path::new("/no/such/folder/as/this");
+        let lost = asked(stand_in(&reads), work(), &mend(), Some(gone), brief);
+        let nothing = Err(unsprouted("mycelium said nothing"));
+        if std::env::current_dir().ok() == Some(stands) {
+            assert_eq!((elsewhere, lost), (Ok(gate()), Ok(gate())));
+        } else {
+            assert_eq!((elsewhere, lost), (nothing.clone(), nothing));
+        }
+    }
+
+    #[test]
+    fn a_command_that_is_absent_or_silent_is_said_and_never_waited_on() {
+        let absent = Command::new("no-such-program-as-this");
+        let brief = Duration::from_secs(20);
+        let unrun = asked(absent, work(), &mend(), None, brief).expect_err("nothing ran");
+        assert_eq!(unrun[0], "not sprouted");
+        assert!(
+            unrun[1].starts_with("mycelium didn't run: "),
+            "not why: {unrun:?}"
+        );
+        let never = Duration::from_secs(30);
+        let begun = Timed::start().short_of(never);
+        let short = Duration::from_millis(60);
+        let silent = asked(stand_in("exec sleep 30"), work(), &mend(), None, short);
+        let soon = Duration::from_secs(5);
+        assert!(
+            begun.within(soon),
+            "a command that never answered was waited on: it {}",
+            begun.said(soon)
+        );
+        assert_eq!(
+            silent,
+            Err(vec![
+                "mycelium hasn't answered in 0 s".to_owned(),
+                "the sprout may have started all the same".to_owned()
+            ])
+        );
+    }
+
+    #[test]
+    fn a_start_is_read_from_the_last_line_of_json_with_its_address_where_said() {
+        let said = "{\"Ok\":{\"Started\":{\"machine\":\"kestrel\",\"held\":\"fc4a5671\",\
+                    \"folder\":\"/home/joel/src/core.nix\",\"attach\":[\"mycelium\"]}}}\n";
+        assert_eq!(answer(said, ""), Ok(gate()));
+        // What it wrote aside is no part of the answer.
+        assert_eq!(
+            answer(said, "mycelium sprout: began it there\n"),
+            Ok(gate())
+        );
+        let present = said.replace("\"held\"", "\"address\":\"GATE02\",\"held\"");
+        let named = Started {
+            address: Some("GATE02".to_owned()),
+            ..gate()
+        };
+        // Nor is a line before it, though it be JSON: the last is.
+        let before = format!("{{\"note\":\"it began\"}}\nnot json\n{present}");
+        assert_eq!(answer(&before, ""), Ok(named));
+        // An address that isn't one is no name to open a cell by.
+        let odd = said.replace("\"held\"", "\"address\":\"--realm x\",\"held\"");
+        assert_eq!(answer(&odd, ""), Ok(gate()));
+        // Nor is a start with no hold a start.
+        let unheld = said.replace("fc4a5671", " ");
+        assert_eq!(
+            answer(&unheld, ""),
+            Err(unsprouted("the node answered no start"))
+        );
+    }
+
+    #[test]
+    fn a_refusal_is_said_in_the_node_s_words_and_a_folder_wanted_in_the_portal_s() {
+        let refused = "{\"Refused\":{\"code\":\"not_here\",\
+                       \"why\":\"/home/joel/gone isn't a folder here\"}}";
+        assert_eq!(
+            answer(refused, ""),
+            Err(unsprouted("/home/joel/gone isn't a folder here"))
+        );
+        let erred = "{\"Err\":\"kestrel is over its room\\nfor now\"}";
+        assert_eq!(
+            answer(erred, ""),
+            Err(unsprouted("kestrel is over its room for now"))
+        );
+        let unplaced = "{\"Refused\":{\"code\":\"needs_folder\",\"why\":\"it needs a \
+                        repository to work in: say which, as `mycelium sprout --in`\"}}";
+        assert_eq!(
+            answer(unplaced, ""),
+            Err(vec![
+                "not sprouted: it needs a repository to work in".to_owned(),
+                ":Sprout ++in=FOLDER WORDS names one".to_owned()
+            ])
+        );
+        // With no line of JSON, the first thing it wrote aside is why.
+        let wrote = "\n  error: no node answers at /run/x.sock\nmore\n";
+        assert_eq!(
+            answer("not json\n", wrote),
+            Err(unsprouted("error: no node answers at /run/x.sock"))
+        );
+        assert_eq!(answer("", ""), Err(unsprouted("mycelium said nothing")));
+    }
+
+    #[test]
+    fn a_cell_s_folder_is_where_its_session_works_on_this_machine_alone() {
+        let here = json!({"here": true, "presence": {"cwd": "/home/joel/src/core.nix"}});
+        assert_eq!(
+            folder(&here),
+            Some(PathBuf::from("/home/joel/src/core.nix"))
+        );
+        let away = json!({"here": false, "presence": {"cwd": "/home/worker/core.nix"}});
+        assert_eq!(folder(&away), None);
+        let part = json!({"here": true, "presence": {"cwd": "src/core.nix"}});
+        assert_eq!(folder(&part), None);
+        assert_eq!(folder(&json!({"here": true})), None);
+    }
+
+    #[test]
+    fn the_session_that_holds_a_start_is_the_one_whose_record_names_its_hold() {
+        let sessions = [
+            json!({"key": "session:s1", "held": "0a0a0a0a", "machine": "kestrel"}),
+            json!({"key": "session:s2", "held": "fc4a5671", "machine": "kestrel"}),
+            json!({"key": "session:s3", "machine": "kestrel"}),
+        ];
+        assert_eq!(holder(&sessions, &gate()), Some("s2".to_owned()));
+        assert_eq!(holder(&sessions[..1], &gate()), None);
+        // A hold's name is its machine's own: of two that say it, the
+        // one on the machine the start named, and with none there,
+        // none, though one alone says it.
+        let twice = [
+            json!({"key": "session:r1", "held": "fc4a5671", "machine": "room-1"}),
+            json!({"key": "session:s2", "held": "fc4a5671", "machine": "kestrel"}),
+        ];
+        assert_eq!(holder(&twice, &gate()), Some("s2".to_owned()));
+        let far = Started {
+            machine: "room-2".to_owned(),
+            ..gate()
+        };
+        assert_eq!(holder(&twice, &far), None);
+        assert_eq!(holder(&twice[..1], &gate()), None);
+        // A session that says no hold holds no start that names none.
+        let unheld = Started {
+            held: String::new(),
+            ..gate()
+        };
+        assert_eq!(holder(&sessions, &unheld), None);
+        // Nor is a record with no session's key one to open.
+        let unkeyed = [json!({"key": "cell:GATE01", "held": "fc4a5671", "machine": "kestrel"})];
+        assert_eq!(holder(&unkeyed, &gate()), None);
+        let unnamed = [json!({"key": "session:", "held": "fc4a5671", "machine": "kestrel"})];
+        assert_eq!(holder(&unnamed, &gate()), None);
+    }
+}

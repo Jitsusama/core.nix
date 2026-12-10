@@ -15,7 +15,9 @@
 //! cell with no log here is asked of the node on one more (far.rs),
 //! once what's typed has stood a moment: the node has a reader on
 //! the cell's machine search for it, which takes as long as that
-//! reader does.
+//! reader does. New work he says to start is asked of the node's
+//! command on one more (sprout.rs), which answers once a session
+//! of it is present, and so is which session holds it.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -31,6 +33,7 @@ use crate::cells::{self, Asks, Cell, Waits, Wants};
 use crate::far::{self, Ask, Told};
 use crate::node::{self, Node, Watched};
 use crate::shell::{self, Back};
+use crate::sprout::{self, Sprout, Started};
 use crate::wrote::{Logs, Written};
 
 /// How long what's typed stands before the node is asked what cells
@@ -104,6 +107,13 @@ impl Reach {
     pub fn closes(&self, cell: &Cell) -> Ended {
         let session = self.session(cell).ok();
         node::close(&self.node, &cell.address).map(|()| session)
+    }
+
+    /// The folder a cell works in, where the node says this machine
+    /// runs it: where new work asked from that cell is asked from
+    /// (sprout.rs). None where the node doesn't say.
+    pub fn works_in(&self, cell: &Cell) -> Option<PathBuf> {
+        sprout::folder(&self.session(cell).ok()?)
     }
 
     /// How a join asks this node.
@@ -213,6 +223,47 @@ pub enum Answered {
     /// What the node answered of the sessions with no log here, and
     /// what it was asked.
     Far(Ask, Told),
+    /// What became of new work he said to start, with the cell the
+    /// window showed as he said it: that it started, or why not, in
+    /// parts for the line.
+    Sprouted(Box<Cell>, Result<Started, Vec<String>>),
+    /// The session that holds a start, by its id, or nothing where
+    /// the node lists none that does yet, or didn't say.
+    Held(Started, Option<String>),
+}
+
+/// One thing asked of new work.
+#[derive(Debug)]
+pub enum Sprouting {
+    /// To start it, asked from the cell the window shows.
+    Start(Sprout, Cell),
+    /// Which session holds what was started, where the node that
+    /// started it said no address.
+    Find(Started),
+}
+
+/// Starts the thread that has the node's command start new work,
+/// and gives where to send it. Every one sent is asked, in the order
+/// sent, however slow the node: he said each, so none gives way.
+/// The work is asked from the folder the node says the cell shown
+/// works in, where it runs here (sprout.rs); a node that doesn't
+/// say leaves it asked from where the portal stands.
+pub fn sprouting(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Sender<Sprouting> {
+    each(
+        move |asked| match asked {
+            Sprouting::Start(new, from) => {
+                let folder = reach.works_in(&from);
+                let started = sprout::start(reach.asks(), &new, folder.as_deref());
+                Answered::Sprouted(Box::new(from), started)
+            }
+            Sprouting::Find(started) => {
+                let sessions = node::holds(&reach.node).unwrap_or_default();
+                let holder = sprout::holder(&sessions, &started);
+                Answered::Held(started, holder)
+            }
+        },
+        answer,
+    )
 }
 
 /// Starts the thread that watches the session of the cell the
@@ -580,6 +631,8 @@ mod tests {
                 Answered::Wrote(_) => "wrote".to_owned(),
                 Answered::Unlogged(_) => "unlogged".to_owned(),
                 Answered::Far(..) => "far".to_owned(),
+                Answered::Sprouted(..) => "sprouted".to_owned(),
+                Answered::Held(..) => "held".to_owned(),
             };
             answer.send(said).expect("the test hears");
         });

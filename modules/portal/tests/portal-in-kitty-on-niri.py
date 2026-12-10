@@ -124,6 +124,11 @@ Then the stand-in node is told Joel answered the cell that needed him, and a
 second kitty runs the portal as the first did, with no cell named. It fails
 unless the window is titled by the cell he chose in the first, the keys that
 cell's and no finder over it, which takes the portal keeping where he was;
+unless `:Sprout`, some work and Return have the line say the machine that
+work started on, and then, no key pressed, the window titled by the cell of
+that work, which takes the portal running the node's command with the work
+as its last word, here the stand-in for it (mycelium-standing-in.py),
+finding the cell by the hold that command answered, and opening it;
 and unless Shift+Escape, `:q` and Return close that window as well.
 
 What is on the screen is read as kitty tells it over its own socket, which
@@ -186,6 +191,13 @@ DOES = ("Reading what the build said", "Cutting the next build")
 # the title the stand-in node gives that cell.
 CHOSEN = "steward"
 LEFT = "\u03c0 - The Steward Keeps What Waits on Joel - core.nix"
+# What starts new work from the command line, the work in the words the
+# stand-in node names its cell by; what the line says once the stand-in for
+# the node's command answers, the stand-in node's machine; and the title
+# that node gives the cell of that work.
+SPROUTS = ":Sprout Tidy the Old Room"
+SPROUTED_ON = "sprouted on kestrel"
+SPROUTED = "\u03c0 - Tidy the Old Room - core.nix"
 # That cell's name as the portal says it over a cell it has just come to
 # show, which stands there a moment.
 LARGE = "T h e   S t e w a r d   K e e p s   W h a t   W a i t s   o n   J o e l"
@@ -1267,7 +1279,8 @@ def a_close_asked_again(desk: Desk, pictures: Path) -> None:
 def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
     """Hold a portal given no name, with no cell needing Joel, to the cell he was in last.
 
-    And hold its Ctrl and 6 to the cell the window before showed last, titled `before`.
+    And hold its Ctrl and 6 to the cell the window before showed last, titled `before`,
+    and its `:Sprout` to the cell of the work it starts.
     """
     desk.held(lambda: titles() == [left], f"no window was titled by the cell he left, {left!r}")
     desk.held(lambda: desk.shows(SOUGHT), "the cell he left hadn't drawn what it printed")
@@ -1296,6 +1309,21 @@ def back_in(desk: Desk, pictures: Path, left: str, before: str) -> None:
         "Ctrl and 6 hadn't opened, in the next window, the cell the window before showed last",
     )
     shot(pictures, "30b-ctrl-6-in-the-next-window")
+    press(*SHIFT_ESCAPE)
+    desk.held(lambda: desk.opens(NORMAL), "Shift+Escape hadn't left the keys the window's")
+    press(SPROUTS)
+    press("-k", "Return")
+    desk.held(
+        lambda: desk.shows(SPROUTED_ON),
+        ":Sprout, its work and Return hadn't said the machine the work started on",
+    )
+    shot(pictures, "30c-sprouted")
+    sprouted = before.replace(NAMED, SPROUTED)
+    desk.held(
+        lambda: titles() == [sprouted],
+        "the window hadn't opened the cell of the work it started once the node held it",
+    )
+    shot(pictures, "30d-sprout-opens-its-cell")
     desk.closed()
 
 
