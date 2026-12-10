@@ -32,8 +32,12 @@
   stopped as the shell starts it says them made only once the node goes on, and the Go To
   of a row stepped into meanwhile says its session isn't heard yet while none is heard,
   never that it has ended, its journal saying who heard, the launcher opened for his press
-  and a walk answered already for a program's, as a link's Go To and its carry asked then
-  say too, and,
+  and a walk answered already for a program's, and, run late with the rows that wait for
+  the launcher to be gone held, his press is said on the foot of a launcher his chord has
+  opened since, a program's says nothing there and keeps nothing, and his press over a
+  launcher a link opened is kept through the next a link opens and said at the first his
+  chord opens, pressed down the socket niri's binds write, as a link's Go To and its carry
+  asked then say too, and,
   made before and pressed once they are, goes to its session;
   and with the quiet after a key held open, from the shell's own of any key that it began
   with and is set back to, an opening with no key heard since wraps a

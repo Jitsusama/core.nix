@@ -25,7 +25,7 @@ function refused(told) {
 
 // Who hears that an act did nothing, as the launcher `stands`, in its
 // one order, since a walk is asked before what is up (Launcher.qml's
-// heardNothing; Y2YBTS, 2026-12-10 [1c1cdd1f]): an act asked from
+// hearsNothing; Y2YBTS, 2026-12-10 [1c1cdd1f]): an act asked from
 // outside (`walking`) has its walk told, whatever is up ("walk"), which
 // only the journal hears where its walk answered before it ran (`late`)
 // and nobody where there is no word to tell it ("unworded"), since a
@@ -62,8 +62,9 @@ function hearer(stands, worded) {
 
 // Where the word of an act that did nothing is said to him, by who
 // hears it (heard's `by`): "open" as the launcher is or comes open,
-// where it stayed or opens to say it; "next" at his next opening,
-// where it waits; and "" nowhere, where a walk was told or there was
+// where it stayed or opens to say it; "next" at the next opening a key
+// of his makes, where it waits, an opening a link makes leaving it
+// kept (Y2YBTS's ruling, 2026-12-10 [0410d3a1]); and "" nowhere, where a walk was told or there was
 // no word, since a program's act is no press of his and his foot stays
 // as it was whether or not he has the launcher up (the same ruling).
 function saidAt(by) {

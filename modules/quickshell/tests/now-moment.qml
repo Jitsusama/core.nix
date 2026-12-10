@@ -339,7 +339,7 @@ ShellRoot {
         }
         // Whether a talk line is up, whether an act walked from outside runs
         // once its walk has answered, and who heard that an act did nothing,
-        // by the rule Launcher.qml's heardNothing reads too (Reached.heard,
+        // by the rule Launcher.qml's hearsNothing reads too (Reached.heard,
         // which picks the word a walk is told as well), each time it was
         // asked: a walk told its word; a launcher up or opening asked to
         // stay; over a talk line alone, nobody; and shut, opened to say it
@@ -347,10 +347,37 @@ ShellRoot {
         property bool talkUp: false
         property bool walkedLate: false
         property var heard: []
+        // Whether the launcher up is one a link opened, no key of his taken
+        // since (Prompt.qml's returnWaits), and what it kept for an opening
+        // of his own (Launcher.qml's toldForHim), by what each is about.
+        property bool linkedUp: false
+        property var toldHis: []
 
         function heardNothing(why, what) {
+            return heardBy(Reached.heard({ walking, late: walkedLate, why, what, open,
+                opening, talk: talkUp, linked: false }));
+        }
+        // As Launcher.qml's toldNothing: who hears is asked first, and the
+        // word told only where he hears it (Reached.saidAt), a failure's as
+        // toldThat records it and any other as tellOnOpen does.
+        function toldNothing(tell, why, what) {
             const hears = Reached.heard({ walking, late: walkedLate, why, what, open, opening,
-                talk: talkUp });
+                talk: talkUp, linked: linkedUp });
+            const where = Reached.saidAt(hears.by);
+            if (where === "open" && tell.failed === true)
+                toldThat(tell.about, why);
+            else if (where === "open")
+                tellOnOpen(tell.told, tell.loose, tell.about);
+            else if (where === "next")
+                toldHis = toldHis.concat([tell.about]);
+            return heardBy(hears);
+        }
+        function toldGone(moved) {
+            const gone = goneSaid(moved);
+            return toldNothing({ told: [[gone.gone, gone.why]], loose: true, about: gone.gone,
+                failed: true }, gone.why, gone.gone);
+        }
+        function heardBy(hears) {
             if (hears.by === "walk" || hears.by === "late")
                 walkRefused(hears.word);
             else if (hears.by === "stayed")
@@ -3361,13 +3388,33 @@ ShellRoot {
             ["stayed", "opened"]]), lateSaid);
         // Asked from outside, the walk is told why and nothing stays or opens, as no
         // press of his asked: told nothing, it answered done for a look unopened.
+        // Nothing is told for his foot, up or not: a walk's word is its walk's.
+        const toldPressed = theLauncher.toldShut.length;
         theLauncher.walking = true;
+        theLauncher.open = true;
         now.copyUnwritten({ id: "u" });
+        theLauncher.open = false;
         theLauncher.walking = false;
         const walkedSaid = JSON.stringify([theLauncher.stayAsked, theLauncher.hereTold,
-            theLauncher.walkTold, theLauncher.heard.slice(2)]);
-        expect("asked by a walk, the walk is told why and no launcher stays or opens",
-            walkedSaid === JSON.stringify([1, 1, [unwritten], ["walk"]]), walkedSaid);
+            theLauncher.walkTold, theLauncher.heard.slice(2),
+            theLauncher.toldShut.length - toldPressed]);
+        expect("asked by a walk over a launcher up, the walk alone is told why and no "
+            + "launcher stays or opens",
+            walkedSaid === JSON.stringify([1, 1, [unwritten], ["walk"], 0]), walkedSaid);
+        // His own late Open over a launcher a link opened waits for an opening
+        // of his own, that foot left as it stands.
+        theLauncher.open = true;
+        theLauncher.linkedUp = true;
+        theLauncher.toldHis = [];
+        now.copyUnwritten({ id: "u" });
+        theLauncher.open = false;
+        theLauncher.linkedUp = false;
+        const linkedSaid = JSON.stringify([theLauncher.stayAsked, theLauncher.hereTold,
+            theLauncher.heard.slice(3), theLauncher.toldShut.length - toldPressed,
+            theLauncher.toldHis]);
+        expect("over a launcher a link opened, his late Open's word waits for his own opening",
+            linkedSaid === JSON.stringify([1, 1, ["waits"], 0, ["u"]]), linkedSaid);
+        theLauncher.toldHis = [];
         theLauncher.toldShut = stood[0];
         theLauncher.hereTold = stood[1];
         theLauncher.walkTold = stood[2];
@@ -4832,7 +4879,7 @@ ShellRoot {
         // Go on a terminal look whose session is gone opens nothing, settles
         // nothing and says so in the launcher's words for a session gone
         // (goneSaid, told as toldThat tells). Who hears it is the launcher's
-        // one rule (heardNothing): each state it may stand in is run below,
+        // one rule (its toldGone): each state it may stand in is run below,
         // a look's Open run late finding it shut and a want's finding it up.
         const wasUp = theLauncher.open;
         const textsGone = now.lookTexts;
@@ -4853,6 +4900,8 @@ ShellRoot {
             theLauncher.talkUp = stands.includes("talk");
             theLauncher.walking = stands.includes("walked");
             theLauncher.walkedLate = stands.includes("late");
+            theLauncher.linkedUp = stands.includes("linked");
+            theLauncher.toldHis = [];
             theLauncher.told = [];
             theLauncher.walkTold = stands.includes("walked") ? toldAlready ?? [] : null;
             theLauncher.stayAsked = 0;
@@ -4861,7 +4910,7 @@ ShellRoot {
             const opened = now.openLook(look);
             const did = JSON.stringify([opened, theLauncher.told, theLauncher.walkTold,
                 theLauncher.stayAsked, theLauncher.hereTold, theLauncher.heard]);
-            for (const flag of ["open", "opening", "talkUp", "walking", "walkedLate"])
+            for (const flag of ["open", "opening", "talkUp", "walking", "walkedLate", "linkedUp"])
                 theLauncher[flag] = false;
             return did;
         };
@@ -4888,28 +4937,50 @@ ShellRoot {
         // Over his talk line alone nothing opens over what he types and nothing
         // stays: the word waits for his next opening.
         const goneTalk = openedOver(goneLook, ["talk"]);
+        const keptTalk = JSON.stringify(theLauncher.toldHis);
         expect("over a talk line alone nothing opens or stays, the word kept for his opening",
-            goneTalk === did(ended, null, 0, 0, ["waits"]), goneTalk);
+            goneTalk === did([], null, 0, 0, ["waits"]) && keptTalk === '["gone:false"]',
+            JSON.stringify([goneTalk, keptTalk]));
+        // Over a launcher a link opened, no key of his taken since, the same:
+        // that foot stands, open or still opening (Y2YBTS's ruling,
+        // 2026-12-10 [0410d3a1]).
+        for (const up of ["open", "opening"]) {
+            const goneLinked = openedOver(goneLook, [up, "linked"]);
+            const keptLinked = JSON.stringify(theLauncher.toldHis);
+            expect(`over a launcher a link opened, ${up}, the word is kept for his own opening`,
+                goneLinked === did([], null, 0, 0, ["waits"]) && keptLinked === '["gone:false"]',
+                JSON.stringify([goneLinked, keptLinked]));
+        }
         // A walk from outside is told why, once, whatever is up, and nothing stays or
         // opens: told only where the launcher was open, a walk over his talk line
-        // was answered done for a look that opened nothing (#9452's round).
-        for (const stands of [[], ["open"], ["opening"], ["talk"]]) {
+        // was answered done for a look that opened nothing (#9452's round). Nothing
+        // is told for his foot, up or not: a walk's word is its walk's alone.
+        for (const stands of [[], ["open"], ["opening"], ["talk"], ["open", "linked"]]) {
             const walked = openedOver(goneLook, stands.concat(["walked"]));
-            expect(`a walk over a gone look is told why, once, the launcher ${stands[0] ?? "shut"}`,
-                walked === did(ended, ["why:false"], 0, 0, ["walk"]), walked);
+            expect(`a walk over a gone look alone is told why, once, the launcher `
+                + `${stands.join(" and ") || "shut"}`,
+                walked === did([], ["why:false"], 0, 0, ["walk"])
+                    && theLauncher.toldHis.length === 0, walked);
         }
         // One run once its walk had answered tells the journal alone, and says so.
-        const goneLate = openedOver(goneLook, ["walked", "late"]);
-        expect("a walked act run late says its walk had answered already",
-            goneLate === did(ended, ["why:false"], 0, 0, ["late"]), goneLate);
+        const goneLate = openedOver(goneLook, ["walked", "late", "open"]);
+        expect("a walked act run late over a launcher he has up says its walk had answered "
+            + "already, and nothing to him",
+            goneLate === did([], ["why:false"], 0, 0, ["late"]), goneLate);
         // Words that say no why still refuse a walk, by the word itself: an empty
         // why reads as done.
         theLauncher.whyless = true;
         const goneWhyless = openedOver(goneLook, ["walked"]);
         theLauncher.whyless = false;
         expect("a walk is told the word itself where the words say no why",
-            goneWhyless === did([{ what: "gone:false", why: "" }], ["gone:false"], 0, 0,
-                ["walk"]), goneWhyless);
+            goneWhyless === did([], ["gone:false"], 0, 0, ["walk"]), goneWhyless);
+        // His own press's word says no why as the words stand, where he hears it.
+        theLauncher.whyless = true;
+        const pressedWhyless = openedOver(goneLook, ["open"]);
+        theLauncher.whyless = false;
+        expect("his own press is told the word with no why where the words say none",
+            pressedWhyless === did([{ what: "gone:false", why: "" }], null, 1, 0, ["stayed"]),
+            pressedWhyless);
         // Go on one whose session is held but can't be gone to, as one on another machine
         // no holder keeps, leaves it waiting, since nothing opened. Its why is said by
         // Agents' refusedGoing, which the Sessions here stands in for and tells nobody;

@@ -964,6 +964,17 @@ logged '^saved: ' $((saves + 3))
 said_lapsed=$(how_many "$lapsed")
 ((said_lapsed == 1)) || fail "an ask of the page as it shows was said lapsed"
 
+# An ask of a page whose file can't be read then says that, and names
+# no ask to make: one made while it can't be read ends the same way.
+unread="^said: No picture asked for: the page's file could not be read"
+mv theirs/words.md theirs/words.away
+asks=$(how_many "$asking")
+press ':pic'
+press -k Return
+logged "$asking" $((asks + 1))
+logged "$unread" 1
+mv theirs/words.away theirs/words.md
+
 # :q closes it.
 press ':q'
 press -k Return

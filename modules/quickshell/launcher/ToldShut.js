@@ -44,6 +44,24 @@ function waiting(kept, told) {
     return kept.filter(one => one.about !== told.about).concat([told]);
 }
 
+// What waits once the tells `more` join `kept`, each where its time puts
+// it, older first: what waited for an opening of his own, taken in with
+// what waits for any as his chord opens the launcher (Launcher.qml's
+// hisToTell). Of two about the same the one told later stays, whichever
+// list held it; joined last whatever its age, an older word of his took a
+// newer's place and Return's end of the foot (#9498's round).
+function joined(kept, more) {
+    return more.reduce((all, one) => {
+        if (all.some(each => each.about === one.about && each.at > one.at)) {
+            return all;
+        }
+        const rest = all.filter(each => each.about !== one.about);
+        const later = rest.findIndex(each => each.at > one.at);
+        const place = later < 0 ? rest.length : later;
+        return rest.slice(0, place).concat([one], rest.slice(place));
+    }, kept);
+}
+
 // A tell's words as the foot draws them, Return's end last: the foot moves
 // the first word it's given to the far end (Launcher.qml's foot.shown), and
 // each tell's words are ordered for that, as a refusal's why comes first

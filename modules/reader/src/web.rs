@@ -139,10 +139,36 @@ pub const WAITS: &str = "not fetched: others write in this page's folder; :pictu
 /// What it says where the page waits only since another's words led to it.
 pub const LED: &str = "not fetched: a page others wrote led to this one; :pictures fetches \
                        its pictures";
-/// What he is told where his ask ended with nothing asked for: the set it
-/// brought was of other words than the ones shown as he asked, or of none.
+/// What he is told where his ask ended with nothing asked for, since the
+/// set it brought was of other words than the ones shown as he asked.
 pub const LAPSED: &str = "No picture asked for: the page is no longer as it was shown; \
                           :pictures asks again";
+/// What he is told where it ended since the set it brought read no words.
+/// It names no ask to make: one made while the file can't be read ends
+/// the same way.
+pub const UNREAD: &str = "No picture asked for: the page's file could not be read";
+/// What he is told where it ended since he opened another file first.
+pub const LEFT: &str = "No picture asked for: another page was opened first";
+
+/// Why an ask ended with nothing asked for, where he is told later than
+/// it ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lapse {
+    /// The set it brought was of other words than the ones shown.
+    Changed,
+    /// The set it brought read no words.
+    Unread,
+}
+
+impl Lapse {
+    /// What the foot says of it.
+    pub fn said(self) -> &'static str {
+        match self {
+            Self::Changed => LAPSED,
+            Self::Unread => UNREAD,
+        }
+    }
+}
 
 /// What a page's pictures may do, by where it lies: worked out once as
 /// the page is set, since it follows each name to where it leads, and
@@ -201,7 +227,7 @@ impl Page {
             says: if theirs { WAITS } else { LED },
             asking: false,
             tried: Vec::new(),
-            file: Some(led),
+            file: Some(kept_by(file)),
         }
     }
 
@@ -251,6 +277,27 @@ impl Page {
 /// Where a name leads, or the name itself where it leads nowhere.
 fn leads(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// What the page `file` is kept by: where its name leads, or, with the
+/// file gone, where it led when last asked here. Kept by the name alone
+/// then, an ask made of a page opened by a link or from the folder he
+/// stood in was missed by the set that found its file gone, and stood
+/// for whichever set came next (a council, 2026-12-10).
+fn kept_by(file: &Path) -> PathBuf {
+    let named = written(file);
+    let Ok(mut led_before) = NAMED.lock() else {
+        return leads(file);
+    };
+    if let Ok(led) = std::fs::canonicalize(file) {
+        led_before.retain(|(of, _)| *of != named);
+        led_before.push((named, led.clone()));
+        return led;
+    }
+    led_before
+        .iter()
+        .find(|(of, _)| *of == named)
+        .map_or_else(|| file.to_path_buf(), |(_, led)| led.clone())
 }
 
 /// A name as it is written, from the root, wherever it leads.
@@ -346,8 +393,11 @@ static ASKS: Mutex<Vec<(PathBuf, String)>> = Mutex::new(Vec::new());
 /// leads: what an ask of it is for.
 static SHOWN: Mutex<Vec<(PathBuf, String)>> = Mutex::new(Vec::new());
 /// The pages whose ask ended with nothing asked for, each by where its
-/// file leads, until he is told (`lapsed`).
-static LAPSED_OF: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+/// file leads and with why, until he is told (`take_lapse`).
+static LAPSED_OF: Mutex<Vec<(PathBuf, Lapse)>> = Mutex::new(Vec::new());
+/// Where each page asked after led when its file was last there, by its
+/// name as written (`kept_by`).
+static NAMED: Mutex<Vec<(PathBuf, PathBuf)>> = Mutex::new(Vec::new());
 /// The pictures he asked for, each with the page that named it as it was
 /// set for his ask.
 static ASKED_FOR: Mutex<Vec<(PathBuf, String)>> = Mutex::new(Vec::new());
@@ -368,7 +418,7 @@ fn keep<T: PartialEq>(kept: &Mutex<Vec<T>>, one: T) {
 /// as a page takes the screen, since only it knows what shows: a page
 /// set since may still be drawing, from words he has not seen.
 pub fn shows(file: &Path, words: &str) {
-    let led = leads(file);
+    let led = kept_by(file);
     if let Ok(mut shown) = SHOWN.lock() {
         shown.retain(|(of, _)| *of != led);
         shown.push((led, words.to_string()));
@@ -379,7 +429,7 @@ pub fn shows(file: &Path, words: &str) {
 /// was set from as it shows, in place of any earlier ask of it. False
 /// where none shows yet, so there is nothing his ask could be for.
 pub fn ask_of(file: &Path) -> bool {
-    let led = leads(file);
+    let led = kept_by(file);
     let words = SHOWN.lock().ok().and_then(|shown| {
         shown
             .iter()
@@ -389,10 +439,19 @@ pub fn ask_of(file: &Path) -> bool {
     let (Some(words), Ok(mut asks)) = (words, ASKS.lock()) else {
         return false;
     };
-    lapsed(file);
+    take_lapse(file);
     asks.retain(|(of, _)| *of != led);
     asks.push((led, words));
     true
+}
+
+/// Keeps the page that leads to `led` as one whose ask ended with nothing
+/// asked for, and why, in place of an earlier ending of it.
+fn lapse(led: &Path, why: Lapse) {
+    if let Ok(mut kept) = LAPSED_OF.lock() {
+        kept.retain(|(of, _)| of != led);
+        kept.push((led.to_path_buf(), why));
+    }
 }
 
 /// Gives whether he asked for the pictures of the `words` the page that
@@ -413,17 +472,18 @@ fn set_from(led: &Path, words: &str) -> bool {
         });
     }
     if other && !asked {
-        keep(&LAPSED_OF, led.to_path_buf());
+        lapse(led, Lapse::Changed);
     }
     asked
 }
 
-/// Ends his ask of the page `file` where no set took it, as when the set
-/// it brought was of another file or read none, and keeps it as lapsed.
-/// Left standing, it was taken by whichever set of the page came next,
-/// no key pressed then. Gives whether one stood.
+/// Ends his ask of the page `file` where no set will take it, as when
+/// another file is opened in its place. Left standing, it was taken by
+/// whichever set of the page came next, no key pressed then. Gives
+/// whether one stood, for the window to say so there: nothing is kept
+/// to tell later, when another page shows.
 pub fn ask_over(file: &Path) -> bool {
-    let led = leads(file);
+    let led = kept_by(file);
     let mut stood = false;
     if let Ok(mut asks) = ASKS.lock() {
         asks.retain(|(of, _)| {
@@ -431,24 +491,33 @@ pub fn ask_over(file: &Path) -> bool {
             *of != led
         });
     }
-    if stood {
-        keep(&LAPSED_OF, led);
-    }
     stood
 }
 
-/// Whether an ask of the page `file` ended with nothing asked for since
-/// this was last asked, or since his last ask of it.
-pub fn lapsed(file: &Path) -> bool {
-    let led = leads(file);
-    let mut was = false;
+/// Ends his ask of the page `file` where the set it brought read no
+/// words, and keeps why for him to be told: the reloader finds it, and
+/// only the window speaks.
+pub fn ask_unread(file: &Path) {
+    if ask_over(file) {
+        lapse(&kept_by(file), Lapse::Unread);
+    }
+}
+
+/// Takes why an ask of the page `file` ended with nothing asked for, if
+/// one did since this was last taken or since his last ask of it: said
+/// once, by whoever takes it.
+pub fn take_lapse(file: &Path) -> Option<Lapse> {
+    let led = kept_by(file);
+    let mut why = None;
     if let Ok(mut kept) = LAPSED_OF.lock() {
-        kept.retain(|of| {
-            was |= *of == led;
+        kept.retain(|(of, lapse)| {
+            if *of == led {
+                why = Some(*lapse);
+            }
             *of != led
         });
     }
-    was
+    why
 }
 
 /// Says the page `from` led to `file`, by a link or a name in its words:
