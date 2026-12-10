@@ -17,9 +17,10 @@ use std::hash::BuildHasher;
 
 use serde_json::{Value, json};
 
+use crate::address::shaped;
 use crate::clock;
 use crate::served::{PLACE, SPACING};
-use crate::session::{Lives, Session, shaped};
+use crate::session::{Lives, Session};
 
 /// What a quest says of reopening it, from the node's `quest` record.
 #[derive(Debug, Default, PartialEq)]

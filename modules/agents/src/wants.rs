@@ -31,6 +31,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::acts;
+use crate::address::{asked_by, capitals};
 use crate::clock;
 use crate::joels::{self, JoelCan};
 use crate::receipts;
@@ -79,17 +80,23 @@ impl Wants {
         if said["ask"] != "not-now" {
             return None;
         }
-        let address = said["address"].as_str().unwrap_or("").to_uppercase();
-        if address.is_empty() {
-            return Some(Err("not-now names no session's address".to_owned()));
-        }
+        // Only by an address of an address's shape, as an act is asked
+        // (acts.rs): the long s reads as S in Unicode's capitals.
+        let address = match asked_by("not-now", said["address"].as_str()) {
+            Ok(address) => address,
+            Err(why) => return Some(Err(why)),
+        };
         let Some(seen) = said["known"].as_str().filter(|seen| !seen.is_empty()) else {
             return Some(Err("not-now names no ask Joel saw".to_owned()));
         };
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let known = held
             .iter()
-            .find(|one| one["address"].as_str().unwrap_or("").to_uppercase() == address)
+            .find(|one| {
+                one["address"]
+                    .as_str()
+                    .is_some_and(|own| capitals(own) == address)
+            })
             .and_then(|one| one["known"].as_str())
             .map(str::to_owned);
         Some(match (known, seen) {
@@ -384,10 +391,20 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
     if said["ask"] != "answer" {
         return None;
     }
-    let address = said["address"].as_str().unwrap_or("").to_uppercase();
+    // Only by an address of an address's shape, as an act is asked
+    // (acts.rs): this is the steer that carries Joel's answer, and the
+    // long s reads as S in Unicode's capitals.
+    let address = match asked_by("answer", said["address"].as_str()) {
+        Ok(address) => address,
+        Err(why) => return Some(Err(why)),
+    };
     let Some(offered) = wants
         .iter()
-        .find(|one| one["address"].as_str().unwrap_or("").to_uppercase() == address)
+        .find(|one| {
+            one["address"]
+                .as_str()
+                .is_some_and(|own| capitals(own) == address)
+        })
         .map(|one| &one["answers"])
     else {
         return Some(Err(format!(
@@ -600,6 +617,14 @@ mod tests {
         assert!(
             matches!(held.put_off(&json!({"ask": "not-now"})), Some(Err(_))),
             "and one naming no session is refused"
+        );
+        assert!(
+            matches!(
+                held.put_off(&json!({"ask": "not-now", "address": "\u{17f}kiff",
+                    "known": "SKIFF approval-1"})),
+                Some(Err(_))
+            ),
+            "as is one naming it by a long s, which only Unicode's capitals read as SKIFF"
         );
         assert_eq!(
             held.put_off(&json!({"ask": "answer"})),
@@ -892,6 +917,18 @@ mod tests {
                 Some(Err(_))
             ),
             "a session asking nothing is refused"
+        );
+        assert!(
+            matches!(
+                answer_of(
+                    &json!({"ask": "answer", "address": "\u{17f}kiff", "value": "high",
+                        "want": "question@2026-11-13T05:00:00.000Z"}),
+                    &wants,
+                    0
+                ),
+                Some(Err(_))
+            ),
+            "as is one asked by a long s, which only Unicode's capitals read as SKIFF"
         );
         assert_eq!(
             answer_of(
