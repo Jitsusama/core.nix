@@ -634,6 +634,24 @@ does = "Take what's between two blanks, and the blanks beside it"
 when = "while selecting"
 group = "selecting/objects"
 
+# A paragraph's objects: the lines that hold something between two that
+# hold nothing, the selection by lines once one is taken, as his
+# editor's is. A count takes that many, lines that hold nothing
+# counting as a paragraph does to i; over a selection of more lines
+# than one it takes one more, and asked more than the screen holds the
+# selection stands as it was.
+[[key]]
+chord = "i p"
+does = "Take the paragraph under the cursor, by lines"
+when = "while selecting"
+group = "selecting/objects"
+
+[[key]]
+chord = "a p"
+does = "Take the paragraph and the empty lines after it"
+when = "while selecting"
+group = "selecting/objects"
+
 # A block's objects: what stands between a bracket and the one that
 # closes it, lines away or not, named by either of the two, a round one
 # by b too and a curly by B, as his editor names them. i takes what's

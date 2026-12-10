@@ -51,6 +51,8 @@ pub enum Of {
     Block(char, char),
     /// What one line holds between two of a quote.
     Quote(char),
+    /// The lines that hold something between two that hold nothing.
+    Paragraph,
 }
 
 impl Of {
@@ -66,6 +68,7 @@ impl Of {
             '{' | '}' | 'B' => Self::Block('{', '}'),
             '<' | '>' => Self::Block('<', '>'),
             '"' | '\'' | '`' => Self::Quote(key),
+            'p' => Self::Paragraph,
             _ => return None,
         })
     }
@@ -108,12 +111,13 @@ impl Modes {
         }
     }
 
-    /// Hears that the screen took an object into the selection, which
-    /// is by letters from then on whatever it was, as Vim's is. One
-    /// the screen held nothing of leaves it the kind it was.
-    pub fn took_an_object(&mut self) {
+    /// Hears that the screen took an object into the selection, and
+    /// the kind it then is: by letters whatever it was, as Vim's is,
+    /// or by lines for a paragraph. One the screen held nothing of
+    /// leaves it the kind it was.
+    pub fn took_an_object(&mut self, span: Span) {
         if self.selects.is_some() {
-            self.selects = Some(Span::Letters);
+            self.selects = Some(span);
         }
     }
 
@@ -185,8 +189,9 @@ impl Modes {
 
     /// The key after an object's `i` or `a`, which only a selection
     /// takes: `w` or `W` takes Vim's word under the cursor, that many
-    /// with a count, a bracket the block round it and a quote what
-    /// its line holds between two. Any other key is spent with the
+    /// with a count, a bracket the block round it, a quote what its
+    /// line holds between two and `p` the paragraph it's in. Any
+    /// other key is spent with the
     /// first and said not to be here, Escape aside, and so is an
     /// object's once the screen changed under what was selected.
     /// None where no object waits, or the key is the chord to the
@@ -381,15 +386,34 @@ mod tests {
                     assert_eq!(modes.note, None, "{way}{names} is said still");
                     // It's by lines until the screen says it took one.
                     assert_eq!(modes.selects(), Some(Span::Lines), "{way}{names}");
-                    modes.took_an_object();
+                    modes.took_an_object(Span::Letters);
                     assert_eq!(modes.selects(), Some(Span::Letters), "{way}{names}");
                 }
             }
         }
         // With nothing selected none is taken, and nothing begins.
         let mut modes = normal();
-        modes.took_an_object();
+        modes.took_an_object(Span::Letters);
         assert_eq!(modes.selects(), None, "an object began a selection");
+    }
+
+    #[test]
+    fn p_after_i_or_a_names_a_paragraph_and_the_selection_is_by_lines_once_one_is_taken() {
+        for (way, around) in [('i', false), ('a', true)] {
+            let mut modes = normal();
+            pressed(&mut modes, &[letter('v'), letter('3')]);
+            let of = Of::Paragraph;
+            assert_eq!(
+                pressed(&mut modes, &[letter(way), letter('p')]),
+                [Does::Object(Object { around, of }, 3)],
+                "{way}p"
+            );
+            assert_eq!(modes.note, None, "{way}p is said still");
+            // It's by letters until the screen says what it took.
+            assert_eq!(modes.selects(), Some(Span::Letters), "{way}p");
+            modes.took_an_object(Span::Lines);
+            assert_eq!(modes.selects(), Some(Span::Lines), "{way}p");
+        }
     }
 
     #[test]
@@ -426,7 +450,7 @@ mod tests {
         );
         // It's by letters once the screen says it took the words.
         assert_eq!(modes.selects(), Some(Span::Lines), "it changed unasked");
-        modes.took_an_object();
+        modes.took_an_object(Span::Letters);
         assert_eq!(modes.selects(), Some(Span::Letters), "it's by lines still");
         // The count went with the object.
         assert_eq!(
@@ -442,7 +466,7 @@ mod tests {
         // A figure there is no count either: Vim's `vi3w` takes
         // nothing, since a count goes before the i.
         for (second, said) in [
-            (letter('p'), "i p"),
+            (letter('s'), "i s"),
             (letter('3'), "i 3"),
             (letter('i'), "i i"),
             (key(KeyCode::Char('w'), CONTROL), "i Ctrl+w"),
