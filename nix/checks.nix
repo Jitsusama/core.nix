@@ -69,7 +69,8 @@ let
         scripts/merge-gate-test.sh scripts/merge-gate-rise-test.sh scripts/merge-train.sh \
         scripts/merge-train-test.sh scripts/red-first.sh scripts/red-first-test.sh \
         scripts/merge-gate-ends-test.sh scripts/merge-gate-suites-test.sh \
-        scripts/merge-gate-back-test.sh scripts/merge-gate-lists-test.sh
+        scripts/merge-gate-back-test.sh scripts/merge-gate-lists-test.sh \
+        scripts/writers-gate.sh scripts/writers-gate-test.sh
       bash scripts/red-first-test.sh scripts/red-first.sh
       bash scripts/merge-gate-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-gate-ends-test.sh scripts/merge-gate.sh nix/counts.sh
@@ -79,6 +80,7 @@ let
       bash scripts/merge-train-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
         nix/counts.sh
       bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh
+      bash scripts/writers-gate-test.sh scripts/writers-gate.sh
       mkdir "$TMPDIR/bwk"
       ln -s ${pkgs.nawk}/bin/nawk "$TMPDIR/bwk/awk"
       [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
