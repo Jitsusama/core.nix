@@ -273,13 +273,24 @@ group = "moving"
 chord = "}"
 does = "To the next line that holds nothing"
 act = "paragraph-on"
-group = "moving"
+group = "moving/blocks"
 
 [[key]]
 chord = "{"
 does = "To the line that holds nothing before"
 act = "paragraph-back"
-group = "moving"
+group = "moving/blocks"
+
+# To a bracket's other end, as his editor's % goes on a terminal's page:
+# from the round, square or curly one under the cursor, or the next on
+# its line, to the one that pairs with it, however many lines off. With
+# none to go to the cursor stays. After a count it's another key, as in
+# his editor: to the line that percent of the way down, in its column.
+[[key]]
+chord = "%"
+does = "To the bracket's other end; after a count, to that percent of the lines"
+act = "bracket"
+group = "moving/blocks"
 
 # To a row of the view, which stays where it is, as his editor's H, M
 # and L go: with its margin of four lines the first stops four rows
