@@ -1608,3 +1608,21 @@ fn a_node_that_takes_a_record_away_as_it_starts_says_a_link_from_before_keeps_it
         "the node says what a standing link still does: {said}"
     );
 }
+
+// And the fold of letters over real links: the name in other
+// letters by a way that is not the word's key is refused as the
+// name itself is (our council, 000067).
+#[test]
+fn a_node_told_the_machine_that_dials_it_refuses_the_name_in_other_letters_by_any_other_way() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel_serving(home, &["--copies-link-in", "tern"]);
+    let ways: [(&[&str], &str); 2] = [(&["link"], "TERN"), (&["ssh", "--from", "Tern"], "Tern")];
+    for (words, far) in ways {
+        let said = came_by(home, words, far).expect_err("the name in other letters");
+        assert!(
+            said.contains("let in by such a key alone"),
+            "{words:?} as {far} is refused as the name itself is: {said}"
+        );
+    }
+}
