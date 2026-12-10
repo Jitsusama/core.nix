@@ -1,6 +1,7 @@
-//! Vim's word objects on a cell's screen: what `iw`, `aw`, `iW` and
-//! `aW` take while it selects (Joel, 2026-12-06: "our UIs' keys must
-//! feel exactly like Neovim").
+//! Vim's objects on a cell's screen: what `iw`, `aw`, `iW` and `aW`
+//! take while it selects (Joel, 2026-12-06: "our UIs' keys must
+//! feel exactly like Neovim"), here; what `i(` and its kin take, in
+//! `blocks`; and what `i"` and its kin take, in `quotes`.
 //!
 //! Over a selection of one square an object takes the word under the
 //! cursor, or the blanks there, and `aw` the blanks after the word
@@ -18,7 +19,11 @@ use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::term::Term;
 
+use crate::modes::{Object, Of};
 use crate::words::{Kind, Word, spilt, wraps};
+
+mod blocks;
+mod quotes;
 
 /// How a step along the screen went: within its line, onto the place
 /// past a line's last letter, across to another line, or nowhere at
@@ -371,10 +376,29 @@ impl<'a, T> Place<'a, T> {
     }
 }
 
+/// The two ends of a selection once an object is taken `times` over,
+/// from where it began and where the cursor stood: where it now
+/// begins and where the cursor goes. None where his editor would
+/// take nothing and leave the selection as it stood, as it does with
+/// no bracket round the cursor or after it.
+pub fn taken<T>(
+    screen: &Term<T>,
+    ends: (Point, Point),
+    object: Object,
+    times: u32,
+) -> Option<(Point, Point)> {
+    let around = object.around;
+    match object.of {
+        Of::Word(of) => Some(word(screen, ends, (around, of), times)),
+        Of::Block(opens, closes) => blocks::taken(screen, ends, (around, opens, closes), times),
+        Of::Quote(quote) => quotes::taken(screen, ends, (around, quote), times),
+    }
+}
+
 /// The two ends of a selection once a word object is taken `times`
 /// over, from where it began and where the cursor stood: where it now
 /// begins and where the cursor goes. `around` is `aw` for `iw`.
-pub fn word<T>(
+fn word<T>(
     screen: &Term<T>,
     (began, stood): (Point, Point),
     (around, word): (bool, Word),
@@ -451,26 +475,27 @@ mod tests {
     const ASKED_LAST: &str = include_str!("objects.neovim.end.txt");
 
     /// The square a line and a square say, as Neovim counts lines.
-    fn square(said: &str) -> Point {
+    pub(super) fn square(said: &str) -> Point {
         let (line, column) = said.split_once(',').expect("a line and a square");
         let line: i32 = line.parse().expect("a line's number");
         Point::new(Line(line - 1), Column(column.parse().expect("a square")))
     }
 
-    /// An object's two ends by its name.
+    /// An object's two ends by its name: those the selection had
+    /// where there's nothing for it to take.
     fn taken(
         screen: &Term<VoidListener>,
         ends: (&str, &str),
         object: &str,
         times: u32,
     ) -> (Point, Point) {
-        let word = if object.ends_with('W') {
-            Word::Big
-        } else {
-            Word::Small
+        let of = object.chars().nth(1).and_then(Of::named);
+        let object = Object {
+            around: object.starts_with('a'),
+            of: of.expect("an object's key"),
         };
         let ends = (square(ends.0), square(ends.1));
-        super::word(screen, ends, (object.starts_with('a'), word), times)
+        super::taken(screen, ends, object, times).unwrap_or(ends)
     }
 
     /// How many asks were read, and each whose answer isn't what
@@ -478,7 +503,9 @@ mod tests {
     /// object runs into the end of all there is, Neovim says it
     /// can't and leaves its cursor a square past the last letter;
     /// here the cursor rests on that letter, with the same selected.
-    fn differing(lines: &str, asks: &str) -> (usize, Vec<String>) {
+    /// An ask begun past a line's last letter that took nothing is
+    /// answered from that letter, where Neovim put what it was told.
+    pub(super) fn differing(lines: &str, asks: &str) -> (usize, Vec<String>) {
         let ends: Vec<usize> = lines.split("\r\n").map(str::len).collect();
         let on_a_letter = |mut square: Point| {
             let line = usize::try_from(square.line.0).expect("a line of the screen");
@@ -495,7 +522,7 @@ mod tests {
             let (began, stood) = to.split_once(';').expect("two ends");
             let times = from[3].parse().expect("a count");
             let took = taken(&screen, (from[0], from[1]), from[2], times);
-            if took != (square(began), on_a_letter(square(stood))) {
+            if (on_a_letter(took.0), took.1) != (square(began), on_a_letter(square(stood))) {
                 differ.push(format!("{ask} took {took:?}"));
             }
             asked += 1;
