@@ -4,8 +4,9 @@
 use std::path::{Path, PathBuf};
 
 use super::{
-    COPY, LAPSED, LED, Lapse, Page, UNREAD, WAITS, ask_of, ask_over, ask_unread, asked, beneath,
-    folder_named, folders_named_in, is_copy, led_to, shows, take_lapse, want,
+    COPY, LAPSED, LED, LEFT, Lapse, Page, UNREAD, WAITS, ask_of, ask_over, ask_unread, asked,
+    beneath, folder_named, folders_named_in, is_copy, led_to, left_said, shows, take_lapse,
+    unset_said, want,
 };
 use crate::test_folder::TestFolder;
 
@@ -485,6 +486,43 @@ fn an_ask_no_set_took_ends_when_told_to_and_says_why_once_where_told_later() {
         take_lapse(&page),
         None,
         "a lapse before his new ask was said after it"
+    );
+}
+
+#[test]
+fn leaving_a_page_or_a_set_that_fails_says_what_became_of_his_ask() {
+    let page = others().join("QEST-8").join("README.md");
+    let named = "https://reader.invalid/left-or-unset.png";
+    assert_eq!(
+        (left_said(&page), unset_said(&page)),
+        (None, None),
+        "what leaving, and a failed set, say of a page he never asked of"
+    );
+    // His ask standing as another file opens ends there, and is said.
+    shows(&page, "words");
+    assert!(ask_of(&page), "his ask of the page as shown was not taken");
+    assert_eq!(
+        (left_said(&page), ask_over(&page), left_said(&page)),
+        (Some(LEFT), false, None),
+        "what leaving says of an ask standing, whether it stood after, and said again"
+    );
+    // One a set of other words ended, its page yet to take the screen,
+    // is told as he leaves: kept, it was said when he next came back.
+    assert!(ask_of(&page), "his ask after one ended was not taken");
+    set_wanting(&page, "other words", named);
+    assert_eq!(
+        (left_said(&page), take_lapse(&page)),
+        (Some(LAPSED), None),
+        "what leaving says of an ask a set ended already, and what stays kept"
+    );
+    // A set that fails says the page could not be read, whatever ended
+    // the ask: the line for changed words advises an ask that fails too.
+    assert!(ask_of(&page), "his ask after two ended was not taken");
+    set_wanting(&page, "other words", named);
+    assert_eq!(
+        (unset_said(&page), unset_said(&page)),
+        (Some(UNREAD), None),
+        "what a failed set says of an ask ended by changed words, and said again"
     );
 }
 

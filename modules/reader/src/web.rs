@@ -532,6 +532,28 @@ pub fn take_lapse(file: &Path) -> Option<Lapse> {
     why
 }
 
+/// What he is told as another file is opened in place of the page
+/// `file`: that his ask of it, standing, ended there; or why one a set
+/// ended already, kept for a page that never took the screen. Left
+/// kept, that one was said whenever he next came back, of words long
+/// gone (a council, 2026-12-10). Nothing where he asked for none.
+pub fn left_said(file: &Path) -> Option<&'static str> {
+    let kept = take_lapse(file);
+    if ask_over(file) {
+        Some(LEFT)
+    } else {
+        kept.map(Lapse::said)
+    }
+}
+
+/// What he is told as a set of the page `file` fails, where an ask of
+/// it ended with nothing asked for. Whatever ended it, the page could
+/// not be read: asking again, as the line for changed words advises,
+/// ends the same way while its sets fail.
+pub fn unset_said(file: &Path) -> Option<&'static str> {
+    take_lapse(file).map(|_| UNREAD)
+}
+
 /// Says the page `from` led to `file`, by a link or a name in its words:
 /// where `from` waits or is a copy, `file` waits, whose ever folder it
 /// lies in.

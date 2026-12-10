@@ -33,13 +33,9 @@ impl App {
         // the page he asked of still shows: kept to tell at a later set,
         // it was let go unsaid as he came back (a council, 2026-12-10).
         // One the reloader ended already, kept for a set of this page
-        // that had yet to take the screen, is told now too: left kept,
-        // it was said whenever he next came back, of words long gone.
-        let kept = crate::web::take_lapse(&self.file);
-        if crate::web::ask_over(&self.file) {
-            self.say(crate::web::LEFT);
-        } else if let Some(why) = kept {
-            self.say(why.said());
+        // that had yet to take the screen, is told now too (left_said).
+        if let Some(said) = crate::web::left_said(&self.file) {
+            self.say(said);
         }
         self.set_on(&file);
         self.following = Some(Following { file, landing });

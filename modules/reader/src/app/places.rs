@@ -42,11 +42,9 @@ impl App {
                 // His ask of it that ended with nothing asked for: told
                 // here, since no page of this set takes the screen to
                 // tell it (take_incoming). Whatever ended it, he is told
-                // the page could not be read: asking again, as the line
-                // for changed words advises, ends the same way while
-                // its sets fail.
-                if crate::web::take_lapse(&file).is_some() {
-                    self.say(crate::web::UNREAD);
+                // the page could not be read (unset_said).
+                if let Some(said) = crate::web::unset_said(&file) {
+                    self.say(said);
                 }
                 if opens {
                     // Left where it was, and saves of it heard again.
