@@ -84,7 +84,7 @@ use rustix::io::Errno;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Shared, ran_in, record_own, shown_since, stands};
+use super::{Shared, ran_in, record_own, shown_since, stands, views};
 use crate::carry::{easing, kept};
 use crate::declared::Kind;
 use crate::hold;
@@ -241,6 +241,17 @@ impl Kept {
     /// The folder's name, as a refusal says it.
     pub(super) fn name(&self) -> std::path::Display<'_> {
         self.0.display()
+    }
+
+    /// Whether this is a folder the node was told and it isn't
+    /// there, so no line can be kept: the one beside the carries is
+    /// made with its first line, and is never unmade so.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::lines`].
+    pub(super) fn unmade(&self) -> io::Result<bool> {
+        Ok(self.1 && self.there()?.is_none())
     }
 
     /// Makes the folder, for this account alone: with what stands
@@ -635,10 +646,11 @@ impl<S: Store> Shared<S> {
 
     /// The session `hold` runs though nothing seats it there, among
     /// the holds `lying` here and `sessions`: nobody of this machine stands in
-    /// that hold, its command resumes exactly one session of this
-    /// machine that stands in no hold and no host runs, read as a
-    /// start relayed here reads a command ([`hold::turn::resumes`]),
-    /// and no other hold nobody stands in resumes that session too.
+    /// that hold, it is no view of a host's session, its command
+    /// names exactly one session of this machine that stands in no
+    /// hold and no host runs, by the very word and never by one
+    /// that only ends in its id ([`hold::turn::names`]), and no
+    /// other hold nobody stands in names that session too.
     /// A hold another session stands in runs that one, whatever its
     /// command says, and a session two empty holds resume is
     /// neither's, since two lines of one session begin it by neither.
@@ -658,8 +670,8 @@ impl<S: Store> Shared<S> {
                 .any(|one| one.held.as_deref() == Some(hold.id.as_str()))
         };
         let resumes =
-            |hold: &hold::Held, one: &Session| hold::turn::resumes(&hold.command, easing::id(one));
-        if !empty(hold) {
+            |hold: &hold::Held, one: &Session| hold::turn::names(&hold.command, easing::id(one));
+        if !empty(hold) || views(hold) {
             return None;
         }
         let mut named = (sessions.iter().filter(stands_here))

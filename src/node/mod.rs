@@ -338,18 +338,34 @@ fn moved_on(held: &hold::Held, session: &str, sessions: &[Session], machine: &st
 /// back to pi once its host releases the session is no such
 /// program, and holds what it names.
 fn views_none(held: &hold::Held, sessions: &[Session], machine: &str) -> bool {
+    views(held)
+        && !sessions.iter().any(|one| {
+            one.machine == machine && one.held.as_deref() == Some(held.id.as_str()) && stands(one)
+        })
+}
+
+/// Whether the program the holder `held` runs is mycelium's own join
+/// by a host (`mycelium ... attach --host`), read from mycelium's
+/// own words alone: those before any `--`. What follows a `--` is
+/// another program's words, as a pi's that was merely given
+/// `attach` and `--host`, and names no view.
+///
+/// What it gives: a hold that runs a session through mycelium is
+/// never read as a view that holds nothing, so its session is not
+/// started a second time.
+fn views(held: &hold::Held) -> bool {
     let program = held
         .command
         .first()
         .map(Path::new)
         .and_then(Path::file_name);
-    let words = |word: &str| held.command.iter().any(|one| one == word);
-    program.is_some_and(|name| name == "mycelium")
-        && words("attach")
-        && words("--host")
-        && !sessions.iter().any(|one| {
-            one.machine == machine && one.held.as_deref() == Some(held.id.as_str()) && stands(one)
-        })
+    let mut own = held.command.iter().take_while(|word| *word != "--");
+    let (mut attach, mut host) = (false, false);
+    for word in &mut own {
+        attach |= word == "attach";
+        host |= word == "--host";
+    }
+    program.is_some_and(|name| name == "mycelium") && attach && host
 }
 
 /// How `machine` refuses a start of `asked`, a session carried away from
