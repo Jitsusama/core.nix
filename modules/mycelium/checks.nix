@@ -8281,7 +8281,7 @@ onLinux {
             )
             # What a link's end holds of carries back, which keeps
             # the word as its `booked`: made in this run, named in
-            # these lines and no other, and its word read in two.
+            # these lines and no other, and its word read in three.
             && linkRuns [
               "        carrying_back: CarryingBack {"
               "            booked: name_booked,"
@@ -8292,9 +8292,11 @@ onLinux {
               codeSays "src/link/mod.rs, above its tests" linkCode "carrying_back" [
                 "        carrying_back: CarryingBack {"
                 "    carrying_back: CarryingBack,"
+                "        self.carrying_back.answered(*ask);"
                 "        self.carrying_back.answered(ask);"
                 "        let booked = self.carrying_back.booked;"
                 "        self.carrying_back"
+                "        self.carrying_back.booked"
                 "            && self.carrying_back.booked"
                 "                    !self.carrying_back.asked.values().any(in_hand)"
                 "                asked.ordered.is_none() && (self.carrying_back.lets(arrives, once, now) || kept())"
@@ -8312,6 +8314,7 @@ onLinux {
             && reading (
               codeSays "src/link/mod.rs, above its tests" linkCode ".booked" [
                 "        let booked = self.carrying_back.booked;"
+                "        self.carrying_back.booked"
                 "            && self.carrying_back.booked"
               ]
             )
@@ -8325,6 +8328,7 @@ onLinux {
                 "        if self.worker && !booked {"
                 "                 booked, and starts nothing such a worker asks but a gate, so each session \\"
                 "        if self.worker || !booked {"
+                "        self.carrying_back.booked"
                 "            && self.carrying_back.booked"
               ]
             )
@@ -8393,6 +8397,23 @@ onLinux {
               "                };"
               "                asked.ordered.is_none() && (self.carrying_back.lets(arrives, once, now) || kept())"
               "            })"
+              "    }"
+            ]
+            # The third run that reads the word, whole: whether
+            # something held the far end to its name before it said
+            # one, which weighs what it says as that machine's own
+            # word. By mycelium's own words it proves no sibling and
+            # lets in nothing the far end asks; what it is called
+            # from is not read here.
+            && linkRuns [
+              "    fn held_to_its_name_ahead(&self) -> bool {"
+              "        if self.proven {"
+              "            return self.pinned == membership::Pinned::ByAHand"
+              "                || self.its_maker_passed_its_way_on();"
+              "        }"
+              "        self.carrying_back.booked"
+              "            || (self.housed == Housed::InItsNode"
+              "                && matches!(self.dialled, Dialled::Placed | Dialled::Named))"
               "    }"
             ]
             # What `carried_back` asks last, of what this machine's
@@ -13521,6 +13542,101 @@ onLinux {
         # how many it keeps, and whether it outlives
         # a restart of its node, were not read.
         "frame Unbegun"
+        # The machine that made this one asking that the record of a
+        # stop the person said be kept in this machine's stops
+        # folder, or dropped from it. This machine's end of a link
+        # hands the ask to its node only where the link's key proved
+        # the other end, a hand pinned that key and this machine's
+        # record names that machine as the one that made it. An end
+        # weighed as a worker, a room beside this one among them, an
+        # end no key proved and one let in by a key pinned from a way
+        # passed on are each refused before the node is asked,
+        # answered as not its maker and said in the end's log, the
+        # id only where it could name a file. The node judges again
+        # who hands it the word (`makers_word`, as for a brake). It
+        # refuses unread an id that isn't 1 to 200 letters, digits,
+        # `.` and `-` or that opens with `.`, and a record too long;
+        # it refuses a link's end that names another machine than
+        # its own; and it answers that it has no folder where it
+        # holds none. Its log holds the id and how long the record
+        # is, never its words. No unit of core's names a node a
+        # stops folder (`--stops` is nowhere in modules at this
+        # change). Its file came in at mycelium 47d026a4; read at
+        # 346ed52c, the lock that brings it and names it in one
+        # change, in src/link/stops.rs whole, `stops` of
+        # src/link/starts.rs, and src/node/stops.rs down to the end
+        # of `stop_here`. How a record is written, replaced or made
+        # room for was read in the comments over `keep`, `overtaken`
+        # and `room_made` alone; what a kept record holds a session
+        # to, and which folder a node told of none reads, were not
+        # read. What proves an end (`proved`,
+        # `vouches_for_its_maker`) was not read again.
+        "frame Stops"
+        # The machine that made this one asking that this machine's
+        # agents' starts be stopped, resumed or listed. The end
+        # hands it on by the three that hold a stop's record (the
+        # key proved, pinned by a hand, the record naming the asker
+        # as its maker) and refuses each other end before the node
+        # is asked, answered as not its maker and said in its log.
+        # The node judges again who hands it the word
+        # (`makers_word`) and refuses a link's end that names
+        # another machine than its own. Then it stops its starts,
+        # resumes them, or changes nothing for a list, and answers
+        # whether they are stopped with its newest starts. By the
+        # end's own comment a resume lifts the person's stop and a
+        # list names the folders of the sessions begun here, which
+        # is why only its maker, proved, has either. Each ask and
+        # how it ended is logged with who asked. Its file came in
+        # at mycelium 080de8e5; read at 346ed52c, the lock that
+        # brings it and names it in one change, in
+        # src/link/starts_of.rs and src/node/starts_of.rs whole and
+        # `starts_of` of src/link/starts.rs. How many starts a list
+        # gives, and what a stop of starts holds off, were not read.
+        "frame StartsOf"
+        # A room beside this one asking whether the arrival of a
+        # carried session would be let here, before its carry tells
+        # the session anything. The end answers it itself. It weighs
+        # one only where the other end is no worker of this
+        # machine's, both have said they declare themselves workers
+        # and the command opens as an arrival's; every other start
+        # is refused unweighed. One weighed is judged by the steps
+        # an arrival asked is judged by (`arrival_let_by`: a pinned
+        # key or this node's dial proved the room, the start is an
+        # arrival from it and no more, and the end that made this
+        # machine told of the carry, or a seat's own lets it), and
+        # what that judging gives is let go: the mark is not made,
+        # the node is handed nothing and nothing starts. So a yes
+        # promises nothing; the arrival is judged again when it
+        # comes. Its log says a refusal four times at most while the
+        # link stands, and nothing of one it would let. Its file
+        # came in at mycelium 1d5787d3; read at 346ed52c, the lock
+        # that brings it and names it in one change, in
+        # src/link/weigh.rs whole and in `asks_an_arrival` and
+        # `arrival_let_by` of src/link/mod.rs. What `arrival_let_by`
+        # calls (`sibling_arrival`, `told_by_its_maker`,
+        # `let_as_a_seats_own`, `marking`) was not read: that
+        # `marking` writes nothing is held by its caller's comment.
+        "frame Weigh"
+        # Another machine's node asking how each session it names by
+        # id stands here: running, parked, carried to a machine it
+        # names, ended since a time, or unknown. The end hands the
+        # ask to its node only where something proved which machine
+        # the other end is (the key its link came in by, or this
+        # node's own dial) and it names at most 256 ids of at most
+        # 128 bytes each. A worker's end and a room beside this one,
+        # so proved, are answered as its maker is. A refusal is in
+        # the end's own words and is said once a reason in its log
+        # while the link stands. The node is asked as any asker at
+        # its own socket asks it (`Request::Stands`); by the frame's
+        # comment it changes nothing here. So a proved machine
+        # learns, of any id it can name, whether such a session runs
+        # here and where one went. Its file came in at mycelium
+        # 3b9dad76; read at 346ed52c, the lock that brings it and
+        # names it in one change, in src/link/stands.rs whole,
+        # `stands` of src/link/starts.rs and `Stands` of
+        # src/wire.rs. How the node answers the ask, and who else
+        # may ask it at its socket, were not read.
+        "frame Stands"
         # The machine that made this one handing its node a secret's
         # value, with the one command the person approved for it.
         # No end of this build sends one: a search of src at
@@ -14265,65 +14381,6 @@ onLinux {
         ${asks}
         bash ${./takes-each-receptor-s-say.sh} ${mycelium} ${sayings} || failed=1
         [ -z "$failed" ]
-        touch $out
-      '';
-
-    # pineapple's stop on everything asks each machine's own node to keep
-    # the stop first (modules/pineapple/src/pause/carry/node.rs):
-    # `mycelium stops keep -- MACHINE RECORD`, and to drop it by `stops
-    # drop` the same way. The mycelium core locks is from before that act,
-    # so its client reads no command in those words and ends 64, which
-    # pineapple takes as nothing asked and gives the machine its stop by a
-    # run, as before the act. This runs the locked client on the keep's
-    # words for real, a stand-in for the machine and the record, and holds
-    # how it ends and that it names the word it can't read: a lock whose
-    # client ended there in a way pineapple reads as a failure, which is
-    # any but 64, 76, 77 and 78, would have each stop fail where a run gave
-    # it. The word and the end are held to pineapple's source by its two
-    # lines, so a pineapple that asks or reads another fails here too. It
-    # fails at the lock that brings the act (mycelium #2252, its 1110th
-    # main), and is meant to: the change that moves the lock there takes
-    # this check away and gives the call its row in callers.nix, the words
-    # then being the lock's to take, so a lock moved with no hand stops
-    # there until one does. Not held: `stops drop`, which the same word
-    # opens; the words with a realm named before `stops`; what a node of
-    # this lock answers, since none is asked; and that the mycelium
-    # pineapple finds on its path is the locked one.
-    mycelium-reads-no-stops-yet =
-      let
-        asking = builtins.readFile ../pineapple/src/pause/carry/node.rs;
-        moved = lib.filter (mark: !marked mark asking) [
-          "const ACT: &str = \"stops\";"
-          "const UNREAD_HERE: i32 = 64;"
-        ];
-        owed =
-          "if this lock brings the act, take this check away and give the call a row in "
-          + "modules/mycelium/callers.nix";
-      in
-      assert lib.assertMsg (moved == [ ]) (
-        "modules/pineapple/src/pause/carry/node.rs no longer says "
-        + lib.concatStringsSep " and " moved
-        + ", which mycelium-reads-no-stops-yet holds the locked client to: "
-        + "hold it to what pineapple asks and reads now."
-      );
-      # Kept in Nix because the locked program and the words held come from
-      # this evaluation.
-      pkgs.runCommandLocal "mycelium-reads-no-stops-yet" { } ''
-        HOME=$(mktemp -d)
-        export HOME XDG_STATE_HOME=$HOME/state XDG_RUNTIME_DIR=$HOME/run
-        ended=0
-        timeout -k 5 30 ${mycelium} stops keep -- x '{}' </dev/null >said 2>&1 || ended=$?
-        if [ "$ended" != 64 ]; then
-          echo "the locked mycelium ended $ended on stops keep (124 or 137: it never ended)," \
-            "where pineapple reads 64 of a client from before the act" \
-            "(modules/pineapple/src/pause/carry/node.rs); ${owed}: $(cat said)" >&2
-          exit 1
-        fi
-        if ! grep -qF "unrecognized subcommand 'stops'" said; then
-          echo "the locked mycelium ended 64 on stops keep without saying it reads no such" \
-            "command, so it may know the act and refuse these words; ${owed}: $(cat said)" >&2
-          exit 1
-        fi
         touch $out
       '';
 
