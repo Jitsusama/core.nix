@@ -209,6 +209,12 @@ async fn a_session_sprouts_a_strict_lane_below_its_hold_counted_as_its_own() {
         ran.lines().any(|word| word == "--exactly"),
         "begun only in its folder as judged: {ran}"
     );
+    // Its command names no session to resume, so its holder is left
+    // untold of the echo.
+    assert!(
+        !ran.lines().any(|word| word == "--no-echo"),
+        "a command naming no session leaves its holder untold of the echo: {ran}"
+    );
     let book = fs::read_to_string(socket.with_file_name("starts.jsonl")).expect("a book");
     let line: Value = book
         .lines()
