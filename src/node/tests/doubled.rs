@@ -561,3 +561,31 @@ async fn a_start_the_book_keeps_as_the_persons_books_nothing() {
         "the person's start names no starter"
     );
 }
+
+// A test lead's row of 10 December 2026: a session here is held as a
+// hold only where the hold's record says its program is the process
+// the session says owns it. Here the hold w1's program is another
+// process, so skiff's OAR001 is held as no hold, and the book's start
+// of skiff's w1 names no session of the quest: kestrel's declarer
+// holds by the order before the book.
+#[tokio::test]
+async fn a_booked_hold_whose_program_is_another_process_books_nothing_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    said_held::holds(dir.path(), "w1", 7002, &["pi"]);
+    let here = [("s-oar1", "OAR001", json!({"owner": {"pid": 7001}}), true)];
+    let (mut shared, store) = skiff_rowing(dir.path(), &here, &[]);
+    shared.held = dir.path().join("held");
+    far_rowing(
+        &store,
+        ("s-oar2", "OAR002"),
+        ("kestrel", "w1"),
+        &json!({"subjects": ["harbour:oars"]}),
+    );
+    booked(&shared, &json!({"Agent": "fence"}), ("skiff", "w1"));
+    shared.read_sessions();
+    assert_eq!(
+        oar1_says(&shared),
+        (None, Some(json!("OAR002")), json!(["s-oar2"])),
+        "w1's program is not OAR001's process, so the book started neither"
+    );
+}
