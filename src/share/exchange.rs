@@ -39208,6 +39208,48 @@ mod tests {
         );
     }
 
+    // The same put-back where the other end has seen neither half,
+    // as a room given only to read stands with the machine that gave
+    // it the quest: the copy is two changes of its own past that
+    // end's word, not one, so it is not weighed, though its bytes
+    // are that end's text again.
+    #[test]
+    fn a_copy_two_changes_past_the_other_ends_word_is_left_as_it_is() {
+        let (skiff, tern, text) = names_terns_home();
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let took = tern.places.ledgers().read(QUEST).expect("tern's ledger");
+        let took = took.files[JOURNEY].version.clone();
+        forgets_what_landed(&tern);
+        tern.write("JOURNEY.md", &format!("{text}- a line of tern's\n"));
+        tern.exchange(&skiff).look().expect("tern looks");
+        tern.write("JOURNEY.md", &text);
+        tern.exchange(&skiff).look().expect("tern looks again");
+        let looked = tern.places.ledgers().read(QUEST).expect("tern's ledger");
+        let looked = looked.files[JOURNEY].state();
+        assert_eq!(
+            looked.version,
+            took.changed_on("tern").changed_on("tern"),
+            "tern holds the copy two changes of its own past what it took"
+        );
+        let files = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
+        let files = BTreeMap::from([(JOURNEY.to_owned(), files.files[JOURNEY].state())]);
+        let quest = QUEST.to_owned();
+        let mut far = tern.exchange(&skiff);
+        far.hear(Say::Holds { quest, files })
+            .expect("tern hears skiff");
+        let heard = tern.places.ledgers().read(QUEST).expect("tern's ledger");
+        assert_eq!(
+            heard.files[JOURNEY].state(),
+            looked,
+            "the entry stands as the look left it"
+        );
+    }
+
     // A change truly made and then put back, byte for byte as the
     // text landed, is a change the other end has seen the half of:
     // it holds another text at the very version the copy would be
