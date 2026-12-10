@@ -160,6 +160,28 @@ async fn a_sprout_beside_is_answered_the_address_its_lane_is_present_as() {
     );
 }
 
+// The same row: a session's hold is its own presence's word, so
+// where two say the lane's hold, one busy and one idle, which is the
+// lane's own can't be told, and the answer says neither. The word is
+// left out, as an answer from before it leaves it.
+#[tokio::test]
+async fn a_sprout_beside_is_answered_no_address_where_two_sessions_say_its_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let _ends = room.asks.ending_as("tern", "7a7a7a7a", None);
+    lane_present(&room.store, "tern", "7a7a7a7a", false);
+    let mut second = presence("lane-second", "SECOND");
+    second[crate::mesh::HELD_AS] = json!("7a7a7a7a");
+    second["state"] = json!("idle");
+    room.store.start_elsewhere("lane-second", "tern", second);
+    room.read_sessions();
+    assert_eq!(
+        asks_socket(&room, &sprout_on_tern()).await,
+        json!({"Ok": {"Sprouted": {"machine": "tern", "held": "7a7a7a7a"}}}),
+        "neither session's address, and no word for one"
+    );
+}
+
 // KP0L6A a5cfb495: a seat could begin a lane on a room beside its own
 // and end none: `holds ID end` asks the node's own socket, which a
 // room's session can't open, and the worker socket ended only the hold
