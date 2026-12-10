@@ -4,9 +4,17 @@
 //! come, the page is set again with them, as a save sets it, so the view
 //! stays on its words. A picture fetched once is read from the cache after,
 //! so it is there from the first frame.
+//!
+//! A page in the runtime folder asks for none. What is written there is a
+//! copy of words that came from another machine (the launcher writes the
+//! file a cloud session points him at there), and an address those words
+//! name would be fetched by this machine the moment the page opens: a way
+//! for them to learn it was read, and to reach whatever answers on this
+//! machine's own network. Such a page shows a picture fetched before, and
+//! a box for any other. A file he keeps anywhere else is his own.
 use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, mpsc};
 use std::time::Duration;
@@ -74,8 +82,39 @@ pub fn cached(src: &str) -> Option<Vec<u8>> {
     std::fs::read(kept_at(src)?).ok()
 }
 
+/// The runtime folder, where copies of another machine's words are written.
+/// A folder of the tests' own stands for it as they run, since they are
+/// threads of one process and can't each set the environment.
+fn runtime() -> Option<PathBuf> {
+    #[cfg(not(test))]
+    let named = std::env::var_os("XDG_RUNTIME_DIR");
+    #[cfg(test)]
+    let named = Some(tests::runtime().into_os_string());
+    named.filter(|folder| !folder.is_empty()).map(PathBuf::from)
+}
+
+/// Whether a page in `folder` is one written under `runtime`: there, or
+/// anywhere beneath it, by either folder's name or by where it leads.
+fn copied_into(folder: &Path, runtime: &Path) -> bool {
+    let leads = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    folder.starts_with(runtime) || leads(folder).starts_with(leads(runtime))
+}
+
+/// Asks for a picture a page in `folder` names to be fetched, once, unless
+/// the page is a copy in the runtime folder, which asks for none. A page
+/// in no folder is one read from no file, and asks.
+pub fn want_for(src: &str, folder: Option<&Path>) {
+    let copy = match (folder, runtime()) {
+        (Some(folder), Some(runtime)) => copied_into(folder, &runtime),
+        _ => false,
+    };
+    if !copy {
+        want(src);
+    }
+}
+
 /// Asks for a picture to be fetched, once.
-pub fn want(src: &str) {
+fn want(src: &str) {
     let fetcher = FETCHER.get_or_init(|| {
         let (wanted, asked_for) = mpsc::channel();
         let _ = std::thread::Builder::new()
@@ -140,4 +179,98 @@ fn fetch(agent: &ureq::Agent, src: &str) -> Result<(), String> {
     let fresh = kept.with_extension(format!("{}.part", std::process::id()));
     std::fs::write(&fresh, bytes).map_err(|e| e.to_string())?;
     std::fs::rename(&fresh, &kept).map_err(|e| e.to_string())
+}
+
+/// Whether a picture was asked for, as the tests ask.
+#[cfg(test)]
+pub fn asked(src: &str) -> bool {
+    FETCHER
+        .get()
+        .is_some_and(|fetcher| fetcher.asked.lock().is_ok_and(|asked| asked.contains(src)))
+}
+
+#[cfg(test)]
+pub mod tests {
+    use std::path::{Path, PathBuf};
+
+    use super::{asked, copied_into, want_for};
+    use crate::test_folder::TestFolder;
+
+    /// The folder that stands for the runtime one while the tests run.
+    pub fn runtime() -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("reader-runtime-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a runtime folder");
+        folder
+    }
+
+    #[test]
+    fn a_page_is_a_copy_in_the_runtime_folder_or_beneath_it_and_nowhere_else() {
+        let runtime = Path::new("/run/user/1000");
+        for (folder, copy) in [
+            ("/run/user/1000", true),
+            ("/run/user/1000/looks", true),
+            ("/run/user/10000", false),
+            ("/run/user", false),
+            ("/home/someone/notes", false),
+            ("notes", false),
+        ] {
+            assert_eq!(
+                copied_into(Path::new(folder), runtime),
+                copy,
+                "a page in {folder}, with the runtime folder at /run/user/1000"
+            );
+        }
+    }
+
+    #[test]
+    fn a_folder_that_leads_into_the_runtime_folder_is_one_of_its_copies() {
+        let dir = TestFolder::new("web-leads");
+        let runtime = dir.join("runtime");
+        std::fs::create_dir_all(runtime.join("looks")).expect("the runtime folder");
+        std::os::unix::fs::symlink(runtime.join("looks"), dir.join("alias")).expect("a link");
+        std::os::unix::fs::symlink(&runtime, dir.join("named")).expect("a link to it");
+        assert!(
+            copied_into(&dir.join("alias"), &runtime),
+            "a link into the runtime folder is read as where it leads"
+        );
+        assert!(
+            copied_into(&runtime.join("looks"), &dir.join("named")),
+            "a runtime folder named by a link is read as where it leads"
+        );
+        std::fs::create_dir_all(dir.join("elsewhere")).expect("a folder elsewhere");
+        let out = runtime.join("out");
+        std::os::unix::fs::symlink(dir.join("elsewhere"), &out).expect("a link out");
+        assert!(
+            copied_into(&out, &runtime),
+            "a folder named beneath the runtime folder is its copy wherever it leads"
+        );
+        assert!(
+            !copied_into(&dir, &runtime),
+            "the folder the runtime folder is in holds none of its copies"
+        );
+    }
+
+    #[test]
+    fn a_copy_asks_for_no_picture_and_a_page_of_his_own_asks() {
+        let own = TestFolder::new("web-own");
+        let copy = "https://reader.invalid/asked-by-a-copy.png";
+        want_for(copy, Some(&runtime()));
+        want_for(copy, Some(&runtime().join("beneath")));
+        assert!(
+            !asked(copy),
+            "a copy in the runtime folder asked for {copy}"
+        );
+        let his = "https://reader.invalid/asked-by-his-own.png";
+        want_for(his, Some(&own));
+        assert!(
+            asked(his),
+            "a page in a folder of his own never asked for {his}"
+        );
+        let unfiled = "https://reader.invalid/asked-by-no-file.png";
+        want_for(unfiled, None);
+        assert!(
+            asked(unfiled),
+            "a page read from no file never asked for {unfiled}"
+        );
+    }
 }
