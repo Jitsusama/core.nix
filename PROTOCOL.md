@@ -10995,7 +10995,11 @@ Each node serves one unix socket, `<runtime>/mycelium/<realm>.sock`,
 reachable only by its account. The runtime folder is `$AGENTS_RUNTIME_DIR`
 where that is set, else `$XDG_RUNTIME_DIR`, and on macOS, which has neither,
 the account's cache folder as `getconf DARWIN_USER_CACHE_DIR` names it. The
-harness's machine queue keeps its record there too.
+harness's machine queue keeps its record there too. Off macOS, where
+neither is set, it is the temporary folder, `$TMPDIR` else `/tmp`: a
+command run with no login's runtime folder, as a unit's or root's hand
+is, looks for its node there and finds none, so it names the socket
+with `--socket` or is given the account's runtime folder.
 
 On macOS the runtime folder was the account's temporary folder, `getconf
 DARWIN_USER_TEMP_DIR`, until a fenced command's `TMPDIR` hid it. For one
@@ -26520,6 +26524,12 @@ nothing being kept; where the folder beside its carries isn't there
 yet it tells only what is `unkept`.
 A session on a room reaches only its worker socket, which doesn't
 answer the ask, and is told so.
+It ends 0 with a line for each session told, and with none where
+nothing is kept or unkept; 69 where no node answers at the socket it
+looked for, which it names on stderr; and 1 for a refusal of the
+node's. A build from before the word reads `kept` as a hold's id and
+ends 1 saying `nothing is held as kept`, which says nothing of what
+is kept.
 
 ## Coming Next
 
