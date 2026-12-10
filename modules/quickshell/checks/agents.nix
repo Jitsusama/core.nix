@@ -217,7 +217,10 @@
     in
     pkgs.runCommandLocal "pi-tells-of-its-sessions-as-an-agent-source" { } ''
       cp ${../tests/pi-source.qml} pi-source.qml
-      ${copied [ "PiSource.js" ]}
+      ${copied [
+        "PiSource.js"
+        "launcher/MeshAddress.js"
+      ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}

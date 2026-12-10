@@ -275,6 +275,7 @@
   "launcher/Looks.js" = [
     "launcher/ForYou.js"
     "launcher/LookForm.js"
+    "launcher/MeshAddress.js"
     "launcher/Order.js"
     "launcher/Raised.js"
   ];
@@ -351,6 +352,7 @@
   ];
   "launcher/Orchestrators.qml" = [
     "launcher/AnswerIds.js"
+    "launcher/MeshAddress.js"
     "launcher/Order.js"
   ];
   "launcher/Pacing.js" = [
