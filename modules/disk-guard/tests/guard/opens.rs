@@ -245,9 +245,6 @@ fn a_folder_the_watch_forgot_is_watched_only_from_its_next_mark() {
     let first = watched(&mut guard, began).expect("a build's deps, watched from its first mark");
     // Made anew at its path, as a clean and a build leave it: the mark
     // went with the folder it was on, which the next hour's walk finds.
-    let aside = deps.with_file_name("deps-before");
-    fs::rename(&deps, &aside).unwrap();
-    fs::rename(&aside, &deps).unwrap_or_else(|error| panic!("{error}"));
     fs::remove_dir_all(&deps).unwrap();
     fs::create_dir(&deps).unwrap();
     let again = watched(&mut guard, began + 3700.0).expect("the deps made anew, watched again");

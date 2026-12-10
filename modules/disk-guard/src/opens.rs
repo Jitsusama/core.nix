@@ -18,8 +18,8 @@
 
 mod folders;
 
-pub use folders::handle;
-use folders::{Watched, folder, gone, key, mount};
+use folders::{Watched, folder, gone, key, mount, named, parts};
+pub use folders::{handle, mounted_again};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::io;
@@ -46,8 +46,9 @@ pub struct Watch {
     /// unlocked.
     groups: Mutex<Vec<Arc<Group>>>,
     /// Each watched directory, by its filesystem's id and file handle, the
-    /// way events name it, with the mount it was marked through.
-    dirs: Mutex<HashMap<Vec<u8>, Watched>>,
+    /// way events name it: each path it was marked by, with the mount it
+    /// was marked through there, the last marked last.
+    dirs: Mutex<HashMap<Vec<u8>, Vec<Watched>>>,
     /// The folders forgotten since [`Watch::tidy`] last said which, so
     /// what was heard of them can be forgotten too.
     forgot: Mutex<Vec<PathBuf>>,
@@ -224,7 +225,7 @@ impl Watch {
         // the group this folder was just marked in for want of a folder.
         self.keep(&key, dir, mount);
         drop(groups);
-        Ok(key)
+        Ok(named(&key, mount))
     }
 
     /// Watches `dir` as `key`, marked through `mount`. One watched at
@@ -232,16 +233,21 @@ impl Watch {
     /// unmounted and mounted again since, which dropped its mark with
     /// nothing said and left its key as it was: it is said as forgotten,
     /// since its opens went unheard from then until this mark, and passed
-    /// as heard throughout. Another path to a folder already watched
-    /// takes its place as before, forgetting nothing.
+    /// as heard throughout. Another path to a folder already watched is
+    /// kept beside the first, each with its own mount, so a folder marked
+    /// by two paths each walk has its remount noticed at both; an open in
+    /// it is named by the path marked last, as before.
     fn keep(&self, key: &[u8], dir: &Path, mount: u64) {
         let marked = Watched {
             dir: dir.to_owned(),
             mount,
         };
         let mut dirs = self.dirs.lock().unwrap_or_else(PoisonError::into_inner);
-        let before = dirs.insert(key.to_vec(), marked);
-        if before.is_some_and(|before| before.dir == dir && before.mount != mount) {
+        let paths = dirs.entry(key.to_vec()).or_default();
+        let at = paths.iter().position(|before| before.dir == dir);
+        let before = at.map(|at| paths.remove(at));
+        paths.push(marked);
+        if before.is_some_and(|before| before.mount != mount) {
             let mut forgot = self.forgot.lock().unwrap_or_else(PoisonError::into_inner);
             forgot.push(dir.to_owned());
         }
@@ -255,7 +261,7 @@ impl Watch {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .iter()
-            .map(|(key, watched)| (key.clone(), watched.clone()))
+            .flat_map(|(key, paths)| paths.iter().map(|watched| (key.clone(), watched.clone())))
             .collect();
         watched
             .into_iter()
@@ -273,14 +279,17 @@ impl Watch {
     fn give_back(&self, groups: &mut Vec<Arc<Group>>, gone: &[(Vec<u8>, Watched)]) {
         let mut dirs = self.dirs.lock().unwrap_or_else(PoisonError::into_inner);
         let mut forgot = self.forgot.lock().unwrap_or_else(PoisonError::into_inner);
-        dirs.retain(|key, watched| {
-            let went = gone
-                .iter()
-                .any(|(went, as_was)| went == key && as_was == watched);
-            if went {
-                forgot.push(watched.dir.clone());
-            }
-            !went
+        dirs.retain(|key, paths| {
+            paths.retain(|watched| {
+                let went = gone
+                    .iter()
+                    .any(|(went, as_was)| went == key && as_was == watched);
+                if went {
+                    forgot.push(watched.dir.clone());
+                }
+                !went
+            });
+            !paths.is_empty()
         });
         let live: HashSet<&[u8]> = dirs.keys().filter_map(|key| key.get(..8)).collect();
         groups.retain(|group| group.fsid.get().is_none_or(|fsid| live.contains(&fsid[..])));
@@ -304,14 +313,18 @@ impl Watch {
         std::mem::take(&mut *self.forgot.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
-    /// Whether the folder marked under `key` is still watched, rather than
-    /// forgotten as gone since: a folder made anew at its path has a key
-    /// of its own, so this tells the two apart where a path can't.
-    pub fn holds(&self, key: &[u8]) -> bool {
-        self.dirs
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .contains_key(key)
+    /// Whether the folder a mark answered `handle` for is still watched
+    /// through the mount it was marked through, rather than forgotten as
+    /// gone since: a folder made anew at its path has a key of its own,
+    /// and one mounted again a mount of its own, so this tells them apart
+    /// where a path can't.
+    pub fn holds(&self, handle: &[u8]) -> bool {
+        let Some((key, mount)) = parts(handle) else {
+            return false;
+        };
+        let dirs = self.dirs.lock().unwrap_or_else(PoisonError::into_inner);
+        dirs.get(key)
+            .is_some_and(|paths| paths.iter().any(|watched| watched.mount == mount))
     }
 
     /// The most groups this watch makes: half of the fanotify groups the
@@ -440,7 +453,7 @@ impl Watch {
                 let (key, name) = dfid_name(record).ok_or(Unreadable)?;
                 let dirs = self.dirs.lock().unwrap_or_else(PoisonError::into_inner);
                 let named = |watched: &Watched| watched.dir.join(OsStr::from_bytes(name));
-                return Ok(dirs.get(&key).map(named));
+                return Ok(dirs.get(&key).and_then(|paths| paths.last()).map(named));
             }
             records = &records[length..];
         }
@@ -467,10 +480,10 @@ fn dfid_name(record: &[u8]) -> Option<(Vec<u8>, &[u8])> {
 // cases build the bytes themselves and read them as a watch would.
 #[cfg(test)]
 mod tests {
-    use super::{Seen, Watch, Watched};
+    use super::{Seen, Watch, Watched, named};
     use std::collections::HashMap;
     use std::os::fd::OwnedFd;
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
     use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
     const HANDLE: [u8; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -508,7 +521,7 @@ mod tests {
     }
 
     /// The folder `dir`, as watched through mount `mount`.
-    fn through(dir: &str, mount: u64) -> Watched {
+    pub(super) fn through(dir: &str, mount: u64) -> Watched {
         Watched {
             dir: PathBuf::from(dir),
             mount,
@@ -526,7 +539,7 @@ mod tests {
             .dirs
             .lock()
             .unwrap()
-            .insert(key.clone(), through("/gone", 3));
+            .insert(key.clone(), vec![through("/gone", 3)]);
         let mut groups = vec![
             Arc::new(stand_in(None)),
             Arc::new(stand_in(Some(kept))),
@@ -544,7 +557,7 @@ mod tests {
         );
         let dirs = watch.dirs.lock().unwrap_or_else(PoisonError::into_inner);
         assert_eq!(
-            dirs.values().collect::<Vec<_>>(),
+            dirs.values().flatten().collect::<Vec<_>>(),
             [&through("/w", 3)],
             "a folder gone since it was marked was still watched"
         );
@@ -588,10 +601,15 @@ mod tests {
             .dirs
             .lock()
             .unwrap()
-            .insert(new.clone(), through("/w", 3));
+            .insert(new.clone(), vec![through("/w", 3)]);
+        let (old, new) = (named(&old, 3), named(&new, 3));
         assert!(watch.holds(&old), "a folder still watched wasn't held");
+        assert!(!watch.holds(&old[..5]), "bytes naming no folder were held");
         let mut groups = watch.groups.lock().unwrap().clone();
-        watch.give_back(&mut groups, &[(old.clone(), through("/w", 3))]);
+        watch.give_back(
+            &mut groups,
+            &[(old[..old.len() - 8].to_vec(), through("/w", 3))],
+        );
         assert!(!watch.holds(&old), "a forgotten folder was still held");
         assert!(
             watch.holds(&new),
@@ -599,63 +617,15 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_folder_marked_again_through_another_mount_is_said_as_forgotten_once() {
-        // An unmount drops every mark under it and says nothing, and the
-        // folder mounted again has the key it had: only its mount differs.
-        let watch = watch();
-        let key = watch.dirs.lock().unwrap().keys().next().unwrap().clone();
-        watch.keep(&key, Path::new("/w"), 3);
-        assert!(
-            watch.tidy_said().is_empty(),
-            "a folder marked again through the mount it had was forgotten"
-        );
-        watch.keep(&key, Path::new("/w"), 4);
-        assert_eq!(
-            watch.tidy_said(),
-            [PathBuf::from("/w")],
-            "a folder marked again through another mount passed as heard throughout"
-        );
-        assert!(watch.holds(&key), "the folder marked again lost its mark");
-        watch.keep(&key, Path::new("/w"), 4);
-        assert!(watch.tidy_said().is_empty(), "a remount was said twice");
-        watch.keep(&key, Path::new("/bound/w"), 5);
-        assert!(
-            watch.tidy_said().is_empty(),
-            "another path to a watched folder forgot the folder"
-        );
-    }
-
-    #[test]
-    fn a_folder_marked_again_since_it_was_read_as_gone_stays() {
-        let watch = watch();
-        let key = watch.dirs.lock().unwrap().keys().next().unwrap().clone();
-        let read = [(key.clone(), through("/w", 3))];
-        watch.keep(&key, Path::new("/w"), 4);
-        let mut groups = watch.groups.lock().unwrap().clone();
-        watch.give_back(&mut groups, &read);
-        assert!(
-            watch.holds(&key),
-            "a folder marked again through its new mount was forgotten as the one it was"
-        );
-    }
-
-    impl Watch {
-        /// What the watch has to say as forgotten, which saying takes.
-        fn tidy_said(&self) -> Vec<PathBuf> {
-            std::mem::take(&mut *self.forgot.lock().unwrap())
-        }
-    }
-
     /// A watch over `/w`, by [`HANDLE`], through mount 3, that reads what
     /// it's given and holds no fanotify group.
-    fn watch() -> Watch {
+    pub(super) fn watch() -> Watch {
         let mut key = 7_u64.to_ne_bytes().to_vec();
         key.extend_from_slice(&1_i32.to_ne_bytes());
         key.extend_from_slice(&HANDLE);
         Watch {
             groups: Mutex::new(vec![Arc::new(stand_in(None))]),
-            dirs: Mutex::new(HashMap::from([(key, through("/w", 3))])),
+            dirs: Mutex::new(HashMap::from([(key, vec![through("/w", 3)])])),
             forgot: Mutex::new(Vec::new()),
             me: 0,
         }
@@ -664,7 +634,7 @@ mod tests {
     /// A directory and name record for [`HANDLE`], of type 1 on
     /// filesystem 7, naming `lib.rlib`, as `alter` leaves it before its
     /// length is filled in.
-    fn record(alter: impl FnOnce(&mut Vec<u8>)) -> Vec<u8> {
+    pub(super) fn record(alter: impl FnOnce(&mut Vec<u8>)) -> Vec<u8> {
         let mut record = vec![libc::FAN_EVENT_INFO_TYPE_DFID_NAME, 0, 0, 0];
         record.extend_from_slice(&7_u64.to_ne_bytes());
         record.extend_from_slice(&u32::try_from(HANDLE.len()).unwrap().to_ne_bytes());
@@ -692,7 +662,7 @@ mod tests {
 
     /// The bytes of an open by another process carrying `records`, in an
     /// event of version `vers`.
-    fn read_bytes(vers: u8, records: &[u8]) -> Vec<u8> {
+    pub(super) fn read_bytes(vers: u8, records: &[u8]) -> Vec<u8> {
         let header = size_of::<libc::fanotify_event_metadata>();
         let metadata = libc::fanotify_event_metadata {
             event_len: u32::try_from(header + records.len()).unwrap(),

@@ -315,6 +315,7 @@ impl Guard {
         if !self.listening.load(Ordering::SeqCst) {
             return;
         }
+        let again = uses.mounted_again(&marked);
         for dir in gone.iter().chain(forgot) {
             uses.heard.remove(dir);
         }
@@ -334,6 +335,10 @@ impl Guard {
             }
             uses.watching(&dir, at);
             uses.marked(&dir, at, handle);
+        }
+        drop(uses);
+        if let Some(again) = again {
+            say!("{again}");
         }
     }
 
