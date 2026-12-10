@@ -351,6 +351,66 @@ mod tests {
         );
     }
 
+    /// As [`ran`], for a command that may run nothing: whether its
+    /// words ended well too.
+    fn ran_or_not(began: &Path, cut: &Path, command: &[&str]) -> (bool, String, String) {
+        let command: Vec<String> = command.iter().map(|&word| word.to_owned()).collect();
+        let words =
+            begun_in_a_tree_cut(cut, "sprout-1-0a1b2c3d", Path::new("areas/rows"), &command);
+        let (program, arguments) = words.split_first().expect("a program");
+        let out = Command::new(program)
+            .args(arguments)
+            .current_dir(began)
+            .output()
+            .expect("it runs");
+        (
+            out.status.success(),
+            String::from_utf8(out.stdout).expect("text"),
+            String::from_utf8(out.stderr).expect("text"),
+        )
+    }
+
+    /// What a command that resumes a session says last where no tree
+    /// is cut for its zone.
+    const RESUMES_NOWHERE: &str =
+        "mycelium: no tree was cut for areas/rows, so the session it resumes begins nowhere";
+
+    // A lead's order of 9 December 2026: a command that resumes a
+    // session ran where it stood when its tree's cut failed, at its
+    // first run or at one after a park. Pi found the session's log
+    // under another folder there and asked, of a terminal nobody was
+    // at, whether to fork it into this one, so the seat sat on that
+    // question. It runs nothing and says why last, whoever asked it.
+    #[test]
+    fn a_resume_whose_tree_isnt_cut_runs_nothing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let began = dir.path().canonicalize().expect("it resolves");
+        let cut = began.join("cut");
+        crate::stand_in::program(&cut, "#!/bin/sh\necho 'no room for a tree' >&2\nexit 3\n");
+        for resuming in [
+            ["sh", "-c", "echo ran", "pi", "--session", "s-1"].as_slice(),
+            ["sh", "-c", "echo ran", "pi", "--session=s-1"].as_slice(),
+            [
+                "sh",
+                "-c",
+                "echo ran",
+                "pi",
+                "--model",
+                "m",
+                "--session",
+                "s-1",
+            ]
+            .as_slice(),
+        ] {
+            let (well, out, err) = ran_or_not(&began, &cut, resuming);
+            assert_eq!(
+                (well, out.as_str(), err.lines().next_back()),
+                (false, "", Some(RESUMES_NOWHERE)),
+                "{resuming:?} runs nothing, saying so last: {err}"
+            );
+        }
+    }
+
     // A cut that asks something on its terminal would hold the session
     // back with nobody there to answer, so it reads nothing there.
     #[test]

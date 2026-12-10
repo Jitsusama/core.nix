@@ -30262,6 +30262,8 @@ mod tests {
     mod runs_made_alike;
     // And a start that names a zone where the cut of a tree fails.
     mod treeless;
+    // And a start that names a folder this machine hasn't.
+    mod resumed_where;
     // And whom a node tells how a carry it carried on ended.
     mod told_ordered;
     // And a session a room tells of the room it links itself.
