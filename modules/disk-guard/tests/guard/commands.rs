@@ -52,8 +52,15 @@ fn a_thread_put_at_idle_priority_says_it_is_and_no_other_does_for_it() {
     });
     let (before, after) = lowered.join().unwrap();
     assert!(after, "idle once it was put there");
-    // As the case's own thread is, whatever the build runs it at.
-    assert_eq!(before, at_idle(), "and a thread beside it is as it was");
+    // Read apart from what is asked: a thread is idle by its policy.
+    let idle_here =
+        guards_policy() & !(libc::SCHED_RESET_ON_FORK as u32) == libc::SCHED_IDLE as u32;
+    assert_eq!(
+        at_idle(),
+        idle_here,
+        "a thread beside it is as its policy says"
+    );
+    assert_eq!(before, idle_here, "as the one lowered was before");
 }
 
 #[test]

@@ -36,10 +36,11 @@
   only by the hold it started under on the machine holding it,
   the void told that it started and the cell's address, or
   that it failed and why, then his words whole, and any other line, one that forbids by
-  word or by a count of none, asks however its mark is set, on the thing it starts, on
-  one of the three words after it whatever leads it, or anywhere in six words in all, a
-  mark standing alone read with the word before it and no colon before the mark setting
-  a task off, or speaks of a
+  word or by a count of none, asks however its mark is set, on the thing it starts or a
+  word before it, on one of the three words after it whatever leads it, or on its last
+  word, a mark standing alone read with the word before it and a wide mark as his own,
+  no colon setting a task off but one on the thing or, in more than six words, on one of
+  the three after it, and never one in a word of marks alone, or speaks of a
   session there already among them, is the void's; and a line said over a window the agents
   daemon names
   no session for is said over the cell whose own window it is, pane said or not, else over
@@ -48,7 +49,10 @@
   could be, one held here believed over one elsewhere saying its window, over nobody where
   the cell's machine can't be reached or the windows daemon hasn't answered, the cell named
   by its address in capitals, only where that is the shape of one before capitals, and by
-  its title on one line of what's seen, parted at any line end and never cut through a
-  character, as whom the daemon names is, and a reading that names it the same kept as
-  it was
+  its title on one line of what's seen, parted at any line end, read only so far, half a
+  character with no other left out, a letter's stacked marks held to three and a mark on no
+  letter dropped, cut never through a pair of halves nor between a letter and its marks, as
+  whom the daemon names is, only where the address the daemon gives is the shape of one,
+  the shell's reading standing in and read again where it isn't, and a reading that names
+  it the same kept as it was
 ''

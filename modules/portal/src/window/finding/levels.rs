@@ -131,7 +131,7 @@ impl<Out: Write> Window<Out> {
             // list is said to hold.
             Lists::Search => every().map_or(0, |kept| wrote::could(&ordered(""), &kept, &read)),
             Lists::Keys => help::holds(),
-            Lists::Buffers => self.buffered().len(),
+            Lists::Buffers => self.buffers.addresses().count(),
             Lists::All => Lists::WITHIN.len(),
         };
         let cells = || ordered(typed).into_iter();

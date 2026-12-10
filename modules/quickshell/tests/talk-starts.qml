@@ -34,14 +34,20 @@ QtObject {
             "  start   a\tcell  now", "start a fresh cloud pi session for it",
             "start 3 cells", "start 12 cells", "start me another cell",
             "start a cell: is the gate red?", "start a cell to ask: why is the gate red?",
-            // A task that asks is still a task: set off by a colon however short and
-            // wherever the colon stands, or asking past the third word after the thing
-            // it starts in a line of more than six words.
-            "start a cell: gate red?", "start a cell to review this change?", "start 10 cells",
-            "please spin up a cloud cell to see why it is red?",
-            "start a cell now: gate red?", "start a cell for this: is it red?",
+            // A task that asks is still a task where a colon sets it off: on the thing
+            // however short the line, standing alone after it, or in a line of more than
+            // six words on one of the three words after the thing.
+            "start a cell: gate red?", "start 10 cells", "start a cell : gate red ?",
+            "start a cell for this: is it red?", "start a cell now: is it red?",
             "please start a cell : is the gate red ?",
-            "please start a new cell to review this change?"];
+            "start a cell to review this: is it right?",
+            "start a cell now: red? it was green before",
+            "please spin up a cloud cell to mend this: why is it red?",
+            // A mark past the third word after the thing, with more said after it, is
+            // its task's, and a mark that is no question mark asks nothing.
+            "start a cell to review this change? then merge it",
+            "start a cell to mend the gate! it is red", "start a cell & a session for it",
+            "start a cell - then say how it went"];
         Expect.same("a line that begins by starting a cell or a session begins a start",
             begun.filter(line => !Starts.begins(line)), []);
         // Any other line goes to the void as it always did: one that only mentions a cell,
@@ -75,12 +81,36 @@ QtObject {
             // from its first word, each of these began a paid cell (a council, 2026-12-10).
             "please spin up a cloud cell now?", "please spin up a cloud cell for this?",
             "please spin up a cloud cell or not yet?", "please start a cell to review this?",
-            "start up a fresh cloud pi session for the gate?",
+            "start up a new cloud cell for the gate?",
             // A mark standing alone further on is its word's, and a mark with more said
-            // after it still asks.
+            // after it still asks, as far as the third word after the thing.
             "start a cell or not yet ?", "please start a new cell for this ?",
             "start a cell now? or wait for the gate", "start a session or not? I can't tell",
-            "please start a cell or wait ?! the gate is still red"];
+            "please start a cell or wait ?! the gate is still red",
+            "start a cell or not yet? I can't tell which",
+            "start a cell or not yet ? I can't tell which",
+            "start a cell or not yet ?! I can't tell which",
+            // A line that ends by asking asks, however far its end is from the thing:
+            // read no further than the third word, each of these began a paid cell, a
+            // task typed as a question among them (a council, 2026-12-10).
+            "start a cell or wait for the gate?", "start a cell or not just yet?",
+            "start a cell in the world repo?", "start a cell for this, or not yet?",
+            "please start a cell or is it too early?", "start a cell to review this change?",
+            "please spin up a cloud cell to see why it is red?",
+            "please start a new cell to review this change?",
+            "start a cell to add \"?\" to the unwraps", "start a cell or wait\uff1f",
+            // A colon on a word after the thing sets no task off in a line of six words
+            // or fewer, nor further on than the third word after the thing in a longer
+            // one, and the word that bears it asks where it bears a mark: read on any
+            // word, the first of these began a paid cell where it had asked (a
+            // council, 2026-12-10).
+            "start a cell now: gate red?", "start a session re: the gate?",
+            "start a cell :) or not?", "start a cell or wait a bit: thoughts?",
+            "start a cell :) or is it not the time yet?",
+            "start a cell or should I wait?",
+            "start a cell to ask?: why is the gate red",
+            // A mark before the thing asks as one on it does.
+            "start? a cell", "start a? cell to mend the gate", "please? start a cell now"];
         Expect.same("a line that asks as it begins is the void's, however led or marked",
             queried.filter(line => Starts.begins(line)), []);
         Expect.same("a line that doesn't begin by starting one is the void's",

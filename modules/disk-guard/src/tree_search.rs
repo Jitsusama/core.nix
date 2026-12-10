@@ -32,6 +32,32 @@ pub fn commit_ended(done: std::io::Result<()>) -> std::io::Result<()> {
     }
 }
 
+/// What a count does about a commit not back in its second, or one not
+/// asked at all, since an earlier commit the guard asked for is still
+/// out, on whichever disk.
+///
+/// Where the count is `idle`, at idle priority as the guard's by night
+/// is, it is left: `sync` commits in its caller's own time, and every
+/// writer on the disk would wait behind a commit whose thread the
+/// machine's load keeps from the processor. The count goes on, and
+/// stands down if a stamp lands under it. A commit left so waits in
+/// the kernel, where nothing ends its thread: a guard told to stop
+/// meanwhile is held until it lands, within the disk's commit interval
+/// (`crate::linux`), since only the sync this leaves out would free it.
+///
+/// A count asked by hand, at its caller's priority, has `sync` commit
+/// then, which writes files' data out too and frees the one waiting.
+///
+/// # Errors
+///
+/// When `sync` was asked and failed.
+pub fn late_commit(idle: bool, sync: impl FnOnce() -> std::io::Result<()>) -> std::io::Result<()> {
+    if idle {
+        return Ok(());
+    }
+    sync()
+}
+
 /// A name of a file in a folder: the key's offset is the folder.
 pub const INODE_REF: u32 = 12;
 /// A name that didn't fit beside the others: the folder is in the item.
@@ -419,26 +445,14 @@ mod search {
         /// Commits the transaction under way, where there is one, and
         /// waits for it, as every commit the guard asks for is waited
         /// for (`crate::linux::commit_now`): a second, on a thread of
-        /// its own, so a commit held up behind another neither holds
-        /// the count nor a guard told to stop. A commit writes the
-        /// disk's trees alone, far less than a sync of the disk.
-        ///
-        /// One not back by then is left to land in its own time where
-        /// the count runs at idle priority, as the guard's by night
-        /// does: `syncfs` commits in its caller's own time, and every
-        /// writer on the disk would wait behind a commit whose thread
-        /// the machine's load keeps from the processor. The count goes
-        /// on, and stands down if a stamp lands under it. A count
-        /// asked by hand, at its caller's priority, asks `syncfs`
-        /// then, which writes files' data out too.
+        /// its own, so a commit held up behind another doesn't hold
+        /// the count. A commit writes the disk's trees alone, far less
+        /// than a sync of the disk. What follows one not back by then,
+        /// or not asked, is `late_commit`'s to say.
         fn settle(&self) -> io::Result<()> {
             let dir = &self.dir;
-            let late = || {
-                if crate::commands::at_idle() {
-                    return Ok(());
-                }
-                crate::linux::sync_filesystem(dir)
-            };
+            let idle = crate::commands::at_idle();
+            let late = || super::late_commit(idle, || crate::linux::sync_filesystem(dir));
             super::commit_ended(crate::linux::commit_now(dir, late))
         }
 

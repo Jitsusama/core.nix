@@ -1,0 +1,331 @@
+//! The machine's guard counting disks of more than one kind by night:
+//! which nights end without a word, which say that nothing was counted,
+//! and which root each disk is counted through. Linux only, as the
+//! cases beside these are.
+
+use crate::counting_by_night::{
+    ELSEWHERE, NIGHT, PATIENCE, also, begins, declaring, found, heard_only, hearing, still, until,
+};
+use crate::daemon::{Home, walks};
+use disk_guard::accounting::{Counted, kept};
+use disk_guard::config::{Class, Config, Scope};
+use disk_guard::counting::said::{NOTHING_COUNTED, another_kind};
+use disk_guard::daemon::{Counter, Guard, Lies};
+use std::fs;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+
+#[test]
+fn a_disk_of_another_kind_is_passed_over_with_nothing_journalled_for_it() {
+    let home = Home::new();
+    let mut config = declaring(&home);
+    // First by its name, so the disk after it shows the count went on.
+    also(&mut config, "a first", std::path::Path::new(ELSEWHERE));
+    let mut guard = home.guard(config);
+    let counter: Counter = Arc::new(move |root, _, _, _, _| {
+        if root.starts_with(ELSEWHERE) {
+            return Err(another_kind(root));
+        }
+        found(root)
+    });
+    guard.count_with(counter);
+    still(&mut guard);
+    let heard = hearing(&mut guard);
+    until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
+    let walks = walks(&home, "account");
+    assert_eq!(walks.len(), 1, "one line, for the disk counted: {walks:?}");
+    assert_eq!(walks[0].get("cut_short"), None, "which ran through");
+    assert_eq!(kept(&home.root.join("state")).len(), 1, "and is kept");
+    heard_only(&heard, &[]);
+}
+
+#[test]
+fn a_machine_whose_disks_are_all_of_another_kind_ends_each_night_without_a_word() {
+    let home = Home::new();
+    let mut guard = home.guard(declaring(&home));
+    let (heard, asked) = refusing(&mut guard);
+    until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
+    taken_up(&mut guard);
+    let tried = asked.load(Ordering::Relaxed);
+    assert_eq!(tried, 1, "not tried again this night");
+    assert_eq!(walks(&home, "account"), [0u8; 0], "nothing is journalled");
+    // No line names a mend, since none mends a disk of another kind.
+    heard_only(&heard, &[]);
+    assert!(begins(&mut guard, NIGHT + 20.0 * 3600.0), "but tomorrow");
+}
+
+/// Has `guard`, held still, answer each root as on a disk of another
+/// kind, and gives what it hears from then on and how many roots it
+/// was asked through.
+fn refusing(guard: &mut Guard) -> (Arc<Mutex<Vec<String>>>, Arc<AtomicUsize>) {
+    let asked = Arc::new(AtomicUsize::new(0));
+    let noted = Arc::clone(&asked);
+    let counter: Counter = Arc::new(move |root, _, _, _, _| {
+        noted.fetch_add(1, Ordering::Relaxed);
+        Err(another_kind(root))
+    });
+    guard.count_with(counter);
+    still(guard);
+    (hearing(guard), asked)
+}
+
+/// Each root a guard's counter was asked through.
+type Asked = Arc<Mutex<Vec<std::path::PathBuf>>>;
+
+/// A guard of `config` whose counter answers each root as `by` has
+/// it, with what it hears and each root it was asked through. A root
+/// on no disk, or a link, lies where a count reads, whatever the disk
+/// the case runs on.
+fn answering(
+    home: &Home,
+    config: Config,
+    by: impl Fn(&std::path::Path) -> std::io::Result<Option<Counted>> + Send + Sync + 'static,
+) -> (Guard, Arc<Mutex<Vec<String>>>, Asked) {
+    let mut guard = home.guard(config);
+    let asked = Asked::default();
+    let noted = Arc::clone(&asked);
+    let counter: Counter = Arc::new(move |root, _, _, _, _| {
+        noted.lock().unwrap().push(root.to_owned());
+        by(root)
+    });
+    guard.count_with(counter);
+    let read: Lies = Arc::new(|_| true);
+    guard.count_lies_with(read);
+    still(&mut guard);
+    let heard = hearing(&mut guard);
+    (guard, heard, asked)
+}
+
+/// Steps `guard` until the count that ended is taken up, which begins
+/// no other this night.
+fn taken_up(guard: &mut Guard) {
+    let began = test_pace::Timed::start();
+    while begins(guard, NIGHT) {
+        assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
+        std::thread::yield_now();
+    }
+}
+
+#[test]
+fn a_disk_of_another_kind_keeps_no_night_silent_whose_other_disk_failed() {
+    let home = Home::new();
+    let mut config = declaring(&home);
+    also(&mut config, "a first", std::path::Path::new(ELSEWHERE));
+    let (mut guard, heard, _) = answering(&home, config.clone(), |root| {
+        if root.starts_with(ELSEWHERE) {
+            return Err(another_kind(root));
+        }
+        Err(std::io::Error::other("the tree wouldn't read"))
+    });
+    until(&mut guard, NIGHT, &|| heard.lock().unwrap().len() > 1);
+    heard_only(&heard, &["the tree wouldn't read", NOTHING_COUNTED]);
+}
+
+#[test]
+fn a_root_on_no_disk_where_a_count_reads_keeps_no_night_silent() {
+    // As one whose disk isn't mounted yet.
+    let home = Home::new();
+    let mut config = elsewhere(&home);
+    also(&mut config, "not there", &home.root.join("not mounted yet"));
+    let (mut guard, heard, asked) = answering(&home, config, |root| Err(another_kind(root)));
+    until(&mut guard, NIGHT, &|| !heard.lock().unwrap().is_empty());
+    heard_only(&heard, &[NOTHING_COUNTED]);
+    assert_eq!(
+        asked.lock().unwrap().len(),
+        1,
+        "the one disk there is tried"
+    );
+}
+
+#[test]
+fn a_link_in_a_root_s_place_where_a_count_reads_keeps_no_night_silent() {
+    // It may lead to a disk a count reads.
+    let home = Home::new();
+    let mut config = elsewhere(&home);
+    let link = home.root.join("link");
+    std::os::unix::fs::symlink(&home.root, &link).unwrap();
+    also(&mut config, "linked", &link);
+    let (mut guard, heard, _) = answering(&home, config, |root| Err(another_kind(root)));
+    until(&mut guard, NIGHT, &|| heard.lock().unwrap().len() > 1);
+    heard_only(&heard, &["is reached through a link", NOTHING_COUNTED]);
+}
+
+#[test]
+fn a_night_with_no_root_to_count_through_says_that_nothing_was_counted() {
+    let home = Home::new();
+    let mut config = elsewhere(&home);
+    config.account.classes.clear();
+    let rootless = Class::default();
+    config
+        .account
+        .classes
+        .insert("rootless".to_owned(), rootless);
+    let (mut guard, heard, asked) = answering(&home, config, |root| Err(another_kind(root)));
+    until(&mut guard, NIGHT, &|| !heard.lock().unwrap().is_empty());
+    heard_only(&heard, &[NOTHING_COUNTED]);
+    assert_eq!(asked.lock().unwrap().len(), 0, "no disk is tried");
+}
+
+#[test]
+fn roots_a_machine_never_made_on_disks_of_another_kind_leave_its_nights_silent() {
+    // A machine with no disk a count reads, declaring what a module
+    // declares for every machine: a folder nobody made, and a link.
+    let home = Home::new();
+    let mut config = elsewhere(&home);
+    also(&mut config, "never made", &home.root.join("go/pkg/mod"));
+    let link = home.root.join("link");
+    std::os::unix::fs::symlink(&home.root, &link).unwrap();
+    also(&mut config, "linked", &link);
+    let (mut guard, heard, asked) = answering(&home, config, |root| Err(another_kind(root)));
+    let nowhere: Lies = Arc::new(|_| false);
+    guard.count_lies_with(nowhere);
+    until(&mut guard, NIGHT, &|| asked.lock().unwrap().len() == 1);
+    taken_up(&mut guard);
+    // The link is said once, as on any machine; no night names a mend.
+    heard_only(&heard, &["is reached through a link"]);
+    assert_eq!(walks(&home, "account"), [0u8; 0], "nothing is journalled");
+    assert!(begins(&mut guard, NIGHT + 20.0 * 3600.0), "but tomorrow");
+}
+
+#[test]
+fn a_root_asked_where_the_folder_above_it_lies_is_lost_only_on_a_disk_a_count_reads() {
+    // The guard's own question, of the disk the case runs on: a root
+    // that isn't there lies where the nearest folder above it does,
+    // and /proc is on no disk a count reads.
+    let home = Home::new();
+    let mut config = elsewhere(&home);
+    also(
+        &mut config,
+        "never made",
+        std::path::Path::new("/proc/never/made"),
+    );
+    let mut guard = home.guard(config);
+    let (heard, asked) = refusing(&mut guard);
+    until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
+    taken_up(&mut guard);
+    heard_only(&heard, &[]);
+}
+
+/// A machine's config whose one class is rooted on a disk of another
+/// kind, counted at any hour.
+fn elsewhere(home: &Home) -> Config {
+    let mut config = home.config("100%", "100%");
+    config.scope = Scope::System;
+    config.account.hours = None;
+    also(&mut config, "a first", std::path::Path::new(ELSEWHERE));
+    config
+}
+
+#[test]
+fn a_call_the_kernel_doesnt_offer_within_a_count_is_a_count_that_failed_and_says_so() {
+    let home = Home::new();
+    let (mut guard, heard, _) = answering(&home, declaring(&home), |_| {
+        // What a call a filter refuses as unimplemented comes back as:
+        // the kind a disk of another kind has, without its word.
+        Err(std::io::Error::from_raw_os_error(libc::ENOSYS))
+    });
+    until(&mut guard, NIGHT, &|| heard.lock().unwrap().len() > 1);
+    heard_only(&heard, &["tried again tomorrow", NOTHING_COUNTED]);
+    let walk = &walks(&home, "account")[0];
+    assert_eq!(walk["cut_short"], true, "and it is journalled: {walk}");
+}
+
+#[test]
+fn a_disk_is_counted_through_the_first_root_there_as_its_own_count_begins() {
+    let home = Home::new();
+    let mut config = home.config("100%", "100%");
+    config.scope = Scope::System;
+    config.account.hours = None;
+    let (gone, stays) = (home.root.join("gone"), home.root.join("stays"));
+    fs::create_dir(&gone).unwrap();
+    fs::create_dir(&stays).unwrap();
+    // By their names: the disk of another kind, then this one's roots.
+    also(&mut config, "a first", std::path::Path::new(ELSEWHERE));
+    also(&mut config, "b gone", &gone);
+    also(&mut config, "c stays", &stays);
+    let removed = gone.clone();
+    let (mut guard, heard, asked) = answering(&home, config, move |root| {
+        if root.starts_with(ELSEWHERE) {
+            // Its owner removes the next disk's first root while the
+            // disk before it is counted.
+            fs::remove_dir(&removed).unwrap();
+            return Err(another_kind(root));
+        }
+        found(root)
+    });
+    until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
+    let asked = asked.lock().unwrap();
+    let each = [std::path::PathBuf::from(ELSEWHERE), stays];
+    assert_eq!(
+        *asked, each,
+        "through the root that is there, not the one gone"
+    );
+    heard_only(&heard, &[]);
+    assert_eq!(kept(&home.root.join("state")).len(), 1, "and it is kept");
+}
+
+#[test]
+fn a_disk_s_only_root_removed_during_the_night_is_a_night_that_counted_nothing() {
+    let home = Home::new();
+    let mut config = elsewhere(&home);
+    let gone = home.root.join("gone");
+    fs::create_dir(&gone).unwrap();
+    also(&mut config, "b gone", &gone);
+    let removed = gone.clone();
+    let (mut guard, heard, asked) = answering(&home, config, move |root| {
+        // Its owner removes the next disk's one root while the disk
+        // before it, of another kind, is counted.
+        fs::remove_dir(&removed).unwrap();
+        Err(another_kind(root))
+    });
+    until(&mut guard, NIGHT, &|| !heard.lock().unwrap().is_empty());
+    // By the roots as the last look found them, not the night's first.
+    heard_only(&heard, &[NOTHING_COUNTED]);
+    let each = [std::path::PathBuf::from(ELSEWHERE)];
+    assert_eq!(*asked.lock().unwrap(), each, "the root gone is not asked");
+}
+
+#[test]
+fn a_count_that_failed_names_its_command_with_the_root_as_a_shell_reads_it() {
+    let home = Home::new();
+    let mut config = home.config("100%", "100%");
+    config.scope = Scope::System;
+    config.account.hours = None;
+    // A name that would run as a command of its own, pasted as it is.
+    let named = home.root.join("a; b");
+    fs::create_dir(&named).unwrap();
+    also(&mut config, "named", &named);
+    let (mut guard, heard, _) = answering(&home, config, |_| {
+        Err(std::io::Error::other("the tree wouldn't read"))
+    });
+    until(&mut guard, NIGHT, &|| heard.lock().unwrap().len() > 1);
+    let typed = format!("account --count '{}'`", named.display());
+    heard_only(&heard, &[&typed, NOTHING_COUNTED]);
+}
+
+#[test]
+fn a_real_count_of_a_disk_of_another_kind_says_so_by_its_own_word() {
+    use disk_guard::cli::uncounted;
+    use disk_guard::counting::said::is_another_kind;
+    use terminal_kit::Exit;
+    // /proc is no Btrfs disk on any machine, and the count's answer
+    // for it is what the night's silence and the exit by hand turn on.
+    let home = Home::new();
+    let proc = std::path::Path::new("/proc");
+    let classes = declaring(&home).account.classes;
+    let state = home.root.join("state");
+    let counted = disk_guard::counting::disk(proc, &classes, &[], &state, &|| false);
+    let error = counted.map(|_| ()).unwrap_err();
+    assert!(is_another_kind(&error), "by its payload: {error:?}");
+    assert_eq!(uncounted(&error, proc).exit, Exit::Unavailable, "{error}");
+    // A call the kernel doesn't offer has the same kind of error and
+    // is a count that failed, by night and by hand.
+    let unoffered = std::io::Error::from_raw_os_error(libc::ENOSYS);
+    assert_eq!(unoffered.kind(), error.kind(), "one kind of error");
+    assert!(!is_another_kind(&unoffered), "{unoffered:?}");
+    assert_eq!(
+        uncounted(&unoffered, proc).exit,
+        Exit::Failed,
+        "{unoffered}"
+    );
+}

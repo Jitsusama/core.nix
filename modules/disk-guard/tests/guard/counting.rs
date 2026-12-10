@@ -719,7 +719,17 @@ fn a_class_cut_short_between_two_reads_isnt_kept_with_the_subvolume_read_after()
     // the read after the tree kept is asked as it stands.
     disk.files.get_mut(&HOME).unwrap().truncate(3);
     disk.touch(HOME);
+    scanned(&disk);
     let third = count(&disk);
+    let read_again = scanned(&disk);
+    assert!(
+        read_again.contains(&HOME),
+        "home is read again: {read_again:?}"
+    );
+    assert!(
+        !read_again.contains(&NESTED),
+        "and not the one after the tree: {read_again:?}"
+    );
     assert_eq!(
         third.unnamed, [0u32; 0],
         "the subvolume read after it kept nothing as cut short: none of its own was"

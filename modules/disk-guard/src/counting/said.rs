@@ -24,13 +24,52 @@ pub fn stands_down_for(held: bool, may: bool, powered: bool) -> &'static str {
 /// What the guard says of a count that counted no disk where one at
 /// least could have been: each failed or had no root there. A root on a
 /// disk mounted after the guard started leaves no other line, and the
-/// night is otherwise lost without a word. Not said where every disk is
-/// of another kind than a count reads: there is none to count there,
-/// and a line each night would name a mend that mends nothing.
+/// night is otherwise lost without a word. Not said where every root is
+/// on a disk and each disk is of another kind than a count reads: there
+/// is none to count there, and a line each night would name a mend that
+/// mends nothing. It is said once for the night, so it names no disk:
+/// the path it asks for is one on the disk meant, which the line of a
+/// count that failed names before it.
 pub const NOTHING_COUNTED: &str = "disk-guard: no disk was counted for the account, each \
                                    having failed or had no root there: it is left until \
-                                   tomorrow, and `sudo disk-guard account --count` or \
-                                   starting the guard again counts now";
+                                   tomorrow, and `sudo disk-guard account --count PATH`, \
+                                   with a path on the disk meant, or starting the guard \
+                                   again counts now";
+
+/// What a count answers of a path on a disk of another kind than it
+/// reads, as the payload of its error: a kind of its own, since the
+/// kind of error it comes as is also what any call beneath a real
+/// count gives where the kernel doesn't offer it, or a filter refuses
+/// it as unimplemented, and such a failure is a count that failed.
+#[derive(Debug)]
+pub struct AnotherKind(String);
+
+impl std::fmt::Display for AnotherKind {
+    fn fmt(&self, said: &mut std::fmt::Formatter) -> std::fmt::Result {
+        said.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for AnotherKind {}
+
+/// The error a count ends with for `path`, on a disk of another kind.
+#[must_use]
+pub fn another_kind(path: &std::path::Path) -> std::io::Error {
+    let said = format!(
+        "{} isn't on a Btrfs disk, the one kind counted",
+        path.display()
+    );
+    std::io::Error::new(std::io::ErrorKind::Unsupported, AnotherKind(said))
+}
+
+/// Whether `error` is a count's answer of a disk of another kind.
+#[must_use]
+pub fn is_another_kind(error: &std::io::Error) -> bool {
+    error
+        .get_ref()
+        .and_then(|within| within.downcast_ref::<AnotherKind>())
+        .is_some()
+}
 
 /// The account's note for a disk counted while it was read-only: no
 /// commit can be asked of one, so what it had still to write as it

@@ -119,14 +119,7 @@ impl Routes {
                 .filter(|one| matches!(one.lives(), Lives::Running | Lives::Parked))
                 .filter(|one| one.reachable() && !one.address().is_empty())
                 .map(|one| Hears {
-                    addresses: one
-                        .presence()
-                        .and_then(|presence| presence["addresses"].as_array())
-                        .into_iter()
-                        .flatten()
-                        .filter_map(Value::as_str)
-                        .map(str::to_uppercase)
-                        .collect(),
+                    addresses: one.addresses().map(str::to_ascii_uppercase).collect(),
                     quest: one.quest().to_owned(),
                     name: one.named().0,
                     top: one.at_top().is_some(),
@@ -483,6 +476,39 @@ mod tests {
             )["error"]["code"],
             "unheard",
             "nobody to hear it says so"
+        );
+    }
+
+    #[test]
+    fn a_line_is_answered_to_no_address_out_of_its_shape() {
+        // A session writes its own presence, and `to` goes into the talk
+        // line's sent row: a line break would split it, and the long s
+        // capitalises to another session's S.
+        let odd = |addresses: &[&str], quest: &str| {
+            let mut one = session(addresses, quest, "running");
+            one["presence"]["standsAtTop"] = json!({"name": "Odd"});
+            one
+        };
+        let none = routes(
+            &[odd(&["SKI\nFF", "\u{17f}KIFF"], "QEST-1-SKIFF")],
+            &[],
+            &[],
+        );
+        assert_eq!(
+            none.heard(""),
+            None,
+            "one going by no address of the shape hears nothing, though it stands at the top"
+        );
+        assert_eq!(
+            none.by_address("skiff"),
+            None,
+            "nor is it reached by what its capitals would read as"
+        );
+        let second = routes(&[odd(&["BU\nOY", "Buoy"], "QEST-1-BUOY")], &[], &[]);
+        assert_eq!(
+            second.heard("").map(|heard| heard.to),
+            Some("BUOY".to_owned()),
+            "it's answered to the first of the shape, never the one before it"
         );
     }
 }

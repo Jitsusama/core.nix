@@ -10,8 +10,11 @@
 //! the daemons in `daemons`, each changing for its own reason.
 
 mod accounting;
+pub use accounting::uncounted;
 mod acts;
 mod budgets;
+#[cfg(target_os = "linux")]
+pub(crate) use acts::shell_path;
 #[cfg(target_os = "linux")]
 pub use acts::thaw_over;
 mod daemons;

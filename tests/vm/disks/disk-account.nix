@@ -69,6 +69,8 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     environment.systemPackages = [
       pkgs.btrfs-progs
       pkgs.jq
+      # Holds a lease on a root that is a file, which no shell can.
+      pkgs.python3
     ];
 
     # The classes a machine with work trees and quests' scratch declares

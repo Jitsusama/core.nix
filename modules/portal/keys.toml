@@ -822,6 +822,187 @@ when = "while selecting"
 act = "a-code"
 group = "selecting/quotes"
 
+# Copying from Normal, with nothing selected first: y waits for what to
+# copy, as his editor's operator does. y y copies the cursor's line, or
+# with a count that many from it on; y and one of Vim's objects copies
+# that object, each as the selection takes it (the groups above) but
+# for what his editor's operator takes differently: a word object that
+# runs past its line's end takes the end with it, and the inside of
+# brackets that ends with a line stops at the line before. A count
+# goes before the y or after it, and two are multiplied, as in `2y3y`.
+# What's copied is lit a moment and the cursor goes to its start, the
+# cursor's line aside. Where the screen holds none of it, nothing is
+# copied, which is said. y and a motion, as `yw` is, isn't here yet.
+[[key]]
+chord = "y y"
+does = "Copy the cursor's line; after a count, that many lines"
+act = "copy"
+group = "copying"
+
+[[key]]
+chord = "y i w"
+does = "Copy the word under the cursor"
+group = "copying"
+
+[[key]]
+chord = "y a w"
+does = "Copy the word and the blanks beside it"
+group = "copying"
+
+[[key]]
+chord = "y i W"
+does = "Copy what's between two blanks"
+group = "copying"
+
+[[key]]
+chord = "y a W"
+does = "Copy what's between two blanks, and the blanks beside it"
+group = "copying"
+
+[[key]]
+chord = "y i p"
+does = "Copy the paragraph under the cursor"
+act = "copy-paragraph"
+group = "copying"
+
+[[key]]
+chord = "y a p"
+does = "Copy the paragraph and the empty lines after it"
+act = "copy-a-paragraph"
+group = "copying"
+
+# What brackets hold, named as the selection's objects are.
+[[key]]
+chord = "y i ("
+does = "Copy what's inside the round brackets"
+group = "copying/brackets"
+
+[[key]]
+chord = "y i )"
+does = "Copy what's inside the round brackets"
+group = "copying/brackets"
+
+[[key]]
+chord = "y i b"
+does = "Copy what's inside the round brackets"
+group = "copying/brackets"
+
+[[key]]
+chord = "y a ("
+does = "Copy the round brackets and what's inside them"
+group = "copying/brackets"
+
+[[key]]
+chord = "y a )"
+does = "Copy the round brackets and what's inside them"
+group = "copying/brackets"
+
+[[key]]
+chord = "y a b"
+does = "Copy the round brackets and what's inside them"
+group = "copying/brackets"
+
+[[key]]
+chord = "y i ["
+does = "Copy what's inside the square brackets"
+group = "copying/brackets"
+
+[[key]]
+chord = "y i ]"
+does = "Copy what's inside the square brackets"
+group = "copying/brackets"
+
+[[key]]
+chord = "y a ["
+does = "Copy the square brackets and what's inside them"
+group = "copying/brackets"
+
+[[key]]
+chord = "y a ]"
+does = "Copy the square brackets and what's inside them"
+group = "copying/brackets"
+
+[[key]]
+chord = "y i {"
+does = "Copy what's inside the curly brackets"
+group = "copying/brackets"
+
+[[key]]
+chord = "y i }"
+does = "Copy what's inside the curly brackets"
+group = "copying/brackets"
+
+[[key]]
+chord = "y i B"
+does = "Copy what's inside the curly brackets"
+group = "copying/brackets"
+
+[[key]]
+chord = "y a {"
+does = "Copy the curly brackets and what's inside them"
+group = "copying/brackets"
+
+[[key]]
+chord = "y a }"
+does = "Copy the curly brackets and what's inside them"
+group = "copying/brackets"
+
+[[key]]
+chord = "y a B"
+does = "Copy the curly brackets and what's inside them"
+group = "copying/brackets"
+
+[[key]]
+chord = "y i <"
+does = "Copy what's inside the angle brackets"
+group = "copying/brackets"
+
+[[key]]
+chord = "y i >"
+does = "Copy what's inside the angle brackets"
+group = "copying/brackets"
+
+[[key]]
+chord = "y a <"
+does = "Copy the angle brackets and what's inside them"
+group = "copying/brackets"
+
+[[key]]
+chord = "y a >"
+does = "Copy the angle brackets and what's inside them"
+group = "copying/brackets"
+
+# What quotes of a kind hold, within one line.
+[[key]]
+chord = "y i \""
+does = "Copy what's inside the double quotes"
+group = "copying/quotes"
+
+[[key]]
+chord = "y a \""
+does = "Copy the double quotes, what's inside and the blanks beside"
+group = "copying/quotes"
+
+[[key]]
+chord = "y i '"
+does = "Copy what's inside the single quotes"
+group = "copying/quotes"
+
+[[key]]
+chord = "y a '"
+does = "Copy the single quotes, what's inside and the blanks beside"
+group = "copying/quotes"
+
+[[key]]
+chord = "y i `"
+does = "Copy the code inside the backticks"
+group = "copying/quotes"
+
+[[key]]
+chord = "y a `"
+does = "Copy the backticks, the code inside and the blanks beside"
+group = "copying/quotes"
+
 # The finder's keys are the ones his own finder takes: Ctrl+J and Ctrl+K
 # move the choice there too, which the key language has no act for.
 # Escape stops the typing as it does in his editor, and the list is then

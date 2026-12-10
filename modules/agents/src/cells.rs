@@ -33,13 +33,7 @@ fn live(one: Session) -> bool {
 
 /// Every name it goes by: its addresses, the first first.
 fn names(one: Session<'_>) -> impl Iterator<Item = &str> {
-    one.presence()
-        .and_then(|presence| presence.get("addresses"))
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .filter(|name| !name.is_empty())
+    one.addresses()
 }
 
 /// The live session an ended one's work goes on in: its quest's own,
