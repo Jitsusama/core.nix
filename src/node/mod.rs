@@ -15589,21 +15589,35 @@ impl<S: Store> Shared<S> {
         &self,
         asked: &serde_json::Value,
     ) -> Result<serde_json::Map<String, serde_json::Value>, String> {
-        const DOES: &str = "recall what sessions wrote";
+        self.persons_own_alone("recall what sessions wrote").await?;
+        let ask = recall::Ask::read(asked)?;
+        let elsewhere = recall::elsewhere(self.lock().state.each_session(), &self.machine);
+        Ok(recall::answer(&self.recalls, &ask, |id| !elsewhere.contains(id)).await)
+    }
+
+    /// Lets the person's own login alone do what `does` names, a
+    /// reading of what sessions wrote, its asker judged as
+    /// [`Self::recall`] says a recall's is: twice, and then by
+    /// when it began.
+    ///
+    /// # Errors
+    ///
+    /// For any other asker, in the words a recall's refusal has,
+    /// `does` in them.
+    async fn persons_own_alone(&self, does: &'static str) -> Result<(), String> {
         // Named once, so each judgement and the hold to the process
         // that asked read one number, and a connection the kernel
         // names no process of has one refusal.
-        let pid = self.client.ok_or_else(|| asker::unnamed(DOES))?;
+        let pid = self.client.ok_or_else(|| asker::unnamed(does))?;
         let (began, processes) = (self.client_started, self.processes.clone());
         let judging = processes.clone();
-        tokio::task::spawn_blocking(move || asker::persons_own(Some(pid), &judging, DOES))
+        tokio::task::spawn_blocking(move || asker::persons_own(Some(pid), &judging, does))
             .await
             .map_err(|error| format!("who asks couldn't be told: {error}"))??;
         let ((by, ..), unlisted) = self.judged_noting().await?;
         if by != By::Person {
             return Err(format!(
-                "this asker, judged {by}, can't recall what sessions wrote: only the \
-                 person's own login does{}",
+                "this asker, judged {by}, can't {does}: only the person's own login does{}",
                 since_unlisted(unlisted.as_ref())
             ));
         }
@@ -15613,9 +15627,7 @@ impl<S: Store> Shared<S> {
         tokio::task::spawn_blocking(move || worker::still_the_asker((pid, began), &processes))
             .await
             .map_err(|error| format!("who asks couldn't be told: {error}"))??;
-        let ask = recall::Ask::read(asked)?;
-        let elsewhere = recall::elsewhere(self.lock().state.each_session(), &self.machine);
-        Ok(recall::answer(&self.recalls, &ask, |id| !elsewhere.contains(id)).await)
+        Ok(())
     }
 
     /// Updates `machine` to its configuration's main: this one through its
