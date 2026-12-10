@@ -5454,26 +5454,6 @@ fn its_accounts_alone(socket: &Path, asked: &str) -> io::Result<()> {
     }
 }
 
-/// Whether the folder `socket` is in is there and this account's
-/// alone, by one reading of it: what [`its_accounts_alone`] asks, but
-/// for a folder that isn't there, which has no node and which any
-/// account might make later, and for a socket that names none to
-/// judge. Only that folder is read, none above it.
-fn in_a_folder_of_its_own(socket: &Path) -> bool {
-    use std::os::unix::fs::MetadataExt as _;
-
-    let folder = match socket.parent() {
-        None => return false,
-        Some(folder) if folder.as_os_str().is_empty() => Path::new("."),
-        Some(folder) => folder,
-    };
-    let this = rustix::process::geteuid().as_raw();
-    std::fs::metadata(folder).is_ok_and(|found| {
-        let open_to_others = found.mode() & 0o077 != 0;
-        found.uid() == this && !open_to_others
-    })
-}
-
 /// The folders this machine's node keeps, as it says them at `socket`
 /// (`Keeps`), for a link's dialled end: sshd starts that in a plain
 /// login, whose environment needn't be the one the node's unit gave it.
@@ -8974,7 +8954,8 @@ fn ended_for(dir: &Path, id: &str, joining: Joining) -> io::Error {
     }
 }
 
-/// Joins what `asked` names from this terminal: the session held in
+/// Joins what `asked` names from this terminal, as `account`: the
+/// session held in
 /// `held` by that id, as ever, one that ended there saying how; or,
 /// where no hold there has or had that id, the one session `asked`
 /// names as `cells` finds a cell ([`cell_found`]), on whichever
@@ -8997,7 +8978,7 @@ fn attach_named(
     realm: &str,
     held: &Path,
     asked: &str,
-    _account: u32,
+    account: u32,
 ) -> io::Result<ExitCode> {
     if asked.trim().is_empty() {
         return Err(not_found(
@@ -9025,9 +9006,13 @@ fn attach_named(
     join(
         realm,
         held,
-        cell_found(socket, realm, (asked, &unheld), |cell, id, stands| {
-            joined(realm, cell, id, stands)
-        })?,
+        cell_found(
+            socket,
+            realm,
+            (asked, &unheld),
+            account,
+            |cell, id, stands| joined(realm, cell, id, stands),
+        )?,
     )
 }
 
@@ -9035,14 +9020,17 @@ fn attach_named(
 /// terminal: of the sessions the node at `socket` says wait on their
 /// person, as `cells --standing needs-you` lists them, the one whose
 /// want its node says began first, joined as [`attach_named`] joins a
-/// cell by its name. One that has waited longer and isn't joined from
+/// cell by its name, of a node that runs as `account` alone
+/// ([`answers_as`]). One that has waited longer and isn't joined from
 /// here, as a session in a window of its own isn't, is said with why
 /// and passed over for the next, so what is joined is always said
 /// after what was not. One whose want says no time it began is taken
 /// last, and of two that began together the one whose name sorts
 /// first.
-fn attach_next(socket: &Path, realm: &str, held: &Path, _account: u32) -> io::Result<ExitCode> {
+fn attach_next(socket: &Path, realm: &str, held: &Path, account: u32) -> io::Result<ExitCode> {
     use mycelium::networks;
+    answers_as(socket, account)
+        .map_err(|error| not_found(format!("no cell that needs you is read: {error}")))?;
     let mycelium = networks::read(socket, realm, SWARM_WITHIN)
         .map_err(|error| not_found(format!("no cell that needs you is read: {error}")))?;
     let needs = ["needs-you".to_owned()];
@@ -9054,7 +9042,7 @@ fn attach_next(socket: &Path, realm: &str, held: &Path, _account: u32) -> io::Re
     if waiting.is_empty() {
         return Err(not_found("nothing needs you".to_owned()));
     }
-    let stands = stands(socket).map_err(|(what, why)| {
+    let stands = stands_of(socket, Some(account)).map_err(|(what, why)| {
         not_found(format!(
             "{} of its cells need you, but the node didn't say {what} to join one by: {why}",
             waiting.len()
@@ -9169,16 +9157,7 @@ fn stands_of(socket: &Path, account: Option<u32>) -> Result<Stands, (&'static st
     let asks = |request: &Request| {
         let mut node = Client::connect_whole_within(socket, SWARM_WITHIN, SESSIONS_AT_MOST)?;
         if let Some(account) = account {
-            let by = node.answered_by()?;
-            if by != account {
-                return Err(io::Error::new(
-                    io::ErrorKind::PermissionDenied,
-                    format!(
-                        "what answers there runs as account {by} and not this one's \
-                         ({account}), so it isn't asked"
-                    ),
-                ));
-            }
+            runs_as(&node, account)?;
         }
         node.ask(request)?.map_err(io::Error::other)
     };
@@ -9201,6 +9180,38 @@ fn stands_of(socket: &Path, account: Option<u32>) -> Result<Stands, (&'static st
         Err(error) => return Err(("its machine", why(&error))),
     };
     Ok(Stands { sessions, here })
+}
+
+/// Checks that what `node` reached runs as `account`, by the account
+/// the system says the far end of that connection runs as
+/// ([`Client::answered_by`]): the one judgement of whose words a join
+/// runs, made of each connection before anything is asked on it. An
+/// end the system says no account of is refused too.
+fn runs_as(node: &Client, account: u32) -> io::Result<()> {
+    let by = node.answered_by()?;
+    if by == account {
+        return Ok(());
+    }
+    Err(io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        format!(
+            "what answers there runs as account {by} and not this one's ({account}), so it \
+             isn't asked"
+        ),
+    ))
+}
+
+/// Checks that what answers at `socket` runs as `account`
+/// ([`runs_as`]), on a connection made for that and asked nothing:
+/// what a join by a cell's name does before it reads the cells, so a
+/// node of another account's is asked nothing at all. Where nothing
+/// is connected to there is nothing to judge, and the read that
+/// follows says so in its own words.
+fn answers_as(socket: &Path, account: u32) -> io::Result<()> {
+    match Client::connect_whole_within(socket, SWARM_WITHIN, SESSIONS_AT_MOST) {
+        Ok(node) => runs_as(&node, account),
+        Err(_) => Ok(()),
+    }
 }
 
 /// The id of the session `cell` is, which its node's sessions are
@@ -9233,6 +9244,12 @@ fn session_of(cell: &mycelium::networks::Cell) -> io::Result<&str> {
 /// cell or several go by it, it is no session, `found` says why, as
 /// that it isn't held or no link reaches the machine that holds it,
 /// or its node didn't say its sessions or its machine whole in time.
+/// The node is asked nothing unless the system says it runs as
+/// `account` ([`answers_as`]), and says what joins the session only
+/// on connections so judged ([`stands_of`]): the words it says are
+/// run here, as this account. The cells themselves are read on a
+/// connection of their own, which picks the session and none of
+/// those words.
 /// An address that is another cell's but for its case names both,
 /// whichever was typed: a session says its own address, and one saying
 /// another's in lower case would else take the join from it.
@@ -9240,14 +9257,17 @@ fn cell_found<T>(
     socket: &Path,
     realm: &str,
     (asked, unheld): (&str, &str),
+    account: u32,
     found: impl FnOnce(&mycelium::networks::Cell, &str, &Stands) -> io::Result<T>,
 ) -> io::Result<T> {
     use mycelium::networks;
-    let mycelium = networks::read(socket, realm, SWARM_WITHIN).map_err(|error| {
+    let unread = |error: io::Error| {
         not_found(format!(
             "{unheld}, and no cell is read by that name: {error}"
         ))
-    })?;
+    };
+    answers_as(socket, account).map_err(unread)?;
+    let mycelium = networks::read(socket, realm, SWARM_WITHIN).map_err(unread)?;
     let cell = match mycelium.named_cell(asked) {
         Ok(cell) => cell,
         // By the whole of what none says, since what several say
@@ -9272,7 +9292,7 @@ fn cell_found<T>(
         )));
     }
     let id = session_of(cell)?;
-    let stands = stands(socket).map_err(|(what, why)| {
+    let stands = stands_of(socket, Some(account)).map_err(|(what, why)| {
         not_found(format!(
             "{name} is a session, but its node didn't say {what} to join it by: {why}"
         ))
@@ -9421,7 +9441,7 @@ fn way_to(
 }
 
 /// Joins the session the cell `asked` names through `room`, from this
-/// terminal, again each time the way to `room` drops ([`attach_on`]),
+/// terminal as `account`, again each time the way to `room` drops ([`attach_on`]),
 /// once it has said which session that is; or says why it isn't. A
 /// name of no letters is refused first, as `attach` refuses one: every
 /// cell's title holds it.
@@ -9430,7 +9450,7 @@ fn attach_through(
     socket: &Path,
     room: &str,
     asked: &str,
-    _account: u32,
+    account: u32,
 ) -> io::Result<ExitCode> {
     if asked.trim().is_empty() {
         return Err(asked_wrongly_by("attach --through takes a cell's name"));
@@ -9440,10 +9460,16 @@ fn attach_through(
     }
     // No hold here is looked for by that name: one here needs no room.
     let unfound = format!("nothing is opened through {room} as {asked}");
-    let opened = cell_found(socket, realm, (asked, &unfound), |cell, id, stands| {
-        joined_through(realm, room, (&cell.name, cell.title.as_deref()), id, stands)
-            .map_err(not_found)
-    })?;
+    let opened = cell_found(
+        socket,
+        realm,
+        (asked, &unfound),
+        account,
+        |cell, id, stands| {
+            joined_through(realm, room, (&cell.name, cell.title.as_deref()), id, stands)
+                .map_err(not_found)
+        },
+    )?;
     tell!("mycelium: joining {}", opened.said);
     let waits = rejoin::Waits::default();
     let held = rejoin::Target::Held(opened.held);
@@ -9839,19 +9865,6 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
         closes,
         takes,
     } = joined;
-    // What answers at the socket says the words a later try runs,
-    // and those a hold is pointed by once its session moved, so they
-    // are taken only where its folder is there and this account's
-    // alone, as a node's is made ([`in_a_folder_of_its_own`]): a
-    // login that names no runtime folder looks in the temporary one,
-    // where any account could stand a socket and name a program run
-    // as this one. Whether the session still runs is read there as
-    // ever.
-    let takes = if in_a_folder_of_its_own(socket) {
-        takes
-    } else {
-        rejoin::Takes::Never
-    };
     let words = if words.is_empty() {
         let joins = match &target {
             rejoin::Target::Held(id) => hold::start::attach_here(realm, id),
