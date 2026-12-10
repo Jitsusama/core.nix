@@ -2399,7 +2399,9 @@ fn ssh_that_quits_unasked_once(home: &Path) {
 // quit unasked is, began anew with nothing kept to put back, and
 // ran its SSH on a terminal that took no key for a signal's: the
 // far side chose that end (our council 000133, 10 December 2026).
-// The terminal is put back as the command ends, however it does.
+// The terminal is put back as the command ends, by whichever end
+// it comes to itself; under a join that is killed, a holder on
+// Linux sets the terminal's modes before each start.
 #[test]
 fn a_join_started_again_by_its_holder_starts_its_words_on_the_terminal_as_it_was() {
     let home = short_home();
@@ -2595,6 +2597,39 @@ fn a_window_on_a_machine_gone_down_follows_a_session_no_carry_records_at_its_sec
     );
 }
 
+// After a drop a carry on record had the window follow at once
+// wherever the node listed its session. Where the carries lead to
+// another machine than the one listed they say nothing of that
+// listing, and the window follows as with no carry on record: at
+// its second ask.
+#[test]
+fn a_window_on_a_machine_gone_down_follows_at_its_second_ask_where_its_carries_lead_elsewhere() {
+    let home = short_home();
+    let (node, _holder, mut first) = open_on_a_skiff_that_goes_down(home.path(), "down3", "2000");
+    let carries = serde_json::json!([carry_of(
+        "2026-11-16T10:04:00Z",
+        "0e50",
+        "skiff",
+        "tern",
+        "carrying"
+    )]);
+    *node.carries.lock().expect("no thread panicked") = listing(&carries);
+    let words = kestrel_words(home.path());
+    let there = seat_on("kestrel", "0e50", "idle", &words);
+    let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
+    *node.lists.lock().expect("no thread panicked") = all.to_string();
+    skiff_goes_down(home.path());
+
+    sees(&mut first, "Harbour work moved to kestrel.");
+    sees(&mut first, "far joined");
+    let asked = home.path().join("asked");
+    assert_eq!(
+        (lines_of(&asked, " kestrel "), lines_of(&asked, " skiff ")),
+        (1, 2),
+        "skiff was tried once more, and then the session was followed"
+    );
+}
+
 // A window whose words ran was moved by the node's listing alone:
 // a seat on any linked machine that said the id of a quiet session
 // had that session's live window hung up and started on the seat's
@@ -2757,6 +2792,89 @@ fn a_join_with_a_window_open_follows_no_session_its_carries_brought_back() {
     assert!(
         !follows_to_kestrel_on("chain5", &carries),
         "the carries lead back to skiff, the window is not moved"
+    );
+}
+
+// The newest carry of a session's id decided whichever machines it
+// ran between: a seat on kestrel that said a quiet session's id,
+// with a carry of that id from a third machine on record, drew the
+// session's live window to itself (HBZALA's row of 10 December
+// 2026, read at #2293). A window follows only where the carries
+// lead from the machine joined.
+#[test]
+fn a_join_with_a_window_open_follows_no_carry_that_never_left_the_machine_it_joins() {
+    let carries = serde_json::json!([carry_of(
+        "2026-11-16T10:04:00Z",
+        "0e50",
+        "osprey",
+        "kestrel",
+        "arrived"
+    )]);
+    assert!(
+        !follows_to_kestrel_on("chain1", &carries),
+        "no carry leads from skiff, the window is not moved"
+    );
+}
+
+// A carry on record moved a live window wherever the node listed
+// the session, though the record named another machine: one that
+// takes it to tern had the window follow a listing on kestrel.
+#[test]
+fn a_join_with_a_window_open_follows_its_session_only_where_its_carries_lead() {
+    let carries = serde_json::json!([carry_of(
+        "2026-11-16T10:04:00Z",
+        "0e50",
+        "skiff",
+        "tern",
+        "carrying"
+    )]);
+    assert!(
+        !follows_to_kestrel_on("chain2", &carries),
+        "the carry leads to tern, the window is not moved to kestrel"
+    );
+}
+
+// A session carried to kestrel and on to tern is listed on kestrel
+// again where a seat left there says its id, and the node then
+// judges the carry on as ordered. A window is moved at once only
+// to where its carries end, never to a machine they led it
+// through: one whose session has yet to leave kestrel follows it
+// by the slower roads.
+#[test]
+fn a_join_with_a_window_open_follows_its_session_to_no_machine_its_carries_led_it_through() {
+    let carries = serde_json::json!([
+        carry_of("2026-11-16T09:00:00Z", "0e50", "skiff", "kestrel", "stuck"),
+        carry_of("2026-11-16T10:04:00Z", "0e50", "kestrel", "tern", "ordered"),
+    ]);
+    assert!(
+        !follows_to_kestrel_on("chain3", &carries),
+        "the carries end on tern, the window is not moved to kestrel"
+    );
+}
+
+// A carry its session refused took it nowhere, whatever a newer
+// carry between other machines says of the id.
+#[test]
+fn a_join_with_a_window_open_follows_no_carry_its_session_refused() {
+    let carries = serde_json::json!([
+        carry_of(
+            "2026-11-16T09:00:00Z",
+            "0e50",
+            "skiff",
+            "kestrel",
+            "refused"
+        ),
+        carry_of(
+            "2026-11-16T10:04:00Z",
+            "0e50",
+            "osprey",
+            "kestrel",
+            "arrived"
+        ),
+    ]);
+    assert!(
+        !follows_to_kestrel_on("chain4", &carries),
+        "the carry from skiff was refused, the window is not moved"
     );
 }
 
