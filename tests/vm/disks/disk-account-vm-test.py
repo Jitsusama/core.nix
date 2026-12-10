@@ -271,7 +271,8 @@ def test_a_file_root_its_writer_holds_a_lease_on_is_counted_all_the_same(
         said_why = f"test -e {leased} || {{ journalctl -u lease-holder -n 20; false; }}"
         granted, why = laid_out.execute(said_why)
         assert granted == 0, why
-        # Named alone from its own folder, which is the folder asked: the one a shell is in.
+        # Named alone from its own folder: the command makes it a whole path before the count,
+        # so this holds that a bare name is counted, not what a count does with one.
         alone = f"cd /home/joel && {GUARD} account --count --json lone"
         said = json.loads(laid_out.succeed(alone))
         assert said["counted_at"] > before, said
@@ -306,18 +307,23 @@ def test_a_root_never_made_lies_where_it_was_declared_and_not_where_a_link_above
     lost, state = "/run/lost.json", "/run/lost-state"
     # The one class left declares a path through a link to a disk no count reads: the root
     # lies on /home, where the link does, so a night that counted nothing isn't a silent one.
+    # A look that followed the link would take the root as lying off Btrfs, and say nothing;
+    # that one refuses a link above the folder a root would be in is held by a cargo case.
     never = '.roots = ["/home/joel/aimed/never-made"]'
     only = f'.account.classes |= {{"work trees": (.["work trees"] | {never})}}'
-    laid_out.succeed(
-        "ln -s /run /home/joel/aimed",
-        f"jq '{only}' /etc/disk-guard/config.json > {lost}",
-        "systemctl stop disk-guard.service",
-        f"systemd-run --unit=lost-root {GUARD} system --config {lost} --state {state}",
-    )
+    stood_in = f"systemd-run --collect --unit=lost-root {GUARD} system --config {lost}"
+    laid_out.succeed(f"jq '{only}' /etc/disk-guard/config.json > {lost}")
     try:
+        laid_out.succeed(
+            "ln -s /run /home/joel/aimed",
+            "systemctl stop disk-guard.service",
+            f"{stood_in} --state {state}",
+        )
         nothing = "journalctl -u lost-root --grep 'no disk was counted for the account'"
         laid_out.wait_until_succeeds(nothing, timeout=SOON)
     finally:
+        # What the guard standing in said, for a red to be read by.
+        laid_out.log(laid_out.execute("journalctl -u lost-root -n 40")[1])
         laid_out.execute(f"systemctl stop lost-root; rm -rf /home/joel/aimed {lost} {state}")
         laid_out.succeed("systemctl start disk-guard.service")
 

@@ -46,8 +46,9 @@ pub enum Answer {
     /// The path is on a disk of another kind than a count reads.
     AnotherKind,
     /// The path is none to count a disk through, whatever its disk is:
-    /// a link or reached through one, in a folder on another disk, or
-    /// neither a file nor a folder. Another root on its disk counts it.
+    /// a link or reached through one, in a folder on another disk,
+    /// neither a file nor a folder, or not there. Another root on its
+    /// disk counts it.
     NoRoot,
     /// Another count of the disk is under way, and holds it.
     UnderWay,
@@ -100,6 +101,52 @@ pub fn is_another_kind(error: &std::io::Error) -> bool {
 #[must_use]
 pub fn no_root(said: String) -> std::io::Error {
     answered(Answer::NoRoot, std::io::ErrorKind::InvalidInput, said)
+}
+
+/// The error a count ends with for `path`, a link or reached through
+/// one.
+#[must_use]
+pub fn linked(path: &Path) -> std::io::Error {
+    no_root(format!(
+        "{} is reached through a link, so no disk is counted through it: name the path \
+         the link leads to",
+        path.display()
+    ))
+}
+
+/// The error a count ends with for `path`, a pipe, a socket or a
+/// device: none of them a disk is counted through.
+#[must_use]
+pub fn neither(path: &Path) -> std::io::Error {
+    no_root(format!("{} is neither a file nor a folder", path.display()))
+}
+
+/// The error a count ends with for `path`, a file whose folder is on
+/// another disk than its own.
+#[must_use]
+pub fn apart(path: &Path) -> std::io::Error {
+    no_root(format!(
+        "{} lies in a folder on another disk, so no disk is counted through it: declare \
+         a path on its own disk",
+        path.display()
+    ))
+}
+
+/// What a count ends with where taking hold of `path` failed with
+/// `error`: one that isn't there is none to count a disk through, as
+/// a root removed between a night's look and its count is, and stays
+/// of the kind a count by hand says it by. Any other failure is the
+/// count's own.
+#[must_use]
+pub fn unfound(path: &Path, error: std::io::Error) -> std::io::Error {
+    if error.kind() != std::io::ErrorKind::NotFound {
+        return error;
+    }
+    let said = format!(
+        "{} isn't there, so no disk is counted through it: {error}",
+        path.display()
+    );
+    answered(Answer::NoRoot, std::io::ErrorKind::NotFound, said)
 }
 
 /// The error a count ends with where another count holds its disk.
