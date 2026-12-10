@@ -21,13 +21,52 @@ const SPEND_WATCH_WITHIN: jiff::SignedDuration = jiff::SignedDuration::from_mins
 /// was written, as two clocks a moment apart.
 const SPEND_WATCH_AHEAD: jiff::SignedDuration = jiff::SignedDuration::from_mins(1);
 
-/// The most of one line of a model's streamed answer read for its usage;
-/// a longer one is passed over, as its usage never is.
-const MOST_METERED_LINE: usize = 256 * 1024;
-
 /// The most of a model's answer that isn't streamed read for its usage;
 /// a longer one is charged its reservation.
 const MOST_METERED: usize = 8 * 1024 * 1024;
+
+/// The most of one line of a model's streamed answer read for its usage;
+/// a longer one is passed over. As long as an answer that isn't
+/// streamed, since the line a responses stream says its usage on holds
+/// the whole answer again and the tools it was asked with.
+const MOST_METERED_LINE: usize = MOST_METERED;
+
+/// The events that say a stream is done: a message's last, and a
+/// response's where it was made whole or stopped short of whole, each
+/// saying all it used. A response that failed says neither.
+const DONE: [&str; 3] = ["message_stop", "response.completed", "response.incomplete"];
+
+/// Where an answer's JSON says what it used: at its top, or in its
+/// `message` or its `response`.
+const USAGE: [&str; 3] = ["/usage", "/message/usage", "/response/usage"];
+
+/// Where an answer's JSON says the service tier it was made at, as the
+/// requests that name one say it: at its top, or in its `response`.
+const TIER: [&str; 2] = ["/service_tier", "/response/service_tier"];
+
+/// Where a usage that counts its cache's tokens within those asked
+/// says how many they were.
+const WITHIN: [&str; 2] = ["input_tokens_details", "prompt_tokens_details"];
+
+/// The service tiers an answer may say it was made at and be charged
+/// by the lend's prices: none costs more than they say.
+const PRICED_TIERS: [&str; 3] = ["auto", "default", "flex"];
+
+/// The service tiers a request may name: those an answer may say, and
+/// the one a messages request names to be made at no dearer one.
+const ASKED_TIERS: [&str; 4] = ["auto", "default", "flex", "standard_only"];
+
+/// Whether a request naming the service `tier` can be charged by the
+/// lend's prices: one of [`ASKED_TIERS`], or none. Any other is made at
+/// a price the lend doesn't hold, as `priority` costs twice a model's
+/// own or more.
+pub(super) fn tier_priced(tier: &serde_json::Value) -> bool {
+    match tier {
+        serde_json::Value::Null => true,
+        serde_json::Value::String(tier) => ASKED_TIERS.contains(&tier.as_str()),
+        _ => false,
+    }
+}
 
 /// What a model's tokens cost, each in millionths of a dollar a million
 /// tokens, so every charge is whole numbers, worked out exactly.
@@ -92,11 +131,13 @@ impl Price {
         let Some(rates) = self.rates() else {
             return u64::MAX;
         };
+        let output = usage.output;
+        let asked = usage.asked(asked);
         micros(&[
-            (rates.input, usage.input.unwrap_or(asked)),
-            (rates.cache_write, usage.cache_write),
-            (rates.cache_read, usage.cache_read),
-            (rates.output, usage.output),
+            (rates.input, asked.input),
+            (rates.cache_write, asked.cache_write),
+            (rates.cache_read, asked.cache_read),
+            (rates.output, output),
         ])
     }
 
@@ -175,17 +216,48 @@ pub(super) fn usd(micros: u64) -> serde_json::Value {
         .map_or(serde_json::Value::Null, serde_json::Value::Number)
 }
 
-/// A model's tokens an answer said it used.
+/// A model's tokens an answer said it used. Its cache's are counted
+/// beside those asked, as a message's usage counts them, or within
+/// them, as a response's and a chat completion's do.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(super) struct Usage {
-    /// Those asked, not from a cache, where it said.
+    /// Those asked, where it said: all but those counted beside them.
     input: Option<u64>,
-    /// Those written to its cache.
+    /// Those written to its cache, counted beside those asked.
     cache_write: u64,
-    /// Those read from its cache.
+    /// Those read from its cache, counted beside those asked.
     cache_read: u64,
-    /// Those answered.
+    /// Those of the ones asked that it said were written to its cache.
+    written_within: u64,
+    /// Those of the ones asked that it said were read from its cache.
+    read_within: u64,
+    /// Those answered, its reasoning's among them.
     output: u64,
+}
+
+impl Usage {
+    /// Its tokens asked, each kind apart, those from no cache counted as
+    /// `unsaid` where it said none: those it counted within the ones
+    /// asked are taken from them and counted with its cache's, so each
+    /// is charged once, at its own price. One saying more of its cache
+    /// than it asked in all can't have counted them within, so nothing
+    /// is taken from those asked and its cache's are charged besides.
+    const fn asked(&self, unsaid: u64) -> Asked {
+        let input = match self.input {
+            Some(input) => input,
+            None => unsaid,
+        };
+        let within = self.written_within.saturating_add(self.read_within);
+        Asked {
+            input: if within > input {
+                input
+            } else {
+                input - within
+            },
+            cache_write: self.cache_write.saturating_add(self.written_within),
+            cache_read: self.cache_read.saturating_add(self.read_within),
+        }
+    }
 }
 
 /// A model's tokens asked, as its upstream states them before it answers
@@ -201,8 +273,9 @@ pub(super) struct Asked {
 /// A model's answer, read for the tokens it says it used as it streams:
 /// in its server-sent events, each `data:` line's JSON, or else in the
 /// whole body's. Only `usage` where the upstream's own JSON puts it is
-/// read, at the top or in a `message`, so nothing a model says in its
-/// text, which is always within a string, can stand for it.
+/// read, at the top or in a `message` or a `response`, so nothing a
+/// model says in its text, which is always within a string, can stand
+/// for it.
 #[derive(Debug, Default)]
 pub(super) struct Meter {
     /// Whether the answer is a stream of events.
@@ -215,9 +288,23 @@ pub(super) struct Meter {
     usage: Usage,
     /// Whether it said how many it answered with.
     counted: bool,
-    /// Whether it said it was done: a stream's `message_stop` or
-    /// `[DONE]`, or a whole body read.
+    /// Whether it said it was done: a stream's `[DONE]` or one of its
+    /// [`DONE`] events, or a whole body read.
     finished: bool,
+    /// The service tier it said it was made at, as far as the lend's
+    /// prices go.
+    tier: Tier,
+}
+
+/// The service tier an answer said it was made at, as far as the lend's
+/// prices go.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Tier {
+    /// None, or one of [`PRICED_TIERS`].
+    #[default]
+    Priced,
+    /// One the lend holds no price for.
+    Unpriced,
 }
 
 impl Meter {
@@ -263,17 +350,30 @@ impl Meter {
 
     /// Reads what one event, or a whole answer, says.
     fn said(&mut self, said: &serde_json::Value) {
-        if said.get("type").and_then(serde_json::Value::as_str) == Some("message_stop") {
+        let kind = said.get("type").and_then(serde_json::Value::as_str);
+        if kind.is_some_and(|kind| DONE.contains(&kind)) {
             self.finished = true;
         }
-        for usage in [said.get("usage"), said.pointer("/message/usage")]
-            .into_iter()
-            .flatten()
-        {
+        let tiers = TIER.iter().filter_map(|tier| said.pointer(tier));
+        for tier in tiers.filter(|tier| !tier.is_null()) {
+            if !tier
+                .as_str()
+                .is_some_and(|tier| PRICED_TIERS.contains(&tier))
+            {
+                self.tier = Tier::Unpriced;
+            }
+        }
+        for usage in USAGE.iter().filter_map(|usage| said.pointer(usage)) {
             let count = |names: &[&str]| {
                 names
                     .iter()
                     .filter_map(|name| usage.get(*name).and_then(serde_json::Value::as_u64))
+                    .max()
+            };
+            let within = |name: &str| {
+                WITHIN
+                    .iter()
+                    .filter_map(|details| usage.get(*details)?.get(name)?.as_u64())
                     .max()
             };
             if let Some(input) = count(&["input_tokens", "prompt_tokens"]) {
@@ -288,6 +388,12 @@ impl Meter {
             }
             if let Some(read) = count(&["cache_read_input_tokens"]) {
                 self.usage.cache_read = self.usage.cache_read.max(read);
+            }
+            if let Some(written) = within("cache_write_tokens") {
+                self.usage.written_within = self.usage.written_within.max(written);
+            }
+            if let Some(read) = within("cached_tokens") {
+                self.usage.read_within = self.usage.read_within.max(read);
             }
         }
     }
@@ -312,6 +418,14 @@ impl Meter {
         (self.finished && self.counted).then_some(&self.usage)
     }
 
+    /// Whether the answer said it was made at a service tier the lend
+    /// holds no price for, as an account set to a dearer tier has every
+    /// answer say: its tokens then cost more than the lend's prices
+    /// say, by how much the lend can't tell.
+    pub(super) const fn unpriced(&self) -> bool {
+        matches!(self.tier, Tier::Unpriced)
+    }
+
     /// The tokens the answer said were asked, once it said how many came
     /// from no cache, whether or not it was done: a stream's
     /// `message_start` states them before any text, so an answer cut
@@ -320,14 +434,10 @@ impl Meter {
     /// them, as a `message_start` does, or counts them within them, as a
     /// `prompt_tokens` does, so a cache's count left out is none.
     pub(super) const fn asked(&self) -> Option<Asked> {
-        let Some(input) = self.usage.input else {
+        if self.usage.input.is_none() {
             return None;
-        };
-        Some(Asked {
-            input,
-            cache_write: self.usage.cache_write,
-            cache_read: self.usage.cache_read,
-        })
+        }
+        Some(self.usage.asked(0))
     }
 }
 

@@ -57,7 +57,7 @@ use crate::lend::{BACKLOG, Hands, Key, Lend, Lent};
 
 use drain::{CUT, CUT_WHY, InFlight, Lends};
 use named::{Named, Vm, Whom};
-use spend::{Meter, dollars, millionths, spend_watch_allows, usd};
+use spend::{Meter, dollars, millionths, spend_watch_allows, tier_priced, usd};
 
 pub use drain::{LENDS_DRAIN_WITHIN, STOPPING};
 pub use looked::{Hand, Handed, Looked};
@@ -340,7 +340,7 @@ struct Spending {
     price: Price,
     /// Its tokens asked at most, as its body's bytes.
     asked: u64,
-    /// Its tokens answered at most: its `max_tokens`.
+    /// Its tokens answered at most, as it names them ([`Modelled::most`]).
     answered: u64,
     /// Whether it asks its answer streamed, whose head comes before any
     /// token of it is made.
@@ -2105,13 +2105,17 @@ async fn lent(
 /// what its answer said it used, once whole and done; nothing where the
 /// upstream refused it whole, saying it used nothing; for an answer not
 /// whole whose upstream stated its tokens asked, as a stream's
-/// `message_start` does, those at their own prices and its `max_tokens`
-/// answered, since it may have been made whole upstream but never runs
-/// past its most; for a streamed one whose upstream never answered, as
-/// one its borrower let go or the node's stop cut while it waited, its
-/// asking alone ([`Price::unanswered`]); and otherwise all it reserved,
-/// as an answer cut short before it stated them or whole but never
-/// saying what it used.
+/// `message_start` does, those at their own prices and the most it may
+/// be answered with, since it may have been made whole upstream but
+/// never runs past its most; for a streamed one whose upstream never
+/// answered, as one its borrower let go or the node's stop cut while it
+/// waited, its asking alone ([`Price::unanswered`]); and otherwise all it
+/// reserved, as an answer cut short before it stated them or whole but
+/// never saying what it used. An answer that says it was made at a
+/// service tier the lend holds no price for cost more than its tokens
+/// at the lend's prices, by how much the lend can't tell: it is charged
+/// all it reserved however it ended, or what it says it used at those
+/// prices where that is more.
 ///
 /// An unanswered call charged all it reserved was charged every byte
 /// as a token at the dearest rate and its `max_tokens` besides: on 29
@@ -2119,6 +2123,11 @@ async fn lent(
 /// tallied, against $14,363 for 64,720 answered, and nodes met a cap
 /// they hadn't spent.
 fn charged(ended: &Ended, used: &Used, spending: Spending) -> u64 {
+    let said = used.meter.as_ref().and_then(Meter::usage);
+    if used.meter.as_ref().is_some_and(Meter::unpriced) {
+        let said = said.map_or(0, |usage| spending.price.charged(usage, spending.asked));
+        return spending.reserved.max(said);
+    }
     let Ended::Whole = ended else {
         return match used.meter.as_ref().and_then(Meter::asked) {
             Some(asked) => spending.price.cut_short(asked, spending.answered),
@@ -2129,7 +2138,7 @@ fn charged(ended: &Ended, used: &Used, spending: Spending) -> u64 {
         };
     };
     let refused_whole = used.status.is_some_and(|status| status >= 400);
-    match used.meter.as_ref().and_then(Meter::usage) {
+    match said {
         Some(usage) => spending.price.charged(usage, spending.asked),
         None if refused_whole => 0,
         None => spending.reserved,
@@ -2446,8 +2455,10 @@ fn allowed(
 /// What a model's request `body` through `budget`, `named`, may spend of
 /// `machine`'s `usd_a_day`; refused where its machine has no cap, its
 /// budget no spend-watch budget or spend-watch says no, or where it names
-/// no model priced or no `max_tokens` within the model's most, since what
-/// it may cost can't then be bounded.
+/// no model priced, no most tokens to be answered with within the
+/// model's most ([`Modelled::most`]), a service tier the lend holds no
+/// price for or more answers than one, since what it may cost can't
+/// then be bounded by the model's prices.
 fn spending(
     lender: &Lender,
     machine: &str,
@@ -2456,10 +2467,9 @@ fn spending(
     body: &[u8],
     used: &mut Used,
 ) -> Result<Spending, Refusal> {
-    let modelled = serde_json::from_slice::<Modelled>(body).ok();
-    used.model = modelled
-        .as_ref()
-        .and_then(|modelled| modelled.model.clone());
+    // A body that can't be read as a model's request names nothing.
+    let modelled = serde_json::from_slice::<Modelled>(body).unwrap_or_default();
+    used.model.clone_from(&modelled.model);
     let most_a_day = usd_a_day.and_then(millionths).ok_or_else(|| {
         refused(
             403,
@@ -2497,12 +2507,7 @@ fn spending(
                 ),
             )
         })?;
-    let streamed = modelled
-        .as_ref()
-        .is_some_and(|modelled| modelled.stream == Some(true));
-    let most = modelled
-        .and_then(|modelled| modelled.max_tokens)
-        .ok_or_else(|| refused(400, "a model's request names no max_tokens"))?;
+    let most = modelled.most()?;
     if most > price.most_output() {
         return Err(refused(
             400,
@@ -2512,6 +2517,7 @@ fn spending(
             ),
         ));
     }
+    modelled.at_the_models_prices()?;
     if let Some(watched) = watched {
         spend_watch_allows(lender.runtime.as_deref(), watched)?;
     }
@@ -2523,17 +2529,117 @@ fn spending(
         price,
         asked,
         answered: most,
-        streamed,
+        streamed: modelled.stream == Some(true),
     })
 }
 
 /// The model a request's body asks for, and the most tokens it may
-/// answer with, where it names them.
-#[derive(Deserialize)]
+/// answer with, where it names them, with what else of it bears on what
+/// it may cost.
+#[derive(Default, Deserialize)]
 struct Modelled {
     model: Option<String>,
+    /// The most tokens answered, as a messages request names them, and
+    /// a chat completion's once did.
     max_tokens: Option<u64>,
+    /// The same, as a chat completion's request names them now.
+    max_completion_tokens: Option<u64>,
+    /// The same, as a responses request names them.
+    max_output_tokens: Option<u64>,
     stream: Option<bool>,
+    /// The service tier it asks to be made at, which sets its price.
+    service_tier: Option<serde_json::Value>,
+    /// How many answers a chat completion's request asks, each of which
+    /// may run to its most tokens.
+    n: Option<serde_json::Value>,
+    /// The earlier answer a responses request goes on from, whose whole
+    /// conversation its upstream asks with.
+    previous_response_id: Option<serde_json::Value>,
+    /// The conversation its upstream keeps that a responses request
+    /// goes on.
+    conversation: Option<serde_json::Value>,
+    /// The prompt a responses request asks with: one its upstream
+    /// keeps, named by its id, where it is no string.
+    prompt: Option<serde_json::Value>,
+}
+
+impl Modelled {
+    /// The most tokens it may be answered with, its reasoning's among
+    /// them: what it names as `max_tokens`, `max_completion_tokens` or
+    /// `max_output_tokens`, whichever its upstream reads. Refused 400
+    /// where it names none, and where two it names differ, since the
+    /// lend can't tell which its upstream holds it to.
+    fn most(&self) -> Result<u64, Refusal> {
+        let named = [
+            ("max_tokens", self.max_tokens),
+            ("max_completion_tokens", self.max_completion_tokens),
+            ("max_output_tokens", self.max_output_tokens),
+        ];
+        let mut named = named
+            .into_iter()
+            .filter_map(|(name, most)| most.map(|most| (name, most)));
+        let (first, most) = named.next().ok_or_else(|| {
+            refused(
+                400,
+                "a model's request names no max_tokens, max_completion_tokens or \
+                 max_output_tokens",
+            )
+        })?;
+        match named.find(|(_, other)| *other != most) {
+            None => Ok(most),
+            Some((other, differs)) => Err(refused(
+                400,
+                format!(
+                    "a model's request names {first} {most} and {other} {differs}, which differ"
+                ),
+            )),
+        }
+    }
+
+    /// Whether its model's prices, its body's bytes and its most tokens
+    /// bound what it may cost. Refused 400 where it names a service
+    /// tier the lend holds no price for ([`tier_priced`]), where it
+    /// asks with what its upstream keeps, an earlier answer's
+    /// conversation or a prompt stored there, none of it in its body,
+    /// and where it asks more answers than one, each of which may run
+    /// to its most tokens.
+    fn at_the_models_prices(&self) -> Result<(), Refusal> {
+        if let Some(tier) = self.service_tier.as_ref().filter(|tier| !tier_priced(tier)) {
+            return Err(refused(
+                400,
+                format!(
+                    "a model's request names the service tier {tier}, which this machine's \
+                     lend has no price for"
+                ),
+            ));
+        }
+        let kept = [
+            ("previous_response_id", self.previous_response_id.is_some()),
+            ("conversation", self.conversation.is_some()),
+            (
+                "prompt",
+                self.prompt
+                    .as_ref()
+                    .is_some_and(|prompt| !prompt.is_string()),
+            ),
+        ];
+        if let Some((name, _)) = kept.into_iter().find(|(_, named)| *named) {
+            return Err(refused(
+                400,
+                format!(
+                    "a model's request names {name}, asking with what its upstream keeps, \
+                     which its body can't bound"
+                ),
+            ));
+        }
+        match self.n.as_ref().filter(|n| n.as_u64() != Some(1)) {
+            None => Ok(()),
+            Some(n) => Err(refused(
+                400,
+                format!("a model's request may ask one answer, not {n}"),
+            )),
+        }
+    }
 }
 
 /// Whether `said` can stand in a request's head as it is: printable,
