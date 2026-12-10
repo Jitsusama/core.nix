@@ -18004,14 +18004,30 @@ names no session at all, as a sprout's does, whose pi makes its own
 id, the hold's own session is the seat the node took first in that
 hold (the `end` kind, The Daemon Interface): the one seated there
 before every other still seated there, at a look that seated no
-other there, and no conversation a host runs. That one rests on a
-presence still, and three ends of it stay open, which a sprout's
-command naming its session too would close. A seat so started and
+other there, and no conversation a host runs. A command reads as
+naming a session by its words alone: a word that opens `--session=`
+or `--session-id=`, or that follows either flag said bare, names one
+wherever it stands, a word that is data to its program too, and a
+command that names two has both as its own; one that names its
+session inside a single word, as the line a shell's `-c` is handed,
+names none, and falls to its first seat. First is by the node's
+clock as each look read it: a clock set back between two looks
+makes the later seat the first, and two looks that read one time
+seat together, so neither is first. The first seat rests on a
+presence still, and four ends of it stay open, which a starter
+that mints the session's id into the command it keeps, for a
+sprout too, would close. A seat so started and
 named again before a look seated it, as within its first minute,
 marks its hold. Where a hold's first seat was moved to another
-hold, whose command names it, the one seated next is first. And a
+hold, whose command names it, the one seated next is first. A
 host's conversation seated first that later says `hosted` no more
-is taken as a seat. Any other word, order or shape marks as before:
+is taken as a seat. And a presence a program in that hold said
+under an id of its own making, before the session the hold was
+started for was first seated there, is seated alone at its look,
+so it is first and kept as the hold's own: the one end that fails
+open, and what it gives a program already inside that hold is its
+own hold's name for a session of its choosing, no other hold's.
+Any other word, order or shape marks as before:
 a flag said twice, another hold's session, one seated there after
 the first. The holder starts what was named in its own environment, as
 it started the hold's first program: the person's environment as

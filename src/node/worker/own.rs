@@ -14,6 +14,7 @@ use super::super::ended::seats;
 use super::super::{Shared, write};
 use super::{Asked, Processes, Reply, Said, reads};
 use crate::declared::Kind;
+use crate::hold::Held;
 use crate::store::Store;
 
 /// The most a command named for a hold may be, in bytes, as a sprout's
@@ -64,7 +65,8 @@ impl Naming {
     /// named here would start as the account does, and a program there
     /// writes the file itself. So it is refused there. And a launcher
     /// bounds it only for a hold this node started within one and has
-    /// not said stricter since, which `said` tells of the hold found:
+    /// not said stricter since, which `said` tells of the hold found,
+    /// handed the record its holder keeps as it was read to find it:
     /// one the node said the agent fence of, and nothing else. A hold
     /// it said no fence of may be one a terminal started with no
     /// launcher at all, whose named command would start as the
@@ -89,7 +91,7 @@ impl Naming {
         (pid, started): (i32, Option<u64>),
         processes: &Processes,
         apart: bool,
-        said: &dyn Fn(&str) -> Result<Option<Kind>, String>,
+        said: &dyn Fn(&Held) -> Result<Option<Kind>, String>,
     ) -> Reply {
         if !apart {
             return Err(
@@ -113,8 +115,9 @@ impl Naming {
                 "a command's words hold no NUL, which no program is started with".to_owned(),
             );
         }
-        let id = told_hold(held, (pid, started), processes)?;
-        match said(&id)? {
+        let record = told_hold(held, (pid, started), processes)?;
+        let id = record.id.clone();
+        match said(&record)? {
             Some(Kind::Fence) => {}
             Some(Kind::Strict) => {
                 return Err(format!(
@@ -242,8 +245,9 @@ fn reopens_a_session(command: &[String]) -> bool {
             .all(|[flag, word]| MODEL_FLAGS.contains(&flag.as_str()) && named(flag, word))
 }
 
-/// Whether `command` starts the own session of the hold `held` again
-/// ([`is_its_own`]), and nothing more: pi reopening that session
+/// Whether `command` starts again the own session of the hold whose
+/// record is `held` ([`is_its_own`]), and nothing more: pi reopening
+/// that session
 /// ([`reopens_a_session`]) with each flag of its model
 /// ([`MODEL_FLAGS`]) said at most once, which is word for word what
 /// a room's seat names as its harness starts it again. Such a naming
@@ -254,7 +258,7 @@ fn reopens_a_session(command: &[String]) -> bool {
 /// read). What runs is not the node's to hold here: the holder
 /// starts the bare `pi` in its own environment, as it started the
 /// hold's first program, whatever its asker's.
-fn resumes_its_own<S: Store>(shared: &Shared<S>, held: &str, command: &[String]) -> bool {
+fn resumes_its_own<S: Store>(shared: &Shared<S>, held: &Held, command: &[String]) -> bool {
     let [_, _, session, model @ ..] = command else {
         return false;
     };
@@ -264,9 +268,14 @@ fn resumes_its_own<S: Store>(shared: &Shared<S>, held: &str, command: &[String])
         && is_its_own(shared, held, session)
 }
 
-/// Whether `session` is the own session of the hold `held`: the one
-/// the command its holder keeps names ([`seats::names`]), seated or
-/// not. That command is its starter's word while the hold is
+/// Whether `session` is the own session of the hold whose record is
+/// `held`: the one the command its holder keeps names
+/// ([`seats::names`]), seated or not. The record is the one its
+/// asker's hold was found by ([`record_of`]), read once: until 10
+/// December 2026 it was read again here, and a hold whose record had
+/// gone between the two reads had no session of its own, an arm no
+/// test held (our council 000106 of that day). That command is its
+/// starter's word while the hold is
 /// unmarked, and a naming that marked nothing leaves it naming the
 /// same session, so no presence, seat or look is asked. The first
 /// rule held a session to the node's seating, which is taken of
@@ -281,17 +290,12 @@ fn resumes_its_own<S: Store>(shared: &Shared<S>, held: &str, command: &[String])
 /// named again before a look seated it marks its hold; where a
 /// hold's first seat was moved to another hold, the one seated next
 /// is first; and a host's conversation seated first that says
-/// `hosted` no more is taken as a seat. A hold whose record isn't
-/// read has no session of its own.
-fn is_its_own<S: Store>(shared: &Shared<S>, held: &str, session: &str) -> bool {
-    let kept = crate::hold::held(&shared.held);
-    let Some(record) = kept.iter().find(|one| one.id == held) else {
-        return false;
-    };
-    if seats::names_none(&record.command) {
-        shared.seats.first_of(held).as_deref() == Some(session)
+/// `hosted` no more is taken as a seat.
+fn is_its_own<S: Store>(shared: &Shared<S>, held: &Held, session: &str) -> bool {
+    if seats::names_none(&held.command) {
+        shared.seats.first_of(&held.id).as_deref() == Some(session)
     } else {
-        seats::names(&record.command, session)
+        seats::names(&held.command, session)
     }
 }
 
@@ -356,11 +360,11 @@ pub(super) fn named<S: Store>(
             // naming is written. But for the hold's own session
             // named again and nothing more, which begins no other
             // program ([`resumes_its_own`]).
-            let said = |held: &str| {
-                let fence = reads::nodes_word(shared, held);
+            let said = |held: &Held| {
+                let fence = reads::nodes_word(shared, &held.id);
                 let its_own = || resumes_its_own(shared, held, &naming.command);
                 if matches!(fence, Ok(Some(Kind::Fence))) && !its_own() {
-                    shared.named_own(held);
+                    shared.named_own(&held.id);
                 }
                 fence
             };
@@ -418,20 +422,31 @@ pub(super) fn asker_hold(
     client: (i32, Option<u64>),
     processes: &Processes,
 ) -> Result<String, String> {
-    let id = hold_of(held, client.0, processes)?;
-    still_the_asker(client, processes).map(|()| id)
+    asker_record(held, client, processes).map(|one| one.id)
 }
 
-/// [`asker_hold`], and none where the node reads no start of a
+/// [`asker_hold`]'s hold by the record its holder keeps of it
+/// ([`record_of`]), read once for what finds it and what is judged
+/// of it after.
+fn asker_record(
+    held: &Path,
+    client: (i32, Option<u64>),
+    processes: &Processes,
+) -> Result<Held, String> {
+    let record = record_of(held, client.0, processes)?;
+    still_the_asker(client, processes).map(|()| record)
+}
+
+/// [`asker_record`], and none where the node reads no start of a
 /// process: what a naming writes starts a program, so it trusts no
 /// number alone.
 fn told_hold(
     held: &Path,
     client: (i32, Option<u64>),
     processes: &Processes,
-) -> Result<String, String> {
-    let id = asker_hold(held, client, processes)?;
-    client.1.map(|_| id).ok_or_else(|| TAKEN.to_owned())
+) -> Result<Held, String> {
+    let record = asker_record(held, client, processes)?;
+    client.1.map(|_| record).ok_or_else(|| TAKEN.to_owned())
 }
 
 /// What a connection whose first ask takes back its own hold's naming
@@ -459,7 +474,7 @@ fn unnamed<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
         );
     }
     let held = &shared.held;
-    let id = told_hold(held, client, &shared.processes)?;
+    let id = told_hold(held, client, &shared.processes)?.id;
     if matches!(reads::nodes_word(shared, &id)?, None | Some(Kind::None)) {
         return Err(format!(
             "this node said no fence it started {id} in, so it named it none to take back"
@@ -707,12 +722,18 @@ pub(super) fn ending(
 /// runs in, as `processes` tell its forebears, or why there is none: it
 /// may run in none, or the holds may nest, when its nearest isn't known.
 pub(super) fn hold_of(held: &Path, pid: i32, processes: &Processes) -> Result<String, String> {
+    record_of(held, pid, processes).map(|one| one.id)
+}
+
+/// The record its holder keeps of that one hold ([`hold_of`]), as the
+/// one read of `held` that found it gave it.
+fn record_of(held: &Path, pid: i32, processes: &Processes) -> Result<Held, String> {
     let holds = crate::hold::held(held);
     let mut within = holds
         .iter()
         .filter(|one| super::super::runs_in(&holds, &one.id, pid, processes).is_ok());
     match (within.next(), within.next()) {
-        (Some(one), None) => Ok(one.id.clone()),
+        (Some(one), None) => Ok(one.clone()),
         (None, _) => Err("this process runs in no hold here".to_owned()),
         (Some(_), Some(_)) => Err("this process runs in more than one hold here".to_owned()),
     }
