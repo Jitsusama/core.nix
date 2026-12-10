@@ -234,7 +234,7 @@ async fn what_a_link_says_held_twice_before_the_judging_first_runs_the_record_sa
 
 // A test lead's row of 10 December 2026, on the case before: two words
 // a link says before the judging first runs, the second taking back
-// half of the first, wake it once, and it judges the last alone.
+// half of the first, are judged as the last alone.
 #[tokio::test(start_paused = true)]
 async fn two_words_said_before_the_judging_first_runs_are_judged_as_the_last() {
     let dir = tempfile::tempdir().expect("a temporary folder");
