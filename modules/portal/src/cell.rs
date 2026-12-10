@@ -1024,6 +1024,16 @@ impl Joined {
             Seek::Keeps { said, back } => Some(seeking.keeps(&mut screen, said, *back)),
             Seek::Again { turned, times } => Some(seeking.again(&mut screen, *turned, *times)),
             Seek::Word { back, times } => Some(seeking.word(&mut screen, *back, *times)),
+            Seek::Picked { back, times } => {
+                // A closed fold an end of it is in is held whole, as
+                // what's copied holds it.
+                let held = self.taking(&mut screen, |screen| {
+                    screen.selection_to_string().zip(select::first(screen))
+                });
+                Some(held.map_or(Found::Wordless, |(text, first)| {
+                    seeking.picked(&mut screen, (&text, first), *back, *times)
+                }))
+            }
         };
         // Where he's left is said to the screen with the search read
         // anew, which this hold of it would keep waiting.
@@ -3621,6 +3631,64 @@ mod tests {
         };
         assert_eq!(joined.seek(&again), Some(Found::At(None)));
         assert_eq!(stood(&joined).0, (0, 0));
+    }
+
+    #[test]
+    fn star_over_a_selection_seeks_what_s_selected_wherever_it_is_and_hash_seeks_it_back() {
+        let script = "printf 'one two\\ntones one\\n\\none end'; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        let picked = |back: bool, times: u32| Seek::Picked { back, times };
+        // With nothing selected there's nothing to seek.
+        assert_eq!(joined.seek(&picked(false, 1)), Some(Found::Wordless));
+        // The first two letters of the last line's `one`, sought on
+        // from the cursor at their end and round the screen's.
+        joined.go(Motion::WordBack, 2);
+        joined.select(Span::Letters);
+        joined.go(Motion::Right, 1);
+        let round = Some(Found::At(Some(End::Bottom)));
+        assert_eq!(joined.seek(&picked(false, 1)), round);
+        joined.unselect();
+        assert_eq!(stood(&joined).0, (0, 0));
+        assert_eq!(joined.found(), Some(Place { nth: 1, of: 4 }));
+        // They're found in a longer word too, which a word sought by
+        // `*` in normal isn't, and `n` goes on with them.
+        let again = Seek::Again {
+            turned: false,
+            times: 1,
+        };
+        assert_eq!(joined.seek(&again), Some(Found::At(None)));
+        assert_eq!(stood(&joined).0, (1, 1));
+        // `#` seeks back from the selection's start, wherever in it
+        // the cursor is.
+        joined.select(Span::Letters);
+        joined.go(Motion::Right, 1);
+        assert_eq!(joined.seek(&picked(true, 1)), Some(Found::At(None)));
+        joined.unselect();
+        assert_eq!(stood(&joined).0, (0, 0));
+        // A whole line is sought as its text, here round to itself.
+        joined.select(Span::Lines);
+        assert_eq!(joined.seek(&picked(false, 1)), round);
+        assert_eq!(stood(&joined).0, (0, 0));
+        // Two lines are more than the screen's search can seek.
+        joined.go(Motion::Down, 1);
+        assert_eq!(joined.seek(&picked(false, 1)), Some(Found::Lines));
+        joined.unselect();
+        assert_eq!(stood(&joined).0, (0, 1));
+        assert_eq!(joined.found(), None);
+    }
+
+    #[test]
+    fn star_over_a_closed_fold_selected_seeks_nothing_since_the_fold_is_more_than_a_line() {
+        let joined = on_the_first_run_closed();
+        // The fold's row is its three lines, as what's copied is.
+        joined.select(Span::Lines);
+        let picked = Seek::Picked {
+            back: false,
+            times: 1,
+        };
+        assert_eq!(joined.seek(&picked), Some(Found::Lines));
+        assert_eq!(read(&joined)[1], CLOSED, "the search opened the fold");
     }
 
     #[test]

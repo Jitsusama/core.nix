@@ -6,13 +6,14 @@
 //! and `y` copying what it holds to his clipboard, lit a moment longer
 //! as his editor lights what it yanked. A selection is Normal's: it's
 //! gone once the keys go anywhere else, a search of the screen aside,
-//! which takes its end to what's found as Vim's does.
+//! which takes its end to what's found as Vim's does. `*` and `#` end
+//! it and seek what it held, as his editor's two do there.
 
 use std::time::Instant;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::{Does, Mode, Modes, named, parts};
+use super::{Does, Mode, Modes, Seek, named, parts};
 use crate::language;
 
 /// What a selection takes in.
@@ -97,9 +98,14 @@ impl Modes {
             KeyCode::Char('c') if control => self.yanks(now),
             // Vim's own takes no count either: one typed is spent.
             KeyCode::Char('o') if plain => vec![Does::OtherEnd],
-            // In his editor these two seek what's selected and not
-            // the word under the cursor, which nothing here does yet.
-            KeyCode::Char('i' | 'a' | '*' | '#') | KeyCode::Enter if plain => {
+            // What's selected is sought and no word, and the
+            // selection ends, as his editor's two do while it selects.
+            KeyCode::Char(way @ ('*' | '#')) if plain => {
+                self.selects = None;
+                let (back, times) = (way == '#', self.count.unwrap_or(1));
+                vec![Does::Seek(Seek::Picked { back, times })]
+            }
+            KeyCode::Char('i' | 'a') | KeyCode::Enter if plain => {
                 self.note = Some(self.not_here(&named(key.code, control, plain)));
                 // A count typed before it is spent with it.
                 self.count = None;
@@ -254,8 +260,6 @@ mod tests {
         for (refused, said) in [
             (letter('i'), "i"),
             (letter('a'), "a"),
-            (letter('*'), "*"),
-            (letter('#'), "#"),
             (key(KeyCode::Enter, NONE), "that key"),
         ] {
             assert_eq!(pressed(&mut modes, &[letter('2'), refused]), [], "{said}");
@@ -274,6 +278,27 @@ mod tests {
         // A key normal doesn't know says what selecting takes instead.
         pressed(&mut modes, &[letter('x')]);
         assert_eq!(noted(&modes), ["x not here", "y yanks", "Esc ends"]);
+    }
+
+    #[test]
+    fn star_and_hash_end_the_selection_and_seek_what_it_held() {
+        for begins in ['v', 'V'] {
+            let mut modes = normal();
+            pressed(&mut modes, &[letter(begins)]);
+            let picked = |back, times| [Does::Seek(Seek::Picked { back, times })];
+            assert_eq!(pressed(&mut modes, &[letter('*')]), picked(false, 1));
+            assert_eq!(modes.selects(), None, "* after {begins} kept it");
+            // As a terminal says it, with Shift held, after a count.
+            pressed(&mut modes, &[letter(begins)]);
+            let hash = key(KeyCode::Char('#'), KeyModifiers::SHIFT);
+            assert_eq!(pressed(&mut modes, &[letter('3'), hash]), picked(true, 3));
+            assert_eq!(modes.selects(), None, "# after {begins} kept it");
+            // The count was spent with it.
+            assert_eq!(
+                pressed(&mut modes, &[letter('j')]),
+                [Does::Go(Motion::Down, 1)]
+            );
+        }
     }
 
     #[test]

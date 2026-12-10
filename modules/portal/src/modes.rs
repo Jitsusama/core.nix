@@ -247,6 +247,9 @@ pub enum Seek {
     /// many matches as the count before the key said, and kept as
     /// the pattern.
     Word { back: bool, times: u32 },
+    /// What's selected is sought as the word is, wherever it is, and
+    /// kept as the pattern.
+    Picked { back: bool, times: u32 },
 }
 
 /// The letters that move Normal's cursor, each Vim's own for it.

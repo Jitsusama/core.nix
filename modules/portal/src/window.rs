@@ -7684,6 +7684,42 @@ mod tests {
     }
 
     #[test]
+    fn star_while_selecting_seeks_what_s_selected_and_ends_the_selection() {
+        let mut opened = opened("printf 'one two\\ntones one\\n\\none end'; sleep 30");
+        opened.until("end");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let stands = |opened: &Opened| {
+            let caret = opened.window.frame().caret.expect("a cursor is shown");
+            (caret.column, caret.row)
+        };
+        let ended = |opened: &Opened| {
+            opened.window.modes.selects().is_none() && !opened.window.joined.selects()
+        };
+        // The first two letters of the last line's `one`: sought on
+        // from them and round, and found in `tones` too.
+        opened.type_in("bbvl*");
+        assert_eq!(stands(&opened), (0, 0));
+        assert!(ended(&opened), "* left the selection standing");
+        let round = "search hit BOTTOM, continuing at TOP";
+        let said = format!("1 of 4 \u{b7} {round}");
+        assert_eq!(at_right(&opened.rows()[7]), said);
+        opened.type_in("n");
+        assert_eq!(stands(&opened), (1, 1));
+        // `#` seeks them back, after a count that many.
+        opened.type_in("vl2#");
+        assert_eq!(stands(&opened), (0, 3));
+        assert!(ended(&opened), "# left the selection standing");
+        // More than one line isn't sought, and the line says so.
+        opened.type_in("Vk*");
+        assert_eq!(
+            at_right(&opened.rows()[7]),
+            "can't search for more than one line"
+        );
+        assert_eq!(stands(&opened), (0, 2));
+        assert!(ended(&opened), "* over two lines left them selected");
+    }
+
+    #[test]
     fn normal_scrolls_back_through_what_the_cell_said_and_g_returns_to_its_newest() {
         let script = "i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; sleep 30";
         let mut opened = opened(script);
