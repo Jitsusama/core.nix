@@ -358,6 +358,23 @@ impl Log {
         (node, Self(heard))
     }
 
+    /// Each line the node says to its log up to and with the next
+    /// that holds `words`.
+    fn through(&self, words: &str) -> Vec<String> {
+        let until = Instant::now() + PATIENCE;
+        let mut said = Vec::new();
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            let line = (self.0.recv_timeout(left))
+                .unwrap_or_else(|error| panic!("the node's log never said ({error}): {words}"));
+            let last = line.contains(words);
+            said.push(line);
+            if last {
+                return said;
+            }
+        }
+    }
+
     /// The next line the node says to its log that holds `words`.
     fn says(&self, words: &str) -> String {
         let until = Instant::now() + PATIENCE;
@@ -929,14 +946,20 @@ fn a_room_says_as_a_link_opens_that_its_line_is_held_to_the_name_its_file_gives(
 // end that says another name than its line's is not that machine,
 // and two names for one line are no word at all: either is held to
 // no name before its hello, as a line its file names nothing for,
-// and the log says which. The far end of the line named twice says
-// the name that sorts first of the two, the one a reader that took
-// the first it found would hold it to (our council 000032, F10).
+// and the log says which. The far end of one line named twice says
+// the name that sorts first of the two, and that of another the
+// name its file gives first, so a reader that took either as the
+// first it found would hold one of them to it (our councils 000032,
+// F10, and 000036, F6 and F11).
 #[test]
 fn a_room_holds_to_no_name_a_line_its_file_names_otherwise_or_twice() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
-    let there = [("192.0.2.12", "gull"), ("192.0.2.13", "dunlin")];
+    let there = [
+        ("192.0.2.12", "gull"),
+        ("192.0.2.13", "dunlin"),
+        ("192.0.2.14", "tern"),
+    ];
     furnished(home, &[], &there);
     named(
         home,
@@ -944,6 +967,8 @@ fn a_room_holds_to_no_name_a_line_its_file_names_otherwise_or_twice() {
             ("192.0.2.12", "heron"),
             ("192.0.2.13", "plover"),
             ("192.0.2.13", "dunlin"),
+            ("192.0.2.14", "tern"),
+            ("192.0.2.14", "egret"),
         ],
     );
     saying_its_own(home, &there);
@@ -951,11 +976,12 @@ fn a_room_holds_to_no_name_a_line_its_file_names_otherwise_or_twice() {
     let ways = home.join("s").join("mycelium").join("ways");
 
     log.says("gives the machine mycelium@192.0.2.13 reaches more than one name, dunlin, plover");
+    log.says("gives the machine mycelium@192.0.2.14 reaches more than one name, egret, tern");
     log.says("gull is reached by a line of this node's SSH file that its file names heron");
     for (address, _) in there {
         told(home, address);
     }
-    for name in ["gull", "heron", "plover", "dunlin"] {
+    for name in ["gull", "heron", "plover", "dunlin", "tern", "egret"] {
         assert!(
             !ways.join(name).exists(),
             "a way is kept under {name}, which nothing held a far end to"
@@ -1014,6 +1040,71 @@ fn a_room_holds_a_line_its_file_names_once_its_ways_say_nothing_against_it() {
         own.starts_with("# heard from wren at ") && own.contains("wren 192.0.2.10 "),
         "what it said of its own way while unheld is let go once it is held to the name its \
          file gives: {own:?}"
+    );
+}
+
+// A line named and unheld as its link opened, its way kept at
+// another address, is held to its file's name once that way is
+// gone, and nothing in the log said so: a line the log never said
+// was held to a name read as one its file names nothing for. It is
+// said then, and not while the ways kept speak against it (our
+// council 000036: F3, F4, F8, F9, F17, F18 and F23).
+#[test]
+fn a_room_says_a_line_is_held_to_its_files_name_once_it_is_and_not_before() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(
+        home,
+        &[("tern", "192.0.2.7"), ("wren", "192.0.2.8")],
+        &there,
+    );
+    named(home, &there);
+    let (_node, log) = Log::of(home);
+    let ways = home.join("s").join("mycelium").join("ways");
+
+    let first = answered(home, "192.0.2.10");
+    assert!(
+        first.contains("a worker no pinned key proved to it"),
+        "a line its file names, whose way is kept at another address, is a sibling proven: \
+         {first}"
+    );
+    fs::remove_file(ways.join("wren")).expect("the wrong way lapses");
+    let unheld = log.through("is taken as that machine from now");
+    assert!(
+        !unheld
+            .iter()
+            .any(|line| line.contains("it is held to that name")),
+        "a line its ways spoke against was said to be held to its file's name: {unheld:?}"
+    );
+    log.says(
+        "wren is reached by a line of this node's SSH file that its file names so: it is held \
+         to that name from now",
+    );
+}
+
+// A naming line that is its file's last, with no newline to end
+// it, may be a write caught part-way, and names nothing. Nothing
+// said so, and it spoke against no other name either: a line named
+// wren, with a second name for it cut short, was held to wren (our
+// council 000036: F1, F2, F15, F16 and F22). The line it would
+// name is held to no name, which the log says.
+#[test]
+fn a_room_holds_to_no_name_a_line_its_files_unended_last_line_names_and_says_so() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[], &there);
+    named(home, &there);
+    let lines = home.join("lines");
+    let mut said = fs::read_to_string(&lines).expect("the file of SSH links is read");
+    said.push_str("# mycelium@192.0.2.10 is named gu");
+    fs::write(lines, said).expect("the file of SSH links ends on half a line");
+    let (_node, log) = Log::of(home);
+
+    log.says(
+        "gives the machine mycelium@192.0.2.10 reaches a name on a last line no newline ends: \
+         its line is held to no name, as one it names nothing for",
     );
 }
 
