@@ -520,8 +520,12 @@ impl Followed {
 /// opens with `#`, which a node that reads no such line passes over
 /// as a comment: `# DESTINATION is named NAME`, those four words and
 /// no more, the destination letter for letter as its own line has it.
+/// A last line no newline ends names nothing: it may be one caught
+/// half written, and a name is read the once, as its line is first
+/// dialled, so one cut short would hold for the node's life.
 fn named_in(said: &str, destination: &str) -> BTreeSet<String> {
-    said.lines()
+    said.split_inclusive('\n')
+        .filter_map(|line| line.strip_suffix('\n'))
         .filter_map(|line| line.trim().strip_prefix('#'))
         .filter_map(|words| {
             let words: Vec<&str> = words.split_whitespace().collect();

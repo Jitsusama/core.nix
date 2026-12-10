@@ -4378,7 +4378,17 @@ Three seams shape a link:
   neither, which the log says as its link opens, and links on as
   the far end of a line its file names nothing for. Two such lines
   that give one destination different names give it none, said
-  once in the log. Or a provider's program
+  once in the log. One that says the name is said in the log too,
+  as its link opens, where no way kept speaks against it. A naming
+  line no newline ends names nothing.
+  A name once read stands until the node starts again, whatever
+  its file says after: a naming line taken out or changed, or a
+  line passed on to another file, moves no name. It holds its far
+  end only as far as the options that file's dial gives SSH hold
+  that end to a host key, which the node neither sets nor checks.
+  Any file of links a node is given may name. One written from
+  the ways a node keeps must name none, since a way passed on is
+  no word of which machine a line reaches. Or a provider's program
   (`--via PROGRAM:PLACE`, or a line of `--vias-file PATH`, which the
   node reads again every 30 seconds and dials each line it hasn't
   dialled yet, so a machine added there links without the node
