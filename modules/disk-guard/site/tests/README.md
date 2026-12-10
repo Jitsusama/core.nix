@@ -6,9 +6,9 @@ sites build the page, and the built page read live in a browser.
 
 ## The Record They Read
 
-The daemon is not in this tree: it lands apart from the page, as
-`modules/disk-account`, answering the kind `disk-account` with a record
-keyed `disk-account:<mount>` for each disk. So every test here reads a
+The daemon is not in this tree: it lands apart from the page, in a
+module of its own, answering the kind `disk-account` with a record keyed
+`disk-account:<mount>` for each disk. So every test here reads a
 record made by hand to the shape that daemon tells, and no test here
 holds the daemon to it; that is the daemon's own to prove. The shape is
 `disk-guard account --json` (schema `disk-guard.account/2`) with `key`,

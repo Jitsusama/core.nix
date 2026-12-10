@@ -1216,7 +1216,7 @@ or launchd, and [`home.nix`][2] the account's.
   site on the local sites' kit (modules/local-sites/AGENTS.md), fed by the
   disk-account daemon's `disk-account` records through `/feed/disk`, on a
   machine that sets `jitsusama.local-sites.diskAccount` to that daemon's
-  socket. The daemon lands apart from the page, as `modules/disk-account`:
+  socket. The daemon lands apart from the page, in a module of its own:
   until a machine runs it, the page says it isn't hearing the disk's
   account. A feed can be read by any page and any process on the machine,
   and it passes each field it declares whole, so keeping places off it is
