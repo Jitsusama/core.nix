@@ -42,11 +42,16 @@
 //! Each line says what was asked, and the line that ends a give-up says
 //! how far short it began, how many asks it took, how many of them fell
 //! short and how much in all, so the journal counts how often the sized
-//! ask was enough: a line that says «asked once» for under 1024 MiB.
-//! The seconds a line gives count from when an ask was made, so the
-//! time the ask itself took is among them.
+//! ask was enough. It was where a give-up ends «asked once, for» under
+//! 1024 MiB and none begins «again» within [`AGAIN`] after it: a line
+//! that begins so names what the one before was asked in all, so it
+//! alone says a sized ask didn't hold. The give-ups an hour are read
+//! beside that count, against the 9 to 29 of 10 December, since a
+//! smaller ask may bring the next sooner than [`AGAIN`] sees. The
+//! seconds a line gives count from when an ask was made, so the time
+//! the ask itself took is among them.
 //!
-//! After its gibibyte a give-up is asked at most once every [`SPACED`],
+//! After that a give-up is asked at most once every [`SPACED`],
 //! so one that lasts doesn't empty the jobs slice, and each ask the
 //! give-up outlasts doubles the wait before the next, up to [`LONGEST`]:
 //! on 8 November free memory sat at 70 MB for hours, and an ask every
@@ -73,11 +78,14 @@ pub const LEAST: u64 = 64 << 20;
 pub const MARGIN: u64 = 2;
 
 /// The time between a give-up's first two asks once it has been asked
-/// for [`WHOLE`] in all.
+/// for [`WHOLE`] in all, or has fallen short of a sized ask.
 pub const SPACED: Duration = Duration::from_secs(5);
 
 /// How soon after the last give-up ended a new one is taken for the
-/// same trouble come back, which the sized ask didn't keep away.
+/// same trouble come back, which what was asked then didn't keep away.
+/// It is counted on a clock that stops while the machine sleeps, so a
+/// give-up soon after a wake can be taken for one come back: it is
+/// asked the gibibyte, as every give-up was before sizing.
 pub const AGAIN: Duration = Duration::from_mins(1);
 
 /// The most time between two asks while a give-up lasts.
@@ -193,8 +201,8 @@ struct GaveUp {
     /// When it was first seen.
     began: Instant,
     /// The bytes the node was short of its high watermarks then, or
-    /// none where that couldn't be read.
-    short: Option<u64>,
+    /// why that can't be said, in a line's words.
+    short: Result<u64, &'static str>,
     /// When the jobs slice was last asked.
     asked: Instant,
     /// What it was last asked for, in bytes.
@@ -206,17 +214,17 @@ struct GaveUp {
     /// What it has been asked for in all, in bytes.
     in_all: u64,
     /// The wait before the next ask, once it has been asked for
-    /// [`WHOLE`] in all.
+    /// [`WHOLE`] in all or has fallen short of a sized ask.
     spacing: Duration,
 }
 
 impl GaveUp {
     /// How far short the node was when it began, for a line.
     fn was_short(&self) -> String {
-        self.short.map_or_else(
-            || "how far short of its high marks can't be read".to_owned(),
-            |bytes| format!("{} MiB short of its high marks", mib(bytes)),
-        )
+        match self.short {
+            Ok(bytes) => format!("{} MiB short of its high marks", mib(bytes)),
+            Err(why) => why.to_owned(),
+        }
     }
 
     /// The line that says it ended at `now`.
@@ -244,8 +252,9 @@ pub struct Reviver {
     /// The bytes in a page of /proc/zoneinfo's counts, where known.
     page: Option<u64>,
     gave_up: Option<GaveUp>,
-    /// When the last give-up ended.
-    came_back: Option<Instant>,
+    /// When the last give-up ended, and what it had been asked for in
+    /// all, in bytes.
+    came_back: Option<(Instant, u64)>,
     /// Each line to say in the journal, oldest first, until
     /// [`Reviver::turn`] says it.
     said: Vec<String>,
@@ -297,20 +306,25 @@ impl Reviver {
         if !hopeless(zoneinfo) {
             if let Some(gave_up) = self.gave_up.take() {
                 self.said.push(gave_up.ended(now));
-                self.came_back = Some(now);
+                self.came_back = Some((now, gave_up.in_all));
             }
             return false;
         }
         let Some(gave_up) = &mut self.gave_up else {
-            let short = self
-                .page
-                .and_then(|page| Some(short(zoneinfo)?.saturating_mul(page)));
+            let short = match self.page {
+                Some(page) => short(zoneinfo)
+                    .map(|pages| pages.saturating_mul(page))
+                    .ok_or("how far short of its high marks can't be read"),
+                None => {
+                    Err("how far short of its high marks can't be said of pages of no known size")
+                }
+            };
             // A give-up this soon after the last is the same trouble, which
             // what was asked then didn't keep away: it gets the gibibyte.
             let again = self
                 .came_back
-                .map(|came_back| now.duration_since(came_back))
-                .filter(|since| *since < AGAIN);
+                .map(|(came_back, in_all)| (now.duration_since(came_back), in_all))
+                .filter(|(since, _)| *since < AGAIN);
             let ask = match again {
                 Some(_) => WHOLE,
                 None => short.map_or(WHOLE, sized),
@@ -326,9 +340,11 @@ impl Reviver {
                 spacing: SPACED,
             };
             let why = match again {
-                Some(since) => format!(
-                    "kswapd gave up reclaiming again {} s after it came back, {}",
+                Some((since, in_all)) => format!(
+                    "kswapd gave up reclaiming again {} s after it came back with the jobs slice \
+                     asked for {} MiB in all, {}",
                     since.as_secs(),
+                    mib(in_all),
                     gave_up.was_short()
                 ),
                 None => format!("kswapd gave up reclaiming, {}", gave_up.was_short()),
@@ -349,8 +365,8 @@ impl Reviver {
             if waited < gave_up.spacing {
                 return false;
             }
-            // The give-up outlasted a whole gibibyte, so this ask waits
-            // longer for the next.
+            // The give-up outlasted a whole gibibyte, or a sized ask the
+            // slice fell short of, so this ask waits longer for the next.
             gave_up.spacing = (gave_up.spacing * 2).min(LONGEST);
             WHOLE
         };

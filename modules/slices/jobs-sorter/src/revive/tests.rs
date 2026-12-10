@@ -1,11 +1,10 @@
 //! What the reviver makes of /proc/zoneinfo and asks of the jobs slice,
 //! case by case, with each line it says held word for word.
-//!
-//! Long because the journal's lines are what the asks are counted by, so
-//! each case holds its lines whole beside the steps that bring them, and
-//! they share the zones a laptop printed.
 
 use super::*;
+use std::io;
+
+mod reads;
 
 /// A fresh folder of the test's own, standing in for the jobs slice.
 fn folder(name: &str) -> PathBuf {
@@ -31,8 +30,9 @@ fn asked(folder: &Path) -> u64 {
 
 /// /proc/zoneinfo's shape for two nodes, cut to what it says of each
 /// one's give-up: `node_0`'s flag, then `node_1`'s. Its second node
-/// is 156,534 pages short of its high watermark, 611 MiB, so a
-/// give-up here asks for [`WHOLE`] from the first.
+/// is 156,534 pages short of its high watermark, 611 MiB, so where
+/// that node gave up the first ask is [`WHOLE`]; its first node is
+/// over its own, so where it alone gave up the first ask is [`LEAST`].
 fn zoneinfo(node_0: u8, node_1: u8) -> String {
     format!(
         "Node 0, zone      DMA\n  per-node stats\n      nr_inactive_anon 3890471\n  \
@@ -86,221 +86,6 @@ fn zones(dma32: u64, normal: u64, flag: u8) -> String {
 /// Normal zone with `free`.
 fn laptop(free: u64, flag: u8) -> String {
     zones(63_491, free, flag)
-}
-
-#[test]
-fn a_node_that_gave_up_is_seen() {
-    assert!(
-        hopeless(&zoneinfo(1, 1)),
-        "node_unreclaimable: 1 on both nodes is a give-up"
-    );
-    assert!(
-        !hopeless(&zoneinfo(0, 0)),
-        "node_unreclaimable: 0 on both nodes is no give-up"
-    );
-}
-
-#[test]
-fn one_node_that_gave_up_is_enough() {
-    // kswapd runs per node, so one node that gave up stalls whatever
-    // allocates from it, however well the other reclaims.
-    assert!(
-        hopeless(&zoneinfo(1, 0)),
-        "node 0 at 1 and node 1 at 0 is a give-up, though node 1 reclaims"
-    );
-    assert!(
-        hopeless(&zoneinfo(0, 1)),
-        "node 0 at 0 and node 1 at 1 is a give-up, though node 0 reclaims"
-    );
-}
-
-#[test]
-fn a_page_is_what_the_kernel_says_it_is() {
-    // The kernel hands every program its page size at its start, in a
-    // list of pairs of words, the one numbered 6 being the page's bytes:
-    // a second road to the figure, which no name of sysconf's is on.
-    const AT_PAGESZ: usize = 6;
-    const WORD: usize = size_of::<usize>();
-    let handed = fs::read("/proc/self/auxv").expect("the kernel's list for this program reads");
-    let words: Vec<usize> = handed
-        .as_chunks::<WORD>()
-        .0
-        .iter()
-        .map(|bytes| usize::from_ne_bytes(*bytes))
-        .collect();
-    let told = words
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .find_map(|[name, bytes]| (*name == AT_PAGESZ).then_some(*bytes))
-        .expect("the list holds the page's size");
-    assert_eq!(
-        page(),
-        u64::try_from(told).ok(),
-        "sysconf's page is the one the kernel handed this program"
-    );
-}
-
-#[test]
-fn free_pages_kept_for_contiguous_use_are_not_room() {
-    // The kernel takes a zone's free pages kept for contiguous
-    // allocations off its free pages before it holds them to a
-    // watermark for kswapd, so a zone over its high mark only by those
-    // is short all the same.
-    let zone = zone("Normal", 100_000, 96_055, 15_917_972, 1);
-    assert_eq!(short(&zone), Some(0), "100,000 free of a 96,055 high");
-    let kept = zone.replace("nr_free_pages 100000", "nr_free_cma  51200");
-    assert_eq!(
-        short(&kept),
-        Some(96_055 - (100_000 - 51_200)),
-        "100,000 free, 51,200 of them kept for contiguous use, is 47,255 short of 96,055"
-    );
-    let more = zone.replace("nr_free_pages 100000", "nr_free_cma  200000");
-    assert_eq!(
-        short(&more),
-        Some(96_055),
-        "more kept than free leaves none free, not a count below nought"
-    );
-}
-
-#[test]
-fn a_node_is_short_by_what_its_zones_lack_of_their_high_marks() {
-    assert_eq!(
-        short(&laptop(23_044, 1)),
-        Some(96_055 - 23_044),
-        "Normal at 23,044 free of a 96,055 high is 73,011 pages short; DMA and DMA32 \
-         are over theirs"
-    );
-    assert_eq!(
-        short(&laptop(494_674, 1)),
-        Some(0),
-        "Normal at 494,674 free is over its high, so the node is short of nothing"
-    );
-    assert_eq!(
-        short(&zoneinfo(1, 1)),
-        Some(175_653 - 19_119),
-        "zones that name nothing managed still count"
-    );
-}
-
-#[test]
-fn every_zone_short_of_its_mark_counts() {
-    assert_eq!(
-        short(&zones(1_000, 23_044, 1)),
-        Some((2_476 - 1_000) + (96_055 - 23_044)),
-        "DMA32 1,476 pages short and Normal 73,011 short are 74,487 short together"
-    );
-    let two_nodes = |flag| {
-        format!(
-            "{}{}",
-            zone("Normal", 90_000, 96_055, 15_917_972, 1),
-            zone("Normal", 95_000, 96_055, 15_917_972, flag).replace("Node 0", "Node 1"),
-        )
-    };
-    assert_eq!(
-        short(&two_nodes(1)),
-        Some((96_055 - 90_000) + (96_055 - 95_000)),
-        "a node 6,055 pages short and another 1,055 short are 7,110 short together"
-    );
-    assert_eq!(
-        short(&two_nodes(0)),
-        Some(96_055 - 90_000),
-        "a node whose kswapd is at work is under its high mark as a matter of course: \
-         only the node that gave up, 6,055 pages short, counts"
-    );
-}
-
-#[test]
-fn a_zone_that_manages_nothing_is_short_of_nothing() {
-    // An empty Movable zone has no free page and a high watermark of
-    // 32 all the same, on every machine: 32 pages short forever.
-    assert_eq!(
-        short(&laptop(96_055, 1)),
-        Some(0),
-        "Movable, 0 free of a 32 high with 0 managed, is left out"
-    );
-}
-
-#[test]
-fn a_processors_own_high_is_not_the_zones() {
-    // Each processor's list prints `high:  29760` after the zone's
-    // own `high     96055`. Read as the zone's, Normal at 23,044
-    // free would be 6,716 pages short, not 73,011.
-    let text = laptop(23_044, 1);
-    assert!(
-        text.contains("high:  29760") && text.contains("high_max: 29760"),
-        "the fixture holds the per-processor lines this must pass over"
-    );
-    assert_eq!(short(&text), Some(73_011));
-}
-
-#[test]
-fn a_text_that_cannot_be_read_is_short_of_none_not_nought() {
-    assert_eq!(short(""), None, "no zone at all");
-    assert_eq!(
-        short("node_unreclaimable:  1\n"),
-        None,
-        "a flag under no zone"
-    );
-    assert_eq!(
-        short(&laptop(23_044, 1).replace("high     96055", "above    96055")),
-        None,
-        "a zone whose high watermark goes by another name"
-    );
-    assert_eq!(
-        short(&laptop(23_044, 1).replace("pages free     23044", "pages free     many")),
-        None,
-        "a zone whose free pages aren't a number"
-    );
-    assert_eq!(
-        short("Node 0, zone   Normal\n  pages free     5\n"),
-        None,
-        "a text cut off in its last zone, before the high watermark"
-    );
-}
-
-#[test]
-fn a_first_ask_is_twice_what_the_node_is_short_of() {
-    assert_eq!(
-        sized(73_011 * 4096),
-        73_011 * 4096 * 2,
-        "285 MiB short asks for 570 MiB"
-    );
-    assert_eq!(sized(0), LEAST, "short of nothing still asks the least");
-    assert_eq!(
-        sized(100 * 4096),
-        LEAST,
-        "100 pages short is under the least, so the least is asked"
-    );
-    assert_eq!(
-        sized(156_534 * 4096),
-        WHOLE,
-        "611 MiB short would be 1,222 MiB, so the whole is asked"
-    );
-    assert_eq!(
-        sized(1 << 63),
-        WHOLE,
-        "a figure whose double is past counting asks the whole, not what it wraps to"
-    );
-}
-
-#[test]
-fn a_first_ask_that_would_leave_under_the_least_is_the_whole() {
-    assert_eq!(
-        sized(480 << 20),
-        960 << 20,
-        "480 MiB short asks for 960 MiB, which leaves the least, 64 MiB, to ask for after"
-    );
-    assert_eq!(
-        sized((480 << 20) + 4096),
-        WHOLE,
-        "a page more would leave 8 KiB under the least, so the whole is asked at once"
-    );
-    assert_eq!(
-        sized(131_071 * 4096),
-        WHOLE,
-        "a page under 512 MiB short would leave two pages, so the whole is asked at once"
-    );
 }
 
 #[test]
@@ -441,10 +226,11 @@ fn a_give_up_whose_room_cannot_be_read_asks_for_the_whole() {
         [
             "The kernel won't say how many bytes a page is, so each time kswapd gives up the \
              jobs slice is asked for 1024 MiB, sized to nothing.",
-            "kswapd gave up reclaiming, how far short of its high marks can't be read, so the \
-             jobs slice gave back 1024 MiB to bring it back.",
+            "kswapd gave up reclaiming, how far short of its high marks can't be said of pages \
+             of no known size, so the jobs slice gave back 1024 MiB to bring it back.",
         ],
-        "the first line, said once at the start, tells this from a zoneinfo that can't be read"
+        "each line tells this from a zoneinfo that can't be read, the first said once at the \
+         start"
     );
 }
 
@@ -591,9 +377,49 @@ fn a_give_up_that_comes_straight_back_gets_the_whole() {
              gave back 64 MiB to bring it back.",
             "kswapd came back 1 s after giving up, 0 MiB short of its high marks: the jobs \
              slice was asked once, for 64 MiB in all, last 1 s before.",
-            "kswapd gave up reclaiming again 59 s after it came back, 0 MiB short of its high \
-             marks, so the jobs slice gave back 1024 MiB to bring it back.",
-        ]
+            "kswapd gave up reclaiming again 59 s after it came back with the jobs slice asked \
+             for 64 MiB in all, 0 MiB short of its high marks, so the jobs slice gave back \
+             1024 MiB to bring it back.",
+        ],
+        "the line that begins again names what the give-up before was asked in all"
+    );
+    assert!(
+        !reviver.step(&laptop(494_674, 0), at(soon + 1)),
+        "the second give-up cleared a second on: no ask"
+    );
+    fs::remove_file(folder.as_path().join("memory.reclaim")).unwrap();
+    assert!(
+        reviver.step(&laptop(494_674, 1), at(soon + 2)),
+        "a third give-up, a second after the second came back, is asked of at once"
+    );
+    assert_eq!(
+        asked(folder.as_path()),
+        WHOLE,
+        "and for the whole too: each give-up's end is what the next is held against"
+    );
+    assert_eq!(
+        reviver.said.last().map(String::as_str),
+        Some(
+            "kswapd gave up reclaiming again 1 s after it came back with the jobs slice asked \
+             for 1024 MiB in all, 0 MiB short of its high marks, so the jobs slice gave back \
+             1024 MiB to bring it back."
+        ),
+        "and says the gibibyte the second was asked, so it isn't read as a sized ask failing"
+    );
+}
+
+#[test]
+fn only_the_node_that_gave_up_sizes_the_ask() {
+    let folder = folder("one-node");
+    let mut reviver = reviver(folder.as_path());
+    assert!(
+        reviver.step(&zoneinfo(1, 0), Instant::now()),
+        "a give-up on the first node alone is asked of at once"
+    );
+    assert_eq!(
+        asked(folder.as_path()),
+        LEAST,
+        "the second node, 611 MiB short with its kswapd at work, adds nothing to the ask"
     );
 }
 
@@ -687,6 +513,92 @@ fn a_sized_ask_that_fell_short_is_followed_by_no_rest_and_is_not_counted_as_enou
              slice was asked once, which fell short, for 64 MiB in all, last 1 s before."
         ),
         "an ask the slice refused doesn't end as one that was enough"
+    );
+}
+
+#[test]
+fn a_rest_that_fell_short_is_counted_apart_from_the_ask_that_was_met() {
+    const {
+        assert!(
+            SPACED.as_secs() == 5,
+            "these steps are timed for a 5 s SPACED"
+        );
+    };
+    let folder = folder("rest-fell-short");
+    let reclaim = folder.as_path().join("memory.reclaim");
+    let mut reviver = reviver(folder.as_path());
+    let began = Instant::now();
+    let at = |seconds| began + Duration::from_secs(seconds);
+    assert!(
+        reviver.step(&laptop(23_044, 1), at(0)),
+        "asked at 0 s, 570 MiB, and met"
+    );
+    // From here the slice has no more to give: a folder refuses the write.
+    fs::remove_file(&reclaim).unwrap();
+    fs::create_dir_all(&reclaim).unwrap();
+    assert!(
+        reviver.step(&laptop(23_044, 1), at(1)),
+        "asked at 1 s for the rest of the gibibyte, which is refused"
+    );
+    assert!(
+        !reviver.step(&laptop(23_044, 1), at(5)),
+        "not at 5 s, 4 s into the SPACED wait that follows a gibibyte asked in all"
+    );
+    assert!(
+        reviver.step(&laptop(23_044, 1), at(6)),
+        "asked at 6 s, SPACED after the rest, and refused again"
+    );
+    assert!(
+        !reviver.step(&laptop(461_199, 0), at(7)),
+        "the give-up cleared at 7 s: no ask"
+    );
+    assert_eq!(
+        reviver.said.last().map(String::as_str),
+        Some(
+            "kswapd came back 7 s after giving up, 285 MiB short of its high marks: the jobs \
+             slice was asked 3 times, 2 of them falling short, for 2048 MiB in all, last 1 s \
+             before."
+        ),
+        "three asks, the first met and two refused"
+    );
+}
+
+/// A journal that takes no line.
+struct Shut;
+
+impl io::Write for Shut {
+    fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+        Err(io::Error::other("the journal is shut"))
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Err(io::Error::other("the journal is shut"))
+    }
+}
+
+#[test]
+fn a_journal_that_takes_no_line_stops_no_ask() {
+    let folder = folder("shut");
+    let zoneinfo = folder.as_path().join("zoneinfo");
+    fs::write(&zoneinfo, laptop(23_044, 1)).unwrap();
+    let mut reviver = reviver(folder.as_path());
+    let began = Instant::now();
+    reviver.turn(&zoneinfo, began, &mut Shut);
+    assert_eq!(
+        asked(folder.as_path()),
+        73_011 * 4096 * 2,
+        "the first look asked, though its line went nowhere"
+    );
+    reviver.turn(&zoneinfo, began + Duration::from_secs(1), &mut Shut);
+    assert_eq!(
+        asked(folder.as_path()),
+        WHOLE - 73_011 * 4096 * 2,
+        "and the look after it asked for the rest"
+    );
+    assert!(
+        reviver.said.is_empty(),
+        "a line the journal refused is kept no longer: {:?}",
+        reviver.said
     );
 }
 
