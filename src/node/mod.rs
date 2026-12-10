@@ -11845,7 +11845,10 @@ impl<S: Store> Shared<S> {
     /// in all the same, so the order they are known in holds through
     /// it ([`ended::lost::Telling::known_gone`]), and so is each hold
     /// that runs on after an end of it this node relayed
-    /// ([`ended::lost::Telling::stood_on`]).
+    /// ([`ended::lost::Telling::stood_on`]). A lane held elsewhere
+    /// is told only once the node of its machine was asked how its
+    /// session stands, where a link reaches it
+    /// ([`Self::lanes_asked_there`]).
     fn tell_lost(&self, sessions: &[Session], now: jiff::Timestamp) {
         use ended::lost;
         self.lost.stood_on(sessions, &self.machine, now);
@@ -11900,9 +11903,13 @@ impl<S: Store> Shared<S> {
         };
         let gone = self.lost.gone_since(gone, sessions, &self.machine, now);
         let mut lanes = lost::here(&ended, sessions, &known, now);
-        lanes.extend(lost::elsewhere(&gone, sessions, &known, now));
         let told = (&self.lost.told, now);
-        for notice in lost::notices(&lanes, sessions, &self.machine, told) {
+        // Each machine's node is asked how its lanes stand before any
+        // is told, and only for a finding that waits on its answer.
+        let due = |lane: &lost::Lost| ended::finding::due(lane, sessions, &self.machine, told);
+        let elsewhere = lost::elsewhere(&gone, sessions, &known, now);
+        lanes.extend(self.lanes_asked_there(elsewhere, &due));
+        for notice in ended::finding::notices(&lanes, sessions, &self.machine, told) {
             let draft = peer(&notice.cell).map(|session| Draft {
                 from: self.speaker(),
                 groups: vec![session],
@@ -11915,9 +11922,10 @@ impl<S: Store> Shared<S> {
             match draft.and_then(|draft| self.say(&draft)) {
                 Ok(_) => {
                     said!(
-                        "told {} of {} lanes ended with no end asked",
+                        "told {} of {} lanes ended with no end asked{}",
                         notice.cell.escape_debug(),
-                        notice.stretches.len()
+                        notice.stretches.len(),
+                        ended::finding::counted(&notice, &lanes)
                     );
                     if let Err(error) = self.lost.told.sent(&notice, now) {
                         said!(
@@ -31155,6 +31163,8 @@ mod tests {
     mod lost_clock;
     // And a finding that says what to read, and starts nothing.
     mod lost_read_first;
+    // And the machine a lane was held on asked how it stands first.
+    mod lost_asked;
     // And what a session says of its hold, which proves nothing.
     mod said_held;
     // And a hold elsewhere two sessions claim, ended for no starter.

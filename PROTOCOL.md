@@ -1165,7 +1165,8 @@ The lines are:
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
    "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
-   "brakes", "homes", "lists", "unbegun", "secrets", "stops"}}`,
+   "brakes", "homes", "lists", "unbegun", "secrets", "stops",
+   "weighs", "stands"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -1277,7 +1278,10 @@ The lines are:
    `weighs` says it answers whether an arrival would be let before
    its carry (`Weigh`, below); an end older than it would skip the
    frame, so it is asked none, and the carry that would ask it is
-   refused.
+   refused. `stands` says it hands its node an ask how sessions
+   stand on its machine (`Stands`, below), or refuses it saying why;
+   an end older than it would skip the frame, and its asker would
+   wait on an answer that never comes, so it is asked none.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -3861,6 +3865,36 @@ The lines are:
     answer is waited on ten seconds, and an ask whose link dropped
     before it answered is not asked again: its asker refuses its
     carry on anything but a yes.
+31. `{"Stands": {"ask", "sessions"}}`: say how each of `sessions`
+    stands on the other end's machine, by its id, answered by
+    `Started` with `{"Stands": {session: stands}}`, what that
+    machine's node answers any asker at its socket (`Stands`, The
+    Socket), or an error saying why not. It changes nothing there.
+    The node of a machine asks it before it tells of a lane held on
+    the other that ended with no end asked (The Socket, below),
+    since only the node of the machine a session was held on reads
+    its holds. An
+    end hands the ask to its node only where something proved which
+    machine the other end is, the key its link came in by or its own
+    dial of a line of its SSH file: `HERE says how sessions stand
+    here only over a link something proved the other end of, which
+    this one isn't`. Nor does it hand on one that names more than a
+    node answers of: `HERE takes no ask how sessions stand that
+    names more than 256 of them or one past 128 bytes`. An end with
+    no node beside it answers `HERE runs beside no node to ask how
+    sessions stand`; one whose node couldn't be asked, or went
+    before it answered, says so, which says nothing of how any
+    stands. Its log says `OTHER asked how sessions stand here,
+    refused: WHY; said once a reason while this link stands`, each
+    of the three reasons once a link, and says nothing of an ask it
+    handed on. An end sends it only to one saying `stands`; where
+    the other end didn't say it, the ask is answered at the asking
+    end that its mycelium is too old to say how a session stands
+    there, and nothing crosses. A link the other machine dialled
+    carries one where it said `stands` as it connected. The answer
+    is waited on as a steer's is, thirty seconds, and an ask whose
+    link dropped before it answered is not asked again: its asker
+    tells a silence as one (RETRIES.md).
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -10619,7 +10653,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -10885,8 +10919,9 @@ and passes it on, `{"Stays": {"lift"?}}` for a mark that machine is
 asked to lay or lift, `{"Unbegun": {"session", "held"?}}` for an
 arrival that machine is asked after, `{"Stops": act}` for a stop's
 record that machine is asked to keep or drop, `{"Weigh": {"start"}}`
-for an arrival that machine is asked whether it would let, or
-`"Update"`, and the
+for an arrival that machine is asked whether it would let,
+`{"Stands": {"sessions"}}` for sessions that machine is asked how
+they stand there, or `"Update"`, and the
 link writes back `{"ask", "reply"}` with the other end's reply. Beside a
 `Start` whose asker waits only so long the node writes `"within"` too,
 how many milliseconds more that asker waits as the line is written,
@@ -10955,6 +10990,10 @@ record`.
 A link says `weighs` as it connects too, since one older can't read
 a `Weigh`, and to one that doesn't the node answers that ask itself
 as `<machine>'s link here is too old to carry an arrival to weigh`.
+A link says `stands` as it connects too, since one older can't read
+a `Stands`, and to one that doesn't the node answers that ask itself
+as `<machine>'s link here is too old to carry an ask how sessions
+stand`.
 A link says `beside` as it connects too: its end holds a take its
 node says was asked by name (`named`, which the node says of a take
 of `mycelium` it let by only for naming the machine asked among the
@@ -15063,6 +15102,51 @@ machine it was held on and on any it was carried to, `mycelium
 stands SESSION` asked there, where only `ended` is a loss and any
 other word is a session that may run yet. It grants nothing: who
 may start a session again is judged as any start of it is.
+
+Before it tells of a lane held elsewhere the node reads that first
+itself: it asks the node of the lane's machine how its session
+stands there, over the link that reaches it (`Stands`, A Link),
+one ask a machine a look naming each such session, 256 at most an
+ask. It asks only of a lane that a cell running here is yet to be
+told of, and only where a link reaches that machine or rests from
+it, which the ask dials again; a lane on a machine no link reaches
+is asked nothing of and told at that look, as it was before there
+was an ask. A lane is asked of once while this node runs and the
+lane is due, whatever came of the ask, and it is held back only
+while its ask is out: thirty seconds at the most, then told at the
+next look. What the other node answers decides what is told:
+
+- `runs`, `parked` or `carried`: told to nobody, for as long as
+  this node runs. The log says once `MACHINE's node says the
+  session ID runs there, so its lane, held HELD, is told as ended
+  to nobody`, or `is parked there`, or `was carried on to OTHER`.
+- `ended`: told as a loss that machine confirms, the line saying
+  `it ended, as MACHINE's node confirms: its session is` `` `ended`
+  `` `there since TIME`, the time left out where what that node
+  said reads as none.
+- `unknown`: told as before, the line saying after `not said to
+  this node` that `its node, asked how its session stands, couldn't
+  say (` `` `unknown` `` `)`. A room's node answers `unknown` of an
+  end it has yet to settle and of every end while its park markers
+  can't be read, so a hush on it would tell such a loss to nobody.
+- no answer in time, a refusal, or an answer that names no word
+  for the session: told as before, saying `its node, asked how its
+  session stands, gave no answer`. The log says `MACHINE's node
+  said nothing of how the sessions of N lanes stand there, so each
+  is told as before it was asked, saying so: WHY`.
+- a link from before the ask, at either end: told as before,
+  saying `its node couldn't be asked how its session stands`.
+
+Only a lane its machine's node says `ended` is worded or counted
+as a loss confirmed. The log's line of a finding sent, `told CELL
+of N lanes ended with no end asked`, goes on where any of the N was
+asked of: `, C of them confirmed ended by their machines' nodes and
+U whose nodes didn't say how they stand`. What was answered is kept
+in memory alone, so a node started again asks once more of each
+lane still due. Two things it leaves: a session its machine says
+runs that dies there later with no presence written is told to
+nobody by this node, and a lane said `carried` is not asked after
+on the machine it went to.
 
 `"Sprout"` starts a session of new work, as `mycelium sprout` asks, held
 in no window: the node makes the `"Start"` and starts it as above, under

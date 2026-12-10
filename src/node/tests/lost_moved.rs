@@ -3,6 +3,7 @@
 //! answers, and a lane that went on to stand on another machine,
 //! this one among them.
 
+use super::lost_asked::{looks_until, told_once_each};
 use super::told_lost::{
     booked, ended_here, lane_on, lane_saying, looks_in, runs_here, started, told_lost,
 };
@@ -101,13 +102,9 @@ async fn an_end_answered_as_another_hold_is_noted_of_neither() {
     store.remove_presence("0a01", "tern").expect("let go");
     store.remove_presence("0b01", "osprey").expect("let go");
     looks_in(&skiff, 1);
-    looks_in(&skiff, 12);
-    let told = told_lost(&store);
-    assert_eq!(told.len(), 1, "one finding: {told:?}");
-    assert!(
-        told[0].contains("held a1,") && told[0].contains("held b1,"),
-        "the hold asked and the one tern named are both told: {told:?}"
-    );
+    // In one finding or in two: a lane on a machine a link reaches
+    // may be told a look after one on a machine none does.
+    told_once_each(&skiff, &store, &["held a1,", "held b1,"]).await;
 }
 
 // Our council 000131, 8 December 2026: both cases of an answer of
@@ -143,6 +140,8 @@ async fn an_end_answered_as_another_of_its_machines_own_holds_is_noted_of_neithe
     store.remove_presence("0a01", "tern").expect("let go");
     store.remove_presence("0b01", "tern").expect("let go");
     looks_in(&skiff, 1);
+    // Told at the look that finds them, or at one after it.
+    looks_until(&skiff, 12, || !told_lost(&store).is_empty()).await;
     looks_in(&skiff, 12);
     let told = told_lost(&store);
     assert_eq!(told.len(), 1, "one finding: {told:?}");
