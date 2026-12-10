@@ -7,7 +7,7 @@
   process quits; a missing one passes; one that can't be copied is left whole with no half
   copy, its unit failing and its writer starting all the same; a second run leaves a
   subvolume as it is, and a copy kept past its three days where it stands; and a copy marked
-  for its late writes, or a split, keeps its folder and fails each run, though a mark with nothing written since its copy began is cleared; and a
-  waiter that held nothing a minute three times running starts the move no more, its count cleared
-  once a start lands the move
+  for its late writes, or a split, keeps its folder and fails each run, though a mark with
+  nothing written since its copy began is cleared; and a waiter that held nothing a minute
+  three times running starts the move no more, its count cleared once a start lands the move
 ''
