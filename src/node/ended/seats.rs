@@ -55,7 +55,9 @@
 //! the node marks a hold as it finds it for such an ask, before
 //! anything of the naming is written ([`Seats::name`]), and no
 //! command of a marked hold seats a session: what was seated there
-//! before stays, and nothing is moved there. A node whose seats
+//! before stays, and nothing is moved there. A naming of a session
+//! seated in that hold already, and nothing more, marks none: it
+//! is that seat started again in place, and moves nothing. A node whose seats
 //! can't be read knows of no mark, so it takes no hold's command as
 //! its starter's word and marks each hold it sees.
 //!
