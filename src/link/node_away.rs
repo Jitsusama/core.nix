@@ -130,21 +130,40 @@ pub(super) struct StartsRead(Arc<Mutex<HashMap<u64, tokio::time::Instant>>>);
 
 impl StartsRead {
     /// The most starts kept so at once: a far end sets how many it
-    /// asks, and one past these is counted from when it is heard.
+    /// asks. One read past these takes the place of the one read
+    /// longest ago, which is then counted from when it is heard.
     const MOST: usize = 1024;
 
     /// Keeps that `frame` was read now, where it is such a start.
+    /// Not every start read is heard ([`Self::heard`]): one refused
+    /// ahead of its hearing, as a worker's plain start is, leaves
+    /// its moment here. So where the most are kept, the one read
+    /// longest ago gives way, since it is the likeliest to be one
+    /// nobody will hear; turning the newest away instead left a
+    /// link that had refused a thousand starts counting every start
+    /// after from its hearing, for good (our council, 000013).
     pub(super) fn read(&self, frame: &super::Frame) {
-        if let super::Frame::Start {
+        let super::Frame::Start {
             ask,
             within: Some(_),
             ..
         } = frame
-            && let Ok(mut read) = self.0.lock()
-            && (read.len() < Self::MOST || read.contains_key(ask))
-        {
-            read.insert(*ask, tokio::time::Instant::now());
+        else {
+            return;
+        };
+        let Ok(mut read) = self.0.lock() else {
+            return;
+        };
+        if read.len() >= Self::MOST && !read.contains_key(ask) {
+            let oldest = read
+                .iter()
+                .min_by_key(|(_, at)| **at)
+                .map(|(kept, _)| *kept);
+            if let Some(oldest) = oldest {
+                read.remove(&oldest);
+            }
         }
+        read.insert(*ask, tokio::time::Instant::now());
     }
 
     /// When the start asked as `ask` was read off the link, which is

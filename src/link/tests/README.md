@@ -30,6 +30,9 @@ grow no further:
 - `other_words_narrowed.rs`: which of them are counted, the kept word
   bare of its label alone, and the count said by the clock while the
   link stands.
+- `starts_read.rs`: when a start's line was read off the link, kept
+  until the link's loop hears it. One read past the most kept takes
+  the place of the one read longest ago.
 - `twice_kept.rs`: what the node keeps of a link's word of those it
   holds twice, the least to the bound and a count of the rest, least
   first by machine; and that a word kept before its while counts its
