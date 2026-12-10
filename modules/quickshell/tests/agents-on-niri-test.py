@@ -3535,6 +3535,22 @@ def steers(address: str) -> set[Path]:
     return set(inbox.glob("*.json"))
 
 
+def heard_since(shell: Shell, taken: int, what: str) -> None:
+    """Wait until the shell has sorted its sessions again since it had taken `taken`.
+
+    A case that lays sessions wanting looks reads the count first and waits here before it
+    opens the launcher: the node tells a watch no more than once a second, so its sessions
+    came in the one telling that took the case before's as many, To Read's count stood as
+    it was, and For You, stepped into before that telling, listed that case's looks for
+    as long as nothing else moved (five gates and a round of the net's on 10 December,
+    the wait for a case's rows running out).
+    """
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while sortings_taken(shell) == taken:
+        assert time.monotonic() < deadline, f"the shell never heard {what}"
+        time.sleep(launcher_on_niri.POLL)
+
+
 def showings_laid(
     shell: Shell, words: str, shown: dict[str, str] | None = None
 ) -> tuple[Path, Path]:
@@ -3542,12 +3558,8 @@ def showings_laid(
 
     Gives where the first's copy and the second's go, in the shell's runtime folder. A
     case after another's gives `shown` of its own, each session's address and its look's
-    title, so a row it waits for is one it laid. It returns once the shell has sorted its
-    sessions again: the node tells a watch no more than once a second, so these came in
-    the one telling that took the case before's two, To Read's count stood as it was, and
-    For You, stepped into before that telling, listed that case's looks for as long as
-    nothing else moved (four gates and a round of the net's on 10 December, the wait for
-    its rows running out).
+    title, so a row it waits for is one it laid. It returns once the shell has heard them
+    (heard_since).
     """
     shown = shown or {"SHOWER": "First Showing", "SHOWN2": "Second Showing"}
     taken = sortings_taken(shell)
@@ -3567,10 +3579,7 @@ def showings_laid(
     first, second = (
         runtime / f"quickshell-look-want-{address}-approval-{stamp}.txt" for address in shown
     )
-    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
-    while sortings_taken(shell) == taken:
-        assert time.monotonic() < deadline, f"the shell never heard the sessions of {shown}"
-        time.sleep(launcher_on_niri.POLL)
+    heard_since(shell, taken, f"the sessions of {shown}")
     return first, second
 
 
@@ -3859,6 +3868,7 @@ def test_return_on_a_look_whose_session_cant_be_gone_to_keeps_the_launcher(shell
     and a look that opened nothing isn't answered as seen.
     """
     since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    taken = sortings_taken(shell)
     for address, title in (("ROOMER", "Room Terminal"), ("ROOMR2", "Other Terminal")):
         wants = {
             "kind": "approval",
@@ -3873,6 +3883,7 @@ def test_return_on_a_look_whose_session_cant_be_gone_to_keeps_the_launcher(shell
         lay(address, f"{title} Quest", {"state": "listening", "busy": False, "wants": wants})
     steered = steers("ROOMER")
     try:
+        heard_since(shell, taken, "the two sessions showing their terminals")
         in_for_you(shell)
         shell.launcher_until(lambda shown: "To Read" in shown["rows"])
         shell.down_to("To Read")
