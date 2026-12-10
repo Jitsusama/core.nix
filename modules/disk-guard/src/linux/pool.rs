@@ -189,6 +189,13 @@ pub struct HeldDisk {
 /// disk the machine never declared. A file's folder is the one it was
 /// found in (`held_to_search`), which the caller holds to the file's
 /// own pool besides.
+///
+/// The disk's id is asked through that folder, held to read already,
+/// and never by opening the path's own file: a file its writer holds a
+/// lease on refuses a reading open, so whoever owns a root that is a
+/// file could fail its disk's count each night. Under a kernel before
+/// 6.10 the file's pool is asked through its folder too
+/// (`btrfs_id_of`).
 pub fn held_disk(path: &Path) -> io::Result<Option<HeldDisk>> {
     let Some((held, folder)) = held_to_search(path)? else {
         let linked = format!(
@@ -202,13 +209,55 @@ pub fn held_disk(path: &Path) -> io::Result<Option<HeldDisk>> {
     if !is_btrfs(&rustix::fs::fstatfs(&held)?) || !sysfs.exists() {
         return Ok(None);
     }
-    let sysfs = sysfs.join(fsid_named(btrfs_id_of(&held, path)?));
     let pool = pool_of_held(&held, path, true)?;
+    if pool_held(&folder)? != pool {
+        let apart = format!(
+            "{} lies in a folder on another disk, so no disk is counted through it",
+            path.display()
+        );
+        return Err(io::Error::other(apart));
+    }
+    let sysfs = sysfs.join(fsid_named(fsid_asked(&folder)?));
     Ok(Some(HeldDisk {
         pool,
         sysfs,
         folder,
     }))
+}
+
+/// Whether the filesystem behind the mount numbered `mount` is
+/// read-only itself, as `mountinfo` has it in `/proc`: by the options
+/// of the filesystem, the last on its line, and not the mount's own
+/// before them, which a read-only view of a writable disk has, as a
+/// machine's Nix store is mounted. None where no line is that mount's.
+#[must_use]
+pub fn filesystem_read_only(mountinfo: &str, mount: u64) -> Option<bool> {
+    mountinfo.lines().find_map(|line| {
+        // A mount's own fields, then ` - `, then its filesystem's: a
+        // space within a path is written `\040`, so none holds ` - `.
+        let (own, filesystems) = line.split_once(" - ")?;
+        let numbered: u64 = own.split(' ').next()?.parse().ok()?;
+        let options = filesystems.split(' ').nth(2)?;
+        (numbered == mount).then(|| options.split(',').any(|option| option == "ro"))
+    })
+}
+
+/// Whether the disk the open folder `held` is on is read-only itself,
+/// whatever the mount it was reached through says. None where the
+/// kernel doesn't name the mount or its line can't be read, as in a
+/// sandbox with no `/proc`.
+#[must_use]
+pub fn held_read_only(held: &rustix::fd::OwnedFd) -> Option<bool> {
+    use rustix::fs::{AtFlags, StatxFlags};
+    let wanted = StatxFlags::MNT_ID;
+    let found = rustix::fs::statx(held, "", AtFlags::EMPTY_PATH, wanted).ok()?;
+    if found.stx_mask & wanted.bits() == 0 {
+        return None;
+    }
+    // Unread, the disk is taken by its caller as one that can be
+    // written, which says nothing more of the count than was so.
+    let mountinfo = std::fs::read_to_string("/proc/self/mountinfo").ok()?;
+    filesystem_read_only(&mountinfo, found.stx_mnt_id)
 }
 
 /// `STATX_SUBVOL`: asks statx for the Btrfs subvolume a file is in, since
@@ -367,6 +416,15 @@ fn btrfs_id_of(found: &rustix::fd::OwnedFd, path: &Path) -> io::Result<[u8; 16]>
             format!("{} is neither a file nor a folder", path.display()),
         ));
     }
+    // A file is asked through the folder `path` names it in, where that
+    // is on the file's own disk: a file its writer holds a lease on
+    // refuses a reading open, so whoever owns one could have the guard
+    // fail to say which disk it is on.
+    if kind == rustix::fs::FileType::RegularFile
+        && let Some(folder) = folder_on_the_disk_of(found, path)
+    {
+        return fsid_asked(&folder);
+    }
     // Opened only as a file or a folder, through the handle's own link, so
     // nothing swapped in under the name is opened: a pipe's open would wait
     // for a writer. A file a writer holds a lease on refuses the open at
@@ -375,9 +433,29 @@ fn btrfs_id_of(found: &rustix::fd::OwnedFd, path: &Path) -> io::Result<[u8; 16]>
     let again = format!("/proc/self/fd/{}", found.as_raw_fd());
     let flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK;
     let fd = rustix::fs::open(again, flags, none)?;
+    fsid_asked(&fd)
+}
+
+/// The folder `path` names the file `found` in, open to read, where it
+/// is on the file's own disk: Btrfs gives a subvolume a device number of
+/// its own, which a file shares with the folder it lies in, so a folder
+/// with the file's number is on its filesystem whatever the name is
+/// aimed at since. None for a file mounted from another disk, or one
+/// whose folder can't be opened, as the name alone of a file has none.
+fn folder_on_the_disk_of(found: &rustix::fd::OwnedFd, path: &Path) -> Option<rustix::fd::OwnedFd> {
+    use rustix::fs::OFlags;
+    let reading = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
+    let folder = rustix::fs::open(path.parent()?, reading, rustix::fs::Mode::empty()).ok()?;
+    let device = |held: &rustix::fd::OwnedFd| rustix::fs::fstat(held).map(|found| found.st_dev);
+    (device(&folder).ok()? == device(found).ok()?).then_some(folder)
+}
+
+/// The 16-byte id Btrfs gives for the filesystem `fd`, open to read,
+/// is on.
+fn fsid_asked(fd: &rustix::fd::OwnedFd) -> io::Result<[u8; 16]> {
     // struct btrfs_ioctl_fs_info_args is 1024 bytes: max_id and
     // num_devices, then the 16-byte fsid.
-    let args = btrfs_fs_info(&fd, 0)?;
+    let args = btrfs_fs_info(fd, 0)?;
     Ok(args[16..32].try_into().unwrap())
 }
 
@@ -542,13 +620,15 @@ mod tests {
         }
     }
 
-    /// A file its writer holds a lease on refuses the reopen a kernel
-    /// before 6.10 needs, at once rather than once the lease is broken, so
-    /// the guard never waits on a writer. The refusal comes before Btrfs is
-    /// asked, so it shows on any filesystem.
+    /// A file its writer holds a lease on is asked through the folder it
+    /// is named in, which no lease refuses. Named with no folder to ask,
+    /// its own reopen is refused at once rather than once the lease is
+    /// broken, so the guard never waits on a writer. Both come before
+    /// Btrfs is asked, so they show on any filesystem.
     #[test]
-    fn a_leased_file_refuses_the_reopen_at_once() {
+    fn a_leased_file_is_asked_through_its_folder_or_refused_at_once() {
         use rustix::fs::{Mode, OFlags};
+        use std::io::ErrorKind::WouldBlock;
         use std::os::fd::AsRawFd;
         let dir = tempfile::tempdir().unwrap();
         let name = dir.path().join("leased");
@@ -566,12 +646,23 @@ mod tests {
         assert_eq!(leased, 0, "no lease: {}", std::io::Error::last_os_error());
         let found = rustix::fs::open(&name, OFlags::PATH | OFlags::CLOEXEC, Mode::empty()).unwrap();
 
-        let read = within_five_seconds(move || super::btrfs_id_of(&found, &name));
+        let again = found.try_clone().unwrap();
+        let read = within_five_seconds(move || super::btrfs_id_of(&again, &name));
+        let refused = read
+            .as_ref()
+            .map(|read| read.as_ref().is_err_and(|error| error.kind() == WouldBlock));
+        assert_eq!(
+            refused,
+            Some(false),
+            "a leased file asked through its folder, which the lease doesn't refuse: {read:?}"
+        );
 
+        let alone = std::path::Path::new("leased");
+        let read = within_five_seconds(move || super::btrfs_id_of(&found, alone));
         assert_eq!(
             read.as_ref()
                 .map(|read| read.as_ref().map_err(std::io::Error::kind)),
-            Some(Err(std::io::ErrorKind::WouldBlock)),
+            Some(Err(WouldBlock)),
             "a leased file's reopen, refused within five seconds: {read:?}"
         );
         drop(held);

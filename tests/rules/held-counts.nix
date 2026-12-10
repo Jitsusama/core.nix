@@ -185,6 +185,10 @@
 # then by 10 that day for each disk's least use by day: only the machine's
 # own unit shows the file kept where an account that isn't root reads it,
 # and the account is asked again once it is, so its answer is of days kept,
+# then by 31 that day for what a second review of the count found: only a
+# real mount shows a read-only view of a writable disk counted with no
+# note of it, only a real lease shows a file its writer holds counted all
+# the same, and only a file mounted from another disk shows it refused,
 # and duplicated lines lowered that day to the 10762 counted, below the
 # figure they were held at.
 # `held` is the most each may count, and `setOn` the day it was set, so a
@@ -203,7 +207,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47152;
+    vm-test-lines = 47183;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

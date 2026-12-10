@@ -246,6 +246,32 @@ def test_root_counts_a_disk_by_a_link_to_a_folder_on_it(laid_out: BaseMachine) -
     shares_as_laid(said)
 
 
+def test_a_file_root_its_writer_holds_a_lease_on_is_counted_all_the_same(
+    laid_out: BaseMachine,
+) -> None:
+    """A lease on the file a disk is counted through refuses no count: its folder is asked."""
+    lone, leased = "/home/joel/lone", "/run/leased"
+    before = counted(laid_out)["counted_at"]
+    # Whoever owns the first root on a disk, a file here, could otherwise fail its count nightly.
+    holder = (
+        "import fcntl, os, signal, time; signal.signal(signal.SIGIO, signal.SIG_IGN); "
+        f"held = os.open('{lone}', os.O_WRONLY); "
+        "fcntl.fcntl(held, fcntl.F_SETLEASE, fcntl.F_WRLCK); "
+        f"open('{leased}', 'w').close(); time.sleep(600)"
+    )
+    laid_out.succeed(f'systemd-run --unit=lease-holder python3 -c "{holder}"')
+    try:
+        laid_out.wait_until_succeeds(f"test -e {leased}", timeout=SOON)
+        # The lease stands: a reading open of the file is refused at once, as the guard's was.
+        reading = f"import os; os.open('{lone}', os.O_RDONLY | os.O_NONBLOCK)"
+        laid_out.fail(f'python3 -c "{reading}"')
+        said = json.loads(laid_out.succeed(f"{GUARD} account --count --json {lone}"))
+        assert said["counted_at"] > before, said
+        shares_as_laid(said)
+    finally:
+        laid_out.execute(f"systemctl stop lease-holder; rm -f {leased}")
+
+
 def test_a_count_kept_is_any_accounts_to_read_after_the_machines_guard_starts_again(
     laid_out: BaseMachine,
 ) -> None:
@@ -464,7 +490,8 @@ def test_a_disk_mounted_read_only_is_counted_as_it_last_committed_and_says_so(
 ) -> None:
     """A disk that takes no commit is counted all the same, and its account notes why."""
     # The last of the module: from here on a second disk's count is kept beside /home's.
-    image, at = "/root/read-only.img", "/mnt/read-only"
+    image, at, view = "/root/read-only.img", "/mnt/read-only", "/mnt/read-only-view"
+    lone = "/home/joel/lone"
     laid_out.succeed(
         f"mkdir -p {at} && truncate -s 256M {image} && mkfs.btrfs -q {image}",
         f"mount -o loop {image} {at} && head -c 4M /dev/urandom > {at}/held && umount {at}",
@@ -477,5 +504,16 @@ def test_a_disk_mounted_read_only_is_counted_as_it_last_committed_and_says_so(
         # A disk that can be written carries no such note.
         home = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))
         assert not any("read-only" in note for note in home["count_notes"]), home
+        # Nor does one counted through a read-only mount of it, as a machine's Nix store is
+        # mounted: the disk takes its commit, whatever the mount it was reached through says.
+        laid_out.succeed(f"mkdir -p {view} && mount -o bind,ro /home {view}")
+        said = json.loads(laid_out.succeed(f"{GUARD} account --count --json {view}"))
+        assert said["counted_at"] > home["counted_at"], said
+        assert not any("read-only" in note for note in said["count_notes"]), said
+        # A file mounted from another disk lies in a folder of /home's, so it names no one disk.
+        laid_out.succeed(f"mount --bind {at}/held {lone}")
+        status, refused = laid_out.execute(f"{GUARD} account --count {lone} 2>&1")
+        assert status != 0, refused
+        assert "lies in a folder on another disk" in refused, refused
     finally:
-        laid_out.execute(f"umount {at}; rm -f {image}")
+        laid_out.execute(f"umount {lone}; umount {view}; umount {at}; rm -f {image}")

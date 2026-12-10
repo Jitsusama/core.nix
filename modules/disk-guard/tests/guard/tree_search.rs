@@ -5,7 +5,7 @@
 
 use disk_guard::tree_search::{
     EXTENT_DATA, INODE_EXTREF, INODE_REF, Item, Key, Lies, MOVES, ROOT_BACKREF, ROOT_ITEM, Root,
-    commit_ended, items,
+    commit_ended, items, late_commit,
 };
 use std::ffi::OsString;
 
@@ -225,6 +225,27 @@ fn keys_order_by_object_then_type_then_offset_and_the_next_carries() {
     );
     assert_eq!(Key::MOST.next(), None, "nothing follows the last key");
     assert_eq!(Key::LEAST, key(0, 0, 0));
+}
+
+#[test]
+fn a_late_commit_is_left_by_a_count_at_idle_priority_and_synced_by_any_other() {
+    let asked = std::cell::Cell::new(0);
+    let sync = || {
+        asked.set(asked.get() + 1);
+        Err(std::io::Error::from_raw_os_error(libc::EIO))
+    };
+    assert_eq!(late_commit(true, sync).ok(), Some(()), "left to land");
+    assert_eq!(asked.get(), 0, "at idle priority no sync is asked");
+    let failed = late_commit(false, sync).unwrap_err();
+    assert_eq!(asked.get(), 1, "by hand it is, once");
+    assert_eq!(
+        failed.raw_os_error(),
+        Some(libc::EIO),
+        "and its failure is the count's"
+    );
+    let said = commit_ended(Err(failed)).unwrap_err().to_string();
+    assert!(said.contains("committing the disk's trees"), "{said}");
+    assert_eq!(late_commit(false, || Ok(())).ok(), Some(()), "a sync made");
 }
 
 #[test]
