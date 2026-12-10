@@ -2245,6 +2245,74 @@ fn a_room_says_a_ways_lines_name_is_borne_out_once_a_way_kept_bears_it_out() {
     log.says(&format!("{PLACED}, its name borne out by a way kept"));
 }
 
+/// What the log says of wren where nothing but the place of a line
+/// of the file written from the ways this node holds reached it.
+const UNPROVED: &str = "wren, which a line of the file written from the ways this node holds \
+                        reached at 192.0.2.10, is proved by no pinned key: that line's place \
+                        alone proves nothing";
+
+/// What a refusal says to wren of what would prove it, where
+/// nothing but the place of such a line reached it.
+const WAITS: &str = "kestrel dialled wren by a line of the file written from the ways it holds, \
+                     whose place alone proves nothing: over this link nothing proves it until \
+                     that file names it wren and a way kestrel keeps bears that name out";
+
+// The count of that line is read: on home and on four rooms no link
+// stood on a ways line's place alone, and the four that stood on a
+// ways line had its name borne out (the owner's seat, 274a6706). So
+// the place alone proves nothing from here on: a line of the file
+// written from the ways dials a place a way kept gave, the word of
+// whichever machine said that way, and what its far end asks as a
+// room beside this one is refused, as of any end nothing proved,
+// until a way kept bears the line's name out. The refusal says
+// what ends it, since nothing asks again by itself as that comes:
+// the far end does.
+#[test]
+fn a_room_takes_a_ways_lines_far_end_for_no_sibling_until_a_way_kept_bears_its_name_out() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[], &there);
+    made_by(home, "tern");
+    named(home, &there);
+    let bin = home.join("bin");
+    fs::write(bin.join("asks-192.0.2.10"), "osprey 192.0.2.30 ").expect("what it waits for");
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+
+    log.says(UNPROVED);
+    let unproven = "a worker no pinned key proved to it";
+    let first = answered(home, "192.0.2.10");
+    assert!(
+        first.contains(unproven) && first.contains(WAITS),
+        "a start asked over a ways line no way kept bears out is let in, or refused in \
+         words that don't say what ends it: {first}"
+    );
+    let quest = beside(home, "192.0.2.10");
+    assert!(
+        quest.contains(WAITS),
+        "and its quest is answered, or refused in words that don't say what ends it: {quest}"
+    );
+
+    // The machine that made this one says wren's way, which bears
+    // the line's name out while its link stands.
+    let mut maker = Maker::linked(home);
+    maker.says(&[way("wren", "192.0.2.10")]);
+    log.says(&format!("{PLACED}, its name borne out by a way kept"));
+    // And one way more, which the node says on to wren: wren asks
+    // again once it hears it.
+    maker.says(&[way("osprey", "192.0.2.30")]);
+    let held = later(home, "192.0.2.10");
+    assert!(
+        !held.contains(unproven),
+        "a start asked again once a way kept bore the name out is refused still: {held}"
+    );
+    let quest = quested(home, "192.0.2.10");
+    assert!(
+        !quest.contains(WAITS) && !quest.contains("only over a link that came in by"),
+        "and its quest is refused still: {quest}"
+    );
+}
+
 // What the line must not be said of: a line of a file that lies
 // apart from the ways is a hand's, at a place whoever wrote it
 // chose, named or not, and its far end is proved by that hand's
