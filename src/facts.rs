@@ -2391,6 +2391,24 @@ mod tests {
         );
     }
 
+    // A pipe laid where the mark is read would hold whoever opens
+    // it to read, which is the node as it says its machine: it is
+    // no plain file, so it is no mark and nobody waits on it.
+    #[test]
+    fn a_pipe_laid_where_the_mark_is_read_is_no_mark_and_holds_nobody() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("here-or-away");
+        let made = std::process::Command::new("mkfifo")
+            .arg(&file)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "a pipe is laid at {}", file.display());
+        assert!(
+            HereMark::read(&file).is_none(),
+            "a pipe holds no word, and the read of it comes back"
+        );
+    }
+
     #[test]
     fn a_boot_is_named_by_what_its_system_said_less_its_line_end() {
         assert_eq!(
