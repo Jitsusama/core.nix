@@ -95,6 +95,7 @@ pub(crate) mod stubs;
 mod takeover;
 pub mod tally;
 pub mod too_old;
+mod twice;
 mod unbegun;
 pub(crate) mod usable;
 mod waiting;
@@ -1844,11 +1845,12 @@ async fn run_paced(
         said!("{said}");
     }
     let (handed_on, handed) = watch::channel(None);
+    let (twice_on, twice) = watch::channel(Vec::new());
     let runless = runs_asked_anew(starting.as_ref(), &other);
     // The word of the line that let this link in, held to the machine
     // it admitted and said of this link alone.
     let asking = (other.machine.as_str(), membership.keeps_copies());
-    let (mut asked, _reaching, took) = asked_of(starting.as_ref(), asking, handed).await;
+    let (mut asked, _reaching, took) = asked_of(starting.as_ref(), asking, (handed, twice)).await;
     // Only once that wait is over, with nothing awaited from here to
     // the end's making: a word it drops is owed a line by that end
     // alone, so a run dropped while it waited on its node, as for a
@@ -2029,6 +2031,8 @@ async fn run_paced(
         node: starting.map(|starting| starting.node),
         fared: None,
         handed_on,
+        twice_on,
+        refused_since: twice::Refused::default(),
         starters,
         answering,
         marks: Arc::new(tokio::sync::Semaphore::new(MARKS_AT_ONCE)),
@@ -3302,7 +3306,7 @@ const ASKS_TAKEN_WITHIN: Duration = Duration::from_secs(5);
 async fn asked_of(
     starting: Option<&Starting>,
     (machine, copies): (&str, bool),
-    handed: watch::Receiver<Option<Hands>>,
+    (handed, twice): (watch::Receiver<Option<Hands>>, watch::Receiver<Vec<String>>),
 ) -> (
     Option<mpsc::UnboundedReceiver<Ask>>,
     Option<Box<dyn Send>>,
@@ -3316,12 +3320,13 @@ async fn asked_of(
             // Reached and counted in one step, so the machine is at
             // no moment reached and uncounted.
             let (asked, reaching, kept) = asks.keep(machine, there.clone());
+            reaching.hears_twice(twice);
             let handing = hands::to_node(starting.node.clone(), machine, handed);
             (Some(asked), Some(Box::new((reaching, kept, handing))), None)
         }
         Some(Asking::Dialled) => {
             let (asked, carrying, taken) =
-                carried::from_node(starting.node.clone(), (machine, copies), handed);
+                carried::from_node(starting.node.clone(), (machine, copies), (handed, twice));
             match tokio::time::timeout(ASKS_TAKEN_WITHIN, taken).await {
                 Ok(Ok(())) => {}
                 Ok(Err(_)) => said!(
@@ -4997,6 +5002,12 @@ struct End<S: Store> {
     /// What the other end handed this machine last, which goes to its
     /// node as [`asked_of`] says.
     handed_on: watch::Sender<Option<Hands>>,
+    /// The sessions held here that the other end's word, refused for
+    /// as long as a word may take to move, says live there, as said
+    /// to this machine's node ([`twice`]).
+    twice_on: watch::Sender<Vec<String>>,
+    /// When the store first refused each word held among `unkept`.
+    refused_since: twice::Refused,
     /// What answers the lends the other end asks of this machine: a
     /// worker, or a machine this end's way in releases
     /// ([`Connection::releases`]), which a provider's program reaches and
@@ -10390,6 +10401,7 @@ impl<S: Store> End<S> {
         match &put {
             Ok(()) => {
                 self.unkept.remove(session);
+                self.refused_since.kept(session);
                 self.refusals.forget(session);
                 self.carried.insert(session.to_owned());
                 self.moving.remove(session);
@@ -10403,13 +10415,31 @@ impl<S: Store> End<S> {
                 }
             }
             Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+                self.refused_since.refused(session);
                 self.unkept.insert(session.to_owned(), (body, leases));
             }
             Err(_) => {
+                self.refused_since.kept(session);
                 self.unkept.remove(session);
             }
         }
         put
+    }
+
+    /// Says to this machine's node the sessions held here that the
+    /// other end's word, refused for as long as a word may take to
+    /// move between machines, says live there ([`twice`]), each time
+    /// they change: a word refused for less may be a carry still on
+    /// its way.
+    fn say_twice(&mut self) {
+        let twice = self.refused_since.twice(&self.unkept, MOVES_WITHIN);
+        self.twice_on.send_if_modified(|said| {
+            let moved = *said != twice;
+            if moved {
+                *said = twice;
+            }
+            moved
+        });
     }
 
     /// Keeps `kept`, the unkept presence of `session` as judged, with
@@ -10939,6 +10969,7 @@ impl<S: Store> End<S> {
         {
             self.put_unkept().await;
         }
+        self.say_twice();
         self.end_held();
         self.follow_again(writing).await?;
         self.take_waiting(writing).await?;
@@ -28122,7 +28153,11 @@ mod tests {
         let path = dir.path().join("node.sock");
         let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
         let starting = dialled_starting(dir.path(), path);
-        let asking = asked_of(Some(&starting), ("skiff", false), watch::channel(None).1);
+        let asking = asked_of(
+            Some(&starting),
+            ("skiff", false),
+            (watch::channel(None).1, watch::channel(Vec::new()).1),
+        );
         tokio::pin!(asking);
         assert!(
             still_waiting(&mut asking).await,
@@ -28172,7 +28207,11 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let starting = dialled_starting(dir.path(), dir.path().join("node.sock"));
         let began = tokio::time::Instant::now();
-        let asking = asked_of(Some(&starting), ("skiff", false), watch::channel(None).1);
+        let asking = asked_of(
+            Some(&starting),
+            ("skiff", false),
+            (watch::channel(None).1, watch::channel(Vec::new()).1),
+        );
         let (asked, carrying, _) = tokio::time::timeout(PATIENCE, asking)
             .await
             .expect("the link goes on in time");
@@ -40640,7 +40679,11 @@ mod tests {
         let node = dir.path().join("node.sock");
         let listener = tokio::net::UnixListener::bind(&node).expect("the node listens");
         let (handed_on, handed) = watch::channel(None);
-        let (_asked, _carrying, _taken) = carried::from_node(node, ("tern", false), handed);
+        let (_asked, _carrying, _taken) = carried::from_node(
+            node,
+            ("tern", false),
+            (handed, watch::channel(Vec::new()).1),
+        );
         let hands = |which: &str| Hands {
             lend: json!({"vms": [{"prefix": "skiff", "budget": "room"}], "budgets": {}}),
             key: crate::lend::Key(format!("Bearer {which}")),

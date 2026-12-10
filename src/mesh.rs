@@ -560,6 +560,7 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         attach: None,
         host: said.hosted["host"].as_str().map(str::to_owned),
         conversation: said.hosted["conversation"].as_str().map(str::to_owned),
+        twice: Vec::new(),
         at: said.at,
         presence: presence.body.clone(),
     })

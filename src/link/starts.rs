@@ -11,12 +11,12 @@
 //! Long because it holds both halves of an ask, what this machine's node
 //! asks and what the other end's is answered, beside the tests of each.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 
 use crate::client::Client;
 use crate::hold::end::Asker;
@@ -406,6 +406,10 @@ struct Links {
     /// ([`Asks::runless`]): the hello its link said then, and until
     /// when it is sent no other.
     runless: HashMap<String, (String, tokio::time::Instant)>,
+    /// What each link here says of the sessions held here that its
+    /// machine says live there ([`Asks::twice`]), from when it reaches
+    /// its machine until it lets go.
+    twice: super::twice::Held,
 }
 
 struct Reaches {
@@ -1469,6 +1473,7 @@ impl Asks {
 
     /// What holds the link numbered `link` as reaching `machine`.
     fn reaching(&self, machine: &str, link: u64) -> Reaching {
+        self.lock().twice.open(machine, link);
         Reaching {
             asks: self.clone(),
             machine: machine.to_owned(),
@@ -1533,6 +1538,37 @@ impl Asks {
         taken
     }
 
+    /// The machines whose links here say each session held here lives
+    /// there, least first, by the session: one session held twice,
+    /// which nothing acts on. A machine's links are read as one, and
+    /// what a link said goes with it.
+    #[must_use]
+    pub fn twice(&self) -> BTreeMap<String, Vec<String>> {
+        self.lock().twice.by_session()
+    }
+
+    /// What changes each time a session comes to be held twice by a
+    /// machine here, or no longer is ([`Self::twice`]).
+    #[must_use]
+    pub fn twice_moved(&self) -> watch::Receiver<()> {
+        self.lock().twice.moved()
+    }
+
+    /// Sets what the link numbered `link`, reaching `machine`, says
+    /// of the sessions held here that `machine` says live there, where
+    /// that link still reaches it. Those past the most kept are said
+    /// in the log as their count changes.
+    fn held_twice(&self, (machine, link): (&str, u64), sessions: Vec<String>) {
+        let past = self.lock().twice.set((machine, link), sessions);
+        if let Some(past) = past.filter(|past| *past > 0) {
+            said!(
+                "mycelium: {machine}'s link here says more sessions held here live there \
+                 than the {} it keeps: {past} past them are counted and not kept",
+                super::twice::MOST
+            );
+        }
+    }
+
     fn lock(&self) -> MutexGuard<'_, Links> {
         // A panic while holding the lock leaves the links as they were
         // before it, so carrying on with them is sound.
@@ -1549,9 +1585,30 @@ pub(super) struct Reaching {
     link: u64,
 }
 
+impl Reaching {
+    /// Sets what this link says of the sessions held here that its
+    /// machine says live there ([`Asks::twice`]).
+    pub(super) fn held_twice(&self, sessions: Vec<String>) {
+        (self.asks).held_twice((&self.machine, self.link), sessions);
+    }
+
+    /// Sets it as `twice` says, each time that changes, until what
+    /// says it lets go. Set once this link lets go, it sets nothing.
+    pub(super) fn hears_twice(&self, mut twice: watch::Receiver<Vec<String>>) {
+        let (asks, machine, link) = (self.asks.clone(), self.machine.clone(), self.link);
+        tokio::spawn(async move {
+            while twice.changed().await.is_ok() {
+                let sessions = twice.borrow_and_update().clone();
+                asks.held_twice((&machine, link), sessions);
+            }
+        });
+    }
+}
+
 impl Drop for Reaching {
     fn drop(&mut self) {
         let mut links = self.asks.lock();
+        links.twice.close(&self.machine, self.link);
         if links
             .by_machine
             .get(&self.machine)

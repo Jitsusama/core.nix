@@ -307,6 +307,7 @@ mod tests {
             attach: None,
             host: None,
             conversation: None,
+            twice: Vec::new(),
             at: at.to_owned(),
             presence: presence.into(),
         }
