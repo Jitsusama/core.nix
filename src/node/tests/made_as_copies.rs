@@ -428,3 +428,50 @@ async fn the_name_of_the_machine_that_keeps_copies_is_named_no_room() {
         "so no agent's work is sent to that name"
     );
 }
+
+// The release is asked on a task of its own: awaited where the start
+// is answered, the asker would wait out every ask of it, nine minutes
+// where a provider never answers.
+#[tokio::test]
+async fn a_start_refused_for_that_name_is_answered_before_its_make_is_released() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let (go, released) = (dir.path().join("go"), dir.path().join("released"));
+    let store = Memory::default();
+    store.tell_copies(Some("wren"));
+    let (_stop, _node) = alone(&store, "skiff", &socket);
+    let release = format!(
+        "while [ ! -e '{}' ]; do sleep 0.05; done; echo done > '{}'",
+        go.display(),
+        released.display()
+    );
+    provider_making(&socket, "wren", &release);
+    asks_as_person(&socket);
+
+    let asking = ask(socket.clone(), start_reaching_basin());
+    let started = tokio::time::timeout(PATIENCE, asking).await;
+
+    assert!(
+        matches!(started, Ok(Err(_))),
+        "the start is refused as the make answers: {started:?}"
+    );
+    let book = Book::at(socket.with_file_name("made.jsonl"));
+    let stands = || {
+        let standing = book.standing().expect("the book reads");
+        standing.made.len() + standing.unnamed.len()
+    };
+    assert!(
+        !released.exists() && stands() == 1,
+        "with its release still under way, and the make in the book until that ends"
+    );
+    fs::write(&go, "").expect("the release is let end");
+    let let_go = async {
+        while stands() > 0 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, let_go)
+        .await
+        .expect("the book says it was let go once it was released");
+    assert!(released.exists(), "which its provider was asked for");
+}
