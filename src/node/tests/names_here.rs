@@ -66,6 +66,40 @@ async fn a_node_lists_no_hold_starter_or_count_of_a_presence_naming_its_machine(
     );
 }
 
+// Our council on the host's mend (000256, 10 December 2026): a
+// hosted session here is joined by the words its own presence says
+// view it, which a launcher opens a window with. One that names
+// its reader says no host, so none of its words is given as how to
+// join it, where skiff's own session is joined by its own.
+#[tokio::test]
+async fn a_node_gives_no_words_to_join_a_presence_naming_its_machine() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let view = ["node", "host-join.ts", "--view", "--session", "s-kelp"];
+    let hosted = json!({"host": "work-attended", "conversation": "c-kelp", "view": view});
+    let present = [("s-kelp", "KELP01", json!({"hosted": hosted.clone()}), true)];
+    let (skiff, store) = skiff_woven(dir.path(), &present);
+    let mut reed = carried("s-reed", "REED01", ("skiff", "5e551011", "HARBOR"));
+    reed["hosted"] = hosted;
+    store.start_elsewhere("s-reed", "skiff", reed);
+    skiff.read_sessions();
+    let joined_by = |session: &str| {
+        let found = (skiff.lock().state.sessions().into_iter())
+            .find(|one| one.id == session)
+            .expect("the session is listed");
+        skiff.attach(&found)
+    };
+    assert_eq!(
+        joined_by("s-kelp"),
+        Some(view.map(str::to_owned).to_vec()),
+        "skiff's own is joined by the words its presence says view it"
+    );
+    assert_eq!(
+        joined_by("s-reed"),
+        None,
+        "one naming skiff is given no words, its own or the node's"
+    );
+}
+
 // Our councils on that listing (000253 and 000255, 10 December
 // 2026): the look keeps a park that no holder or host would wake,
 // and the host was the body's own word, whatever machine the

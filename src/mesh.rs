@@ -1676,6 +1676,32 @@ mod tests {
         );
     }
 
+    // What that mend must not take: this machine's own presence, which
+    // names no machine, and another machine's, as its link wrote it,
+    // are listed with their body whole.
+    #[test]
+    fn a_presence_naming_no_machine_or_another_is_listed_with_its_body_whole() {
+        let body = json!({
+            "session": "01a1", "addresses": ["KESTRL"], "at": "2026-12-10T04:00:00Z",
+            "screen": {"focused": false, "since": "2026-12-09T04:00:00Z"},
+            "driven": false, "fence": "strict", "wake": "/run/holds/5e551011.wake",
+        });
+        for machine in [None, Some("kestrel")] {
+            let read = Presence {
+                session: "01a1".to_owned(),
+                body: body.clone().into(),
+                elsewhere: machine.map(str::to_owned),
+                lives: true,
+                unreachable_since: None,
+            };
+            let listed = session(&read, "skiff").expect("a presence reads");
+            assert_eq!(
+                *listed.presence, body,
+                "this machine's own and another's, as its link wrote it: {machine:?}"
+            );
+        }
+    }
+
     #[test]
     fn a_session_says_what_it_does_next_leaving_it_out_when_it_cant_be_read() {
         let presence = |doing: Value| Presence {
