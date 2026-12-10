@@ -1425,6 +1425,31 @@ fn a_node_told_the_machine_that_keeps_copies_dials_it_lets_the_name_in_by_its_ke
         .unwrap_or_else(|why| panic!("another name was refused by its key: {why}"));
 }
 
+// The line kept of a far end refused the name is read by whoever
+// opens the file, and that far end chose every letter of the name
+// it gave. What refuses it says the name with its controls escaped;
+// the line kept held it as given, so a reader that printed `said`
+// printed what the far end chose (the security desk's row on the
+// pins of the name's refusal, 10 December 2026).
+#[test]
+fn a_name_refused_by_the_key_for_copies_is_kept_with_its_controls_escaped() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel_serving(home, &["--copies-link-in", "tern"]);
+    let words = ["ssh", "--from", "osprey", "--keeps-copies"];
+    let why = came_by(home, &words, "os\u{1b}[2Jprey").expect_err("a far end no such line let in");
+    assert!(
+        why.contains("os\\u{1b}[2Jprey said hello") && why.contains("letter for letter"),
+        "it is refused in words that say the name with its control escaped: {why}"
+    );
+    let kept = refusals(home, 1);
+    assert_eq!(
+        kept.first().map(|line| &line["said"]),
+        Some(&json!("os\\u{1b}[2Jprey")),
+        "the line kept says the name as what refused it did: {kept:?}"
+    );
+}
+
 #[test]
 fn a_record_an_earlier_link_left_of_the_machine_that_dials_in_goes_as_the_node_starts() {
     let home = tempfile::tempdir().expect("the node's home");
