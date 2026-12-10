@@ -1873,8 +1873,9 @@ pub enum Kept {
 }
 
 /// The folders a node was started with, as it reads and writes them,
-/// each a whole path from the root. A later node may say more, and an
-/// asker passes over what it doesn't know.
+/// each a whole path from the root, and with them the name it is told
+/// the machine that keeps copies says. A later node may say more, and
+/// an asker passes over what it doesn't know.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Keeps {
     /// Its machine's sessions' steer inboxes.

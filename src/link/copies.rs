@@ -23,18 +23,24 @@ use std::sync::OnceLock;
 use super::Frame;
 use crate::store::Store;
 
-/// The name a far end said hello under as it was refused the name
-/// of the machine that keeps copies ([`its_own_dial_alone`]), kept
-/// for this process: a link that comes in is a process of its own
-/// whose last line goes to the far end, so as it ends it keeps the
-/// refusal where its machine reads it ([`refused_as`]).
-static REFUSED: OnceLock<String> = OnceLock::new();
+/// What keeps a refusal of the name of the machine that keeps
+/// copies, given the name the far end said and why it was refused.
+type Keeping = Box<dyn Fn(&str, &str) + Send + Sync>;
 
-/// The name a far end of a link of this process said as it was
-/// refused the name of the machine that keeps copies, if one was.
-#[must_use]
-pub fn refused_as() -> Option<&'static str> {
-    REFUSED.get().map(String::as_str)
+/// What each link of this process does as it refuses a far end the
+/// name of the machine that keeps copies ([`its_own_dial_alone`]),
+/// where the process said ([`keep_refusals_by`]). A link that comes
+/// in is a process of its own: why it ended is said to its far end
+/// alone, and only once that end has gone or said more, so it keeps
+/// the refusal where its machine reads it, as it refuses. A node
+/// says none: its log says what its own links refuse.
+static REFUSALS: OnceLock<Keeping> = OnceLock::new();
+
+/// Has each link of this process hand `keep` the name a far end
+/// said, and why, as it is refused the name of the machine that
+/// keeps copies. Said once a process; a later word is not heard.
+pub fn keep_refusals_by(keep: impl Fn(&str, &str) + Send + Sync + 'static) {
+    let _ = REFUSALS.set(Box::new(keep));
 }
 
 /// Whether a far end that said hello as `said`, over any way but
@@ -53,13 +59,16 @@ pub fn refused_as() -> Option<&'static str> {
 pub(super) fn its_own_dial_alone(store: &impl Store, said: &str) -> Result<(), String> {
     match store.copies_named() {
         Some(told) if told.eq_ignore_ascii_case(said) => {
-            let _ = REFUSED.set(said.to_owned());
-            Err(crate::declared::controls_escaped(&format!(
+            let why = crate::declared::controls_escaped(&format!(
                 "{said} said hello over a way that is not the dial held to a file of keys, \
                  and this node is told that {told} is the machine that keeps copies of the \
                  quests this machine shares, which is reached by that dial alone: the link \
                  is refused, and nothing is kept or moved under that name"
-            )))
+            ));
+            if let Some(keep) = REFUSALS.get() {
+                keep(said, &why);
+            }
+            Err(why)
         }
         _ => Ok(()),
     }

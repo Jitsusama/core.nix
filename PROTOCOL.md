@@ -3841,7 +3841,7 @@ Three seams shape a link:
   no machine of its name to judge, and what this machine says of
   itself names it in no `stands`. The node holds the name from
   its start line for as long as it runs, and nothing of it is
-  kept on disk. A
+  kept on disk for a link to read. A
   link by any other way, dialled or come in, whose far end says
   that name, whatever the case of its letters, is refused,
   having been said this node's hello and no more, and nothing
@@ -3850,8 +3850,11 @@ Three seams shape a link:
   go by its start line. A link that comes in is a process of
   its own, told the name by its node as it asks where the node
   keeps its folders, before it says hello; its refusal is said
-  to the far end and kept as a JSON line in `refused-keys.jsonl`
-  in mycelium's folder, under the name said. Beside a node of
+  to the far end and, as it is refused, kept as a JSON line in
+  `refused-keys.jsonl` in mycelium's folder: the name said as
+  `said`, and as `from` the machine the key that let the link
+  in proved, none where no key did; no more than one line in
+  an hour for a name and a key. Beside a node of
   a build before this one, which says no name there, such a
   link goes by none, so the word is given only where the node
   is of this build or later. A link that came in under that
@@ -9812,7 +9815,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Takes": {"starts", "ordered", "proven"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
 | `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "model"}}` | `{"Started": {"machine", "held", "folder", "attach"}}`, as for `"Start"`, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
-| `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds"}}`, the folders the node was started with |
+| `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies"}}`, the folders the node was started with, and the name it is told the machine that keeps copies says |
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process and for a machine a link it keeps in that process reaches, at once as yet |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
@@ -14202,7 +14205,12 @@ scratch folders and the account's home, left out by a node sharing
 none; and `holds`, where its own links read which machines they
 hold off (`mycelium hold-off`, A Link), left out by a node that
 reads none and by one from a build before it said so; an answer
-whose `holds` isn't whole doesn't read. A folder the node was told
+whose `holds` isn't whole doesn't read. With them it says `copies`,
+the name it is told the machine that keeps copies of the quests it
+shares says in its hello (A Link), by which a link that comes in
+refuses a far end of any other way that says it; left out by a
+node told of no such machine, and by one from a build before it
+said so, which an asker reads alike. A folder the node was told
 from where it stands is said from
 the root, as the node reads it, with no link followed, since its
 asker stands elsewhere; one that can't be, or whose name isn't UTF-8,
@@ -14217,9 +14225,11 @@ before `shares`, so an answer lacking one doesn't read, and `shares`
 where it shares; an asker told no `shares` shares nothing, and works
 no place to share from out for itself. A later node may say more,
 which an asker passes over and must do without. It says paths
-alone and nothing kept in them, so it is answered to whoever reaches
+and that one name, and nothing kept in the folders, so it is
+answered to whoever reaches
 the node's socket: any process of the node's own account, an agent's
-in a fence among them, which learns where the folders are and gains
+in a fence among them, which learns where the folders are and what
+that machine is named, and gains
 nothing its fence withholds. A node from before it answers `not a
 request: unknown variant` naming it; any other refusal is of a node
 that knows the ask and can't answer, which gives its asker no leave
