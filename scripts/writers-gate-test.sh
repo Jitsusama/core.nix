@@ -293,6 +293,12 @@ cut_at says "${main}"
 echo '// README.md says the same' >> tests/held.rs
 git add tests
 says=$(commit "a head whose test names a file in a comment")
+# One whose test of that kind is a src file's own.
+cut_at within "${main}"
+printf '%s\n' '#[cfg(test)]' \
+  'mod tests { #[test] fn reads() { let _ = include_str!("../README.md"); } }' >> src/lib.rs
+git add src
+within=$(commit "a head whose src file's own test reads a file outside")
 # One a quick lint is red at.
 cut_at unkempt "${main}"
 printf '%s\n' 'exit 1' > nix/counts.sh
@@ -649,6 +655,24 @@ check 0 has "${asked}" "checks.x86_64-linux.mycelium-tests-pass-in-dev" "and owe
 orders
 ran "${work}/origin" "${says}"
 check 0 lacks "${asked}" "mycelium-tests-pass-in-dev" "a comment's line owes none"
+# A src file that holds its own tests is read for such a line as a
+# file of tests is, and whatever way of reading a pattern the
+# checkout's settings name for git's grep: the mark is looked for
+# letter for letter.
+orders
+ran "${work}/origin" "${within}"
+check 0 has "${log}" "src/lib.rs: +mod tests { #[test] fn reads()" \
+  "a src file's own test naming a file outside the sandbox is said"
+check 0 has "${asked}" "checks.x86_64-linux.mycelium-tests-pass-in-dev" "and owes the tests in nix"
+orders
+rm -rf "${work}/run" "${work}/out"
+git clone -q "${work}/origin" "${work}/run" 2> /dev/null
+git -C "${work}/run" checkout -q --detach
+git -C "${work}/run" config grep.patternType fixed
+attempt "${within}"
+check 0 has "${log}" "src/lib.rs: +mod tests { #[test] fn reads()" \
+  "and is said where the checkout's settings read a pattern letter for letter"
+check 0 has "${asked}" "checks.x86_64-linux.mycelium-tests-pass-in-dev" "and owes the tests in nix there"
 
 # A red lint ends the run before anything else is asked.
 orders
