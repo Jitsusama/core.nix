@@ -54,9 +54,10 @@ pub(super) struct Note {
     /// The stamp its next copy is sent after, in milliseconds: when
     /// the latest copy put to a node says it was sent, or later, a
     /// stamp being noted before its put, whether or not that lands,
-    /// and moved on for a lot of drops, which say none. Nought where
-    /// none is noted, as in a note from before copies were ordered
-    /// so. The file's header says how it can fall behind a copy.
+    /// and moved on for a drop's later lots, which say none. Nought
+    /// where none is noted, as in a note from before copies were
+    /// ordered so. The file's header says how it can fall behind a
+    /// copy.
     pub(super) sent: u64,
 }
 

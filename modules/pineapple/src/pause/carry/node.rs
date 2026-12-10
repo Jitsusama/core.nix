@@ -189,9 +189,9 @@ const COPIED: [&str; 7] = [
 ];
 
 /// The field of a copy that says when it was sent, in milliseconds:
-/// as this machine's clock reads, one past the last copy of its stop
-/// that a give before its own sent, or as the lot before it in its
-/// give says, whichever is latest. A node orders one id's keeps by it.
+/// as this machine's clock reads, one past the stamp noted for its
+/// stop before its give, or as the lot before it in its give says,
+/// whichever is latest. A node orders one id's keeps by it.
 const SENT: &str = "sent";
 
 /// The most characters of a stop's words a copy holds as they were
