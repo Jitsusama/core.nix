@@ -12,6 +12,7 @@
 use super::carried::{carried, heard};
 use super::carried_beside::{as_its_links_end, tells_its_seat};
 use super::carries_itself::{Seated, skiff_seated_alone, told_its_seat};
+use super::room_eases::its_seat_to_tern;
 use super::seated::QUEST;
 use super::*;
 
@@ -263,6 +264,29 @@ fn tern_says_of_arrivals(store: &Memory, word: Option<Value>) {
     }
     tern.declared = Some(serde_json::from_value(said).expect("read again"));
     store.put_machine(&tern).expect("what it said is kept");
+}
+
+// A carry a room makes to ease itself is judged first by what its
+// own disk says the room beside would refuse it for, so a carry it
+// knows it won't make spends no ask of that room: skiff shares none
+// of its seat's quest itself, and tern, which would say yes, is
+// asked nothing.
+#[tokio::test]
+async fn a_carry_to_ease_a_room_that_its_own_disk_refuses_asks_the_room_beside_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated_alone(dir.path(), &store).await;
+    let mut asks = weighs_beside(&room, "tern", Some(WEIGHED)).await;
+    assert_eq!(
+        room.carry_to_ease(&its_seat_to_tern(), None).await,
+        Err(format!(
+            "skiff shares none of {QUEST} itself, so it carries no seat of it to ease itself"
+        )),
+        "a quest the room only reaches is refused by its own record"
+    );
+    assert!(untold(dir.path()), "its seat is told nothing");
+    let asked = tokio::time::timeout(Duration::from_millis(200), asks.recv()).await;
+    assert!(asked.is_err(), "and tern's end is asked nothing: {asked:?}");
 }
 
 // A room that doesn't say its launcher makes an arrival a session is

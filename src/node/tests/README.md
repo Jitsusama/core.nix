@@ -627,7 +627,8 @@ areas sharing one would hide one from a reader:
   declare `arrives_fenced`, asks that room's end of their link once
   whether it would let the arrival, and on a no, a silence, no link
   or a link too old refuses the carry with the seat still running,
-  told nothing and nothing kept.
+  told nothing and nothing kept. A carry to ease the room that its
+  own disk refuses asks that room nothing.
 - `doubled.rs`: a quest more than one living session works on at
   once. Each of their cells and forages names the others' ids, one
   ended or parked is none of them, and the purpose is served on one
