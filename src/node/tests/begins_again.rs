@@ -538,3 +538,87 @@ async fn a_session_is_begun_in_no_folder_its_hold_did_not_reach() {
         );
     }
 }
+
+// The shell begins a session he asks a window for as a hold of its
+// own round pi's resume of it, and that pi says no presence until it
+// has read its log. A line whose session such a hold of this boot
+// resumes is let go at the look that finds the hold, read by its
+// command, and no start is asked beside it: neither the person's,
+// as a line that ran in no fence is asked, nor an agent's in the
+// fence a line keeps. The holds are as home's were on 10 December
+// 2026: one names the session by its log's path under a pi in the
+// store, one in the script a shell runs. And a hold whose pi moved
+// on to another session, as thirteen of home's had, holds back no
+// line of the session its command still names.
+#[tokio::test]
+async fn a_line_whose_session_a_hold_here_resumes_already_is_let_go_and_asks_no_start() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let before = crate::lines::said().len();
+    let held = dir.path().join("held");
+    fs::create_dir_all(&held).expect("the held folder");
+    let shell = "01a22da8-30f3-763c-a199-99f6dbcf9629";
+    let by_path = json!([
+        "/nix/store/x-pi-windowed-1.6.1/bin/pi",
+        "--session",
+        format!(
+            "/home/skiff/.pi/agent/sessions/--home-skiff-src--/\
+                 2026-11-30T18-12-07-028Z_{shell}.jsonl"
+        ),
+        "--model",
+        "anthropic/claude-opus-5"
+    ]);
+    let in_a_script = json!(["sh", "-c", "exec pi --session s-quay"]);
+    let lines = [
+        ("d1", "d8", shell, "SHEL01", "none", by_path),
+        ("d2", "d9", "s-quay", "QUAY01", "fence", in_a_script),
+    ];
+    for (id, resumes, session, address, ran, command) in &lines {
+        let ran = json!({"ran": ran});
+        left_by_a_boot(&skiff, dir.path(), id, (session, address), &ran);
+        let record = json!({"id": resumes, "command": command,
+                            "folder": dir.path().join("harbour"),
+                            "holder": std::process::id(), "pid": 4242,
+                            "since": jiff::Timestamp::now().to_string()});
+        fs::write(held.join(format!("{resumes}.json")), record.to_string()).expect("its record");
+        fs::write(held.join(format!("{resumes}.sock")), "").expect("its socket");
+    }
+
+    assert!(
+        looks_and_begins_none(&skiff, dir.path()).await,
+        "no start is asked beside a hold that resumes its session"
+    );
+    let said = crate::lines::said()[before..].join("\n");
+    for (id, resumes, session, ..) in &lines {
+        assert_eq!(line(dir.path(), id), None, "the line {id} is let go");
+        let told = format!(
+            "{session}, which the boot before this one ended in the hold {id}, isn't begun \
+             again and its line is let go: the hold {resumes} here resumes it already"
+        );
+        assert!(said.contains(&told), "and the log says why: {said}");
+    }
+
+    let (named, runs) = (
+        "01a2f0aa-1111-7222-8333-4444441dd400",
+        "01a2f0bb-5555-7666-8777-8888880f2067",
+    );
+    let record = json!({"id": "d7", "command": ["pi", "--session", named],
+                        "folder": dir.path().join("harbour"),
+                        "holder": std::process::id(), "pid": 4244,
+                        "since": jiff::Timestamp::now().to_string()});
+    fs::write(held.join("d7.json"), record.to_string()).expect("its record");
+    fs::write(held.join("d7.sock"), "").expect("its socket");
+    let moved = json!({"session": runs, "addresses": ["MOVED1"], "groups": [],
+                       "busy": false, "state": "listening", "owner": {"pid": 4244},
+                       "at": jiff::Timestamp::now().to_string()});
+    skiff.store.start_here(runs, moved, true);
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "d3", (named, "TIDE01"), &none);
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    assert_eq!(
+        resumed(&given[0]),
+        named,
+        "one a hold moved on from is begun as any other"
+    );
+}
