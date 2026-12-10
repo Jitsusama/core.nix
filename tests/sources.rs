@@ -821,6 +821,40 @@ fn built_for_tests_alone(sources: &[PathBuf]) -> Vec<PathBuf> {
     alone
 }
 
+/// The Rust files under `src` that the build takes outside its
+/// tests: none under a folder `tests`, no `tests.rs`, and none a
+/// `#[cfg(test)]` line alone lets in ([`built_for_tests_alone`]).
+fn sources_that_run(src: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    walk(src, &["tests", "tests.rs"], &mut found);
+    let alone = built_for_tests_alone(&found);
+    found.retain(|path| !alone.iter().any(|tests| path.starts_with(tests)));
+    found
+}
+
+// A fault of my own hand: with no file left out for being built for
+// tests alone every case here passed, since none of those files
+// reads an `at` today. Held against the tree as it stands: one named
+// beside the file that says it and one under that file's own folder.
+#[test]
+fn a_file_a_cfg_test_line_alone_lets_in_is_no_source_that_runs() {
+    let src = src();
+    let runs = sources_that_run(&src);
+    for file in ["mesh.rs", "store/mod.rs", "link/hyphae.rs"] {
+        assert!(runs.contains(&src.join(file)), "{file} runs");
+    }
+    for file in [
+        "stand_in.rs",
+        "store/memory.rs",
+        "hold/record_tests.rs",
+        "link/hyphae/counted.rs",
+    ] {
+        let path = src.join(file);
+        assert!(path.is_file(), "{file} stands, or this holds nothing");
+        assert!(!runs.contains(&path), "{file} is built for tests alone");
+    }
+}
+
 /// Whether `text`, a source, names a `Session` or a `Presence` and
 /// reads an `at` ([`reads_an_at`]), in what runs outside its tests.
 fn reads_a_sessions_at(text: &str) -> bool {
@@ -1021,20 +1055,16 @@ const READS_ANOTHERS_AT: &[&str] = &[
 // session's `at` are listed, and a new one fails until it is named
 // here. Read by the letters alone, so it sees a file, not a line, and
 // holds less than its name says (our council, 000138). Unseen go: a
-// new read in a file named already, and the named hold most of the
-// code; one in a file that writes neither `Session` nor `Presence`;
+// new read in a file named already, the node's and the link's own
+// among them; one in a file that writes neither `Session` nor `Presence`;
 // a field bound on a line of its own; a whole session held against
 // another; and the time handed on under another name, as a seat's
 // `spoke` is. The command is read too.
 #[test]
 fn a_file_that_reads_a_sessions_at_is_named_here_with_what_it_reads_it_for() {
     let src = src();
-    let mut found = Vec::new();
-    walk(&src, &["tests", "tests.rs"], &mut found);
-    let alone = built_for_tests_alone(&found);
-    let reads: Vec<String> = found
+    let reads: Vec<String> = sources_that_run(&src)
         .into_iter()
-        .filter(|path| !alone.iter().any(|tests| path.starts_with(tests)))
         .filter(|path| reads_a_sessions_at(&std::fs::read_to_string(path).expect("a source")))
         .map(|path| {
             let under = path.strip_prefix(&src).expect("a source under src");
