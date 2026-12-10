@@ -52,9 +52,10 @@ let
   reader = "modules/pineapple/src/pause/carry/node.rs";
 
   # One arm of a match on the ways an ask ends, as a pattern a whole line
-  # matches: each way it names, parted by bars, then what it gives, the
-  # fifth group, and after its comma nothing but a line comment, so a
-  # second arm on the line isn't passed over. A line comment naming a way
+  # matches: each way it names, a bar between each two and nowhere
+  # else, then what it gives, the fifth group, and after its comma
+  # nothing but a line comment, so a second arm on the line isn't
+  # passed over. A line comment naming a way
   # doesn't count. The lines are read as text, not as code: an arm inside
   # a block comment or a string still counts. An arm of any other shape
   # isn't read: one folded over two lines, bound to a name, given a
@@ -63,7 +64,10 @@ let
   # is said (`unread`), so none passes for want of being seen.
   arm =
     gives:
-    "[[:space:]]*((Self::[A-Za-z0-9]+( [{] [.][.] [}])?( [|] )?)+) => ${gives},[[:space:]]*(//.*)?";
+    let
+      way = "Self::[A-Za-z0-9]+( [{] [.][.] [}])?";
+    in
+    "[[:space:]]*(${way}( [|] ${way})*) => ${gives},[[:space:]]*(//.*)?";
   # Where an arm's groups hold what it gives.
   gave = groups: lib.elemAt groups 4;
   # A Rust constant's declaration, read the same way, at any depth,
@@ -109,18 +113,19 @@ let
   # A line without the blanks it opens with.
   bare = line: lib.head (builtins.match "[[:space:]]*(.*)" line);
 
-  # The lines of the match that `fn name`, giving a `type`, among the
-  # block's `lines` is: those after its `match self {`, which must be
-  # the line after
-  # the function's own, up to the first that closes a brace. Null
-  # where the block holds no such function or more than one, as under
-  # two conditions of the build, where its line holds more than the
-  # function's opening, where it gives another type, where it opens
-  # otherwise, or where the match
-  # isn't the whole of it: the line that closes the match and the one
-  # after, the function's own close, must each hold a brace and
-  # nothing more, so nothing is made of what the match gave before
-  # the function gives it, at either end.
+  # The match that `fn name`, giving a `type`, among the block's
+  # `lines` is, as its `lines`: those after its `match self {`, which
+  # must be the line after the function's own, up to the first that
+  # closes a brace. Or `why` it is not read, each said apart since
+  # each is mended otherwise: the block names no such function; it
+  # names one on more lines than one, as under two conditions of the
+  # build, or in a comment; the one line that names it is not the
+  # function's opening and no more, taking `&self` and giving the
+  # type, which is said with the line so what it gives is seen; or
+  # the match isn't the whole of the function: the line that closes
+  # the match and the one after, the function's own close, must each
+  # hold a brace and nothing more, so nothing is made of what the
+  # match gave before the function gives it, at either end.
   matched =
     name: type: lines:
     let
@@ -134,10 +139,22 @@ let
       ) (lib.length inside) inside;
       closing = map bare (lib.take 2 (lib.drop closes inside));
     in
-    if
-      lib.length named != 1
-      || at == null
-      || rest == [ ]
+    if named == [ ] then
+      { why = "holds no `fn ${name}` in `impl Ended`"; }
+    else if lib.length named > 1 then
+      {
+        why =
+          "names `fn ${name}` on ${toString (lib.length named)} lines of `impl Ended`,"
+          + " where one function is read";
+      }
+    else if at == null then
+      {
+        why =
+          "names `fn ${name}` in `impl Ended` only on a line no function is read from: "
+          + builtins.toJSON (bare (lib.head named));
+      }
+    else if
+      rest == [ ]
       || builtins.match "[[:space:]]*match self [{]" (lib.head rest) == null
       ||
         closing != [
@@ -145,9 +162,9 @@ let
           "}"
         ]
     then
-      null
+      { why = "holds a `fn ${name}` in `impl Ended` that is not one match on itself and no more"; }
     else
-      lib.take closes inside;
+      { lines = lib.take closes inside; };
 
   # Each of a match's `lines` that is neither an arm giving `gives`, a
   # line comment nor empty, without the blanks it opens with.
@@ -210,9 +227,9 @@ in
 {
   # Why the two files don't end an ask as one, a line for each thing that
   # falls short. Either file missing (given as null), the node's opening
-  # no one `impl Ended`, or that block's holding no `fn status` that
-  # gives a `u8` and is one match on itself, or no `fn word` that is one
-  # match on itself, is said alone.
+  # no one `impl Ended`, or that block's `fn status`, which must give a
+  # `u8`, or its `fn word` not being read as one match on itself, each
+  # with why (`matched`), is said alone.
   # Otherwise: a way pineapple decides by with no status or two, or a
   # status other than the constant paired with it holds; a constant not
   # declared or declared as two things; an `i32` constant the reader
@@ -229,9 +246,9 @@ in
   # it would be read as that other, which also says two constants
   # holding one status; a way pineapple names that ends with a status
   # the program ends with outside the match; and each line of either
-  # match that no arm can be read from. None where they agree. A way pineapple has no name
-  # for that ends with a status of its own is none of these: it is
-  # read as a give that may have landed.
+  # match that no arm can be read from. None where they agree. A way
+  # pineapple has no name for that ends with a status of its own is
+  # none of these: it is read as a give that may have landed.
   shorts =
     files:
     let
@@ -241,33 +258,25 @@ in
       ];
       body = ended files.node;
       lines = lib.splitString "\n" files.reader;
-      # What each function must give, and how that is said where it
-      # falls short: a status as a byte (the file's header), a word as
-      # any type.
+      # What each function must give: a status a byte (the file's
+      # header), a word any type.
       wanted = {
-        status = {
-          type = "u8";
-          gives = "gives a `u8` and ";
-        };
-        word = {
-          type = "[^{]+";
-          gives = "";
-        };
+        status = "u8";
+        word = "[^{]+";
       };
-      matches = lib.mapAttrs (name: want: matched name want.type body) wanted;
-      absent = map (
-        name:
-        "${node} holds no `fn ${name}` in `impl Ended` that ${wanted.${name}.gives}is one match on itself"
-      ) (lib.filter (name: matches.${name} == null) (lib.attrNames matches));
-      statuses = given number matches.status;
-      words = given quoted matches.word;
+      matches = lib.mapAttrs (name: type: matched name type body) wanted;
+      absent = map (name: "${node} ${matches.${name}.why}") (
+        lib.filter (name: matches.${name} ? why) (lib.attrNames matches)
+      );
+      statuses = given number matches.status.lines;
+      words = given quoted matches.word.lines;
       strange = lib.concatLists (
         lib.mapAttrsToList
           (
             name: gives:
             # Said as a quoted string, so where the node's text ends is seen.
             map (line: "${node} holds a line in `${name}` no arm can be read from: ${builtins.toJSON line}") (
-              unread gives matches.${name}
+              unread gives matches.${name}.lines
             )
           )
           {
@@ -300,15 +309,17 @@ in
       # Each line of the reader declaring a constant or a static whose
       # type holds `i32` that is read as neither a status nor a
       # constant of names alone, each a number this file declares, so
-      # weighed above: a status written another way than a plain
-      # number, behind a visibility not known, in a static, which may
-      # be written to as the program runs, as a number among a list's
-      # names, under a name brought in from another file, as a name
-      # declared again for one the file declares as a number, which
-      # would then hold two, or in a list folded, after its bracket
-      # as rustfmt folds a long list or after its equals sign as it
-      # folds a long value, would be decided by and never weighed. A
-      # line comment is none.
+      # weighed above. It is said as one no status is read from, not
+      # as one none could be: a static's 19 reads plainly and is
+      # refused for being a static. A status written another way than
+      # a plain number, behind a visibility not known, in a static,
+      # which may be written to as the program runs, as a number
+      # among a list's names, under a name brought in from another
+      # file, as a name declared again for one the file declares as a
+      # number, which would then hold two, or in a list folded, after
+      # its bracket as rustfmt folds a long list or after its equals
+      # sign as it folds a long value, would be decided by and never
+      # weighed. A line comment is none.
       typed = "[^/]*(const|static( mut)?) [A-Z][A-Z0-9_]*: [^=]*i32[^=]* =";
       alone =
         line:
@@ -319,7 +330,10 @@ in
         && !(lib.elem (lib.head found) declared)
         && lib.all (name: lib.elem name declared) (lib.splitString ", " (lib.last found));
       unseen =
-        map (line: "${reader} holds a line no status can be read from: ${builtins.toJSON (bare line)}")
+        map
+          (
+            line: "${reader} declares an `i32` in a line no status is read from: ${builtins.toJSON (bare line)}"
+          )
           (
             lib.filter (
               line:
