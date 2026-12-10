@@ -12,6 +12,9 @@
 //! for them to learn it was read, and to reach whatever answers on this
 //! machine's own network. Such a page shows a picture fetched before, and
 //! a box for any other. A file he keeps anywhere else is his own.
+//!
+//! With no runtime folder named, nothing is a copy: the launcher names
+//! the folder it writes a copy to by the same variable.
 use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
@@ -19,8 +22,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, mpsc};
 use std::time::Duration;
 
-/// The most a picture may weigh; anything larger stays a box.
-const AT_MOST: u64 = 20 * 1024 * 1024;
+/// The most a picture may weigh, fetched or read from a file; anything
+/// larger stays a box.
+pub const AT_MOST: u64 = 20 * 1024 * 1024;
 /// How long one picture may take, start to end.
 const TAKES_AT_MOST: Duration = Duration::from_secs(15);
 
@@ -83,13 +87,19 @@ pub fn cached(src: &str) -> Option<Vec<u8>> {
 }
 
 /// The runtime folder, where copies of another machine's words are written.
-/// A folder of the tests' own stands for it as they run, since they are
+/// A name of the tests' own stands for it as they run, since they are
 /// threads of one process and can't each set the environment.
 fn runtime() -> Option<PathBuf> {
     #[cfg(not(test))]
     let named = std::env::var_os("XDG_RUNTIME_DIR");
     #[cfg(test)]
     let named = Some(tests::runtime().into_os_string());
+    folder_named(named)
+}
+
+/// The folder the environment names, none where it names nothing: unset,
+/// or set to no words.
+fn folder_named(named: Option<std::ffi::OsString>) -> Option<PathBuf> {
     named.filter(|folder| !folder.is_empty()).map(PathBuf::from)
 }
 
@@ -100,26 +110,33 @@ fn copied_into(folder: &Path, runtime: &Path) -> bool {
     folder.starts_with(runtime) || leads(folder).starts_with(leads(runtime))
 }
 
-/// Asks for a picture a page in `folder` names to be fetched, once, unless
-/// the page is a copy in the runtime folder, which asks for none. A page
-/// in no folder is one read from no file, and asks.
-pub fn want_for(src: &str, folder: Option<&Path>) {
-    let copy = match (folder, runtime()) {
+/// Whether a page in `folder` is a copy in the runtime folder, which asks
+/// for no picture and reads no file its words name. A page in no folder
+/// is one read from no file, and is his own. Asked once as a page is set,
+/// since it follows each folder to where it leads.
+pub fn is_copy(folder: Option<&Path>) -> bool {
+    match (folder, runtime()) {
         (Some(folder), Some(runtime)) => copied_into(folder, &runtime),
         _ => false,
-    };
-    if !copy {
-        want(src);
     }
 }
 
-/// Asks for a picture to be fetched, once.
-fn want(src: &str) {
+/// Asks for a picture to be fetched, once. Never for a copy's (`is_copy`).
+pub fn want(src: &str) {
     let fetcher = FETCHER.get_or_init(|| {
         let (wanted, asked_for) = mpsc::channel();
         let _ = std::thread::Builder::new()
             .name("web".into())
-            .spawn(move || fetch_all(&asked_for));
+            .spawn(move || {
+                // As the tests run, what is asked for is kept and nothing
+                // is fetched: they ask for addresses that lead nowhere,
+                // and each was looked up all the same.
+                if cfg!(test) {
+                    asked_for.iter().for_each(drop);
+                } else {
+                    fetch_all(&asked_for);
+                }
+            });
         Fetcher {
             wanted,
             asked: Mutex::new(HashSet::new()),
@@ -193,14 +210,28 @@ pub fn asked(src: &str) -> bool {
 pub mod tests {
     use std::path::{Path, PathBuf};
 
-    use super::{asked, copied_into, want_for};
+    use super::{asked, copied_into, folder_named, is_copy, want};
     use crate::test_folder::TestFolder;
 
-    /// The folder that stands for the runtime one while the tests run.
+    /// The name that stands for the runtime folder while the tests run.
+    /// No folder is made: a name that leads nowhere is judged as written.
     pub fn runtime() -> PathBuf {
-        let folder = std::env::temp_dir().join(format!("reader-runtime-{}", std::process::id()));
-        std::fs::create_dir_all(&folder).expect("a runtime folder");
-        folder
+        PathBuf::from("/reader-tests/runtime")
+    }
+
+    #[test]
+    fn an_environment_naming_no_runtime_folder_names_none() {
+        assert_eq!(folder_named(None), None, "no runtime folder named");
+        assert_eq!(
+            folder_named(Some("".into())),
+            None,
+            "a runtime folder named in no words"
+        );
+        assert_eq!(
+            folder_named(Some("/run/user/1000".into())),
+            Some(PathBuf::from("/run/user/1000")),
+            "a runtime folder named"
+        );
     }
 
     #[test]
@@ -209,6 +240,7 @@ pub mod tests {
         for (folder, copy) in [
             ("/run/user/1000", true),
             ("/run/user/1000/looks", true),
+            ("/run/user/1000/../elsewhere", true),
             ("/run/user/10000", false),
             ("/run/user", false),
             ("/home/someone/notes", false),
@@ -251,26 +283,31 @@ pub mod tests {
     }
 
     #[test]
-    fn a_copy_asks_for_no_picture_and_a_page_of_his_own_asks() {
+    fn a_page_in_the_runtime_folder_is_a_copy_and_one_of_his_own_or_in_no_file_is_not() {
         let own = TestFolder::new("web-own");
-        let copy = "https://reader.invalid/asked-by-a-copy.png";
-        want_for(copy, Some(&runtime()));
-        want_for(copy, Some(&runtime().join("beneath")));
         assert!(
-            !asked(copy),
-            "a copy in the runtime folder asked for {copy}"
+            is_copy(Some(&runtime())),
+            "a page in the runtime folder is no copy"
         );
-        let his = "https://reader.invalid/asked-by-his-own.png";
-        want_for(his, Some(&own));
         assert!(
-            asked(his),
-            "a page in a folder of his own never asked for {his}"
+            is_copy(Some(&runtime().join("beneath"))),
+            "a page beneath the runtime folder is no copy"
         );
-        let unfiled = "https://reader.invalid/asked-by-no-file.png";
-        want_for(unfiled, None);
         assert!(
-            asked(unfiled),
-            "a page read from no file never asked for {unfiled}"
+            !is_copy(Some(&own)),
+            "a page in a folder of his own is a copy"
+        );
+        assert!(!is_copy(None), "a page read from no file is a copy");
+    }
+
+    #[test]
+    fn a_picture_wanted_is_asked_for_and_one_never_wanted_is_not() {
+        let wanted = "https://reader.invalid/wanted.png";
+        want(wanted);
+        assert!(asked(wanted), "a picture wanted was never asked for");
+        assert!(
+            !asked("https://reader.invalid/never-wanted.png"),
+            "a picture nothing wanted was asked for"
         );
     }
 }
