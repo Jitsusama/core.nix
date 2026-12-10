@@ -45,6 +45,7 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 use tokio::net::unix::OwnedWriteHalf;
 
+use super::super::asked_carry::OnWay;
 use super::super::weighed::Owing;
 use super::super::{Shared, Vouched, easing, write};
 use super::{Holdings, Reply, Said, own, reads, sprout};
@@ -324,7 +325,10 @@ fn asks_none(hold: &str, why: &str) -> String {
 /// made this one didn't say the room named was given that quest, or
 /// that word can't be read, which the log says why; where the node
 /// still carries on a carry that hold asked before, or told its seat
-/// of one within the minute ([`Going::only`]); and wherever a
+/// of one within the minute ([`Going::only`]); where any carry of
+/// that seat from here is on its way still, a program's among
+/// them, or the carries kept here can't be read, which the log
+/// alone says why of ([`Shared::none_on_way`]); and wherever a
 /// session's carry of itself is refused on the node's own socket
 /// ([`Shared::carry_from_here`]).
 async fn answer<S: Store>(
@@ -418,6 +422,20 @@ async fn judged<S: Store>(
         None => Arc::new(Going::only(&shared.held, &hold, Instant::now())?),
     };
     *counted = Some(going.clone());
+    // At each judging, so a carry of it told while its room was
+    // asked, at a program's asking, is seen before it is told again;
+    // and past the hold's own count, so a seat that asks again while
+    // its own carry goes on is answered as it was, by that count,
+    // and has the carries kept read at no pace it chooses.
+    shared
+        .none_on_way(&listed.id, &address)
+        .map_err(|held| match held {
+            OnWay::Told(why) => why,
+            OnWay::Unread(_) => format!(
+                "which carries of {address} are on their way can't be read now, as this \
+                 node's log says why, so it isn't carried"
+            ),
+        })?;
     let said = serde_json::json!({ "act": ordered::ACT, "to": to, "why": why });
     // Asked as the node, vouched for as the session the kernel named,
     // as a sprout and a run beside are.

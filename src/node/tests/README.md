@@ -731,6 +731,11 @@ areas sharing one would hide one from a reader:
   unread. A seat's own carry and a program's are each refused at
   every ask, and the log says so once in a while for a seat,
   however often either asks.
+- `told_once.rs`: a seat told one carry at a time, whoever asked
+  it. A seat's own asking is refused while a program's carry of it
+  is on its way, a program's while the seat's own is, and a seat's
+  own judged again on its room's yes once a program's was told
+  meanwhile; its seat told once and one carry kept in each.
 - `doubled.rs`: a quest more than one living session works on at
   once. Each of their cells and forages names the others' ids, one
   ended or parked is none of them, and the purpose is served on one

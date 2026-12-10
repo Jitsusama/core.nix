@@ -12898,6 +12898,22 @@ impl<S: Store> Shared<S> {
     /// are on their way can't be told then.
     fn easing_on_way(&self, now: jiff::Timestamp) -> Result<Vec<ease::Moved>, String> {
         let sightings = self.sightings();
+        let carries = self.carries_lately(now)?;
+        Ok(easing::on_way(&carries, &self.machine, |carry| {
+            let seen = sightings.seen(carry, self.handed(carry));
+            kept::judged(carry, &seen, now)
+        }))
+    }
+
+    /// The carries kept here that were ordered no longer before `now`
+    /// than [`kept::STUCK_AFTER`], read for telling which are on their
+    /// way: one ordered longer ago stands stuck.
+    ///
+    /// # Errors
+    ///
+    /// Where they can't be read, saying why, as the node also says on
+    /// its standard error, once until they read again.
+    fn carries_lately(&self, now: jiff::Timestamp) -> Result<Vec<kept::Kept>, String> {
         let about = self.carries_unread();
         let carries = self
             .carries_here_read(now - kept::STUCK_AFTER)
@@ -12915,10 +12931,7 @@ impl<S: Store> Shared<S> {
         // The record read, so a later outage of it is said again, though
         // its error be the same.
         self.unreadable.read_again(&about);
-        Ok(easing::on_way(&carries, &self.machine, |carry| {
-            let seen = sightings.seen(carry, self.handed(carry));
-            kept::judged(carry, &seen, now)
-        }))
+        Ok(carries)
     }
 
     /// The sessions here that ended while their quest goes on, as
@@ -31891,6 +31904,8 @@ mod tests {
     mod runs_where;
     // And whom a node tells how a carry it carried on ended.
     mod told_ordered;
+    // And a seat told one carry at a time, whoever asked it.
+    mod told_once;
     // And a session a room tells of the room it links itself.
     mod shown_alone;
     mod shown_weighed;
