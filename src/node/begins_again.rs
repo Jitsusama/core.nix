@@ -11,8 +11,9 @@
 //!
 //! A line whose cell lives or left is let go and begins nothing: its
 //! session was carried from here since its hold began, stands on
-//! another machine or runs here already, or another session stands
-//! by its address ([`Shared::lives_or_left`]). A carry ordered
+//! another machine or runs here already, a hold here resumes it
+//! already, or another session stands by its address
+//! ([`Shared::lives_or_left`]). A carry ordered
 //! before its hold began is one it came back from, and one ordered
 //! since counts however long ago, for as long as the record of
 //! carries shows it ([`Shared::left_since`]). Of the rest a look
@@ -36,10 +37,11 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use super::comes_back::{Again, Kept, Line};
 use super::{
-    BroughtBack, Processes, Shared, Vouched, answered, ended, shown_since, stands, starts,
+    BroughtBack, Processes, Shared, Vouched, answered, ended, moved_on, shown_since, stands, starts,
 };
 use crate::carry::{easing, kept};
 use crate::declared::Kind;
+use crate::hold;
 use crate::record::{Session, State};
 use crate::store::Store;
 use crate::wire::{Answer, By, Request, Response};
@@ -178,10 +180,29 @@ impl<S: Store> Shared<S> {
     /// address, running here or standing on another machine. A
     /// session of this machine counts only where it runs, since a
     /// park of an earlier boot still stands in what its presence
-    /// says and nothing holds it.
+    /// says and nothing holds it. Or a hold here resumes it already,
+    /// read by its command as a start relayed here reads the holds
+    /// ([`hold::turn::resumes`]): a hand's own start of it since
+    /// the boot, whose pi says no presence until it has read its
+    /// log. A hold whose pi moved on to another session holds it
+    /// no more ([`moved_on`]). The holds are read anew for each
+    /// line, since each start before it took a while.
+    ///
+    /// What it gives: a session a window was opened on after a boot
+    /// is begun by nothing beside that window.
     fn lives_or_left(&self, line: &Line, left: bool, sessions: &[Session]) -> Option<String> {
         if left {
             return Some("it was carried from here".to_owned());
+        }
+        let resumes = |held: &hold::Held| {
+            hold::turn::resumes(&held.command, &line.session)
+                && !moved_on(held, &line.session, sessions, &self.machine)
+        };
+        if let Some(held) = hold::held(&self.held).into_iter().find(resumes) {
+            return Some(format!(
+                "the hold {} here resumes it already",
+                held.id.escape_debug()
+            ));
         }
         let lives = |one: &&Session| {
             if one.machine == self.machine {
