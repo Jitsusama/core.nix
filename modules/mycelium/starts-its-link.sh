@@ -333,17 +333,15 @@ if [ "$program" != "$own/bin/mycelium" ] && [ "$holds_late" = 1 ]; then
 	takes=$(
 		NO_COLOR=1 CLICOLOR_FORCE=0 timeout -k 2 10 "$program" node --help 2>/dev/null </dev/null
 	) || asked=$?
-	lists() {
-		[[ $takes =~ (^|[[:space:]])"$1"([[:space:]=,]|$) ]]
-	}
-	if [ "$asked" = 0 ] && lists --help; then
+	if [ "$asked" = 0 ] && [[ $takes =~ (^|[[:space:]])--help([[:space:]=,]|$) ]]; then
 		kept=()
 		while [ $# -gt 0 ]; do
 			unknown=0
 			for one in "${late[@]}"; do
 				# The whole flag, as the check of the node's flags reads it,
 				# so a longer one that opens the same isn't taken for it.
-				if [ "$1" = "$one" ] && [ $# -ge 2 ] && ! lists "$one"; then
+				if [ "$1" = "$one" ] && [ $# -ge 2 ] &&
+					! [[ $takes =~ (^|[[:space:]])"$one"([[:space:]=,]|$) ]]; then
 					unknown=1
 				fi
 			done

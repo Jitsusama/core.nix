@@ -714,8 +714,8 @@ ran=$(marked)
 for before in "--realm here node" "node"; do
 	fresh
 	ln -s "$store/$hash-older" "$links/mycelium"
-	# shellcheck disable=SC2086 # the words before the pair, split
-	"$starts" "$work/state" "$own" "" -- $before --here-mark /a/mark 2>/dev/null
+	read -ra first <<<"$before"
+	"$starts" "$work/state" "$own" "" -- "${first[@]}" --here-mark /a/mark 2>/dev/null
 	[ "$(<"$work/ran")" = "older $before" ] ||
 		fail "a linked build from before the word, told it last, ran: $(<"$work/ran")"
 done
