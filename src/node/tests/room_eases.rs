@@ -252,3 +252,193 @@ async fn a_node_no_machine_made_that_serves_no_record_eases_nobody() {
         "which is told nothing"
     );
 }
+
+/// The carry a look on skiff would choose of its seat, to tern.
+fn its_seat_to_tern() -> easing::Chosen {
+    easing::Chosen {
+        session: "01b2".to_owned(),
+        to: "tern".to_owned(),
+        why: "skiff over at load 0.86 while tern has room".to_owned(),
+    }
+}
+
+/// What a look's line and a carry's refusal open with where a record
+/// names the node's maker and the node reads no maker by it.
+const SAID_FIRST: &str = "this node serves no quests' record, and its record of which machine \
+                          made it was kept on the first word of an end that said it did";
+
+// A record of its maker kept on the first word of an end that said it
+// made this machine is one a room beside says as readily as its
+// maker, and the node reads no maker by it elsewhere. So such a node
+// is no room: its look tells nobody as orchestrating, its carry
+// refuses, and each says which record. Until 10 December 2026 any
+// name kept made it one.
+#[tokio::test]
+async fn a_maker_kept_on_an_ends_first_word_makes_no_room() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (room, _holdings, _seat) = skiff_over_with_a_seat_to_choose(dir.path(), &store).await;
+    let state = dir.path().join("places").join("state");
+    fs::write(state.join("said-made-by"), "kestrel").expect("the mark of a word said first");
+    let line = last_look_beside(&room, &[], as_a_room_beside(dir.path())).await;
+    let unknown = line["orchestrators_unknown"].as_str().unwrap_or_default();
+    assert!(
+        line["choice"] == "nothing"
+            && unknown.starts_with(SAID_FIRST)
+            && line["orchestrators_by"].is_null(),
+        "its look can't tell who orchestrates, and says which record: {line}"
+    );
+    let refused = room.carry_to_ease(&its_seat_to_tern(), None).await;
+    assert!(
+        matches!(&refused, Err(why) if why.starts_with(SAID_FIRST)
+            && why.ends_with(", so 7WRKR1 isn't carried")),
+        "and its carry refuses before its seat is told: {refused:?}"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()),
+        Vec::<Value>::new(),
+        "which is told nothing"
+    );
+}
+
+// Where sessions run as the node's own account one of them may write
+// what a seat says of itself, and what says its hold's fence. A made
+// node that serves no record is no room there: its look tells nobody
+// as orchestrating, so it puts none to sleep either, and its carry
+// refuses in the same words. Until 10 December 2026 its look told
+// who orchestrates by its claims and gave every session no fence.
+#[tokio::test]
+async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_room() {
+    const OWN_ACCOUNT: &str = "this node serves no quests' record, and skiff's sessions run as \
+                               its node's own account, which may write what a seat says of \
+                               itself";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (mut room, _holdings, _seat) = skiff_over_with_a_seat_to_choose(dir.path(), &store).await;
+    room.starts_apart = false;
+    let line = last_look_beside(&room, &[], as_a_room_beside(dir.path())).await;
+    assert_eq!(
+        (
+            &line["choice"],
+            &line["orchestrators_unknown"],
+            &line["orchestrators_by"]
+        ),
+        (&json!("nothing"), &json!(OWN_ACCOUNT), &Value::Null),
+        "its look can't tell who orchestrates, and says why: {line}"
+    );
+    assert_eq!(
+        room.carry_to_ease(&its_seat_to_tern(), None).await,
+        Err(format!("{OWN_ACCOUNT}, so 7WRKR1 isn't carried")),
+        "and its carry refuses before its seat is told"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()),
+        Vec::<Value>::new(),
+        "which is told nothing"
+    );
+}
+
+// What a room's carry refuses of itself, each before its seat is
+// told: pinned as they stood, since no test read them.
+
+// A session in no hold its node started: the fence it runs in is
+// some program's word, as its look judged it.
+#[tokio::test]
+async fn a_rooms_carry_refuses_a_session_whose_hold_is_not_its_nodes_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_room(dir.path(), &store);
+    let now = jiff::Timestamp::now();
+    let says = json!({
+        "session": "01b3", "addresses": ["8WRKR2"], "groups": [], "busy": false,
+        "state": "listening", "quest": QUEST, "fence": "none", "at": now.to_string(),
+    });
+    store.start_here("01b3", says, true);
+    room.read_sessions();
+    let chosen = easing::Chosen {
+        session: "01b3".to_owned(),
+        ..its_seat_to_tern()
+    };
+    assert_eq!(
+        room.carry_to_ease(&chosen, None).await,
+        Err(
+            "this node names no hold of its own that 8WRKR2 runs in, so the fence it runs \
+             in can't be told and it isn't carried"
+                .to_owned()
+        ),
+        "one in no hold its node started isn't carried by what it says"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()),
+        Vec::<Value>::new(),
+        "and nothing is told"
+    );
+}
+
+// A seat whose presence says a quest that is no plain name: a room
+// has no record to hold it against, so it takes none on that word.
+#[tokio::test]
+async fn a_rooms_carry_refuses_a_seat_that_says_no_plain_quest() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (room, _holdings, seat) = skiff_over_with_a_seat_to_choose(dir.path(), &store).await;
+    let _seat = tokio::task::spawn_blocking(move || {
+        let mut seat = seat;
+        let mut says = presence("01b2", "7WRKR1");
+        says["quest"] = json!("QEST-20261120-DOCK/../QEST-20261007-QUAY");
+        let said = seat.ask(&json!({"Presence": {"presence": says}}));
+        assert_eq!(
+            said,
+            json!({"Ok": "Present"}),
+            "its node keeps what it says"
+        );
+        seat
+    })
+    .await
+    .expect("it presents again");
+    room.read_sessions();
+    assert_eq!(
+        room.carry_to_ease(&its_seat_to_tern(), None).await,
+        Err(
+            "this node serves no quests' record, and 7WRKR1 says no quest that is a plain \
+             name, so it isn't carried"
+                .to_owned()
+        ),
+        "a quest that is no plain name is taken on no seat's word"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()),
+        Vec::<Value>::new(),
+        "and its seat is told nothing"
+    );
+}
+
+// A room beside that holds the most sessions it holds: nobody asks
+// that room before the seat is told, so its node refuses what it can
+// tell would be refused there.
+#[tokio::test]
+async fn a_rooms_carry_refuses_a_room_beside_that_is_full() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
+    let mut made = made_by("/usr/bin/lend", "tern", stays);
+    made.asker = Some("7WRKR1".to_owned());
+    made.sessions_at_most = Some(1);
+    room.book_for(&made);
+    let mut tern = (store.machines().into_iter())
+        .find(|one| one.name == "tern")
+        .expect("tern stands in its realm");
+    tern.holds = Some(1);
+    store.put_machine(&tern).expect("what it said is kept");
+    assert_eq!(
+        room.carry_to_ease(&its_seat_to_tern(), None).await,
+        Err("tern holds the 1 sessions it holds at most, so 7WRKR1 isn't carried there".to_owned()),
+        "a room its node can tell is full is refused before the seat is told"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()),
+        Vec::<Value>::new(),
+        "and its seat is told nothing"
+    );
+}

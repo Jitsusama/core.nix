@@ -18434,29 +18434,47 @@ impl<S: Store> Shared<S> {
         (line, sampler)
     }
 
-    /// Whether this node, which serves no quests' record, keeps the
-    /// machine that made it: a room, which its maker starts serving
-    /// none, so that who holds or orchestrates its seats is told
-    /// here by less than that record. A machine nobody made that
-    /// serves none is one set up short, and is told nothing by this.
+    /// Whether this node, which serves no quests' record, is a room:
+    /// it reads for itself the machine that made it
+    /// ([`Self::unread_as_its_maker`]) and its sessions run as an
+    /// account of their own. Its maker starts a room serving none,
+    /// so who holds or orchestrates its seats is told here by less
+    /// than that record. A machine nobody made that serves none is
+    /// one set up short, and is told nothing by this.
     ///
     /// # Errors
     ///
-    /// Why, where the record of which machine made this one can't
-    /// be read.
+    /// Why it is none though a record names its maker. That record
+    /// can't be read, or isn't one the node reads its maker by: one
+    /// kept on the first word of an end that said it made this
+    /// machine, which a room beside says as readily as its maker, or
+    /// one beside a declaration not read as a worker's. Or its
+    /// sessions run as the node's own account, which may write what
+    /// a seat says of itself and what says its hold's fence.
     fn made_serving_none(&self) -> Result<bool, String> {
         let Some(shares) = &self.shares else {
             return Ok(false);
         };
-        shares
-            .maker()
-            .map(|maker| maker.is_some())
-            .map_err(|error| {
-                format!(
-                    "this node serves no quests' record, and whether a machine made it can't be \
+        let maker = shares.maker().map_err(|error| {
+            format!(
+                "this node serves no quests' record, and whether a machine made it can't be \
                  read ({error})"
-                )
-            })
+            )
+        })?;
+        let Some(maker) = maker else {
+            return Ok(false);
+        };
+        if let Some(why) = self.unread_as_its_maker(&maker) {
+            return Err(format!("this node serves no quests' record, and {why}"));
+        }
+        if !self.starts_apart {
+            return Err(format!(
+                "this node serves no quests' record, and {}'s sessions run as its node's own \
+                 account, which may write what a seat says of itself",
+                self.machine
+            ));
+        }
+        Ok(true)
     }
 
     /// What a look on this node tells who orchestrates by: the
@@ -18470,8 +18488,8 @@ impl<S: Store> Shared<S> {
     /// carried in ([`Self::seats_fences`]), in place of what a
     /// process shows. What it costs: a seat only the quests' record
     /// at home names as orchestrating is chosen on a room as any
-    /// seat is. It reads files, so it is asked off the node's
-    /// thread.
+    /// seat is, to be put to sleep as to be carried. It reads
+    /// files, so it is asked off the node's thread.
     fn looks_by(
         &self,
         seats: &[Session],
@@ -18491,12 +18509,8 @@ impl<S: Store> Shared<S> {
     /// ([`Self::eases_by`], [`seat_runs_in`]), so its look never
     /// chooses one the carry refuses for its hold or its fence: one
     /// whose hold isn't this node's own word, or runs strict, has
-    /// none, and nor has any where sessions run as the node's own
-    /// account.
+    /// none.
     fn seats_fences(&self, seats: &[Session]) -> SeatsFences {
-        if !self.starts_apart {
-            return BTreeMap::new();
-        }
         seats
             .iter()
             .filter_map(|seat| {
@@ -21214,8 +21228,7 @@ impl<S: Store> Shared<S> {
     /// seat says it runs, a plain name, as a carry a program asks of
     /// that seat takes it ([`Self::carry_seat_asked`]): only of a
     /// seat whose hold is this node's own word
-    /// ([`Self::seats_fence`]), on a machine whose sessions can't
-    /// write that word, and only to a room with room for it
+    /// ([`Self::seats_fence`]), and only to a room with room for it
     /// ([`Self::has_room`]), which a carry so judged is otherwise
     /// not asked. A quest a seat only says it runs could be
     /// another's, so none of that quest's own trees ride with it.
@@ -21234,13 +21247,6 @@ impl<S: Store> Shared<S> {
         if !made {
             return Err(format!(
                 "this node serves no quests' record, so {address} isn't carried"
-            ));
-        }
-        if !self.starts_apart {
-            return Err(format!(
-                "{}'s sessions run as its node's own account, which may write what says a \
-                 hold's fence, so {address} isn't carried by what it says of itself",
-                self.machine
             ));
         }
         let started = self.seats_fence(target, address)?;

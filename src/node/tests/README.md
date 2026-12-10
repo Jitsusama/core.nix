@@ -247,7 +247,11 @@ areas sharing one would hide one from a reader:
   who orchestrates by its own claims and its lanes' words alone and
   says so, judges each seat in the fence its node started its hold in,
   and its carry takes the seat by the quest the seat says it runs; a
-  node no machine made eases nobody, as before.
+  node no machine made eases nobody, as before, and nor does one
+  whose record of its maker was kept on an end's first word or whose
+  sessions run as its own account. What a room's carry refuses of
+  itself is pinned: a hold not its node's word, a quest that is no
+  plain name, a room beside that is full.
 - `runs_beside.rs`: a run a room beside asks of a machine that keeps
   which one made it. It is taken on the word of its link's end alone,
   where no person works too, strictly fenced, begun in the scratch of
