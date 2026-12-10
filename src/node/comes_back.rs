@@ -20,15 +20,21 @@
 //! program writing the one log.
 //!
 //! A line is taken away at the look that finds its hold ended as
-//! asked or its session carried from here, and at the first look two
-//! minutes or more after any other end of its hold ([`OUTLIVED`]). A
+//! asked or its session carried from here since that hold began, and
+//! at the first look two minutes or more after any other end of its
+//! hold ([`OUTLIVED`]). A carry ordered before the hold began is one
+//! its session came back from, and takes no line of it. A
 //! machine going down ends every program on it, and a node that
 //! lived a moment longer would read each of those as a session that
 //! ended by itself; so an end nobody asked is kept beside its line
 //! with its time, and the line goes only once the machine has
 //! outlived that end. One whose session stands in a newer hold goes
-//! as that hold's line is kept. A line of an earlier boot is left as
-//! it stands: it says what the machine held as it went down, for
+//! once its own hold is gone, and no sooner: a session's id is its
+//! seat's own word, so a seat in another hold that says it takes no
+//! line of a hold that still lies here, and both are kept (a
+//! security reader's row of 10 December 2026). A line of an earlier
+//! boot is left as it stands otherwise: it says what the machine
+//! held as it went down, for
 //! whatever begins those sessions again, and nothing here begins
 //! anything.
 //!
@@ -45,8 +51,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Shared, ran_in, stands};
-use crate::carry::easing;
+use super::{Shared, ran_in, shown_since, stands};
+use crate::carry::{easing, kept};
 use crate::declared::Kind;
 use crate::hold;
 use crate::record::Session;
@@ -188,11 +194,12 @@ impl Kept {
         };
         let mut lines = Vec::new();
         for entry in entries {
+            if lines.len() == KEPT_MOST {
+                break;
+            }
             let name = entry?.file_name();
             let id = name.to_str().and_then(|name| name.strip_suffix(".json"));
-            if let Some(line) = id.and_then(|id| self.line(id))
-                && lines.len() < KEPT_MOST
-            {
+            if let Some(line) = id.and_then(|id| self.line(id)) {
                 lines.push(line);
             }
         }
@@ -286,17 +293,34 @@ impl<S: Store> Shared<S> {
         let mut kept: HashMap<String, Line> =
             (kept.into_iter().map(|line| (line.id.clone(), line))).collect();
         let seated = self.seat_holds(&folder, &boot, sessions, &mut kept);
+        let seats: HashMap<&str, &str> = (kept.values())
+            .filter(|line| seated.contains(&line.id))
+            .map(|line| (line.session.as_str(), line.id.as_str()))
+            .collect();
         let (mut away, mut over) = (None, None);
         for line in kept.values() {
-            if line.boot != boot || seated.contains(&line.id) {
+            if seated.contains(&line.id) {
                 continue;
             }
             let Ok(lies) = hold::lies(&self.held, &line.id) else {
                 continue;
             };
-            let carried = (away.get_or_insert_with(|| self.carried_away().unwrap_or_default()))
-                .contains(&line.session);
-            if carried {
+            // By its own hold alone: a session's id is its seat's own
+            // word, so one said in another hold takes no line of a
+            // hold that still lies here.
+            if let Some(newer) = seats.get(line.session.as_str()).filter(|_| !lies) {
+                let why = format!("its session stands in the hold {newer} since");
+                self.forget(&folder, line, &why);
+                continue;
+            }
+            if line.boot != boot {
+                continue;
+            }
+            let carried = (away.get_or_insert_with(|| self.carried_since())).get(&line.session);
+            // A carry ordered before the hold began is one its session
+            // came back from: it stood in this hold after.
+            let began = line.since.parse::<jiff::Timestamp>().ok();
+            if carried.is_some_and(|at| began.is_none_or(|began| began <= *at)) {
                 self.forget(&folder, line, "its session was carried from here");
                 continue;
             }
@@ -326,11 +350,29 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// When the newest carry of each session carried from here was
+    /// ordered ([`Shared::carried_away`]): none where the carries
+    /// can't be read, so no line is taken for a carry then.
+    fn carried_since(&self) -> HashMap<String, jiff::Timestamp> {
+        let Ok(away) = self.carried_away() else {
+            return HashMap::new();
+        };
+        let mut newest = HashMap::new();
+        for carry in kept::read(&self.carries, shown_since()).unwrap_or_default() {
+            let session = carry.said("session");
+            if !away.contains(session) {
+                continue;
+            }
+            let at = newest.entry(session.to_owned()).or_insert(carry.at);
+            *at = (*at).max(carry.at);
+        }
+        newest
+    }
+
     /// Keeps the line of each hold here one of `sessions` stands in,
-    /// where it differs from the one in `kept`, taking away any older
-    /// line of the same session; the holds so seated. A hold two
-    /// sessions stand in is no one's seat, and keeps what it had, and
-    /// a session a host runs seats none.
+    /// where it differs from the one in `kept`; the holds so seated.
+    /// A hold two sessions stand in is no one's seat, and keeps what
+    /// it had, and a session a host runs seats none.
     fn seat_holds(
         &self,
         lines: &Kept,
@@ -353,16 +395,6 @@ impl<S: Store> Shared<S> {
             let line = self.line_of(boot, &hold, seat, kept.get(&hold.id));
             if kept.get(&hold.id) == Some(&line) {
                 continue;
-            }
-            let older: Vec<String> = (kept.values())
-                .filter(|other| other.session == line.session && other.id != line.id)
-                .map(|other| other.id.clone())
-                .collect();
-            for id in older {
-                if let Some(other) = kept.remove(&id) {
-                    let why = format!("its session stands in the hold {} since", line.id);
-                    self.forget(lines, &other, &why);
-                }
             }
             self.keep_line(lines, &line);
             kept.insert(hold.id.clone(), line);
