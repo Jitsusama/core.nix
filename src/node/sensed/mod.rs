@@ -520,6 +520,7 @@ impl Tray {
             units.insert(said.unit, kept);
             *unrested = true;
         }
+        rooms.moved(found.moved);
         *unrested |= let_go(units, now);
         drop(held);
         // Only a record that moved is a word to a cell that waits.

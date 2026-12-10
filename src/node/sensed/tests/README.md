@@ -64,6 +64,12 @@ a module of `tests.rs` that shares its helpers:
   of its room's it would take the place of. An ask refused at
   either bound leaves its room's last of that source standing, and
   that lapses five minutes from when it was asked.
+- `held.rs`: a room's ask as the node's socket serves it, on the
+  helpers of `rooms.rs`. One of what hasn't moved is held, and what
+  it asks of kept for the room past five minutes while it is, until
+  something moves, which it is then told. Once its asker hangs up,
+  what it asked of lapses, and one nothing moved for is told so
+  within the hour.
 - `links.rs`: whose link makes a machine a room a node answers, on
   the helpers of `rooms.rs`. A machine only a link another process
   carries reaches is told and kept nothing. A room a link the node

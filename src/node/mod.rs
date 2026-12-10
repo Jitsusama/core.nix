@@ -30236,6 +30236,9 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             }
             return;
         }
+        if let Ok(asked @ Request::RoomSenses { .. }) = request {
+            return hold_room_senses(&shared, asked, lines, writing).await;
+        }
         if let Ok(Request::DialTurn { machine, within }) = request {
             // An asker that waits says nothing more; anything it does
             // send, or its hanging up, ends its wait.
@@ -31663,6 +31666,34 @@ async fn keep_watching<S: Store>(
         }
     }
     shared.unwatch(id);
+}
+
+/// Holds `asked`, a room's ask of what it senses, until
+/// [`Shared::room_senses_held`] tells it something, and writes that.
+/// A room's link says nothing more on an ask held; anything it does
+/// send, or its hanging up, ends the hold.
+async fn hold_room_senses<S: Store>(
+    shared: &Shared<S>,
+    asked: Request,
+    mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
+    mut writing: tokio::net::unix::OwnedWriteHalf,
+) {
+    let Request::RoomSenses {
+        room,
+        source,
+        units,
+        after,
+        ..
+    } = asked
+    else {
+        return;
+    };
+    tokio::select! {
+        told = shared.room_senses_held((&room, &source), &units, after) => {
+            let _ = write(&mut writing, &told).await;
+        }
+        _ = lines.next_line() => {}
+    }
 }
 
 /// Answers a holder's ask for a turn once it may resume `session`,

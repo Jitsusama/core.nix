@@ -71,13 +71,18 @@
 //! nought, and is told all the node holds of what it asks of. The
 //! five minutes pass as time awake does, so an asker asks more
 //! often than that for what it asks of to go on being read. Nothing
-//! of a room rests. The ask is answered at once.
+//! of a room rests. An ask that would tell nothing is held, over
+//! the node's socket, until something it asks of moves, an hour at
+//! most, and asked again each half of the five minutes meanwhile,
+//! so what it waits on goes on being read while it is held
+//! ([`Shared::room_senses_held`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde_json::{Value, json};
+use tokio::sync::watch;
 use tokio::time::Instant;
 
 use super::source::{Reads, shown};
@@ -100,10 +105,15 @@ const LONGEST: usize = crate::link::SENSED_LONGEST;
 
 /// How long what a room asked of is kept past its ask: five minutes
 /// of time passed, which no setting of the clock moves. It runs from
-/// the ask's arrival, which suits a node that answers at once; a
-/// node that comes to hold an ask is to run it from that ask's end,
-/// or an ask held longer lapses what it waits on.
+/// the ask's arrival; an ask held ([`Shared::room_senses_held`]) is
+/// asked again each half of it, so what it waits on never lapses
+/// while it is held, and lapses at most this long after it ends.
 const KEPT_FOR: Duration = Duration::from_secs(5 * 60);
+
+/// How long a room's ask of what hasn't moved is held at most: the
+/// hour the link's end waits on it, less the minute that end gives
+/// its answer to come.
+const HELD_AT_MOST: Duration = Duration::from_secs(60 * 60);
 
 /// The most units kept for every room together.
 const MOST_KEPT: usize = 4096;
@@ -249,21 +259,42 @@ struct Asked {
 
 /// What each room last asked of each source, by the room and then
 /// the source, for a [`KEPT_FOR`] past its ask.
-#[derive(Default)]
-pub(super) struct Rooms(BTreeMap<(String, String), Asked>);
+pub(super) struct Rooms {
+    /// What each room asked of each source last.
+    asked: BTreeMap<(String, String), Asked>,
+    /// Told as a unit moves, which wakes each ask held
+    /// ([`Shared::room_senses_held`]) to ask again.
+    moved: watch::Sender<u64>,
+}
+
+impl Default for Rooms {
+    fn default() -> Self {
+        Self {
+            asked: BTreeMap::new(),
+            moved: watch::Sender::new(0),
+        }
+    }
+}
 
 impl Rooms {
+    /// Wakes each ask held where `moved` units moved, any at all.
+    pub(super) fn moved(&self, moved: usize) {
+        if moved > 0 {
+            self.moved.send_modify(|count| *count += 1);
+        }
+    }
+
     /// Lets go of what each room asked of a [`KEPT_FOR`] ago or
     /// longer.
     pub(super) fn let_go(&mut self) {
         let now = Instant::now();
-        self.0
+        self.asked
             .retain(|_, asked| now.duration_since(asked.at) < KEPT_FOR);
     }
 
     /// Whether some room asks of `unit`, or of one above it.
     pub(super) fn sense(&self, unit: &Unit) -> bool {
-        let mut asked = self.0.values().flat_map(|asked| &asked.units);
+        let mut asked = self.asked.values().flat_map(|asked| &asked.units);
         asked.any(|asked| asked.holds(unit))
     }
 
@@ -272,7 +303,7 @@ impl Rooms {
     /// most, and how many more rooms there are.
     fn by_room(&self) -> String {
         let mut rooms: BTreeMap<&str, usize> = BTreeMap::new();
-        for ((room, _), asked) in &self.0 {
+        for ((room, _), asked) in &self.asked {
             *rooms.entry(room.as_str()).or_default() += asked.units.len();
         }
         let mut rooms: Vec<(&str, usize)> = rooms.into_iter().collect();
@@ -303,7 +334,7 @@ impl Rooms {
         let key = (room.to_owned(), source.to_owned());
         // What stands beside this ask, which takes the place of the
         // room's last of the source: the room's own, and every room's.
-        let stood = self.0.get(&key).map_or(0, |asked| asked.units.len());
+        let stood = self.asked.get(&key).map_or(0, |asked| asked.units.len());
         let past = |refusal, why, would| Past {
             refusal,
             why,
@@ -311,7 +342,7 @@ impl Rooms {
             asked: units.len(),
             stood,
         };
-        let beside = self.0.iter().filter(|(asked, _)| **asked != key);
+        let beside = self.asked.iter().filter(|(asked, _)| **asked != key);
         let (mut own, mut all) = (units.len(), units.len());
         for ((asker, _), asked) in beside {
             all += asked.units.len();
@@ -334,11 +365,11 @@ impl Rooms {
             return Err(past(Refusal::Full, why, all));
         }
         if units.is_empty() {
-            self.0.remove(&key);
+            self.asked.remove(&key);
         } else {
             let units = units.iter().cloned().collect();
             let at = Instant::now();
-            self.0.insert(key, Asked { units, at });
+            self.asked.insert(key, Asked { units, at });
         }
         Ok(())
     }
@@ -653,5 +684,41 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             );
         }
         self.sensing.tray.told_a_room((room, source), units, after)
+    }
+
+    /// What `room` asking of `units` of `source` after the count
+    /// `after` is told ([`Self::room_senses`]), held until it is
+    /// told something: a unit it asks of moved past `after`, one is
+    /// shut to it, or `after` is past this node's count, which began
+    /// again since. Each unit that moves wakes it to ask again, as
+    /// does each half of [`KEPT_FOR`], which keeps what it asks of;
+    /// a refusal, as when the link that asks ended, is told at once.
+    /// After [`HELD_AT_MOST`] it is told that nothing moved.
+    pub(in crate::node) async fn room_senses_held(
+        &self,
+        (room, source): (&str, &str),
+        units: &[String],
+        after: u64,
+    ) -> Reply {
+        let mut moved = self.sensing.tray.lock().rooms.moved.subscribe();
+        let until = Instant::now() + HELD_AT_MOST;
+        loop {
+            let answer = self.room_senses((room, source), units, after);
+            let quiet = matches!(
+                &answer,
+                Ok(Response::RoomSensed { lines, count, shut })
+                    if lines.is_empty() && shut.is_empty() && *count >= after
+            );
+            if !quiet {
+                return answer;
+            }
+            tokio::select! {
+                gone = moved.changed() => if gone.is_err() {
+                    return answer;
+                },
+                () = tokio::time::sleep(KEPT_FOR / 2) => {}
+                () = tokio::time::sleep_until(until) => return answer,
+            }
+        }
     }
 }
