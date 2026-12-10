@@ -1,11 +1,11 @@
 # shellcheck shell=bash # The check runs it with bash.
-# Runs swap-file-grows.sh, the script named first, on a swap file in a
+# Runs swap-file-sized.sh, the script named first, on a swap file in a
 # scratch folder, with stand-ins for btrfs, which makes the file at the
 # size it's told, and for df, which says the room it's given. It grows a
-# smaller file and leaves every other alone.
+# smaller file, makes a bigger one smaller and leaves every other alone.
 set -euo pipefail
 
-grows=$1
+sizes=$1
 work=$(mktemp -d)
 mkdir "$work/bin"
 
@@ -33,14 +33,15 @@ fresh() {
   truncate -s 1G "$work/swapfile"
 }
 
-grow() {
+size() {
   SWAPS=$work/swaps EFIVARS=$work/efivars PATH="$work/bin:$PATH" \
-    FREE=${FREE:-$((100 * 1024 * 1024 * 1024))} bash "$grows" "$work/swapfile" "$1"
+    FREE=${FREE:-$((100 * 1024 * 1024 * 1024))} bash "$sizes" "$work/swapfile" "$1"
 }
 
 expect() {
   local size
-  size=$(stat -c %s "$work/swapfile")
+  # One left removed reads as nothing, so the case is said with its words.
+  size=$(stat -c %s "$work/swapfile" 2>/dev/null || echo 0)
   if [ "$size" != "$(numfmt --from=iec "$1")" ]; then
     echo "$2, but the swap file is $size bytes, not $1"
     exit 1
@@ -48,32 +49,52 @@ expect() {
 }
 
 fresh
-grow 2G
+size 2G
 expect 2G "a smaller swap file grows"
 
 fresh
-grow 1G
+size 1G
 expect 1G "one already the size it's asked for stays"
 
 fresh
-grow 512M
-expect 1G "a bigger one isn't shrunk"
+size 512M
+expect 512M "a bigger swap file is made smaller"
+
+# Too little room to grow by a byte, which a smaller file doesn't ask for.
+fresh
+FREE=0 size 512M
+expect 512M "a bigger one is made smaller however full the disk is"
 
 fresh
 echo "$work/swapfile file 1048572 0 -2" >"$work/swaps"
-grow 2G
+size 512M
+expect 1G "a bigger one in use stays as it is"
+
+fresh
+touch "$work/efivars/HibernateLocation-8cf3337e-9f1a-4a1b-8c3a-2f9a5d1e8c11"
+size 512M
+expect 1G "a bigger one that may hold a hibernation stays as it is"
+
+fresh
+touch "$work/fails"
+size 512M
+expect 1G "one that couldn't be made smaller is made again at the size it was"
+
+fresh
+echo "$work/swapfile file 1048572 0 -2" >"$work/swaps"
+size 2G
 expect 1G "one in use stays as it is"
 
 fresh
 touch "$work/efivars/HibernateLocation-8cf3337e-9f1a-4a1b-8c3a-2f9a5d1e8c11"
-grow 2G
+size 2G
 expect 1G "one that may hold a hibernation stays as it is"
 
 fresh
-FREE=$((10 * 1024 * 1024 * 1024)) grow 2G
+FREE=$((10 * 1024 * 1024 * 1024)) size 2G
 expect 1G "one the disk hasn't room to grow stays as it is"
 
 fresh
 touch "$work/fails"
-grow 2G
+size 2G
 expect 1G "one that couldn't grow is made again at the size it was"

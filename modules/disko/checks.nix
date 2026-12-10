@@ -10,13 +10,15 @@
   ...
 }:
 {
-  # A swap file grows to the size asked for as the machine starts, and is
-  # otherwise left as it is: in use, holding a hibernation, short of room,
-  # or already big enough.
-  swap-file-grows-only-when-it-may = pkgs.runCommandLocal "swap-file-grows-only-when-it-may" { } ''
-    ${pkgs.bash}/bin/bash ${./swap-file-grows-check.sh} ${./swap-file-grows.sh}
-    touch $out
-  '';
+  # A swap file is made the size asked for as the machine starts, bigger
+  # or smaller, and is otherwise left as it is: in use, holding a
+  # hibernation, short of room to grow, or already that size.
+  swap-file-is-sized-only-when-it-may =
+    pkgs.runCommandLocal "swap-file-is-sized-only-when-it-may" { }
+      ''
+        ${pkgs.bash}/bin/bash ${./swap-file-sized-check.sh} ${./swap-file-sized.sh}
+        touch $out
+      '';
 
   # Data chunks are balanced only while too little of the disk is in no
   # chunk, a step fuller each time, stopping as soon as enough is free,

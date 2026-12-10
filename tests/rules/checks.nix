@@ -446,7 +446,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           sudo = "sudo";
         };
         starts-its-link = script "starts-its-link" ../../modules/mycelium/starts-its-link.sh { };
-        swap-file-grows = script "swap-file-grows" ../../modules/disko/swap-file-grows.sh { };
+        swap-file-sized = script "swap-file-sized" ../../modules/disko/swap-file-sized.sh { };
         swayidle-away = script "swayidle-away" ../../modules/swayidle/away.sh { };
         swayimg-command = script "swayimg-command" ../../modules/swayimg/command.sh { };
         switch-system = script "switch-system" ../../modules/switch-system/switch-system.sh { };
