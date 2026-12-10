@@ -1987,6 +1987,62 @@ mod tests {
         }
     }
 
+    // What the cut must spare (our council on it, 000062: F1, F8,
+    // F14, F19): an end something held to its name before it said
+    // one, a hand's key or this machine's own dial of a line that
+    // names it, is that machine by more than a first-word maker's
+    // word of its way. While that maker keeps saying the way the
+    // record stays the maker's, and the end passes ways on all the
+    // same.
+    #[test]
+    fn an_end_held_to_its_name_passes_ways_on_though_a_first_word_maker_says_its_way() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let lately = now - SignedDuration::from_hours(1);
+        let maker = Maker::OnItsWord("heron".to_owned());
+        holds(dir.path(), "osprey", "heron", lately);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says("osprey", now), says("tern", now)], now, &maker);
+        assert_eq!(
+            record(dir.path(), now),
+            Some(("heron".to_owned(), way("osprey"), lately)),
+            "the record stays the maker's while it keeps saying the way"
+        );
+        assert!(
+            dir.path().join("tern").exists(),
+            "a way an end held to its name ahead passed on is let go"
+        );
+    }
+
+    // And an end no way's key let in, though nothing held it to
+    // its name ahead: the far end of this machine's own dial of a
+    // line its file names nothing for. The place it is reached at
+    // is the word of whoever wrote the line, not the maker's, so
+    // the room that dials passes on what the room it dialled says
+    // once the maker has said that room's way, however the
+    // maker's record was kept. The cut as narrowed to ends held
+    // ahead took it, and the same two cases of a dialled room
+    // went red at its gate a second time.
+    #[test]
+    fn an_end_no_ways_key_let_in_passes_ways_on_though_a_first_word_maker_says_its_way() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let lately = now - SignedDuration::from_hours(1);
+        let maker = Maker::OnItsWord("heron".to_owned());
+        holds(dir.path(), "osprey", "heron", lately);
+        let mut passing = with_osprey_unheld(dir.path());
+        passing.hear(vec![says("osprey", now), says("tern", now)], now, &maker);
+        assert_eq!(
+            record(dir.path(), now),
+            Some(("heron".to_owned(), way("osprey"), lately)),
+            "the record stays the maker's: an end nothing held writes none over it"
+        );
+        assert!(
+            dir.path().join("tern").exists(),
+            "a way an end no way's key let in passed on is let go"
+        );
+    }
+
     // The word let go for a first-word maker was let go with the
     // words any other is: that it «keeps only the very way already
     // held as its own word or its maker's», where the way on disk
