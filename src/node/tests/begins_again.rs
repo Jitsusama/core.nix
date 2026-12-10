@@ -13,7 +13,7 @@ use crate::carry::ordered;
 /// Skiff's node over `dir` after a boot: no session stands, its
 /// carries and the lines of its holds are kept in `dir`, and it runs
 /// a fenced command through a launcher's stand-in.
-fn booted(dir: &Path) -> Shared<Memory> {
+pub(super) fn booted(dir: &Path) -> Shared<Memory> {
     let mut skiff = forking_skiff(dir, &[], By::Person);
     skiff.vouched = None;
     skiff.carry_starts = None;
@@ -26,7 +26,7 @@ fn booted(dir: &Path) -> Shared<Memory> {
 /// Lays the line an earlier boot left of the hold `id`, which held
 /// `session`, addressed `address`, in `dir`'s harbour, saying `more`
 /// besides; and has skiff's store hold that session as ended here.
-fn left_by_a_boot(
+pub(super) fn left_by_a_boot(
     skiff: &Shared<Memory>,
     dir: &Path,
     id: &str,
@@ -52,7 +52,7 @@ fn left_by_a_boot(
 }
 
 /// The line `dir` keeps of the hold `id`, where it keeps one.
-fn line(dir: &Path, id: &str) -> Option<Value> {
+pub(super) fn line(dir: &Path, id: &str) -> Option<Value> {
     let kept = fs::read(dir.join("comes-back").join(format!("{id}.json"))).ok()?;
     serde_json::from_slice(&kept).ok()
 }
@@ -60,7 +60,7 @@ fn line(dir: &Path, id: &str) -> Option<Value> {
 /// What the holder in `dir` is given at each of the next `starts`
 /// starts skiff's node asks, one after another, each held for real
 /// once it is read so the next may be asked; with what lets them go.
-async fn begun(dir: &Path, starts: usize) -> (Vec<Vec<String>>, LetGo) {
+pub(super) async fn begun(dir: &Path, starts: usize) -> (Vec<Vec<String>>, LetGo) {
     let given = dir.join("given");
     let (mut all, mut let_go) = (Vec::new(), LetGo::default());
     for _ in 0..starts {
@@ -86,7 +86,7 @@ async fn begun(dir: &Path, starts: usize) -> (Vec<Vec<String>>, LetGo) {
 
 /// Waits until the line of the hold `id` in `dir` says its session
 /// was asked to begin again, and answers what it says of that.
-async fn asked(dir: &Path, id: &str) -> Value {
+pub(super) async fn asked(dir: &Path, id: &str) -> Value {
     tokio::time::timeout(PATIENCE, async {
         loop {
             let again = line(dir, id).map(|line| line["again"].clone());
@@ -102,7 +102,7 @@ async fn asked(dir: &Path, id: &str) -> Value {
 
 /// Whether skiff's node asks no start within half a second of the
 /// look it makes now.
-async fn looks_and_begins_none(skiff: &Shared<Memory>, dir: &Path) -> bool {
+pub(super) async fn looks_and_begins_none(skiff: &Shared<Memory>, dir: &Path) -> bool {
     skiff.settle_carries();
     tokio::time::sleep(Duration::from_millis(500)).await;
     !dir.join("given").exists()

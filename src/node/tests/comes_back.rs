@@ -1025,11 +1025,10 @@ async fn a_line_is_kept_no_longer_than_it_is_read_back() {
         .expect("the hold's line");
     // Two bytes a letter, so a cut by bytes alone would split one.
     let why = "\u{e9}".repeat(9_000);
-    asked.again = Some(crate::node::comes_back::Again {
-        boot: "this-boot".to_owned(),
-        at: "2026-12-10T08:37:22Z".to_owned(),
-        why: Some(why.clone()),
-    });
+    // Read from its JSON, so the case holds whatever else a line
+    // comes to say of an ask.
+    let again = json!({"boot": "this-boot", "at": "2026-12-10T08:37:22Z", "why": why.clone()});
+    asked.again = Some(serde_json::from_value(again).expect("what was asked reads"));
     kept.keep(&asked).expect("the line is kept");
 
     let read = kept.lines().expect("the folder lists");

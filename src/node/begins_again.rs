@@ -23,10 +23,21 @@
 //! read before each. A parked one is begun as the others are: the
 //! holder that would have woken it went with the boot.
 //!
-//! Each line is asked once a boot, whatever comes of it: what was
-//! asked is kept on the line with the boot it was asked in
-//! ([`Again`]), and a start that fails is said in the log with why
-//! and asked no more until the machine next boots. The node says
+//! A session's return is no new seat: the start that begins it
+//! tolerates every mark this machine declares to keep new work off
+//! itself ([`marks`]). What says the machine could run no session
+//! now, as a feed its room still lacks, holds every return back at
+//! that look and marks no line ([`held_now`]), so the look that
+//! finds it gone begins them.
+//!
+//! What a start came to is kept on its line with the boot it was
+//! asked in ([`Again`]). One that began, or was refused for a cause
+//! another ask in this boot wouldn't mend, is asked no more until
+//! the machine next boots, and the log says why once. One no
+//! machine takes now ([`may_pass`]) is asked again while the boot
+//! lasts: at the first look that finds what this machine declares
+//! or lacks changed, and else after a wait that doubles from a
+//! minute to [`WAITS_MOST`] ([`Shared::due`]). The node says
 //! nothing to a session it begins.
 
 use std::collections::{HashMap, HashSet};
@@ -40,8 +51,10 @@ use super::{
     BroughtBack, Processes, Shared, Vouched, answered, ended, moved_on, shown_since, stands, starts,
 };
 use crate::carry::{easing, kept};
-use crate::declared::Kind;
+use crate::declared::{Effect, Kind};
+use crate::facts;
 use crate::hold;
+use crate::placement;
 use crate::record::{Session, State};
 use crate::store::Store;
 use crate::wire::{Answer, By, Request, Response};
@@ -68,6 +81,106 @@ const OPEN: &str = "its line says it ran looser than strictly fenced, and the li
 const UNNAMED: &str = "its line names no session by an id's letters alone, so no start of it \
                        would be pi's bare resume";
 
+/// The seconds a line refused for a cause that may pass waits to be
+/// asked again after its first such refusal, where nothing this
+/// machine declares or lacks changes first: a look comes each
+/// minute, so the next look but one at the soonest.
+const WAITS_FIRST: i64 = 60;
+
+/// The most seconds such a line waits, sixteen minutes, which the
+/// wait doubles to and stays at for as long as the boot lasts: no
+/// count ends the asking, since a count would make a cause that
+/// passes late a lasting one. Sixteen, since a seat freed is then
+/// taken within a quarter of an hour, and a line refused a whole
+/// day costs ninety asks of this machine's own node and nothing
+/// far.
+const WAITS_MOST: i64 = 16 * 60;
+
+/// The most characters of a refusal a line keeps and the log says.
+/// A start naming this machine is refused in every machine's
+/// words, which at home is sixty machines for each of its holds.
+const WHY_MOST: usize = 240;
+
+/// What asking a line's session to begin again came to.
+enum Came {
+    /// It began, as the hold named.
+    Began(String),
+    /// Nothing began, for a cause that may pass while this boot
+    /// lasts.
+    Waits(String),
+    /// Nothing began, and nothing would at another ask in this boot.
+    Ended(String),
+}
+
+/// The keys of the marks `here`, this machine, declares to keep new
+/// work off itself, which a session's return tolerates: it stood
+/// here when the boot took it, so it is no new seat. Never what its
+/// room says a session would lack, declared under that key or not,
+/// since that says the session could not run now.
+fn marks(here: &facts::Machine) -> Vec<String> {
+    let declared = here.declared.iter().flat_map(|declared| &declared.taints);
+    declared
+        .map(|taint| taint.key.clone())
+        .filter(|key| !key.starts_with(placement::LACKS))
+        .collect()
+}
+
+/// Why `here`, this machine, could run no session now, where it
+/// couldn't: the first of what refuses a start there that a return
+/// doesn't tolerate ([`marks`]), as a feed its room lacks, and a
+/// count of the rest. What its room lacks is one cause however many
+/// things that is, since the words of the first count the others.
+fn held_now(here: &facts::Machine) -> Option<String> {
+    let tolerated = marks(here);
+    let mut lacked = false;
+    let refusing: Vec<_> = (placement::taints(here).into_iter())
+        .filter(|taint| taint.effect == Effect::Never && !tolerated.contains(&taint.key))
+        .filter(|taint| {
+            !taint.key.starts_with(placement::LACKS) || !std::mem::replace(&mut lacked, true)
+        })
+        .collect();
+    let first = cut(&refusing.first()?.why);
+    Some(match refusing.len() - 1 {
+        0 => first,
+        more => format!("{first}, and {more} more besides"),
+    })
+}
+
+/// What `here`, this machine, declares and lacks, as one word: the
+/// same for the same declaration and the same lacks, so a look tells
+/// by it whether either changed since a refusal.
+fn state_of(here: &facts::Machine) -> String {
+    let declared = serde_json::to_string(&here.declared).unwrap_or_default();
+    let lacks = here.room.as_ref().and_then(|room| room.lacks.as_ref());
+    let said = format!("{declared} {lacks:?}");
+    // FNV-1a, which is the same in every build of the node.
+    let word = said.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |word, byte| {
+        (word ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    });
+    format!("{word:016x}")
+}
+
+/// Whether `why`, what a start asked of this node was refused with,
+/// is placement's word that no machine takes it now: a cause that
+/// may pass while the boot lasts, as a full machine or one short of
+/// room. Any other refusal is of the line or its folder, which
+/// another ask in this boot wouldn't mend.
+fn may_pass(why: &str) -> bool {
+    why.starts_with("nowhere")
+}
+
+/// `why` as a line keeps it and the log says it: whole where it is
+/// at most [`WHY_MOST`] characters, and else its opening with how
+/// many more there were.
+fn cut(why: &str) -> String {
+    let all = why.chars().count();
+    if all <= WHY_MOST {
+        return why.to_owned();
+    }
+    let opening: String = why.chars().take(WHY_MOST).collect();
+    format!("{opening} (and {} more characters)", all - WHY_MOST)
+}
+
 /// What paces the node's beginning of sessions again: one look at a
 /// time, and each line asked once by this run of the node, whether
 /// or not what was asked could be kept on it.
@@ -80,6 +193,9 @@ pub(super) struct Pace {
     /// Whether the log was told the machine is short of memory since
     /// a look last found it wasn't.
     short: AtomicBool,
+    /// Why the log was last told this machine could run no session,
+    /// none since a look found it could.
+    held: Mutex<Option<String>>,
     /// The sessions the log was told two lines keep.
     twice: Mutex<HashSet<String>>,
 }
@@ -133,9 +249,13 @@ impl<S: Store> Shared<S> {
         let ended: Vec<Line> = (lines.into_iter())
             .filter(|line| line.boot != boot)
             .collect();
+        // Read only where a line waits on a cause that may pass.
+        let waits = |line: &Line| line.again.as_ref().is_some_and(|again| again.waits > 0);
+        let state = (ended.iter().any(waits)).then(|| state_of(&self.measure()));
+        let now = jiff::Timestamp::now();
         let mut due: Vec<Line> = (ended.iter())
             .filter(|line| !asked(line))
-            .filter(|line| line.again.as_ref().is_none_or(|again| again.boot != boot))
+            .filter(|line| Self::due(line, &boot, state.as_deref(), now))
             .cloned()
             .collect();
         if due.is_empty() {
@@ -144,8 +264,20 @@ impl<S: Store> Shared<S> {
         let Ok(left_since) = self.left_since() else {
             return;
         };
+        // The fewest times refused first, so a line that waits on a
+        // cause that may pass never keeps one not yet asked from
+        // its turn.
+        let refused = |line: &Line| {
+            let asked = line.again.as_ref().filter(|again| again.boot == boot);
+            asked.map_or(0, |again| again.waits)
+        };
         due.sort_by(|one, other| {
-            (one.parked, &one.since, &one.id).cmp(&(other.parked, &other.since, &other.id))
+            (refused(one), one.parked, &one.since, &one.id).cmp(&(
+                refused(other),
+                other.parked,
+                &other.since,
+                &other.id,
+            ))
         });
         let mut begun = 0;
         for line in due {
@@ -168,10 +300,59 @@ impl<S: Store> Shared<S> {
                 break;
             }
             self.begun_again.short.store(false, Ordering::Release);
+            let here = self.measure();
+            if self.holds_back(held_now(&here)) {
+                break;
+            }
             begun += 1;
-            let came = self.begin(&kept, &line).await;
-            self.keep_asked(&kept, line, &boot, came);
+            let came = self.begin(&kept, &line, &here).await;
+            self.keep_asked(&kept, line, (&boot, state_of(&here)), came);
         }
+    }
+
+    /// Whether `line`, which a boot before `boot` left, is asked at
+    /// this look, at `now`: one not yet asked in `boot`; and one
+    /// refused in it for a cause that may pass, where `state`, what
+    /// this machine declares and lacks now, isn't what it was at
+    /// that refusal, or the wait since it is over. The wait is
+    /// [`WAITS_FIRST`] after the first such refusal and doubles with
+    /// each to [`WAITS_MOST`], as the line keeps them, so a node
+    /// started again in the same boot takes the pace up from there.
+    fn due(line: &Line, boot: &str, state: Option<&str>, now: jiff::Timestamp) -> bool {
+        let Some(again) = line.again.as_ref().filter(|again| again.boot == boot) else {
+            return true;
+        };
+        if again.waits == 0 {
+            return false;
+        }
+        if again.state.as_deref() != state {
+            return true;
+        }
+        let Ok(at) = again.at.parse::<jiff::Timestamp>() else {
+            return true;
+        };
+        let doubled = again.waits.saturating_sub(1).min(4);
+        let wait = (WAITS_FIRST << doubled).min(WAITS_MOST);
+        now.as_second().saturating_sub(at.as_second()) >= wait
+    }
+
+    /// Whether this look begins no more, since `held` says why this
+    /// machine could run no session now ([`held_now`]). The log is
+    /// told once for each cause, and no line is marked, so each
+    /// waits for the look that finds the cause gone.
+    fn holds_back(&self, held: Option<String>) -> bool {
+        let said = self.begun_again.held.lock();
+        let mut said = said.unwrap_or_else(PoisonError::into_inner);
+        if let Some(why) = held.as_ref().filter(|_| *said != held) {
+            said!(
+                "no session the boot before this one ended is begun again at this look, \
+                 since this machine would run none now: {why}; each waits for the look \
+                 that finds it so no longer"
+            );
+        }
+        let holds = held.is_some();
+        *said = held;
+        holds
     }
 
     /// Why the session of `line` is begun nowhere again, where its
@@ -357,8 +538,10 @@ impl<S: Store> Shared<S> {
     }
 
     /// Asks this node for the start that begins the session of `line`
-    /// again, and answers the hold it started as, or why nothing
-    /// was started. The start is pi's bare resume of the session
+    /// again on `here`, this machine as it is now, and answers what
+    /// came of it. The start tolerates every mark this machine
+    /// declares to keep new work off itself ([`marks`]), since a
+    /// return is no new seat. The start is pi's bare resume of the session
     /// ([`Self::reopening`]), in the folder its line says it ran in
     /// ([`Self::begun_in`]) and declaring the fence its line says it ran in, strict where
     /// it says none. It is asked as an agent in that fence whose
@@ -369,17 +552,18 @@ impl<S: Store> Shared<S> {
     /// have written it ([`Kept::own`]). The start is booked as the
     /// node's own bringing back of a session nobody is known to have
     /// started ([`BroughtBack`]).
-    async fn begin(&self, kept: &Kept, line: &Line) -> Result<String, String> {
+    async fn begin(&self, kept: &Kept, line: &Line, here: &facts::Machine) -> Came {
         let ran = line.ran.unwrap_or(Kind::Strict);
         if ran != Kind::Strict && !kept.own(&line.id) {
-            return Err(OPEN.to_owned());
+            return Came::Ended(OPEN.to_owned());
         }
         let (pairs, _) = line.flags.as_chunks::<2>();
         let model = pairs.iter().find(|pair| pair[0] == "--model");
         let mut start = self.reopening(&line.session, ran, Some(Self::begun_in(line)));
         start.command.extend(model.into_iter().flatten().cloned());
+        start.work.tolerates = marks(here);
         if starts::reopens(&start.command) != Some(line.session.as_str()) {
-            return Err(UNNAMED.to_owned());
+            return Came::Ended(UNNAMED.to_owned());
         }
         let (by, charged) = match ran {
             Kind::None => (By::Person, None),
@@ -399,50 +583,87 @@ impl<S: Store> Shared<S> {
             session: line.session.clone(),
             starter: None,
         }));
-        match answered(&asking, Ok(Request::Start(start))).await {
-            Answer::Ok(Response::Started(started)) => Ok(started.held),
-            Answer::Ok(other) => Err(format!("its start was answered {other:?}")),
-            Answer::Err(why) => Err(why),
-            Answer::Refused(refused) => Err(refused.why),
+        let why = match answered(&asking, Ok(Request::Start(start))).await {
+            Answer::Ok(Response::Started(started)) => return Came::Began(started.held),
+            Answer::Ok(other) => return Came::Ended(format!("its start was answered {other:?}")),
+            Answer::Err(why) => why,
+            Answer::Refused(refused) => refused.why,
+        };
+        if may_pass(&why) {
+            Came::Waits(why)
+        } else {
+            Came::Ended(why)
         }
     }
 
     /// Keeps on `line` that its session was asked to begin again in
-    /// `boot`, with why nothing began where `came` says so, and says
-    /// in the log what came of it. The line is asked no more by this
-    /// run of the node whether or not that could be kept.
-    fn keep_asked(&self, kept: &Kept, line: Line, boot: &str, came: Result<String, String>) {
-        let asked = self.begun_again.asked.lock();
-        let mut asked = asked.unwrap_or_else(PoisonError::into_inner);
-        asked.insert(line.id.clone());
-        drop(asked);
+    /// `boot`, with this machine's `state` then ([`state_of`]) and
+    /// why nothing began where `came` says so, never more of a
+    /// refusal than [`cut`] keeps, and says in the log what came of
+    /// it: once for a session and a cause, so a line refused again
+    /// for the cause it keeps says nothing. A line that began, or
+    /// was refused for good, is asked no more by this run of the
+    /// node whether or not that could be kept; one that waits on a
+    /// cause that may pass is asked again by what its line keeps
+    /// ([`Self::due`]), and no more by this run where that couldn't
+    /// be kept, since nothing would pace it.
+    fn keep_asked(&self, kept: &Kept, line: Line, (boot, state): (&str, String), came: Came) {
         let session = line.session.escape_debug().to_string();
-        match &came {
-            Ok(held) => said!(
-                "began {session} again as the hold {held}: the boot before this one ended it \
-                 in the hold {}",
-                line.id
-            ),
-            Err(why) => said!(
-                "{session}, which the boot before this one ended in the hold {}, isn't begun \
-                 again, and isn't asked again before this machine next boots: {why}",
-                line.id
-            ),
-        }
+        let before = line.again.as_ref().filter(|again| again.boot == boot);
+        let (why, waits) = match came {
+            Came::Began(held) => {
+                said!(
+                    "began {session} again as the hold {held}: the boot before this one \
+                     ended it in the hold {}",
+                    line.id
+                );
+                (None, 0)
+            }
+            Came::Ended(why) => {
+                let why = cut(&why);
+                said!(
+                    "{session}, which the boot before this one ended in the hold {}, isn't \
+                     begun again, and isn't asked again before this machine next boots: {why}",
+                    line.id
+                );
+                (Some(why), 0)
+            }
+            Came::Waits(why) => {
+                let why = cut(&why);
+                if before.and_then(|again| again.why.as_ref()) != Some(&why) {
+                    said!(
+                        "{session}, which the boot before this one ended in the hold {}, \
+                         isn't begun again yet, and is asked again while this boot lasts: \
+                         {why}",
+                        line.id
+                    );
+                }
+                let waited = before.map_or(0, |again| again.waits);
+                (Some(why), waited.saturating_add(1))
+            }
+        };
         let again = Again {
             boot: boot.to_owned(),
             at: jiff::Timestamp::now().to_string(),
-            why: came.err(),
+            why,
+            waits,
+            state: (waits > 0).then_some(state),
         };
+        let id = line.id.clone();
         let asked = Line {
             again: Some(again),
             ..line
         };
-        if let Err(error) = kept.keep(&asked) {
+        let unkept = kept.keep(&asked).err();
+        if let Some(error) = &unkept {
             said!(
                 "that {session} was asked to begin again can't be kept on its line, so a node \
                  started again before this machine next boots asks it once more: {error}"
             );
+        }
+        if waits == 0 || unkept.is_some() {
+            let asked = self.begun_again.asked.lock();
+            asked.unwrap_or_else(PoisonError::into_inner).insert(id);
         }
     }
 

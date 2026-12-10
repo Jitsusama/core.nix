@@ -694,3 +694,11 @@ areas sharing one would hide one from a reader:
   hold began is begun as any other, a session two lines keep is
   begun by neither, and a start that fails, as one whose folder is
   gone does, is kept on its line and asked no more that boot.
+- `begun_later.rs`: a return that can't be begun at a boot's first
+  look. A machine marked to take no new seat begins it all the same;
+  one whose room says a session would lack a thing begins none,
+  marks no line, says so once, and begins them three a look once the
+  room lacks nothing; and one no machine takes now keeps the opening
+  of its refusal and a count on its line, is asked again when its
+  doubling wait is over, and at once when what the machine declares
+  changes.
