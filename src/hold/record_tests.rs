@@ -133,6 +133,72 @@ fn a_record_is_read_through_no_link_and_only_so_long() {
     );
 }
 
+/// Says the record of the hold `id` in `dir` was last written long
+/// ago, in 2001, as no holder of this boot left it.
+fn written_long_ago(dir: &Path, id: &str) {
+    let long_ago = std::time::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
+    fs::File::options()
+        .write(true)
+        .open(dir.join(format!("{id}.json")))
+        .and_then(|file| file.set_modified(long_ago))
+        .expect("the record's time is set");
+}
+
+/// Has the record of the hold `id` in `dir` name `boot` as the boot
+/// its holder wrote it in.
+fn names_boot(dir: &Path, id: &str, boot: &str) {
+    let path = dir.join(format!("{id}.json"));
+    let said = fs::read(&path).expect("the record is read");
+    let mut record: serde_json::Value = serde_json::from_slice(&said).expect("a record");
+    record["boot"] = boot.into();
+    fs::write(&path, serde_json::to_vec(&record).expect("a record")).expect("it is written");
+}
+
+/// What the log said of `dir`.
+fn said_of(dir: &Path) -> Vec<String> {
+    let folder = dir.display().to_string();
+    crate::lines::said()
+        .into_iter()
+        .filter(|line| line.contains(&folder))
+        .collect()
+}
+
+// A lead's ruling of 10 Dec 2026, a term for a Mac, as a security
+// reader and the keeper of holds had it cut: a record an earlier boot
+// left is told by the boot it names, never by a clock, since a clock
+// set forward after a holder wrote would take a hold that lives out
+// of every list. So one naming this boot is held whenever written.
+#[test]
+fn a_record_naming_this_boot_is_held_whenever_it_was_written() {
+    // Where this machine names no boot there is none to tell a
+    // record by, and nothing here to hold.
+    let Some(boot) = crate::facts::boot_id() else {
+        return;
+    };
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    holds(dir.path(), "ab12", 0);
+    names_boot(dir.path(), "ab12", &boot);
+    written_long_ago(dir.path(), "ab12");
+    assert_eq!(ids_held(dir.path()), ["ab12"], "this boot's, by its word");
+    let said = said_of(dir.path());
+    assert!(said.is_empty(), "and the log says nothing of it: {said:?}");
+}
+
+// The same ruling. A holder of an earlier build names no boot. Linux
+// keeps the holders' folder where a boot empties it, so such a
+// record there is this boot's and is never judged by when it was
+// written: only a Mac, which may keep that folder, falls to that.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_record_naming_no_boot_is_held_on_linux_whenever_it_was_written() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    holds(dir.path(), "ab12", 0);
+    written_long_ago(dir.path(), "ab12");
+    assert_eq!(ids_held(dir.path()), ["ab12"], "read as it always was");
+    let said = said_of(dir.path());
+    assert!(said.is_empty(), "and the log says nothing of it: {said:?}");
+}
+
 /// The mark a join of the hold `id` keeps in `dir` while it lives, as
 /// PROTOCOL.md says one is made: under a dotted name, locked whole,
 /// then named `ID.NONCE.join`, so it never shows unlocked. The lock
