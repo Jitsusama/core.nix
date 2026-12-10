@@ -1610,6 +1610,52 @@ onLinux {
         ]
       );
 
+  # The home realm's node reads taints only from a file a machine names
+  # (taints.nix), so a line written there holds a machine out of
+  # placement with no switch: it alone is handed the file, on Linux and
+  # on a Mac, and no further realm's node is. A machine that names none
+  # hands none, since a file in a folder others may write would keep
+  # work off every machine; a node built from a source without the flag
+  # is handed none and the switch warns. A name that is no whole path
+  # of plain words is refused. It proves what a node is handed, not
+  # what a node reads of the file nor that its folder is fit.
+  mycelium-hands-the-home-node-a-taints-file =
+    holds "mycelium-hands-the-home-node-a-taints-file"
+      "A machine naming a taints file doesn't hand it to its home realm's node alone; or one naming none, or a node built from a source without the flag, is handed one; or the switch doesn't warn of that source; or a name that is no whole path of plain words is taken; or the locked mycelium names no such flag."
+      (
+        let
+          file = "/a/config/mycelium/vias-taints";
+          hands = lib.hasInfix " --vias-taints ";
+          handed = words: lib.hasInfix " --vias-taints ${file} " " ${words} ";
+          naming = name: both // { viasTaints = name; };
+          # A node's words, by its unit on Linux and its agent on a Mac.
+          unitOf = set: unit: toString (linux set).systemd.user.services.${unit}.Service.ExecStart;
+          agentOf = set: agent: toString (mac set).launchd.agents.${agent}.config.ProgramArguments;
+          stale = withoutAs (naming file);
+          warns = home: lib.filter (lib.hasInfix "viasTaints") home.warnings;
+          taken = name: (builtins.tryEval (unitOf (naming name) "mycelium")).success;
+        in
+        handed (unitOf (naming file) "mycelium")
+        && handed (agentOf (naming file) "mycelium")
+        && !(hands (unitOf (naming file) "mycelium-other"))
+        && !(hands (agentOf (naming file) "mycelium-other"))
+        && warns (linux (naming file)) == [ ]
+        && !(hands (unitOf both "mycelium"))
+        && !(hands (agentOf both "mycelium"))
+        && !(hands (toString stale.systemd.user.services.mycelium.Service.ExecStart))
+        && map (lib.hasInfix "(stand-in-without)") (warns stale) == [ true ]
+        && warns (withoutAs both) == [ ]
+        && lib.elem "    vias_taints: Option<PathBuf>," (lockedLines "main.rs")
+        && taken file
+        && !(lib.any taken [
+          "%h/vias-taints"
+          "/a/%t/vias-taints"
+          "a/vias-taints"
+          "/a folder/vias-taints"
+          ""
+        ])
+      );
+
   # The home realm's node on Linux shows the Nix builders nix-offload's
   # lists name beside the machines, the lent one among them, by the folder
   # its lender keeps its health in; a further realm's node shows none, as
