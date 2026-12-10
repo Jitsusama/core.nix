@@ -2189,6 +2189,69 @@ mod tests {
     }
 
     #[test]
+    fn a_holders_count_tells_nothing_of_a_screen_but_where_it_counts_none_joined() {
+        let old = ago(600).to_string();
+        let hosted = json!({"session": "s8", "hosted": {"conversation": "c1"}});
+        let sessions = [
+            session("s1", "skiff", &json!({"held": "0d1e"})),
+            session("s2", "skiff", &json!({"held": "0d1e", "joined": 1})),
+            session(
+                "s3",
+                "skiff",
+                &json!({"held": "0d1e", "joined": 2, "unjoined_since": old}),
+            ),
+            session("s4", "skiff", &json!({"joined": 0, "unjoined_since": old})),
+            session(
+                "s5",
+                "skiff",
+                &json!({"held": "0d1e", "joined": 0, "unjoined_since": "long ago"}),
+            ),
+            unjoined_for("s6", Some(-1)),
+            session(
+                "s7",
+                "skiff",
+                &json!({"host": "work", "held": "0d1e", "joined": 0, "unjoined_since": old}),
+            ),
+            session(
+                "s8",
+                "skiff",
+                &json!({"presence": hosted, "held": "0d1e", "joined": 0, "unjoined_since": old}),
+            ),
+        ];
+        assert_eq!(
+            on_screens(&sessions),
+            [None; 8],
+            "a holder that counts none, one or two joined, no holder, a time that reads \
+             as none or lies ahead, and a host or a presence naming one each leave it \
+             untold, which keeps it here"
+        );
+    }
+
+    #[test]
+    fn what_a_session_says_of_its_screen_goes_before_its_holders_count() {
+        let old = ago(600).to_string();
+        let counted = |id: &str, screen: &Value| {
+            let presence = json!({"session": id, "screen": screen});
+            let more = json!({
+                "presence": presence, "held": "0d1e", "joined": 0, "unjoined_since": old,
+            });
+            session(id, "skiff", &more)
+        };
+        let sessions = [
+            counted("s1", &json!({"focused": true})),
+            counted("s2", &lost(9)),
+            counted("s3", &json!("hidden")),
+        ];
+        assert_eq!(
+            on_screens(&sessions),
+            [Some(true), Some(true), None],
+            "a window in focus, or out of it nine minutes, is on the person's screen \
+             whatever its holder counts, and a screen said in no shape read can't be \
+             told by the count either"
+        );
+    }
+
+    #[test]
     fn what_a_session_says_of_its_screen_goes_before_its_hosts_name() {
         let host = Some("work-background");
         let sessions = [
