@@ -5,7 +5,7 @@ mod pool;
 use crate::band::{BtrfsSpace, Space};
 use crate::pace::Settling;
 pub use pool::{
-    Rooted, btrfs_sysfs, is_btrfs, pool, pool_held, rooted, subvolume_beneath,
+    HeldDisk, Rooted, btrfs_sysfs, held_disk, is_btrfs, pool, pool_held, rooted, subvolume_beneath,
     subvolume_on_the_mount, subvolume_within,
 };
 use pool::{btrfs_fsid, btrfs_generation};
@@ -220,7 +220,7 @@ fn wait_in_the_kernel(fd: &rustix::fd::OwnedFd) -> io::Result<()> {
 /// half of ten runs, in `btrfs_commit_transaction_async`. So a commit not
 /// back within a second gives way to `syncfs`, which commits in the
 /// caller's own time and so frees the one waiting too.
-fn commit_now(fd: &rustix::fd::OwnedFd) -> io::Result<()> {
+pub(crate) fn commit_now(fd: &rustix::fd::OwnedFd) -> io::Result<()> {
     let committing = rustix::io::fcntl_dupfd_cloexec(fd, 0)?;
     patiently(
         &COMMITTING,

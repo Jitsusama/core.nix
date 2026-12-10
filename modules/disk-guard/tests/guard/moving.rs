@@ -157,8 +157,11 @@ fn a_count_of_a_still_disk_is_whole_and_one_begun_beside_an_operation_reads_noth
     let watch = Watch::over(line.clone(), Duration::ZERO);
     let count = counted(&disk, &kept, &watch, &|| false).unwrap().unwrap();
     assert_eq!(count.read, disk.subvolumes.len(), "every subvolume is read");
-    let told = counted(&trees(), &folder.path().join("told"), &watch, &|| true);
+    let stopped = trees();
+    stopped.pending.set(true);
+    let told = counted(&stopped, &folder.path().join("told"), &watch, &|| true);
     assert_eq!(told.unwrap(), None, "one told to stop stops as any does");
+    assert!(stopped.pending.get(), "with no commit asked of the disk");
     // Begun after the watch was made, which no look as it goes meets.
     let disk = trees();
     disk.pending.set(true);
@@ -248,8 +251,12 @@ fn an_operation_met_only_by_the_look_as_a_count_ends_fails_it_whatever_else_did(
     let (folder, line) = line("none\n");
     let kept = folder.path().join("kept");
     let disk = trees();
+    // Begun once the count reads: one begun before its stamp is taken
+    // is met by the look after it, with nothing read.
     let began = || {
-        fs::write(&line, "resize\n").unwrap();
+        if !disk.scans.borrow().is_empty() {
+            fs::write(&line, "resize\n").unwrap();
+        }
         false
     };
     // No look falls between the first and the last.

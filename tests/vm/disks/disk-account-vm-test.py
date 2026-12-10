@@ -216,6 +216,15 @@ def test_only_root_counts_a_disk_and_reads_the_runs_kept(laid_out: BaseMachine) 
     assert int(kept) >= SUBVOLUMES, kept
 
 
+def test_root_counts_a_disk_by_a_link_to_a_folder_on_it(laid_out: BaseMachine) -> None:
+    """A count by hand resolves the path root names, so a link to a folder counts its disk."""
+    before = counted(laid_out)["counted_at"]
+    # The count itself finds its disk through no link, as the guard's by night must.
+    said = json.loads(laid_out.succeed(f"{GUARD} account --count --json /home/joel/linked"))
+    assert said["counted_at"] > before, said
+    shares_as_laid(said)
+
+
 def test_a_count_kept_is_any_accounts_to_read_after_the_machines_guard_starts_again(
     laid_out: BaseMachine,
 ) -> None:
@@ -260,9 +269,14 @@ def test_a_disk_that_isnt_btrfs_is_refused_before_anything_is_kept_for_it(
     assert len(laid_out.succeed(folders).split()) == 1, laid_out.succeed(f"{folders} -ls")
 
 
-def moves_stamp(machine: BaseMachine) -> str:
-    """Give the stamp, as the disk keeps it, of the tree its runs are moved through."""
-    machine.succeed("btrfs filesystem sync /home")
+def moves_stamp(machine: BaseMachine, *, committed: bool = True) -> str:
+    """Give the stamp, as the disk keeps it, of the tree its runs are moved through.
+
+    Read once the disk has committed, unless `committed` is false: then as the disk has it
+    now, whatever still waits for a commit.
+    """
+    if committed:
+        machine.succeed("btrfs filesystem sync /home")
     disk = "$(findmnt -no SOURCE /home | cut -d[ -f1)"
     roots = machine.succeed(f"btrfs inspect-internal dump-tree -t root {disk}").splitlines()
     at = next(n for n, line in enumerate(roots) if "(DATA_RELOC_TREE ROOT_ITEM" in line)
@@ -286,7 +300,13 @@ def test_a_count_after_a_balance_reads_each_subvolume_again_and_counts_each_run_
     # Of data alone, which moves the runs a count reads and none of the trees it reads them in,
     # with the swap file let go meanwhile: a balance leaves the chunk an active one lies in.
     swap = "/home/swap/swapfile"
-    laid_out.succeed(f"swapoff {swap}", "btrfs balance start -d /home", f"swapon {swap}")
+    laid_out.succeed(f"swapoff {swap}")
+    try:
+        laid_out.succeed("btrfs balance start -d /home")
+    finally:
+        # Whatever the balance did, and without a word of its own: a swap file left off would
+        # fail the tests after this one too, and the first failure is the one to read.
+        laid_out.execute(f"swapon {swap}")
     # What a count takes first and compares last: another once the disk was moved.
     data = moves_stamp(laid_out)
     assert data != before, before
@@ -297,6 +317,34 @@ def test_a_count_after_a_balance_reads_each_subvolume_again_and_counts_each_run_
     assert moves_stamp(laid_out) != data, data
     shares_as_laid(counted(laid_out))
     assert last_count(laid_out)["read"] == SUBVOLUMES, last_count(laid_out)
+
+
+def test_a_count_commits_what_a_move_that_ended_left_for_the_next_commit(
+    laid_out: BaseMachine,
+) -> None:
+    """A count has the disk commit before it takes the stamp a move that ended left pending."""
+    counted(laid_out)
+    swap = "/home/swap/swapfile"
+    # Enough to move that a balance is still at it when it is told to pause.
+    laid_out.succeed("head -c 900M /dev/urandom > /home/filler", "sync -f /home", f"swapoff {swap}")
+    try:
+        # A balance paused ends its last move without the commit one run to its end makes, as
+        # the kernel's own reclaim of a chunk does: the tree of moves is restamped at the next
+        # commit, up to half a minute on, which would read as a move under a count begun now.
+        laid_out.succeed("btrfs balance start --bg -d /home", "btrfs balance pause /home")
+        line = "/sys/fs/btrfs/$(findmnt -no UUID /home)/exclusive_operation"
+        assert laid_out.succeed(f"cat {line}").strip() == "balance paused"
+        pending = moves_stamp(laid_out, committed=False)
+        # With no sync before it, as `counted` makes one: the commit is the count's own.
+        laid_out.succeed(f"{GUARD} account --count /home")
+        after = moves_stamp(laid_out, committed=False)
+        assert after != pending, pending
+        assert moves_stamp(laid_out) == after, after
+    finally:
+        # Each without a word of its own, so the first failure is the one read.
+        laid_out.execute("btrfs balance cancel /home")
+        laid_out.execute(f"rm -f /home/filler; swapon {swap}")
+    shares_as_laid(counted(laid_out))
 
 
 def test_no_count_is_kept_while_a_balance_moves_the_disk_by_hand_or_by_night(

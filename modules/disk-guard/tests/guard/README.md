@@ -15,6 +15,7 @@ splits off a part named for what it holds, as `freezer_thaw.rs` holds
 what `freezer`'s `disk-guard thaw` runs, `counting_by_night.rs` when
 the machine's guard begins `counting` and what it stands down for,
 `counting_times.rs` when a count may go and what it kept is let go,
+`counting_said.rs` what a count's notes and the guard say of one,
 `garbage_delete.rs`
 `garbage`'s deletes, `host_deletes.rs` how `host`'s reclaimer spaces
 them, `pass_lines.rs` what a pass says, `pass_skips.rs`

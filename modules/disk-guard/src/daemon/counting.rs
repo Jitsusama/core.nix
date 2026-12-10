@@ -170,11 +170,23 @@ mod by_night {
             let spared = match counted {
                 Ok(Some(counted)) => {
                     let spared = counted.subvolumes.saturating_sub(counted.read);
-                    if let Err(error) = crate::accounting::keep(state, counted) {
-                        say!("disk-guard: keeping the disks' account: {error}");
+                    // Only a count kept is one made: one that never
+                    // reached the account is journalled as cut short and
+                    // leaves the night to a guard started after, as a
+                    // count that failed does.
+                    match crate::accounting::keep(state, counted) {
+                        Ok(()) => {
+                            any = true;
+                            Some(spared)
+                        }
+                        Err(error) => {
+                            say!(
+                                "disk-guard: keeping the disks' account, so this count of \
+                                 the disk that {on} is on is as none made: {error}"
+                            );
+                            None
+                        }
                     }
-                    any = true;
-                    Some(spared)
                 }
                 Ok(None) => None,
                 // A disk of another kind is none a count reads.
@@ -300,12 +312,8 @@ mod by_night {
                 let roomy = self.worst_band() < Band::NearlyFull;
                 let goes_on = may && powered && roomy;
                 if !goes_on && !self.counts.stop.swap(true, Ordering::Relaxed) {
-                    let why = match (self.writers_held, may, powered) {
-                        (true, ..) => "a writers' hold",
-                        (_, false, _) => "the end of its hours",
-                        (.., false) => "low power",
-                        _ => "a nearly full disk",
-                    };
+                    let why =
+                        crate::counting::said::stands_down_for(self.writers_held, may, powered);
                     say!(
                         "disk-guard: the count of the disks for their account stands down \
                          for {why}, keeping what it read"
@@ -384,7 +392,10 @@ mod by_night {
             };
             match ended {
                 Ended::Whole => self.ran_whole(),
-                Ended::Nothing => self.counts.last = Some(self.counts.began),
+                Ended::Nothing => {
+                    say!("{}", crate::counting::said::NOTHING_COUNTED);
+                    self.counts.last = Some(self.counts.began);
+                }
                 Ended::Moved => self.counts.moved = Some(now),
                 Ended::Short => {}
             }

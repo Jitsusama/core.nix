@@ -100,6 +100,17 @@ fn until_sensing(guard: &mut Guard, wall: f64, senses: &Senses, done: &dyn Fn() 
     }
 }
 
+/// Holds that the count `guard` began at `wall` reads on while the
+/// machine is as `senses` say: a few steps on it is still under way,
+/// and nothing of it is journalled, as a count stood down would be.
+fn reads_on(guard: &mut Guard, home: &Home, wall: f64, senses: &Senses) {
+    for step in 500..503 {
+        guard.step(&tick(wall, step), senses).unwrap();
+    }
+    assert!(guard.counting(), "it reads on while it may");
+    assert_eq!(walks(home, "account"), [0u8; 0], "and so says nothing");
+}
+
 /// Steps `guard` once at `wall` and says whether a count is under way
 /// after it, which needs no turn of the count's own thread.
 fn begins(guard: &mut Guard, wall: f64) -> bool {
@@ -324,11 +335,7 @@ fn a_count_under_way_stands_down_as_the_machine_comes_to_save_power() {
     let asked = Arc::new(AtomicUsize::new(0));
     counting(&mut guard, &asked, true);
     until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
-    assert_eq!(
-        walks(&home, "account"),
-        [0u8; 0],
-        "it reads on while it may"
-    );
+    reads_on(&mut guard, &home, NIGHT, &CALM);
     let saving = Senses {
         saver: true,
         ..CALM
@@ -354,8 +361,7 @@ fn a_count_under_way_stands_down_as_a_disk_comes_to_be_nearly_full() {
     let asked = Arc::new(AtomicUsize::new(0));
     counting(&mut guard, &asked, true);
     until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
-    let reads_on = walks(&home, "account").is_empty();
-    assert!(reads_on, "it reads on while the disk has room");
+    reads_on(&mut guard, &home, NIGHT, &CALM);
     home.cold_scratch("old");
     until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
     let walk = &walks(&home, "account")[0];
@@ -386,7 +392,7 @@ fn each_disk_is_counted_once_and_one_that_fails_keeps_no_other_from_its_count() 
     fs::create_dir(&more).unwrap();
     also(&mut config, "more of it", &more);
     also(&mut config, "what runs", std::path::Path::new(ELSEWHERE));
-    let mut guard = home.guard(config);
+    let mut guard = home.guard(config.clone());
     let asked = Arc::new(Mutex::new(Vec::new()));
     let (noted, ours) = (Arc::clone(&asked), home.root.clone());
     let counter: Counter = Arc::new(move |root, _, _, _, _| {
@@ -408,6 +414,63 @@ fn each_disk_is_counted_once_and_one_that_fails_keeps_no_other_from_its_count() 
         .collect();
     assert_eq!(cut, [true, false], "the first failed, the next ran through");
     assert_eq!(kept(&home.root.join("state")).len(), 1, "and is kept");
+    // One disk counted makes the night's count whole, for this guard
+    // and for one started after, which reads the note of it.
+    drop(asked);
+    assert!(!begins(&mut guard, NIGHT), "not again this night");
+    let started_again = begun_at(&home, config, &CALM, NIGHT + 3600.0);
+    assert!(!started_again, "nor by a guard started an hour on");
+}
+
+#[test]
+fn a_count_that_couldnt_be_kept_is_as_none_made_so_a_guard_started_after_counts_at_once() {
+    let home = Home::new();
+    // A folder where the account is kept, so nothing can be kept there.
+    let account = home.root.join("state").join(disk_guard::accounting::KEPT);
+    fs::create_dir_all(&account).unwrap();
+    let mut guard = home.guard(declaring(&home));
+    let asked = Arc::new(AtomicUsize::new(0));
+    counting(&mut guard, &asked, false);
+    until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
+    let walk = &walks(&home, "account")[0];
+    assert_eq!(
+        walk["cut_short"], true,
+        "nothing came of what it read: {walk}"
+    );
+    assert!(!begins(&mut guard, NIGHT), "not again this night");
+    fs::remove_dir(&account).unwrap();
+    let started_again = begun(&home, declaring(&home), &CALM);
+    assert!(
+        started_again,
+        "a guard started after, the cause mended, counts"
+    );
+}
+
+#[test]
+fn a_count_whose_thread_ends_without_a_word_costs_this_guard_the_night_and_no_other() {
+    let home = Home::new();
+    let mut guard = home.guard(declaring(&home));
+    let asked = Arc::new(AtomicUsize::new(0));
+    let noted = Arc::clone(&asked);
+    let counter: Counter = Arc::new(move |_, _, _, _, _| {
+        noted.fetch_add(1, Ordering::Relaxed);
+        panic!("the count's thread ends here, as the case means it to");
+    });
+    guard.count_with(counter);
+    still(&mut guard);
+    until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
+    let began = test_pace::Timed::start();
+    while begins(&mut guard, NIGHT) {
+        assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
+        std::thread::yield_now();
+    }
+    assert_eq!(
+        asked.load(Ordering::Relaxed),
+        1,
+        "not tried again this night"
+    );
+    let started_again = begun(&home, declaring(&home), &CALM);
+    assert!(started_again, "a guard started after tries at once");
 }
 
 #[test]
@@ -460,11 +523,7 @@ fn a_count_under_way_stands_down_as_its_hours_end() {
     let asked = Arc::new(AtomicUsize::new(0));
     counting(&mut guard, &asked, true);
     until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
-    assert_eq!(
-        walks(&home, "account"),
-        [0u8; 0],
-        "it reads on in its hours"
-    );
+    reads_on(&mut guard, &home, NIGHT, &CALM);
     let after = NIGHT + 12.0 * 3600.0;
     until(&mut guard, after, &|| !walks(&home, "account").is_empty());
     let walk = &walks(&home, "account")[0];

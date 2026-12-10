@@ -164,6 +164,11 @@ pub fn watched<T: Trees>(trees: &T, asked: &Asked, watch: &Watch) -> io::Result<
     if let Some(operation) = watch.ended() {
         return Err(moved(&operation));
     }
+    // Asked before the disk is made to write for a count that is to
+    // read nothing.
+    if (asked.stop)() {
+        return Ok(None);
+    }
     // Committed before the stamp is taken: a relocation over by now
     // left its last change to the tree of moves for the next commit,
     // and that commit landing beside this count would read as a move

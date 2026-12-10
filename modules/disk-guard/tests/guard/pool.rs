@@ -330,3 +330,37 @@ fn a_root_that_isnt_there_is_an_error_that_says_so() {
     let error = rooted(&at.join("real/absent")).unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
 }
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_disk_isnt_held_through_a_link_or_past_one() {
+    use disk_guard::linux::held_disk;
+    let (_made, at) = linked();
+    for through in ["link", "link/below"] {
+        let refused = held_disk(&at.join(through)).map(|_| ()).unwrap_err();
+        let said = refused.to_string();
+        assert!(
+            said.contains("reached through a link") && said.contains(through),
+            "{through} refused as a link: {said}"
+        );
+    }
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_disk_held_by_its_real_path_is_the_one_its_sysfs_folder_names() {
+    use disk_guard::linux::{btrfs_sysfs, held_disk};
+    let (_made, at) = linked();
+    fs::write(at.join("real/below/file"), "").unwrap();
+    for plain in ["real/below", "real/below/", "real/below/file"] {
+        let path = at.join(plain);
+        let held = held_disk(&path).unwrap();
+        // None off Btrfs, as the folder's own read says, and the same
+        // folder of sysfs on it.
+        let named = btrfs_sysfs(&at).unwrap();
+        assert_eq!(held.as_ref().map(|disk| disk.sysfs.clone()), named);
+        if let Some(disk) = held {
+            assert_eq!(disk.pool, pool(&path).unwrap(), "{plain}'s pool");
+        }
+    }
+}

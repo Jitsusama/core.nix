@@ -21,7 +21,10 @@
 # for while another is under way is told to try again, and one of a
 # disk that isn't Btrfs is refused before anything is kept. A balance
 # of data alone, and one of the trees alone, each restamps the tree a
-# count compares, and the count after reads each subvolume again. While
+# count compares, and the count after reads each subvolume again. A
+# count beside a balance paused has the disk commit the stamp its last
+# move left pending, before it takes it. Root may count a disk by a
+# link to a folder on it. While
 # a balance moves the disk, a count asked for is told to try again and
 # the guard's own says it waits for the balance, neither keeping
 # anything, and the disk is counted once it is still. The account's

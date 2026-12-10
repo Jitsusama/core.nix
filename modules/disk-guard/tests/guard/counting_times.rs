@@ -5,6 +5,11 @@
 use disk_guard::counting::{KEPT_FOR, due, fingerprint, let_go, may_go};
 use disk_guard::hours::Hours;
 use std::fs;
+use std::time::Duration;
+
+/// How long a case asks again for what another case's process may
+/// hold for an instant: far longer than any holds it.
+const PATIENCE: Duration = Duration::from_secs(10);
 
 #[test]
 fn the_runs_of_a_disk_not_counted_for_thirty_days_are_let_go_unless_one_counts_it() {
@@ -22,7 +27,13 @@ fn the_runs_of_a_disk_not_counted_for_thirty_days_are_let_go_unless_one_counts_i
         fs::write(folder(name).join("lock"), "").unwrap();
         fs::write(folder(name).join("5.0.runs"), "").unwrap();
         if let Some(ago) = noted {
-            let note = fs::File::create(folder(name).join("read.json")).unwrap();
+            // Kept as a count keeps it, which leaves the folder a save
+            // writes through beside it, here with what a guard stopped
+            // as it saved left there.
+            let note = folder(name).join("read.json");
+            disk_guard::state::save_unflushed(&note, &0).unwrap();
+            fs::write(folder(name).join(".writing/read.json.1.new"), "").unwrap();
+            let note = fs::File::options().write(true).open(note).unwrap();
             note.set_modified(now - ago).unwrap();
         }
     }
@@ -45,6 +56,50 @@ fn the_runs_of_a_disk_not_counted_for_thirty_days_are_let_go_unless_one_counts_i
         ["lock"],
         "but for its lock, which a count of it beginning now would ask for"
     );
+}
+
+#[test]
+fn what_wont_go_of_a_disk_let_go_keeps_its_note_and_is_tried_again() {
+    use std::os::unix::fs::PermissionsExt;
+    // SAFETY: geteuid only reads the process's own credentials.
+    let as_root = unsafe { libc::geteuid() } == 0;
+    let dir = tempfile::tempdir().unwrap();
+    let now = std::time::SystemTime::now();
+    let gone = dir.path().join("gone");
+    fs::create_dir(&gone).unwrap();
+    fs::write(gone.join("lock"), "").unwrap();
+    fs::write(gone.join("5.0.runs"), "").unwrap();
+    // A folder nothing can be removed from, with something in it.
+    let stuck = gone.join("stuck");
+    fs::create_dir(&stuck).unwrap();
+    fs::write(stuck.join("left"), "").unwrap();
+    let mode = |mode| fs::set_permissions(&stuck, fs::Permissions::from_mode(mode)).unwrap();
+    mode(0o500);
+    let note = gone.join("read.json");
+    fs::write(&note, "{}").unwrap();
+    let old = fs::File::options().write(true).open(&note).unwrap();
+    old.set_modified(now - KEPT_FOR).unwrap();
+    let_go(dir.path(), &dir.path().join("ours"), now);
+    assert!(!gone.join("5.0.runs").exists(), "what could go went");
+    // Root removes whatever a mode says, so for root all of it went.
+    assert_eq!(
+        note.exists(),
+        !as_root,
+        "the note stays while something else does"
+    );
+    mode(0o700);
+    let left = || -> Vec<_> {
+        let all = fs::read_dir(&gone).unwrap();
+        all.map(|entry| entry.unwrap().file_name()).collect()
+    };
+    // Asked until it goes: a lock let go is still held for a moment by
+    // any process another case began in that instant, until it runs
+    // its command, and a look that finds it held leaves the folder.
+    let began = test_pace::Timed::start();
+    while left() != ["lock"] {
+        assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
+        let_go(dir.path(), &dir.path().join("ours"), now);
+    }
 }
 
 #[test]

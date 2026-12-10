@@ -13,6 +13,25 @@
 
 use std::ffi::OsString;
 
+/// What a count takes of the commit it asked for before its stamp: a
+/// disk the kernel has made read-only refuses one and has nothing
+/// pending, so its stamp can't move under the count and that is as a
+/// commit made; any other failure is said as the commit's, since it
+/// ends the count.
+///
+/// # Errors
+///
+/// When the commit failed otherwise.
+pub fn commit_ended(done: std::io::Result<()>) -> std::io::Result<()> {
+    match done {
+        Err(error) if error.raw_os_error() == Some(libc::EROFS) => Ok(()),
+        Err(error) => Err(std::io::Error::other(format!(
+            "committing the disk's trees before it is counted: {error}"
+        ))),
+        Ok(()) => Ok(()),
+    }
+}
+
 /// A name of a file in a folder: the key's offset is the folder.
 pub const INODE_REF: u32 = 12;
 /// A name that didn't fit beside the others: the folder is in the item.
@@ -261,10 +280,6 @@ mod search {
 
     /// `BTRFS_IOC_TREE_SEARCH_V2`, `_IOWR(0x94, 17)` on a 112-byte header.
     const TREE_SEARCH_V2: libc::c_ulong = 0xC070_9411;
-    /// `BTRFS_IOC_START_SYNC`, `_IOR(0x94, 24)`, and `BTRFS_IOC_WAIT_SYNC`,
-    /// `_IOW(0x94, 22)`, each on a transaction's number.
-    const START_SYNC: libc::c_ulong = 0x8008_9418;
-    const WAIT_SYNC: libc::c_ulong = 0x4008_9416;
     /// The search key's fields, then the buffer's size, before the buffer.
     const KEY: usize = 104;
     const ARGS: usize = KEY + 8;
@@ -288,9 +303,14 @@ mod search {
         /// filesystem serves as: a search names its tree by id.
         pub fn through(path: &Path) -> io::Result<Search> {
             let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
-            let dir = rustix::fs::open(path, flags, Mode::empty())?;
+            Ok(Search::held(rustix::fs::open(path, flags, Mode::empty())?))
+        }
+
+        /// Through the folder `dir`, held open to read: what a count
+        /// hands over, having found its disk by that one handle.
+        pub fn held(dir: OwnedFd) -> Search {
             let small = RefCell::new(vec![0u8; ARGS + SMALL]);
-            Ok(Search { dir, small })
+            Search { dir, small }
         }
 
         /// The disk the folder searched through is on, by the handle
@@ -406,19 +426,16 @@ mod search {
         }
 
         /// Commits the transaction under way, where there is one, and
-        /// waits for it: its trees alone, with no file's data written
-        /// out for it, so far lighter than a sync of the disk.
+        /// waits for it, as every commit the guard asks for is waited
+        /// for (`crate::linux::commit_now`): a second, on a thread of
+        /// its own, after which `syncfs` is asked instead, so a commit
+        /// held up behind another neither holds the count nor a guard
+        /// told to stop. A commit writes the disk's trees alone, far
+        /// less than a sync of the disk; files' data goes out with it
+        /// only on a disk mounted `flushoncommit`, or where `syncfs`
+        /// had to be asked.
         fn settle(&self) -> io::Result<()> {
-            let mut transaction = 0u64;
-            for ask in [START_SYNC, WAIT_SYNC] {
-                // SAFETY: each ioctl reads or writes the one u64 given,
-                // which outlives the call.
-                let done = unsafe { libc::ioctl(self.dir.as_raw_fd(), ask, &raw mut transaction) };
-                if done < 0 {
-                    return Err(io::Error::last_os_error());
-                }
-            }
-            Ok(())
+            super::commit_ended(crate::linux::commit_now(&self.dir))
         }
 
         fn folder_of(&self, tree: u64, inode: u64) -> io::Result<Option<(u64, OsString)>> {
