@@ -174,6 +174,14 @@
 # then by 4 that day for the line an account lists first, the use that
 # leaves the disk healthy: only a machine built with the module's own
 # bands shows it read beside a real disk's size and use,
+# then by 34 that day for the count's second mends: only a real kernel
+# shows that a balance paused leaves its last restamp for the next
+# commit and that the count's own commit lands it, and only a real
+# link shows root may count a disk by one,
+# then by 48 that day for what a review of those found: only a real
+# kernel says when a balance has moved a chunk, so the pause is sent
+# after one and arranged again where nothing was left pending, and only
+# a disk mounted read-only shows it counted with that said in its notes,
 # and duplicated lines lowered that day to the 10762 counted, below the
 # figure they were held at.
 # `held` is the most each may count, and `setOn` the day it was set, so a
@@ -192,7 +200,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47060;
+    vm-test-lines = 47142;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

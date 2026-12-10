@@ -120,7 +120,13 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
         .map(|swap| swap.path)
         .collect();
     let classes = &config.account.classes;
-    let counted = crate::counting::disk(path, classes, &swaps, &env.system_state, &|| false);
+    // As root named it, whatever links lie on the way: the count itself
+    // takes no path that passes through one, since by night whoever
+    // owns a folder on the way to a root could aim it anywhere.
+    let real = std::fs::canonicalize(path);
+    let counted = real.and_then(|path| {
+        crate::counting::disk(&path, classes, &swaps, &env.system_state, &|| false)
+    });
     let counted = counted.map_err(|error| match error.kind() {
         std::io::ErrorKind::WouldBlock => {
             Failure::new(Exit::TryAgain, "a count of this disk is already under way")

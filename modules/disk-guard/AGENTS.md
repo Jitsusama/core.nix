@@ -1220,10 +1220,18 @@ or launchd, and [`home.nix`][2] the account's.
   and goes on from the subvolumes it finished. When it last ran a count
   to its end is the guard's own note, `account/last.json`, so a count
   by hand or one that stood down costs no night. A count that counted
-  no disk, each having failed or being of another kind, writes no note:
-  the guard that made it leaves it until tomorrow, and one started after
-  tries at once, so starting the guard again counts a mended disk. A
-  note later than now, kept by a clock that ran ahead, is as none.
+  no disk where one could have been, each having failed or had no
+  root there, writes no note and the guard says so: the guard that
+  made it leaves it until tomorrow, and one started after tries at
+  once, so starting the guard again counts a mended disk. Where every
+  disk is of another kind than a count reads, the night ends the same
+  way without a word: no line each night names a mend where none
+  mends anything. A disk counted whose account couldn't be
+  kept is none counted: it is said, journalled cut short and tried
+  again. A note later than now, kept by a clock that ran ahead, is as
+  none. A clock stepped a month ahead at one count has every other
+  disk's count and runs read as thirty days old and let go; the next
+  count of each mends it, at the price of reading every subvolume.
   A count also watches the kernel's own word that the disk is under a
   balance or another operation that moves its blocks
   (`exclusive_operation`; a paused balance moves nothing), since a run
@@ -1236,15 +1244,33 @@ or launchd, and [`home.nix`][2] the account's.
   run, and the count takes that tree's stamp first and compares it at
   each look and last. A relocation lets its file go only after the
   kernel's word reads none, which restamps the tree at the commit
-  after, so the count has the disk commit what is pending, its trees
-  and no file's data, between its opening look and the stamp it takes:
-  a count begun on a disk just come still isn't stood down for a move
-  that ended before it. An operation seen at any look, or a stamp that
+  after, so the count has the disk commit what is pending between its
+  opening look and the stamp it takes: a count begun on a disk just
+  come still isn't stood down for a move that ended before it. That
+  commit is waited for as each the guard asks for is: a second, on a
+  thread of its own, so one held up behind another holds neither the
+  count nor a guard told to stop. It writes the disk's trees alone.
+  One not back in that second is left to land in its own time by the
+  guard's count, which runs at idle priority: `syncfs` commits in its
+  caller's own time, and every writer on the disk would wait behind a
+  commit whose thread the machine's load keeps from the processor. The
+  count reads on, and stands down if the stamp lands under it. A count
+  by hand, at its caller's own priority, asks `syncfs` then, which
+  writes files' data out too. A count told to stop
+  before it asks for none. A disk the kernel has made read-only
+  refuses one and has nothing pending, so it is counted as it stands,
+  and a disk read-only as it is counted, however it came to be, has
+  that said in its account's notes: what it had still to write isn't
+  in the count. Any other failure ends the count, said as the
+  commit's. An
+  operation seen at any look, or a stamp that
   changed, ends
   the count failed, with nothing tallied or kept but the subvolumes it
   finished, and each of those is read again if what moved was its,
   since a relocation restamps the subvolume; the VM test holds a real
-  kernel to both. The kernel's own reclaim of nearly empty chunks
+  kernel to both, and to the commit beside a balance paused, which
+  leaves its last restamp pending as a reclaim does. The kernel's own
+  reclaim of nearly empty chunks
   (`modules/btrfs`) takes the same word as a balance, at any hour, so
   on a disk freed and filled all night a count may be stood down each
   time it begins: nothing wrong is kept, and the account says how old
@@ -1257,7 +1283,15 @@ or launchd, and [`home.nix`][2] the account's.
   begins and each hour it goes on. An operation on one disk holds back
   the count of every disk. A root that is a link names no disk, so a
   disk no other root is on isn't counted by night, which the guard
-  says once. A balance of the metadata gives every subvolume a new
+  says once. A count finds its disk through one handle, taken without
+  following a link: the pool it marks, the folder of sysfs it watches
+  and the folder it searches are that handle's, so they are one disk
+  whatever a name on the way is aimed at meanwhile, and a path through
+  a link is refused. A root that is a file is searched through the
+  folder it lies in: that folder is held the same way first and the
+  file found beneath the handle, never by walking its name again. By
+  hand the path is resolved first, so root may
+  name a link. A balance of the metadata gives every subvolume a new
   stamp, so the count after it reads them all once. It
   journals a `walk` line for step `account` with what it read, cut short
   where it stood down or failed; one that failed is tried again the
@@ -1272,10 +1306,17 @@ or launchd, and [`home.nix`][2] the account's.
   on the machine. A disk not counted for thirty days has its count and
   its runs let go, its folder left with the `lock` alone: removed too, a
   count of that disk could make another and begin on runs being
-  removed. A machine turns the count off with
+  removed. Its age is asked again once the lock is held, since a count
+  that ended meanwhile left fresh runs. The folder a save writes
+  through goes with the runs, and the note `read.json` last and only
+  once the rest went: a folder with no note is never looked at again,
+  so what wouldn't go is tried after the next count, as is what the
+  folder's listing couldn't name. A machine turns
+  the count off with
   `account.classes = lib.mkForce { }`, and `/var/lib/disk-guard/account`
   and `account.json` may then be removed. `src/counting.rs` holds the
-  count, `src/places.rs` the climb, `src/runs.rs` the files and the
+  count, `src/counting/said.rs` its notes and what the guard says of
+  one, `src/places.rs` the climb, `src/runs.rs` the files and the
   tally, `src/tree_search.rs` the searches.
   A machine holds the account to budgets, said apart from the classes
   as `account.budgets` so a class another module declares is held to
@@ -1619,6 +1660,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/accounting.rs`       | a disk's own lines and what holds its data, by class      |
 | `src/budgets.rs`          | what the account is held to, and how far past each it is  |
 | `src/counting.rs`         | a Btrfs disk counted from its trees, unchanged ones unread |
+| `src/counting/said.rs`    | a count's notes, why one stands down, a night with none  |
 | `src/places.rs`           | the class and item a file's runs are counted in          |
 | `src/moving.rs`           | whether a balance moves a disk, and a count's watch of it |
 | `src/runs.rs`             | files of runs, and the tally that counts each run once   |
