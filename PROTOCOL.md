@@ -11103,10 +11103,13 @@ that ended put back took Ctrl+C as its signal's key and handed
 nothing on: there the join has the terminal hand each key over as
 it is typed, none echoed and none taken for a signal's (10 December
 2026, when Ctrl+C closed no such window), and puts it back as it
-was, what was typed and not read dropped, before `WORDS` run again
-and as a wait on a carry ends: left so, a Ctrl+C typed between
-tries was kept for the next SSH and reached the far session, and
-the far terminal began with the same modes. It hears
+was, what was typed and not read dropped, as each try begins and
+as the command ends, however it ends: left so, a Ctrl+C typed
+between tries was kept for the next SSH and reached the far
+session, and the far terminal began with the same modes; and a
+holder starts a join that ended as a program that quit unasked
+does again on the same terminal, in a process that set nothing
+and so put nothing back. It hears
 keys from the
 moment the join has ended, dropping what was typed before, so
 Ctrl+C or Ctrl+D closes it in the 2 seconds before it says it stays
