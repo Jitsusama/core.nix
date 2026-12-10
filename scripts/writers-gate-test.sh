@@ -581,6 +581,36 @@ if [[ ${waited} == none ]] || ((waited < 3600 || waited > 3900)); then
   failed=1
 fi
 check 0 has "${log}" ", ${waited} seconds before this run began" "the same figure in words"
+# A head another commit stands in for in the checkout is read as it
+# is: git's replacing is set aside with the names it reads a
+# repository by, so the gate judges the head asked of and none laid
+# over it.
+git -C "${work}/run" replace "${aged}" "${main}"
+orders
+attempt "${aged}"
+check 0 has "${log}" "the head's last commit is dated ${aged_said}, " \
+  "a head replaced in the checkout is read as it is, by its own date"
+git -C "${work}/run" replace -d "${aged}" > /dev/null
+# A git that doesn't list the names it reads a repository by leaves
+# the gate none to set aside: it ends before it reads a thing.
+real_git=$(command -v git)
+printf '#!%s\n' "${BASH}" > "${work}/bin/git"
+cat >> "${work}/bin/git" << GIT
+[[ "\$*" != "rev-parse --local-env-vars" ]] || exit 1
+exec "${real_git}" "\$@"
+GIT
+chmod +x "${work}/bin/git"
+orders
+rm -f "${work}/out/gate-${aged:0:8}.log"
+attempt "${aged}"
+rm -f "${work}/bin/git"
+check 2 has "${log}" "git doesn't list the names it reads a repository by, so none" \
+  "a git that lists no names of its own ends the gate, saying so"
+check 2 lacks "${cargos}" "fmt" "with no lint run"
+if [[ -e ${work}/out/gate-${aged:0:8}.log ]]; then
+  echo "FAIL a git that lists no names of its own ends the gate before its log is begun" >&2
+  failed=1
+fi
 # One whose gate can't say its list is asked for main's.
 orders
 ran "${work}/origin" "${mute}"
@@ -1011,6 +1041,7 @@ check 1 has "${log}" \
   "/run/.git/writers-gate.held, which a run with a tip holds this checkout by, can't be opened:" \
   "a run whose hold's file can't be opened ends, saying so"
 check 1 has "${log}" "can't be opened: nothing is laid and no step run" "and that nothing is laid"
+check 1 has "${log}" "writers-gate.held: Is a directory" "with the shell's own word of the open"
 check 1 lacks "${cargos}" "fmt" "with no lint run"
 stood=$(git -C "${work}/run" rev-parse HEAD)
 said_rc=$(< "${work}/out/rc")
