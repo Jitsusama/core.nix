@@ -1,0 +1,501 @@
+//! The tests of an arrival that began no session: what a node answers
+//! the end of its link with a machine that asks whether the arrival
+//! its carry asked here began none, and what the node that carried a
+//! session on does once the machine it went to answers that none did.
+
+use super::carried::{carried, handed, heard, said};
+use super::carry_failed::{
+    QUEST, carried_on, carry_fails, given_and_held, harness_knows_unsent, joined, said_to,
+    stands_as, tern_stands_ready, told_kept, word_left,
+};
+use super::makers::{BESIDE, Keeps, MAKER, a_room};
+use super::starter_said::ends_link_with;
+use super::*;
+
+/// What `room` answers an ask whether an arrival began no session
+/// there, said as `asked` says at its socket: what it answers as
+/// JSON, or why it refused.
+async fn asked_after(room: &Shared<Memory>, asked: Value) -> Result<Value, String> {
+    let asked =
+        serde_json::from_value(json!({ "Unbegun": asked })).map_err(|error| error.to_string());
+    match answered(room, asked).await {
+        Answer::Ok(answer) => Ok(serde_json::to_value(answer).expect("an answer is JSON")),
+        Answer::Err(why) => Err(why),
+        Answer::Refused(refused) => Err(refused.why),
+    }
+}
+
+/// Skiff, a room, asked by the end of its link with [`MAKER`], whose
+/// carry asked an arrival of it.
+fn skiff_asked_by_tern(dir: &Path) -> Shared<Memory> {
+    let (mut room, _) = a_room(dir, Keeps::AsAWorker, false);
+    ends_link_with(&mut room, dir, MAKER);
+    room
+}
+
+/// The ask [`MAKER`]'s node makes of HARBOR's session's arrival.
+fn of_harbour() -> Value {
+    json!({"session": "s-harbour", "from": MAKER})
+}
+
+/// A hold in `room`'s folder of holds as `id`, its holder running,
+/// whose command is `command`, with what lets it go.
+fn holds(room: &Shared<Memory>, id: &str, command: &[String]) -> LetGo {
+    let (holder, program) = holds_for_real(&room.held, id);
+    let record = room.held.join(format!("{id}.json"));
+    let mut hold: Value =
+        serde_json::from_slice(&fs::read(&record).expect("its record")).expect("a hold");
+    hold["command"] = json!(command);
+    fs::write(&record, hold.to_string()).expect("its command is written");
+    LetGo(vec![holder, program])
+}
+
+// The first seat carried between two rooms by its own word, 9
+// December 2026: its arrival was answered as started, held, and the
+// program it ran refused the work it was handed and started no
+// session. The room it left kept the carry as failed at its answer
+// step and started nothing again, since a start answered as begun
+// may run a session; the seat ran nowhere. Only the node of the room
+// it went to can say that none began there, so it answers that to
+// the end of its link with the machine that asks.
+#[tokio::test]
+async fn a_room_answers_the_end_of_its_link_that_an_arrival_nothing_here_names_began_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = skiff_asked_by_tern(dir.path());
+    assert_eq!(
+        asked_after(&room, of_harbour()).await,
+        Ok(json!("Noted")),
+        "no hold here names it, none of it waits, and none was ever present"
+    );
+    let held = json!({"session": "s-harbour", "held": "0a1b2c3d", "from": MAKER});
+    assert_eq!(
+        asked_after(&room, held).await,
+        Ok(json!("Noted")),
+        "nor does the hold its start was answered with stand"
+    );
+}
+
+/// How a room opens its answer that it can't say none began.
+const CANT_SAY: &str = "skiff can't say that arrival began no session: ";
+
+// A yes has the machine the session left run it again, so each thing
+// that could run it here, or shows it ran here, is a no saying which
+// (a lead's terms of 9 December 2026): a hold that names it by its
+// arrival or by pi's resume of it, whichever ask of its start began
+// that hold; the hold its start was answered with, whatever that
+// runs now; a session of it that stands here; and one that ever was
+// present here, which has its later work here.
+#[tokio::test]
+async fn a_room_says_no_of_an_arrival_a_hold_here_names_or_whose_session_was_ever_present() {
+    let one = crate::carry::Done {
+        session: "s-harbour".to_owned(),
+        started_before: None,
+    };
+    let arrival = crate::carry::arriving(QUEST, MAKER, "skiff", &one, None).command;
+    let resume = ["pi", "--session", "s-harbour"].map(str::to_owned).to_vec();
+    let other = ["pi", "--session", "s-wren"].map(str::to_owned).to_vec();
+    let held = json!({"session": "s-harbour", "held": "5e55aa01", "from": MAKER});
+    for (command, asked) in [
+        (arrival, of_harbour()),
+        (resume, of_harbour()),
+        (other, held),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = skiff_asked_by_tern(dir.path());
+        room.held = dir.path().join("held");
+        let _let_go = holds(&room, "5e55aa01", &command);
+        let no = asked_after(&room, asked).await.expect_err("no yes");
+        assert_eq!(
+            no,
+            format!("{CANT_SAY}the hold 5e55aa01 here, running, is its arrival's or names it"),
+            "a hold whose holder runs: {command:?}"
+        );
+    }
+    for (living, why) in [
+        (true, "it stands here, "),
+        (
+            false,
+            "a session of it was present here, so its arrival began one",
+        ),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = skiff_asked_by_tern(dir.path());
+        let presence = json!({"session": "s-harbour", "addresses": ["HARBOR"]});
+        room.store.start_here("s-harbour", presence, living);
+        room.read_sessions();
+        let no = asked_after(&room, of_harbour()).await.expect_err("no yes");
+        assert!(
+            no.starts_with(&format!("{CANT_SAY}{why}")),
+            "a session of it here, living {living}: {no}"
+        );
+    }
+}
+
+/// Why a room refuses an asker that says no machine asks.
+const NO_MACHINE: &str = "skiff says whether an arrival began no session only to the end of \
+                          its link with the machine whose carry asked it";
+
+/// Why a room refuses an asker not proved the end of its link with
+/// the machine it says asks.
+const NO_END: &str = "skiff says whether an arrival began no session only to the end of its \
+                      link with the machine that asks, and this asker isn't proved that end";
+
+// What stands here of a session is said to the machine whose carry
+// asked its arrival and to nobody else (a keeper's term of 9
+// December 2026): a session's process can say a link's words at this
+// socket, so the asker is believed only where the node's own proof
+// holds it to be the end of its link with the machine it names, and
+// each refusal is one fixed line that names nothing the asker chose.
+#[tokio::test]
+async fn a_room_says_whether_an_arrival_began_to_no_asker_but_the_end_of_its_link() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut room = skiff_asked_by_tern(dir.path());
+    // A client says no machine asks: a session here, or a hand.
+    assert_eq!(
+        asked_after(&room, json!({"session": "s-harbour"})).await,
+        Err(NO_MACHINE.to_owned())
+    );
+    // A room beside it, whose claim this end doesn't hold.
+    let besides = json!({"session": "s-harbour", "from": BESIDE});
+    assert_eq!(asked_after(&room, besides).await, Err(NO_END.to_owned()));
+    // Where sessions run as the node's account any of them opens this
+    // socket and says a machine's name.
+    room.starts_apart = false;
+    assert_eq!(
+        asked_after(&room, of_harbour()).await,
+        Err(NO_END.to_owned())
+    );
+    room.starts_apart = true;
+    // A fenced process is no link's end, whatever it says.
+    let (end, began) = (room.client, room.client_started);
+    (room.client, room.client_started) = (Some(50), Some(500));
+    assert_eq!(
+        asked_after(&room, of_harbour()).await,
+        Err(NO_END.to_owned())
+    );
+    (room.client, room.client_started) = (end, began);
+    assert_eq!(
+        asked_after(&room, of_harbour()).await,
+        Ok(json!("Noted")),
+        "and the end of its link with that machine is answered"
+    );
+}
+
+/// Skiff's carry of HARBOR's session to tern that WCJQSG ordered,
+/// kept as failed at its answer step, as one whose start tern
+/// answered and whose session was never seen there stands: its
+/// harness knowing the step of a start that began nothing, its start
+/// marked beside its done file as begun on `marked`, its session
+/// closed, and nothing started again here. With it, when the carry
+/// began.
+async fn failed_at_its_answer(dir: &Path, marked: &str) -> (Shared<Memory>, jiff::Timestamp) {
+    let (skiff, session, began) = carried_on(dir, "WCJQSG");
+    harness_knows_unsent(&skiff);
+    fs::write(
+        handover_of(&skiff).join("s-harbour.started"),
+        format!("s-harbour\n{marked}\n0a1b\n"),
+    )
+    .expect("its start is marked");
+    let why = "HARBOR never ran on tern";
+    carry_fails(&skiff, (&session, began), "WCJQSG", ("answer", why)).await;
+    assert_eq!(
+        stands_as(&skiff),
+        (json!("failed"), json!("answer")),
+        "its carry stands failed at its answer step"
+    );
+    assert!(
+        !dir.join("given").exists(),
+        "and nothing is started again here"
+    );
+    (skiff, began)
+}
+
+/// HARBOR's handover on skiff.
+fn handover_of(skiff: &Shared<Memory>) -> PathBuf {
+    let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
+    through::handover(scratch, QUEST, &skiff.hostname)
+}
+
+/// What the end of tern's link with skiff says as it opens its
+/// `Carry` connection, of a build that carries an ask after an
+/// arrival.
+fn terns_end() -> Value {
+    json!({"Carry": {"machine": "tern", "reopens": true, "unbegun": true}})
+}
+
+/// Whether the link whose `lines` these are is handed nothing for as
+/// long as a look's ask would long have crossed in: nothing else
+/// tells that a look asked none.
+async fn handed_nothing<R: tokio::io::AsyncBufRead + Unpin>(
+    lines: &mut tokio::io::Lines<R>,
+) -> bool {
+    tokio::time::timeout(Duration::from_millis(300), lines.next_line())
+        .await
+        .is_err()
+}
+
+/// Waits until skiff's record keeps that its node told of HARBOR's
+/// failed carry ordered at `began` a second time: once as it failed,
+/// and once as its session was brought back.
+async fn told_again(skiff: &Shared<Memory>, began: jiff::Timestamp) {
+    while told_kept(skiff, began) < 2 {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
+/// What the holder in `dir` is given as skiff brings HARBOR's session
+/// back, the carry then standing failed by the step that says nothing
+/// began where it went, its word left, its orderer told that tern's
+/// node said so and its session asked to go on.
+async fn comes_back_unbegun(skiff: &Shared<Memory>, dir: &Path, began: jiff::Timestamp) {
+    let (given, _let_go) = given_and_held(dir, Box::pin(told_again(skiff, began))).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "its holder is given pi's bare resume of it: {given:?}"
+    );
+    assert_eq!(
+        stands_as(skiff),
+        (json!("failed"), json!("start-unsent")),
+        "its carry stands failed, by the step a harness believes of a start that began \
+         nothing"
+    );
+    let word = word_left(skiff, "s-harbour").expect("its word is left in its handover");
+    assert_eq!(word["step"], json!("start-unsent"), "by that step");
+    let told = said_to(skiff, "WCJQSG");
+    let last = told.last().expect("its orderer is told");
+    for words in [
+        "tern's node answered that the arrival of HARBOR began no session there, after its \
+         carry was kept as failed at its answer step.",
+        "HARBOR runs again here, on skiff",
+    ] {
+        assert!(last.text.contains(words), "{words}: {}", last.text);
+    }
+    let asked = said_to(skiff, "HARBOR");
+    let last = asked.last().expect("its session is asked");
+    assert_eq!(last.intent, Some(Intent::Question), "so its turn starts");
+    assert!(
+        last.text.contains("You run again here, on skiff"),
+        "{}",
+        last.text
+    );
+}
+
+// The same seat, on the room it left: that node asks the node of the
+// machine the carry went to, at its own look at the carries it
+// ordered, and on that node's yes alone runs the session again where
+// it left, by the road every carry that started nothing is brought
+// back by.
+#[tokio::test]
+async fn a_carry_failed_at_its_answer_brings_its_session_back_once_where_it_went_says_none_began() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, began) = failed_at_its_answer(dir.path(), "tern").await;
+    let (mut lines, mut writing) = carried(&skiff, &terns_end()).await;
+    skiff.settle_carries();
+    let asked = heard(&mut lines).await;
+    assert_eq!(
+        asked["asked"],
+        json!({"Unbegun": {"session": "s-harbour"}}),
+        "tern is asked after the arrival, by its session"
+    );
+    let yes = json!({"ask": asked["ask"], "reply": {"Ok": "Noted"}});
+    said(&mut writing, &yes).await;
+    comes_back_unbegun(&skiff, dir.path(), began).await;
+    assert!(
+        handover_of(&skiff).join("s-harbour.started").exists(),
+        "the start's own mark stays, so a later carry names its start otherwise"
+    );
+    skiff.settle_carries();
+    assert!(
+        handed_nothing(&mut lines).await,
+        "and a carry no longer failed at its answer step is asked after no more"
+    );
+}
+
+// Only a yes in that node's own words acts (a lead's term of 9
+// December 2026): a no leaves the session closed as it was, the
+// carry failed at its answer step, and the carry waits before it is
+// asked after again, so a machine that says no for good is asked a
+// few times an hour and not at every look.
+#[tokio::test]
+async fn a_carry_whose_arrival_isnt_said_to_have_begun_none_brings_none_back_and_waits() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, began) = failed_at_its_answer(dir.path(), "tern").await;
+    let (mut lines, mut writing) = carried(&skiff, &terns_end()).await;
+    skiff.settle_carries();
+    let asked = heard(&mut lines).await;
+    assert!(
+        asked["asked"].get("Unbegun").is_some(),
+        "tern is asked after the arrival: {asked}"
+    );
+    let why = "tern can't say that arrival began no session: it stands here, running";
+    let no = json!({"ask": asked["ask"], "reply": {"Err": why}});
+    said(&mut writing, &no).await;
+    skiff.settle_carries();
+    assert!(
+        handed_nothing(&mut lines).await,
+        "a look right after asks nothing again"
+    );
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start"
+    );
+    assert_eq!(
+        stands_as(&skiff),
+        (json!("failed"), json!("answer")),
+        "its carry stands failed at its answer step"
+    );
+    assert!(
+        word_left(&skiff, "s-harbour").is_none()
+            && !handover_of(&skiff).join("s-harbour.unbegun").exists(),
+        "and nothing is said or marked in its handover"
+    );
+    assert_eq!(told_kept(&skiff, began), 1, "nor is anybody told again");
+}
+
+// The yes is of one start: the one this carry asked of that machine.
+// Where the start marked beside the done file names another machine,
+// a later carry's, the yes says nothing of it, and nothing is
+// started here.
+#[tokio::test]
+async fn a_yes_of_a_start_marked_as_another_machines_brings_none_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, began) = failed_at_its_answer(dir.path(), "heron").await;
+    let (mut lines, mut writing) = carried(&skiff, &terns_end()).await;
+    skiff.settle_carries();
+    let asked = heard(&mut lines).await;
+    let yes = json!({"ask": asked["ask"], "reply": {"Ok": "Noted"}});
+    said(&mut writing, &yes).await;
+    skiff.settle_carries();
+    assert!(
+        handed_nothing(&mut lines).await,
+        "a look right after asks nothing again"
+    );
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start"
+    );
+    assert_eq!(
+        stands_as(&skiff),
+        (json!("failed"), json!("answer")),
+        "its carry stands failed at its answer step"
+    );
+    assert_eq!(told_kept(&skiff, began), 1, "and nobody is told again");
+}
+
+// The hold the far machine answered the start with is kept beside
+// the carry's line as the start is answered, so the far node is
+// asked after that very hold, by a node started again too.
+#[tokio::test]
+async fn a_carry_is_asked_after_by_the_hold_its_start_was_answered_with() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    harness_knows_unsent(&skiff);
+    tern_stands_ready(&skiff);
+    let (mut lines, mut writing) = carried(&skiff, &terns_end()).await;
+    let one = crate::carry::Done {
+        session: "s-harbour".to_owned(),
+        started_before: None,
+    };
+    let start = crate::carry::arriving(QUEST, "skiff", "tern", &one, None);
+    let mut arriving = std::pin::pin!(answered(&skiff, Ok(Request::Start(start))));
+    let asked = handed(&mut lines, &mut arriving).await;
+    assert!(
+        asked["asked"].get("Start").is_some(),
+        "the start went to tern's link: {asked}"
+    );
+    let started = json!({"Started": {"machine": "tern", "held": "0a1b2c3d",
+                                     "folder": "/work", "attach": []}});
+    let answer = json!({"ask": asked["ask"], "reply": {"Ok": started}});
+    said(&mut writing, &answer).await;
+    let began_there = tokio::time::timeout(PATIENCE, arriving)
+        .await
+        .expect("the start is answered");
+    assert!(
+        matches!(began_there, Answer::Ok(_)),
+        "tern answered it as started"
+    );
+    fs::write(
+        handover_of(&skiff).join("s-harbour.started"),
+        "s-harbour\ntern\n0a1b\n",
+    )
+    .expect("its start is marked");
+    let why = "HARBOR never ran on tern";
+    carry_fails(&skiff, (&session, began), "WCJQSG", ("answer", why)).await;
+    skiff.settle_carries();
+    let asked = heard(&mut lines).await;
+    assert_eq!(
+        asked["asked"],
+        json!({"Unbegun": {"session": "s-harbour", "held": "0a1b2c3d"}}),
+        "tern is asked after the hold it answered the start with"
+    );
+}
+
+// A stop of the node between keeping that nothing began and the
+// start that brings the session back would leave it closed: the
+// record then holds a failure later than the telling of the first.
+// The node started again reads that as untold, and brings the
+// session back at its look as it does any failed carry a stop left.
+#[tokio::test]
+async fn a_session_whose_bringing_back_a_stop_cut_short_comes_back_at_the_look_after() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, began) = failed_at_its_answer(dir.path(), "tern").await;
+    fs::write(
+        handover_of(&skiff).join("s-harbour.unbegun"),
+        "s-harbour\ntern\n",
+    )
+    .expect("that it began nothing is marked");
+    let failure = json!({"failed": format!("s-harbour:{began}"), "step": "start-unsent",
+                         "said": jiff::Timestamp::now().to_string(),
+                         "why": "tern's node answered that the arrival began no session there",
+                         "asked": {"by": "Person"}});
+    ordered::keep(&skiff.carries, &failure).expect("its failure is kept");
+    // As a node started again stands: it kept none of this itself.
+    let mut again = skiff.clone();
+    again.kept_failed = Arc::default();
+    again.settle_carries();
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(told_again(&again, began))).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "its holder is given pi's bare resume of it: {given:?}"
+    );
+}
+
+// What a look asks after is one thing: a carry kept as failed at its
+// answer step whose session rests closed. One failed at its start
+// step may have an ask out that begins a session yet; one whose
+// session a hold here names runs here or is about to; and an end
+// that doesn't say it carries the ask can't read one. Each is asked
+// nothing, as before there was an ask.
+#[tokio::test]
+async fn a_look_asks_after_no_carry_failed_at_its_start_or_held_here_nor_of_an_older_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    let why = "HARBOR didn't start on tern: tern answered nothing";
+    carry_fails(&skiff, (&session, began), "WCJQSG", ("start", why)).await;
+    let (mut lines, _writing) = carried(&skiff, &terns_end()).await;
+    skiff.settle_carries();
+    assert!(
+        handed_nothing(&mut lines).await,
+        "a carry failed at its start step is asked after by none"
+    );
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _) = failed_at_its_answer(dir.path(), "tern").await;
+    let _join = joined(dir.path(), "5e551011");
+    let (mut lines, _writing) = carried(&skiff, &terns_end()).await;
+    skiff.settle_carries();
+    assert!(
+        handed_nothing(&mut lines).await,
+        "nor one whose session a hold here names"
+    );
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _) = failed_at_its_answer(dir.path(), "tern").await;
+    let older = json!({"Carry": {"machine": "tern", "reopens": true}});
+    let (mut lines, _writing) = carried(&skiff, &older).await;
+    skiff.settle_carries();
+    assert!(
+        handed_nothing(&mut lines).await,
+        "nor is an end that doesn't say it carries the ask handed one"
+    );
+}

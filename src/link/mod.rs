@@ -95,6 +95,7 @@ pub(crate) mod stubs;
 mod takeover;
 pub mod tally;
 pub mod too_old;
+mod unbegun;
 pub(crate) mod usable;
 mod waiting;
 pub mod ways;
@@ -507,6 +508,22 @@ pub enum Frame {
         /// Whether the mark is lifted, where it is laid otherwise.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         lift: bool,
+    },
+    /// Ask the other end's node whether the arrival of a carried
+    /// session this end's machine asked it began no session there
+    /// ([`crate::wire::Unbegun`]), answered by [`Frame::Started`]:
+    /// that none did, or why that can't be said. An end hands it to
+    /// its node only where something proved which machine the other
+    /// end is.
+    Unbegun {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// The session the arrival would have run.
+        session: String,
+        /// The hold the arrival's start was answered with, where the
+        /// asking node kept it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        held: Option<String>,
     },
     /// Have the other end's machine take a signed build
     /// ([`crate::take`]).
@@ -2541,6 +2558,7 @@ fn awaited(frame: &Frame) -> bool {
         | Frame::Update { .. }
         | Frame::Stood { .. }
         | Frame::Stays { .. }
+        | Frame::Unbegun { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
         | Frame::Unrun { .. }
@@ -2757,6 +2775,7 @@ const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Update { .. }
         | Frame::Stood { .. }
         | Frame::Stays { .. }
+        | Frame::Unbegun { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
         | Frame::Unrun { .. }
@@ -2862,6 +2881,7 @@ const fn asks(frame: &Frame) -> bool {
             | Frame::Update { .. }
             | Frame::Stood { .. }
             | Frame::Stays { .. }
+            | Frame::Unbegun { .. }
             | Frame::Take { .. }
             | Frame::Carry { .. }
             | Frame::End { .. }
@@ -4594,6 +4614,10 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
         Asked::Update => (said.updates, "be asked to update"),
         Asked::Stood => (said.stood, "say how its take went"),
         Asked::Stays { .. } => (said.stays, "be asked to stay on the build it runs"),
+        Asked::Unbegun { .. } => (
+            said.unbegun,
+            "say whether an arrival began no session there",
+        ),
         Asked::Take(take) | Asked::Passed(take) if take.kind == crate::take::Kind::Pi => {
             (said.takes && said.takes_pi, "be asked to take pi")
         }
@@ -6990,6 +7014,7 @@ impl<S: Store> End<S> {
             }
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
             of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
+            Frame::Unbegun { ask, session, held } => self.unbegun(ask, session, held),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
             }
@@ -7317,12 +7342,11 @@ impl<S: Store> End<S> {
         match frame {
             // A sibling room's start of a carried session's arrival is
             // judged as it's answered ([`Self::answer_arrival`]), by
-            // the word of the end that made this machine.
-            Frame::Start { start, .. } if self.asks_an_arrival(start) => None,
-            // The arrival of a carry this end itself asked the room
-            // to make back here for the person is handed to this
+            // the word of the end that made this machine. And the
+            // arrival of a carry this end itself asked the room to
+            // make back here for the person is handed to this
             // machine's node ([`Self::answer_back`]).
-            Frame::Start { start, .. } if self.carried_back(start) => None,
+            Frame::Start { start, .. } if self.asks_an_arrival(start) || self.carried_back(start) => None,
             // The one start a worker may ask, a gate, is judged as it's
             // answered ([`Self::answer_gate`]). Only a worker's goes to
             // the gate: one from an end yet to say what it declares
@@ -7440,6 +7464,10 @@ impl<S: Store> End<S> {
             // Judged as it's answered ([`Self::stood`]), by what proved
             // the link: a room beside this one may ask as its maker may.
             | Frame::Stood { .. }
+            // Judged as it's answered ([`Self::unbegun`]), by what
+            // proved the link, and again by this machine's node: a
+            // machine asks it of an arrival its own carry asked here.
+            | Frame::Unbegun { .. }
             // Made whole before a frame is weighed ([`patch::Heard`]), so
             // one is weighed as a presence.
             | Frame::Patch { .. }
@@ -8407,6 +8435,7 @@ impl<S: Store> End<S> {
             Asked::Update => Frame::Update { ask: id },
             Asked::Stood => Frame::Stood { ask: id },
             Asked::Stays { lift } => Frame::Stays { ask: id, lift },
+            Asked::Unbegun { session, held } => unbegun::asks(id, session, held),
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry {
@@ -29665,6 +29694,7 @@ mod tests {
             brakes: true,
             homes: true,
             lists: true,
+            unbegun: true,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),
@@ -64751,6 +64781,86 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// What skiff, a room kestrel made, answers `carrier`'s asks
+    /// whether the arrival of a session began no session there, by
+    /// its session alone and then with the hold its start was
+    /// answered with, each as JSON, and what its node was asked for
+    /// them.
+    async fn arrival_asked_after_of_skiff(carrier: Carrier) -> (Vec<Value>, Vec<Value>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let starting = steering(&kept);
+        let mut asks = braking_node(&starting.node);
+        let (mut lines, mut far) = skiff_opened_by(carrier, &kept, starting).await;
+        let asked = "{\"Unbegun\":{\"ask\":1,\"session\":\"s-harbour\"}}\n\
+                     {\"Unbegun\":{\"ask\":2,\"session\":\"s-harbour\",\"held\":\"0a1b2c3d\"}}\n";
+        far.write_all(asked.as_bytes()).await.expect("it asks");
+        let mut answers = started_for(&mut lines, &[1, 2]).await;
+        let answers = [1, 2].map(|ask| answers.remove(&ask).expect("answered"));
+        let answers = answers.map(|reply| serde_json::to_value(reply).expect("a reply is JSON"));
+        // Each ask is answered only once its node answered or its end
+        // refused it, so all the node was asked is heard by now.
+        let asked = std::iter::from_fn(|| asks.try_recv().ok()).collect();
+        (answers.to_vec(), asked)
+    }
+
+    // The first seat carried between two rooms by its own word, 9
+    // December 2026, was answered as started on the room beside,
+    // where its arrival began no session, and rested closed on the
+    // room it left: only the node it went to can say none began. The
+    // room it left asks that node over their link, and the end hands
+    // the ask to its node as that machine's, for any end something
+    // proved to be the machine it says and for no other. Its node
+    // judges again who hands it the ask.
+    #[tokio::test]
+    async fn an_ask_after_an_arrival_is_handed_to_its_node_for_an_end_something_proved_alone() {
+        let answered = json!({"Ok": {"Stays": {"machine": "skiff", "stands": "as skiff read it"}}});
+        for (carrier, from) in [
+            (Carrier::Sibling, "tern"),
+            (Carrier::Maker, "kestrel"),
+            (Carrier::Line, "kestrel"),
+        ] {
+            let (answers, mut asked) = arrival_asked_after_of_skiff(carrier).await;
+            assert_eq!(
+                answers,
+                [answered.clone(), answered.clone()],
+                "{carrier:?}: what its node answered goes back as it answered"
+            );
+            // The two are handed on apart, so in either order.
+            asked.sort_by_key(|asked| asked["Unbegun"]["held"].is_string());
+            assert_eq!(
+                asked,
+                [
+                    json!({"Unbegun": {"session": "s-harbour", "from": from}}),
+                    json!({"Unbegun": {"session": "s-harbour", "held": "0a1b2c3d",
+                                       "from": from}}),
+                ],
+                "{carrier:?}: its node is told which machine asks, and the hold where one is said"
+            );
+        }
+        let before = crate::lines::said().len();
+        let (answers, asked) = arrival_asked_after_of_skiff(Carrier::Unkeyed).await;
+        let why = "skiff says whether an arrival began no session only over a link something \
+                   proved the other end of, which this one isn't";
+        let refused = json!({"Err": why});
+        assert_eq!(
+            answers,
+            [refused.clone(), refused],
+            "an end no key proved is refused"
+        );
+        assert_eq!(asked, [Value::Null; 0], "and its node is asked nothing");
+        let said = crate::lines::said().into_iter().skip(before);
+        let said: Vec<_> = said.filter(|line| line.ends_with(why)).collect();
+        let line =
+            format!("kestrel asked whether an arrival began no session here, refused: {why}");
+        assert_eq!(
+            said,
+            [line.clone(), line],
+            "and skiff's log says who was refused, and why"
+        );
     }
 
     // Council 000156, 7 December 2026: a room's node that was asked

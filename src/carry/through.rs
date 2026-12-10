@@ -2395,7 +2395,8 @@ fn read_done(
     session: &str,
 ) -> Option<Result<(Done, String), String>> {
     let mark = handover.join(format!("{session}{STARTED}"));
-    if marked(path, &mark) || back_marked(path, &handover.join(format!("{session}{CARRY_BACK}"))) {
+    let back = handover.join(format!("{session}{CARRY_BACK}"));
+    if started_from(handover, path, session) || back_marked(path, &back) {
         return None;
     }
     let read = match done_read(path) {
@@ -2981,7 +2982,7 @@ fn forget_stale(handover: &Path, keeping: &BTreeSet<String>) -> Result<Vec<Strin
             continue;
         }
         let done = handover.join(format!("{session}{DONE}"));
-        if done.exists() && !marked(&done, &handover.join(format!("{session}{STARTED}"))) {
+        if done.exists() && !started_from(handover, &done, session) {
             continue;
         }
         match fs::remove_file(&path) {
@@ -2993,6 +2994,60 @@ fn forget_stale(handover: &Path, keeping: &BTreeSet<String>) -> Result<Vec<Strin
     }
     forgotten.sort();
     Ok(forgotten)
+}
+
+/// How the name of the mark beside a done file whose marked start
+/// began no session ends ([`mark_unbegun`]).
+pub const UNBEGUN: &str = ".unbegun";
+
+/// Marks `session`'s done file in `handover` as one whose start on
+/// `to` began no session there, which only that machine's node says.
+/// A carry reads a done file whose start was marked no later than
+/// this mark as not started from ([`started_from`]), so this
+/// machine's node may bring its session back from it. The start's
+/// own mark stays, so a carry taken later names its start otherwise
+/// than the one that began nothing, and a start marked after this
+/// says the session left again.
+///
+/// # Errors
+///
+/// Where `session` is no name a file beside its done file could
+/// have, the start marked there names no machine or another than
+/// `to`, since the word is of that one start alone, or the mark
+/// can't be written.
+pub fn mark_unbegun(handover: &Path, session: &str, to: &str) -> Result<(), String> {
+    if !names_a_mark(session) {
+        return Err(format!(
+            "{} is no name a file beside its done file could have",
+            escaped_and_cut(session, STRAY_NAMED)
+        ));
+    }
+    match started_on(handover, session) {
+        Some((Some(on), _)) if on == to => {}
+        Some((on, _)) => {
+            let on = on.map_or_else(
+                || "no machine".to_owned(),
+                |on| escaped_and_cut(&on, STRAY_NAMED),
+            );
+            return Err(format!(
+                "the start marked beside its done file names {on}, so that it began \
+                 nothing on {to} says nothing of it"
+            ));
+        }
+        None => return Err("no start is marked beside its done file".to_owned()),
+    }
+    let said = format!("{session}\n{to}\n");
+    laid_whole(handover, &format!("{session}{UNBEGUN}"), said.as_bytes())
+}
+
+/// Whether the done file at `done`, `session`'s in `handover`, was
+/// started from: its start is marked ([`marked`]), and no mark as
+/// young as that one says the start began no session
+/// ([`mark_unbegun`]).
+fn started_from(handover: &Path, done: &Path, session: &str) -> bool {
+    let mark = handover.join(format!("{session}{STARTED}"));
+    let unbegun = handover.join(format!("{session}{UNBEGUN}"));
+    marked(done, &mark) && !marked(&mark, &unbegun)
 }
 
 /// Whether `mark` says the done file at `done` started: a mark no older

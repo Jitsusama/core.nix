@@ -555,6 +555,16 @@ areas sharing one would hide one from a reader:
   and the rest wait until one ends, whether or not a link has said
   their machines' names yet; a way that keeps no name is counted
   thirty seconds, and a named one that hangs five minutes.
+- `unbegun.rs`: an arrival that began no session. A room answers the
+  end of its link with the machine that asks that none began only
+  where no hold there names the session, none of it waits and none
+  was ever present, says which where it can't, and answers no other
+  asker. The node that carried a session on asks after a carry failed
+  at its answer step, by its session and the hold its start was
+  answered with, and on that yes alone brings the session back, at
+  the look after a stop too; a no, or a yes of a start marked as
+  another machine's, brings none back, and the carry waits before it
+  is asked after again.
 - `unnamed.rs`: a machine no way in names any more. One a way once
   named, that no way the node keeps names, no link reached this run,
   the book holds no make of and names no room, and no session is kept

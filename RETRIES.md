@@ -25,6 +25,7 @@ named. Where the code holds a number or a name, it is named beside it.
 | Launcher «Reopen Them All» | Y2YBTS, 0AC8C136 | every session held on another machine joined AT ONCE | no pace (its own machine's are 2 s apart) | none | NONE | N joins in one instant |
 | Receptors' reader, changes | J181AW | GitHub, never a room | fixed 60 s after a round ends | none | one timer a machine | one query a batch |
 | Receptors' reader, Slack | J181AW | Slack, never a room | fixed 30 s | none | one daemon a machine | one round of counts |
+| A node asking after an arrival (§10) | Q6MSGA | nothing: one ask over a link that stands | 60 s doubling to 15 min, a carry | none | one ask a machine a look, four carries a look, a day a carry | one listing of its holds, a look at its presences and records |
 
 9 Dec 17:49Z, guessed from the code and two times: the tunnel returning
 moved home's address; the hurry woke all 55 waiting links in one 3 s look;
@@ -410,3 +411,40 @@ Proved in `src/link/tests/node_away.rs`: a start asked with the node
 three seconds away is started once it is back; each kind is refused at
 its bound in the old words; of nine asked at once, one is refused and
 eight are handed on, no two in the same quarter second.
+
+## 10. Asking After an Arrival
+
+A node that carried a session on, and kept the carry as failed at its
+answer step, asks the node of the machine the carry went to whether the
+arrival began no session there (`Unbegun`), at its own look at its
+carries: each minute, and as a session is seen to move. It dials nothing,
+so it takes no turn of the budget (§4): the ask rides the link that
+stands, under that link's own wait for an answer, and where no link
+stands nothing is asked and nothing is dialled for it. The numbers are in
+`src/node/unbegun.rs`.
+
+1. ONE ASK A MACHINE A LOOK, AND FOUR CARRIES A LOOK (`ASKED_EACH`), of the
+   newest carry of each session alone. A look whose asks are out still
+   asks none beside them.
+2. A CARRY NOT ANSWERED YES WAITS: 60 s (`AGAIN_AFTER`), doubled each time
+   to 15 min (`AGAIN_MOST`), whatever came back: a no, a refusal, a node
+   too old for the ask, no link, no answer. So one carry costs its far end
+   seven asks in its first hour and four an hour after. No jitter: no
+   connection is opened, and each node asks at its own look's phase.
+3. IT ENDS. A carry is asked after for a day from when it was ordered
+   (`ASKED_FOR`), about a hundred asks at the most, and then rests closed
+   until a person opens it. One answered yes is asked after no more, nor
+   one whose session stands or is held here again, or is seen held where
+   it went.
+4. WHAT AN ASK COSTS THE FAR END: one listing of its holds and a look at
+   its presences and its records of sessions, off its loop. It answers
+   only the end of its link with the machine that asks, so no session
+   there or here can make it read.
+5. THE WAITS ARE KEPT WHILE THE NODE RUNS. A node started again asks each
+   such carry at its first look, once: a take of every room at once has
+   each room ask after what it left, one ask a machine.
+
+Red cases, in `src/node/tests/unbegun.rs`: a carry answered no is asked
+after by no look right after; a carry failed at another step, one whose
+session a hold here names and an end that doesn't say it carries the ask
+are each asked nothing.
