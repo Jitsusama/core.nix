@@ -872,6 +872,14 @@ check 1 has "${log}" $'\n'"some: a word of ssh's own" \
   "an ssh address whose key ends in a slash so written asks the host before it"
 check 1 has "${log}" "who@far.invalid: an @ of ssh's own" \
   "and an @ in what git says of that fetch stands, no key's tail being the @ alone"
+# Nor where a key is a percent sign's writing of no letter at all,
+# which read as git reads the others leaves the @ alone.
+orders
+GIT_SSH="${work}/far/ssh" WRITERS_GATE_FROM="ssh://%00@host.invalid/main" \
+  ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" "who@far.invalid: an @ of ssh's own" \
+  "an @ in what git says stands where a key read by its percent signs is the @ alone"
+check 1 lacks "${log}" "%00" "and the key is left out as it was handed"
 # Ssh's short form is handed on as it stands, a percent sign in it
 # no letter written otherwise: what stood between its colon and its
 # @ is left out of git's words whole, not from a slash so written.
