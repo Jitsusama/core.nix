@@ -861,6 +861,24 @@ def to_a_mark_s_line(
     shot(pictures, "22b-y-to-a-mark")
     press("'a")
     desk.held(midway, "a quote and the letter hadn't gone back to the line named, after a copy")
+    by_the_arrows(desk, pictures, midway)
+
+
+def by_the_arrows(desk: Desk, pictures: Path, midway: Callable[[], bool]) -> None:
+    """Move by the arrows as by the letters each is, and copy by one after y.
+
+    Up goes to the line over the one midway, where y before Down copies it and
+    the one midway as y and j do, and Down comes back to the line midway.
+    """
+    press("-k", "Up", "y", "-k", "Down")
+    desk.held(
+        lambda: copied() == [MIDWAY.replace("100", "99"), MIDWAY],
+        "Up, then y and Down, hadn't copied the line over the one midway and that one",
+    )
+    shot(pictures, "22c-y-by-an-arrow")
+    press("-k", "Down", "yy")
+    desk.held(lambda: copied() == [MIDWAY], "Down hadn't come back to the line midway")
+    desk.held(midway, "the arrows had moved the view from the line midway")
 
 
 def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:

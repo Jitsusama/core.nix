@@ -15,7 +15,8 @@
 //! the `y` and one after it are multiplied, as his editor
 //! multiplies them, and the keys waiting are said where a count is,
 //! as its `showcmd` says them. Any other key is spent with those
-//! waiting and said not to be here, Escape aside. A `'` or a
+//! waiting and said not to be here, Escape aside. An arrow is the
+//! letter whose motion it is (modes.rs, `moving`). A `'` or a
 //! backtick after the `y` waits for a mark's letter or the same
 //! key again, and copies up to that place: by `'` the whole lines
 //! from the cursor's to its line, by the backtick what stands
@@ -28,7 +29,7 @@ use std::time::Instant;
 use alacritty_terminal::index::Point;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::{Does, Jump, MOVES, Modes, Motion, Object, Of, named};
+use super::{Does, Jump, Modes, Motion, Object, Of, moving, named};
 use crate::language;
 
 /// What `y` takes from Normal.
@@ -143,8 +144,9 @@ impl Modes {
             // After a count his editor's % goes to that percent of
             // the lines, and so it copies to that line.
             (None, KeyCode::Char('%')) if plain && counted => Some(Taken::Percent),
-            (None, KeyCode::Char(moves)) if plain && MOVES.contains(moves) => {
-                Some(Taken::By(Motion::of(moves)))
+            // An arrow is its letter here too, as his editor's is.
+            (None, _) if moving(key).is_some() => {
+                moving(key).map(|moves| Taken::By(Motion::of(moves)))
             }
             (Some(way @ ('i' | 'a')), KeyCode::Char(names)) if plain => {
                 Of::named(names).map(|of| {

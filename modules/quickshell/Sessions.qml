@@ -4583,16 +4583,17 @@ Singleton {
     }
 
     // Whether the window with the keys shows `session`: its own window,
-    // or a portal showing its cell. A cell he watches through the portal
-    // had no window here, so what asks «is he looking at it» answered no
-    // for every room's session and yes for a session of this machine in
-    // the same state (Joel, 2026-12-10: "cloud machines and non cloud
-    // machines need to be treated the same").
-    function focusShows(session) {
+    // or a portal showing its cell, `cell` being what focusCell read for
+    // this pass. A cell he watches through the portal had no window here,
+    // so what asks «is he looking at it» answered no for every room's
+    // session and yes for a session of this machine in the same state
+    // (Joel, 2026-12-10: "cloud machines and non cloud machines need to
+    // be treated the same").
+    function focusShows(session, cell) {
         if (session.window && String(session.window.id) === String(Niri.current))
             return true;
         const address = PiSource.capitals(String(session.address ?? ""));
-        return address !== "" && portalShowing(focusedWindow()) === address;
+        return address !== "" && cell === address;
     }
     // The window niri says has the keys, as niri lists it, or else as the
     // windows daemon's records have it; none for none.
@@ -4601,42 +4602,49 @@ Singleton {
         return Niri.windows[current]
             ?? Object.values(windowsKept).find(window => String(window.id) === current);
     }
-    // The file the portal in `window` says its cell in, by name, with the
-    // cell it was opened on, or "" for a window no portal's file is read
-    // for. One the launcher opened is known by the address in its name
-    // (portalNamed), in the capitals every address is minted in, as the
-    // portal was given it. Any other is known by the pid of the kitty drawing it,
-    // where he typed `portal` in a terminal of his own, as every join of
-    // his on 2026-12-10 began; never the sessions' kitty's, whose one pid
-    // draws every window the launcher opens, each portal among them
-    // writing over that name, nor a window opened under a session's class
-    // while that kitty's pid isn't known.
+    // The file the portal in `window` says its cell in, by name, or ""
+    // for a window no portal's file is read for. One the launcher opened
+    // is known by the address in its name (portalNamed), in the capitals
+    // every address is minted in, as the portal was given it. Any other
+    // is known by the pid of the kitty drawing it, where he typed `portal`
+    // in a terminal of his own, as every join of his on 2026-12-10 began;
+    // never the sessions' kitty's, whose one pid draws every window the
+    // launcher opens, each portal among them writing over that name, nor
+    // a window opened under a session's class while that kitty's pid
+    // isn't known, nor one whose pid niri doesn't say. While that pid
+    // isn't known a window another program named as a portal's is read
+    // as one (drawnHere), and shows what the true portal's file says.
     function portalFile(window) {
         const named = String(window?.opened ?? "");
-        if (aPortalsName(named) && drawnHere(window)) {
-            const on = portalOpenedOn(named);
-            return { name: on, on };
-        }
-        const ours = named.startsWith("pi-") || String(window?.pid) === sessionsKittyPid;
-        return { name: ours ? "" : `kitty-${window?.pid}`, on: "" };
+        if (aPortalsName(named) && drawnHere(window))
+            return portalOpenedOn(named);
+        const pid = String(window?.pid ?? "");
+        const ours = named.startsWith("pi-") || pid === sessionsKittyPid;
+        return ours || !SessionWindows.aPid(pid) ? "" : `kitty-${pid}`;
     }
-    // The cell the portal in `window` shows now, in capitals, or "" where
-    // it holds no portal the shell can tell of. The portal writes it as
-    // he moves from cell to cell inside (modules/portal), and its line is
-    // believed only while the portal that wrote it runs, so one killed
-    // before it took its file away spares no bell from then on. Read as
-    // it's asked, a small file and a line of /proc, never watched: it is
-    // asked once for each new want, and a watch on a folder of files that
-    // come and go would run for every move he makes. A window the
-    // launcher opened whose portal has written none yet shows the cell it
-    // was opened on.
-    function portalShowing(window) {
-        const file = portalFile(window);
-        const text = readNow(`${Quickshell.env("XDG_RUNTIME_DIR")}/portal/shows/${file.name}`);
-        if (text.trim() === "")
-            return file.on;
-        const said = SessionWindows.shown(text);
-        const runs = said !== null && readNow(`/proc/${said.pid}/comm`).trim() !== "";
+    // The cell the portal in the window with the keys shows now, in
+    // capitals, or "" where that window holds no portal the shell can
+    // tell of. The portal keeps its file only while its terminal has the
+    // keys, and writes it again as he moves from cell to cell inside
+    // (modules/portal), so a tab beside the portal's, or a window held
+    // open after its join ended, shows none. Its line is believed only
+    // whole, and only while the pid it names is a portal's, by the name
+    // the kernel keeps of its program: a portal killed before it took its
+    // file away names a pid another program is given in time, as a
+    // recording's does (Recorder.qml), and a line naming any pid that
+    // runs would be believed for good. A window with no such line shows
+    // none, one the launcher opened included: its portal writes before it
+    // first draws. Read as it's asked, a small file and a line of /proc,
+    // once for a pass over the sessions and never watched: a watch on a
+    // folder of files that come and go would run for every move he makes.
+    readonly property string portalProgram: "portal"
+    function focusCell() {
+        const name = portalFile(focusedWindow());
+        if (name === "")
+            return "";
+        const said = SessionWindows.shown(
+            readNow(`${Quickshell.env("XDG_RUNTIME_DIR")}/portal/shows/${name}`));
+        const runs = said !== null && readNow(`/proc/${said.pid}/comm`) === `${portalProgram}\n`;
         return runs ? PiSource.capitals(said.cell) : "";
     }
     // A file's words as they stand at the ask, or "" for none.

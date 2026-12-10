@@ -163,6 +163,17 @@ LANDINGS = [
         "person": TRY,
     },
 ]
+# The three lines the paused session pins above its input, as the harness says them into its
+# presence, said as the walk began: no earlier than its newest landing, so what it says it
+# landed is its last landing.
+STRIP = {
+    part: {"text": said, "at": LANDED.isoformat()}
+    for part, said in (
+        ("now", "Mending the foot"),
+        ("waitingOn", "Its gate"),
+        ("landed", "Rows are served: merged"),
+    )
+}
 # Landed holds hundreds on Joel's shell, so a run of older ones, past To Try's day and today's
 # count, each going nowhere but read, as the first two do: rows saying the same keys. They
 # run back from noon two days before, so they land on one day whatever the hour: run back
@@ -324,7 +335,13 @@ def shell() -> Iterator[Shell]:
     lay(
         "PAUSED",
         "Paused Quest",
-        {**under, "state": "paused", "landings": LANDINGS, "groups": ["#repo/core-nix"]},
+        {
+            **under,
+            "state": "paused",
+            "landings": LANDINGS,
+            "strip": STRIP,
+            "groups": ["#repo/core-nix"],
+        },
     )
     lay("CLOSED", "Closed Quest", {"state": "idle", "repo": "tidepool"}, closed=True)
     lost_on_the_last_boot()
@@ -972,15 +989,24 @@ def test_a_sessions_drawer_glances_at_six_facts_at_most_and_folds_the_rest(
     # Nor does its row's note, under the same title; found by typing, whom it's under leads.
     note = shell.showing()["selected"]["note"]
     assert note == f"under BOSSES \u00b7 {summary}", note
-    # One that landed something folds what it landed last, out of its glance.
+    # One that says where it stands leads its glance with its own three lines, what it does,
+    # what it waits on and what it landed last, each in its words on its first screen.
     found(shell, "paused quest", "Paused Quest")
+    stands = ["Doing", "Waiting On", "Last Landing"]
     shell.launcher_until(
         lambda shown: (
             shown["drawer"]["shown"]
-            and "Last Landing" not in shown["drawer"]["facts"]
-            and "Last Landing" in shown["drawer"]["nerd"]
+            and shown["drawer"]["facts"][:3] == stands
+            and "Last Landing" not in shown["drawer"]["nerd"]
         )
     )
+    stood = shell.showing()["drawer"]
+    assert shown_first(stood)[:3] == stands, f"its first screen hides where it stands: {stood}"
+    # Each as it's drawn, by its name, its words before when it said them.
+    drawn = dict(zip(stood["drawnFacts"], stood["values"], strict=True))
+    said = [str(drawn.get(name)).split(" \u00b7 ")[0] for name in stands]
+    lines = [text["text"] for text in STRIP.values()]
+    assert said == lines, f"its own words are not what its glance says: {stood}"
 
 
 def test_za_shows_a_sessions_fold_above_its_more_line_its_prose_giving_way(shell: Shell) -> None:
