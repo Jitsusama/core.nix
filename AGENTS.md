@@ -230,7 +230,10 @@ How this repository keeps Joel's repository standard:
   the checks at. Where main moves once more as it lands, or under a
   tip that held it when asked, `land` lays the heads again: three
   times more at most after a push main refused, and otherwise for
-  as long as the pass carries. Nothing built a main
+  as long as the pass carries. Its push is held to the main the tip
+  was made on, so a main set back since refuses it and nothing
+  lands: what was taken out of main stays out until a train is made
+  on main as it is. Nothing built a main
   landed so, so every check is built there, and `--after` refuses it
   until each passed. Heads ready in the same minute may ride one tip,
   each named by its full sha.
