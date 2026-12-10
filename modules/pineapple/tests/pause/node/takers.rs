@@ -117,18 +117,18 @@ fn a_machine_whose_run_did_an_act_is_asked_its_run_at_once_until_a_run_there_fai
     assert_eq!(
         (
             here.batches[6..].to_vec(),
-            asked_with(&here, "mycelium stops drop -- mac").len(),
+            acts_of_mac(&here),
             runs_on(&here, "mac")
         ),
-        (vec![2], 0, 5),
+        (vec![2], 2, 5),
         "known again by that run, it is asked the stop's end by a run too, beside \
          the room's act and with none of its own"
     );
     assert_eq!(
         (acts_of(&here, "room"), runs_on(&here, "room")),
-        (3, 0),
-        "and the room was asked its node at each give of the stop, and no run at \
-         any: {:?}",
+        (4, 0),
+        "and the room was asked its node at each give of the stop and at its end, \
+         and no run at any: {:?}",
         here.asked
     );
 }
