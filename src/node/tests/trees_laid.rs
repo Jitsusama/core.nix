@@ -94,6 +94,49 @@ async fn a_room_holding_all_it_may_starts_the_quests_own_trees_a_proved_end_rela
     );
 }
 
+// A term of the mover's turn-on (10 December 2026): a node easing
+// itself counts whether the room it carries to is full as it judges
+// the carry, then waits up to an hour for the session to leave, and
+// the room may fill meanwhile. The room's node then refuses the
+// session's arrival in the words it refuses any start with before
+// it begins it, which the node that asked reads as nothing begun
+// there: so it keeps the carry as failed with no start sent and
+// runs the session again where it was, as it does where the machine
+// a start went to declined it in those words. The room's maker is
+// answered them bare; a room beside, whose relay a room no person
+// works on takes as an agent's, is answered them behind why it was
+// taken so, and they read the same. Either way the room's holder
+// is given nothing.
+#[tokio::test]
+async fn a_room_holding_all_it_may_refuses_a_sessions_arrival_as_nothing_begun() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, fenced, _placed) = a_room_filled(dir.path());
+    ends_link_with(&mut link, dir.path(), MAKER);
+    ends_link_with(&mut link, dir.path(), BESIDE);
+    let declined = format!("skiff{DECLINED_NOW}skiff {FULL}");
+    let wrapped = relay_refused("skiff", true, "", &declined);
+    for (marked, said) in [
+        ((MAKER, true, true), &declined),
+        ((BESIDE, true, false), &wrapped),
+    ] {
+        let heron = arriving(&fenced, "s-heron", marked.0, Some("HARBOR"));
+        let folder = heron.folder.clone();
+        let refused = relayed_as(&link, dir.path(), marked, heron)
+            .await
+            .expect_err("a session's arrival is refused a room holding all it may");
+        assert_eq!(
+            &refused, said,
+            "in the words of a start it doesn't take now"
+        );
+        assert!(
+            began_nowhere(&Ok(Err(refused.clone())), "skiff", folder.as_deref()),
+            "which whoever asked it reads as nothing begun on skiff: {refused}"
+        );
+        let given = dir.path().join("given");
+        assert!(!given.exists(), "and its holder is given nothing");
+    }
+}
+
 // The same order: the words of a start prove nothing of who carried
 // it, so a room holding all it may starts no trees but those the
 // machine their words name relayed, by the end holding this node's

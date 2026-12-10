@@ -18427,8 +18427,12 @@ impl<S: Store> Shared<S> {
     /// start, so while the person's stop of agents' starts stands, and
     /// on a machine that holds no agent's start in a fence, it isn't
     /// started again at all, which the log alone says. One it failed
-    /// at its start or after
-    /// is brought back by nobody, since a start asked may have landed.
+    /// at its start with no start of it begun anywhere
+    /// ([`CarryStarts::none_left`]), as where the room it goes to
+    /// filled while the session left and refused its arrival, is
+    /// brought back so too where its harness knows that step
+    /// ([`Self::opens_on`]). One it failed at its start otherwise,
+    /// or after, is brought back by nobody.
     /// It carries on from this node's memory, for as long as any carry
     /// carried on waits ([`CARRIED_ON_WITHIN`]): a node stopped before
     /// its session left starts it nowhere.

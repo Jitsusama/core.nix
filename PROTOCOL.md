@@ -10611,10 +10611,24 @@ carry's would be: in the agent fence at the least, whatever it ran
 in. Bringing it back is an agent's start too, so it isn't brought
 back while the person's stop of agents' starts stands, nor on a
 machine that holds no agent's start in a fence; the log alone says
-so. One whose carry failed
-at its start or after is brought back by nobody, since a start asked
-may have landed: a stop made once the carry was kept fails it there,
-as does a start `to` refuses.
+so. One whose carry failed at its start is brought back so too
+where every start the carry asked began nowhere and its harness
+knows that step (`start-unsent`, Carrying a Quest): so it is where
+`to` was stopped after the share, and where `to` filled while the
+session left and its node refuses the arrival before it begins it,
+in the words of a start it doesn't take now. A whole carry asks a
+start of the quest's own trees too: where that one begins on `to`,
+as a room holding all it may still begins it, a start began and the
+session is not brought back. Where a start's answer was lost or
+says anything else, and at any step after its start, it is brought
+back by nobody, since a start asked may have landed. Nor is one
+whose start this machine's own node refused before it placed it
+anywhere, as any refusal by its own book of starts is: the person's
+stop of agents' starts here, made once the carry was kept, and the
+limits pacing agents among them. Such a start is counted among no
+starts that began nowhere, so the carry fails at its start and the
+session stays closed, then and once the stop is let go, its failure
+told as any carry's that failed at its start is.
 
 Run with `--eases-sleep FOLDER` too, the node asks the harness to
 park each session it chose to sleep, rather than only saying so. The
