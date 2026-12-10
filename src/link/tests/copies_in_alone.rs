@@ -422,3 +422,24 @@ async fn the_machine_that_dials_in_is_said_no_machine_this_one_links() {
         "skiff links wren itself and says so to no machine that dials it to keep copies"
     );
 }
+
+// The link keeper's row on the design: an end says its machine as
+// its link opens and again each minute whether or not the far end
+// said what it holds, so letting that word go leaves the far end
+// told this machine stands, and its link is not ended as silent.
+#[tokio::test(start_paused = true)]
+async fn the_machine_that_dials_in_is_said_this_machine_each_minute_whatever_it_says() {
+    let (skiff_end, far_reading, mut far_writing) =
+        skiff_dialled_by_tern(Memory::default(), None, None);
+    says(&mut far_writing, &[Frame::Hello(realm("tern").hello())]).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    let first = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    let (more, again) = machine_again(&mut lines).await;
+    assert!(
+        again.is_some(),
+        "skiff says its machine as the link opens and again at a keep, to a far end \
+         that said its hello and no more: {first:?} then {more:?}"
+    );
+    far_writing.shutdown().await.expect("the far end closes");
+    let _ = skiff_end.await;
+}
