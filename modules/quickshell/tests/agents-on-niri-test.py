@@ -5640,20 +5640,22 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
 
 
 ASKS_VOID_ALONE = "asks the void, and starts nothing"
-ASKS_VOID = f"{ASKS_VOID_ALONE}: a colon after cell starts it"
 
 
 def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
     shell: Shell,
 ) -> None:
-    """Over a line that names a cell yet asks, the foot says it's the void's and how to start it.
+    """Over a line that names a cell yet asks, the foot says it's the void's, and no more here.
 
     A line that begins a start but bears a mark that asks goes to the void, since a paid
     cell started by a question costs more than a task the void is asked to start. The foot
     said over it what it says over any line, so a task that only bore the mark, as one
     naming `a ?? b` does, read as a start until none came (a council, 2026-12-10). It says
-    which it is before his Return, and the colon it names makes a start of the same words.
-    Over a line no colon after its cell would start, it names none.
+    which it is before his Return. The colon that would make a start of the same words is
+    named only where that start would begin somewhere: here the places are unlisted, the
+    colon'd line's own foot says nothing starts, and this case once waited for a telling
+    that a colon after its cell starts it, then typed it and read that it doesn't (a
+    council, 2026-12-10).
     """
     line = shell.ipc("line")
     task = "mend the a ?? b fallback"
@@ -5665,7 +5667,9 @@ def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
         asks = f"start a cell to {task}"
         shell.send_chars(asks)
         shell.launcher_until(
-            lambda shown: shown["line"]["typed"] == asks and shown["line"]["about"] == ASKS_VOID
+            lambda shown: (
+                shown["line"]["typed"] == asks and shown["line"]["about"] == ASKS_VOID_ALONE
+            )
         )
         asked = shell.showing()["line"]
         # Said whole, the keys giving way to it, as a start's own words are: with no line
@@ -5690,7 +5694,7 @@ def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
         shell.launcher_until(
             lambda shown: shown["line"]["typed"] == "" and shown["line"]["about"] == "to the void"
         )
-        # A colon after its cell wouldn't start this one, so the foot names none.
+        # A colon after its cell wouldn't start this one anywhere, so the foot names none.
         turned = "start a cell or wait?"
         shell.send_chars(turned)
         shell.launcher_until(

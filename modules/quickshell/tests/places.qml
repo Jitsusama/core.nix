@@ -2335,13 +2335,14 @@ QtObject {
                     ? { failed: "its node didn't answer", unread: true }
                     : { failed: "its node didn't answer" }),
                     [{ failed: "its node gave no answer in time", late: true }]));
-        const spans = { pace: 2000, patience: 15000 };
-        expect("a start ended unanswered is waited on for 75 s of the shell's own timers, "
-            + "a listing ended unanswered counting its patience, and no longer",
-            [[0, false], [72000, false], [74999, false], [75000, false], [76000, false],
-                [0, true], [58000, true], [59999, true], [60000, true], [90000, true]]
-                .map(([waited, unanswered]) => SessionStarts.lateWait(waited, unanswered, spans)),
-            [2000, 74000, 76999, -1, -1, 17000, 75000, 76999, -1, -1]);
+        expect("a start ended unanswered waits its 75 s, looks once more where the listing "
+            + "that would end its wait had no answer, and then ends",
+            [[-2000, false, false], [74999, false, false], [74999, true, true],
+                [75000, false, false], [75000, true, false], [75000, true, true],
+                [90000, false, true]]
+                .map(([waited, unanswered, looked]) =>
+                    SessionStarts.lateAt(waited, unanswered, looked)),
+            ["waits", "waits", "waits", "ends", "looks", "ends", "ends"]);
         expect("an ask is said by its words up to the program's own",
             [["mycelium", "--realm", "harbour", "start", "--folder", "/a b", "--", "pi", "--",
                 "told"], ["mycelium", "--realm", "harbour", "holds"]]

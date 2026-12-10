@@ -603,8 +603,7 @@ impl<Out: Write> Window<Out> {
                         Does::Select(span) => self.selects(span, selecting),
                         Does::Yank => self.yanks()?,
                         Does::Yanks(taken, times) => self.yanks_from_normal(taken, times)?,
-                        Does::OtherEnd => self.joined.other_end(),
-                        Does::Object(object, times) => self.takes(object, times),
+                        Does::OtherEnd | Does::Reselect | Does::Object(..) => self.reselects(&does),
                         Does::Pick => self.picks(),
                         Does::Repick => self.picks_again(),
                         Does::Copy(count) => self.copies(count)?,
@@ -7896,6 +7895,37 @@ mod tests {
             .split_once(" \u{b7} ")
             .map_or(right, |(first, _)| first);
         (at_left(line), first)
+    }
+
+    #[test]
+    fn g_v_selects_again_what_was_last_selected_on_the_cell_or_the_line_says_why_not() {
+        let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
+        opened.until("five");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("gv");
+        let none = (" NOR", "nothing selected here yet");
+        assert_eq!(sides(&opened.rows()[7]), none);
+        assert_eq!(lit(&opened), vec![], "it lit something all the same");
+        // One by letters that Escape ended, from wherever he's gone.
+        opened.type_in("2k0vej");
+        let was = lit(&opened);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("jgv");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "2 lines"));
+        assert_eq!(lit(&opened), was);
+        // The keys move the end the cursor was at.
+        opened.type_in("k");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "3 characters"));
+        // One by lines that y ended is by lines again, over what the
+        // copy left lit.
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        opened.type_in("jygv");
+        assert_eq!(sides(&opened.rows()[7]), (" V-L", "2 lines"));
+        assert_eq!(lit(&opened).len(), 8 + 11);
+        // And Escape ends it as it ends any.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        assert_eq!(at_left(&opened.rows()[7]), " NOR");
+        assert_eq!(lit(&opened), vec![], "ended, it's lit still");
     }
 
     #[test]

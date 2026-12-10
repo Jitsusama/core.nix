@@ -11,8 +11,9 @@
   joining the hold, or by a holder of its own where the node begins none; one running held in no
   window has one opened that joins it, and the walk waits for no window that won't come; an
   ask the node never answers is ended, its process with it, and a start so ended has the holds
-  listed at the walk's pace for 75 s of the shell's own timers, never the clock's, a listing
-  ended unanswered counting its patience, before a holder of its own; a viewer's hold holds its
+  listed at the walk's pace for 75 s that one ticker of the shell's counts for each such start,
+  never the clock, the time a slow listing takes counted too, and once more where the listing
+  that would end its wait had no answer, before a holder of its own; a viewer's hold holds its
   session only while a host here runs it, and none its host's own list says is gone; one held
   in no window that comes back with none is left as it runs; a hold of no plain id is a hold
   all the same, begun beside by nobody and joined by no window, of the walk's or of Go To's,

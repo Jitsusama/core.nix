@@ -140,7 +140,27 @@ function placeOf(session, made, wheres) {
 // name pasted in them bears. Left on the name, "start a cell in
 // core.nix\uff1a mend it" named no repository and started where the
 // session works (councils, 2026-12-10).
-const ROUND_PLACE = /^[("'`[<\u2018\u201c]+|[)\]>"'`.,;:!?\uff1a\u2019\u201d]+$/gu;
+const OPENS_PLACE = "(\"'`[<\u2018\u201c";
+const CLOSES_PLACE = ")]>\"'`.,;:!?\uff1a\u2019\u201d";
+
+// His `word` bare of what rounds a place's name (OPENS_PLACE before it,
+// CLOSES_PLACE after). Walked from each end and never matched: as a pattern
+// held to the word's end, a run of its marks further in was read again from
+// each of them, at every key, over every word of a pasted line, and over an
+// asking line once for each colon the foot tries (TalkColon.js; councils,
+// 2026-12-10).
+function roundedPlace(word) {
+    const typed = String(word ?? "");
+    let from = 0;
+    let to = typed.length;
+    while (from < to && OPENS_PLACE.includes(typed[from])) {
+        from += 1;
+    }
+    while (to > from && CLOSES_PLACE.includes(typed[to - 1])) {
+        to -= 1;
+    }
+    return typed.slice(from, to);
+}
 
 // The names of the zones among the node's `places`, as launcher/Wheres.js's
 // listable left them (`{ kind, name }`): what the node calls a zone and
@@ -185,7 +205,7 @@ function zonesNamed(places) {
 // told to say which repository (Joel's, 2026-12-09 22:58Z).
 function placeSaid(text, wheres, cut, zones) {
     const typed = String(text ?? "").trim().split(BETWEEN);
-    const words = typed.map(word => word.replace(ROUND_PLACE, ""));
+    const words = typed.map(roundedPlace);
     const thing = thingIn(typed.map(word => word.toLowerCase()));
     if (thing < 0) {
         return { place: "", named: "", near: "" };

@@ -706,6 +706,8 @@ Singleton {
             root.listedAgain(one, opens, said.racing ? relistTries : 0);
             return;
         }
+        if (said.late === true)
+            root.lateBegins(one, opens);
         root.ownedUnless(one, opens, said);
     }
     // Begins `one` by a holder of its own, its node having begun none
@@ -718,14 +720,23 @@ Singleton {
     // unanswered (`said.late`) the node may begin it yet, as one that
     // waits up to a minute for room does (WT3NC4, 2026-12-10 [a019d27a]),
     // so the holds are listed again at the walk's pace for as long as
-    // SessionStarts.lateWait says: the node's minute and its holder's
-    // start, counted from the end of the start's ask in this shell's own
-    // timers (`opens.waited`), never by the clock, which is stepped in
-    // the minutes after a boot. A listing ended unanswered is one more
-    // look within that wait, not its end.
+    // its wait lasts (lateWaits), judged by how long it had waited as
+    // each listing was asked: one asked before its wait was over may
+    // not show a hold begun since, however late its answer comes. The
+    // mark that holds a second Reopen off is set anew as the holder of
+    // its own begins, since the one its ask set is by then mostly spent.
     function ownedUnless(one, opens, said) {
+        const asked = opens.waited;
         root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
             const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
+            if (!root.holdResumes(holding) && said.late === true
+                && root.lateWaits(opens, asked, listed === null)) {
+                root.relisting = root.relisting.concat([
+                    () => root.ownedUnless(one, opens, said)]);
+                relists.start();
+                return;
+            }
+            root.lateStarts = root.lateStarts.filter(late => late !== opens);
             if (root.holdResumes(holding)) {
                 const told = said.late === true || said.unread === true ? ""
                     : root.untold(one.id, opens);
@@ -736,27 +747,52 @@ Singleton {
                 root.joinsHeld(one.id, holding, opens);
                 return;
             }
-            const waited = said.late !== true ? -1 : SessionStarts.lateWait(
-                opens.waited ?? 0, listed === null, { pace: reopenPace, patience: askSpan });
-            if (waited >= 0) {
-                if (opens.waited === undefined)
-                    console.info(`sessions: ${one.id}'s start had no answer, so the holds `
-                        + "here are listed for its node's minute and its holder's start, in "
-                        + "case its node begins it yet, before a holder of its own");
-                opens.waited = waited;
-                root.relisting = root.relisting.concat([
-                    () => root.ownedUnless(one, opens, said)]);
-                relists.start();
-                return;
-            }
             console.warn(`sessions: ${one.id} begun by a holder of its own, since its node `
                 + `began none: ${Viewers.wordsSaid(said.failed, folderShown)}`
                 + (listed === null ? "; the last listing of its holds had no answer either" : ""));
+            root.markBegun(one.id);
             if (opens.window)
                 root.begunInWindow(one, opens);
             else
                 root.begunHeldHere(one, opens.cwd, opens.told);
         });
+    }
+    // The starts whose ask was ended unanswered, each waited on for its
+    // node's minute and its holder's start from the end of that ask, which
+    // one ticker of the shell's counts for every one waiting, a pace at
+    // each tick. So the time a listing takes to answer counts too:
+    // counted a pace a look, a wait behind a node slow to answer ran past
+    // the mark that holds a second Reopen off (Reopening's begunFor). A
+    // start begins a pace behind, since the ticker may be mid-tick as it
+    // joins, so no wait is short.
+    property var lateStarts: []
+    function lateBegins(one, opens) {
+        console.info(`sessions: ${one.id}'s start had no answer, so the holds `
+            + "here are listed for its node's minute and its holder's start, in "
+            + "case its node begins it yet, before a holder of its own");
+        opens.waited = -reopenPace;
+        root.lateStarts = root.lateStarts.concat([opens]);
+    }
+    // Whether such a start, of which a listing `asked` so far into its
+    // wait found no hold, is waited on yet (SessionStarts.lateAt): where
+    // the listing that would end its wait had no answer, the holds are
+    // listed once more.
+    function lateWaits(opens, asked, unanswered) {
+        const at = SessionStarts.lateAt(asked, unanswered, opens.looked === true);
+        opens.looked = opens.looked === true || at === "looks";
+        return at !== "ends";
+    }
+    // Read by its case, that a late start's wait is counted by its ticks.
+    readonly property alias lateTimer: lateTicks
+    Timer {
+        id: lateTicks
+        interval: root.reopenPace
+        repeat: true
+        running: root.lateStarts.length > 0
+        onTriggered: {
+            for (const opens of root.lateStarts)
+                opens.waited += root.reopenPace;
+        }
     }
     // Lists the holds here again for `one`'s window, and where the node
     // said an ask before this one is beginning it, whose hold needn't be

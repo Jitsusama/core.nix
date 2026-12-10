@@ -440,13 +440,26 @@ Scope {
     // What the foot says over a line that names a thing to start yet asks, which is the
     // void's (TalkColon.js's saidAsking), "" over any other: so a task that only bears a
     // mark is seen to go to the void before his Return, and the word a colon after would
-    // start it by, at the place it puts, where there is one. The places count as heard
-    // once an ask of them is answered with a list and none is out.
+    // start it by, at the place it puts, where there is one and the start would begin
+    // somewhere (startsSomewhere). The places count as heard as a start's own foot counts
+    // them (TalkColon.js's heard).
     readonly property string asksVoid: startNamed && !starts
         ? Colon.saidAsking(prompt.text, said, { wheres: startRows, zones: startZones,
-            cut: agents()?.startPlacesCut === true, heard: placesHeard }) : ""
-    readonly property bool placesHeard: agents() !== null && !agents().startPlacesAsking
-        && (agents().startPlacesAsked || placesAnswered) && agents().startPlacesUnlisted === ""
+            cut: agents()?.startPlacesCut === true, heard: placesHeard,
+            begun: tried => startsSomewhere(tried) }) : ""
+    readonly property bool placesHeard: agents() !== null
+        && Colon.heard({ places: agents().startPlaces.length,
+            asking: agents().startPlacesAsking,
+            asked: agents().startPlacesAsked || placesAnswered,
+            unlisted: agents().startPlacesUnlisted })
+    // Whether a start of the words `tried`, said where the line is, would begin
+    // somewhere (TalkColon.js's somewhere), by what its own foot would go by: the foot
+    // said a colon starts it, he typed it, and the foot then said nothing starts, the
+    // repositories unlisted (a council, 2026-12-10).
+    function startsSomewhere(tried) {
+        return agents() !== null
+            && Colon.somewhere(aheadFor(session, worksAt(session), tried), startPlaces);
+    }
     // Where the session a line is said over (`over`, or null) works as it says now,
     // null for none (TalkStarts.js's worked): read for the foot, and kept at his Return.
     function worksAt(over) {
@@ -463,11 +476,12 @@ Scope {
         const door = agents();
         if (door === null)
             return { place: "", named: "", near: "" };
-        const rows = starts ? startRows : Cloud.wheres(door.startWheres(), door.startPlaces);
-        const zones = starts ? startZones : Starts.zonesNamed(door.startPlaces);
+        const rows = startNamed ? startRows
+            : Cloud.wheres(door.startWheres(), door.startPlaces);
+        const zones = startNamed ? startZones : Starts.zonesNamed(door.startPlaces);
         return Where.placed(Starts.placeBy({ text, session: worked, made: door.sproutsMade },
             rows, door.startPlacesCut, zones), { picked: startPicked, last: startLast },
-            starts ? startPlaces : Where.listed(rows, zones));
+            startNamed ? startPlaces : Where.listed(rows, zones));
     }
     // The places a start could begin at, In the Cloud's rows and the node's own names
     // for its zones, kept while the line names a thing to start and made again only as what
