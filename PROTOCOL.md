@@ -748,8 +748,17 @@ reach or, where none such goes by the name the seat says, one out
 of reach. Out of reach is a session whose machine is, and one whose
 park this machine wrote in an earlier boot, where the machine and
 the park both name a boot: its hold went with that boot, and its
-node may begin it again. Such a session lends no name a session in
-reach goes by. A session that ended goes by no name here, also one
+node may begin it again. A session out of reach, by either, lends no
+name a session in reach goes by, nor one it left: a name a session
+that ended went by, in any case, where that one's presence says a
+later `at` than its own, each read as a time. A name it left it
+holds for no seat that says it, and what it says of who leads it is
+not read. Only a session out of reach has left a name, since only it
+may have ended unseen: one in reach holds each name it lists whatever
+an ended one says, its `at` standing still while it waits. Where
+either `at` reads as no time nothing is left, so a seat may be woken
+for a name its leader left and sleeps by no time that can't be read.
+A session that ended goes by no name here, also one
 whose presence says it ended on a machine since out of reach, so its
 other names are none of a later session that takes its address up,
 and an empty word, one of more than 64 bytes or one with white space
@@ -765,10 +774,32 @@ seat only by an address of the seat's, in any case. Where sessions
 list one address, what the one in nearest reach says of who leads it
 is read, also where it says none does: one that runs or parked on a
 machine in reach, then one out of reach, by its machine or by such
-a park, then one that ended. Of
+a park, then one that ended, also one whose presence says so on a
+machine since out of reach. Of
 two in one reach, the word of one that names a leader is read over
-that of one that names none, and of two that each name one, that of
-the session whose id sorts last. At
+that of one that names none. Of two that ended, alike in that, the
+word is that of the one whose presence says the later `at`, where
+each says one that reads, and one that says none is read under one
+that says one; of any other two alike, that of
+the session whose id sorts last.
+What a session has left is read from each presence's `at` alone, and
+that has four bounds, each a known wrong. A session's `at` is its
+harness's word, written anew at each start of its process and each
+change of what it says, which one at work makes about each half
+minute and one that waits never, and a far one reaches a worker up
+to ten minutes late (see `Presence`, below), and no later once its machine
+is out of reach: a session that wrote anew in the minutes before its
+link dropped may read as having left a name it holds. A session that
+took a name up and ended on a machine in reach leaves no presence
+here, its link having said its end, so the name it took is lent
+again. A session out of reach that waited while one beside it
+listed its address and ended reads as having left that address,
+until its machine is in reach. And a session says its own `at`, by
+its own machine's clock: by a late one, or a clock that runs ahead,
+a session that ended takes from one out of reach the names it listed
+itself. A seat that says one of them is then lent none of that
+session's names, and news of one is read by the ended one's word of
+who leads it, in place of that session's. At
 home a question to a named group wakes each member.
 That home and rooms differ here is a known
 difference, kept until a link marks a
