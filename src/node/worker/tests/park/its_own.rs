@@ -197,3 +197,178 @@ async fn a_hold_whose_command_names_its_session_has_no_other_whatever_was_seated
     records(&seat.held.join("5e551011.json"), "command", command);
     assert_eq!(told_once_named(&seat, &another).await, of_no_asker());
 }
+
+/// Has `room`'s seats look at `at` and find each of `found`, a
+/// session, the hold it is present in and whether it says a host
+/// runs it, among the fixture's two holds, 5e551011 and b0b0d1ce,
+/// started by `commands` in that order.
+fn looked_across(
+    room: &Shared<Memory>,
+    found: &[(&str, &str, bool)],
+    commands: [&[&str]; 2],
+    at: jiff::Timestamp,
+) {
+    let commands = commands.map(|command| command.iter().map(|&word| word.to_owned()).collect());
+    let commands: [Vec<String>; 2] = commands;
+    let found: Vec<_> = (found.iter())
+        .map(|&(session, hold, hosted)| seats::Found {
+            session,
+            hold,
+            hosted,
+            left: false,
+            spoke: None,
+        })
+        .collect();
+    let holds =
+        [("5e551011", &commands[0]), ("b0b0d1ce", &commands[1])].map(|(id, command)| seats::Hold {
+            id,
+            command,
+            since: "2026-12-09T00:00:00Z",
+        });
+    room.seats.look(&found, &holds, &[], at).expect("a look");
+    for one in found {
+        assert!(
+            room.seats.sits(one.session, one.hold),
+            "{} sits in {}",
+            one.session,
+            one.hold
+        );
+    }
+}
+
+/// That `after`, what a hold is told of its start once a session
+/// was named in it, still says who asked, and that `room`'s hold
+/// 5e551011 is unmarked: the naming was of its own session.
+fn still_told(room: &Shared<Memory>, after: &Value, which: &str) {
+    assert_eq!(
+        after["Ok"]["StartedOwn"]["asked"]["from"],
+        json!("kestrel"),
+        "{which}: told who asked still: {after}"
+    );
+    assert!(!room.is_marked("5e551011"), "{which}: nor is it marked");
+}
+
+// The council on the change that held a seat's own session to its
+// hold's command (its round 000106, F2, F6, F7 and F14): every case
+// of a first seat held only that a later one is no hold's own, which
+// a rule that answered none for every hold with two seats passed;
+// and in each the seat taken first had the lower id, the order the
+// seats are kept in, so a rule that never looked at when each was
+// taken passed too. The first seat stays its hold's own once another
+// sits beside it, and the later one doesn't, whichever id sorts
+// first.
+#[tokio::test]
+async fn a_holds_first_seat_stays_its_own_beside_a_later_one_whichever_id_sorts_first() {
+    for (mark, other) in [(1, 2), (2, 1)] {
+        let (first, next) = two_looks();
+        // Minted in one millisecond, so the marks alone order the ids.
+        let (its, later) = (minted(first, mark), minted(first, other));
+        assert_eq!(its < later, mark < other, "the marks order the ids");
+        for own in [true, false] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let seat = unseated(dir.path());
+            looked(&seat, &[(&its, false)], first);
+            looked(&seat, &[(&its, false), (&later, false)], next);
+            let which = format!("first marked {mark}, named its own: {own}");
+            if own {
+                let after = told_once_named(&seat, &its).await;
+                still_told(&seat, &after, &which);
+            } else {
+                let after = told_once_named(&seat, &later).await;
+                assert_eq!(after, of_no_asker(), "{which}");
+            }
+        }
+    }
+}
+
+// The same round (F8 and F21): the one case of a session seated in
+// another hold gave this hold no seat and the other hold's command
+// no session, so it passed for the reason a session never seated
+// here does, and a rule that read any hold's command would have gone
+// unseen. Here this hold has a first seat of its own, and the other
+// hold's command names the session seated there: named from this
+// hold it is still not this hold's own, whether this hold's command
+// names none or its own session.
+#[tokio::test]
+async fn a_session_another_holds_command_names_is_not_this_holds_own() {
+    let (first, _) = two_looks();
+    let (its, other) = (minted(first, 1), minted(first, 2));
+    let theirs = ["pi", "--session-id", &*other];
+    let (none, its_own) = (vec!["pi"], vec!["pi", "--session-id", &*its]);
+    for command in [none, its_own] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let seat = unseated(dir.path());
+        records(&seat.held.join("5e551011.json"), "command", json!(command));
+        records(&seat.held.join("b0b0d1ce.json"), "command", json!(theirs));
+        let found = [(&*its, "5e551011", false), (&*other, "b0b0d1ce", false)];
+        looked_across(&seat, &found, [&command, &theirs], first);
+        assert_eq!(
+            told_once_named(&seat, &other).await,
+            of_no_asker(),
+            "this hold's command is {command:?}"
+        );
+    }
+}
+
+// The same round (F5): a command that names its session inside one
+// word, as a shell's `-c` holds a whole line, is read as naming
+// none, since a word is never read for the words within it. So that
+// session is not the hold's own by its command, and the hold falls
+// to its first seat, as a sprout's does. PROTOCOL.md says so.
+#[tokio::test]
+async fn a_command_that_names_its_session_inside_one_word_names_none() {
+    let wrapped = json!(["sh", "-c", "exec pi --session-id 01a1"]);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = unseated(dir.path());
+    records(&seat.held.join("5e551011.json"), "command", wrapped.clone());
+    assert_eq!(
+        told_once_named(&seat, "01a1").await,
+        of_no_asker(),
+        "never seated, and named by no word of the command"
+    );
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = unseated(dir.path());
+    records(&seat.held.join("5e551011.json"), "command", wrapped);
+    let (first, _) = two_looks();
+    let its = minted(first, 1);
+    looked(&seat, &[(&its, false)], first);
+    let after = told_once_named(&seat, &its).await;
+    still_told(&seat, &after, "its first seat");
+}
+
+// The keeper of these tests, on the same change: the open ends
+// PROTOCOL.md says of a first seat stood on no case, so a change
+// that closed one, or opened it wider, would have gone unseen. Two
+// of them, held as they are: where a hold's first seat was moved to
+// another hold, the one seated next is first; and a host's
+// conversation seated first that says a host runs it no more is
+// taken as a seat.
+#[tokio::test]
+async fn a_first_seat_moved_away_or_hosted_no_more_leaves_the_open_ends_the_page_says() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = unseated(dir.path());
+    let (first, next) = two_looks();
+    let (its, later) = (minted(first, 1), minted(next, 2));
+    looked_across(
+        &seat,
+        &[(&its, "5e551011", false)],
+        [&["pi"], &["pi"]],
+        first,
+    );
+    // A seat moves only where the hold it is found in names it.
+    let theirs = ["pi", "--session-id", &*its];
+    records(&seat.held.join("b0b0d1ce.json"), "command", json!(theirs));
+    let moved = [(&*its, "b0b0d1ce", false), (&*later, "5e551011", false)];
+    looked_across(&seat, &moved, [&["pi"], &theirs], next);
+    let after = told_once_named(&seat, &later).await;
+    still_told(&seat, &after, "the seat taken after the first moved away");
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = unseated(dir.path());
+    let hosts = minted(first, 1);
+    looked(&seat, &[(&hosts, true)], first);
+    looked(&seat, &[(&hosts, false)], next);
+    let after = told_once_named(&seat, &hosts).await;
+    still_told(&seat, &after, "a conversation that says a host no more");
+}
