@@ -815,6 +815,11 @@ pub async fn hold(
                 Some(status) => (status?, false),
                 None => (ends(&mut child, pid).await?, true),
             };
+            // From its end on, so nothing typed before the next start
+            // is shown by the terminal. A Mac's holder holds no end
+            // open between the two, and sets no mode at a start.
+            #[cfg(not(target_os = "macos"))]
+            end.quiet();
             terminal.runs(0);
             // Taken whatever the code, so none is left to a later run; a
             // program exiting so with none written ends, as any other, and
@@ -2335,6 +2340,29 @@ mod kept {
                 let _ = tcsetattr(&self.pts, OptionalActions::Now, &modes);
             }
             on_end(command, self.pts.as_fd())
+        }
+
+        /// Sets the end's echo off, as the program on it has ended,
+        /// and leaves every other mode as that program left it. A
+        /// program that draws each key itself may put the echo back
+        /// as it ends, and the echo was set off only as the next
+        /// start began: what reached the terminal between the two,
+        /// as what is typed behind the key that wakes a parked
+        /// program, one waiting its turn after a park among them,
+        /// was shown in the person's window as stray words. It is
+        /// kept for the program started next still, whichever that
+        /// is, and no longer shown. What that run
+        /// started that outlives it reads the same terminal still,
+        /// and finds its echo off from here. A terminal whose modes
+        /// can't be read or set is left as it is.
+        pub(super) fn quiet(&self) {
+            use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
+            if let Ok(mut modes) = tcgetattr(&self.pts) {
+                modes
+                    .local_modes
+                    .remove(LocalModes::ECHO | LocalModes::ECHONL);
+                let _ = tcsetattr(&self.pts, OptionalActions::Now, &modes);
+            }
         }
     }
 
