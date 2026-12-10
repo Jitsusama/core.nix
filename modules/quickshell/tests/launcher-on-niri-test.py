@@ -7460,11 +7460,12 @@ def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
     # that name and kept it in place as it was renamed after, as a Play made a Pause is kept
     # (Launcher.qml's steadied), and the case went red (6 of the net's 39 runs, 4 to 6 Dec).
     # Named Cap before anything closes the step, the find can't hold it however the closing
-    # change is split.
+    # change is split. The rename is told past the stepping Return, and the change that closes
+    # the step comes after the wait for it, so further past that key still.
     told_past_the_last_key(machine, charge_limit("Cap", settable=True), [])
-    shell.launcher_until(lambda shown: shown["path"][-1] == "Cap")
-    machine.told(charge_limit("Cap", settable=False), LIMIT_STOPS)
     try:
+        shell.launcher_until(lambda shown: shown["path"][-1:] == ["Cap"])
+        machine.told(charge_limit("Cap", settable=False), LIMIT_STOPS)
         # The Return is judged as the rows stand once the step has left.
         shell.launcher_until(
             lambda shown: len(shown["held"]) == depth - 1 and "Cap" not in shown["rows"]
