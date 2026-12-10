@@ -29828,6 +29828,100 @@ mod tests {
         (why, std::iter::from_fn(|| heard.try_recv().ok()).collect())
     }
 
+    /// What skiff, a room kestrel made, answers `carrier`'s ask that
+    /// it carry a quest's seat to wren for a program on `carrier`'s
+    /// machine, said with the person's mark where `checked`, and
+    /// each ask its node was put from that ask on. The frame is read
+    /// from its words, as an end reads one, so an end from before
+    /// the word reads the carry without it. The node refuses each
+    /// ([`refusing_node`]).
+    async fn programs_carry_asked_of_skiff(
+        carrier: Carrier,
+        checked: bool,
+    ) -> (String, Vec<String>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let starting = steering(&kept);
+        let mut heard = refusing_node(&starting.node);
+        let (mut lines, mut far_writing) = skiff_opened_by(carrier, &kept, starting).await;
+        let carry: Frame = serde_json::from_value(json!({"Carry": {
+            "ask": 1, "quest": "QEST-20261115-HARBOR", "to": "wren", "checked": checked,
+            "asked": {"unit": "mover.service", "why": "wren has more room"},
+        }}))
+        .expect("a carry's frame");
+        says(&mut far_writing, &[carry]).await;
+        let reply = started_for(&mut lines, &[1]).await.remove(&1);
+        let why = reply
+            .expect("answered")
+            .expect_err("no carry here ends well");
+        (why, std::iter::from_fn(|| heard.try_recv().ok()).collect())
+    }
+
+    // The owner's order of 9 December 2026: a program on the machine
+    // that made a room may ask that room's seat carried to a room
+    // beside, with nothing of the person's hand. Until then a room's
+    // end took a carry only where the asking node said it saw the
+    // person ask. The asking end says which unit asks and why, never
+    // that the person asked, and the room's end hands that to its own
+    // node as one ask, naming the machine its key proved: it runs no
+    // step of the carry itself.
+    #[tokio::test]
+    async fn a_carry_a_program_on_its_maker_asks_is_handed_to_the_rooms_node_as_one_ask() {
+        let (why, asked) = programs_carry_asked_of_skiff(Carrier::Maker, false).await;
+        assert_eq!(
+            asked,
+            [
+                "{\"CarryAsked\":{\"quest\":\"QEST-20261115-HARBOR\",\"to\":\"wren\",\
+              \"from\":\"kestrel\",\"unit\":\"mover.service\",\"why\":\"wren has more room\"}}"
+            ],
+            "its node is asked once, told which machine's program asks and why"
+        );
+        assert_eq!(
+            why, "it answers none",
+            "and the far end hears what that node answered"
+        );
+    }
+
+    // What that word opens to nobody else. Said with the person's
+    // mark it is refused whole: no node both saw the person ask and
+    // asks for a program. And it is taken only from the machine kept
+    // as having made this one, over a link a key a hand pinned
+    // proved. Each is refused before the room's node is asked
+    // anything, so no seat is told.
+    #[tokio::test]
+    async fn a_programs_carry_is_taken_from_its_maker_alone_and_never_with_the_persons_mark() {
+        let (why, asked) = programs_carry_asked_of_skiff(Carrier::Maker, true).await;
+        assert_eq!(
+            (why.as_str(), asked.len()),
+            (
+                "kestrel said both that it saw the person ask and that a program of its own \
+                 asks, so skiff carries none of QEST-20261115-HARBOR's sessions for it",
+                0
+            ),
+            "said both ways it is refused, its node asked nothing: {asked:?}"
+        );
+        let others = [
+            Carrier::Peer,
+            Carrier::Another,
+            Carrier::Unread,
+            Carrier::WayPinned,
+        ];
+        for carrier in others {
+            let (why, asked) = programs_carry_asked_of_skiff(carrier, false).await;
+            assert!(
+                why.contains("only for the machine that made it") && asked.is_empty(),
+                "{carrier:?} is refused as no maker of skiff's, its node asked nothing: {why}, \
+                 {asked:?}"
+            );
+        }
+        let (why, asked) = programs_carry_asked_of_skiff(Carrier::Line, false).await;
+        assert!(
+            why.contains("only when asked over a link its key proved") && asked.is_empty(),
+            "the far end of a line skiff dialled is refused as before: {why}, {asked:?}"
+        );
+    }
+
     // A carry asked back to the asking machine reaches the room's
     // node where that machine is one of the person's that made no
     // room, and its end hears skiff as no worker by its way in.
