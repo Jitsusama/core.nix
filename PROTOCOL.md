@@ -10182,6 +10182,12 @@ asked of the node as the session was judged when it asked the carry,
 while it still ran: who asked, the session its start counts toward, and
 whether it was shown unfenced. Its start is judged as a client's would
 be on every other count. A node sharing no quest refuses the carry.
+So does a node whose person stopped agents' starts, of a session
+that asks as an agent, a room's seat among them, while that stop
+stands or whether it stands can't be told: the stop would refuse the
+start that carries it on, so the session is told nothing and runs on
+where it is. The stop is read each time the carry is judged, so one
+made while a room beside is asked is seen before the session is told.
 A room's session has no node socket to steer through, so its seat
 asks the same of its node's worker socket (`"CarryOwn"`, [The Worker
 Socket](#the-worker-socket)).

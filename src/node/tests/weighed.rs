@@ -19,7 +19,7 @@ use super::seated::QUEST;
 use super::*;
 
 /// What a room beside answers an arrival weighed that it would let.
-const WEIGHED: &str = r#"{"Ok":"Weighed"}"#;
+pub(super) const WEIGHED: &str = r#"{"Ok":"Weighed"}"#;
 
 /// Stands in for `machine`'s end of its link with `room`: a
 /// connection that says it carries an arrival to weigh and nothing
@@ -57,7 +57,7 @@ const NO: &str = r#"{"Err":"tern would start no arrival for skiff: its launcher 
 /// the asks: the first word said answers the first ask handed, and
 /// so on. So a test chooses what happens between an ask and its
 /// answer, and waits on no clock.
-async fn weighs_when_told(
+pub(super) async fn weighs_when_told(
     room: &Shared<Memory>,
     machine: &str,
 ) -> (
@@ -128,13 +128,13 @@ fn refused(told: &Answer) -> &str {
 }
 
 /// Whether skiff's seat was told nothing and no carry is kept.
-fn untold(dir: &Path) -> bool {
+pub(super) fn untold(dir: &Path) -> bool {
     told_its_seat(dir).is_empty() && !dir.join("carries.jsonl").exists()
 }
 
 /// The next ask the stand-in for a room beside was handed, where one
 /// comes within a few seconds.
-async fn handed(asks: &mut mpsc::UnboundedReceiver<Value>) -> Option<Value> {
+pub(super) async fn handed(asks: &mut mpsc::UnboundedReceiver<Value>) -> Option<Value> {
     tokio::time::timeout(Duration::from_secs(5), asks.recv())
         .await
         .ok()
