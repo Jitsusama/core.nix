@@ -156,8 +156,10 @@ let
     "${reader} spells an `i32` declaration in a line no status is read from: " + builtins.toJSON line;
   spans =
     line:
-    "${reader} holds `/*` with no `*/` after it on its line, where it is read a line at a time: "
+    "${reader} holds `/*`, where it is read a line at a time with no block comment known to it: "
     + builtins.toJSON line;
+  # A capital no ASCII holds, which Rust takes in a name.
+  capital = builtins.fromJSON "\"\\u00c9\"";
   # A blank no keyboard shows, which Rust parts words at.
   blank = builtins.fromJSON "\"\\u00a0\"";
   # Why a function of the node's block is not read.
@@ -439,36 +441,52 @@ let
     };
     "a reader declaring a status after a comment that opens its line" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "/* was 65 */ const E2BIG: i32 = 66;";
-      must = [ (unseen "/* was 65 */ const E2BIG: i32 = 66;") ];
+      must = [
+        (unseen "/* was 65 */ const E2BIG: i32 = 66;")
+        (spans "/* was 65 */ const E2BIG: i32 = 66;")
+      ];
     };
     "a reader declaring a status after a comment that closes against it" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "/* was 65 */const E2BIG: i32 = 66;";
-      must = [ (unseen "/* was 65 */const E2BIG: i32 = 66;") ];
+      must = [
+        (unseen "/* was 65 */const E2BIG: i32 = 66;")
+        (spans "/* was 65 */const E2BIG: i32 = 66;")
+      ];
     };
     "a reader declaring a status after a comment that holds two slashes" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "/* see a://b */ const E2BIG: i32 = 66;";
-      must = [ (unseen "/* see a://b */ const E2BIG: i32 = 66;") ];
+      must = [
+        (unseen "/* see a://b */ const E2BIG: i32 = 66;")
+        (spans "/* see a://b */ const E2BIG: i32 = 66;")
+      ];
     };
     "a reader holding a whole declaration in a comment closed on its line" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "/* const E2BIG: i32 = 66; */";
-      must = [ (unseen "/* const E2BIG: i32 = 66; */") ];
+      must = [
+        (unseen "/* const E2BIG: i32 = 66; */")
+        (spans "/* const E2BIG: i32 = 66; */")
+      ];
     };
     "a reader holding a status inside a comment that runs over lines" = {
-      gave = gaining "reader" "const UNREACHED: i32 = 11;" (
-        "/* was **65**:\n" + "const E2BIG: i32 = 66;\n*/"
-      );
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "/* was:\nconst E2BIG: i32 = 66;\n*/";
       must = [
         "${reader} holds E2BIG, a status stop-endings.nix pairs with no ending"
-        (spans "/* was **65**:")
+        (spans "/* was:")
       ];
     };
     "a reader declaring a status on a line comment's line that closes a comment" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "/* was:\n// */ const E2BIG: i32 = 66;";
       must = [ (spans "/* was:") ];
     };
-    "a reader declaring a status after a comment closed by two stars and a slash" = {
-      gave = gaining "reader" "const UNREACHED: i32 = 11;" "/* 2 * 3 **/ const E2BIG: i32 = 66;";
-      must = [ (unseen "/* 2 * 3 **/ const E2BIG: i32 = 66;") ];
+    "a reader declaring a status after a comment a nested one left open" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" (
+        "/* was /* 65 */\n" + "// */ const E2BIG: i32 = 66;"
+      );
+      must = [ (spans "/* was /* 65 */") ];
+    };
+    "a reader opening a comment over lines with two stars" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "/**\n * was 65\n */";
+      must = [ (spans "/**") ];
     };
     "a reader naming a slash and a star in a line comment" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "// as stops/*.json holds";
@@ -479,8 +497,12 @@ let
       must = [ (unseen "const _E2BIG: i32 = 66;") ];
     };
     "a reader declaring a status under a raw name in small letters" = {
-      gave = gaining "reader" "const UNREACHED: i32 = 11;" "static r#busy: i32 = 66;";
-      must = [ (unseen "static r#busy: i32 = 66;") ];
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const r#busy: i32 = 66;";
+      must = [ (unseen "const r#busy: i32 = 66;") ];
+    };
+    "a reader declaring a status under a name with a letter outside ASCII" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const ${capital}TAT: i32 = 66;";
+      must = [ (unseen "const ${capital}TAT: i32 = 66;") ];
     };
     "names that give the client's ending a status the node ends any failure with" = {
       gave = reading (named // { client.UNREAD_HERE = "1"; }) agreeing;

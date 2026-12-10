@@ -183,6 +183,11 @@ onLinux {
             + " is never written back."
           )
           (
+            "Where node.rs is said to hold `/*`, write that comment as line comments, and a"
+            + " `/*` in a string or a line comment so the two characters don't meet;"
+            + " stop-endings.nix is not changed for it."
+          )
+          (
             "Otherwise, and where node.rs is said to give a constant more than one value,"
             + " or to spell an `i32` declaration in a line no status is read from, write"
             + " each status"

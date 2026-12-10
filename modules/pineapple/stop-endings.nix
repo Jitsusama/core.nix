@@ -406,16 +406,17 @@ let
       # holds, or in a list folded, after its bracket as rustfmt
       # folds a long list or after its equals sign as it folds a long
       # value, or under a name the reading takes no constant by, led
-      # by an underscore, in small letters or raw, would be decided by
-      # and never weighed. A line that opens as a line comment is
-      # none, which holds only where no comment runs over lines
-      # (`spans`); one that only ends in a comment spelling such a
-      # declaration, or holds one whole in a comment closed on its
-      # line, is said, where it isn't read as one: the line says what
-      # it spells, not that it declares.
+      # by an underscore, in small letters, raw or in letters outside
+      # ASCII, so any run of what is neither a blank nor a colon,
+      # would be decided by and never weighed. A line that opens as a
+      # line comment is none, which holds only where the reader holds
+      # no block comment (`spans`); one that only ends in a comment
+      # spelling such a declaration, or holds one whole in a comment
+      # closed on its line, is said, where it isn't read as one: the
+      # line says what it spells, not that it declares.
       opens = "[[:space:]]*(([^/[:space:]]|/[^/]).*)?";
       upper = "[A-Z][A-Z0-9_]*";
-      called = "(r#)?[A-Za-z_][A-Za-z0-9_]*";
+      called = "[^:[:space:]]+";
       int = "[^=]*i32[^=]*";
       typed = "${opens}(const|static( mut)?) ${called}: ${int} =";
       alone =
@@ -442,17 +443,19 @@ let
               && !alone line
             ) lines
           );
-      # Each line of the reader holding `/*` with no `*/` after it. The
-      # reader is read a line at a time, so a comment that ran over
-      # lines would have a declaration inside it read as one, and one
-      # on the line that closes it passed over where that line opens
-      # as a line comment. Said of the text, as every line is: a `/*`
-      # in a string or a line comment is said too.
+      # Each line of the reader holding `/*`. The reader is read a
+      # line at a time with no block comment known to it, and Rust's
+      # nest, so no one line says where such a comment ends: a
+      # declaration inside one that ran over lines would be read as
+      # one, and one on the line that closes it passed over where
+      # that line opens as a line comment. So the reader holds none,
+      # closed on its line or not. Said of the text, as every line
+      # is: a `/*` in a string or a line comment is said too.
       spans = map (
         line:
-        "${reader} holds `/*` with no `*/` after it on its line, where it is read a line"
-        + " at a time: ${builtins.toJSON (bare line)}"
-      ) (lib.filter (line: builtins.match ".*/[*]([^*]|[*]+[^*/])*[*]*" line != null) lines);
+        "${reader} holds `/*`, where it is read a line at a time with no block comment known"
+        + " to it: ${builtins.toJSON (bare line)}"
+      ) (lib.filter (line: builtins.match ".*/[*].*" line != null) lines);
       kept = ends names.keep;
       keep =
         if kept ? why then
