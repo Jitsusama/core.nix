@@ -26,7 +26,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 # build kept, whether it was given anything to read, whether a file
 # there is dated later than the asking, in what colour its words were
 # asked, and over which files, and the process holding the check's
-# folder as it was asked in ${work}/held-by; then it passes, or where
+# folder as it was asked in ${work}/held-by, with what the landing
+# had said by then in ${work}/heard-as-asked where its words go to
+# ${work}/heard; where ${work}/retake stands it gives the folder to
+# the holder that file names, as a landing does that took this one
+# for gone; then it passes, or where
 # ${work}/checks stands ends as that file's first line says, saying
 # the rest.
 mkdir "${work}/checker"
@@ -43,6 +47,8 @@ done
 echo "\$* in \${PWD} kept \${CARGO_TARGET_DIR:-nowhere} given \${given}" \\
   "dated \${dated} colour \${CARGO_TERM_COLOR:-unsaid} over \${held}" >> "${work}/checked"
 readlink "\${PWD%/tree}/held" > "${work}/held-by" 2> /dev/null || : > "${work}/held-by"
+[[ ! -e "${work}/heard" ]] || cp "${work}/heard" "${work}/heard-as-asked"
+[[ ! -e "${work}/retake" ]] || ln -sfn "\$(< "${work}/retake")" "\${PWD%/tree}/held"
 [[ -e "${work}/checks" ]] || exit 0
 read -r ends < "${work}/checks"
 sed 1d "${work}/checks" >&2
@@ -624,7 +630,7 @@ points refs/heads/main "${remade}" "main moves to the tip made again"
 # tree laid as a folder in the checkout's git folder with the build
 # kept beside it from one landing to the next.
 laid="$(git rev-parse --path-format=absolute --git-common-dir)/merge-train-check"
-asks="develop path:${laid}/tree -c cargo check --locked --all-targets"
+asks="develop path:${laid}/tree -c cargo check --color never --locked --all-targets"
 asks+=" in ${laid}/tree kept ${laid}/target given nothing dated as laid colour never over "
 # The check's folder is held by none once a landing has ended,
 # whichever way.
@@ -688,8 +694,8 @@ rode goes "main already holds each head ${late:0:12} laid" \
 points refs/heads/main "${remade}" "and main stays at the tip made again"
 # A tip made again that doesn't type-check doesn't land, whatever its
 # pass: what main gained and what its heads bring each built alone,
-# and no longer build as one. Until the change after 10 December 2026
-# it landed, and the checks built at main were the first to say so.
+# and no longer build as one. Until the change after 10 December
+# 2026's second it landed, and the checks built at main were the first to say so.
 odd=$(adds "${remade}" odd)
 rode goes "riding ${odd:0:12}" "a train is made that main will move under" make "${odd}"
 unsound=$(made)
@@ -700,7 +706,8 @@ printf '%s\n' 101 "    Checking mycelium v0.1.0 (${laid}/tree)" \
   "  --> src/link/mod.rs:3:5" "   |" "  --> src/link/mod.rs:9:1" \
   "error: could not compile mycelium (lib) due to 1 previous error" > "${work}/checks"
 # Cargo's no is read off its words, so they are asked in no colour,
-# whatever the shell asks of cargo.
+# whatever the shell asks of cargo: on cargo's own line, which no
+# dev shell sets otherwise, and through the shell as well.
 CARGO_TERM_COLOR=always rode refuses "doesn't type-check, so nothing landed. Cargo's first word of it: error[E0425]: cannot find function gone in this scope, at src/link/mod.rs:3:5. What main gained" \
   "a tip made again that doesn't type-check doesn't land" land "${unsound}"
 points refs/heads/main "${west}" "and main stays where it was"
@@ -720,7 +727,7 @@ fi
 # said the tip made again builds: it is named to build the checks at.
 printf '%s\n' 1 "error: unable to download the dev shell" \
   "error: no route to cache.example.org" > "${work}/checks"
-rode refuses "couldn't be type-checked here, so nothing landed: \`nix develop path:${laid}/tree -c cargo check --locked --all-targets\` ended 1 with no word from cargo that it doesn't compile, saying last: error: no route to cache.example.org" \
+rode refuses "couldn't be type-checked here, so nothing landed: \`nix develop path:${laid}/tree -c cargo check --color never --locked --all-targets\` ended 1 with no word from cargo that it doesn't compile, saying last: error: no route to cache.example.org" \
   "a tip made again that cargo can't be asked of doesn't land" land "${unsound}"
 points refs/heads/main "${west}" "and main stays where it was"
 named=$(sed -n 's/.*build the checks at \([0-9a-f]\{12\}\), pushed as train\/\1, then land that.*/\1/p' \
@@ -2168,43 +2175,94 @@ fi
 # reach the folder is waited for, and one that said it waited and
 # then took the folder from this living shell has taken it by then,
 # which what this shell lets go of says.
-beside=$(adds "${asking}" beside)
-rode goes "riding ${beside:0:12}" "a train is made that waits its turn to be checked" \
-  make "${beside}"
-waiting=$(made)
-pass "${waiting}"
-moves "${asking}" > /dev/null
-ln -s "$$" "${laid}/held"
-: > "${work}/heard"
-rm -f "${work}/landed"
-(
-  until grep -q 'this one waits for it' "${work}/heard" || [[ -e ${work}/landed ]]; do
+#
+# This shell names itself as a landing does where it holds the
+# folder: by its number and, where there is a /proc, by when it
+# began.
+mine=$$
+if [[ -r /proc/$$/stat ]]; then
+  read -r its_line < "/proc/$$/stat"
+  read -r -a its_words <<< "${its_line##*) }"
+  mine="$$.${its_words[19]}"
+fi
+# A train of one head, a file named `$1`, off main as it stands,
+# passed, with main moved on under it, so that it lands only made
+# again: `under` is its tip, and `why` says what it is made for.
+under=""
+moved_under() {
+  local at head why=$2
+  at=$(git ls-remote origin refs/heads/main | cut -f 1)
+  head=$(adds "${at}" "$1")
+  rode goes "riding ${head:0:12}" "a train is made that ${why}" make "${head}"
+  under=$(made)
+  pass "${under}"
+  moves "${at}" > /dev/null
+}
+# What a landing says goes to ${work}/heard where a case acts on its
+# words as it runs: `heard_anew` empties that, `hears` waits until
+# the landing has said `$1`, or has ended, or a minute has gone, and
+# `lands_heard` lands tip `$1` so, waiting a minute at most for a
+# holder, with how it ended in `landing` and its words in `said`.
+# Until the change after 10 December 2026's fourth a landing that
+# neither waited nor ended held this file's every case after it.
+heard_anew() {
+  : > "${work}/heard"
+  rm -f "${work}/landed"
+}
+hears() {
+  local tries=0
+  until grep -q -F -e "$1" "${work}/heard" || [[ -e ${work}/landed ]] || ((tries >= 600)); do
     sleep 0.1
+    tries=$((tries + 1))
   done
+}
+landing=0
+lands_heard() {
+  landing=0
+  MERGE_TRAIN_WAITS=60 bash "${train}" land "$1" > "${work}/heard" 2>&1 || landing=$?
+  : > "${work}/landed"
+  wait
+  said=$(< "${work}/heard")
+}
+moved_under beside "waits its turn to be checked"
+ln -s "${mine}" "${laid}/held"
+heard_anew
+(
+  hears 'this one waits for it'
   sleep 2
   readlink "${laid}/held" > "${work}/let-go-of" 2> /dev/null || : > "${work}/let-go-of"
   rm -f "${laid}/held"
 ) &
-landing=0
-bash "${train}" land "${waiting}" > "${work}/heard" 2>&1 || landing=$?
-: > "${work}/landed"
-wait
-said=$(< "${work}/heard")
+lands_heard "${under}"
 if ((landing != 0)) || [[ ${said} != *"is type-checking its tip: this one waits for it"* ]]; then
   echo "FAIL a landing waits for another that is type-checking in its" \
     "checkout: it ended ${landing}, saying: ${said}" >&2
   failed=1
 fi
 let_go_of=$(< "${work}/let-go-of")
-if [[ ${let_go_of} != "$$" ]]; then
+if [[ ${let_go_of} != "${mine}" ]]; then
   echo "FAIL a landing that waits leaves the folder to the living process" \
-    "that holds it, $$, until that one lets go: it let go of ${let_go_of:-none}" >&2
+    "that holds it, ${mine}, until that one lets go: it let go of ${let_go_of:-none}" >&2
   failed=1
 fi
 holder=$(< "${work}/held-by")
-if [[ -z ${holder} || ${holder} == "$$" || ${said} != *"which type-checked its every target"* ]]; then
+if [[ -z ${holder} || ${holder} == "${mine}" || ${said} != *"which type-checked its every target"* ]]; then
   echo "FAIL a landing asks cargo only once the other has let go, and" \
     "lands: held by ${holder:-none} as cargo was asked, it said: ${said}" >&2
+  failed=1
+fi
+# What it had said as cargo was asked, not only by its end.
+said_first=$(< "${work}/heard-as-asked")
+if [[ ${said_first} != *"is type-checked before it lands, and cargo says nothing until it ends"* ]]; then
+  echo "FAIL a landing has said that it type-checks by the time cargo is" \
+    "asked: it had said: ${said_first}" >&2
+  failed=1
+fi
+# It holds the folder under its number and, where there is a /proc,
+# when it began.
+if [[ -r /proc/$$/stat && ! ${holder} =~ ^[0-9]+\.[0-9]+$ ]]; then
+  echo "FAIL a landing holds the folder under its number and when it" \
+    "began: held by ${holder:-none} as cargo was asked" >&2
   failed=1
 fi
 unheld "a landing that waited its turn"
@@ -2213,6 +2271,192 @@ if [[ -e ${work}/ps-asked ]]; then
     "never a ps that a room may not have: ps was asked" >&2
   failed=1
 fi
+
+# The landing waited for has likely moved main. One that waited reads
+# main once more before cargo is asked, and where main moved lays its
+# heads again first: until the change after 10 December 2026's fourth
+# cargo was asked of the tip main had moved under, which could no
+# longer land, and then of the next.
+moved_under overtaken "main moves under again as it waits its turn"
+ln -s "${mine}" "${laid}/held"
+heard_anew
+before=$(checked)
+(
+  hears 'this one waits for it'
+  at=$(git ls-remote origin refs/heads/main | cut -f 1)
+  moves "${at}" > /dev/null
+  rm -f "${laid}/held"
+) &
+lands_heard "${under}"
+asked=$(checked)
+if ((landing != 0)) || [[ ${said} != *"main moved again under"* ||
+  ${said} != *"which type-checked its every target"* ]]; then
+  echo "FAIL a landing main moved under as it waited its turn lays its" \
+    "heads again and lands: it ended ${landing}, saying: ${said}" >&2
+  failed=1
+fi
+if ((asked != before + 1)); then
+  echo "FAIL and cargo is asked once, of the tip that holds main as it is," \
+    "never of the one main moved under: it was asked $((asked - before)) times" >&2
+  failed=1
+fi
+unheld "a landing main moved under as it waited"
+
+# A folder that can't be held, one a landing left as it took it over,
+# and a tip that can't be laid each end the landing with nothing
+# landed and the folder held by none it wasn't held by before; and a
+# wait ends once it has lasted as long as the landing was told, the
+# folder still its holder's: until the change after 10 December
+# 2026's fourth a landing took away whoever's hold stood there as it
+# ended, and waited with no end.
+moved_under unheld-yet "is turned away, and lands once it may"
+stays=$(git ls-remote origin refs/heads/main | cut -f 1)
+: > "${laid}/held"
+MERGE_TRAIN_WAITS=5 rode refuses "can't be made, so no tip made again can be type-checked here and nothing landed" \
+  "a landing whose check's folder can't be held lands nothing" land "${under}"
+rm -f "${laid}/held"
+sleep 0 &
+gone=$!
+wait "${gone}"
+ln -s "${gone}" "${laid}/held"
+ln -s "${gone}" "${laid}/held.breaking"
+MERGE_TRAIN_WAITS=5 rode refuses "left ${laid}/held.breaking, so nothing landed: remove it and land again" \
+  "a landing that finds the folder left half taken over lands nothing" land "${under}"
+rm -f "${laid}/held" "${laid}/held.breaking"
+mkdir "${work}/no-tar"
+printf '#!%s\nexit 1\n' "${BASH}" > "${work}/no-tar/tar"
+chmod +x "${work}/no-tar/tar"
+MERGE_TRAIN_WAITS=5 PATH="${work}/no-tar:${PATH}" rode refuses \
+  "couldn't be laid in ${laid}/tree to be type-checked, so nothing landed" \
+  "a landing whose tip can't be laid lands nothing" land "${under}"
+unheld "a landing that ended before cargo was asked"
+ln -s "${mine}" "${laid}/held"
+before=$(checked)
+MERGE_TRAIN_WAITS=2 rode refuses "seconds this landing waited" \
+  "a landing that waited as long as it was told lands nothing" land "${under}"
+holder=$(readlink "${laid}/held" 2> /dev/null) || holder=""
+asked=$(checked)
+if [[ ${holder} != "${mine}" || ${asked} != "${before}" ]]; then
+  echo "FAIL and it leaves the folder to the living process that holds it," \
+    "${mine}, with cargo unasked: held by ${holder:-none}, asked" \
+    "$((asked - before)) times" >&2
+  failed=1
+fi
+rm -f "${laid}/held"
+# A hand that keeps a build there holds the folder under its shell's
+# number alone, as the README has it, and so does a landing where
+# there is no /proc: a living number that says no beginning is
+# waited for as well.
+ln -s "$$" "${laid}/held"
+MERGE_TRAIN_WAITS=2 rode refuses "seconds this landing waited" \
+  "a landing waits for a living holder named by its number alone" land "${under}"
+holder=$(readlink "${laid}/held" 2> /dev/null) || holder=""
+if [[ ${holder} != "$$" ]]; then
+  echo "FAIL and it leaves the folder to that holder, $$: held by ${holder:-none}" >&2
+  failed=1
+fi
+rm -f "${laid}/held"
+points refs/heads/main "${stays}" "and main stays where it was through each of the five"
+# A number that is no process's, as 0 is, which the shell answers for
+# as its own group, holds nothing: until that change a landing waited
+# for it with no end.
+ln -s 0 "${laid}/held"
+MERGE_TRAIN_WAITS=5 rode goes "which type-checked its every target" \
+  "a landing takes over a folder held under a number no process has, 0" land "${under}"
+unheld "a landing that took over from a number no process has"
+
+# A number is given again once its process is gone: a holder named by
+# this living shell's number and another beginning is gone, and the
+# folder is taken over. Until that change the number alone was asked,
+# and a landing waited for whichever process had it by then.
+moved_under renumbered "finds its folder held under a number given again"
+ln -s "$$.1" "${laid}/held"
+MERGE_TRAIN_WAITS=5 rode goes "which type-checked its every target" \
+  "a landing takes over from a holder gone whose number a living process has" land "${under}"
+holder=$(< "${work}/held-by")
+if [[ -z ${holder} || ${holder} == "$$.1" ]]; then
+  echo "FAIL and holds the folder itself as cargo is asked: held by ${holder:-none}" >&2
+  failed=1
+fi
+unheld "a landing that took over from a number given again"
+
+# A process that has ended, and that the one which began it hasn't
+# yet asked after, keeps its number and its beginning in /proc and
+# holds nothing: the folder is taken over from it as from one gone.
+# Here it is the child a shell leaves to a `sleep`, which asks after
+# none. Where there is no /proc there is no such holder to name.
+if [[ -r /proc/$$/stat ]]; then
+  moved_under ended-unasked "finds its folder held by a process that has ended"
+  rm -f "${work}/ended"
+  bash -c 'true & echo "$!" > "$1"; exec sleep 60' _ "${work}/ended" &
+  keeps=$!
+  ended=""
+  its_words=()
+  tries=0
+  until [[ ${its_words[0]:-} == Z ]] || ((tries >= 100)); do
+    sleep 0.1
+    tries=$((tries + 1))
+    [[ -s ${work}/ended ]] || continue
+    ended=$(< "${work}/ended")
+    read -r its_line < "/proc/${ended}/stat" || continue
+    read -r -a its_words <<< "${its_line##*) }"
+  done
+  ln -s "${ended}.${its_words[19]:-}" "${laid}/held"
+  MERGE_TRAIN_WAITS=5 rode goes "which type-checked its every target" \
+    "a landing takes over from a holder that has ended, ${ended}, ${its_words[0]:-unread} in /proc" \
+    land "${under}"
+  kill "${keeps}" 2> /dev/null || true
+  wait "${keeps}" 2> /dev/null || true
+  unheld "a landing that took over from a process that has ended"
+fi
+
+# A holder gone whose folder a living landing is taking over is that
+# landing's to take: this one waits for it, saying so once, where
+# until that change it went round with no rest and no word. Here the
+# one taking over is this shell, which leaves off once it is heard to
+# be waited for.
+moved_under half-taken "waits for one that is taking the folder over"
+sleep 0 &
+gone=$!
+wait "${gone}"
+ln -s "${gone}" "${laid}/held"
+ln -s "${mine}" "${laid}/held.breaking"
+heard_anew
+(
+  hears 'this one waits for it'
+  sleep 1
+  readlink "${laid}/held.breaking" > "${work}/let-go-of" 2> /dev/null || : > "${work}/let-go-of"
+  rm -f "${laid}/held.breaking"
+) &
+lands_heard "${under}"
+let_go_of=$(< "${work}/let-go-of")
+times=$(grep -c 'this one waits for it' "${work}/heard" || true)
+if ((landing != 0)) || [[ ${let_go_of} != "${mine}" || ${times} != 1 ||
+  ${said} != *"is taking the folder its tip is checked in: this one waits for it"* ||
+  ${said} != *"which type-checked its every target"* ]]; then
+  echo "FAIL a landing waits, saying so once, for a living one that is" \
+    "taking the folder over, ${mine}, and lands after it: it ended ${landing}," \
+    "left off for ${let_go_of:-none}, said it waits ${times} times, and said: ${said}" >&2
+  failed=1
+fi
+unheld "a landing that waited for one taking the folder over"
+
+# A landing lets go of its own hold alone: where another took the
+# folder as it checked, having taken it for gone, the folder is that
+# one's still once this has landed. The stand-in cargo gives the
+# folder to this shell here, as such a landing would take it.
+moved_under retaken "keeps to its own hold"
+echo "${mine}" > "${work}/retake"
+MERGE_TRAIN_WAITS=5 rode goes "which type-checked its every target" \
+  "a landing whose folder another took as it checked lands all the same" land "${under}"
+rm -f "${work}/retake"
+holder=$(readlink "${laid}/held" 2> /dev/null) || holder=""
+if [[ ${holder} != "${mine}" ]]; then
+  echo "FAIL and lets go of its own hold alone, never of the one that took" \
+    "the folder from it, ${mine}: held by ${holder:-none} once it landed" >&2
+  failed=1
+fi
+rm -f "${laid}/held"
 
 # Last, since every train after it would be dated ahead too: a main
 # whose clock is ahead dates the merge made onto it as itself,
