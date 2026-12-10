@@ -612,6 +612,25 @@ fn node_saying(socket: &Path) -> Node {
     }
 }
 
+/// A stand-in at `socket` for a node that is away: it takes each ask
+/// and hangs up unanswered, and says when each came, taken before
+/// it hangs up.
+fn node_hanging_up(socket: &Path) -> Arc<Mutex<Vec<Instant>>> {
+    let listener = UnixListener::bind(socket).expect("the node's socket");
+    let came = Arc::new(Mutex::new(Vec::new()));
+    let comes = Arc::clone(&came);
+    std::thread::spawn(move || {
+        for client in listener.incoming().map_while(Result::ok) {
+            comes
+                .lock()
+                .expect("no thread panicked")
+                .push(Instant::now());
+            drop(client);
+        }
+    });
+    came
+}
+
 /// A node at `socket` as [`node_saying`] makes one, by what says to
 /// its newest watch and what is told of each watch asked.
 fn node_watched(socket: &Path) -> (mpsc::Sender<String>, mpsc::Receiver<()>) {
@@ -1547,6 +1566,75 @@ fn a_join_whose_watch_for_its_session_ended_watches_again_and_keeps_its_holds_ow
             .filter(|kept| kept.ends_with('\n'))
     });
     assert_eq!(kept, "0e50 skiff 5e55\n", "its hold's own, and no other");
+}
+
+// Our councils on the watch made again (000122 to 000124): the case
+// above has the node hang up one watch and serve the next at once,
+// so a join that watched again only once, or with no wait between,
+// passed it. Here the node stays away through two asks, each hung up
+// unanswered, and each comes no sooner than the wait the join was
+// given after the one before: thirty first waits of 5 ms. Then the
+// node is back, lists the session as a watch begins, and the join
+// keeps it.
+#[test]
+fn a_join_whose_node_stays_away_watches_it_again_no_sooner_than_its_wait_until_it_is_back() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let socket = home.path().join("node.sock");
+    let node = node_saying(&socket);
+    let empty = serde_json::json!({"SessionsChanged": {"sessions": []}});
+    *node.lists.lock().expect("no thread panicked") = empty.to_string();
+    let _holder = holder_told(
+        home.path(),
+        "away1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let waits = |what: &str| {
+        let waited = node.watching.recv_timeout(PATIENCE);
+        assert!(waited.is_ok(), "never: {what}");
+    };
+    waits("the join watches the node");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let mut first = window(&held, "away1");
+    sees(&mut first, "far joined");
+    waits("the join, a window on it and no session seen, watches for one");
+
+    // The node goes: what stands at its socket now hangs up each ask
+    // unanswered. An ask's time is taken before it is hung up, so
+    // the join begins its wait after it.
+    fs::remove_file(&socket).expect("the node's socket goes");
+    let came = node_hanging_up(&socket);
+    let went = Instant::now();
+    node.hangs_up();
+    let asks = until("the join asks a node that stays away a second time", || {
+        let came = came.lock().expect("no thread panicked").clone();
+        (came.len() >= 2).then_some(came)
+    });
+    let wait = Duration::from_millis(150);
+    assert!(
+        asks[0].duration_since(went) >= wait,
+        "the first ask comes no sooner than the wait after the watch ended: {asks:?}"
+    );
+    assert!(
+        asks[1].duration_since(asks[0]) >= wait,
+        "and the second no sooner than the wait after the first: {asks:?}"
+    );
+
+    // The node is back, and lists the session as each watch begins.
+    fs::remove_file(&socket).expect("the stand-in's socket goes");
+    let back = node_saying(&socket);
+    let watched = back.watching.recv_timeout(PATIENCE);
+    assert!(
+        watched.is_ok(),
+        "never: the join watches the node that is back"
+    );
+    let kept = until("the join keeps the session the node lists", || {
+        fs::read_to_string(held.join("away1.seat"))
+            .ok()
+            .filter(|kept| kept.ends_with('\n'))
+    });
+    assert_eq!(kept, "0e50 skiff 5e55\n", "the session of its hold");
 }
 
 // A hold a carry leaves here is given the join as its program while
