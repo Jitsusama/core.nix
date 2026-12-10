@@ -170,11 +170,14 @@ pub(super) struct Line {
     /// folder a boot took is made again ([`made_again::made`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stood: Option<made_again::Stood>,
-    /// The tree its runs were cut, as its node kept it with these
-    /// lines ([`tree_again`]), by which its session is begun again
-    /// in it.
+    /// The tree its runs were cut, kept with these lines
+    /// ([`tree_again`]), in which its session is begun again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tree: Option<tree_again::Tree>,
+    /// How many times its session, begun again in that tree, never
+    /// ran and was marked to be asked again, where it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncut: Option<u32>,
     /// Whether the hold was marked as begun with no tree
     /// ([`hold::stood`]), so its session's log lies where it began.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -569,7 +572,7 @@ impl<S: Store> Shared<S> {
                 continue;
             }
             if line.boot != boot {
-                self.tree_unentered(line, &boot, sessions, now);
+                self.tree_unentered(&folder, line, &boot, sessions, now);
                 continue;
             }
             let carried = (away.get_or_insert_with(|| self.carried_since())).get(&line.session);
@@ -747,6 +750,7 @@ impl<S: Store> Shared<S> {
             // thread no look waits on; until then, the kept word.
             stood: made_again::stands(&hold.folder).or(before.and_then(|line| line.stood)),
             tree,
+            uncut: None,
             treeless,
         }
     }

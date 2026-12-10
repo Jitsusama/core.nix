@@ -996,6 +996,11 @@ const READS_A_SESSIONS_AT: &[(&str, &str)] = &[
     ),
     ("node/team.rs", "when a team's members were last heard"),
     (
+        "node/tree_again.rs",
+        "whether a session of this machine's, begun again in its tree, was written \
+         since that begin",
+    ),
+    (
         "node/turns.rs",
         "whether a session was heard from since its turn began",
     ),
@@ -1042,7 +1047,6 @@ const READS_ANOTHERS_AT: &[&str] = &[
     "node/sensing.rs",
     "node/starts.rs",
     "node/tie/mod.rs",
-    "node/tree_again.rs",
     "node/worker/unsaid.rs",
     "node/worker/unsaid/notice.rs",
     "node/woven.rs",

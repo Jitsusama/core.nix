@@ -36,24 +36,31 @@
 //! ([`crate::hold::stood`]) begins as it always did.
 //!
 //! A start is answered as started once its holder holds, and words
-//! that can cut no tree run no command: the line then reads as
-//! begun, with no session there, and nothing asks it again that
-//! boot. The node can't see a cut fail, so a look says it once of a
-//! line begun in a tree whose session isn't here [`UNENTERED`] on
-//! ([`Shared::tree_unentered`]); it delays and retries nothing.
+//! that can cut no tree run no command and end their hold: the line
+//! then reads as begun, with no session there. The node can't see a
+//! cut fail, so a look [`UNENTERED`] on judges it by the session's
+//! presence ([`Shared::tree_unentered`]). One written here before
+//! the begin and none since, with no hold here resuming it, says
+//! its command never ran: the line is marked as waiting, with why,
+//! and is asked again on the wait a refusal that may pass rides
+//! ([`super::begins_again`]). One written since says it ran, and
+//! what became of it after is its person's: a session quit is
+//! begun by no look. Where none is here the look says once that it
+//! can't tell, and asks nothing.
 
 use std::io::{self, Read as _, Write as _};
 use std::path::{Component, Path, PathBuf};
+use std::sync::PoisonError;
 use std::time::Duration;
 
 use rustix::fs::{AtFlags, Mode, OFlags};
 use serde::{Deserialize, Serialize};
 
-use super::comes_back::{Kept, Line};
-use super::{Shared, cut, stands};
+use super::comes_back::{Again, Kept, Line};
+use super::{Shared, begins_again, cut};
 use crate::carry::easing;
 use crate::hold;
-use crate::record::Session;
+use crate::record::{Session, State};
 use crate::store::Store;
 
 /// The tree the runs of a hold are cut, as its node gave it to the
@@ -295,16 +302,25 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Says once in the log that the session of `line`, a line of a
-    /// boot before `boot` that was begun again in `boot` in the tree
-    /// it keeps, isn't among `sessions` here [`UNENTERED`] after, as
-    /// the look at `now` finds. It reads the line and delays
-    /// nothing.
+    /// Judges `line`, a line of a boot before `boot` that was begun
+    /// again in `boot` in the tree it keeps and whose session
+    /// doesn't run here [`UNENTERED`] after, as the look at `now`
+    /// finds among `sessions`. Where each presence of it here was
+    /// written before that begin and no hold here resumes it, its
+    /// command never ran: the line is marked in `kept` as asked
+    /// again ([`Self::asks_uncut`]). Where one was written since,
+    /// it ran, and nothing is marked or said. Where none is here,
+    /// or a time can't be read, the log says once that nothing
+    /// here tells whether it ran, and that it isn't asked again.
+    /// A line this run couldn't mark on its disk is left to what
+    /// the run remembers of it.
     ///
-    /// What it gives: a session that reads as begun and isn't is
-    /// named in the log, with that nothing asks it again this boot.
+    /// What it gives: a session whose tree couldn't be cut at one
+    /// look comes back at a later one, and a session its person
+    /// ended is begun by none.
     pub(super) fn tree_unentered(
         &self,
+        kept: &Kept,
         line: &Line,
         boot: &str,
         sessions: &[Session],
@@ -315,25 +331,119 @@ impl<S: Store> Shared<S> {
         let Some((tree, again)) = line.tree.as_ref().zip(begun) else {
             return;
         };
-        let lately = (again.at.parse::<jiff::Timestamp>())
-            .is_ok_and(|at| now.duration_since(at) < UNENTERED);
-        let here = (sessions.iter()).any(|one| {
-            one.machine == self.machine && stands(one) && easing::id(one) == line.session
-        });
-        if lately || here {
+        let at = again.at.parse::<jiff::Timestamp>().ok();
+        if at.is_some_and(|at| now.duration_since(at) < UNENTERED) {
             return;
         }
+        let own = |one: &&Session| one.machine == self.machine && easing::id(one) == line.session;
+        let lives = |one: &Session| matches!(one.state, State::Busy | State::Idle);
+        let paced = self.begun_again.unkept.lock();
+        let paced = (paced.unwrap_or_else(PoisonError::into_inner)).contains_key(&line.id);
+        if paced || sessions.iter().filter(own).any(lives) {
+            return;
+        }
+        // When its machine last wrote each presence of it here.
+        let written: Vec<_> = (sessions.iter().filter(own))
+            .map(|one| one.at.parse::<jiff::Timestamp>().ok())
+            .collect();
+        let since = match at {
+            Some(at) if !written.is_empty() && written.iter().all(Option::is_some) => {
+                Some(written.iter().flatten().any(|written| *written >= at))
+            }
+            _ => None,
+        };
+        match since {
+            Some(true) => {}
+            Some(false) => {
+                let resumes = |held: &hold::Held| hold::turn::resumes(&held.command, &line.session);
+                if !hold::held(&self.held).iter().any(resumes) {
+                    self.asks_uncut(kept, line, tree, (boot, now));
+                }
+            }
+            None => {
+                let unknown = format!(
+                    "{}, begun again at {} in the tree {} cut for {}, isn't here ten minutes \
+                     on, and no presence of it here says whether it ran since: its command \
+                     runs only once that tree is entered, so where it couldn't be cut nothing \
+                     ran. It isn't asked again before this machine next boots",
+                    line.session.escape_debug(),
+                    again.at.escape_debug(),
+                    tree.name.escape_debug(),
+                    tree.zone.display().to_string().escape_debug()
+                );
+                if self.unreadable.first(&unknown) {
+                    said!("{unknown}");
+                }
+            }
+        }
+    }
+
+    /// Marks `line` in `kept` as asked again in `boot`: its session,
+    /// begun again in `tree`, never ran. The mark is a refusal that
+    /// may pass, as [`begins_again`] keeps one: why, the time `now`,
+    /// this machine's state, and one wait more than the line has
+    /// been so marked before (`uncut`), since a begin between two
+    /// marks keeps no count of its own. The look that finds that
+    /// wait over asks it again, and this run asks it once more
+    /// though it asked it before. Where the mark can't be written
+    /// the run paces the line by what it remembers, as it does a
+    /// refusal it couldn't keep. The log says the mark once for a
+    /// session and a tree while this node runs.
+    fn asks_uncut(
+        &self,
+        kept: &Kept,
+        line: &Line,
+        tree: &Tree,
+        (boot, now): (&str, jiff::Timestamp),
+    ) {
         let why = format!(
-            "{}, begun again at {} in the tree {} cut for {}, isn't here ten minutes on: its \
-             command runs only once that tree is entered, so where it couldn't be cut nothing \
-             ran. It isn't asked again before this machine next boots",
-            line.session.escape_debug(),
-            again.at.escape_debug(),
-            tree.name.escape_debug(),
-            tree.zone.display().to_string().escape_debug()
+            "its tree {} wasn't entered: ten minutes after it was begun again it isn't \
+             here, no hold here resumes it and its presence here was last written before \
+             that, so its command never ran",
+            tree.name.escape_debug()
         );
-        if self.unreadable.first(&why) {
-            said!("{why}");
+        let session = line.session.escape_debug();
+        let told = format!(
+            "{session}, which the boot before this one ended in the hold {}, isn't begun \
+             again yet, and is asked again while this boot lasts: {why}",
+            line.id
+        );
+        if self.unreadable.first(&told) {
+            said!("{told}");
+        }
+        let uncut = line.uncut.unwrap_or(0).saturating_add(1);
+        let again = Again {
+            boot: boot.to_owned(),
+            at: now.to_string(),
+            why: Some(why),
+            waits: uncut,
+            state: Some(begins_again::state_of(&self.measure())),
+        };
+        let marked = Line {
+            again: Some(again.clone()),
+            uncut: Some(uncut),
+            ..line.clone()
+        };
+        let unkept = kept.keep(&marked).err();
+        if let Some(error) = &unkept {
+            let lost = format!(
+                "that {session} is asked again can't be kept on its line, so a node started \
+                 again before this machine next boots doesn't ask it: {error}"
+            );
+            if self.unreadable.first(&lost) {
+                said!("{lost}");
+            }
+        }
+        let asked = self.begun_again.asked.lock();
+        asked
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&line.id);
+        let paced = self.begun_again.unkept.lock();
+        let mut paced = paced.unwrap_or_else(PoisonError::into_inner);
+        if unkept.is_some() {
+            paced.insert(line.id.clone(), again);
+        } else {
+            paced.remove(&line.id);
         }
     }
 }
