@@ -2,8 +2,10 @@
 //! goes for a new one's room, and what a keeper says of a failure that
 //! follows another.
 
-use super::least::{DATA, DAY, DECEMBER_9, GIB, HOME, ONE, OTHER, days, keeping, seen};
-use disk_guard::least::{FILE, Least, PLACES, load, note, room};
+use super::least::{DATA, DAY, DECEMBER_9, GIB, HOME, ONE, OTHER, days, keeping, least, seen};
+use disk_guard::least::{
+    Days, Earlier, FILE, Least, PLACES, load, named_on, note, of, of_one_disk, room,
+};
 use std::fs;
 use std::path::Path;
 
@@ -39,6 +41,48 @@ fn a_devices_days_are_let_go_at_a_turn_since_its_number_may_be_another_disks_nex
         "only what is read of it now: {place:?}"
     );
     assert_eq!(place.before, [], "{place:?}");
+}
+
+#[test]
+fn a_devices_days_a_file_holds_set_by_are_neither_taken_up_nor_said() {
+    // A file may hold a device's days set by, as a guard from before
+    // only a pool's were would have written them.
+    let other = OTHER + 16;
+    let set_by = Earlier {
+        disk: other,
+        days: days(&[("2026-12-08", 3 * GIB)]),
+        ..Earlier::default()
+    };
+    let mut kept = least(&[(DATA, OTHER, &[("2026-12-09", 5 * GIB)])]);
+    kept.places.get_mut(DATA).unwrap().before.push(set_by);
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join(FILE), serde_json::to_string(&kept).unwrap()).unwrap();
+    let there = |_: &Path| Some(other);
+    assert_eq!(
+        of(other, &[dir.path()], "2026-12-09", there),
+        Days::new(),
+        "whatever has the number now, the days aren't said as its"
+    );
+    assert!(
+        note(&mut kept, DECEMBER_9 + 60.0, DATA, other, 6 * GIB),
+        "read on that number"
+    );
+    let place = &kept.places[DATA];
+    assert_eq!(
+        place.days,
+        days(&[("2026-12-09", 6 * GIB)]),
+        "only what is read of it now: {place:?}"
+    );
+    assert_eq!(place.before, [], "and none is set by: {place:?}");
+}
+
+#[test]
+fn a_number_with_its_top_bit_set_names_a_disk_only_where_a_pool_has_one() {
+    assert!(named_on(true, ONE), "a Btrfs pool's, on Linux");
+    assert!(!named_on(true, OTHER), "a device's doesn't");
+    // A Mac's container has the top bit too, and its number is handed
+    // to another disk as a device's is.
+    assert!(!named_on(false, ONE), "nor a container's on a Mac");
 }
 
 /// A place's turn between two Btrfs pools, whose numbers name them
@@ -194,6 +238,72 @@ mod between_pools {
         assert_eq!(dayless["disk"], ONE, "{raw}");
         assert_eq!(dayless["kind"], "no day yet", "{raw}");
     }
+
+    #[test]
+    fn what_was_kept_beside_days_set_by_under_a_places_own_name_is_let_go_at_their_taking_up() {
+        // A later guard may keep, beside a disk's days set by, something
+        // under a name a place writes of itself: taken up with the days,
+        // it would be written as the place's own and the file not read.
+        let dir = tempfile::tempdir().unwrap();
+        let state = dir.path().to_owned();
+        let later = format!(
+            r#"{{"places": {{"/home": {{"disk": {ONE}, "days": {{"2026-12-09": 7}},
+                "before": [{{"disk": {TWO}, "days": {{"2026-12-01": 1}}, "why": "moved",
+                    "before": "what a later guard means by it"}}]}}}}}}"#
+        );
+        fs::write(state.join(FILE), later).unwrap();
+        let (mut keeper, said) = keeping(&state, true);
+        keeper.beat(DECEMBER_9 + DAY, [seen(HOME, TWO, 9)]);
+        assert_eq!(*said.lock().unwrap(), [""; 0], "the file read");
+        let raw = fs::read_to_string(state.join(FILE)).unwrap();
+        let kept = disk_guard::least::read(&state);
+        let kept =
+            kept.unwrap_or_else(|error| panic!("what was written won't read: {error}: {raw}"));
+        let place = &kept.places[HOME];
+        assert_eq!(place.disk, TWO, "{raw}");
+        assert_eq!(place.days["2026-12-01"], 1, "the days are taken up: {raw}");
+        assert_eq!(
+            place.rest["why"], "moved",
+            "with what else was beside: {raw}"
+        );
+        assert_eq!(place.before.len(), 1, "{raw}");
+        assert_eq!(
+            place.before[0].disk, ONE,
+            "only the disk left is before: {raw}"
+        );
+    }
+}
+
+#[test]
+fn days_set_by_in_a_shape_this_guard_cant_read_are_passed_over_and_the_rest_is_read() {
+    // A later guard may write a disk's days set by in another shape.
+    // Read as one value with the file, one such entry would have the
+    // whole file set aside, and every place's days with it.
+    let dir = tempfile::tempdir().unwrap();
+    let later = format!(
+        r#"{{"places": {{
+            "/home": {{"disk": {ONE}, "days": {{"2026-12-09": 7}}, "before": [
+                {{"days": {{"2026-12-01": 1}}}},
+                {{"disk": {OTHER}, "days": {{"2026-12-02": "two"}}}},
+                {{"disk": {OTHER}, "days": {{"2026-12-03": 3}}}},
+                "set by"]}},
+            "/data": {{"disk": {ONE}, "days": {{"2026-12-09": 5}}, "before": {{"by": "disk"}}}}
+        }}}}"#
+    );
+    fs::write(dir.path().join(FILE), &later).unwrap();
+    let kept = disk_guard::least::read(dir.path());
+    let kept = kept.unwrap_or_else(|error| panic!("the file won't read: {error}: {later}"));
+    let home = &kept.places[HOME];
+    assert_eq!(home.days["2026-12-09"], 7, "the place's own days stand");
+    let read: Vec<_> = home.before.iter().map(|earlier| &earlier.days).collect();
+    assert_eq!(
+        read,
+        [&Days::from([("2026-12-03".to_owned(), 3)])],
+        "the one entry that reads, and none of the three that don't"
+    );
+    let data = &kept.places[DATA];
+    assert_eq!(data.days["2026-12-09"], 5, "beside a list that is none");
+    assert!(data.before.is_empty(), "which reads as no days set by");
 }
 
 #[test]
@@ -261,6 +371,12 @@ fn a_place_whose_disk_wont_say_which_it_is_for_a_beat_is_watched_and_keeps_its_r
     keeper.beat(DECEMBER_9 + 60.0, all(None));
     assert_eq!(load(&state), kept, "and its room, read again");
     assert_eq!(said.lock().unwrap().len(), 1, "crowded, said the once");
+    // Nor is it said anew where the one past those kept goes unread
+    // for a beat: the guard never stopped watching more than are kept.
+    keeper.beat(DECEMBER_9 + 90.0, all(Some(PLACES)));
+    keeper.beat(DECEMBER_9 + 120.0, all(None));
+    let lines = said.lock().unwrap().clone();
+    assert_eq!(lines.len(), 1, "still the once: {lines:?}");
     // A beat that reads no place reads no file.
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join(FILE), "{ not what a guard kept").unwrap();
@@ -298,5 +414,56 @@ fn a_write_that_fails_as_the_read_before_it_did_is_said_as_its_own() {
         why(&said[0]),
         why(&said[1]),
         "for the same reason: {said:?}"
+    );
+}
+
+#[test]
+fn a_reading_is_of_the_disk_asked_before_its_measure_and_after_or_it_is_none() {
+    // What a disk asked which it is says at its first asking and its
+    // second: a mount that lands between the two changes the answer.
+    let asked = |said: [Option<u64>; 2]| {
+        let turn = std::cell::Cell::new(0);
+        move || said[turn.replace(turn.get() + 1)]
+    };
+    let same = || asked([Some(ONE), Some(ONE)]);
+    let space = || Some((1000 * GIB + 1, 300 * GIB));
+    assert_eq!(
+        of_one_disk(same(), space),
+        Some((ONE, 700 * GIB + 1)),
+        "its size less what is free of it, to the byte"
+    );
+    // The measure lies between the two askings: a disk asked twice
+    // after it would miss a mount that landed before it.
+    let asks = std::cell::Cell::new(0);
+    let counted = || {
+        asks.set(asks.get() + 1);
+        Some(ONE)
+    };
+    let between = || (asks.get() == 1).then_some((GIB, 0));
+    assert_eq!(
+        of_one_disk(counted, between),
+        Some((ONE, GIB)),
+        "measured after one asking, not none or both"
+    );
+    let more_free = || Some((GIB, 2 * GIB));
+    assert_eq!(
+        of_one_disk(same(), more_free),
+        Some((ONE, 0)),
+        "a disk that says more free than it holds has none in use"
+    );
+    let other = asked([Some(ONE), Some(OTHER)]);
+    assert_eq!(
+        of_one_disk(other, space),
+        None,
+        "the bytes of one disk aren't kept as a day of another"
+    );
+    for (unsaid, which) in [([None, Some(ONE)], "before"), ([Some(ONE), None], "after")] {
+        let none = of_one_disk(asked(unsaid), space);
+        assert_eq!(none, None, "a disk that won't say which it is {which}");
+    }
+    assert_eq!(
+        of_one_disk(same(), || None),
+        None,
+        "nor one with no measure"
     );
 }

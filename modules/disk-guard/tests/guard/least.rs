@@ -548,7 +548,16 @@ fn a_file_that_cant_be_read_is_left_as_it_is_and_nothing_kept_until_it_can() {
     {
         let said = said.lock().unwrap();
         assert_eq!(said.len(), 1, "said once over two beats: {said:?}");
-        assert!(said[0].contains("so no day is kept yet"), "{said:?}");
+        let out = "so no day is kept until it reads, or is moved aside for the days to start again";
+        assert!(said[0].contains(out), "{said:?}");
+    }
+    // One that lasts stands in each day's log, said once that day.
+    keeper.beat(DECEMBER_9 + DAY, reading.clone());
+    keeper.beat(DECEMBER_9 + DAY + 30.0, reading.clone());
+    {
+        let said = said.lock().unwrap();
+        assert_eq!(said.len(), 2, "again the day after, once: {said:?}");
+        assert_eq!(said[0], said[1], "the same line");
     }
     // Once it reads, the keeper goes on from what it holds.
     fs::remove_dir(state.join(FILE)).unwrap();

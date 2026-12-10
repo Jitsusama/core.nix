@@ -26,15 +26,11 @@ fn watched(beaten: &Mutex<Option<Status>>) -> Vec<PathBuf> {
 }
 
 /// The disk the place `path` is on and what it has in use, read of one
-/// disk: the disk is asked before the measure and after, and where the
-/// two differ, as when a mount lands between them, neither is kept,
-/// since the bytes of one disk would be kept as a day of the other.
-/// None where either won't say.
+/// disk (`least::of_one_disk`). None where either won't say.
 fn read(path: &Path) -> Option<(u64, u64)> {
-    let disk = crate::pool::pool(path).ok()?;
-    let space = crate::sys::space(path).ok()?;
-    let still = crate::pool::pool(path).ok()? == disk;
-    still.then(|| (disk, space.total.saturating_sub(space.free)))
+    let disk = || crate::pool::pool(path).ok();
+    let space = || crate::sys::space(path).ok();
+    crate::least::of_one_disk(disk, || space().map(|space| (space.total, space.free)))
 }
 
 impl Guard {

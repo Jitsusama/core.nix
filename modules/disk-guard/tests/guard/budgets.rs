@@ -537,21 +537,35 @@ mod said {
         write_file(&file, &least_of(machine, days));
     }
 
+    /// What a row of the account's `budgets` says of since when: the
+    /// last day within its line, the oldest day kept, and how many
+    /// days kept it was past it.
+    type Said = (Value, Value, Value);
+
     /// The first two of the account's `budgets`, the disk's use against
-    /// the guard's own lines, each as the last day it was within its
-    /// line, the oldest day kept and how many kept days it was past it.
-    fn since(machine: &Machine) -> Vec<(Value, Value, Value)> {
+    /// the guard's own lines, each as what it says of since when. The
+    /// count of days past is under one of two names, each null where
+    /// the other holds, and the name a release before gave the oldest
+    /// day where no day kept was within still says it, and only then.
+    fn since(machine: &Machine) -> Vec<Said> {
         let out = account(machine, "--json ");
         let said: Value = serde_json::from_str(&out).unwrap();
         let rows = said["budgets"].as_array().unwrap();
         let since = |row: &Value| {
-            assert_eq!(
-                row.get("past_each_day_since"),
-                None,
-                "a name that claimed more"
-            );
-            let each = (&row["oldest_day_kept"], &row["days_past"]);
-            (row["last_within"].clone(), each.0.clone(), each.1.clone())
+            let field = |name: &str| row.get(name).cloned().expect(name);
+            let (within, oldest) = (field("last_within"), field("oldest_day_kept"));
+            let (after, each) = (field("days_past_since"), field("days_past"));
+            let named = field("past_each_day_since");
+            let past = if within.is_null() {
+                assert_eq!(after, Value::Null, "none kept since a day it has not");
+                assert_eq!(named, oldest, "the oldest, by its first name too");
+                each
+            } else {
+                assert_eq!(each, Value::Null, "one meaning: no day kept was within");
+                assert_eq!(named, Value::Null, "nor is each day kept past it");
+                after
+            };
+            (within, oldest, past)
         };
         for row in &rows[2..] {
             let none = (Value::Null, Value::Null, Value::Null);
