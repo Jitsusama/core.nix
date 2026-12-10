@@ -205,7 +205,14 @@ Programs run beside the repository rather than built into the command:
   and after thirty minutes `land` says nothing landed. Its writer
   says so to who keeps the merge rules, raw. A push
   that fails with main unreadable after it leaves the landing unknown,
-  and `land` says so: land the tip again once the remote answers. Run
+  and `land` says so: land the tip again once the remote answers. The
+  push is held to the main the tip was made on, which the checkout
+  that made it keeps in `merge-trains-on` in its git folder: a main
+  set back since to a commit the tip holds refuses it, and `land`
+  says main was set back and that nothing landed, where until the
+  change after 10 December 2026's seventh the tip put back what had
+  been taken out of main. A tip the checkout has no record of making
+  is held to main as the landing last read it. Run
   main's copy, as the gate is run. No train waits to fill and nobody's
   go is asked; heads ready in the same minute may be named together
   and ride one tip, on one run of the checks.

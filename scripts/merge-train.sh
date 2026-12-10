@@ -121,6 +121,21 @@
 # that, and names no tip to build at. A push that fails with main
 # unreadable after it leaves the landing unknown, and land says so.
 #
+# The push is held to the main the tip was made on, which this
+# checkout keeps beside each tip it made, in merge-trains-on in its
+# git folder, or, where main has gone on since to a commit the tip
+# holds, to main as the landing last read it: the remote takes the
+# push only where its main is still that. A main set back meanwhile
+# to a commit the tip holds refuses it, and land says main was set
+# back and that nothing landed. Until the change after 10 December
+# 2026's seventh the push was held to nothing: a tip made on the
+# newer main moved main forward again, and what had been taken out
+# of main was back in it under a line saying main is now the tip. A
+# main that moved on refuses the push as it always did, and the
+# heads are laid again. A tip this checkout has no record of making
+# is held to main as the landing last read it, so a main set back
+# before such a landing began is not seen.
+#
 # Heads are laid again so for as long as a pass carries, thirty
 # minutes from the landing's start, which MERGE_TRAIN_LASTS, a number
 # of seconds below that, shortens and never lengthens. Only a push
@@ -398,6 +413,8 @@ make_train() {
     git push -q origin "${tip}:refs/heads/train/${tip:0:12}"
     echo "${tip}" >> "${trains_made}"
   fi
+  # The main it was made on, which its landing's push is held to.
+  echo "${tip} ${main}" >> "${trains_on}"
   local among signed_as
   among=$(signed_among "${main}" "${tip}")
   signed_as=$(signed_of "${among%% *}" "${among##* }")
@@ -484,6 +501,38 @@ sweep() {
 
 # Each train's tip this checkout pushed, one a line, shared by its trees.
 trains_made="$(git rev-parse --path-format=absolute --git-common-dir)/merge-trains"
+# Each train's tip this checkout made and the main it was made on, a
+# line each, the last said of a tip standing, shared by its trees.
+trains_on="$(git rev-parse --path-format=absolute --git-common-dir)/merge-trains-on"
+
+# The main the push of `tip` as main is held to, or nothing where
+# none is known that the tip holds. It is the main this checkout made
+# the tip on, by its record, or main as it was last read here where
+# that has gone on from the one recorded to a commit the tip holds, or
+# where there is no record. Only a commit the tip holds is said: held
+# to any other, the push would set main back to the tip.
+held_to() {
+  local tip=$1 seen on="" each main
+  seen=$(git rev-parse "${main_ref}")
+  if [[ -f ${trains_on} ]]; then
+    while read -r each main; do
+      [[ ${each} != "${tip}" ]] || on=${main}
+    done < "${trains_on}"
+  fi
+  if [[ ${on} =~ ^[0-9a-f]{40,64}$ ]] &&
+    git merge-base --is-ancestor "${on}" "${tip}" 2> /dev/null; then
+    if git merge-base --is-ancestor "${on}" "${seen}" &&
+      git merge-base --is-ancestor "${seen}" "${tip}"; then
+      echo "${seen}"
+    else
+      echo "${on}"
+    fi
+    return 0
+  fi
+  if git merge-base --is-ancestor "${seen}" "${tip}"; then
+    echo "${seen}"
+  fi
+}
 
 # The tip of a train this checkout pushed on `main`, dated `main_date` or
 # later, that is the train `made` but for its date, or nothing. Only one
@@ -696,7 +745,8 @@ fi
 # cargo is asked and ended as cargo ends or is stopped, and by itself
 # within one look of the landing's own end, however that ended, and
 # at the latest once it has looked for as long as a landing lasts.
-# Nothing of it stands once the landing is gone.
+# Of a landing ended outright it stands one look more, as the header
+# says; of any other, nothing once the landing is gone.
 looks_every=5
 # The process group cargo runs in while it type-checks, and the one
 # `looks` runs in: each a group of its own, so that stopping it ends
@@ -1174,12 +1224,27 @@ land_train() {
       return
     fi
   fi
-  if ! git push -q origin "${tip}:refs/heads/main"; then
+  # The push is held to the main the tip was made on where one is
+  # known: the remote takes it only while its main is that.
+  local leased lost=0
+  leased=$(held_to "${tip}")
+  # Held so, git lets the push set main back where the tip doesn't
+  # hold the main named, so that is asked here once more, beside the
+  # push itself, whatever `held_to` asked.
+  if [[ -n ${leased} ]] && git merge-base --is-ancestor "${leased}" "${tip}"; then
+    git push -q origin --force-with-lease="refs/heads/main:${leased}" \
+      "${tip}:refs/heads/main" || lost=$?
+  else
+    git push -q origin "${tip}:refs/heads/main" || lost=$?
+  fi
+  if ((lost != 0)); then
     # What the remote has now says what the push did, whatever it said:
     # main moved, so the tip's heads are laid onto it, a tip that held
     # main when asked as one made again; or main is the tip, so it
     # landed, which until 7 December 2026 was said not to have; or main
-    # stands where it was, and git says why above.
+    # was set back to a commit the tip holds, which the main the push
+    # was held to says; or main stands where it was, and git says why
+    # above.
     local now
     if ! git fetch -q --no-tags origin "${main_fetched}"; then
       echo "merge-train: the push of ${tip:0:12} as main failed, and main" \
@@ -1193,6 +1258,23 @@ land_train() {
       if ! git merge-base --is-ancestor "${now}" "${tip}"; then
         lay_once_more "${passed_at:-${tip}}" "${tip}" pushed
         return
+      fi
+      if [[ -n ${leased} && ${now} != "${leased}" ]] &&
+        ! git merge-base --is-ancestor "${leased}" "${now}"; then
+        echo "merge-train: main was set back under ${tip:0:12}: it reads" \
+          "${now:0:12}, which no longer holds ${leased:0:12}, the main" \
+          "${tip:0:12} was made on, so the push, held to that main, was" \
+          "refused and nothing landed. Landed, ${tip:0:12} would put back" \
+          "what was taken out of main. Where that stays out, make the train" \
+          "again on main as it is; where main is put forward again, land" \
+          "${passed_at:-${tip}} again." >&2
+        exit 1
+      fi
+      if [[ -n ${leased} && ${now} != "${leased}" ]]; then
+        echo "merge-train: main moved on to ${now:0:12}, which ${tip:0:12}" \
+          "holds, as ${tip:0:12} was pushed held to ${leased:0:12}, so it" \
+          "didn't land: land ${passed_at:-${tip}} again." >&2
+        exit 1
       fi
       echo "merge-train: ${tip:0:12} couldn't be pushed as main, though main" \
         "didn't move, so it didn't land: git says why above." >&2
