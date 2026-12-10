@@ -810,11 +810,13 @@ which says `relayedFrom`, says no `at` as a link keeps it, and
 with none it is read as no session at all: it goes by no name
 here, lends none and has left none. One kept with an `at` that
 is a string, as a store from before links took it away may hold,
-is read as a session of the machine that relayed it, under the
-first name it lists that is an address or, where none is, its
-id, and as none where that id reads as a source's name, whether
-or not the `at` reads as a time; one kept with an `at` that is
-no string is no session either. A session that
+is read, where the rest of its body reads, as a session of the
+machine that relayed it, under the first name it lists that is
+an address or, where none is, its id, and as none where that id
+reads as a source's name, whether or not the `at` reads as a
+time; one kept with an `at` that is no string, or with another
+word of a kind its reader takes none of, as a title that is a
+number, is no session either. A session that
 took a name up and ended on a machine in reach leaves no presence
 here, its link having said its end, so the name it took is lent
 again. A session out of reach that waited while one beside it
@@ -837,21 +839,28 @@ is a far one, read as the link last carried it: the `at` its
 presence said as it said the end, which a link sends within its ten
 seconds' pace, so the ten minutes reach this order only where a
 session writes its `at` anew after it says it ended. A session a
-machine tells of itself cut to a stub's fields, to those and the
-three more a room beside is told, or to fewer (`Presence`,
+machine tells of itself cut to a stub's fields, to those and what
+more a room beside is told, or to fewer (`Presence`,
 below), is no relayed stub: the cut leaves out any `relayedFrom`
 it says, so it keeps its `at`, and it carries no `ended` field.
 One told whole that says `relayedFrom` is kept as a stub is, with
-no `at`, by a node that hears its machine as no worker (The
-Socket, below). The end of a session is told by an
+no `at`, by a node that hears its machine as no worker (A Link,
+below). The end of a session is told by an
 `Ended` frame of its own, whole or stub, at the pass that finds it
 no longer living; where the link drops before that pass, the
 hearer reads a session whose body says no `ended`, or says it
 null, as out of reach, not ended, until a link with that machine
-says otherwise or, its machine's record gone, the node lets it go
-a day on (below). One told whole whose body says any other
-`ended` keeps the state `unreachable` all the same, as a node's
-list reads it, and is ended to the rank above, which lends none
+says otherwise or the node lets it go. It lets it go once it has
+been out of reach over a day, where its machine's record is gone
+and no link claims that machine: the day is counted from when it
+went out of reach, and the record's going starts no count (A
+Link, below). It lets it go, too, with every session of a
+machine made for work that the node lets go, and of a machine
+it was given whose line went or whose way in says it stopped,
+those two only where no link claims the machine. One told whole
+whose body says any other `ended` keeps the state `unreachable`
+all the same, as a node's list reads it, and is ended to the
+rank above, which lends none
 of its names and, where its `at` reads as a time, counts it
 among the ends. At
 home a question to a named group wakes each member.
@@ -2125,7 +2134,15 @@ The lines are:
    reading of the body, and not the listing, reads it still: a
    link takes the names it lists from a worker's session that
    says them, and a worker's socket counts them among the names
-   other sessions go by. The
+   other sessions go by, so a worker's `Presence` is refused
+   each of them, and that presence's id, while it reads as
+   living or parked (The Socket, below). A name such a presence
+   lists is so in doubt, neither free nor answered. The listing
+   shows it and a worker is refused it, so no worker's session
+   stands beside it under one name; and it vouches for no
+   session answering to it, so where a node weighs whether the
+   orchestrator a seat names is answered, such a presence is
+   passed over, its id and its names both. The
    end asks
    its node with `{"StartedBy": [held]}` apart from the link's other
    work, sending each presence with the starters known
@@ -19738,7 +19755,9 @@ a moment before the node does, naming its own process as its fence
 numbers it, which is none the node sees. Read in between, the session
 was ended, and told so to the realm. It
 refuses a session, or any address,
-that a session living or parked here or elsewhere answers to, and a
+that a session living or parked here or elsewhere answers to, a
+name a presence that names this machine itself lists among them
+though it vouches for no session (A Link, above), and a
 session another connection holds; the park of the very session it
 presents, of this machine's and of no living process, is the store's
 to judge, as above. Later lines on it are another
