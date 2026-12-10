@@ -2216,12 +2216,37 @@ fn held_there_already(why: &str, machine: &str, named: &[String]) -> bool {
 /// Whether `why`, a refusal of an agent's start a relay was taken as
 /// ([`relayed_why`]), was raised as it was admitted, before anything
 /// began: the person's stop, whether it stands unknown, or the limits
-/// pacing agents. Only a relay's is read so, as no other start answered
-/// past room is admitted as an agent's.
+/// pacing agents. Of what another machine answered only a relay's is
+/// read so, as no other start answered past room is admitted as an
+/// agent's; this node's own refusal of a carry's start is read so as
+/// it is raised ([`CarryStarts::refused_unbegun`]).
 fn refused_as_admitted(why: &str) -> bool {
     why.starts_with(starts::UNTOLD_FOR_AN_AGENT)
         || why.ends_with(starts::STOPPED_FOR_AN_AGENT)
         || why.ends_with(starts::PACED_FOR_AN_AGENT)
+}
+
+/// Counts `refused`, this node's own refusal of a start, among
+/// `starts`, those of a carry this node carries on, where there is
+/// one: refused here as it was admitted
+/// ([`refused_as_admitted`]), the start was placed nowhere and said
+/// to no machine, so it began nowhere ([`CarryStarts`]). Its caller
+/// hands it none for a start asked again under a name an earlier
+/// ask went out by ([`Shared::admitted`]).
+fn unbegun_as_admitted(starts: Option<&CarryStarts>, refused: &str) {
+    if let Some(starts) = starts
+        && refused_as_admitted(refused)
+    {
+        starts.refused_unbegun();
+    }
+}
+
+/// Whether `why`, this node's own refusal of an agent's start, was
+/// raised by the person's stop of agents' starts, or because whether
+/// it stands can't be told: the start is good again once the stop is
+/// let go, as one the limits pace is not known to be.
+fn stopped_for_an_agent(why: &str) -> bool {
+    why.starts_with(starts::UNTOLD_FOR_AN_AGENT) || why.ends_with(starts::STOPPED_FOR_AN_AGENT)
 }
 
 /// Whether `answered`, `machine`'s answer to a start past room naming
@@ -5839,6 +5864,11 @@ struct FailedHere {
     /// The id of each carry it kept as failed, which the record says
     /// was told of once whoever answers for it was.
     kept: Vec<String>,
+    /// The id of each session it would have brought back whose start
+    /// the person's stop of agents' starts refused, or that couldn't
+    /// be told from one it did: its carry is owed that start once
+    /// the stop is let go ([`Shared::keep_held`]).
+    held: Vec<String>,
 }
 
 impl FailedHere {
@@ -6026,9 +6056,10 @@ struct CarryStarts(Mutex<StartsCame>);
 struct StartsCame {
     /// The starts asked and answered.
     asked: u32,
-    /// Those of them that didn't start and began nowhere: placement
-    /// here answered nowhere, or the link it went to answered that
-    /// nothing began where it goes.
+    /// Those of them that didn't start and began nowhere: this node
+    /// refused it as it admitted it, placement here answered nowhere,
+    /// or the link it went to answered that nothing began where it
+    /// goes.
     nowhere: u32,
     /// Whether the start being asked now began nowhere by what is
     /// known of it so far: placement here answered nowhere for it,
@@ -6068,7 +6099,9 @@ impl CarryStarts {
     }
 
     /// The start being asked went to a link, or would have, and what
-    /// came back proves nothing began where it goes.
+    /// came back proves nothing began where it goes; or this node
+    /// refused it as it admitted it, before it placed it anywhere
+    /// ([`refused_as_admitted`]).
     fn refused_unbegun(&self) {
         self.came().nowhere_yet = true;
     }
@@ -6098,13 +6131,19 @@ impl CarryStarts {
     }
 
     /// Whether the carry asked a start and no start of it began
-    /// anywhere: each one it asked was refused with this node's own
+    /// anywhere: each one it asked was refused by this node as it
+    /// admitted it, for the person's stop or the limits
+    /// ([`refused_as_admitted`]), or with this node's own
     /// placement answering nowhere, or by the link it went to in
     /// words that prove nothing began where it goes
     /// ([`Shared::start_went`]), and none went to a link that
     /// answered otherwise or not at all. A start refused otherwise
     /// proves nothing, as one asked again under a name an earlier
-    /// ask went out by, so one such leaves this unsaid.
+    /// ask went out by, so one such leaves this unsaid. Until 10
+    /// December 2026 one refused as it was admitted left it unsaid
+    /// too, though it was placed nowhere and said to no machine: a
+    /// stop the person made while a session left for its carry
+    /// closed that session for good.
     ///
     /// Until 9 December 2026 any start that went to a link left it
     /// unsaid, whatever came back, so a room beside that refused a
@@ -18546,14 +18585,20 @@ impl<S: Store> Shared<S> {
     /// ([`Self::carry_failed`]) by that same vouch, so in the agent
     /// fence at the least too, whatever it ran in: one that ran
     /// unfenced comes back fenced. Bringing it back is an agent's
-    /// start, so while the person's stop of agents' starts stands, and
-    /// on a machine that holds no agent's start in a fence, it isn't
-    /// started again at all, which the log alone says. One it failed
+    /// start, so on a machine that holds no agent's start in a fence
+    /// it isn't started again at all, and while the person's stop of
+    /// agents' starts stands it is held back, kept as owed that start
+    /// and brought back by the first look once the stop is let go
+    /// ([`Self::keep_held`]). One it failed
     /// at its start with no start of it begun anywhere
     /// ([`CarryStarts::none_left`]), as where the room it goes to
-    /// filled while the session left and refused its arrival, is
-    /// brought back so too where its harness knows that step
-    /// ([`Self::opens_on`]). One it failed at its start otherwise,
+    /// filled while the session left and refused its arrival, or
+    /// where a stop made while the session left refused the start
+    /// here, is brought back so too where its harness knows that step
+    /// ([`Self::opens_on`]). A whole carry's start of its quest's
+    /// own trees is a start of it too: where that one began on the
+    /// room that refused the session, a start began and the session
+    /// is not brought back. One it failed at its start otherwise,
     /// or after, is brought back by nobody.
     /// It carries on from this node's memory, for as long as any carry
     /// carried on waits ([`CARRIED_ON_WITHIN`]): a node stopped before
@@ -18596,7 +18641,9 @@ impl<S: Store> Shared<S> {
     /// here for a start refused. What it gives: no session is told to
     /// leave while the person holds agents' starts. A stop made once
     /// the carry is kept still refuses its start, which fails the
-    /// carry there and brings nobody back.
+    /// carry there with nothing begun anywhere: its session is held
+    /// closed while the stop stands and brought back once it is let
+    /// go ([`Self::keep_held`]).
     fn starts_as_an_agent(&self) -> Result<(), String> {
         if self.starts.stopped() {
             return Err(format!(
@@ -20160,8 +20207,10 @@ impl<S: Store> Shared<S> {
             telling.tell_orchestrator(sessions, carry, told, (failed, &here_again));
             telling.tell_starters((quest, to), told, (failed, &here_again));
             // Whoever answers for it has been told, or nobody does: a
-            // node started again says nothing more of it.
+            // node started again says nothing more of it, but of one
+            // the person's stop held closed here.
             self.keep_failed_told(&here_again.kept);
+            self.keep_held(&here_again.kept, &here_again);
         }
     }
 
@@ -20540,6 +20589,9 @@ impl<S: Store> Shared<S> {
                         "{shown}, whose carry to {to} failed at its {step} step with \
                          nothing started there, doesn't run again here: {why}"
                     );
+                    if stopped_for_an_agent(&why) {
+                        here.held.push(id.to_owned());
+                    }
                     here.not.push((address, why));
                 }
             }
@@ -20891,6 +20943,42 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// Keeps, beside the line of each of `carries` whose session is
+    /// among those `here` holds, that it is owed a start here which
+    /// the person's stop of agents' starts refused
+    /// ([`kept::held_back`]), after the line that says it was told
+    /// of, and lets go of it as this run's own to tell of: so a look
+    /// once the stop is let go, by this run or a later one, takes it
+    /// as left untold and does here of it what a node does as a carry
+    /// fails ([`Self::tell_failed_untold`]). Until 10 December 2026
+    /// nothing did: a session whose carry failed while the person's
+    /// stop stood rested closed once the stop was let go too, which
+    /// a term of the mover's turn-on names. What it gives: a stop
+    /// holds such a session closed only while it stands. Where the
+    /// line can't be kept the log says so, and the session rests.
+    fn keep_held(&self, carries: &[String], here: &FailedHere) {
+        let now = jiff::Timestamp::now();
+        let held = |carry: &&String| {
+            (here.held.iter()).any(|id| {
+                (carry.strip_prefix(id.as_str())).is_some_and(|rest| rest.starts_with(':'))
+            })
+        };
+        for id in carries.iter().filter(held) {
+            if let Err(error) = ordered::keep(&self.carries, &kept::held_back(id, now)) {
+                said!(
+                    "that the failed carry {} is owed a start here once the person's stop \
+                     is let go couldn't be kept, so its session rests closed: {error}",
+                    id.escape_debug()
+                );
+                continue;
+            }
+            self.kept_failed
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .remove(id);
+        }
+    }
+
     /// Tells of each carry from here an earlier run of this node kept
     /// as failed and never said it told of ([`kept::untold`]), once,
     /// and keeps that it did. A node tells of a failed carry in the
@@ -20910,6 +20998,11 @@ impl<S: Store> Shared<S> {
     /// loop, where it can say as whom the session starts again
     /// ([`Self::stopped_here`]), and tells what that came to; where
     /// it can't, it tells at once and says why none is brought back.
+    /// One told of and kept as owed a start here that the person's
+    /// stop of agents' starts refused ([`Self::keep_held`]) is among
+    /// the untold again, this run's own too: it is passed over while
+    /// the stop stands, or whether it does can't be told, and done
+    /// so at the first look after.
     /// At most [`TOLD_STOPPED_EACH`] are told of at a look, the rest
     /// at later ones, so a record nobody trimmed can't flood a cell.
     fn tell_failed_untold(&self) {
@@ -20918,8 +21011,12 @@ impl<S: Store> Shared<S> {
         let Ok(untold) = kept::untold(&self.carries, since) else {
             return;
         };
+        // One the person's stop held closed waits for the stop to be
+        // let go, unmarked, so the look after takes it.
+        let stands = self.starts.stopped();
         let stopped = (untold.into_iter())
             .filter(|one| one.carry.said("from") == self.machine)
+            .filter(|one| !(one.held && stands))
             .filter(|one| self.own_failed(&one.carry.id))
             .take(TOLD_STOPPED_EACH);
         let mut back = Vec::new();
@@ -21064,13 +21161,23 @@ impl<S: Store> Shared<S> {
     /// node left untold, with what was done `here` of it since
     /// ([`Self::tell_stopped`]), and keeps that it told.
     fn tell_stopped_kept(&self, one: &kept::Untold, here: &FailedHere) {
-        let before = format!(
-            "This machine's node was stopped before it told of a carry it kept as failed at \
-             {}, and tells of it now that it runs again. ",
-            one.said.escape_debug()
-        );
+        let before = if one.held {
+            format!(
+                "The person's stop of agents' starts on this machine kept closed the session \
+                 of a carry its node kept as failed at {}, and is let go now. ",
+                one.said.escape_debug()
+            )
+        } else {
+            format!(
+                "This machine's node was stopped before it told of a carry it kept as failed \
+                 at {}, and tells of it now that it runs again. ",
+                one.said.escape_debug()
+            )
+        };
         self.tell_stopped(one, here, &before);
-        self.keep_failed_told(std::slice::from_ref(&one.carry.id));
+        let carry = std::slice::from_ref(&one.carry.id);
+        self.keep_failed_told(carry);
+        self.keep_held(carry, here);
     }
 
     /// Tells whoever ordered the failed carry `one`, where that is a
@@ -24423,13 +24530,18 @@ impl<S: Store> Shared<S> {
     /// milliseconds, so a start a little early goes through by
     /// itself; one refused later is told when. Waking, it asks again, so
     /// one whose room another took waits on for the next, within the same
-    /// minute.
+    /// minute. One refused of a carry this node carries on is counted
+    /// as begun nowhere ([`unbegun_as_admitted`]), but one asked again
+    /// under a name whose first ask a machine answered nothing to:
+    /// that first ask may have begun it there, whatever this one is
+    /// answered, so it proves nothing and is counted as no nowhere.
     async fn admitted(
         &self,
         mut asked: starts::Kept,
         waits: i64,
     ) -> Result<starts::Admitted, String> {
         let until = asked.at + waits;
+        let starts = (self.carry_starts.as_deref()).filter(|_| !asked.again);
         // The minute is kept by a clock that never steps back, so the
         // wall clock set back meanwhile holds no start past it.
         let began = tokio::time::Instant::now();
@@ -24443,7 +24555,7 @@ impl<S: Store> Shared<S> {
             tokio::time::sleep(Duration::from_millis(wait)).await;
             asked.at = jiff::Timestamp::now().as_millisecond();
         }
-        self.starts.admit(asked)
+        (self.starts.admit(asked)).inspect_err(|refused| unbegun_as_admitted(starts, refused))
     }
 
     /// How a relay taken as an agent's says it was judged, and why it

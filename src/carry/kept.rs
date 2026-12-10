@@ -366,6 +366,22 @@ pub fn told_failed(id: &str, at: jiff::Timestamp) -> Value {
     serde_json::json!({ TOLD: id, "said": at.to_string() })
 }
 
+/// The field of the node's own line that says a failed carry it told
+/// of is owed more here, naming the carry ([`held_back`]).
+const HELD: &str = "held";
+
+/// The line this machine's node keeps, beside the carries' own, once
+/// the start that would have brought the session of the failed carry
+/// `id` back here was refused by the person's stop of agents' starts,
+/// said at `at`: the carry is owed that start once the stop is let
+/// go, so it reads as left untold again ([`untold`]) though whoever
+/// answers for it was told it failed. It holds no `session`, so a
+/// reader of the carries, of any age, takes it for no carry.
+#[must_use]
+pub fn held_back(id: &str, at: jiff::Timestamp) -> Value {
+    serde_json::json!({ HELD: id, "said": at.to_string() })
+}
+
 /// A carry this machine's node kept as failed, with why, and never
 /// said it told of.
 #[derive(Debug, Clone, PartialEq)]
@@ -379,6 +395,9 @@ pub struct Untold {
     /// Who asked the carry, as the node kept its judgement of them,
     /// word for word as the line holds it; none where it kept none.
     pub asked: Option<Value>,
+    /// Whether it was told of and is owed a start here that the
+    /// person's stop of agents' starts refused ([`held_back`]).
+    pub held: bool,
 }
 
 /// The carries `file` keeps, ordered since `since`, that this
@@ -386,6 +405,9 @@ pub struct Untold {
 /// no line says it told ([`told_failed`]), newest first: what a node
 /// stopped between keeping a failure and telling of it leaves, and
 /// what one still doing its part of a failed carry holds meanwhile.
+/// One told of and then kept as owed a start here
+/// ([`held_back`]) is among them again, marked so, until a line
+/// says it was told once more.
 ///
 /// # Errors
 ///
@@ -396,32 +418,46 @@ pub fn untold(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Untold>> {
     // In the file's order: a failure kept after a telling is owed one
     // of its own, as when the machine a carry went to answers later
     // that nothing began there.
-    let mut owed: HashMap<String, (String, String, Option<Value>)> = HashMap::new();
+    let mut owed: HashMap<String, Failed> = HashMap::new();
+    // The last failure kept of each, told of or not, which one held
+    // back since is owed by.
+    let mut failures: HashMap<String, Failed> = HashMap::new();
     for line in lines.iter().filter(own) {
         if let Some(told) = line.get(TOLD).and_then(Value::as_str) {
             owed.remove(told);
+        }
+        let held = line.get(HELD).and_then(Value::as_str);
+        if let Some((id, failed)) = held.and_then(|id| Some((id, failures.get(id)?))) {
+            owed.insert(id.to_owned(), (failed.0.clone(), true));
         }
         let failed = line.get(FAILED).and_then(Value::as_str);
         let why = line.get(WHY).and_then(Value::as_str);
         if let (Some(id), Some(why)) = (failed, why) {
             let said = line.get("said").and_then(Value::as_str).unwrap_or_default();
             let asked = line.get(ASKED).cloned();
-            owed.insert(id.to_owned(), (said.to_owned(), why.to_owned(), asked));
+            let failed = ((said.to_owned(), why.to_owned(), asked), false);
+            failures.insert(id.to_owned(), failed.clone());
+            owed.insert(id.to_owned(), failed);
         }
     }
     Ok(carries(lines, since)
         .into_iter()
         .filter_map(|carry| {
-            let (said, why, asked) = owed.get(&carry.id)?.clone();
+            let ((said, why, asked), held) = owed.get(&carry.id)?.clone();
             Some(Untold {
                 carry,
                 said,
                 why,
                 asked,
+                held,
             })
         })
         .collect())
 }
+
+/// What a failure's line keeps for [`untold`]: when it was said, why,
+/// and who asked the carry; and whether it was held back since.
+type Failed = ((String, String, Option<Value>), bool);
 
 /// The step each carry failed at, by its id, as the node's own lines
 /// among `lines` say ([`failure`]): the last said of each.
