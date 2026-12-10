@@ -41,7 +41,8 @@ impl Modes {
     }
 
     /// What a key does where normal hands it on before its own keys:
-    /// one a `y` waits for (yanking.rs), one of those from one buffer
+    /// one a `y` waits for (yanking.rs) or that names a register
+    /// before one (registered.rs), one of those from one buffer
     /// to another, one to a letter of the line, or the one that
     /// names an object while he selects (selecting.rs); none where
     /// it's none of them.
@@ -53,6 +54,7 @@ impl Modes {
         now: Instant,
     ) -> Option<Vec<Does>> {
         let yanking = self.yanking(first, key, count, now);
+        let yanking = yanking.or_else(|| self.registered(first, key, count, now));
         if yanking.is_some() {
             return yanking;
         }

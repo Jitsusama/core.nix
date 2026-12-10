@@ -448,6 +448,7 @@
         "expires": "it expires into History at {clock}",
         "opensCopy": "a copy of its file, written here",
         "copyUnwritten": "its file's copy couldn't be written here, so nothing opened",
+        "notGoneTo": "its session couldn't be gone to, so nothing opened",
         "opensStart": "the start of its file, cut short where it was sent",
         "review": "{at} review",
         "diff": "{at} diff",
