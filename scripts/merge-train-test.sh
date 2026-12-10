@@ -3062,6 +3062,31 @@ if ((landing != 0 || asked != before + 1)) || [[ ! -e ${work}/lingered-out ||
 fi
 unheld "a landing beside a branch named as main is"
 
+# Nor do such branches blind the reader: with both listed, a main
+# that moves as cargo checks is still read as moved, and cargo is
+# stopped. The case above passes with a reader that takes no line
+# at all where more than one came.
+moved_under_more stray-blind "main will move under, a branch named as it beside it"
+git push -q origin "${under}:refs/heads/aside/refs/heads/main" \
+  "${under}:refs/heads/zeta/refs/heads/main"
+lingers_next
+heard_anew
+(
+  until_lingering
+  peer_moves > /dev/null
+) &
+lands_heard "${under}"
+git push -q origin --delete aside/refs/heads/main zeta/refs/heads/main
+if ((landing != 0)) || [[ -e ${work}/lingered-out ||
+  ${said} != *"as it was type-checked, so cargo was stopped"* ||
+  ${said} != *"which type-checked its every target"* ]]; then
+  echo "FAIL a branch whose name ends as main's does, listed before it" \
+    "or after, blinds no reader: main moved under the check and cargo" \
+    "is stopped: it ended ${landing}, saying: ${said}" >&2
+  failed=1
+fi
+unheld "a landing main moved under beside a branch named as main is"
+
 # Nor is a main the tip already holds a main that moved: a copy of
 # the remote that lags answers with an older one. Until that change
 # any commit but the one this checkout had read last was taken for
@@ -3278,6 +3303,38 @@ rm -f "${work}/lingers"
 rode goes "which type-checked its every target" \
   "the tip of a landing asked to end lands when asked again" land "${under}"
 unheld "the landing after one asked to end"
+
+# A main set back on the remote after a tip was made on it is not put
+# forward again by that tip's landing. The push is held to the main
+# the tip was made on, by this checkout's record of it, so the remote
+# refuses it where main is no longer that, nothing lands, and the
+# landing says main was set back. Until the change after 10 December
+# 2026's seventh the push was held to nothing: the tip holds the
+# older main, so the gate said yes, the push was a plain move
+# forward, and what had been taken out of main was back in it under
+# a line saying main is now the tip. Put forward again by hand, main
+# takes the same tip.
+stood=$(git ls-remote origin refs/heads/main | cut -f 1)
+older=$(git rev-parse "${stood}^1")
+back=$(adds_more "${stood}" set-back)
+rode goes "riding ${back:0:12}" "a train is made on a main that will be set back" \
+  make "${back}"
+kept=$(made)
+pass "${kept}"
+git -C "${work}/peer" fetch -q origin refs/heads/main
+git -C "${work}/peer" push -q --force origin "${older}:refs/heads/main"
+rode refuses "was set back" \
+  "a main set back under a tip made on it is not put forward again by the tip's landing" \
+  land "${kept}"
+if [[ ${said} != *"nothing landed"* || ${said} == *"main is now"* ]]; then
+  echo "FAIL and the landing a main was set back under says nothing landed:" \
+    "${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${older}" "and main stands where it was set back"
+git -C "${work}/peer" push -q --force origin "${stood}:refs/heads/main"
+rode goes "main is now ${kept:0:12}" \
+  "the same tip lands once main is again the one it was made on" land "${kept}"
 
 # Last, since every train after it would be dated ahead too: a main
 # whose clock is ahead dates the merge made onto it as itself,
