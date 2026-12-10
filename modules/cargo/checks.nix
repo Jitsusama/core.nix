@@ -3,6 +3,7 @@
 {
   account,
   holds,
+  lib,
   onLinux,
   pkgs,
   workstation,
@@ -78,8 +79,9 @@ onLinux {
   # attaches, with no catching up, since a night missed is a start, which
   # copies it. A run is left alone by a switch, and started again where it
   # fails, since the program then mounts the folder it left unmounted,
-  # though not for a lock it waited out, and under no condition that
-  # would skip that mending.
+  # though not for a lock it waited out, under no condition or assertion
+  # of any name that would skip that mending, and ended at half an hour,
+  # so one stuck holds its lock no longer.
   cargos-image-lets-go-each-night =
     let
       units = workstation.config.systemd;
@@ -89,19 +91,22 @@ onLinux {
       asked = builtins.replaceStrings [ " attach " ] [ " let-go --by-night " ] attach;
     in
     holds "cargos-image-lets-go-each-night"
-      "A workstation doesn't ask cargo's mounted image to let go each night at 04:15 and by night only, asks it of another image or folder than it attaches, catches up a night missed, lets a switch end a run, or doesn't start again, half a minute on and four times in half an hour at most, a run that failed with the folder unmounted."
+      "A workstation doesn't ask cargo's mounted image to let go each night at 04:15 and by night only, asks it of another image or folder than it attaches, catches up a night missed, lets a switch end a run, doesn't end a run at half an hour, or doesn't start again, half a minute on and four times in half an hour at most and under no condition, a run that failed with the folder unmounted."
       (
         timer.timerConfig.OnCalendar == "*-*-* 04:15"
         && !(timer.timerConfig.Persistent or false)
         && timer.wantedBy == [ "timers.target" ]
         && nightly.serviceConfig.ExecStart == asked
         && !nightly.restartIfChanged
+        && nightly.serviceConfig.TimeoutStartSec == "30min"
         && nightly.serviceConfig.Restart == "on-failure"
         && nightly.serviceConfig.RestartSec == "30s"
         && nightly.serviceConfig.RestartPreventExitStatus == 75
         && nightly.unitConfig.StartLimitBurst == 4
         && nightly.unitConfig.StartLimitIntervalSec == "30min"
-        && !(nightly.unitConfig ? ConditionPathIsMountPoint)
+        && !(lib.any (name: lib.hasPrefix "Condition" name || lib.hasPrefix "Assert" name) (
+          lib.attrNames nightly.unitConfig
+        ))
         && !(nightly.serviceConfig ? ExecCondition)
       );
 }

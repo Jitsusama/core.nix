@@ -211,7 +211,7 @@
 # shows the disk still storing every byte of an image whose holes were
 # punched, which the file's own blocks never say, and letting go of them
 # once the image is another file,
-# then by 163 that day for a mounted image copied where it stands: only a
+# then by 167 that day for a mounted image copied where it stands: only a
 # real mount shows a build that holds the folder stopping the unmount,
 # the folder mounted again with what it held once none does, a verb
 # waiting on the lock another holds, a filesystem still live under
@@ -237,7 +237,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47604;
+    vm-test-lines = 47608;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

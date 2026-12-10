@@ -248,6 +248,9 @@ def test_a_let_go_takes_its_turn_and_mounts_what_one_cut_short_left(up: BaseMach
     up.succeed("systemctl stop turn")
     # As a let-go killed while it copied leaves things: unmounted, its note standing.
     up.succeed(f"loop=$(findmnt -n -o SOURCE {folder}) && umount {folder} && losetup -d $loop")
+    # With no note, a folder unmounted by hand is left so, and nothing is said.
+    bare = up.succeed(f"{AFTER} {ask} && ! mountpoint -q {folder}")
+    assert bare == "", f"unmounted by hand, with no note, it said: {bare}"
     up.succeed(f"touch {beside}.unmounted")
     mended = up.succeed(f"{AFTER} {ask}")
     assert "attached again" in mended, f"after one cut short, it said: {mended}"
@@ -308,6 +311,8 @@ def test_an_image_attached_and_mounted_nowhere_is_let_go_and_checked(up: BaseMac
     lazy = up.succeed(attach)
     assert "open elsewhere" in lazy, f"live under a lazy unmount, it said: {lazy}"
     assert up.succeed(devices).strip() == "1"
+    # Its journal is still the kernel's to replay, which a check of the file would have done.
+    up.succeed(f"test $(dumpe2fs -h {image} 2>/dev/null | grep -c needs_recovery) = 1")
     up.succeed(f"systemctl stop lazy && {script_of(up)} detach {folder}")
     # A device over a part of the file isn't the filesystem: it's neither mounted through
     # nor let go, and the copy passes by an image something is attached to.
@@ -331,7 +336,9 @@ def test_a_let_go_ended_while_it_copies_mounts_the_folder_as_it_was(up: BaseMach
     # nothing is mounted under a step still at work. Let on, it ends as the signal bade.
     made = f"timeout 30 sh -c 'until test -e {image}.new; do :; done'"
     waits = f"timeout 2 tail --pid=$! -f /dev/null && exit 1; mountpoint -q {folder} && exit 1"
-    ended = f"pkill -STOP -P $!; kill $!; {waits}; pkill -CONT -P $!; wait $! || test $? = 143"
+    # Signalled twice while its step is held, it still ends as the first bade, and mended.
+    twice = "kill -HUP $!; kill $!"
+    ended = f"pkill -STOP -P $!; {twice}; {waits}; pkill -CONT -P $!; wait $! || test $? = 129"
     up.succeed(f"{ask} >/tmp/ended 2>&1 & {made}; {ended}")
     said = up.succeed("cat /tmp/ended")
     assert "mounted again as it was" in said, f"ended as it copied, it said: {said}"

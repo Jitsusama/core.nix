@@ -137,10 +137,13 @@ in
   # own time zone as the timer is, since a laptop asleep at 04:15 fires
   # the timer as it wakes, when it says what it would copy and waits;
   # and not caught up after a night missed, since the next start copies
-  # it. It's given no lower weight, since the folder is away for as long as the copy takes. A
-  # switch leaves a run alone, and one that fails or is killed is started
-  # again, three times at most, since the program then mounts the folder
-  # it left unmounted, at any hour.
+  # it. It's given no lower weight, since the folder is away for as long
+  # as the copy takes. A switch leaves a run alone, and one that fails or
+  # is killed is started again, three times at most, since the program
+  # then mounts the folder it left unmounted, at any hour. A run is given
+  # half an hour, twice its longest wait for the lock: one stuck past it,
+  # as on a disk that has stopped answering, would hold the lock, and
+  # every switch after would wait a quarter of an hour on it and fail.
   config.systemd.services.cargo-builds-let-go = {
     description = "Copies cargo's image afresh where it holds far more than it uses";
     after = [ "cargo-builds.service" ];
@@ -155,6 +158,7 @@ in
         "let-go"
         "--by-night"
       ];
+      TimeoutStartSec = "30min";
       Restart = "on-failure";
       RestartSec = "30s";
       # Another verb holding the lock a quarter of an hour isn't mended
