@@ -10951,7 +10951,15 @@ that started its session, where there is one. A
 session whose carry failed before any start was asked is brought back
 here by the same node and asked to go on, where any carried-on
 carry's would be: in the agent fence at the least, whatever it ran
-in. Bringing it back is an agent's start too, so it isn't brought
+in. It is no new seat, as a session a boot took is none (A Held
+Session): its start tolerates every mark this machine declares to
+keep new work off itself, so a machine marked so, as a room about to
+be swapped is, brings its session back all the same, while what its
+room says a session there would lack refuses it as it refuses any.
+Until 10 December 2026 that start tolerated no mark, so a carry from
+a machine so marked that failed before any start left its session
+closed there and running nowhere. Bringing it back is an agent's
+start too, so it isn't brought
 back on a machine that holds no agent's start in a fence, nor while
 the person's stop of agents' starts stands. A stop only holds it
 back: the node keeps beside the carry's line that its session is

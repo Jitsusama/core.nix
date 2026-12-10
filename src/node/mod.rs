@@ -21668,9 +21668,19 @@ impl<S: Store> Shared<S> {
     /// that can't run that fence starts nothing, never one looser
     /// ([`Self::asking_in`]). It begins in the folder the session ran
     /// in here, where its carry's line keeps one
-    /// ([`Self::back_folder`]).
+    /// ([`Self::back_folder`]). It is no new seat, as a session a
+    /// boot took is none: the session stood here until its carry
+    /// closed it. So the start tolerates every mark this machine
+    /// declares to keep new work off itself
+    /// ([`begins_again::marks`]), read as the start is made. Until
+    /// 10 December 2026 it tolerated none, so a machine so marked,
+    /// as a room about to be swapped is, refused it, and a carry
+    /// from there that failed before any start left its session
+    /// closed and running nowhere.
     fn back_start(&self, id: &str) -> Start {
-        self.reopening(id, self.back_in(id), self.back_folder(id))
+        let mut start = self.reopening(id, self.back_in(id), self.back_folder(id));
+        start.work.tolerates = begins_again::marks(&self.measure());
+        start
     }
 
     /// The start that reopens the session `id` here and does nothing

@@ -135,8 +135,10 @@ pub(super) enum Came {
 /// work off itself, which a session's return tolerates: it stood
 /// here when the boot took it, so it is no new seat. Never what its
 /// room says a session would lack, declared under that key or not,
-/// since that says the session could not run now.
-fn marks(here: &facts::Machine) -> Vec<String> {
+/// since that says the session could not run now. A session
+/// brought back after its carry failed tolerates the same
+/// ([`Shared::back_start`]).
+pub(super) fn marks(here: &facts::Machine) -> Vec<String> {
     let declared = here.declared.iter().flat_map(|declared| &declared.taints);
     declared
         .map(|taint| taint.key.clone())
