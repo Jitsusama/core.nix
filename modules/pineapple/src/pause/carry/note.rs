@@ -50,8 +50,8 @@ pub(super) struct Note {
     /// What each machine holds of it: the record as it was last given,
     /// null for one that may hold it or not, its give having failed
     /// or the machine waiting untried, or its end having failed where
-    /// it may have landed, or [`asking`] for one whose give, or whose
-    /// end, hasn't answered.
+    /// it may have landed or was refused, or [`asking`] for one whose
+    /// give, or whose end, hasn't answered.
     pub(super) machines: Vec<(Reached, Value)>,
     /// The stamp its next copy is sent after, in milliseconds: when
     /// the latest copy put to a node says it was sent, or later, a

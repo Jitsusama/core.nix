@@ -251,9 +251,9 @@ pub(super) struct Failed {
 impl Failed {
     /// Whether what was asked may have landed there all the same, so
     /// that its undoing is owed: not where mycelium never ran it or put
-    /// it to no node, nor where the failure is the stop's alone, each
-    /// cause of which leaves nothing there. A cause named the stop's
-    /// alone that may leave something there is to be told apart here.
+    /// it to no node, nor where the failure is the stop's alone, which
+    /// leaves there what was there. What that is can't be said here of
+    /// an end a node refused, which its caller notes so (`take_away`).
     pub(super) fn may_have_landed(&self) -> bool {
         !(self.never_ran || self.alone)
     }
@@ -634,8 +634,8 @@ impl Carrier {
                 *holds = note::asking();
             }
         }
-        // A stop heard again under the name is so sent after this end,
-        // whatever the clock reads then, where the note took its write.
+        // A stop heard again while a machine is owed this end is so sent
+        // after it, whatever the clock reads, where the note took its write.
         Self::owed(here, runs, name, &mut note, &targets);
         let mut sent = note.sent;
         let takers = &mut self.takers;
@@ -653,10 +653,10 @@ impl Carrier {
                 failed.as_ref(),
             );
             if let Some(failed) = &failed {
-                // An end that may have landed leaves its machine
-                // holding the stop or its end, as does one its node
-                // refused, which holds a copy sent later than any
-                // noted here; one never sent leaves what it held.
+                // An end that may have landed leaves its machine holding the
+                // stop or its end; one its node refused leaves there what was
+                // there, which the note can't say (the stop, a later copy or
+                // none); one never sent leaves what it held.
                 let held = if failed.may_have_landed() || failed.refused {
                     Value::Null
                 } else {
