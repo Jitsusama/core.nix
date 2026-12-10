@@ -28,12 +28,28 @@ const PATIENCE: Duration = Duration::from_secs(20);
 /// What a join that waits for a window says first.
 const WAITS: &str = "No window is open here, so this isn't joined on skiff until one is.";
 
-/// A process that is stopped when the test is done with it.
+/// How long a process asked to end has to, before it is killed.
+const ENDS_WITHIN: Duration = Duration::from_secs(5);
+
+/// A process that is stopped when the test is done with it: asked
+/// to end first, so that a holder ends what it started, which a
+/// kill would leave running on the machine, and killed only where it
+/// has not ended within [`ENDS_WITHIN`].
 struct Running(Child);
 
 impl Drop for Running {
     fn drop(&mut self) {
-        // One that ended already has nothing to stop.
+        // One that ended already has nothing to stop, and its number
+        // may be another's by now.
+        let pid = i32::try_from(self.0.id()).ok();
+        let pid = pid.and_then(rustix::process::Pid::from_raw);
+        if let (Ok(None), Some(pid)) = (self.0.try_wait(), pid) {
+            let _ = rustix::process::kill_process(pid, rustix::process::Signal::TERM);
+            let asked = Instant::now();
+            while asked.elapsed() < ENDS_WITHIN && matches!(self.0.try_wait(), Ok(None)) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
         let _ = self.0.kill();
         let _ = self.0.wait();
     }
@@ -74,7 +90,9 @@ fn program(dir: &Path, name: &str, body: &str) {
 /// An `ssh` in `home` that says each run in `asked`, shows `far
 /// joined`, starts a program of its own below it that says its
 /// process in `below`, as a provider's program starts an SSH, and
-/// stays until it is ended.
+/// stays until it is ended, or, where it reads a terminal, until
+/// that hangs up, when it ends what it started, as an SSH does: one
+/// that read nothing stood on the machine after its join was ended.
 fn ssh_that_stays(home: &Path) {
     program(
         home,
@@ -83,6 +101,7 @@ fn ssh_that_stays(home: &Path) {
             "echo run >> '{asked}'\n\
              sh -c 'echo $$ > \"{below}\"; exec sleep 1000' &\n\
              echo 'far joined'\n\
+             if [ -t 0 ]; then cat > /dev/null; kill $! 2> /dev/null; fi\n\
              wait\n",
             asked = home.join("asked").display(),
             below = home.join("below").display(),
@@ -225,6 +244,34 @@ fn runs(pid: &str) -> bool {
     let pid = pid.and_then(rustix::process::Pid::from_raw);
     let pid = pid.expect("a process's id");
     rustix::process::test_kill_process(pid) != Err(rustix::io::Errno::SRCH)
+}
+
+/// Whether the process `pid` has ended: gone, or ended and not yet
+/// waited for by what it fell to.
+fn ended(pid: &str) -> bool {
+    let waited_for = || {
+        let stat = fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+        let state = stat.rsplit_once(')').map(|(_, after)| after.trim_start());
+        state.is_some_and(|state| state.starts_with('Z'))
+    };
+    !runs(pid) || waited_for()
+}
+
+/// A process another started, killed when the test is done with it
+/// where it still runs, so a case that fails leaves nothing behind.
+/// One that ended is left be: its number may be another's by now.
+struct Swept(String);
+
+impl Drop for Swept {
+    fn drop(&mut self) {
+        if ended(&self.0) {
+            return;
+        }
+        let pid = self.0.parse::<i32>().ok();
+        if let Some(pid) = pid.and_then(rustix::process::Pid::from_raw) {
+            let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
+        }
+    }
 }
 
 /// An `ssh` in `home` that says each run in `asked` and ends 3, as a
@@ -639,13 +686,18 @@ fn node_watched(socket: &Path) -> (mpsc::Sender<String>, mpsc::Receiver<()>) {
 }
 
 /// An `ssh` in `home` that says each run in `asked` with the words it
-/// was given, shows `far joined` and stays until it is ended.
+/// was given, shows `far joined` and stays until it is ended, or,
+/// where it reads a terminal, until that hangs up, as an SSH does:
+/// one that read nothing stood on the machine after its join was
+/// ended.
 fn ssh_that_names(home: &Path) {
     program(
         home,
         "ssh",
         &format!(
-            "echo \"run $*\" >> '{asked}'\necho 'far joined'\nexec sleep 1000\n",
+            "echo \"run $*\" >> '{asked}'\necho 'far joined'\n\
+             if [ -t 0 ]; then exec cat > /dev/null; fi\n\
+             exec sleep 1000\n",
             asked = home.join("asked").display()
         ),
     );
@@ -1756,6 +1808,14 @@ fn a_join_started_with_a_window_on_its_hold_keeps_the_session_the_node_lists_the
     record(&held, "open1", Some(1));
 
     let _join = join_of(home.path(), &held, "open1");
+    // The SSH it starts reads no terminal here, so nothing but this
+    // ends what that started.
+    let _below = Swept(until("the SSH says what it started", || {
+        fs::read_to_string(home.path().join("below"))
+            .ok()
+            .filter(|below| below.ends_with('\n'))
+            .map(|below| below.trim().to_owned())
+    }));
 
     let kept = until("the join keeps the session the node lists", || {
         fs::read_to_string(held.join("open1.seat"))
