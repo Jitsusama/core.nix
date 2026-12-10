@@ -199,8 +199,8 @@ fn here(host: &str, id: &str, failed: Vec<String>) -> Took {
 pub(super) const NO_RECORD: &str = "the stop's record here is gone or is none of its own, so \
      nothing here can ask a resume there: what the stop holds there holds on until its \
      record is back here, resumed, which asks one there and ends this telling; resuming \
-     it there, or dropping it from here by mycelium stops drop MACHINE ID, with --realm \
-     for a realm named, where its node keeps it, and letting go any starts the stop \
+     it there, or dropping it from here by mycelium [--realm REALM] stops drop -- \
+     MACHINE ID, where its node keeps it, and letting go any starts the stop \
      refused there as mycelium starts resume does for their realm, ends the hold there, \
      not this telling";
 
