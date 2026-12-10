@@ -4247,7 +4247,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
     }
     let ran = match action {
         Action::Node(node) => run_node(*node, realm, named.as_deref()),
-        Action::Link { here } => run_link(here, realm, socket, &Keyed::ByNone, REALM_AWAITED),
+        Action::Link { here } => {
+            let this = rustix::process::geteuid().as_raw();
+            run_link(here, realm, socket, &Keyed::ByNone, REALM_AWAITED, this)
+        }
         Action::Ssh {
             here,
             from: Some(from),
@@ -4316,7 +4319,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Health { here, lines: Lines } => health(reads, roomed.is_some(), here, realm),
         Action::HoldOff {
             here, far, minutes, ..
-        } => hold_off(here, &socket, &far, minutes.unwrap_or(0)),
+        } => {
+            let this = rustix::process::geteuid().as_raw();
+            hold_off(here, &socket, &far, minutes.unwrap_or(0), this)
+        }
         Action::Balance(asked) => balance(reads, &realm, asked),
         Action::Pack(asked) => pack(reads, asked),
         Action::Placements(asked) => placements(asked),
@@ -5633,6 +5639,7 @@ fn run_link(
     socket: PathBuf,
     keyed: &Keyed,
     awaited: (std::time::Duration, std::time::Duration),
+    _account: u32,
 ) -> io::Result<()> {
     // Before anything is watched: what it shares is watched a path a
     // folder, and a Mac counts those against its limit on open files.
@@ -5871,7 +5878,13 @@ const HELD_OFF: &str = "held-off";
 /// links read it; and where that node doesn't say it reads its holds
 /// there, a line said in error after it says so ([`unread_by`]), the
 /// word ending well all the same, since the hold is kept.
-fn hold_off(here: Here, socket: &Path, machine: &str, minutes: u32) -> io::Result<()> {
+fn hold_off(
+    here: Here,
+    socket: &Path,
+    machine: &str,
+    minutes: u32,
+    _account: u32,
+) -> io::Result<()> {
     let kept = kept_by_node(socket, (std::time::Duration::ZERO, HEALTH_WITHIN), None).map_err(
         |error| {
             let why = format!("nothing is held off, as this machine's node wasn't asked: {error}");
@@ -6039,17 +6052,49 @@ fn run_asked(
     here: Here,
     realm: String,
     socket: PathBuf,
-    (from, copies): (String, bool),
+    key: (String, bool),
 ) -> io::Result<ExitCode> {
     let original = std::env::var("SSH_ORIGINAL_COMMAND").ok();
-    match mycelium::ssh::asked(original.as_deref(), &realm) {
+    let way = std::env::var_os(FROM_A_WAY);
+    let ask = KeysAsk {
+        original: original.as_deref(),
+        way: way.as_deref(),
+        account: rustix::process::geteuid().as_raw(),
+    };
+    answer_asked(here, realm, socket, key, &ask)
+}
+
+/// What a key's command is run with, beside what its line of the
+/// file of keys says: what sshd says the key asked, what the line
+/// set where it came from a way ([`FROM_A_WAY`]), and the account
+/// the command runs as.
+struct KeysAsk<'a> {
+    /// What the key asked, as sshd says it, none where it asked for
+    /// a login.
+    original: Option<&'a str>,
+    /// What the key's line set where it was written from a way.
+    way: Option<&'a std::ffi::OsStr>,
+    /// The account this command runs as.
+    account: u32,
+}
+
+/// Runs what `from`'s link key asked as `ask` says it, or refuses
+/// it, keeping the refusal ([`run_asked`]).
+fn answer_asked(
+    here: Here,
+    realm: String,
+    socket: PathBuf,
+    (from, copies): (String, bool),
+    ask: &KeysAsk,
+) -> io::Result<ExitCode> {
+    let (original, way, this) = (ask.original, ask.way, ask.account);
+    match mycelium::ssh::asked(original, &realm) {
         Ok(KeyAsked::Link) => {
-            let way = std::env::var_os(FROM_A_WAY);
             if copies && way.is_some() {
                 tell!("{from}'s line here says both that {from}{WAY_KEEPS_NO_COPIES}");
             }
-            let keyed = Keyed::pinned(from, way.as_deref(), copies);
-            run_link(here, realm, socket, &keyed, REALM_AWAITED).map(|()| ExitCode::SUCCESS)
+            let keyed = Keyed::pinned(from, way, copies);
+            run_link(here, realm, socket, &keyed, REALM_AWAITED, this).map(|()| ExitCode::SUCCESS)
         }
         Ok(KeyAsked::Attach(id)) => {
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
@@ -6060,12 +6105,11 @@ fn run_asked(
             // says nothing of it; and kept nowhere, since no key was
             // refused for what it is (round
             // council-20261206T224446246-000069, F3, F11, F24).
-            let this = rustix::process::geteuid().as_raw();
             let (maker, state) = maker_kept(&socket, this).map_err(io::Error::other)?;
             // A line that says its key came from a way, in any word
             // or in none, is no maker's whatever name it gives.
             let maker = match maker {
-                Ok(maker) if maker == from && std::env::var_os(FROM_A_WAY).is_some() => {
+                Ok(maker) if maker == from && way.is_some() => {
                     Err(format!("{from}{WAY_IS_NO_MAKERS}"))
                 }
                 maker => maker,
@@ -6081,14 +6125,14 @@ fn run_asked(
                     // that is: this login's own state folder needn't
                     // be the node's (round
                     // council-20261206T221624510-000067, F22).
-                    keep_refused(&state, &from, original.as_deref(), &kept);
+                    keep_refused(&state, &from, original, &kept);
                     Err(io::Error::new(io::ErrorKind::PermissionDenied, said))
                 }
             }
         }
         Err(why) => {
             let state = here.state.unwrap_or_else(place::state);
-            keep_refused(&state, &from, original.as_deref(), &why);
+            keep_refused(&state, &from, original, &why);
             Err(io::Error::new(io::ErrorKind::PermissionDenied, why))
         }
     }
@@ -9414,7 +9458,14 @@ fn stands_of(socket: &Path, account: u32) -> Result<Stands, (&'static str, Strin
 /// runs, made of each connection before anything is asked on it. An
 /// end the system says no account of is refused too.
 fn runs_as(node: &Client, account: u32) -> io::Result<()> {
-    let by = node.answered_by()?;
+    judged(node.answered_by(), account)
+}
+
+/// Whether `by`, the account the system says the far end of a
+/// connection runs as, or that it says none, is `account`
+/// ([`runs_as`]).
+fn judged(by: io::Result<u32>, account: u32) -> io::Result<()> {
+    let by = by?;
     if by == account {
         return Ok(());
     }
@@ -10971,6 +11022,7 @@ mod tests {
                 socket,
                 &super::Keyed::ByNone,
                 (Duration::from_millis(2), Duration::from_millis(1)),
+                rustix::process::geteuid().as_raw(),
             )
             .expect_err("no realm is settled, so the link is refused once it has waited")
         };
@@ -14977,9 +15029,13 @@ mod tests {
         use std::os::unix::net::{UnixListener, UnixStream};
         use std::path::{Path, PathBuf};
 
+        use serde_json::{Value, json};
+
         use super::super::{
-            Unopened, attach_named, attach_next, attach_through, maker_kept, through_here,
+            Keyed, KeysAsk, Unopened, answer_asked, attach_named, attach_next, attach_through,
+            hold_off, judged, maker_kept, run_link, through_here,
         };
+        use super::dialled;
 
         /// A folder of holds under `dir` that holds none.
         fn no_holds(dir: &Path) -> PathBuf {
@@ -15150,6 +15206,220 @@ mod tests {
             let unread = maker_kept(&socket, accounts().1).expect_err("no record is read");
 
             said_as_anothers(&unread, &socket, &heard);
+        }
+
+        /// The whole of what an asker of the other account says of what
+        /// answers as this one.
+        fn anothers_said() -> String {
+            let (this, other) = accounts();
+            format!(
+                "what answers there runs as account {this} and not this one's ({other}), so it \
+                 isn't asked"
+            )
+        }
+
+        /// The refusals `state` keeps of keys, each line as the JSON it
+        /// is, none where it keeps no file of them.
+        fn refusals_kept(state: &Path) -> Vec<Value> {
+            let kept = std::fs::read_to_string(state.join("refused-keys.jsonl"));
+            let kept = kept.unwrap_or_default();
+            (kept.lines())
+                .map(|line| serde_json::from_str(line).expect("a JSON line"))
+                .collect()
+        }
+
+        /// Asks, as kestrel's key pinned by a hand would of a command
+        /// run as the other account, `asked` of the machine whose state
+        /// folder is `state` and whose node's socket is `socket`: what
+        /// the key is refused with.
+        fn key_refused(state: &Path, socket: &Path, asked: &str) -> std::io::Error {
+            let ask = KeysAsk {
+                original: Some(asked),
+                way: None,
+                account: accounts().1,
+            };
+            let key = ("kestrel".to_owned(), false);
+            answer_asked(
+                dialled(state, Some("skiff")),
+                "work".to_owned(),
+                socket.to_owned(),
+                key,
+                &ask,
+            )
+            .expect_err("the key is refused")
+        }
+
+        /// What a key asks for a link, and for a session on another
+        /// machine opened through this one.
+        const LINK: &str = "mycelium link --realm work";
+        const THROUGH: &str = "mycelium --realm work attach --on tern 5e551011";
+
+        // The owner's order of 10 December 2026 on our council 000109
+        // (F1, F11, F18): a link read where its node keeps its folders,
+        // and from 10 December the name of the machine that keeps
+        // copies, on a connection judged by the socket's folder alone.
+        // It asks nothing of what answers as another account, as a
+        // key's ask to open a session on another machine doesn't.
+        #[test]
+        fn a_link_reads_no_folders_of_what_answers_as_another_account() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, heard) = hearing(dir.path());
+
+            let refused = run_link(
+                dialled(dir.path(), Some("skiff")),
+                "work".to_owned(),
+                socket.clone(),
+                &Keyed::ByNone,
+                (std::time::Duration::ZERO, PATIENCE),
+                accounts().1,
+            )
+            .expect_err("no link is served");
+
+            assert_eq!(refused.to_string(), anothers_said(), "all it says");
+            said_as_anothers(&refused.to_string(), &socket, &heard);
+        }
+
+        // The same order: the word that holds a machine off reads where
+        // its node keeps its own folder the same way, and keeps its
+        // hold there.
+        #[test]
+        fn a_hold_laid_on_a_link_reads_no_folders_of_what_answers_as_another_account() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, heard) = hearing(dir.path());
+            let here = dialled(dir.path(), None);
+
+            let refused = hold_off(here, &socket, "kestrel", 5, accounts().1)
+                .expect_err("nothing is held off");
+
+            assert_eq!(
+                refused.to_string(),
+                format!(
+                    "nothing is held off, as this machine's node wasn't asked: {}",
+                    anothers_said()
+                ),
+                "all it says"
+            );
+            said_as_anothers(&refused.to_string(), &socket, &heard);
+        }
+
+        // Our council 000109 (F5, F13) and the owner's order on it: a
+        // key refused because another account answers at this
+        // machine's node's socket was told so, and nothing on this
+        // machine said it, where its person is the one who can end it.
+        // It is kept among the keys refused, under the key's name and
+        // quoting nothing the key sent, with the socket asked.
+        #[test]
+        fn a_key_refused_a_link_for_what_answers_at_its_node_is_kept_on_this_machine() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, heard) = hearing(dir.path());
+
+            let refused = key_refused(dir.path(), &socket, LINK);
+
+            said_as_anothers(&refused.to_string(), &socket, &heard);
+            let kept = refusals_kept(dir.path());
+            let whys: Vec<_> = kept.iter().map(|line| line["why"].clone()).collect();
+            let why = format!("{} (asked at {})", anothers_said(), socket.display());
+            assert_eq!(whys, [json!(why)], "one line, all of why and the socket");
+            assert_eq!(
+                (&kept[0]["from"], &kept[0]["asked"]),
+                (&json!("kestrel"), &Value::Null),
+                "under the key's name, quoting nothing it asked: {}",
+                kept[0]
+            );
+        }
+
+        // The same, where the key asked for a session on another
+        // machine: the refusal it is told is kept whole.
+        #[test]
+        fn a_key_refused_a_session_through_here_for_what_answers_at_its_node_is_kept() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, heard) = hearing(dir.path());
+
+            let refused = key_refused(dir.path(), &socket, THROUGH);
+
+            let told = format!(
+                "this machine opens no session on another now, as its node didn't say where it \
+                 keeps the record of which machine made it: {}",
+                anothers_said()
+            );
+            assert_eq!(refused.to_string(), told, "all the key is told");
+            said_as_anothers(&told, &socket, &heard);
+            let whys: Vec<_> = refusals_kept(dir.path())
+                .iter()
+                .map(|line| line["why"].clone())
+                .collect();
+            let why = format!("{told} (asked at {})", socket.display());
+            assert_eq!(whys, [json!(why)], "one line, all the key was told");
+        }
+
+        // The owner's order has the line said once a reason: a link
+        // refused is dialled again within seconds, and a line a dial
+        // would grow the file without bound. Another reason is kept.
+        #[test]
+        fn a_key_refused_so_again_is_kept_once_a_reason() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, _heard) = hearing(dir.path());
+
+            for asked in [LINK, LINK, THROUGH, LINK, THROUGH] {
+                key_refused(dir.path(), &socket, asked);
+            }
+
+            let kept = refusals_kept(dir.path());
+            let ends: Vec<_> = (kept.iter())
+                .map(|line| {
+                    line["why"]
+                        .as_str()
+                        .expect("why")
+                        .starts_with("what answers")
+                })
+                .collect();
+            assert_eq!(
+                ends,
+                [true, false],
+                "the link's refusal once and the session's once: {kept:?}"
+            );
+        }
+
+        // And only so lately: a line kept more than an hour before, or
+        // dated ahead of now by a clock set back, hushes none.
+        #[test]
+        fn a_refusal_kept_over_an_hour_before_or_dated_ahead_hushes_none() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, _heard) = hearing(dir.path());
+            key_refused(dir.path(), &socket, LINK);
+            let file = dir.path().join("refused-keys.jsonl");
+            let first = refusals_kept(dir.path()).remove(0);
+            let now = jiff::Timestamp::now();
+            let hour = jiff::SignedDuration::from_mins(61);
+
+            for (at, dated) in [(now - hour, "over an hour before"), (now + hour, "ahead")] {
+                let mut line = first.clone();
+                line["at"] = json!(at.to_string());
+                std::fs::write(&file, format!("{line}\n")).expect("the line is dated");
+
+                key_refused(dir.path(), &socket, LINK);
+
+                let kept = refusals_kept(dir.path()).len();
+                assert_eq!(kept, 2, "a line dated {dated} hushes none");
+            }
+        }
+
+        // Our council 000109 (F2, F15): an end the system says no
+        // account of is asked nothing, and was said by the system's
+        // error alone, which a key read as its node's.
+        #[test]
+        fn an_end_the_system_says_no_account_of_is_said_as_that() {
+            let unsaid = std::io::Error::other("no credentials here");
+
+            let refused = judged(Err(unsaid), 7).expect_err("it isn't judged this account's");
+
+            assert_eq!(
+                refused.to_string(),
+                "what answers there runs as no account the system says (no credentials here), so \
+                 it isn't asked"
+            );
+            assert_eq!(refused.kind(), std::io::ErrorKind::PermissionDenied);
+            assert!(judged(Ok(7), 7).is_ok(), "its own account is asked");
         }
     }
 }
