@@ -837,6 +837,23 @@ if [[ ${stands} != "${more_tip}" ]]; then
   echo "FAIL a held checkout is left at the tip its holder laid: ${stands}" >&2
   failed=1
 fi
+# A run with no tip takes no hold: under a run with a tip it lays its
+# head and runs, as it always did. The header says this is what is
+# still not held, and it is held here so that a change to it is one
+# somebody meant.
+orders
+mac_fetched
+shell_says
+attempt "${plain}"
+check 0 lacks "${log}" "is held by another run with a tip" \
+  "a run with no tip in a checkout a run with a tip holds is not turned away"
+check 0 has "${cargos}" "fmt" "and its lints run"
+check 0 has "${cargos}" "--no-run" "and its tests are built"
+stood=$(git -C "${work}/run" rev-parse HEAD)
+if [[ ${stood} != "${plain}" ]]; then
+  echo "FAIL a run with no tip lays its head in a checkout a run with a tip holds: ${stood}" >&2
+  failed=1
+fi
 lets_go
 orders
 mac_fetched
