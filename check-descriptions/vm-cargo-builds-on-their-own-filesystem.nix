@@ -10,10 +10,11 @@
   night's hours when asked as the nightly unit asks, where it says it waits, and once it holds
   only what it uses; a let-go or an attach waits a quarter of an hour while another verb
   holds the lock and a detach a minute, a folder a let-go left unmounted is attached again at
-  any hour, one ended while its copy is made waits that out, mounts the folder as it was and
-  no copy takes the image's place, one that copied nothing isn't asked again for a week
-  though a start still copies, an image still open under another mount is mounted as it was
-  through the loop device it has, by a let-go and by a start alike, and one attached with
-  nothing mounting it has its device let go and is checked and copied; the nightly unit
-  starts as written
+  any hour, one ended while its copy is made, by a signal or by its unit's stop, waits that
+  out, mounts the folder as it was and no copy takes the image's place, one that copied
+  nothing isn't asked again for a week though a start still copies, an image still open
+  under another mount, or under a lazy unmount a process still stands in, is mounted as it
+  was through the loop device it has, by a let-go and by a start alike, one attached to a
+  device nothing has open has that device let go and is checked and copied, and a device
+  over a part of the file is left attached; the nightly unit starts as written
 ''

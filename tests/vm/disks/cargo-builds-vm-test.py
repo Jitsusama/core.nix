@@ -284,40 +284,72 @@ def test_an_image_open_under_another_mount_is_mounted_as_it_was(up: BaseMachine)
 
 
 def test_an_image_attached_and_mounted_nowhere_is_let_go_and_checked(up: BaseMachine) -> None:
-    """A loop device a failed mount left isn't taken for a filesystem live elsewhere."""
+    """A loop device a failed mount left is let go; one still open is mounted through."""
     image, folder = "/var/cache/leaked.img", "/mnt/leaked"
     mounted_whole(up, image, folder)
+    attach = f"{script_of(up)} attach {image} 300M {folder} joel:users 2>&1"
+    devices = f"losetup -n -O NAME -j {image} | wc -l"
     up.succeed(f"umount {folder}")
-    assert up.succeed(f"losetup -n -O NAME -j {image} | wc -l").strip() == "1"
-    said = up.succeed(f"{script_of(up)} attach {image} 300M {folder} joel:users 2>&1")
-    assert "which nothing has mounted" in said, f"attached and mounted nowhere, it said: {said}"
-    assert "open elsewhere" not in said, f"mounted nowhere, it was taken as live: {said}"
+    assert up.succeed(devices).strip() == "1"
+    said = up.succeed(attach)
+    assert "which nothing had open" in said, f"attached and open nowhere, it said: {said}"
+    assert "open elsewhere" not in said, f"open nowhere, it was taken as live: {said}"
     # Copied, so its device was gone when the copy looked, and its file was checked.
     assert "copied afresh" in said, f"its device let go, it said: {said}"
-    assert up.succeed(f"losetup -n -O NAME -j {image} | wc -l").strip() == "1"
+    assert up.succeed(devices).strip() == "1"
     assert up.succeed(f"cat {folder}/joel/kept").strip() == "kept"
-    up.succeed(f"{script_of(up)} detach {folder} && rm {image}")
+    # Let go lazily under a build, the filesystem is live in no table of mounts, and still
+    # isn't checked as a file or given a second device.
+    up.succeed(
+        f"systemd-run --uid=joel --unit=lazy -p Type=exec "
+        f"-p WorkingDirectory={folder}/joel sleep infinity"
+    )
+    up.succeed(f"umount -l {folder}")
+    lazy = up.succeed(attach)
+    assert "open elsewhere" in lazy, f"live under a lazy unmount, it said: {lazy}"
+    assert up.succeed(devices).strip() == "1"
+    up.succeed(f"systemctl stop lazy && {script_of(up)} detach {folder}")
+    # A device over a part of the file isn't the filesystem: it's neither mounted through
+    # nor let go, and the copy passes by an image something is attached to.
+    part = up.succeed(f"losetup --find --show -o 4096 {image}").strip()
+    apart = up.succeed(attach)
+    assert "open elsewhere" not in apart, f"attached in part, it said: {apart}"
+    assert "still attached" in apart, f"attached in part, it said: {apart}"
+    up.succeed(f"{script_of(up)} detach {folder} && losetup -d {part} && rm {image}")
 
 
 def test_a_let_go_ended_while_it_copies_mounts_the_folder_as_it_was(up: BaseMachine) -> None:
     """Ended once its copy is being made, it waits that out, mounts the folder and no copy lands."""
     image, folder = "/var/cache/ended.img", "/mnt/ended"
     file = mounted_whole(up, image, folder)
+    # Builds to copy, under the quarter that would put the copy off, so its making takes long
+    # enough to be ended in: a run red by the image's inode alone may have lost that race.
+    as_account(up, f"head -c 30M /dev/urandom > {folder}/joel/built")
     ask = f"{script_of(up)} let-go {image} 300M {folder} joel:users"
-    # Ended once the copy's file stands, so its making is under way, and that making held
-    # still: two seconds on the let-go hasn't ended and the folder isn't mounted, so nothing
-    # is mounted under a step still at work. The making let on, it ends as the signal bade.
+    # Ended once the copy's file stands, so its making is under way, and the shell making it
+    # held still: two seconds on the let-go hasn't ended and the folder isn't mounted, so
+    # nothing is mounted under a step still at work. Let on, it ends as the signal bade.
     made = f"timeout 30 sh -c 'until test -e {image}.new; do :; done'"
     waits = f"timeout 2 tail --pid=$! -f /dev/null && exit 1; mountpoint -q {folder} && exit 1"
     ended = f"pkill -STOP -P $!; kill $!; {waits}; pkill -CONT -P $!; wait $! || test $? = 143"
     up.succeed(f"{ask} >/tmp/ended 2>&1 & {made}; {ended}")
     said = up.succeed("cat /tmp/ended")
     assert "mounted again as it was" in said, f"ended as it copied, it said: {said}"
-    assert up.succeed(f"cat {folder}/joel/kept").strip() == "kept"
+    as_it_was = (
+        f'test "$(cat {folder}/joel/kept)" = kept && test ! -e {image}.new && '
+        f"test ! -e {image}.left && test $(losetup -n -O NAME -j {image} | wc -l) = 1 && "
+        f"test ! -e /run/cargo-builds{folder.replace('/', '-')}.unmounted"
+    )
+    up.succeed(as_it_was)
     assert up.succeed(f"stat -c %i {image}") == file, "a copy cut short took the image's place"
-    up.succeed(f"test ! -e {image}.new")
-    assert up.succeed(f"losetup -n -O NAME -j {image} | wc -l").strip() == "1"
-    up.succeed(f"test ! -e /run/cargo-builds{folder.replace('/', '-')}.unmounted")
+    # Ended as a unit's stop ends it, every step signalled at once: mounted as it was again,
+    # with no mark that would put a start's copy off.
+    held = "pkill -STOP -P $(systemctl show -P MainPID ended)"
+    unit = f"systemd-run --collect --unit=ended -p Type=exec {ask}"
+    up.succeed(f"{unit} && {made} && {held} && systemctl stop ended")
+    up.succeed(as_it_was)
+    assert up.succeed(f"stat -c %i {image}") == file, "a copy stopped took the image's place"
+    up.wait_until_succeeds("journalctl -b -u ended | grep -q 'mounted again as it was'", timeout=30)
     up.succeed(f"{script_of(up)} detach {folder} && rm {image}")
 
 
