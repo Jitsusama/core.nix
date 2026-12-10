@@ -190,3 +190,24 @@ fn a_sprout_asked_for_json_prints_the_address_as_the_node_said_it() {
         );
     }
 }
+
+/// A node built after this command may say more of a start than it
+/// knows, as one of now says an address to a command from before:
+/// the answer is read by what the command does know.
+#[test]
+fn a_sprout_reads_an_answer_that_says_a_key_it_doesnt_know() {
+    let (home, rows) = checkout_on_tern();
+    let socket = home.path().join("later.sock");
+    let mut answer = present_as(&rows, None);
+    answer["Ok"]["Started"]["said_later"] = serde_json::json!({"by": "a node built after"});
+
+    let said = said_of(home.path(), &rows, &socket, answer);
+
+    assert!(
+        said.iter().any(|line| {
+            line.starts_with("mycelium sprout: started on tern in ")
+                && line.ends_with("; join it with: mycelium --realm work attach 5e55")
+        }),
+        "it started, and says the words that join it: {said:?}"
+    );
+}

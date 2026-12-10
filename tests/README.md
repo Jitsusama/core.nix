@@ -322,7 +322,8 @@ reader.
   it in the portal, where the node said one; that none is said,
   where it didn't; no words to type of an address that isn't letters
   and digits alone; what it waits on, said before the node answers;
-  and the address as the node said it with `-o json`
+  the address as the node said it with `-o json`; and an answer
+  saying a key it doesn't know, read all the same
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below

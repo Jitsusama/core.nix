@@ -17656,6 +17656,7 @@ mod tests {
     mod other_words_narrowed;
     mod other_words_paced;
     mod stands;
+    mod started_keys;
     mod starts_of;
     mod starts_read;
     mod stops_kept;
