@@ -1569,7 +1569,7 @@ mod tests {
 
     /// Whether a line names Normal, alone or before what else it says.
     fn names_normal(line: &str) -> bool {
-        line == " NOR" || line.starts_with(" NOR ")
+        line == "NOR" || line.starts_with("NOR ")
     }
 
     /// What a line says at its right, after the squares that part its
@@ -1913,7 +1913,7 @@ mod tests {
         assert_eq!(rows[12], "", "no row of the cell shows over the line");
         assert_eq!(
             rows[13],
-            format!("{}W 1 needs you", " ".repeat(46)),
+            format!("{}W 1 needs you", " ".repeat(47)),
             "the line names a mode under the finder, or moved"
         );
         assert_eq!(
@@ -1935,21 +1935,21 @@ mod tests {
             opened.press(KeyCode::Esc, KeyModifiers::NONE);
             let rows = opened.rows();
             assert_eq!(rows[3].trim(), "> gate", "Escape took the float away");
-            assert!(rows[13].starts_with(" NOR "), "the list's mode isn't named");
+            assert!(rows[13].starts_with("NOR "), "the list's mode isn't named");
         }
         // The command line stands over the list, and its :q closes
         // the finder and leaves the window on its cell.
         opened.type_in(":q");
         let rows = opened.rows();
         assert_eq!(rows[3].trim(), "> gate", "the line took the float away");
-        assert!(rows[13].starts_with(" CMD :q"), "{:?}", rows[13]);
+        assert!(rows[13].starts_with("CMD :q"), "{:?}", rows[13]);
         let caret = opened.window.frame().caret.expect("a caret");
         assert_eq!((caret.row, caret.shape), (13, Shape::Bar));
         let ended = opened.press(KeyCode::Enter, KeyModifiers::NONE);
         assert!(ended.is_none(), ":q over the list closed the window");
         let rows = opened.rows();
         assert_eq!(rows[2], "", ":q left the float up");
-        assert!(rows[13].starts_with(" NOR "), ":q didn't go to normal");
+        assert!(rows[13].starts_with("NOR "), ":q didn't go to normal");
     }
 
     #[test]
@@ -2036,7 +2036,7 @@ mod tests {
         }
         let rows = opened.rows();
         assert_eq!(rows[2], "", "a finder floats that had no room");
-        assert!(rows[13].starts_with(" NOR "), "{:?}", rows[13]);
+        assert!(rows[13].starts_with("NOR "), "{:?}", rows[13]);
         // The finder is gone, so this :q is the window's.
         opened.type_in(":q");
         assert_eq!(
@@ -3205,7 +3205,7 @@ mod tests {
         let rows = opened.rows();
         let floats = rows.iter().any(|row| row.contains("Outline"));
         assert!(!floats, "the finder still floats: {rows:#?}");
-        assert!(rows[23].starts_with(" NOR "), "{:?}", rows[23]);
+        assert!(rows[23].starts_with("NOR "), "{:?}", rows[23]);
         let caret = opened.window.frame().caret.expect("a caret");
         assert_eq!((caret.column, caret.row), (1, 3), "the line that holds it");
         // The outline floats again on the part he is in now. `-` goes
@@ -3330,7 +3330,7 @@ mod tests {
         let rows = opened.rows();
         let floats = rows.iter().any(|row| row.contains("Portal"));
         assert!(!floats, "the finder still floats: {rows:#?}");
-        assert!(rows[23].starts_with(" NOR "), "{:?}", rows[23]);
+        assert!(rows[23].starts_with("NOR "), "{:?}", rows[23]);
     }
 
     #[test]
@@ -3362,7 +3362,7 @@ mod tests {
         opened.type_in("G");
         assert_eq!(stands(&opened), past, "past the last part");
         let rows = opened.rows();
-        assert!(rows[23].starts_with(" NOR "), "{:?}", rows[23]);
+        assert!(rows[23].starts_with("NOR "), "{:?}", rows[23]);
     }
 
     #[test]
@@ -3450,7 +3450,7 @@ mod tests {
         opened.type_in("gO");
         let rows = opened.rows();
         assert!(
-            rows[7].starts_with(" NOR ") && rows[7].contains("no room"),
+            rows[7].starts_with("NOR ") && rows[7].contains("no room"),
             "{:?}",
             rows[7]
         );
@@ -3676,19 +3676,22 @@ mod tests {
         let was = opened.rows();
         assert_eq!(
             at_left(&was[13]),
-            " NOR",
+            "NOR",
             "the view isn't on the newest: {was:?}"
         );
         opened.told_until("done");
         let now = opened.rows();
-        assert_eq!(now[..12], was[..12], "the lines he was reading moved");
-        // The row the cell's cursor was on has what it wrote there.
-        assert_eq!((was[12].as_str(), now[12].as_str()), ("", "31"));
-        assert_eq!(at_left(&now[13]), " NOR 11 lines back");
+        // The view went on the two lines that put his margin under
+        // the 30 he's on, as his editor's window does, and no more.
+        assert_eq!(now[..10], was[2..12], "the lines he was reading are gone");
+        // The rows under them have what the cell wrote there.
+        assert_eq!(was[12], "");
+        assert_eq!(now[10..13], ["31", "32", "33"]);
+        assert_eq!(at_left(&now[13]), "NOR 9 lines back");
         // And G is the cell's newest.
         opened.press(KeyCode::Char('G'), KeyModifiers::SHIFT);
         let now = opened.rows();
-        assert_eq!((now[11].as_str(), at_left(&now[13])), ("done", " NOR"));
+        assert_eq!((now[11].as_str(), at_left(&now[13])), ("done", "NOR"));
     }
 
     #[test]
@@ -3701,7 +3704,7 @@ mod tests {
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in("kk/");
         let was = opened.rows();
-        assert_eq!((was[10].as_str(), was[13].as_str()), ("30", " CMD /"));
+        assert_eq!((was[10].as_str(), was[13].as_str()), ("30", "CMD /"));
         opened.told_until("done");
         // The next 3 after the 30 he was on is the 31 the cell wrote
         // under what's shown, and not one sought from its newest: the
@@ -3709,12 +3712,12 @@ mod tests {
         opened.type_in("3");
         let now = opened.rows();
         assert_eq!(now[..8], was[4..12], "the view went elsewhere");
-        assert_eq!((now[8].as_str(), now[13].as_str()), ("31", " CMD /3"));
+        assert_eq!((now[8].as_str(), now[13].as_str()), ("31", "CMD /3"));
         // Given up, he's on the 30 still, the lines where they were.
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         let now = opened.rows();
         assert_eq!(now[..12], was[..12], "given up, the lines moved");
-        assert_eq!(at_left(&now[13]), " NOR 11 lines back");
+        assert_eq!(at_left(&now[13]), "NOR 11 lines back");
         let caret = opened.window.frame().caret.expect("a cursor is shown");
         assert_eq!((caret.column, caret.row), (0, 10));
     }
@@ -3779,7 +3782,7 @@ mod tests {
             "the cell now shown isn't as the node holds it"
         );
         assert_eq!(
-            rows[13], " Esc normal",
+            rows[13], "Esc normal",
             "the line said more than its chord at rest with no cell needing him"
         );
         // Return still held from choosing it is typed into neither,
@@ -3834,7 +3837,7 @@ mod tests {
         let rows = opened.rows();
         assert_eq!(rows[0], "ready", "the window left its cell");
         assert!(
-            rows[13].starts_with(" NOR ") && rows[13].ends_with("MIRROR has nothing to join"),
+            rows[13].starts_with("NOR ") && rows[13].ends_with("MIRROR has nothing to join"),
             "{:?}",
             rows[13]
         );
@@ -3862,7 +3865,7 @@ mod tests {
         let mut opened = asked_for_a_long_name();
         let line = &opened.rows()[13];
         assert!(
-            line.starts_with(" NOR ") && line.ends_with("opening The Mirror Builds Each\u{2026}"),
+            line.starts_with("NOR ") && line.ends_with("opening The Mirror Builds Each\u{2026}"),
             "{line:?}"
         );
         // A failure whose own first words run long is said after a
@@ -3874,8 +3877,7 @@ mod tests {
         opened.window.hear(Told::Reach(refused)).expect("it hears");
         let line = &opened.rows()[13];
         assert!(
-            line.starts_with(" NOR ")
-                && line.ends_with("can't open The Mirror Builds Each\u{2026}"),
+            line.starts_with("NOR ") && line.ends_with("can't open The Mirror Builds Each\u{2026}"),
             "{line:?}"
         );
         assert_eq!(
@@ -3899,7 +3901,7 @@ mod tests {
         // come to.
         let line = &opened.rows()[13];
         assert!(
-            line.starts_with(" NOR ") && line.ends_with(" can't open The Mirror\u{2026}"),
+            line.starts_with("NOR ") && line.ends_with(" can't open The Mirror\u{2026}"),
             "{line:?}"
         );
     }
@@ -4204,7 +4206,7 @@ mod tests {
         assert_eq!(turns(&mut frames, &mut opened), None);
         strikes(&opened, KeyCode::Char(':'), KeyModifiers::NONE);
         assert_eq!(turns(&mut frames, &mut opened), None);
-        assert_eq!(&opened.rows()[7][..5], " CMD ", "a key wasn't heard");
+        assert_eq!(&opened.rows()[7][..4], "CMD ", "a key wasn't heard");
         assert_eq!(
             opened.window.out.len(),
             first,
@@ -6075,7 +6077,7 @@ mod tests {
         opened.type_in(" n");
         let line = &opened.rows()[13];
         assert!(
-            line.starts_with(" NOR ") && line.contains("no word on who needs you"),
+            line.starts_with("NOR ") && line.contains("no word on who needs you"),
             "{line:?}"
         );
         assert_eq!(opened.asked(), [""; 0], "next asked a silent node");
@@ -6097,7 +6099,7 @@ mod tests {
             opened.window.hear(answer).expect("it hears");
             let said = opened.rows()[13].clone();
             assert!(
-                said.starts_with(" NOR ")
+                said.starts_with("NOR ")
                     && said.to_lowercase().contains("mirror")
                     && !said.contains("opening"),
                 "{said:?}"
@@ -6337,7 +6339,7 @@ mod tests {
         assert_eq!(opened.asked(), stood_down, "a finder with no room");
         let rows = opened.rows();
         assert!(
-            rows[5].starts_with(" NOR ") && rows[5].contains("no room"),
+            rows[5].starts_with("NOR ") && rows[5].contains("no room"),
             "{rows:#?}"
         );
         let grown = Told::Terminal(Event::Resize(60, 14), Instant::now());
@@ -6352,7 +6354,7 @@ mod tests {
         let rows = opened.rows();
         assert_eq!(rows[0], "ready", "the window left its cell for nothing");
         assert!(
-            rows[13].starts_with(" NOR ") && rows[13].contains("couldn't join"),
+            rows[13].starts_with("NOR ") && rows[13].contains("couldn't join"),
             "{:?}",
             rows[13]
         );
@@ -6616,7 +6618,7 @@ mod tests {
         opened.finds();
         let rows = opened.rows();
         assert!(
-            rows[7].starts_with(" NOR ")
+            rows[7].starts_with("NOR ")
                 && rows[7].ends_with("no room to find \u{b7} the window is too small"),
             "{:?}",
             rows[7]
@@ -6627,7 +6629,7 @@ mod tests {
         narrow.finds();
         let line = &narrow.rows()[23];
         assert!(
-            line.starts_with(" NOR ") && line.ends_with("no room to find"),
+            line.starts_with("NOR ") && line.ends_with("no room to find"),
             "{line:?}"
         );
     }
@@ -6639,7 +6641,7 @@ mod tests {
         assert_eq!(rows[0], "7 60", "the cell wasn't given all but one row");
         assert_eq!(
             rows[7],
-            " Esc normal                      W 1 needs you \u{b7} Alt+n next"
+            "Esc normal                        W 1 needs you \u{b7} Alt+n next"
         );
     }
 
@@ -6676,12 +6678,12 @@ mod tests {
         let (rows, _) = opened.until("1 of 2 need you");
         assert_eq!(
             rows[7],
-            " Esc normal                  W 1 of 2 need you \u{b7} Alt+n next"
+            "Esc normal                    W 1 of 2 need you \u{b7} Alt+n next"
         );
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         assert_eq!(
             opened.rows()[7],
-            format!(" NOR{}W 1 more needs you", " ".repeat(37))
+            format!("NOR{}W 1 more needs you", " ".repeat(39))
         );
         opened
             .window
@@ -6699,7 +6701,7 @@ mod tests {
             .hear(Told::Node(Heard::Answer(whole)))
             .expect("it hears");
         assert_eq!(opened.window.cell.standing, Standing::Quiet);
-        assert_eq!(opened.rows()[7], " NOR", "a count last heard is still said");
+        assert_eq!(opened.rows()[7], "NOR", "a count last heard is still said");
     }
 
     #[test]
@@ -6717,7 +6719,7 @@ mod tests {
         assert_eq!(opened.window.cell.standing, Standing::Unsaid);
         assert_eq!(
             opened.window.frame().row_text(7),
-            " Esc normal                      W 1 needs you \u{b7} Alt+n next",
+            "Esc normal                        W 1 needs you \u{b7} Alt+n next",
             "the cell that went is still counted, or the one elsewhere isn't"
         );
     }
@@ -6782,7 +6784,7 @@ mod tests {
         let opened = came_in("sleep 30", (100, 8), Came::Listed);
         let line = &opened.rows()[7];
         assert!(
-            line.starts_with(" NOR ")
+            line.starts_with("NOR ")
                 && line.ends_with("no room to find \u{b7} the window is too small"),
             "{line:?}"
         );
@@ -7225,7 +7227,7 @@ mod tests {
         let line = opened.rows()[7].clone();
         assert_eq!(
             line,
-            format!(" NOR{}W 1 needs you", " ".repeat(82)),
+            format!("NOR{}W 1 needs you", " ".repeat(84)),
             "the line says a wait in Normal"
         );
         opened.press(KeyCode::Char('i'), KeyModifiers::NONE);
@@ -7299,7 +7301,7 @@ mod tests {
         opened.window.leaves = chords::leaving(false);
         let line = opened.rows()[7].clone();
         assert!(
-            line.starts_with(" Ctrl+\\ Ctrl+N normal"),
+            line.starts_with("Ctrl+\\ Ctrl+N normal"),
             "the line at rest says {line:?}"
         );
     }
@@ -7769,7 +7771,7 @@ mod tests {
         assert_eq!((frame.columns, frame.rows), (50, 6));
         assert_eq!(
             frame.row_text(5),
-            " Esc normal            W 1 needs you · Alt+n next"
+            "Esc normal              W 1 needs you · Alt+n next"
         );
     }
 
@@ -7779,7 +7781,7 @@ mod tests {
         opened.until("one two");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         let frame = opened.window.frame();
-        assert_eq!(&frame.row_text(7)[..5], " NOR ");
+        assert_eq!(&frame.row_text(7)[..4], "NOR ");
         // His editor's Normal over a terminal: a block that doesn't
         // blink, standing where the cell's own cursor was.
         let stands = Caret {
@@ -7792,10 +7794,10 @@ mod tests {
         opened.press(KeyCode::Char(':'), KeyModifiers::NONE);
         opened.press(KeyCode::Char('q'), KeyModifiers::NONE);
         let frame = opened.window.frame();
-        assert_eq!(&frame.row_text(7)[..7], " CMD :q");
+        assert_eq!(&frame.row_text(7)[..6], "CMD :q");
         assert_eq!(
             frame.caret.map(|caret| (caret.column, caret.row)),
-            Some((7, 7)),
+            Some((6, 7)),
             "the caret isn't after what's typed"
         );
         assert_eq!(
@@ -8106,7 +8108,7 @@ mod tests {
         let cases = [
             (
                 "/the gate that builds on a room was never here",
-                "Pattern not found: the gate that builds on a room\u{2026}",
+                "Pattern not found: the gate that builds on a room was\u{2026}",
             ),
             (
                 "/a(nd a pattern too long to be read as one",
@@ -8124,7 +8126,7 @@ mod tests {
         for (typed, said) in cases {
             opened.type_in(typed);
             opened.press(KeyCode::Enter, KeyModifiers::NONE);
-            assert_eq!(sides(&opened.rows()[7]), (" NOR", said), "{typed}");
+            assert_eq!(sides(&opened.rows()[7]), ("NOR", said), "{typed}");
         }
         // Where it has the room it's said whole, as his editor says it.
         let mut wide = opened_in("echo ready; sleep 30", (100, 8));
@@ -8149,8 +8151,8 @@ mod tests {
         // What's typed is on the line with the caret, and each match
         // of it shows as it's typed.
         opened.type_in("/tw");
-        assert_eq!(opened.rows()[7], " CMD /tw");
-        assert_eq!(stands(&opened), (8, 7), "the caret isn't on the line");
+        assert_eq!(opened.rows()[7], "CMD /tw");
+        assert_eq!(stands(&opened), (7, 7), "the caret isn't on the line");
         assert_eq!(lit(&opened), [(4, 0), (5, 0), (0, 1), (1, 1)]);
         // Escape gives the search up: nothing lit, the cursor back.
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
@@ -8166,7 +8168,7 @@ mod tests {
         assert_eq!(line(&opened), format!("1 of 2 \u{b7} {round}"));
         opened.type_in("n");
         assert_eq!(stands(&opened), (0, 1));
-        assert_eq!(sides(&opened.rows()[7]), (" NOR", "2 of 2"));
+        assert_eq!(sides(&opened.rows()[7]), ("NOR", "2 of 2"));
         assert_eq!(
             opened.rows()[7].find("search hit"),
             None,
@@ -8266,7 +8268,7 @@ mod tests {
         assert_eq!(stands(&opened), (0, 3));
         opened.type_in("#");
         assert_eq!(stands(&opened), (6, 1));
-        assert_eq!(sides(&opened.rows()[7]), (" NOR", "2 of 3"));
+        assert_eq!(sides(&opened.rows()[7]), ("NOR", "2 of 3"));
         opened.type_in("n");
         assert_eq!(stands(&opened), (0, 0));
     }
@@ -8427,7 +8429,7 @@ mod tests {
         opened.until("five");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in("gv");
-        let none = (" NOR", "nothing selected here yet");
+        let none = ("NOR", "nothing selected here yet");
         assert_eq!(sides(&opened.rows()[7]), none);
         assert_eq!(lit(&opened), vec![], "it lit something all the same");
         // One by letters that Escape ended, from wherever he's gone.
@@ -8435,20 +8437,20 @@ mod tests {
         let was = lit(&opened);
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in("jgv");
-        assert_eq!(sides(&opened.rows()[7]), (" VIS", "2 lines"));
+        assert_eq!(sides(&opened.rows()[7]), ("VIS", "2 lines"));
         assert_eq!(lit(&opened), was);
         // The keys move the end the cursor was at.
         opened.type_in("k");
-        assert_eq!(sides(&opened.rows()[7]), (" VIS", "3 characters"));
+        assert_eq!(sides(&opened.rows()[7]), ("VIS", "3 characters"));
         // One by lines that y ended is by lines again, over what the
         // copy left lit.
         opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
         opened.type_in("jygv");
-        assert_eq!(sides(&opened.rows()[7]), (" V-L", "2 lines"));
+        assert_eq!(sides(&opened.rows()[7]), ("V-L", "2 lines"));
         assert_eq!(lit(&opened).len(), 8 + 11);
         // And Escape ends it as it ends any.
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
-        assert_eq!(at_left(&opened.rows()[7]), " NOR");
+        assert_eq!(at_left(&opened.rows()[7]), "NOR");
         assert_eq!(lit(&opened), vec![], "ended, it's lit still");
     }
 
@@ -8467,7 +8469,7 @@ mod tests {
         // With no such place nothing is copied and why is said.
         let before = opened.window.aside.len();
         opened.type_in("y'a");
-        assert_eq!(sides(&opened.rows()[7]), (" NOR", "mark not set"));
+        assert_eq!(sides(&opened.rows()[7]), ("NOR", "mark not set"));
         opened.type_in("y``");
         assert_eq!(at_right(&opened.rows()[7]), "no jump made here yet");
         let nothing = wrote(&opened, before);
@@ -8492,7 +8494,7 @@ mod tests {
             assert!(wrote.contains(&asked), "{keys} wrote {wrote:?}");
             assert_eq!(stands(&opened), rests, "after {keys}");
             assert!(!lit(&opened).is_empty(), "{keys} lit nothing");
-            assert_eq!(sides(&opened.rows()[7]).0, " NOR", "the mode after {keys}");
+            assert_eq!(sides(&opened.rows()[7]).0, "NOR", "the mode after {keys}");
         }
         // Up to the square he stands on there's nothing, which is said.
         let before = opened.window.aside.len();
@@ -8516,7 +8518,7 @@ mod tests {
         opened.until("five");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in("'a");
-        assert_eq!(sides(&opened.rows()[7]), (" NOR", "mark not set"));
+        assert_eq!(sides(&opened.rows()[7]), ("NOR", "mark not set"));
         opened.type_in("makk");
         assert_eq!(lit_row(&mut opened), Some(0));
         opened.type_in("'a");
@@ -8535,15 +8537,15 @@ mod tests {
         opened.until("five");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in("''");
-        let none = (" NOR", "no jump made here yet");
+        let none = ("NOR", "no jump made here yet");
         assert_eq!(sides(&opened.rows()[7]), none);
         let said = opened.window.modes.note.as_deref().map(<[String]>::len);
         assert_eq!(said, Some(1), "one line of why");
         opened.press(KeyCode::Char('o'), KeyModifiers::CONTROL);
-        let older = (" NOR", "no older place jumped from");
+        let older = ("NOR", "no older place jumped from");
         assert_eq!(sides(&opened.rows()[7]), older);
         opened.press(KeyCode::Tab, KeyModifiers::NONE);
-        let newer = (" NOR", "no newer place jumped from");
+        let newer = ("NOR", "no newer place jumped from");
         assert_eq!(sides(&opened.rows()[7]), newer);
         // The keys given to the cell take the view to its newest,
         // which is no jump of his.
@@ -8563,7 +8565,7 @@ mod tests {
         // A selection's end goes where the cursor does.
         opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
         opened.press(KeyCode::Char('o'), KeyModifiers::CONTROL);
-        assert_eq!(sides(&opened.rows()[7]), (" V-L", "3 lines"));
+        assert_eq!(sides(&opened.rows()[7]), ("V-L", "3 lines"));
     }
 
     #[test]
@@ -8572,35 +8574,35 @@ mod tests {
         opened.until("five");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in("2k0v");
-        assert_eq!(sides(&opened.rows()[7]), (" VIS", "1 character"));
+        assert_eq!(sides(&opened.rows()[7]), ("VIS", "1 character"));
         assert_eq!(lit(&opened), [(0, 0)]);
         opened.type_in("e");
-        assert_eq!(sides(&opened.rows()[7]), (" VIS", "3 characters"));
+        assert_eq!(sides(&opened.rows()[7]), ("VIS", "3 characters"));
         assert_eq!(lit(&opened), [(0, 0), (1, 0), (2, 0)]);
         // Onto the next line it's counted in lines, and the first is
         // lit to its end and the square after, as his editor's.
         opened.type_in("j");
-        assert_eq!(sides(&opened.rows()[7]), (" VIS", "2 lines"), "by lines");
+        assert_eq!(sides(&opened.rows()[7]), ("VIS", "2 lines"), "by lines");
         assert_eq!(lit(&opened).len(), 8 + 3);
         // The other key makes it the other kind where it stands, a
         // search takes its end on, and its own key ends it.
         opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
-        assert_eq!(sides(&opened.rows()[7]), (" V-L", "2 lines"));
+        assert_eq!(sides(&opened.rows()[7]), ("V-L", "2 lines"));
         assert_eq!(lit(&opened).len(), 8 + 11);
         opened.type_in("/five");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
-        assert_eq!(sides(&opened.rows()[7]), (" V-L", "3 lines"));
+        assert_eq!(sides(&opened.rows()[7]), ("V-L", "3 lines"));
         opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
-        assert_eq!(sides(&opened.rows()[7]), (" NOR", "1 of 1"));
+        assert_eq!(sides(&opened.rows()[7]), ("NOR", "1 of 1"));
         opened.type_in(":noh");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(lit(&opened), vec![], "ended, it's lit still");
         // Escape ends one too, and leaves the keys the window's.
         opened.type_in("vk");
-        assert_eq!(sides(&opened.rows()[7]), (" VIS", "2 lines"), "begun again");
+        assert_eq!(sides(&opened.rows()[7]), ("VIS", "2 lines"), "begun again");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         // Nothing of it is left on the line: the counts are first again.
-        assert_eq!(sides(&opened.rows()[7]), (" NOR", "W 1 needs you"));
+        assert_eq!(sides(&opened.rows()[7]), ("NOR", "W 1 needs you"));
         assert_eq!(lit(&opened), vec![], "ended, it's lit still");
         // Return, which gives the cell the keys, is refused while one
         // stands; and the command line takes it away.
@@ -8631,7 +8633,7 @@ mod tests {
             "the i isn't said waiting: {line}"
         );
         opened.type_in("w");
-        assert_eq!(sides(&opened.rows()[7]), (" VIS", "3 characters"));
+        assert_eq!(sides(&opened.rows()[7]), ("VIS", "3 characters"));
         assert_eq!(lit(&opened), [(3, 0), (4, 0), (5, 0)]);
         assert_eq!(
             opened.window.modes.mode,
@@ -8643,9 +8645,9 @@ mod tests {
         // between two words one of them.
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
-        assert_eq!(sides(&opened.rows()[7]), (" V-L", "1 line"));
+        assert_eq!(sides(&opened.rows()[7]), ("V-L", "1 line"));
         opened.type_in("3iw");
-        assert_eq!(sides(&opened.rows()[7]), (" VIS", "7 characters"));
+        assert_eq!(sides(&opened.rows()[7]), ("VIS", "7 characters"));
         assert_eq!(
             lit(&opened),
             (3..10).map(|column| (column, 0)).collect::<Vec<_>>()
@@ -8662,7 +8664,7 @@ mod tests {
         // keys, and the selection stands.
         opened.type_in("vis");
         let line = opened.rows().swap_remove(7);
-        assert_eq!(at_left(&line), " VIS", "it ended");
+        assert_eq!(at_left(&line), "VIS", "it ended");
         assert!(line.contains("i s not here"), "{line}");
     }
 
@@ -8674,13 +8676,13 @@ mod tests {
         // From the b, what the round brackets hold, and then with
         // them; the bracket is typed to no cell.
         opened.type_in("k0fbvi(");
-        assert_eq!(sides(&opened.rows()[7]), (" VIS", "7 characters"));
+        assert_eq!(sides(&opened.rows()[7]), ("VIS", "7 characters"));
         assert_eq!(
             lit(&opened),
             (5..12).map(|column| (column, 0)).collect::<Vec<_>>()
         );
         opened.type_in("ab");
-        assert_eq!(sides(&opened.rows()[7]), (" VIS", "9 characters"));
+        assert_eq!(sides(&opened.rows()[7]), ("VIS", "9 characters"));
         assert_eq!(
             opened.window.modes.mode,
             Mode::Normal,
@@ -8689,7 +8691,7 @@ mod tests {
         // A quote's are of its line, and take the quotes with a.
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in("0fbva\"");
-        assert_eq!(sides(&opened.rows()[7]), (" VIS", "4 characters"));
+        assert_eq!(sides(&opened.rows()[7]), ("VIS", "4 characters"));
         assert_eq!(
             lit(&opened),
             (7..11).map(|column| (column, 0)).collect::<Vec<_>>()
@@ -8699,9 +8701,9 @@ mod tests {
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
         opened.type_in("i[");
-        assert_eq!(sides(&opened.rows()[7]), (" V-L", "1 line"));
+        assert_eq!(sides(&opened.rows()[7]), ("V-L", "1 line"));
         opened.type_in("i)");
-        assert_eq!(sides(&opened.rows()[7]), (" VIS", "7 characters"));
+        assert_eq!(sides(&opened.rows()[7]), ("VIS", "7 characters"));
     }
 
     #[test]
@@ -8713,7 +8715,7 @@ mod tests {
         // selection is by lines once it's taken; the p is typed to
         // no cell.
         opened.type_in("4kvip");
-        assert_eq!(sides(&opened.rows()[7]), (" V-L", "2 lines"));
+        assert_eq!(sides(&opened.rows()[7]), ("V-L", "2 lines"));
         assert_eq!(
             opened.window.modes.mode,
             Mode::Normal,
@@ -8722,12 +8724,12 @@ mod tests {
         // Over two lines, `ap` goes on over the line that holds
         // nothing and the paragraph after it.
         opened.type_in("ap");
-        assert_eq!(sides(&opened.rows()[7]), (" V-L", "5 lines"));
+        assert_eq!(sides(&opened.rows()[7]), ("V-L", "5 lines"));
         // Asked more paragraphs than the screen holds, a selection
         // stays what it was, by letters still.
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in("v9ap");
-        assert_eq!(sides(&opened.rows()[7]), (" VIS", "1 character"));
+        assert_eq!(sides(&opened.rows()[7]), ("VIS", "1 character"));
     }
 
     #[test]
@@ -8743,7 +8745,7 @@ mod tests {
         // letter, the line's break: selected, it holds no letter, and
         // `y` takes the line's end alone, as his editor's does.
         opened.type_in("v");
-        assert_eq!(sides(&opened.rows()[7]), (" VIS", "0 characters"));
+        assert_eq!(sides(&opened.rows()[7]), ("VIS", "0 characters"));
         let before = opened.window.aside.len();
         opened.type_in("y");
         let wrote = String::from_utf8_lossy(&opened.window.aside[before..]).into_owned();
@@ -8761,7 +8763,7 @@ mod tests {
         // Under three lines nothing is said of it, as his editor says
         // nothing, and the cursor is back where what he copied starts.
         let line = opened.rows().swap_remove(7);
-        assert_eq!(sides(&line), (" NOR", "W 1 needs you"));
+        assert_eq!(sides(&line), ("NOR", "W 1 needs you"));
         assert_eq!(line.find("yanked"), None, "a copy of a word is said");
         assert_eq!(stands(&opened), (1, 1), "the cursor isn't at its start");
         // What was copied stays lit for the language's moment.
@@ -8790,7 +8792,7 @@ mod tests {
         // A key puts it out sooner, and does what it does: v within
         // the moment selects from the cursor, and not what was copied.
         opened.type_in("v");
-        assert_eq!(sides(&opened.rows()[7]), (" VIS", "1 character"), "v");
+        assert_eq!(sides(&opened.rows()[7]), ("VIS", "1 character"), "v");
         assert_eq!(lit(&opened), [(0, 0)], "v took up what was copied");
     }
 
@@ -8803,7 +8805,7 @@ mod tests {
         // no line's end after it to take, as the last line of a
         // buffer of his editor's has none: his clipboard is left be.
         opened.type_in("v");
-        assert_eq!(sides(&opened.rows()[7]), (" VIS", "0 characters"));
+        assert_eq!(sides(&opened.rows()[7]), ("VIS", "0 characters"));
         let before = opened.window.aside.len();
         opened.type_in("y");
         let wrote = String::from_utf8_lossy(&opened.window.aside[before..]).into_owned();
@@ -8831,7 +8833,7 @@ mod tests {
         // nothing is selected while they do.
         let before = opened.window.aside.len();
         opened.type_in("yi");
-        assert_eq!(sides(&opened.rows()[7]), (" NOR", "yi"));
+        assert_eq!(sides(&opened.rows()[7]), ("NOR", "yi"));
         assert_eq!(lit(&opened), vec![], "y i selected something");
         let copied = Instant::now();
         opened.pressed_at(KeyCode::Char('w'), copied);
@@ -8844,7 +8846,7 @@ mod tests {
         // The mode is Normal still, nothing is said of a word, and
         // the cursor is where what he copied starts.
         let line = opened.rows().swap_remove(7);
-        assert_eq!(sides(&line), (" NOR", "W 1 needs you"));
+        assert_eq!(sides(&line), ("NOR", "W 1 needs you"));
         assert_eq!(stands(&opened), (0, 1), "the cursor isn't at its start");
         // What was copied is lit for the language's moment.
         assert_eq!(lit(&opened), [(0, 1), (1, 1), (2, 1), (3, 1), (4, 1)]);
@@ -8852,7 +8854,7 @@ mod tests {
         assert_eq!(opened.window.modes.wakes(), Some(until));
         opened.window.hear(Told::Woke(until)).expect("it hears");
         assert_eq!(lit(&opened), vec![], "it's lit past its moment");
-        assert_eq!(sides(&opened.rows()[7]).0, " NOR", "the mode after it");
+        assert_eq!(sides(&opened.rows()[7]).0, "NOR", "the mode after it");
         // Lines from the cursor's, which stays where it is; of three
         // or more it's said how many, as his editor says it.
         opened.type_in("ggl");
@@ -8904,7 +8906,7 @@ mod tests {
             let caret = opened.window.frame().caret.expect("a cursor is shown");
             assert_eq!((caret.column, caret.row), stands, "after {keys}");
             assert_eq!(lit(&opened).len(), squares, "lit after {keys}");
-            assert_eq!(sides(&opened.rows()[7]).0, " NOR", "the mode after {keys}");
+            assert_eq!(sides(&opened.rows()[7]).0, "NOR", "the mode after {keys}");
         }
         // A motion with nowhere to go copies nothing, which is said.
         opened.type_in("gg");
@@ -9669,7 +9671,7 @@ mod tests {
         let listed = opened.rows().join("\n");
         assert!(listed.contains("Keys for Rooms"), "no fourth: {listed}");
         assert_eq!(rows_looking(&opened, top, Looks::INVERSE), [2, 3]);
-        assert_eq!(sides(&opened.rows()[23]), (" V-L", "2 lines"));
+        assert_eq!(sides(&opened.rows()[23]), ("V-L", "2 lines"));
         // And y copies those two, not the rows now where they stood.
         let before = opened.window.aside.len();
         opened.type_in("y");
@@ -9687,7 +9689,7 @@ mod tests {
         opened.type_in("gv");
         assert_eq!(
             sides(&opened.rows()[23]),
-            (" NOR", "no rows selected here yet")
+            ("NOR", "no rows selected here yet")
         );
         assert_eq!(lit(&opened), [0]);
         // Rows selected from the gate's down to the rooms' and let go.
@@ -9700,12 +9702,12 @@ mod tests {
         // g v selects them again, the choice on the row it ended on.
         opened.type_in("gv");
         assert_eq!(lit(&opened), [1, 2]);
-        assert_eq!(sides(&opened.rows()[23]), (" V-L", "2 lines"));
+        assert_eq!(sides(&opened.rows()[23]), ("V-L", "2 lines"));
         assert!(opened.rested_on().contains("Rooms Link"), "not its end");
         // y copies them and leaves the choice on the first, and g v
         // then ends where the selection did all the same.
         opened.type_in("y");
-        assert_eq!(sides(&opened.rows()[23]).0, " NOR", "y left rows selected");
+        assert_eq!(sides(&opened.rows()[23]).0, "NOR", "y left rows selected");
         assert!(
             opened.rested_on().contains("Gate on a Room"),
             "not the first"
@@ -9732,7 +9734,7 @@ mod tests {
         node_says(&mut opened, &[keys]);
         opened.type_in("gggv");
         assert_eq!(lit(&opened), [2, 3]);
-        assert_eq!(sides(&opened.rows()[23]), (" V-L", "2 lines"));
+        assert_eq!(sides(&opened.rows()[23]), ("V-L", "2 lines"));
         assert!(opened.rested_on().contains("Rooms Link"), "not the row");
         // Over rows selected the pair is no key, and they stay.
         opened.type_in("gv");
@@ -9789,9 +9791,9 @@ mod tests {
         // taking its end on, and the line says how much as it says of
         // lines selected on a cell.
         opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
-        assert_eq!(sides(&opened.rows()[23]), (" V-L", "1 line"));
+        assert_eq!(sides(&opened.rows()[23]), ("V-L", "1 line"));
         opened.type_in("jj");
-        assert_eq!(sides(&opened.rows()[23]), (" V-L", "3 lines"));
+        assert_eq!(sides(&opened.rows()[23]), ("V-L", "3 lines"));
         assert_eq!(looking(&opened, Looks::INVERSE), [0, 1, 2]);
         // y copies them, each with its end, says how many past two as
         // his editor does, and leaves the choice on the first of them.
@@ -9802,10 +9804,7 @@ mod tests {
         let wrote = handed_since(&opened, before);
         assert!(wrote.contains(all), "not the three rows: {wrote:?}");
         let line = opened.rows().swap_remove(23);
-        assert_eq!(
-            (at_left(&line), at_right(&line)),
-            (" NOR", "3 lines yanked")
-        );
+        assert_eq!((at_left(&line), at_right(&line)), ("NOR", "3 lines yanked"));
         assert_eq!(opened.rested_on(), first, "the choice isn't on the first");
         assert_eq!(looking(&opened, Looks::DIM), [0, 1, 2]);
         // A key puts the light out, and a selection Escape ends
@@ -9815,11 +9814,11 @@ mod tests {
         // It begins where the choice is, wherever that is by then.
         opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
         opened.type_in("j");
-        assert_eq!(sides(&opened.rows()[23]), (" V-L", "2 lines"));
+        assert_eq!(sides(&opened.rows()[23]), ("V-L", "2 lines"));
         assert_eq!(looking(&opened, Looks::INVERSE), [1, 2]);
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         assert_eq!(looking(&opened, Looks::INVERSE), [2]);
-        assert_eq!(at_left(&opened.rows()[23]), " NOR", "selecting still");
+        assert_eq!(at_left(&opened.rows()[23]), "NOR", "selecting still");
     }
 
     #[test]
@@ -10096,7 +10095,7 @@ mod tests {
         opened.until("three");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
-        assert_eq!(sides(&opened.rows()[7]), (" V-L", "1 line"));
+        assert_eq!(sides(&opened.rows()[7]), ("V-L", "1 line"));
         opened.window.joined.write(b"\n".to_vec());
         // The screen shows what the cell drew a moment before the
         // window hears that it did, so the line's word is waited for.
@@ -10105,7 +10104,11 @@ mod tests {
         // cell's clearing put above what it shows now.
         assert_eq!(opened.rows()[..2], ["one two", "three"]);
         let line = opened.rows().swap_remove(7);
-        assert_eq!(at_left(&line), " NOR", "it's named selecting still");
+        assert_eq!(
+            at_left(&line),
+            "NOR 2 lines back",
+            "it's named selecting still"
+        );
         let changed = "the screen changed under what was selected";
         assert_eq!(at_right(&line), changed);
         assert_eq!(lit(&opened), vec![]);
@@ -10118,7 +10121,7 @@ mod tests {
             .hear(Told::Terminal(narrower, Instant::now()))
             .expect("it hears");
         let line = opened.rows().swap_remove(7);
-        assert_eq!((at_left(&line), at_right(&line)), (" NOR", changed));
+        assert_eq!((at_left(&line), at_right(&line)), ("NOR", changed));
         assert!(!opened.window.joined.selects(), "the screen holds it still");
     }
 

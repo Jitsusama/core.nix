@@ -41,7 +41,7 @@ const ITS_OWN: &str = "before the portal";
 /// Whether the portal's line names Normal, alone or before what else
 /// it says.
 fn names_normal(line: &str) -> bool {
-    line == " NOR" || line.starts_with(" NOR ")
+    line == "NOR" || line.starts_with("NOR ")
 }
 
 /// The portal running in a terminal of the test's own.
@@ -241,7 +241,7 @@ impl Running {
         self.press(KeyCode::Esc, KeyModifiers::NONE);
         self.until("normal mode named", |rows| names_normal(&rows[23]));
         self.type_in(":q");
-        self.until("the command typed", |rows| rows[23].starts_with(" CMD :q"));
+        self.until("the command typed", |rows| rows[23].starts_with("CMD :q"));
         self.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(self.ended(), Some(0), "closing it isn't a failure");
     }
@@ -419,14 +419,11 @@ fn a_terminal_that_can_t_tell_shift_escape_is_named_the_chord_it_delivers() {
         "attach": ["sh", "-c", "echo the held cell; cat"]});
     let running = asked_in("xterm-256color", &["gate", "room"], cells, session, None);
     let rows = running.until("the cell over the line", |rows| rows[0] == "the held cell");
-    assert_eq!(
-        rows[23], " Ctrl+\\ Ctrl+N normal",
-        "the line under the cell"
-    );
+    assert_eq!(rows[23], "Ctrl+\\ Ctrl+N normal", "the line under the cell");
     // Escape stays the cell's there, said back by it, and the keys too.
     running.press(KeyCode::Esc, KeyModifiers::NONE);
     let rows = running.until("Escape said back by the cell", |rows| rows[1] == "^[");
-    assert_eq!(rows[23], " Ctrl+\\ Ctrl+N normal", "the keys stayed its");
+    assert_eq!(rows[23], "Ctrl+\\ Ctrl+N normal", "the keys stayed its");
     // And the chord it names is one it takes.
     running.press(KeyCode::Char('\\'), KeyModifiers::CONTROL);
     running.press(KeyCode::Char('n'), KeyModifiers::CONTROL);
@@ -443,7 +440,7 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
     // At rest, with no cell needing him, the line says only the chord
     // that gives Normal: the cell's own program says which it is and
     // how it stands.
-    assert_eq!(rows[23], " Esc normal", "the line under the cell");
+    assert_eq!(rows[23], "Esc normal", "the line under the cell");
 
     running.type_in("typed here");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -483,7 +480,7 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
         names_normal(&rows[23]) && !rows[23].contains("Gate on a Room")
     });
     running.type_in(":q");
-    running.until("the command typed", |rows| rows[23].starts_with(" CMD :q"));
+    running.until("the command typed", |rows| rows[23].starts_with("CMD :q"));
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(running.ended(), Some(0), "closing it isn't a failure");
     assert_eq!(
@@ -1004,7 +1001,7 @@ fn with_no_cell_named_and_none_that_needs_him_it_opens_the_cell_he_was_in_last()
     bare.type_in("no");
     bare.press(KeyCode::Enter, KeyModifiers::NONE);
     let rows = bare.until("the cell he was in last", |rows| {
-        rows[0] == "the gate" && rows[23] == " Esc normal"
+        rows[0] == "the gate" && rows[23] == "Esc normal"
     });
     assert!(
         !rows

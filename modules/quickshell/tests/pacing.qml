@@ -682,6 +682,14 @@ QtObject {
             "opening not usable 240 ms from the ask, its longest stall 168 ms, 72 ms in: "
                 + "the drawer 160, closed first; not usable before 40 ms, picked 80 ms in,"
                 + " asked again; its thread ran 150 ms of the stall");
+        const looped = "; its thread ran 150 ms of the stall; its loop held it in 2 turns of 10, 20"
+            + " ms, the longest running hearing x, not usable before 0 ms, y 4";
+        check(failures, "and the loop's turns after the thread's, as the hour's reader holds it",
+            said(his(picked, 300), { now: 300, up: false, again: true,
+                ranInto: "the drawer 160", tail: looped }),
+            "opening not usable 240 ms from the ask, its longest stall 168 ms, 72 ms in: "
+                + "the drawer 160, closed first; not usable before 40 ms, picked 80 ms in,"
+                + ` asked again${looped}`);
         // A stall his key sat behind, then his pick's own closing, longer:
         // the line's head names the closing, the longest, and what the
         // watch knows keeps the opening's own apart, where the line had
@@ -799,8 +807,9 @@ QtObject {
             "WallTimer { id: feltTicking interval: root.feltPace.every repeat: true"
                 + " onTriggered: root.feltTicked() }",
             "const spans = feltSpans.concat(Hearing.listen(false));",
-            "const turns = KeyTimes.heldTurns(feltFrom, now);"
-                + " const turned = (from, to) => Thread.turned(turns, from, to,"
+            "const loop = { turns: KeyTimes.heldTurns(feltFrom, now),"
+                + " since: KeyTimes.turnsKeptSince() };"
+                + " const turned = (from, to) => Thread.turned(loop, from, to,"
                 + " (began, ended) => Pacing.stallSpent(spans, began, ended));",
             "const held = Felt.heldApart(feltWatch, feltFrom); const heldRan = held === null ? \"\""
                 + " : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);"
@@ -999,24 +1008,53 @@ QtObject {
         const waking = (began, ended) => `waking ${Math.round(ended - began)}`;
         check(failures, "a stall's turns are said as they ran, each cut to the stall, with what"
             + " ran in the longest",
-            Thread.turned([[90, 109], [110, 127.4], [128, 140]], 100, 134, waking),
+            Thread.turned({ turns: [[90, 109], [110, 127.4], [128, 140]] }, 100, 134, waking),
             "; its loop held it in 3 turns of 9, 17, 6 ms, the longest running waking 17");
         check(failures, "one turn that held a whole stall says no more of what ran in it",
-            Thread.turned([[95, 140]], 100, 134, waking), "; its loop held it in 1 turn of 34 ms");
-        check(failures, "turns outside a stall, and one under a millisecond inside it, aren't its",
-            Thread.turned([[10, 99], [133.6, 150], [134, 160]], 100, 134, waking), "");
+            Thread.turned({ turns: [[95, 140]], since: 0 }, 100, 134, waking),
+            "; its loop held it in 1 turn of 34 ms");
+        check(failures, "turns outside a stall, and one under half a millisecond inside it, aren't"
+            + " its",
+            Thread.turned({ turns: [[10, 99], [133.6, 150], [134, 160]] }, 100, 134, waking), "");
+        check(failures, "one of half a millisecond or more inside it is, said as a millisecond",
+            Thread.turned({ turns: [[133.4, 150]] }, 100, 134, waking),
+            "; its loop held it in 1 turn of 1 ms");
         check(failures, "a stall with no turn kept says nothing of them, nor one whose turns"
             + " weren't read",
-            Thread.turned([], 100, 134, waking) + Thread.turned(undefined, 100, 134, waking), "");
+            Thread.turned({ turns: [] }, 100, 134, waking)
+                + Thread.turned(undefined, 100, 134, waking), "");
+        // The plugin keeps its last 256 turns, and a line is written up to fifteen
+        // seconds after its stall: one whose turns were written over would read as
+        // one no turn held, or as held by fewer, which is the very reading the
+        // turns are there to tell from one hold.
+        check(failures, "a stall whose turns are no longer kept says so, and no turn",
+            Thread.turned({ turns: [], since: 134 }, 100, 134, waking)
+                + Thread.turned({ turns: [[200, 240]], since: 200 }, 100, 134, waking),
+            "; its loop's turns no longer kept; its loop's turns no longer kept");
+        check(failures, "one kept only in part says its turns and from where they are kept",
+            Thread.turned({ turns: [[120, 134]], since: 120 }, 100, 134, waking),
+            "; its loop held it in 1 turn of 14 ms; its loop's turns kept only from 20 ms into it");
+        check(failures, "turns kept from the stall's start or before are all of them",
+            Thread.turned({ turns: [[100, 134]], since: 100 }, 100, 134, waking),
+            "; its loop held it in 1 turn of 34 ms");
+        // A span's name is its source's to write, a daemon's among them, and the
+        // words after the watch's part close the line: a name there that opens as
+        // one of the watch's own would be read as what the watch knew.
+        check(failures, "what ran in the longest ends no part of the line itself",
+            Thread.turned({ turns: [[100, 110], [111, 131]] }, 100, 134,
+                () => "hearing x; not usable before 0 ms; y 4"),
+            "; its loop held it in 2 turns of 10, 20 ms, the longest running hearing x, not"
+                + " usable before 0 ms, y 4");
         check(failures, "past eight turns the rest are counted, and of two as long the first is"
             + " the longest",
-            Thread.turned(Array.from({ length: 10 }, (_none, at) => [100 + at * 3, 102 + at * 3]),
+            Thread.turned({ turns: Array.from({ length: 10 },
+                (_none, at) => [100 + at * 3, 102 + at * 3]) },
                 100, 134, (began, ended) => `from ${began} to ${ended}`),
             "; its loop held it in 10 turns of 2, 2, 2, 2, 2, 2, 2, 2 ms and 2 more, the longest"
                 + " running from 100 to 102");
         check(failures, "where nothing is known of what ran in the longest, only the turns are"
             + " said",
-            Thread.turned([[100, 110], [111, 131]], 100, 134, () => ""),
+            Thread.turned({ turns: [[100, 110], [111, 131]] }, 100, 134, () => ""),
             "; its loop held it in 2 turns of 10, 20 ms");
         check(failures, "a frame's drawing is said apart by its render thread's times",
             Thread.drawingApart({ syncing: 3, rendering: 117, heard: 1 }),

@@ -76,6 +76,10 @@ public:
     // 45 ms by some thirty pieces of a few ms each. Only the last
     // `TURNS_KEPT` are kept, and none where Qt's loop isn't glib's.
     Q_INVOKABLE QVariantList heldTurns(double from, double to) const;
+    // When the oldest turn still kept began, or 0 while every turn there
+    // has been is kept: a span reaching back before it may have had turns
+    // that are no longer told, which reads otherwise as none having run.
+    Q_INVOKABLE double turnsKeptSince() const;
     static constexpr double HELD_LEAST_MS = 2;
     static constexpr std::size_t TURNS_KEPT = 256;
 
