@@ -12,7 +12,10 @@
   own, which Return steps into and typing still finds each in; a look's choice in For You
   steers its answer to the session that left it and, once taken, moves to History saying it;
   a room's file look whose want carries its words opens a copy of them written in the
-  shell's runtime folder, named from the look's id alone, answering nothing;
+  shell's runtime folder, named from the look's id alone, answering nothing, its drawer
+  saying a copy opens and its Open pressed again opening it again; one whose copy couldn't
+  be written opens nothing, says so on the foot and is answered nothing until its copy
+  opens, and a second look carrying the same words opens a copy of its own;
   and a look link followed before For You has heard its looks walks to the look once they're
   heard, keeping beside it what was told while shut, and walks nowhere once a key took the
   cursor; and sessions come while it was shut are wrapped a few rows a frame once home is

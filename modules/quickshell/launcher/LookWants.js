@@ -71,7 +71,37 @@ function carried(given) {
         return null;
     }
     return { title: called, target: "", kind: "file", text, cut: given.cut === true,
-        form: MARKDOWN.test(String(given.target ?? "")) ? "md" : "txt" };
+        form: MARKDOWN.test(String(given.target ?? "")) ? "md" : "txt", reads: readsAs(text) };
+}
+
+// A few letters that tell one carried text from another: how long it is and a sum over its
+// characters. A carried look points at nothing, so without them two files raised under one
+// id with the same title, lines and choices read as one look, and a choice pressed on a row
+// held still went for words he never opened (saysOf; #9420's round).
+function readsAs(text) {
+    let sum = 7;
+    for (let at = 0; at < text.length; at += 1) {
+        sum = (sum * 31 + text.charCodeAt(at)) % 4294967291;
+    }
+    return `${text.length}:${sum}`;
+}
+
+// Whether look `one` is a room's file whose words its want carries: the one test by which
+// its drawer says a copy opens and its Open writes one (Now.qml's lookDrawer and openLook).
+// Asked of its words alone, a look's file naming a `text`, which any session can write, had
+// its drawer say a copy where its Open opened what the file points at (#9420's round).
+function opensCopy(one) {
+    return one?.want !== undefined && one.kind === "file" && typeof one.text === "string";
+}
+
+// Which of the drawer's words say what such a look's Open opens: only the start of its file
+// where its room cut it, else a copy of it; "" for any other look, whose drawer says what
+// it points at.
+function opensSaid(one) {
+    if (!opensCopy(one)) {
+        return "";
+    }
+    return one.cut === true ? "opensStart" : "opensCopy";
 }
 
 // The name of the file a carried look's words are written to, in a folder of this machine's
@@ -243,11 +273,12 @@ function readAway(held, id, choice) {
 // What look `one` says, in words that tell it from another its session raises under the same
 // id: what it's called, what it opens, why, the values it offers and whether it only shows,
 // and the count of its raising where its session says one, by which a second look alike in
-// every word is another.
+// every word is another; and, of a room's file, the mark of the words it carries (readsAs),
+// which every other look lacks, so what was kept of one before reads as it did.
 function saysOf(one) {
     return JSON.stringify([one.title, one.target, one.why,
         (one.offers ?? []).map(each => each.value), one.shows === true,
-        one.want?.raised ?? null]);
+        one.want?.raised ?? null].concat(one.reads === undefined ? [] : [one.reads]));
 }
 
 // The ids of the looks of `found` that read otherwise now than when Joel answered them
