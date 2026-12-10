@@ -11721,6 +11721,73 @@ mod tests {
         assert_eq!(from, Some(200), "its first 200 characters");
     }
 
+    // The tests' keeper's rows and our council's (000066) on the
+    // change that cut a kept refusal short, each held before the
+    // change beside it: nothing told a way's key from a hand's in
+    // what is kept; the cut was tried with letters of one byte
+    // alone; no line was dated at now itself; nothing held a kept
+    // line under what the pacing reads.
+    #[test]
+    fn a_key_is_kept_as_a_hands_a_ways_or_the_copies_machines_by_its_line() {
+        use super::Keyed;
+        let far = || "osprey".to_owned();
+        assert_eq!(
+            [
+                Keyed::ByNone.kept_as(),
+                Keyed::ByAHand(far()).kept_as(),
+                Keyed::FromAWay(far()).kept_as(),
+                Keyed::KeepsCopies(far()).kept_as(),
+            ],
+            [
+                None,
+                Some(("osprey", "hand")),
+                Some(("osprey", "way")),
+                Some(("osprey", "copies")),
+            ],
+            "each kind of line says its own word"
+        );
+    }
+
+    #[test]
+    fn what_a_key_asked_is_cut_by_its_letters_however_many_bytes_each_is() {
+        let state = refusals_of(&[]);
+        let (asked, why) = ("\u{e9}".repeat(600), "\u{1}".repeat(100_000));
+        super::keep_refused(state.path(), "osprey", Some(&asked), &why);
+        let line = one_refusal(&state);
+        let asked = line["asked"].as_str().map(|kept| kept.chars().count());
+        assert_eq!(
+            (asked, &line["asked_chars"]),
+            (Some(512), &serde_json::json!(600)),
+            "512 letters of two bytes each, beside how many there were"
+        );
+        let kept = std::fs::metadata(state.path().join("refused-keys.jsonl"))
+            .expect("the file of refusals")
+            .len();
+        assert!(
+            kept < super::REFUSED_TAIL / 2,
+            "a line of nothing but letters written six bytes each stays well within what \
+             the pacing reads: {kept}"
+        );
+        let nothing = refusals_of(&[]);
+        super::keep_refused(nothing.path(), "osprey", None, "why");
+        let line = one_refusal(&nothing);
+        assert_eq!(
+            (&line["asked"], &line["asked_chars"]),
+            (&serde_json::Value::Null, &serde_json::Value::Null),
+            "a key that asked nothing has no ask and no length kept"
+        );
+    }
+
+    #[test]
+    fn a_refusal_dated_at_now_itself_hushes_its_name() {
+        let now = jiff::Timestamp::now();
+        let state = refusals_of(&[refused_name(None, "tern", (0, now))]);
+        assert!(
+            lately(&state, None, "tern", now),
+            "a line of this very moment is one of the hour past"
+        );
+    }
+
     // Our council (000064) and the tests' keeper: the test of the
     // pacing over real links held no hour and no edge of it. Held
     // here over a given time, before the change beside it.
