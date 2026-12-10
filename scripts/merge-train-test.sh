@@ -2372,15 +2372,17 @@ unheld "a landing that took over from a number no process has"
 # folder is taken over. Until that change the number alone was asked,
 # and a landing waited for whichever process had it by then.
 moved_under renumbered "finds its folder held under a number given again"
-ln -s "$$.1" "${laid}/held"
-MERGE_TRAIN_WAITS=5 rode goes "which type-checked its every target" \
-  "a landing takes over from a holder gone whose number a living process has" land "${under}"
-holder=$(< "${work}/held-by")
-if [[ -z ${holder} || ${holder} == "$$.1" ]]; then
-  echo "FAIL and holds the folder itself as cargo is asked: held by ${holder:-none}" >&2
-  failed=1
+if [[ -r /proc/$$/stat ]]; then
+  ln -s "$$.1" "${laid}/held"
+  MERGE_TRAIN_WAITS=5 rode goes "which type-checked its every target" \
+    "a landing takes over from a holder gone whose number a living process has" land "${under}"
+  holder=$(< "${work}/held-by")
+  if [[ -z ${holder} || ${holder} == "$$.1" ]]; then
+    echo "FAIL and holds the folder itself as cargo is asked: held by ${holder:-none}" >&2
+    failed=1
+  fi
+  unheld "a landing that took over from a number given again"
 fi
-unheld "a landing that took over from a number given again"
 
 # A process that has ended, and that the one which began it hasn't
 # yet asked after, keeps its number and its beginning in /proc and
@@ -2525,9 +2527,10 @@ if [[ ${mine} != "$$" ]]; then
     for_last=${BASH_REMATCH[2]}
   fi
   holder=$(readlink "${laid}/held" 2> /dev/null) || holder=""
-  if ((landing == 0 || whole < 8 || for_last >= whole)) || [[ ${holder} != "$$" ]]; then
+  if ((landing == 0 || whole < 8 || for_last < 1 || for_last >= whole)) ||
+    [[ ${holder} != "$$" ]]; then
     echo "FAIL a landing that waited for holders in turn says how long it" \
-      "waited for the last, less than the whole: it ended ${landing}, held" \
+      "waited for the last, some and less than the whole: it ended ${landing}, held" \
       "by ${holder:-none}, counted ${for_last} of ${whole}, and said: ${said}" >&2
     failed=1
   fi
@@ -2566,7 +2569,7 @@ rm -f "${laid}/held.breaking"
 : > "${laid}/held.breaking"
 mkdir "${work}/rests"
 rests_by=$(command -v sleep)
-printf '#!%s\necho >> "%s"\nexec "%s" "$@"\n' "${BASH}" "${work}/rests/taken" \
+printf '#!%s\necho "$*" >> "%s"\nexec "%s" "$@"\n' "${BASH}" "${work}/rests/taken" \
   "${rests_by}" > "${work}/rests/sleep"
 chmod +x "${work}/rests/sleep"
 before=$(checked)
@@ -2575,12 +2578,12 @@ said=$(MERGE_TRAIN_WAITS=4 PATH="${work}/rests:${PATH}" timeout 60 bash "${train
   land "${under}" 2>&1) || landing=$?
 times=$(grep -c "can't take the folder over" <<< "${said}" || true)
 rests=0
-[[ ! -e ${work}/rests/taken ]] || rests=$(wc -l < "${work}/rests/taken")
+[[ ! -e ${work}/rests/taken ]] || rests=$(grep -cx 1 "${work}/rests/taken" || true)
 holder=$(readlink "${laid}/held" 2> /dev/null) || holder=""
 asked=$(checked)
-if ((rests < 3)); then
+if ((rests < 2)); then
   echo "FAIL a landing that can't take a folder over rests a second" \
-    "between its tries: it rested ${rests} times in four seconds" >&2
+    "between its tries: it rested a second ${rests} times in four" >&2
   failed=1
 fi
 if ((landing != 1)) || [[ ${times} != 1 || ${holder} != "${gone}" ||
@@ -2596,12 +2599,12 @@ fi
 # So does one whose taking over is made and yet leaves the folder
 # held, as where the folder lets a link be made and none removed:
 # the first such taking is free, as a taking over is, and each
-# after it rests. An `rm` that leaves `held` stands in for such a
-# folder.
+# after it rests. An `rm` that leaves `held` and ends 1, as `rm`
+# does of what it can't remove, stands in for such a folder.
 rm -f "${laid}/held.breaking" "${work}/rests/taken"
 mkdir "${work}/keeps"
 keeps_by=$(command -v rm)
-printf '#!%s\ncase " $* " in *" %s "*) exit 0 ;; esac\nexec "%s" "$@"\n' \
+printf '#!%s\ncase " $* " in *" %s "*) exit 1 ;; esac\nexec "%s" "$@"\n' \
   "${BASH}" "${laid}/held" "${keeps_by}" > "${work}/keeps/rm"
 chmod +x "${work}/keeps/rm"
 before=$(checked)
@@ -2610,10 +2613,10 @@ said=$(MERGE_TRAIN_WAITS=4 PATH="${work}/keeps:${work}/rests:${PATH}" timeout 60
   bash "${train}" land "${under}" 2>&1) || landing=$?
 times=$(grep -c "can't take the folder over" <<< "${said}" || true)
 rests=0
-[[ ! -e ${work}/rests/taken ]] || rests=$(wc -l < "${work}/rests/taken")
+[[ ! -e ${work}/rests/taken ]] || rests=$(grep -cx 1 "${work}/rests/taken" || true)
 holder=$(readlink "${laid}/held" 2> /dev/null) || holder=""
 asked=$(checked)
-if ((landing != 1 || rests < 3)) || [[ ${times} != 1 || ${holder} != "${gone}" ||
+if ((landing != 1 || rests < 2)) || [[ ${times} != 1 || ${holder} != "${gone}" ||
   -e ${laid}/held.breaking || ${asked} != "${before}" ||
   ${said} != *"of them to take it over from a landing that is gone, so nothing landed"* ]]; then
   echo "FAIL a landing whose taking over leaves the folder held rests" \
@@ -2639,7 +2642,7 @@ heard_anew
   mv -f "${laid}/held.next" "${laid}/held"
 ) &
 landing=0
-MERGE_TRAIN_WAITS=6 timeout 60 bash "${train}" land "${under}" > "${work}/heard" 2>&1 || landing=$?
+MERGE_TRAIN_WAITS=8 timeout 60 bash "${train}" land "${under}" > "${work}/heard" 2>&1 || landing=$?
 : > "${work}/landed"
 wait
 said=$(< "${work}/heard")
@@ -2650,7 +2653,7 @@ if [[ ${said} =~ ${counted} ]]; then
   whole=${BASH_REMATCH[1]}
   for_last=${BASH_REMATCH[2]}
 fi
-if ((landing != 1 || whole < 6 || for_last < 1 || for_last >= whole)); then
+if ((landing != 1 || whole < 8 || for_last < 1 || for_last >= whole)); then
   echo "FAIL a landing that waited for a living holder and then couldn't" \
     "take the folder over says how long it tried that, less than the" \
     "whole: it ended ${landing}, counted ${for_last} of ${whole}, and said:" \
@@ -2658,6 +2661,13 @@ if ((landing != 1 || whole < 6 || for_last < 1 || for_last >= whole)); then
   failed=1
 fi
 rm -f "${laid}/held" "${laid}/held.breaking"
+# None of the landings since the first that waited asked a `ps`
+# either: the ways a holder is asked after since then are the
+# shell's and /proc's alone.
+if [[ -e ${work}/ps-asked ]]; then
+  echo "FAIL no landing that waits, takes over or can't asks a ps: ps was asked" >&2
+  failed=1
+fi
 
 # Last, since every train after it would be dated ahead too: a main
 # whose clock is ahead dates the merge made onto it as itself,
