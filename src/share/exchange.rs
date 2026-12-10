@@ -15234,22 +15234,42 @@ mod tests {
 
         // The first quest changes, and so does a folder of the second,
         // whose other folder is no folder now: the look takes in the
-        // first, hears of the second, and fails walking it. The watcher
-        // tells of each in order, so all are heard once the last is:
-        // a mark made after them, at a path nothing was heard of
-        // before. The folder's own path won't do, since macOS tells
-        // late of its making, just before the watch, and that is no
-        // word of what was written after.
+        // first, hears of the second, and fails walking it. The look
+        // needs three things heard, each under a watch of its own:
+        // the first quest's README, a file in `logs`, and the going
+        // of `notes`. The test waited for a mark made last in `logs`
+        // and took the rest as heard by then; in a gate's run of 10
+        // December 2026 the look after the mark stood, which by
+        // reading is the going of `notes` not yet heard, and was
+        // never seen again. So each is waited for by name, and which
+        // wasn't heard is said. macOS tells late of the making of a
+        // folder made just before the watch, in the folder's own
+        // name, so a file made now is heard first: that late word is
+        // then behind this wait, if one watcher tells in order there
+        // as `wait_for` takes it to. No Mac has run this.
+        put(&scratch, "logs/settled.txt", "settled\n");
+        assert!(
+            near.watch
+                .wait_for(&scratch.join("logs/settled.txt"), HEARD_WITHIN),
+            "the watcher hears a file made after the watch began"
+        );
         let readme = format!("{KEPT_FIRST}/README.md");
         put(&tern.places.quests, &readme, "# The first, on\n");
         put(&scratch, "logs/more.txt", "more\n");
         fs::remove_dir(&notes).expect("removed");
         fs::write(&notes, "no folder\n").expect("written");
         put(&scratch, "logs/mark.txt", "heard\n");
-        assert!(
-            near.watch
-                .wait_for(&scratch.join("logs/mark.txt"), HEARD_WITHIN),
-            "the watcher hears the folder go, and the mark made after it"
+        let (record, mark) = (
+            tern.places.quests.join(&readme),
+            scratch.join("logs/mark.txt"),
+        );
+        let heard = near
+            .watch
+            .wait_for_each(&[&record, &notes, &mark], HEARD_WITHIN);
+        assert_eq!(
+            heard,
+            Ok(()),
+            "the watcher hears the README, the folder go and the mark, or which it never did"
         );
         let _ = near.look();
         assert!(

@@ -456,6 +456,54 @@ impl Watch {
         }
     }
 
+    /// Waits up to `within` for the watcher to hear of each of
+    /// `paths` itself, in whatever order they come, keeping what it
+    /// hears for the next look. [`Self::wait_for`] takes all that
+    /// the watcher hears to come in order; a gate's run of 10
+    /// December 2026 ended as if one watched folder's own going
+    /// had not been heard when a mark made later in another was,
+    /// which was never seen again. So a test that needs several
+    /// things heard under more than one watch waits for each by
+    /// name. Word that anything may have changed counts as hearing
+    /// of them all, since every folder is then walked. A path that
+    /// isn't there as the wait begins is matched by its folder's
+    /// resolved name too, as the watcher may tell it. On macOS the
+    /// late word of a folder made just before the watch names that
+    /// folder as its going does, so a test first waits for
+    /// something made after the watch began.
+    ///
+    /// # Errors
+    ///
+    /// Those of `paths` it didn't hear of in that time.
+    #[cfg(test)]
+    pub fn wait_for_each(&mut self, paths: &[&Path], within: Duration) -> Result<(), Vec<PathBuf>> {
+        let resolved = |path: &Path| {
+            fs::canonicalize(path).ok().or_else(|| {
+                let folder = fs::canonicalize(path.parent()?).ok()?;
+                Some(folder.join(path.file_name()?))
+            })
+        };
+        let mut unheard: Vec<(PathBuf, Option<PathBuf>)> = paths
+            .iter()
+            .map(|path| (path.to_path_buf(), resolved(path)))
+            .collect();
+        let deadline = std::time::Instant::now() + within;
+        while !unheard.is_empty() {
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            let Ok(heard) = self.heard.recv_timeout(left) else {
+                return Err(unheard.into_iter().map(|(path, _)| path).collect());
+            };
+            match &heard {
+                Heard::Anything => unheard.clear(),
+                Heard::At(at) => {
+                    unheard.retain(|(path, resolved)| at != path && resolved.as_ref() != Some(at));
+                }
+            }
+            self.early.push(heard);
+        }
+        Ok(())
+    }
+
     /// Where `folder` is.
     fn folder_path(&self, (id, folder): &Folder) -> PathBuf {
         self.scratch.path.join(id).join(folder)
