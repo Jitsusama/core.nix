@@ -154,6 +154,10 @@ let
   unseen =
     line:
     "${reader} spells an `i32` declaration in a line no status is read from: " + builtins.toJSON line;
+  # The same of a line holding the marks `numbers` names.
+  marked =
+    numbers: line:
+    unseen line + ", which holds ${numbers}, that Rust reads as a blank and a screen may not show";
   spans =
     line:
     "${reader} holds `/*`, where it is read a line at a time with no block comment known to it: "
@@ -541,27 +545,45 @@ let
     };
     "a reader declaring a status parted from its keyword by a next-line mark" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "const${mark "0085"}E2BIG: i32 = 66;";
-      must = [ (unseen "const${mark "0085"}E2BIG: i32 = 66;") ];
+      must = [ (marked "U+0085" "const${mark "0085"}E2BIG: i32 = 66;") ];
     };
     "a reader declaring a status parted from its keyword by a left-to-right mark" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "const${mark "200e"}E2BIG: i32 = 66;";
-      must = [ (unseen "const${mark "200e"}E2BIG: i32 = 66;") ];
+      must = [ (marked "U+200E" "const${mark "200e"}E2BIG: i32 = 66;") ];
     };
     "a reader declaring a status parted from its keyword by a right-to-left mark" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "const${mark "200f"}E2BIG: i32 = 66;";
-      must = [ (unseen "const${mark "200f"}E2BIG: i32 = 66;") ];
+      must = [ (marked "U+200F" "const${mark "200f"}E2BIG: i32 = 66;") ];
     };
     "a reader declaring a status parted from its keyword by a line separator" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "const${mark "2028"}E2BIG: i32 = 66;";
-      must = [ (unseen "const${mark "2028"}E2BIG: i32 = 66;") ];
+      must = [ (marked "U+2028" "const${mark "2028"}E2BIG: i32 = 66;") ];
     };
     "a reader declaring a status parted from its keyword by a paragraph separator" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "const${mark "2029"}E2BIG: i32 = 66;";
-      must = [ (unseen "const${mark "2029"}E2BIG: i32 = 66;") ];
+      must = [ (marked "U+2029" "const${mark "2029"}E2BIG: i32 = 66;") ];
     };
     "a reader declaring a status two blanks after its keyword" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "const  E2BIG: i32 = 66;";
       must = [ (unseen "const  E2BIG: i32 = 66;") ];
+    };
+    "a reader declaring a status a blank and a left-to-right mark part from its colon" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG ${mark "200e"}: i32 = 66;";
+      must = [ (marked "U+200E" "const E2BIG ${mark "200e"}: i32 = 66;") ];
+    };
+    "a reader declaring a status with two marks outside ASCII on its line" = {
+      gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG${mark "2028"}: i32 =${mark "200e"}66;";
+      must = [ (marked "U+200E, U+2028" "const E2BIG${mark "2028"}: i32 =${mark "200e"}66;") ];
+    };
+    "a reader whose list stands indented behind a visibility" = {
+      gave = stood "reader" "const UNKEPT:" "    pub(super) const UNKEPT:";
+      must = [ ];
+    };
+    "a reader declaring its word and another on one line" = {
+      gave =
+        stood "reader" "const KEPT: &str = \"held\";"
+          "const KEPT: &str = \"held\"; const ENDED: &str = \"over\";";
+      must = [ "${reader} gives no value for KEPT" ];
     };
     "a reader declaring a status under a name with a letter outside ASCII" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "const ${capital}TAT: i32 = 66;";
@@ -944,7 +966,7 @@ let
     };
     "a reader holding a status in a static parted from its `mut` by a left-to-right mark" = {
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "static${mark "200e"}mut E2BIG: i32 = 19;";
-      must = [ (unseen "static${mark "200e"}mut E2BIG: i32 = 19;") ];
+      must = [ (marked "U+200E" "static${mark "200e"}mut E2BIG: i32 = 19;") ];
     };
     "a reader that takes a keep by another word" = {
       gave = stood "reader" "const KEPT: &str = \"held\";" "const KEPT: &'static str = \"had\";";

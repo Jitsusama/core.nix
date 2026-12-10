@@ -434,20 +434,20 @@ let
       upper = "[A-Z][A-Z0-9_]*";
       called = "[^:[:space:]]+";
       int = "[^=]*i32[^=]*";
-      # What parts a keyword from what follows it: a blank, or one
-      # of the five marks outside ASCII that Rust's lexer takes as
-      # one, written by their numbers so each is seen here.
-      gap =
-        "([[:space:]]|"
-        + lib.concatMapStringsSep "|" (mark: builtins.fromJSON "\"\\u${mark}\"") [
-          "0085"
-          "200e"
-          "200f"
-          "2028"
-          "2029"
-        ]
-        + ")+";
-      typed = "${opens}(const|static(${gap}mut)?)${gap}${called}[[:space:]]*:${int}=";
+      # The five marks outside ASCII that Rust's lexer takes as
+      # blanks, by their numbers, so each is seen here.
+      marks = [
+        "0085"
+        "200e"
+        "200f"
+        "2028"
+        "2029"
+      ];
+      mark = number: builtins.fromJSON "\"\\u${number}\"";
+      # What parts a keyword from what follows it, or a name from its
+      # colon: blanks, such marks or both.
+      gap = "([[:space:]]|" + lib.concatMapStringsSep "|" mark marks + ")+";
+      typed = "${opens}(const|static(${gap}mut)?)${gap}${called}(${gap})?:${int}=";
       alone =
         line:
         let
@@ -461,8 +461,18 @@ let
         map
           (
             line:
+            let
+              held = lib.filter (number: lib.hasInfix (mark number) line) marks;
+            in
             "${reader} spells an `i32` declaration in a line no status is read from: "
             + builtins.toJSON (bare line)
+            # The line is said as it is written, so a mark in it is
+            # named: a screen may show nothing where one stands.
+            + lib.optionalString (held != [ ]) (
+              ", which holds "
+              + lib.concatMapStringsSep ", " (number: "U+${lib.toUpper number}") held
+              + ", that Rust reads as a blank and a screen may not show"
+            )
           )
           (
             lib.filter (
