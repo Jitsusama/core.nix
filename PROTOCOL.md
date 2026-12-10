@@ -24961,7 +24961,7 @@ session is seen standing in a newer hold. Any other end keeps the
 line, with `"ended"` saying when, until the first look two minutes
 or more after it: a machine going down ends every program on it, and
 a node that lived a moment longer would take each for a session that
-ended by itself (RETRIES.md §12). A line of an earlier boot is left
+ended by itself (RETRIES.md §13). A line of an earlier boot is left
 as it stands: it says what the machine held as it went down. Nothing
 is begun from these lines yet; `"again"`, `{"boot", "at", "why"}`,
 is where what begins a session again will keep that it asked, and in
