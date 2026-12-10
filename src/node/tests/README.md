@@ -139,11 +139,15 @@ areas sharing one would hide one from a reader:
   never reads as a word from before.
 - `far_lag.rs`: what a node does by the time another machine's word
   of a session says it was written, where that reads behind: when a
-  going from before its first look settles and whether it is inside
-  the day, whether a lane reads as gone on, how long one that left
-  may still speak here, since when a lane with no mark of a turn
-  sat idle, and whether a session elsewhere is shown as running.
-  Each holds the code as it stands, right or not.
+  going from before its first look settles, whether it is inside
+  the day and that one dated ahead of the clock waits on that date,
+  whether a lane reads as gone on, how long one that left
+  may still speak here and that it left whatever the word elsewhere
+  says of its standing, since when a lane with no mark of a turn
+  sat idle, and whether a session elsewhere is shown as running,
+  by the boot the node itself read. Each holds the code as it
+  stands, right or not; none has a word elsewhere stand beside a
+  session's own end here.
 - `lost_read_first.rs`: what a finding of a lost lane says to read
   before anything brings its session back, with no words that start
   one, and the two things read that hold it back: a living hold
