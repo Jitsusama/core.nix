@@ -19,6 +19,7 @@ use std::time::Duration;
 use tokio::sync::{mpsc, oneshot, watch};
 
 use crate::client::Client;
+use crate::facts::Here;
 use crate::hold::end::Asker;
 use crate::lend::{Lend, Lent};
 use crate::link::at_rest::AtRest;
@@ -397,7 +398,7 @@ struct Links {
     /// What tells each link the node keeps in its own process that
     /// what this machine says of itself moved ([`Asks::machine_moved`]),
     /// made as the first link listens or the first move is said.
-    moved: Option<watch::Sender<u64>>,
+    moved: Option<watch::Sender<Moved>>,
     /// How a command runs on each machine the node has dialled, kept even
     /// when a link that machine dialled carries what it is asked instead.
     ways: HashMap<String, There>,
@@ -480,28 +481,35 @@ async fn waited(
     Ok(answered.ok())
 }
 
+/// A move of what this machine says of itself, as each link the
+/// node keeps is told it ([`Asks::machine_moved`]): the word the
+/// file that marks whether the person is here held as it was said.
+/// Each is heard as another, the same word said again too.
+pub(super) type Moved = Option<Here>;
+
 /// What tells a link begun with `starting` that what its machine
 /// says of itself moved ([`Asks::machine_moved`]): none but for a
 /// link the node keeps in its own process, the one kind the node
 /// can wake.
-pub(super) fn moves_of(starting: Option<&Starting>) -> Option<watch::Receiver<u64>> {
+pub(super) fn moves_of(starting: Option<&Starting>) -> Option<watch::Receiver<Moved>> {
     match starting?.asking.as_ref()? {
         Asking::Kept(asks, _) => Some(asks.moves()),
         Asking::Dialled => None,
     }
 }
 
-/// Waits until `moves` says another move, or forever where there
-/// is none or what said them is gone, which it then lets go, so one
-/// that is gone is never waited on again.
-pub(super) async fn moved(moves: &mut Option<watch::Receiver<u64>>) {
+/// Waits until `moves` says another move and gives the word it
+/// was said with, or waits forever where there is none or what said
+/// them is gone, which it then lets go, so one that is gone is
+/// never waited on again.
+pub(super) async fn moved(moves: &mut Option<watch::Receiver<Moved>>) -> Option<Here> {
     if let Some(told) = moves.as_mut()
         && told.changed().await.is_ok()
     {
-        return;
+        return *told.borrow_and_update();
     }
     *moves = None;
-    std::future::pending::<()>().await;
+    std::future::pending().await
 }
 
 impl Asks {
@@ -510,21 +518,24 @@ impl Asks {
     /// again now rather than at its next keep: one frame a link, and
     /// nothing dialled. The node says it as the file that marks
     /// whether the person is here changes
-    /// ([`super::here_watch`]), which paces it.
-    pub fn machine_moved(&self) {
-        self.moves_said()
-            .send_modify(|moves| *moves = moves.wrapping_add(1));
+    /// ([`super::here_watch`]), which paces it and reads the file
+    /// once for them all: `here` is the word it holds now, or none,
+    /// and a link that said that word last measures nothing. So it
+    /// is no way to have a link say its machine for another reason:
+    /// what moved is that word alone.
+    pub fn machine_moved(&self, here: Option<Here>) {
+        self.moves_said().send_modify(|word| *word = here);
     }
 
     /// What hears each [`Self::machine_moved`] said from here on.
-    fn moves(&self) -> watch::Receiver<u64> {
+    fn moves(&self) -> watch::Receiver<Moved> {
         self.moves_said().subscribe()
     }
 
     /// What says each move, made the first time it is asked for.
-    fn moves_said(&self) -> watch::Sender<u64> {
+    fn moves_said(&self) -> watch::Sender<Moved> {
         let mut links = self.lock();
-        let said = links.moved.get_or_insert_with(|| watch::channel(0).0);
+        let said = (links.moved).get_or_insert_with(|| watch::channel(None).0);
         said.clone()
     }
 

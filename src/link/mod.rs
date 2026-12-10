@@ -2202,7 +2202,7 @@ async fn run_paced(
                 () = own_health::moved(&mut end.health.told) => {
                     end.send_machine(&mut writing).await
                 }
-                () = starts::moved(&mut end.moved) => end.say_moved(&mut writing).await,
+                here = starts::moved(&mut end.moved) => end.say_moved(here, &mut writing).await,
                 next = end.outbox.next() => match next {
                     Ok(outbox::Next::Goes(frame)) => send(&mut writing, &frame).await,
                     Ok(outbox::Next::Read(wanted)) => end.read(wanted, &mut writing).await,
@@ -5429,7 +5429,7 @@ struct End<S: Store> {
     /// ([`Asks::machine_moved`]): it says its machine again at once,
     /// as for its health. None for an end that runs apart from the
     /// node, which says it at its next keep.
-    moved: Option<watch::Receiver<u64>>,
+    moved: Option<watch::Receiver<starts::Moved>>,
     /// Whether the person is at this machine, as this end last said
     /// it with its machine. An end woken ([`Self::moved`]) that
     /// reads the word it said last says nothing
@@ -12686,11 +12686,19 @@ impl<S: Store> End<S> {
     /// said last. A file written again with the word it held says
     /// nothing, so nothing of the machine is rewritten where it is
     /// heard; nor does a node too slow to answer, whose end reads
-    /// no mark: the next keep says it.
+    /// no mark: the next keep says it. `here` is the word the node
+    /// read as it woke its links, once for them all: an end that
+    /// said that word last measures nothing, since a measure reads
+    /// the whole machine and a file written again each second with
+    /// the word it held would cost one a link a second for nothing.
     async fn say_moved(
         &mut self,
+        here: Option<facts::Here>,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        if self.here_said == HereSaid::Said(here) {
+            return Ok(());
+        }
         let machine = self.measured().await?;
         let answered = machine.declares_nothing || machine.declared.is_some();
         let here = machine.here_mark.as_ref().map(|mark| mark.mark);
@@ -12765,6 +12773,13 @@ impl<S: Store> End<S> {
         self.keep_few()?;
         self.rehome();
         self.retell(few, waited, writing).await?;
+        // What a later wake is held against: a frame the node did
+        // not answer says nothing of the person, so it moves nothing.
+        // Kept of an end that takes no facts too, which is said none:
+        // a wake with the word it would have said costs it no measure.
+        if machine.declares_nothing || machine.declared.is_some() {
+            self.here_said = HereSaid::Said(machine.here_mark.as_ref().map(|mark| mark.mark));
+        }
         if !self.said.facts {
             return Ok(());
         }
@@ -12806,11 +12821,6 @@ impl<S: Store> End<S> {
                 talked
             })
             .filter(|talked| !talked.is_empty());
-        // What a later wake is held against: a frame the node did
-        // not answer says nothing of the person, so it moves nothing.
-        if machine.declares_nothing || machine.declared.is_some() {
-            self.here_said = HereSaid::Said(machine.here_mark.as_ref().map(|mark| mark.mark));
-        }
         let said = Frame::Machine(Box::new(machine));
         send(writing, &said).await?;
         // Kept only by an end that says which machines it links, to
