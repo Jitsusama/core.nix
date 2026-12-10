@@ -395,9 +395,10 @@ Programs run beside the repository rather than built into the command:
   address isn't said, and why, where the host can be read two ways:
   an @ stands in what git hands a helper, an @ stands past the
   host's end of an address curl reads, a percent sign stands before
-  the host's end of one ssh reads, either stands there under a
-  scheme the gate doesn't know, or the short form has no @ before
-  its first colon and one past it. A helper's address with no @ is
+  the host's end of one ssh reads or a bracket before an @ in it,
+  an @ or a percent sign stands there under a scheme the gate
+  doesn't know, or the short form has no @ before its first colon
+  and one past it. A helper's address with no @ is
   said as handed. Git's own words of a fetch reach the log once the
   fetch has ended, with what was left out of the address left out
   of them too, and an address not said whole. The log says that
