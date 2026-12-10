@@ -56,21 +56,21 @@ fn an_act_names_its_realm_first_and_its_machine_and_stop_after_the_options_end()
     assert_eq!(
         (
             words(Act::Keep(&resumed), "n", None),
-            words(Act::End("here"), "-x", None)
+            words(Act::End("here", 7), "n", None)
         ),
         (
             r#"stops keep -- room {"id":"n","resumed":{"at":5},"sent":9,"words":"stop"}"#
                 .to_owned(),
             concat!(
-                r#"stops keep -- room {"id":"-x","resumed":{"at":9,"by":"pineapple, "#,
+                r#"stops keep -- room {"id":"n","resumed":{"at":7,"by":"pineapple, "#,
                 r#"which keeps it no longer on here"},"sent":9}"#
             )
             .to_owned()
         ),
         "a stop resumed is a keep of its copy as resumed, so a node holds what refuses \
          the stop sent before it; one kept here no longer is a keep too, of a bare \
-         copy that says it was resumed, and never a drop; each comes after the \
-         options' end"
+         copy that says it was resumed, as of the moment given and not of when it \
+         was sent, and never a drop; each comes after the options' end"
     );
 }
 

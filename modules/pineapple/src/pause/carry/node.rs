@@ -132,9 +132,10 @@
 //! that copy's resume would be a run, which never starts there: the
 //! copy would stand, its machine stopped, until the mycelium here was
 //! brought forward again, or the person dropped the copy by hand with
-//! `mycelium stops drop MACHINE NAME` from a machine whose mycelium
-//! has the act. A pineapple from before this road leaves a copy
-//! standing the same way, since the run is all it asks.
+//! `mycelium stops drop MACHINE ID`, the id being the name the stop
+//! is kept under here, from a machine whose mycelium has the act. A
+//! pineapple from before this road leaves a copy standing the same
+//! way, since the run is all it asks.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -147,8 +148,8 @@ use super::super::{AT_ONCE, Runs, unstarted};
 use super::look::BROKE;
 use super::{Failed, Here, taken_away};
 
-/// mycelium's word for the acts on a machine's stops, said before `keep`
-/// or `drop`.
+/// mycelium's word for the acts on a machine's stops, said before
+/// `keep`, the one act asked from here.
 const ACT: &str = "stops";
 
 /// How mycelium's client ends where the act was put nowhere that could
@@ -272,9 +273,10 @@ pub(in crate::pause) enum Act<'a> {
     /// To keep this record as it is here, standing or resumed.
     Keep(&'a Value),
     /// To hold the stop as ended, its record kept no longer on this
-    /// machine, which is named: a node keeps a bare copy that says it
-    /// was resumed, and a run takes away the copy it was given.
-    End(&'a str),
+    /// machine, which is named, as of the moment given, in
+    /// milliseconds: a node keeps a bare copy that says it was
+    /// resumed then, and a run takes away the copy it was given.
+    End(&'a str, u64),
 }
 
 /// How a node answered the act.
@@ -319,13 +321,18 @@ pub fn copy(name: &str, record: &Value, sent: u64) -> Value {
 }
 
 /// The copy a node is handed at `sent` for the stop `name`, kept on
-/// `host` no longer: bare of all but its id, that it was resumed, by
-/// what and as of when, and when it was sent, the record a fuller copy
-/// would be made from being gone.
-fn ended_copy(name: &str, host: &str, sent: u64) -> Value {
+/// `host` no longer as of `at`: bare of all but its id, that it was
+/// resumed, by what and when, and when it was sent, the record a
+/// fuller copy would be made from being gone. A node asks no more of
+/// a record than its id (mycelium's `src/stop_kept.rs` at 72485992,
+/// whose `Record` holds every other field as one that may be absent).
+/// When it was resumed is the moment the look that found it gone
+/// began, as the clock read; when it was sent is what orders it, and
+/// may be later than any moment the clock has read.
+fn ended_copy(name: &str, host: &str, at: u64, sent: u64) -> Value {
     json!({
         "id": name,
-        "resumed": {"at": sent, "by": format!("{ENDER}{host}")},
+        "resumed": {"at": at, "by": format!("{ENDER}{host}")},
         SENT: sent,
     })
 }
@@ -343,7 +350,7 @@ pub(in crate::pause) fn asked(
 ) -> Vec<String> {
     let copy = match act {
         Act::Keep(record) => copy(name, record, sent),
-        Act::End(host) => ended_copy(name, host, sent),
+        Act::End(host, at) => ended_copy(name, host, at, sent),
     };
     let mut args = reach::asked(&[ACT, "keep"], target.realm.as_deref());
     args.push("--".to_owned());
@@ -476,7 +483,7 @@ pub(super) fn give(
         let mut run = |one: &Reached| {
             let script = script.get_or_insert_with(|| match act {
                 Act::Keep(record) => super::script(name, record, here.host),
-                Act::End(_) => taken_away(name),
+                Act::End(..) => taken_away(name),
             });
             reach::run_there(&one.machine, one.realm.as_deref(), script.clone())
         };

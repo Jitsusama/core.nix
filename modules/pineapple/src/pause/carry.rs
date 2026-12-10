@@ -14,7 +14,8 @@
 //! failed included, since a run can fail after its script wrote the stop
 //! there; one that never held it is given nothing. A stop no longer kept
 //! here, such as one read from an answer that couldn't be read, forgotten
-//! once the answer could be, is taken away from each machine given it.
+//! once the answer could be, is ended on each machine given it: kept as
+//! resumed by a machine's node, and taken away where a run holds it.
 //! Only a record the machine says isn't there is kept no longer: one
 //! torn by a power loss keeps its copies, nobody having resumed it,
 //! and so does every stop while the stops' folder can't be looked
@@ -173,7 +174,9 @@ pub enum Gift {
     Stop,
     /// The stop, resumed.
     Resume,
-    /// The stop taken away, since it is no longer kept here.
+    /// The stop's end, since it is no longer kept here: a resumed
+    /// copy kept by a machine's node, or the copy a run wrote taken
+    /// away.
     Removal,
 }
 
@@ -653,11 +656,19 @@ impl Carrier {
             .cloned()
             .partition(|(target, _)| self.waits(&target.machine, here.at, Gift::Removal, name));
         let targets: Vec<Reached> = taking.iter().map(|(target, _)| target.clone()).collect();
+        // Until its end answers, each is noted as asked, holding the
+        // stop or its end: the same record kept here again is then
+        // given there anew, whatever cuts the end off.
+        for (target, holds) in &mut note.machines {
+            if targets.iter().any(|one| one.machine == target.machine) {
+                *holds = note::asking();
+            }
+        }
         // A stop heard again under the name is so sent after this end,
         // whatever cuts the end off and whatever the clock reads then.
         Self::owed(here, runs, name, &mut note, &targets);
         let mut sent = note.sent;
-        let ended = (name, Act::End(here.host));
+        let ended = (name, Act::End(here.host, here.at));
         let answers = self.put(here, runs, &targets, ended, &mut sent);
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
@@ -680,10 +691,19 @@ impl Carrier {
                 name,
                 failed.as_ref(),
             );
-            let failed = failed.map(|failed| failed.why);
-            if failed.is_some() {
-                kept.push((target.clone(), holds));
+            if let Some(failed) = &failed {
+                // An end that may have landed leaves its machine
+                // holding the stop or its end, as a give that failed
+                // leaves it holding the stop or not; one that can't
+                // have leaves it holding what it held.
+                let held = if failed.may_have_landed() {
+                    Value::Null
+                } else {
+                    holds
+                };
+                kept.push((target.clone(), held));
             }
+            let failed = failed.map(|failed| failed.why);
             carried.push(Carried {
                 name: name.to_owned(),
                 machine: target.machine,
