@@ -227,3 +227,30 @@ fn address(heard: &Heard) -> Option<IpAddr> {
     let line = heard.way.to_string();
     line.split(' ').nth(1)?.parse().ok()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Puts `bytes` in `folder` as the file kept under `name`, the
+    /// account's alone to write.
+    fn lies(folder: &Path, name: &str, bytes: &[u8]) {
+        use std::os::unix::fs::PermissionsExt as _;
+        let file = folder.join(name);
+        fs::write(&file, bytes).expect("the file is written");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).expect("the file's mode");
+    }
+
+    // Our council 000035 on #2298 (F4, F12): nothing held the
+    // dial's side of «a file of no bytes is none kept».
+    #[test]
+    fn a_file_of_no_bytes_speaks_against_no_dial_of_its_name() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        lies(dir.path(), "osprey", b"");
+        assert_eq!(
+            kept_in(dir.path(), "osprey", Some("192.0.2.7"), ways::now()),
+            None,
+            "it is none kept"
+        );
+    }
+}

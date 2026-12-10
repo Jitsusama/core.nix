@@ -1799,4 +1799,101 @@ mod tests {
             "the way it passed on is let go with its own"
         );
     }
+
+    /// Puts `bytes` in `folder` as the file kept under `name`, the
+    /// account's alone to write.
+    fn lies(folder: &std::path::Path, name: &str, bytes: &[u8]) {
+        use std::os::unix::fs::PermissionsExt as _;
+        let file = folder.join(name);
+        fs::write(&file, bytes).expect("the file is written");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).expect("the file's mode");
+    }
+
+    // Our council 000035 on #2298 (F2, F9, F17): the test that a
+    // word heard is kept over a file of no bytes ran a whole link,
+    // whose own look could take the file away before the word was
+    // weighed. Here nothing looks and no node reads.
+    #[test]
+    fn a_word_heard_is_kept_over_a_file_of_no_bytes_with_nothing_to_remove_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        lies(dir.path(), "osprey", b"");
+        let mut passing = linked_with(dir.path(), "heron");
+        passing.hear(vec![says("osprey", now)], now, &Maker::TheOther);
+        assert_eq!(
+            passer(dir.path(), "osprey", now),
+            ("heron".to_owned(), way("osprey")),
+            "the way is kept as heard from the maker"
+        );
+    }
+
+    // The same council (F11, F26): nothing read the lines a node
+    // says as such a file goes.
+    #[test]
+    fn a_nodes_read_says_each_file_that_holds_no_way_as_it_lets_it_go() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let later = now + SignedDuration::from_hours(25);
+        lies(dir.path(), "osprey", b"");
+        lies(dir.path(), "tern", b"no way\n");
+        let mut refused = BTreeMap::new();
+        let held = held_in(dir.path(), Some("kestrel"), later, &mut refused);
+        assert!(
+            held.expect("the folder lists").is_empty(),
+            "neither is a way held"
+        );
+        assert!(!dir.path().join("osprey").exists(), "one of no bytes goes");
+        assert!(
+            !dir.path().join("tern").exists(),
+            "and one no way, a day on"
+        );
+        let said = crate::lines::said();
+        let osprey = dir.path().join("osprey");
+        let empty = format!(
+            "the way kept in {} holds no bytes, as one a stop caught half written, and is let go",
+            osprey.display()
+        );
+        assert!(said.contains(&empty), "the first is said: {said:?}");
+        let tern = dir.path().join("tern");
+        let stale = format!(
+            "the way kept in {} is no way and was written more than a day ago, so it is let go: ",
+            tern.display()
+        );
+        assert!(
+            said.iter().any(|line| line.starts_with(&stale)),
+            "and the second, with why: {said:?}"
+        );
+        assert_eq!(refused, BTreeMap::new(), "and neither is passed over");
+    }
+
+    // The same council (F14): what keeps «a file of no bytes is
+    // none» safe is that only the account's own is read so.
+    #[test]
+    fn a_file_of_no_bytes_its_group_may_write_is_refused_as_any_other_is() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let file = dir.path().join("osprey");
+        lies(dir.path(), "osprey", b"");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o660)).expect("the file's mode");
+        let mut refused = BTreeMap::new();
+        let held = held_in(dir.path(), Some("kestrel"), now, &mut refused);
+        assert!(
+            held.expect("the folder lists").is_empty(),
+            "it is no way held"
+        );
+        assert!(file.exists(), "and it is left where it is");
+        assert!(
+            refused
+                .get(&file)
+                .is_some_and(|said| said.ends_with("its group or anyone may write it")),
+            "the node says why it is passed over: {refused:?}"
+        );
+        let mut passing = linked_with(dir.path(), "heron");
+        passing.hear(vec![says("osprey", now)], now, &Maker::TheOther);
+        assert!(
+            kept(&file, "osprey", now).is_err(),
+            "and no word heard is kept over it"
+        );
+    }
 }
