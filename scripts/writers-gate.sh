@@ -42,10 +42,17 @@
 # two share keeps its date and cargo builds only what differs, and
 # what a run left there, changed or untracked, is removed first. One
 # run at a time holds that checkout, by a lock on a file beside it
-# of the same name with `.held`, kept until the run ends: a second
-# run in the same checkout, which already shares the head's tree
-# with the first, would move the tip from under the first one's
-# tests, so it ends `no-tip` and is laid again. The
+# of the same name with `.held`, taken before the head is laid, kept
+# until the run ends and handed to no program a step starts, so one
+# a test left running holds nothing. A second run with a tip in the
+# same checkout would lay its head and its tip from under the first
+# one's steps, so it ends `no-tip` before it lays either or runs a
+# step, and is laid again; a run with no tip takes no hold and lays
+# its head as it always did. Two checkouts that keep their targets
+# in one folder still share the head's folders there, clippy's, the
+# Mac's and a no-tip run's tests', where cargo may take one's build
+# as the other's as it could before this; a land is judged by
+# neither, its clippy being the tip's check in nix's sandbox. The
 # tip must hold the head, and the log says how far it holds main and
 # how many commits main as fetched has gained since: a tip made on
 # an older main tests the head on that one, and is not refused for
@@ -252,7 +259,7 @@ gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh 2>> "${L}") || {
 step() {
   local name=$1 target=$2 code=0 began=${SECONDS} ended
   shift 2
-  CARGO_TARGET_DIR=${target} "$@" > "${out}/${name}.out" 2>&1 || code=$?
+  CARGO_TARGET_DIR=${target} "$@" > "${out}/${name}.out" 2>&1 9>&- || code=$?
   ended=$(date -u +%T)
   echo "${name}-rc=${code} seconds=$((SECONDS - began)) ended ${ended}" >> "${L}"
   return "${code}"
@@ -264,10 +271,12 @@ step() {
 built() {
   local sha=$1 log=$2 code=0 drv said failed
   shift 2
-  nix-offload there --here --keep-going "github:Jitsusama/mycelium/${sha}" "$@" >> "${log}" 2>&1 || code=$?
+  nix-offload there --here --keep-going "github:Jitsusama/mycelium/${sha}" "$@" \
+    >> "${log}" 2>&1 9>&- || code=$?
   if ((code != 0)) && ! grep -q 'Cannot build\|test result' "${log}"; then
     code=0
-    nix-offload there --here --keep-going "git+file://${work}?rev=${sha}" "$@" >> "${log}" 2>&1 || code=$?
+    nix-offload there --here --keep-going "git+file://${work}?rev=${sha}" "$@" \
+      >> "${log}" 2>&1 9>&- || code=$?
   fi
   if ((code != 0)); then
     failed=$(sed -n "s/^error: Cannot build '\(.*\.drv\)'.*/\1/p" "${log}" | sort -u)
@@ -509,21 +518,22 @@ tip_moved() {
   git -C "${at}" checkout -q -f --detach "${TIP}" || return 1
   git -C "${at}" clean -q -f -f -d -x
 }
-# The tip laid for the tests, in the checkout kept for it or, where
-# that can't be moved to it, in one made anew. The checkout is held
-# first, by a lock on a file beside it that this program keeps open
-# until it ends: a run that finds it held moves nothing.
-tip_held=
-lay_tip() {
-  local at objects left stands named
+# Where the tip's checkout is kept, named for the run's own, and the
+# file beside it a run holds it by, opened here as descriptor 9: it
+# stays open for as long as this shell or one of its own runs, and
+# each program a step starts is handed it closed.
+tip_at=
+hold_tip() {
+  local named
   named=$(printf '%s' "${work}" | sha256sum) || return 1
-  at=$(cd "${K}" && pwd -P)/tip-${named:0:12} || return 1
-  exec {tip_held}> "${at}.held" || return 1
-  flock -n "${tip_held}" 2>> "${L}" || {
-    echo "the tip's checkout ${at} is held by another run, whose tests it would be moved" \
-      "from under, or this room has no flock to hold it with: lay this run again" >> "${L}"
-    return 1
-  }
+  tip_at=$(cd "${K}" && pwd -P)/tip-${named:0:12} || return 1
+  exec 9> "${tip_at}.held"
+}
+# The tip laid for the tests, in the checkout kept for it or, where
+# that can't be moved to it, in one made anew. The run holds it by
+# then.
+lay_tip() {
+  local at=${tip_at} objects left stands
   objects=$(git rev-parse --path-format=absolute --git-path objects 2>> "${L}") || return 1
   if ! tip_moved "${at}" "${objects}" >> "${L}" 2>&1; then
     rm -rf "${at}" >> "${L}" 2>&1
@@ -556,6 +566,23 @@ rest() {
   step doc "${tests_keep}/rest" nix develop -c cargo test --locked --no-fail-fast --doc || code=1
   return "${code}"
 }
+# A run with a tip holds the tip's checkout before it lays anything:
+# one that finds it held lays nothing and runs no step.
+if [[ ${TIP} != none ]]; then
+  hold_tip || {
+    echo "TIP NOT LAID: the tip ${TIP:0:12} could not be laid in a checkout of its own under" \
+      "${K}, where no file to hold it by can be written: nothing is laid and no step run" >> "${L}"
+    end no-tip
+    exit 1
+  }
+  flock -n 9 2>> "${L}" || {
+    echo "the tip's checkout ${tip_at} is held by another run, whose head and tip this one" \
+      "would lay from under it, or this room has no flock to hold it with: nothing is" \
+      "laid and no step is run; lay this run again" >> "${L}"
+    end no-tip
+    exit 1
+  }
+fi
 lay "${H}" || {
   end no-commit
   exit 1
@@ -605,7 +632,7 @@ bad=0
 if [[ ${TIP} != none ]]; then
   lay_tip || {
     echo "TIP NOT LAID: the tip ${TIP:0:12} could not be laid in a checkout of its own under" \
-      "${K}, so no test was run at what lands and nothing else was run" >> "${L}"
+      "${K}, so no test was run at what lands: the quick lints ran, nothing after" >> "${L}"
     end no-tip
     exit 1
   }
@@ -667,7 +694,7 @@ wait "${op}" || bad=1
 # lists the library, the command and each file under tests/, asked
 # where the tests ran, since the tip may hold a program the head
 # doesn't; the doc tests are one more.
-kinds=$(tests nix develop -c cargo metadata --no-deps --format-version 1 2>> "${L}")
+kinds=$(tests nix develop -c cargo metadata --no-deps --format-version 1 2>> "${L}" 9>&-)
 listed=$(grep -o '"kind":\["\(lib\|bin\|test\)"\]' <<< "${kinds}" | grep -c .)
 listed=$((listed + 1))
 said=$(cat "${out}/lib.out" "${out}/rest.out" "${out}/doc.out" | grep -c '^test result:')
