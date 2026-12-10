@@ -765,10 +765,14 @@ fn a_room_keeps_what_a_far_end_said_unheld_once_it_is_held() {
     maker.says(&[way("skiff", "192.0.2.8")]);
     let held = later(home, "192.0.2.8");
     assert!(!held.contains(unproven), "it stays unproven: {held}");
+    // Its own word of the very way its maker passed on leaves the
+    // record the maker's (the owner's seat, 448f2113, 3af5169c, 10
+    // December 2026): that it was heard is told by the way it passed
+    // on being kept, just below.
     let own = fs::read_to_string(ways.join("skiff")).expect("its way is kept");
     assert!(
-        own.starts_with("# heard from skiff at "),
-        "what it said of its own way while unheld is lost once it is held: {own}"
+        own.starts_with("# heard from tern at "),
+        "its maker's word of its way is written over by its own: {own}"
     );
     let passed = fs::read_to_string(ways.join("osprey")).unwrap_or_default();
     assert!(
