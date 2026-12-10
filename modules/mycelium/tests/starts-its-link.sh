@@ -655,12 +655,14 @@ help=$("$starts" --help)
 
 # A stand-in build named $1 that answers `node --help` with $2, as a
 # build says what a node takes, and ends that 0 unless $3 says
-# otherwise. Started as anything else it records its name and words.
+# otherwise; one told to end 124 never answers, and waits to be
+# stopped. Started as anything else it records its name and words.
 listing() {
 	mkdir -p "$store/$hash-$1/bin"
 	cat >"$store/$hash-$1/bin/mycelium" <<EOF
 #!$BASH
 if [ "\$*" = "node --help" ]; then
+	if [ ${3-0} = 124 ]; then exec sleep 600; fi
 	printf '%s\n' '$2'
 	exit ${3-0}
 fi
@@ -675,12 +677,19 @@ marked() {
 		2>"$work/said"
 	cat "$work/ran"
 }
-listing knows '      --here-mark <FILE>'
+listing knows '      --here-mark <FILE>
+  -h, --help'
 # A longer flag that opens the same is no word that it takes this one.
 listing older '      --here-marks <FILE>
-      --eases'
+      --eases
+  -h, --help'
 listing silent ''
-listing broken '      --here-mark <FILE>' 3
+# Each of these lists no --here-mark as the script reads help, so a
+# script that judged by it would leave the word out.
+listing broken '      --eases
+  -h, --help' 3
+listing hung '' 124
+listing styled "      $(printf '\033[1m--here-mark\033[0m <FILE>\n  -h, \033[1m--help\033[0m')"
 
 # A linked build whose help lists the late word: told it.
 fresh
@@ -700,6 +709,17 @@ ran=$(marked)
 [[ $(<"$work/said") == *"takes no --here-mark, so it isn't told --here-mark /a/mark"* ]] ||
 	fail "a word left unsaid went unsaid in the journal: $(<"$work/said")"
 
+# The pair as the last two words, as a further realm's node is told
+# it, and as the only words after the node's own.
+for before in "--realm here node" "node"; do
+	fresh
+	ln -s "$store/$hash-older" "$links/mycelium"
+	# shellcheck disable=SC2086 # the words before the pair, split
+	"$starts" "$work/state" "$own" "" -- $before --here-mark /a/mark 2>/dev/null
+	[ "$(<"$work/ran")" = "older $before" ] ||
+		fail "a linked build from before the word, told it last, ran: $(<"$work/ran")"
+done
+
 # The word with no value after it is no pair to take away: it stands,
 # for the node to say what is wrong with it.
 fresh
@@ -708,15 +728,17 @@ ln -s "$store/$hash-older" "$links/mycelium"
 [ "$(<"$work/ran")" = "older node --here-mark" ] ||
 	fail "a late word with no value ran: $(<"$work/ran")"
 
-# A linked build whose help says nothing, or ends badly, judges
-# nothing: every word is said, as before, and the journal told.
-for mute in silent broken; do
+# A linked build whose help says nothing, ends badly, never ends or
+# comes styled judges nothing: every word is said, as before, and the
+# journal told. The one that never ends is stopped at ten seconds,
+# which this case waits out.
+for mute in silent broken hung styled; do
 	fresh
 	ln -s "$store/$hash-$mute" "$links/mycelium"
 	ran=$(marked)
 	[ "$ran" = "$mute --realm here node --here-mark /a/mark --eases" ] ||
 		fail "a linked build whose help is $mute ran: $ran"
-	[[ $(<"$work/said") == *"couldn't read what"*"takes, so it is told every word"* ]] ||
+	[[ $(<"$work/said") == *"couldn't read what"*"takes, its help "*", so it is told every word"* ]] ||
 		fail "help that is $mute went unsaid in the journal: $(<"$work/said")"
 done
 

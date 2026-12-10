@@ -7,6 +7,6 @@
   count, and gives the node its own build, its take key and the keys beside it, none beside no
   first and none from its own environment, refusing words not set apart by --, and tells a linked
   build no late word, as --here-mark, with its value, that the build's own node help doesn't list,
-  saying so, while a build whose help says nothing or ends badly, and the unit's own, are told
-  every word
+  wherever among the words the pair stands, saying so, while a build whose help says nothing,
+  ends badly, never ends or comes styled, and the unit's own, are told every word
 ''

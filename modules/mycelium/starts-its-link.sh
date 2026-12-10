@@ -307,6 +307,11 @@ elif [ -n "$named" ]; then
 fi
 say "starts $program"
 
+# Each of the three is set whatever it holds, so nothing the service
+# manager's environment names for a build or a key stands in for what
+# the unit gave, in the build's start or where it is asked its help.
+export MYCELIUM_OWN_BUILD="$own" MYCELIUM_TAKE_KEY="$key" MYCELIUM_TAKE_KEY_ALSO="$also"
+
 # The words a build from before them would end on, each given with one
 # value. A word the node gains later joins them, for as long as a link
 # may name a build from before it.
@@ -319,17 +324,26 @@ for word in "$@"; do
 done
 if [ "$program" != "$own/bin/mycelium" ] && [ "$holds_late" = 1 ]; then
 	# Ten seconds is a hundred times what printing help takes, and well
-	# inside the unit's start: a build that hangs on it holds the start
-	# that long once, not for good.
-	if takes=$(timeout -k 2 10 "$program" node --help 2>/dev/null </dev/null) && [ -n "$takes" ]; then
+	# inside the unit's start: a build whose help hangs is stopped then,
+	# with what it started in its own group, and the node starts. Its
+	# help is asked plain, since a styled flag reads as no flag at all,
+	# and is taken only where it lists the one flag every build's help
+	# does, read the same way: help in another shape judges nothing.
+	asked=0
+	takes=$(
+		NO_COLOR=1 CLICOLOR_FORCE=0 timeout -k 2 10 "$program" node --help 2>/dev/null </dev/null
+	) || asked=$?
+	lists() {
+		[[ $takes =~ (^|[[:space:]])"$1"([[:space:]=,]|$) ]]
+	}
+	if [ "$asked" = 0 ] && lists --help; then
 		kept=()
 		while [ $# -gt 0 ]; do
 			unknown=0
 			for one in "${late[@]}"; do
 				# The whole flag, as the check of the node's flags reads it,
 				# so a longer one that opens the same isn't taken for it.
-				if [ "$1" = "$one" ] && [ $# -ge 2 ] &&
-					! [[ $takes =~ (^|[[:space:]])"$one"([[:space:]=,]|$) ]]; then
+				if [ "$1" = "$one" ] && [ $# -ge 2 ] && ! lists "$one"; then
 					unknown=1
 				fi
 			done
@@ -342,16 +356,14 @@ if [ "$program" != "$own/bin/mycelium" ] && [ "$holds_late" = 1 ]; then
 			fi
 		done
 		set -- "${kept[@]}"
+	elif [ "$asked" = 0 ]; then
+		couldnt "read what $program takes, its help listing no --help, so it is told every word"
 	else
-		couldnt "read what $program takes, so it is told every word"
+		couldnt "read what $program takes, its help ending $asked, so it is told every word"
 	fi
 fi
 
 if [ "$counted" = 1 ]; then
 	export MYCELIUM_START_COUNTED=1
 fi
-# Each of the three is set whatever it holds, so nothing the service
-# manager's environment names for a build or a key stands in for what
-# the unit gave.
-export MYCELIUM_OWN_BUILD="$own" MYCELIUM_TAKE_KEY="$key" MYCELIUM_TAKE_KEY_ALSO="$also"
 exec "$program" "$@"

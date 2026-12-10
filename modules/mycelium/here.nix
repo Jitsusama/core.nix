@@ -61,7 +61,9 @@ in
       machine made. A source that names no such flag is not told and the
       switch warns, rather than the node ending as it starts. On Linux,
       where no switch restarts a node, it takes hold at each node's next
-      start.
+      start, and a node started as an older build its link names, one
+      that lists no such flag, is not told either: its journal says so
+      at that start, and no switch does.
     '';
   };
 
