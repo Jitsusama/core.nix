@@ -721,6 +721,14 @@ areas sharing one would hide one from a reader:
   hold began is begun as any other, a session two lines keep is
   begun by neither, and a start that fails, as one whose folder is
   gone does, is kept on its line and asked no more that boot.
+- `made_again.rs`: a folder a boot took, made again for the session
+  that ran in it. Where its line says the folder it lay in is the
+  place it was, on the same device and this node's own account's,
+  it is made again empty, its session is begun in it and told by a
+  finding, and the log says so once; a line that keeps no such word,
+  another device, another account's folder, a link on the way or a
+  session that ran in a folder within it makes nothing, and the log
+  says why.
 - `begun_later.rs`: a return that can't be begun at a boot's first
   look. A machine marked to take no new seat begins it all the same;
   one whose room says a session would lack a thing begins none,

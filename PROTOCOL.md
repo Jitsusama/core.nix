@@ -26126,7 +26126,10 @@ another name first. The line is `{"id", "boot", "since", "folder",
 it runs in, `"quest"` where it says one, `"parked": true` while the
 hold is parked, `"ran"` the strictest fence the session said, was seen
 in or was started in, which only tightens while the same session
-stands there, `"flags"` and `"ended"`. It holds no command: a hold's
+stands there, `"flags"`, `"ended"`, and `"stood"`, `{"under",
+"owner"}`: the device the folder its folder lies in is on, as the
+system numbers it, and the account that owns its folder, from the
+last look that found the folder there. It holds no command: a hold's
 command may carry the first words its session was given, so of it the
 line keeps only `--model`, `--models`, `--provider` and `--thinking`
 with the plain name after each, and the session's id is what begins
@@ -26176,6 +26179,25 @@ a looser one, and strictly where it says nothing of a fence; a line
 saying looser than strict is believed only where no other account
 could have written it or its folder. The other flags a line keeps
 are not laid on the start yet.
+
+Where the folder a session is to be begun in is gone, as one a boot
+empties is, the node makes it again before it asks the start: empty,
+its own account's alone, and only where that is no guess. It is the
+folder the hold's program started in; the line keeps `"stood"` and
+no other account could have written it; the folder it lay in is
+reached through no link, is on the device `"stood"` says still, and
+`"stood"` says this node's own account owned the one that went. A
+disk laid later in a boot has another device under its place until
+then, so a folder is never made where its session would stand under
+it; no folder above it is made, and a line of a build that kept no
+`"stood"` makes none. The log says it once, `the folder FOLDER of
+SESSION, which the boot before this one ended in the hold ID, was
+gone, so it is made again, empty, for SESSION to be begun in`, and
+the session, once begun, is told by a finding that its folder was
+made again empty and nothing that was in it is there. Where a folder
+that is gone is not made the log says why, `…, is gone and isn't made
+again: WHY`, and the start is refused for want of it as below. One
+make is tried before the one ask; nothing is tried again for it.
 
 A line whose session was carried from here since its hold began,
 runs here or stands on another machine, or whose address another
