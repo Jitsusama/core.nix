@@ -2253,7 +2253,7 @@ Scope {
         if (act.now)
             return ran(now);
         if (act.later) {
-            runOnceGone(act, shown);
+            runOnceGone(act, shown, asked);
             return ran("");
         }
         return ran(walkedRun(() => act.run(), asked));
@@ -2264,15 +2264,20 @@ Scope {
     // a yes to a secret ask walked so is withheld (launcher/Reached.js).
     // Only what's told as the act runs counts: a daemon's refusal coming
     // after the walk has answered is told on Joel's next opening instead,
-    // since nothing says then whose act it answers, and so is what an act
-    // that waits for the launcher to be gone tells (runOnceGone), run once
-    // its walk has answered done: a Go To's why opens Agents to say it
-    // (launcher/Agents.qml's refusedGoing), which a walk's would open on
-    // nothing were its why dropped here alone. `walkAsked` is the act as
-    // the journal names it where the walk was asked (ActsSaid.pathShown),
-    // so a line about what it told names the same act, never the words.
+    // since nothing says then whose act it answers. An act that waits for
+    // the launcher to be gone (runOnceGone) runs once its walk has answered
+    // done, and runs as walked all the same (ranWalkedLater), so what it
+    // tells as it runs waits for no opening either: the journal alone says
+    // it refused. `walkAsked` is the act as the journal names it where the
+    // walk was asked (ActsSaid.pathShown), so a line about what it told
+    // names the same act, never the words.
     property var walkTold: null
     property string walkAsked: ""
+    // Whether an act asked from outside runs now, as its walk runs it or
+    // once the launcher is gone: what an act reads to know its Return was
+    // none of Joel's (launcher/Sprouting.js's fromJoel) where the walk
+    // itself is over, as `cataloguing` says only while it's walked.
+    readonly property bool walking: walkTold !== null
     function walkRefused(why) {
         if (walkTold !== null)
             walkTold = walkTold.concat([why]);
@@ -2287,6 +2292,17 @@ Scope {
             walkTold = null;
             walkAsked = "";
         }
+    }
+    // Runs an act a walk from outside left for the launcher to be gone,
+    // as walked: its walk answered done before it ran, so what it was
+    // refused for is said in the journal alone, by how many whys and for
+    // which act, never the words, which a session may have written.
+    function ranWalkedLater(act, asked) {
+        laterWalked += 1;
+        const why = walkedRun(() => act.run(), asked);
+        if (why !== "")
+            console.info(`launcher: ${asked}, asked from outside and run once the launcher `
+                + "was gone, was refused as it ran, its walk answered already");
     }
 
     // What a place or a row shows, asked from a terminal
@@ -7959,6 +7975,12 @@ Scope {
     property int foundPast: 0
     property int current: 0
     property var pending: null
+    // The act as its walk named it where the pending one was asked from
+    // outside (walkedRun's `asked`), null where it's his own Return's.
+    property var pendingWalkedAs: null
+    // How many acts asked from outside ran so (ranWalkedLater), for the
+    // launcher's showing, so a check sees one run as walked.
+    property int laterWalked: 0
 
     // The words typed, and every choice they found before the finest were
     // kept: a longer query can only find fewer, so it searches these.
@@ -9787,8 +9809,9 @@ Scope {
     // (2026-11-03: drawn 1.9 s after it closed). One closed already draws
     // nothing, so it waits that moment alone, and a frame that never comes
     // is waited for a second at most.
-    function runOnceGone(choice, shown) {
+    function runOnceGone(choice, shown, walkedAs) {
         pending = choice;
+        pendingWalkedAs = walkedAs ?? null;
         closedFrame = false;
         if (shown)
             undrawn.restart();
@@ -9829,8 +9852,12 @@ Scope {
         onTriggered: {
             if (root.pending === null)
                 return;
-            root.pending.run();
+            if (root.pendingWalkedAs === null)
+                root.pending.run();
+            else
+                root.ranWalkedLater(root.pending, root.pendingWalkedAs);
             root.pending = null;
+            root.pendingWalkedAs = null;
         }
     }
 
@@ -11617,6 +11644,9 @@ Scope {
             // their words, and how a look link waits: "waiting" on the
             // looks, "heard" while its opening still draws, else "".
             toldWaiting: root.toldOnOpen.length,
+            // How many acts a walk left for the launcher to be gone ran as
+            // walked (ranWalkedLater).
+            laterWalked: root.laterWalked,
             lookLink: root.lookLanding === null ? ""
                 : root.lookLanding.heard === true ? "heard" : "waiting",
             // The places Ctrl+O and Ctrl+I go back and forward through.
