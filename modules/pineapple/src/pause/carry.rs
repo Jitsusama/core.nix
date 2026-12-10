@@ -116,9 +116,10 @@
 //! keeping both apart here keeps them apart there. Each copy names the
 //! machine whose reader heard it in `carried_from`, and a copy is never
 //! carried on, so only the machine whose reader heard a stop carries it.
-//! A stop in shadow refuses nothing, so it isn't carried, and Joel's stop
+//! A stop in shadow refuses nothing, so it isn't carried. Joel's stop
 //! on everything reaches the other machines through its own steps, with
-//! its starts.
+//! its starts, once, at its press; a machine the press didn't reach is
+//! given it here, by its node's act alone (`every.rs`).
 //!
 //! A machine whose agents can't write its stops folder is given a stop
 //! by its own node, which each machine not known to take a run is
@@ -133,6 +134,7 @@ use serde_json::{Value, json};
 use super::reach::{self, Reached};
 use super::{Plan, Runs, quoted};
 
+mod every;
 mod kept;
 mod look;
 pub(super) mod node;
@@ -229,6 +231,13 @@ pub struct Carrier {
     /// The machines known to take a run rather than an act of their
     /// node, each asked its run at once (`node.rs`).
     takers: node::Takers,
+    /// Each machine, beside the name of one of Joel's stops on
+    /// everything kept here still, whose node was asked to keep that
+    /// stop and answered that the act isn't for it: it is asked
+    /// nothing more of the stop, which is run nowhere (`every.rs`).
+    /// Kept in memory only, since a restart asking each once more
+    /// costs an ask a machine.
+    unasked: BTreeSet<(String, String)>,
 }
 
 /// Why a machine couldn't take what it was given: said plainly, whether
@@ -317,6 +326,8 @@ impl Carrier {
         // minute is out.
         self.alone
             .retain(|_, failed_at| at < failed_at.saturating_add(AGAIN_MS));
+        self.unasked
+            .retain(|(_, name)| stops.iter().any(|(kept, _)| kept == name));
         let mut carried = Vec::new();
         for (name, record) in &stops {
             carried.extend(self.give_each(here, runs, name, record, &machines));
@@ -406,12 +417,17 @@ impl Carrier {
     }
 
     /// What is noted of the stop kept under `name`: under `state`, or
-    /// as it would have been where that couldn't be written.
+    /// as it would have been where that couldn't be written. Its
+    /// latest copy is read as sent no sooner than the latest its press
+    /// put, where it is Joel's stop on everything (`every.rs`).
     fn given(&self, state: &Path, name: &str) -> Note {
-        self.unwritten
+        let mut note = self
+            .unwritten
             .get(name)
             .cloned()
-            .unwrap_or_else(|| Note::read(state, name))
+            .unwrap_or_else(|| Note::read(state, name));
+        note.sent = note.sent.max(every::floor(state, name));
+        note
     }
 
     /// Notes, before the stop kept under `name`, or its end, is put to
@@ -540,7 +556,7 @@ impl Carrier {
         let held = note.machines.iter();
         let mut targets: Vec<Reached> = held.map(|(reached, _)| reached.clone()).collect();
         if stands(record) {
-            targets.extend(machines.iter().cloned());
+            targets.extend(self.reached(here.state, name, machines));
         }
         let gift = if stands(record) {
             Gift::Stop
@@ -555,11 +571,11 @@ impl Carrier {
             })
             .collect();
         Self::owed(here, runs, name, &mut note, &lacking);
-        let kept = Act::Keep(record);
-        let sent = &mut note.sent;
-        let answers = node::give(here, runs, &lacking, name, kept, &mut self.takers, sent);
+        let kept = (name, Act::Keep(record));
+        let answers = self.put(here, runs, &lacking, kept, &mut note.sent);
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
+        // Whether the note changed with no line to say so.
         let mut waiting = false;
         let asked = note::asking();
         for target in one_each(&targets) {
@@ -581,7 +597,15 @@ impl Carrier {
             waiting = true;
         }
         for (target, answer) in lacking.into_iter().zip(answers) {
-            let failed = answer.err();
+            let failed = match answer {
+                Ok(true) => None,
+                Ok(false) => {
+                    self.left_out(&mut note, &target.machine, name);
+                    waiting = true;
+                    continue;
+                }
+                Err(failed) => Some(failed),
+            };
             self.took(&target.machine, answered, gift, name, failed.as_ref());
             let failed = failed.map(|failed| failed.why);
             // One that answered it couldn't may still have written it, so it
@@ -603,7 +627,13 @@ impl Carrier {
             });
         }
         if waiting || !carried.is_empty() || self.unwritten.contains_key(name) {
-            let noted = note.keep(here.state, name);
+            // With no machine left to name, as where each asked said
+            // the act isn't for it, there is nothing to note.
+            let noted = if note.machines.is_empty() {
+                note::forget(here.state, name)
+            } else {
+                note.keep(here.state, name)
+            };
             carried.extend(self.noted(name, gift, note, &noted));
         }
         carried
@@ -627,13 +657,22 @@ impl Carrier {
         // whatever cuts the end off and whatever the clock reads then.
         Self::owed(here, runs, name, &mut note, &targets);
         let mut sent = note.sent;
-        let takers = &mut self.takers;
-        let act = Act::End(here.host);
-        let answers = node::give(here, runs, &targets, name, act, takers, &mut sent);
+        let ended = (name, Act::End(here.host));
+        let answers = self.put(here, runs, &targets, ended, &mut sent);
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
+        // Whether a machine is forgotten with no line to say so, its
+        // node having said the act isn't for it.
+        let mut unsaid = false;
         for ((target, holds), answer) in taking.into_iter().zip(answers) {
-            let failed = answer.err();
+            let failed = match answer {
+                Ok(true) => None,
+                Ok(false) => {
+                    unsaid = true;
+                    continue;
+                }
+                Err(failed) => Some(failed),
+            };
             self.took(
                 &target.machine,
                 answered,
@@ -652,7 +691,7 @@ impl Carrier {
                 failed,
             });
         }
-        if carried.is_empty() && !self.unwritten.contains_key(name) {
+        if carried.is_empty() && !unsaid && !self.unwritten.contains_key(name) {
             return carried;
         }
         let kept = Note {

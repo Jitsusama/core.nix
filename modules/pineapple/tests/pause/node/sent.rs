@@ -38,7 +38,7 @@ fn peeking(state: &Path) -> Peeking {
 
 /// The note as it stood when a node was first asked anything, among
 /// what `here` was asked from its `from`th ask on.
-fn noted_at_first_put(here: &Peeking, from: usize) -> Value {
+pub(super) fn noted_at_first_put(here: &Peeking, from: usize) -> Value {
     let asks = here.machine.asked.iter().skip(from);
     let mut puts = asks.zip(here.held.iter().skip(from));
     puts.find(|(ask, _)| ask.starts_with("mycelium stops "))
@@ -403,7 +403,7 @@ fn a_copy_is_sent_after_the_last_though_the_note_cant_be_written() {
 
 /// The fake machine under a clock that reads a millisecond later each
 /// time it is read, as a real one does between a note and a put.
-struct Ticking<Fake>(Fake, Cell<u64>);
+pub(super) struct Ticking<Fake>(pub(super) Fake, pub(super) Cell<u64>);
 
 impl<Fake: Runs> Runs for Ticking<Fake> {
     fn run(&mut self, program: &Path, args: &[String]) -> Result<String, String> {

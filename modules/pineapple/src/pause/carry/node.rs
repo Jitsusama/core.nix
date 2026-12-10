@@ -574,7 +574,11 @@ pub(in crate::pause) fn run_failed(why: &str, said: Option<String>, unstarted: &
 
 /// Runs `mycelium` with each of `asked` together, or nothing where none
 /// is asked.
-fn all(runs: &mut dyn Runs, mycelium: &Path, asked: &[Vec<String>]) -> Vec<Result<String, String>> {
+pub(super) fn all(
+    runs: &mut dyn Runs,
+    mycelium: &Path,
+    asked: &[Vec<String>],
+) -> Vec<Result<String, String>> {
     if asked.is_empty() {
         return Vec::new();
     }

@@ -19,6 +19,7 @@ use super::realms::LINK_DOWN;
 use super::{Machine, asked_with, json, machine, plan, scratch};
 
 mod all;
+mod every;
 mod refused;
 mod sent;
 mod takers;

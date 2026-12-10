@@ -46,8 +46,9 @@ fn a_stop_that_cant_write_down_what_it_pauses_here_fails_with_none_of_it_done() 
              agents' starts not refused, so sessions park, and each look freezes agents' \
              work once it can write that down and, from a minute after the stop, asks to \
              refuse the starts mycelium lists open, but no other machine was asked to \
-             stop, and none is until pineapple resume all ends it and a stop is said \
-             again: one said before that is told only that this one stands"
+             stop, and none but one whose own node keeps its stops is until pineapple \
+             resume all ends it and a stop is said again: one said before that is told \
+             only that this one stands"
         ),
         "the failure says what it leaves standing: {why}"
     );
