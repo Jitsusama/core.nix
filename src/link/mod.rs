@@ -18139,6 +18139,172 @@ mod tests {
         );
     }
 
+    /// Each of `said`, all waiting at once, as a pull took it from an
+    /// end that has said its machine, with the links of the facts
+    /// that pull left word of where it left word of any.
+    async fn pulled_with_what_each_passed(said: Vec<Frame>) -> Vec<(Frame, Option<Vec<String>>)> {
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        let waiting = said.len();
+        for frame in said {
+            sender.send(Ok(frame)).expect("sent");
+        }
+        let mut queued = Waiting::default();
+        let mut pulled = Vec::new();
+        for _ in 0..waiting {
+            let frame = pull(&mut queued, &mut frames, false)
+                .await
+                .expect("a frame")
+                .expect("read");
+            let passed = queued.passed().map(|facts| facts.links.clone());
+            pulled.push((frame, passed));
+        }
+        pulled
+    }
+
+    /// The names `links`, owned.
+    fn owned(links: &[&str]) -> Vec<String> {
+        links.iter().map(|&one| one.to_owned()).collect()
+    }
+
+    // A word of a session heard ahead of facts is weighed by the facts
+    // it was said after, and which those are is decided as it is
+    // pulled. With a share, facts, a stub and a steer waiting, the
+    // stub's pull leaves word of those facts, the share before them
+    // moving nothing; the steer's, the share's and the facts' own
+    // leave word of none.
+    #[tokio::test]
+    async fn a_pull_leaves_word_of_the_facts_a_stub_passed_and_of_none_for_what_else_it_takes() {
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        let said = vec![
+            want_of("QEST-20261126-SKIFF1", "README.md"),
+            linking(&kestrel, &["tern"]),
+            stub_of_terns("tern01"),
+            steer_to(7),
+        ];
+        let [share, facts, stub, steer] = [0, 1, 2, 3].map(|at| said[at].clone());
+
+        let pulled = pulled_with_what_each_passed(said).await;
+
+        assert_eq!(
+            pulled,
+            [
+                (stub, Some(owned(&["tern"]))),
+                (steer, None),
+                (share, None),
+                (facts, None),
+            ],
+            "the stub alone is said to have passed facts, and those it was said after"
+        );
+    }
+
+    // Of facts, a share, newer facts and a stub, the stub was said
+    // after the newer, which wait behind the share: its pull leaves
+    // word of those, not of the facts that are heard next.
+    #[tokio::test]
+    async fn a_pull_leaves_word_of_the_last_facts_before_a_stub_though_a_share_parts_them() {
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        let said = vec![
+            linking(&kestrel, &["tern"]),
+            want_of("QEST-20261126-SKIFF1", "README.md"),
+            linking(&kestrel, &["tern", "wren"]),
+            stub_of_terns("tern01"),
+        ];
+        let [older, share, newer, stub] = [0, 1, 2, 3].map(|at| said[at].clone());
+
+        let pulled = pulled_with_what_each_passed(said).await;
+
+        assert_eq!(
+            pulled,
+            [
+                (stub, Some(owned(&["tern", "wren"]))),
+                (older, None),
+                (share, None),
+                (newer, None),
+            ],
+            "the last facts before it, and each frame after in its turn"
+        );
+    }
+
+    // Two facts with nothing between them wait, then a stub: it was
+    // said after the second, and the first is never heard at all.
+    #[tokio::test]
+    async fn a_pull_leaves_word_of_the_second_of_two_facts_a_stub_was_said_after() {
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        let said = vec![
+            linking(&kestrel, &["tern", "wren"]),
+            linking(&kestrel, &["tern"]),
+            stub_of_terns("tern01"),
+        ];
+        let (newer, stub) = (said[1].clone(), said[2].clone());
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        for frame in said {
+            sender.send(Ok(frame)).expect("sent");
+        }
+        let mut queued = Waiting::default();
+
+        let first = pull(&mut queued, &mut frames, false).await;
+        let passed = queued.passed().map(|facts| facts.links.clone());
+        let second = pull(&mut queued, &mut frames, false).await;
+
+        assert_eq!(first.expect("a frame").expect("read"), stub);
+        assert_eq!(passed, Some(owned(&["tern"])), "the second, not the first");
+        assert_eq!(second.expect("a frame").expect("read"), newer);
+        assert_eq!(
+            queued.passed(),
+            None,
+            "facts taken in their turn passed none"
+        );
+        assert!(queued.frames.is_empty(), "and the older facts are left out");
+    }
+
+    // Sixteen frames heard ahead of the facts waiting first, and the
+    // facts take their turn: the pull that takes them leaves word of
+    // none, and neither does the stub after, which no facts wait
+    // before any more.
+    #[tokio::test]
+    async fn a_pull_leaves_word_of_no_facts_once_they_are_taken_in_their_turn() {
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        let facts = linking(&kestrel, &["tern"]);
+        let stubs = (0..=HEARD_AHEAD_MOST).map(|nth| stub_of_terns(&format!("tern{nth:02}")));
+        let said: Vec<Frame> = std::iter::once(facts.clone()).chain(stubs).collect();
+
+        let pulled = pulled_with_what_each_passed(said).await;
+
+        let (ahead, rest) = pulled.split_at(HEARD_AHEAD_MOST);
+        assert!(
+            ahead
+                .iter()
+                .all(|(frame, passed)| matches!(frame, Frame::Presence { .. })
+                    && *passed == Some(owned(&["tern"]))),
+            "each stub heard ahead passed the facts: {ahead:?}"
+        );
+        assert_eq!(rest[0], (facts, None), "the facts, due, in their turn");
+        assert!(
+            matches!(&rest[1], (Frame::Presence { .. }, None)),
+            "and the last stub passed none: {:?}",
+            rest[1]
+        );
+    }
+
+    // An end that has yet to say its machine has nothing heard ahead
+    // of its facts, so no pull from it leaves word of any.
+    #[tokio::test]
+    async fn a_pull_from_an_end_yet_to_say_its_machine_leaves_word_of_no_facts() {
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        let said = [linking(&kestrel, &["tern"]), stub_of_terns("tern01")];
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        for frame in said.clone() {
+            sender.send(Ok(frame)).expect("sent");
+        }
+        let mut queued = Waiting::default();
+
+        for frame in said {
+            let pulled = pull(&mut queued, &mut frames, true).await;
+            assert_eq!(pulled.expect("a frame").expect("read"), frame);
+            assert_eq!(queued.passed(), None, "nothing went ahead of facts");
+        }
+    }
+
     // On 2026-11-26 starts asked of a cloud machine ran there, but their
     // answers waited behind hundreds of shares, each an act on a loaded
     // disk, until the asker gave up on them.
