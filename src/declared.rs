@@ -2337,6 +2337,101 @@ mod tests {
         );
     }
 
+    // Our council's round on the stricter reading (9 December 2026)
+    // found the log told of such a file at each reading, and a node
+    // reads its configuration at each measuring and each start: it is
+    // told once while the file says none for the one reason.
+    #[test]
+    fn a_file_that_says_no_line_is_said_once_while_its_reason_stands() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({}));
+        let beside = folder.path().join("takes");
+        let named = beside.display().to_string();
+        let said_of_it = || {
+            crate::lines::said()
+                .iter()
+                .filter(|line| line.contains(&named))
+                .count()
+        };
+        let reads_none = |times: usize| {
+            for _ in 0..times {
+                assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+            }
+        };
+        fs::write(&beside, "").expect("written");
+        reads_none(3);
+        assert_eq!(said_of_it(), 1, "three readings of one reason say it once");
+        fs::write(&beside, "one\ntwo\n").expect("written");
+        reads_none(2);
+        assert_eq!(said_of_it(), 2, "another reason is said, and once too");
+        fs::write(&beside, "a line\n").expect("written");
+        assert_eq!(carry_takes_at(&file), serde_json::json!("a line"));
+        assert_eq!(said_of_it(), 2, "a line that reads has nothing said of it");
+        fs::write(&beside, "one\ntwo\n").expect("written");
+        reads_none(2);
+        assert_eq!(said_of_it(), 3, "the reason come back is said again, once");
+        fs::remove_file(&beside).expect("removed");
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        fs::write(&beside, "one\ntwo\n").expect("written");
+        reads_none(2);
+        assert_eq!(said_of_it(), 4, "as it is after no file stood there");
+    }
+
+    // The same round: one sentence stood for five causes, two of them
+    // unseen in the file, and a link was told of as too many of them.
+    #[test]
+    fn the_log_says_why_a_file_says_no_line() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({}));
+        let beside = folder.path().join("takes");
+        let says = |why: &str, what: &str| {
+            let before = crate::lines::said().len();
+            assert_eq!(carry_takes_at(&file), serde_json::Value::Null, "{what}");
+            let said = crate::lines::said()[before..].to_vec();
+            let line = format!(
+                "{} {why}, so this machine says nothing of what a carry's program takes here",
+                beside.display()
+            );
+            assert!(
+                said.iter().any(|one| one.contains(&line)),
+                "{what} is told of as it is: {said:?}"
+            );
+        };
+        for (no_line, why, what) in [
+            (Vec::new(), "holds no line", "an empty file"),
+            (
+                b"one\ntwo\n".to_vec(),
+                "holds more than one line",
+                "two lines",
+            ),
+            (
+                vec![b'x'; 401],
+                "holds a line past 400 bytes",
+                "a line past the most",
+            ),
+            (
+                b"\xff\xfe".to_vec(),
+                "holds bytes that are no UTF-8",
+                "bytes that are no text",
+            ),
+            (
+                "\u{feff}a line".as_bytes().to_vec(),
+                "holds a character that ends a line or steers how one shows",
+                "a line behind a byte-order mark",
+            ),
+        ] {
+            fs::write(&beside, no_line).expect("written");
+            says(why, what);
+        }
+        let elsewhere = folder.path().join("elsewhere");
+        fs::write(&elsewhere, "a line elsewhere").expect("written");
+        fs::remove_file(&beside).expect("removed");
+        std::os::unix::fs::symlink(&elsewhere, &beside).expect("linked");
+        says("is a link, which is never followed", "a link");
+    }
+
     #[test]
     fn a_line_holds_no_separator_and_no_character_that_steers_how_it_shows() {
         assert_eq!(
