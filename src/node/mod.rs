@@ -22747,7 +22747,10 @@ impl<S: Store> Shared<S> {
     /// the presences of the machine it started on say, so a sprout gives
     /// words to join only a session that lives; otherwise why none is.
     /// One started here whose program ends first says so at once.
-    async fn proved(&self, started: Started, patience: Duration) -> Reply {
+    /// It answers the address that session was present as, off the
+    /// watch that proved it, whatever address the start came with:
+    /// what opens the cell is said only once it can be opened.
+    async fn proved(&self, mut started: Started, patience: Duration) -> Reply {
         let ended = hold::outcome::path(&self.held, &started.held);
         let here = started.machine == self.machine;
         // The holder writes how its program ended as it lets it go, so
@@ -22763,20 +22766,21 @@ impl<S: Store> Shared<S> {
         };
         // A session present is looked at first, so one present as its
         // program ends is told the same way each time.
-        let ended_first = {
+        let present = {
             let of_it = shown_by(&started);
             tokio::select! {
                 biased;
-                present = self.present_within(&of_it, patience) => {
-                    present.is_none().then_some(false)
-                }
-                () = ended_here => Some(true),
+                present = self.present_within(&of_it, patience) => present.ok_or(false),
+                () = ended_here => Err(true),
             }
         };
-        let Some(ended_first) = ended_first else {
-            return Ok(Response::Started(started));
-        };
-        Err(self.never_present(&started, patience, ended_first).await)
+        match present {
+            Ok(address) => {
+                started.address = Some(address);
+                Ok(Response::Started(started))
+            }
+            Err(ended_first) => Err(self.never_present(&started, patience, ended_first).await),
+        }
     }
 
     /// Why no session of the start `started` was present within
