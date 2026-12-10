@@ -2482,4 +2482,117 @@ mod tests {
             "the provider's words reach the log as lines of their own, escaped"
         );
     }
+
+    /// What `lined` says holds its line's far end, and what the
+    /// ways are to bear out for it.
+    fn held_by(lined: &Lined) -> (Option<&str>, Option<&str>) {
+        (lined.holds(), lined.weighed())
+    }
+
+    // A link is held as it opened for as long as it stands: what
+    // its line passes to after reaches the dial, and each link
+    // opened from then, and never the link that stands (the
+    // owner's seat, 68f9abb8).
+    #[test]
+    fn a_link_that_stands_is_held_as_it_opened_whatever_its_line_passes_to() {
+        let lined = Lined::held("plover".to_owned());
+        let stands = lined.opened();
+
+        lined.passes(&Lined::unnamed(), "/ways/ssh-file".to_owned());
+
+        assert_eq!(
+            held_by(&stands),
+            (Some("plover"), None),
+            "the link that stands is held to the name it opened with"
+        );
+        assert_eq!(
+            (held_by(&lined), &*lined),
+            ((None, None), ""),
+            "the dial is named as the file that took its line has it"
+        );
+        assert_eq!(
+            held_by(&lined.opened()),
+            (None, None),
+            "and so is the next link over the line"
+        );
+        assert_eq!(
+            stands.tells("plover"),
+            None,
+            "a link opened before the passing has nothing to tell of it"
+        );
+    }
+
+    // The log is told of a passing by the first link opened since,
+    // and by none after, whichever copy of the dial opens it.
+    #[test]
+    fn a_passing_is_told_by_the_first_link_opened_since_alone() {
+        let lined = Lined::held("plover".to_owned());
+        let dial = lined.clone();
+        assert_eq!(lined.opened().tells("plover"), None, "nothing passed yet");
+
+        lined.passes(
+            &Lined::awaiting("plover".to_owned()),
+            "/ways/ssh-file".to_owned(),
+        );
+
+        assert_eq!(
+            held_by(&dial),
+            (None, Some("plover")),
+            "every copy of the dial reads the one record"
+        );
+        let (first, second) = (dial.opened(), lined.opened());
+        assert_eq!(
+            first.tells("plover").as_deref(),
+            Some(
+                "plover is reached by a line of this node's SSH file that passed to the links \
+                 file /ways/ssh-file, which names its machine plover, for the ways this node \
+                 holds to bear out, where the file it passed from named it plover: this is the \
+                 first link held as that file has it"
+            ),
+            "the first link opened since says what changed, and which file gives it"
+        );
+        assert_eq!(second.tells("plover"), None, "the next has nothing to tell");
+        assert_eq!(
+            first.tells("plover"),
+            None,
+            "nor has the first, asked again"
+        );
+    }
+
+    // A line whose new file gives what its old one gave, by the same
+    // word, changes nothing a link is held by, so nothing is told.
+    // One that passes a second time tells of the second.
+    #[test]
+    fn a_line_passed_on_tells_only_of_a_file_that_gives_it_another_name_or_word() {
+        let lined = Lined::borne("plover".to_owned());
+        lined.passes(&Lined::awaiting("plover".to_owned()), "/a".to_owned());
+        assert_eq!(
+            (held_by(&lined), lined.opened().tells("gull")),
+            ((Some("plover"), Some("plover")), None),
+            "a name the ways' file gives is one word, borne out or waiting"
+        );
+
+        lined.passes(&Lined::unnamed(), "/b".to_owned());
+        lined.passes(&Lined::held("wren".to_owned()), "/c".to_owned());
+
+        assert_eq!(
+            lined.opened().tells("gull").as_deref(),
+            Some(
+                "gull is reached by a line of this node's SSH file that passed to the links \
+                 file /c, which names its machine wren, where the file it passed from gave it \
+                 no name: this is the first link held as that file has it"
+            ),
+            "a link says the passing that makes it what it is, with what was given before"
+        );
+        lined.passes(&Lined::unnamed(), "/d".to_owned());
+        assert_eq!(
+            lined.opened().tells("gull").as_deref(),
+            Some(
+                "gull is reached by a line of this node's SSH file that passed to the links \
+                 file /d, which gives its machine no name, where the file it passed from named \
+                 it wren: this is the first link held as that file has it"
+            ),
+            "and one that takes its name away says so"
+        );
+    }
 }
