@@ -394,11 +394,14 @@ Programs run beside the repository rather than built into the command:
   scheme or is in ssh's short form. It says in its place that an
   address isn't said, and why, where the host can be read two ways:
   an @ stands in what git hands a helper, an @ stands past the
-  host's end of an address curl reads, a percent sign stands before
-  the host's end of one ssh reads or a bracket before an @ in it,
+  host's end of an address curl reads, a percent sign stands
+  anywhere in one ssh reads under a scheme, a bracket stands
+  before an @ in its host, opens there and closes past the first
+  slash, or follows an @ past the host's end,
   an @ or a percent sign stands there under a scheme the gate
   doesn't know, or the short form has no @ before its first colon
-  and one past it. A helper's address with no @ is
+  and one past it. The short form's host runs on to the close of
+  a bracket that opens it. A helper's address with no @ is
   said as handed. Git's own words of a fetch reach the log once the
   fetch has ended, with what was left out of the address left out
   of them too, and an address not said whole. The log says that
