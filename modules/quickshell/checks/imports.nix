@@ -125,6 +125,7 @@
     "TalkNotes.js"
     "Told.js"
   ];
+  "TalkOver.js" = [ "launcher/Sprouting.js" ];
   "TalkStarts.js" = [
     "TalkPuts.js"
     "launcher/Sprouting.js"
