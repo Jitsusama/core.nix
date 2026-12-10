@@ -25,7 +25,9 @@
 //! its machine and its answer to such an ask. Nothing is said of
 //! a quest either way: what that machine holds is asked of it, a
 //! view at a time, and whatever else this machine's node asks of
-//! it is answered at this end ([`asked_its_view_alone`]).
+//! it is answered at this end ([`asked_its_view_alone`]). Where
+//! it refuses such an ask, its words are said on to the asker as
+//! its own, cut and escaped ([`refusal_said`]).
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -319,6 +321,43 @@ pub(super) fn asked_its_view_alone(other: &str, asked_none: &str) -> String {
 /// quest and which view it answers, its asker judges.
 pub(super) const fn answers_a_view(reply: &Reply) -> bool {
     matches!(reply, Ok(Response::Hypha(_)) | Err(_))
+}
+
+/// The most characters of a refusal the machine that keeps copies
+/// answered that its asker is told ([`refusal_said`]).
+pub(super) const REFUSAL_MOST: usize = 200;
+
+/// What the asker of a quest's open view is told where `other`,
+/// the machine this node is told keeps copies and dials it,
+/// refused the ask in the words `why`. How long those words are
+/// and what is in them are that machine's to choose, so they are
+/// said on as its own and no further than [`REFUSAL_MOST`]
+/// characters, each control character, separator of lines and
+/// format character escaped as it is counted
+/// ([`crate::declared::controls_escaped`]), with words of this
+/// end's before and after them. So a refusal that machine words
+/// to open or to end as one this machine's node reads for more
+/// than its words (a promise that nothing started, a machine
+/// asked nothing) reads as neither.
+pub(super) fn refusal_said(other: &str, why: &str) -> String {
+    let mut said = String::new();
+    let mut kept = 0;
+    let mut whole = true;
+    for letter in why.chars() {
+        let shown = crate::declared::controls_escaped(letter.encode_utf8(&mut [0; 4]));
+        kept += shown.chars().count();
+        if kept > REFUSAL_MOST {
+            whole = false;
+            break;
+        }
+        said.push_str(&shown);
+    }
+    let cut = if whole { "" } else { ", cut short here" };
+    format!(
+        "{other} refused a quest's open view asked of it, in its own words{cut} ({said}): \
+         it is the machine this node is told keeps copies of the quests shared with this \
+         machine, and what it answers is said on as its words and no more"
+    )
 }
 
 /// What the asker of a quest's open view is told where `other`,
