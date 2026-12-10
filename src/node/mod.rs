@@ -42289,6 +42289,60 @@ esac
         );
     }
 
+    // A session in a hold says nothing of `screen` while no terminal is
+    // joined to it, as no window shows it, so the look read «can't be
+    // told» of every such seat on a room (10 December). What its
+    // holder counts of the terminals joined to it is its node's own
+    // read, and tells: none joined for half an hour, or none ever, is
+    // off the person's screen; a holder that counts none, or one
+    // joined, leaves it untold as before.
+    #[tokio::test]
+    async fn a_look_chooses_a_held_session_by_the_terminals_its_holder_counts() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut stand_ins = LetGo::default();
+        let left = (jiff::Timestamp::now() - jiff::SignedDuration::from_mins(30)).to_string();
+        let mut looked = Vec::new();
+        for (case, joined, since) in [
+            ("left", Some(0), Some(left)),
+            ("never", Some(0), None),
+            ("uncounted", None, None),
+            ("joined", Some(1), None),
+        ] {
+            let socket = dir.path().join(case).join("work.sock");
+            let held = held_of(&socket);
+            let (holder, stand_in) = holds_for_real(&held, "5e551011");
+            stand_ins.0.extend([holder, stand_in]);
+            // Its holder runs the program its presence names.
+            records(&held, "5e551011", Some(P7003.cast_unsigned()));
+            let file = held.join("5e551011.json");
+            let mut record: hold::Held =
+                serde_json::from_slice(&fs::read(&file).expect("its record")).expect("a record");
+            (record.joined, record.unjoined_since) = (joined, since);
+            fs::write(file, serde_json::to_vec(&record).expect("a record"))
+                .expect("its record is written");
+            let presence = json!({"driven": false, "leases": {"background": true}});
+            let shared =
+                easing_skiff_with(&socket, &["remote"], &presence, &harbour_quests()).await;
+            let lines = looks_while_over(&shared, &socket).await;
+            let carried = lines.iter().any(|line| line["choice"] == "carry");
+            let why = lines.last().and_then(|line| line["why"].as_str());
+            looked.push((case, carried, why.map(str::to_owned)));
+        }
+        assert!(
+            looked[0].1 && looked[1].1,
+            "one no terminal is joined to, half an hour or ever, is chosen: {looked:?}"
+        );
+        let kept = "whether harbor is on the person's screen can't be told";
+        assert_eq!(
+            looked[2..],
+            [
+                ("uncounted", false, Some(kept.to_owned())),
+                ("joined", false, Some(kept.to_owned())),
+            ],
+            "one whose holder counts none, or counts a terminal joined, is kept"
+        );
+    }
+
     // #1708's council (8 December): nothing failed with the host's half
     // dropped from which parks the look asks the holders of. One parked
     // in a host has no holder here, so asked of them it would read as
