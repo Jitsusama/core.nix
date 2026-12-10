@@ -211,3 +211,40 @@ async fn a_cells_start_begun_under_another_accounts_home_is_refused_a_folder_it_
         }
     }
 }
+
+// What stays as it was on a machine that begins sessions under another
+// account's home. The person's own start comes there in no fence, and
+// their launcher's start of a session on a machine names their quest's
+// folder, which no room has, leaning on home: it begins in the
+// worker's home as it did, the log saying so, until that caller names
+// none. And a session brought back carries the folder a node pinned
+// as where it ran, never one its asker named, so it isn't strict:
+// where that folder is gone it begins at home there too, since a
+// rescue that is refused leaves its seat closed.
+#[tokio::test]
+async fn the_persons_start_and_a_session_brought_back_still_begin_in_a_rooms_home() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, theirs) = skiff_apart(dir.path(), false);
+    declares_agent_fence(&link.declared, |_| {});
+    let gone = Path::new("quests/shoal-gone");
+    let before = crate::lines::said().len();
+    match link.relayed("tern", on_skiff(&["pi"], Some(gone))).await {
+        Ok(Response::Started(started)) => assert_eq!(
+            started.folder, theirs,
+            "the person's own, in no fence, begins in the worker's home"
+        ),
+        other => panic!("the person's start naming a folder skiff lacks starts: {other:?}"),
+    }
+    assert_eq!(fell_home_since(before, gone), 1, "and the log says so once");
+    // Asked of the start itself, as its node pinned it: a relayed one
+    // is judged a step sooner by whether its session ended here.
+    let back = a_cells(&["pi", "--session", SESSION], Some(gone));
+    let fence = Some(crate::declared::Kind::Fence);
+    match link.start_here("skiff".to_owned(), back, fence, true).await {
+        Ok(Response::Started(started)) => assert_eq!(
+            started.folder, theirs,
+            "a session brought back to a folder that is gone begins there too"
+        ),
+        other => panic!("a session brought back, held to no folder, starts: {other:?}"),
+    }
+}
