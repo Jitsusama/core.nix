@@ -310,7 +310,7 @@ fn took(ended_well: bool, answered: &str, erred: &str) -> Result<(), Failure> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use test_pace::Timed;
 
     use super::*;
@@ -341,9 +341,9 @@ mod tests {
             "presence": {"cwd": "/home/joel/world/trees/gate-1", "fence": fence}})
     }
 
-    /// A shell standing in for the shell's command: it reads the
-    /// words handed to it as its own, the first as `$0`.
-    fn stand_in(script: &str) -> Command {
+    /// A shell standing in for a command the portal runs: it reads
+    /// the words handed to it as its own, the first as `$0`.
+    pub(crate) fn stand_in(script: &str) -> Command {
         let mut shell = Command::new("sh");
         shell.args(["-c", script]);
         shell

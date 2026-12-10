@@ -4631,7 +4631,7 @@ mod tests {
     /// said so.
     fn started(address: Option<&str>) -> Started {
         Started {
-            machine: "optimus".to_owned(),
+            machine: "kestrel".to_owned(),
             held: "fc4a5671".to_owned(),
             address: address.map(str::to_owned),
         }
@@ -4667,7 +4667,7 @@ mod tests {
         hears_sprouted(&mut opened, Ok(started(Some("nearby"))));
         notes(
             &opened,
-            &["sprouted on optimus", "its cell opens once it's here"],
+            &["sprouted on kestrel", "its cell opens once it's here"],
         );
         node_says(
             &mut opened,
@@ -4753,7 +4753,7 @@ mod tests {
         assert_eq!(opened.window.cell.address, "ROOMS1");
         // A start refused is said as the node said it, and awaits
         // nothing.
-        let refused = ["not sprouted", "optimus is over its room"];
+        let refused = ["not sprouted", "kestrel is over its room"];
         hears_sprouted(&mut opened, Err(refused.map(str::to_owned).to_vec()));
         notes(&opened, &refused);
         node_says(&mut opened, &[says("LANES3", "Lanes Again", "quiet")]);
@@ -4800,7 +4800,7 @@ mod tests {
         assert_eq!(joins(&opened), 0, "the cell he is in was opened");
         notes(
             &opened,
-            &["sprouted on optimus", "its cell opens once it's here"],
+            &["sprouted on kestrel", "its cell opens once it's here"],
         );
     }
 

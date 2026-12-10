@@ -5,7 +5,11 @@
 //! since when the cells that need Joel have, read from its sessions,
 //! what every cell keeps above its prompt, read from them too,
 //! one session watched while its cell is looked at and no longer,
-//! and a cell closed by the steer only its person sends.
+//! a cell closed by the steer only its person sends, and the session
+//! that holds new work found among its sessions.
+//!
+//! Long because every ask is tried here against the one stand-in node,
+//! an ask at a time.
 
 mod support;
 
@@ -565,10 +569,10 @@ fn the_session_that_holds_a_start_is_found_among_the_node_s_sessions() {
     // The stand-in gives what it is asked for, as it does the waits:
     // each session's hold and machine, and nothing else of it.
     let sessions = json!([
-        {"key": "session:id-GATE01", "held": "h1", "machine": "optimus",
+        {"key": "session:id-GATE01", "held": "h1", "machine": "kestrel",
             "here": true, "presence": {"cwd": "/home/joel/src/core.nix"},
             "wants": {"kind": "question", "said": "Which?"}},
-        {"key": "session:id-MIRROR", "machine": "optimus"},
+        {"key": "session:id-MIRROR", "machine": "kestrel"},
     ]);
     let mirror = cell("MIRROR", "π - The Mirror Builds - world", "quiet");
     let stand_in = start(json!([gate("quiet"), mirror]), sessions);
@@ -589,7 +593,7 @@ fn the_session_that_holds_a_start_is_found_among_the_node_s_sessions() {
     assert_eq!(
         listed[0],
         json!({"key": "session:id-GATE01", "kind": "session",
-            "held": "h1", "machine": "optimus"})
+            "held": "h1", "machine": "kestrel"})
     );
     // Asked on its thread which session holds a start, it says the
     // one, and none for a hold no session names.
@@ -600,7 +604,7 @@ fn the_session_that_holds_a_start_is_found_among_the_node_s_sessions() {
         let _ = tell.send(answered);
     });
     let started = |held: &str| Started {
-        machine: "optimus".to_owned(),
+        machine: "kestrel".to_owned(),
         held: held.to_owned(),
         address: None,
     };

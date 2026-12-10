@@ -195,13 +195,8 @@ mod tests {
     use test_pace::Timed;
 
     use super::*;
-
-    fn work() -> Asks<'static> {
-        Asks {
-            realm: Some("work"),
-            socket: None,
-        }
-    }
+    use crate::cells::tests::work;
+    use crate::shell::tests::stand_in;
 
     fn mend() -> Sprout {
         Sprout {
@@ -210,17 +205,9 @@ mod tests {
         }
     }
 
-    /// A shell standing in for the node's command: it reads the
-    /// words handed to it as its own, the first as `$0`.
-    fn stand_in(script: &str) -> Command {
-        let mut shell = Command::new("sh");
-        shell.args(["-c", script]);
-        shell
-    }
-
     fn gate() -> Started {
         Started {
-            machine: "optimus".to_owned(),
+            machine: "kestrel".to_owned(),
             held: "fc4a5671".to_owned(),
             address: None,
         }
@@ -274,7 +261,7 @@ mod tests {
         let reads = format!(
             "[ \"$0 $1 $2 $3 $4 $5\" = '--realm work sprout -o json --' ] \
              && [ \"$6\" = \"mend the gate's hinge\" ] && [ \"$(pwd -P)\" = '{}' ] \
-             && echo '{{\"Ok\":{{\"Started\":{{\"machine\":\"optimus\",\
+             && echo '{{\"Ok\":{{\"Started\":{{\"machine\":\"kestrel\",\
              \"held\":\"fc4a5671\"}}}}}}'",
             stands.display()
         );
@@ -325,7 +312,7 @@ mod tests {
 
     #[test]
     fn a_start_is_read_from_the_last_line_of_json_with_its_address_where_said() {
-        let said = "{\"Ok\":{\"Started\":{\"machine\":\"optimus\",\"held\":\"fc4a5671\",\
+        let said = "{\"Ok\":{\"Started\":{\"machine\":\"kestrel\",\"held\":\"fc4a5671\",\
                     \"folder\":\"/home/joel/src/core.nix\",\"attach\":[\"mycelium\"]}}}\n";
         assert_eq!(answer(said, ""), Ok(gate()));
         // What it wrote aside is no part of the answer.
@@ -360,10 +347,10 @@ mod tests {
             answer(refused, ""),
             Err(unsprouted("/home/joel/gone isn't a folder here"))
         );
-        let erred = "{\"Err\":\"optimus is over its room\\nfor now\"}";
+        let erred = "{\"Err\":\"kestrel is over its room\\nfor now\"}";
         assert_eq!(
             answer(erred, ""),
-            Err(unsprouted("optimus is over its room for now"))
+            Err(unsprouted("kestrel is over its room for now"))
         );
         let unplaced = "{\"Refused\":{\"code\":\"needs_folder\",\"why\":\"it needs a \
                         repository to work in: say which, as `mycelium sprout --in`\"}}";
@@ -400,9 +387,9 @@ mod tests {
     #[test]
     fn the_session_that_holds_a_start_is_the_one_whose_record_names_its_hold() {
         let sessions = [
-            json!({"key": "session:s1", "held": "0a0a0a0a", "machine": "optimus"}),
-            json!({"key": "session:s2", "held": "fc4a5671", "machine": "optimus"}),
-            json!({"key": "session:s3", "machine": "optimus"}),
+            json!({"key": "session:s1", "held": "0a0a0a0a", "machine": "kestrel"}),
+            json!({"key": "session:s2", "held": "fc4a5671", "machine": "kestrel"}),
+            json!({"key": "session:s3", "machine": "kestrel"}),
         ];
         assert_eq!(holder(&sessions, &gate()), Some("s2".to_owned()));
         assert_eq!(holder(&sessions[..1], &gate()), None);
@@ -411,7 +398,7 @@ mod tests {
         // none, though one alone says it.
         let twice = [
             json!({"key": "session:r1", "held": "fc4a5671", "machine": "room-1"}),
-            json!({"key": "session:s2", "held": "fc4a5671", "machine": "optimus"}),
+            json!({"key": "session:s2", "held": "fc4a5671", "machine": "kestrel"}),
         ];
         assert_eq!(holder(&twice, &gate()), Some("s2".to_owned()));
         let far = Started {
@@ -427,9 +414,9 @@ mod tests {
         };
         assert_eq!(holder(&sessions, &unheld), None);
         // Nor is a record with no session's key one to open.
-        let unkeyed = [json!({"key": "cell:GATE01", "held": "fc4a5671", "machine": "optimus"})];
+        let unkeyed = [json!({"key": "cell:GATE01", "held": "fc4a5671", "machine": "kestrel"})];
         assert_eq!(holder(&unkeyed, &gate()), None);
-        let unnamed = [json!({"key": "session:", "held": "fc4a5671", "machine": "optimus"})];
+        let unnamed = [json!({"key": "session:", "held": "fc4a5671", "machine": "kestrel"})];
         assert_eq!(holder(&unnamed, &gate()), None);
     }
 }
