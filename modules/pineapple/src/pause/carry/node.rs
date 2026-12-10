@@ -80,7 +80,9 @@ use std::path::Path;
 use serde_json::{Map, Value, json};
 
 use super::super::reach::{self, Reached};
+use super::super::words::followed;
 use super::super::{AT_ONCE, Runs, unstarted};
+use super::look::BROKE;
 use super::{Failed, Here, taken_away};
 
 /// mycelium's word for the acts on a machine's stops, said before `keep`
@@ -95,7 +97,8 @@ const UNREACHED: i32 = 69;
 /// How mycelium's client ends where a node refused the record it was
 /// asked to keep: one sent before the copy it holds, one too long, or
 /// one more than it holds. The refusal is of that record, whatever
-/// else the machine takes.
+/// else the machine takes, though a folder full of stops that stand
+/// refuses every stop after them.
 const REFUSED: i32 = 65;
 
 /// How mycelium's client ends where the act isn't for the machine, so
@@ -103,7 +106,7 @@ const REFUSED: i32 = 65;
 /// machine's, is from before the act; the client here is, which ends so
 /// on words it can't read as a command; and the machine doesn't take
 /// this one's word as its maker's, so its node is asked nothing.
-const UNKEPT: [i32; 4] = [78, 76, 64, 77];
+const UNKEPT: [i32; 4] = [NO_FOLDER, TOO_OLD, UNREAD_HERE, 77];
 
 /// What mycelium's client prints first once a node has kept a copy.
 const KEPT: &str = "kept";
@@ -130,9 +133,15 @@ const SENT: &str = "sent";
 /// it is, where the words as said may run to a whole message.
 pub(super) const WORDS_MOST: usize = 2_000;
 
-/// Of the ways [`UNKEPT`] names, those a machine's node answered
-/// itself: that it was told no folder, or is from before the act.
-const NODE_ANSWERED: [i32; 2] = [78, 76];
+/// Of the ways [`UNKEPT`] names, the one a machine's own node
+/// answers: that it was told no stops folder.
+const NO_FOLDER: i32 = 78;
+
+/// Of the ways [`UNKEPT`] names, the one that says something on the
+/// way is from before the act: this machine's node, its link to the
+/// other machine, or that machine's end of the link or its node. By
+/// its owners' word on 10 Dec, what mycelium says then names whose.
+const TOO_OLD: i32 = 76;
 
 /// Of the ways [`UNKEPT`] names, the one where the client here read no
 /// act in what it was asked and asked no node: it is from before the
@@ -144,6 +153,11 @@ const UNREAD_HERE: i32 = 64;
 /// What opens the line, told after why a run failed, of what the
 /// machine's node said when it was asked the act first.
 pub(super) const NODE_SAID: &str = "its node, asked first, said ";
+
+/// What opens the line, told after why a run failed, of what was said
+/// where something on the way was from before the act: it names
+/// none of them, and the words after it say whose.
+pub(super) const ACT_SAID: &str = "the act, asked first, was answered ";
 
 /// What opens the line, told after why a run failed, of what the
 /// client here said of an act it read none in.
@@ -243,6 +257,7 @@ pub(in crate::pause) fn read(
                 why: "mycelium answered nothing".to_owned(),
                 never_ran: false,
                 alone: false,
+                refused: false,
             });
         }
         Ok(text) => {
@@ -253,6 +268,7 @@ pub(in crate::pause) fn read(
                 ),
                 never_ran: false,
                 alone: false,
+                refused: false,
             });
         }
         Err(why) => why,
@@ -261,13 +277,16 @@ pub(in crate::pause) fn read(
     if let Some(status) = ended.filter(|status| UNKEPT.contains(status)) {
         let who = match status {
             UNREAD_HERE => Some(HERE_SAID),
-            status if NODE_ANSWERED.contains(&status) => Some(NODE_SAID),
+            NO_FOLDER => Some(NODE_SAID),
+            TOO_OLD => Some(ACT_SAID),
             _ => None,
         };
         return Answer::Unkept(who.map(|who| format!("{who}{}", reach::start_of(&why))));
     }
+    let refused = ended == Some(REFUSED);
     Answer::Failed(Failed {
-        alone: why.starts_with(unstarted) || ended == Some(REFUSED),
+        alone: refused || why.starts_with(unstarted),
+        refused,
         never_ran: ended == Some(UNREACHED),
         why: reach::without_begun(&why),
     })
@@ -300,6 +319,7 @@ pub(super) fn give(
             why: unnamed.to_owned(),
             never_ran: false,
             alone: true,
+            refused: false,
         };
         return at.iter().map(|_| Err(failed())).collect();
     };
@@ -342,10 +362,14 @@ pub(super) fn give(
                     .map(|_| ())
                     .map_err(|why| Failed {
                         alone: why.starts_with(&unstarted),
+                        refused: false,
                         never_ran: reach::didnt_run(&why),
+                        // The run's words cut on their own where the
+                        // two are long, so the journal's line keeps
+                        // how the run ended and who said the rest.
                         why: node.map_or_else(
                             || reach::without_begun(&why),
-                            |said| format!("{}\n{said}", reach::without_begun(&why)),
+                            |said| followed(&reach::without_begun(&why), BROKE, &said),
                         ),
                     }),
             }
@@ -372,19 +396,28 @@ mod tests {
     use serde_json::json;
 
     use super::{
-        Act, Answer, CUT, DROPPED, HERE_SAID, KEPT, NODE_SAID, Reached, WORDS_MOST, asked, copy,
-        read,
+        ACT_SAID, Act, Answer, CUT, DROPPED, HERE_SAID, KEPT, NODE_SAID, Reached, WORDS_MOST,
+        asked, copy, read,
     };
 
     /// How `answer` to an act that prints `done` reads: which way, and
-    /// for a failure whether it never ran, whether nothing was sent, and
-    /// why.
-    fn reads(answer: Result<&str, &str>, done: &str) -> (&'static str, bool, bool, String) {
+    /// for a failure whether it never ran, what it holds back, its
+    /// machine or, alone, the stop a node refused or one never sent,
+    /// and why.
+    fn reads(answer: Result<&str, &str>, done: &str) -> (&'static str, bool, &'static str, String) {
         let answer = answer.map(str::to_owned).map_err(str::to_owned);
         match read(answer, done, "mycelium can't run: ") {
-            Answer::Done => ("done", false, false, String::new()),
-            Answer::Unkept(why) => ("unkept", false, false, why.unwrap_or_default()),
-            Answer::Failed(failed) => ("failed", failed.never_ran, failed.alone, failed.why),
+            Answer::Done => ("done", false, "", String::new()),
+            Answer::Unkept(why) => ("unkept", false, "", why.unwrap_or_default()),
+            Answer::Failed(failed) => {
+                let holds = match (failed.alone, failed.refused) {
+                    (false, false) => "machine",
+                    (true, false) => "unsent",
+                    (true, true) => "refused",
+                    (false, true) => "refused, yet not alone",
+                };
+                ("failed", failed.never_ran, holds, failed.why)
+            }
         }
     }
 
@@ -435,7 +468,7 @@ mod tests {
 
     #[test]
     fn only_the_word_for_the_act_asked_reads_as_done() {
-        let done = ("done", false, false, String::new());
+        let done = ("done", false, "", String::new());
         assert_eq!(reads(Ok("kept\n"), KEPT), done, "a keep kept");
         assert_eq!(
             reads(Ok("dropped slack-C1-1.0\n"), DROPPED),
@@ -450,7 +483,7 @@ mod tests {
         ] {
             assert_eq!(
                 reads(Ok(said), KEPT),
-                ("failed", false, false, why.to_owned()),
+                ("failed", false, "machine", why.to_owned()),
                 "{said:?} doesn't say the copy is kept, so the stop is given again"
             );
         }
@@ -460,7 +493,7 @@ mod tests {
     fn how_the_client_ended_says_whether_the_run_is_asked_or_the_act_failed() {
         for (status, who) in [
             (78, Some(NODE_SAID)),
-            (76, Some(NODE_SAID)),
+            (76, Some(ACT_SAID)),
             (64, Some(HERE_SAID)),
             (77, None),
         ] {
@@ -469,7 +502,7 @@ mod tests {
             let told = who.map_or_else(String::new, |who| format!("{who}{said}"));
             assert_eq!(
                 reads(Err(&said), KEPT),
-                ("unkept", false, false, told),
+                ("unkept", false, "", told),
                 "ending {status}, the act isn't for the machine, and what a node said of \
                  why, or the client here of an act it read none in, is kept to tell"
             );
@@ -477,7 +510,7 @@ mod tests {
         let unreached = "mycelium: unreached: no link reaches room now (exit status: 69)";
         assert_eq!(
             reads(Err(unreached), KEPT),
-            ("failed", true, false, unreached.to_owned()),
+            ("failed", true, "machine", unreached.to_owned()),
             "one the act never reached never ran it, as a run that never ran"
         );
         for refused in [
@@ -486,9 +519,9 @@ mod tests {
         ] {
             assert_eq!(
                 reads(Err(refused), KEPT),
-                ("failed", false, true, refused.to_owned()),
+                ("failed", false, "refused", refused.to_owned()),
                 "a record a node refused failed alone, whatever else its machine takes, \
-                 and no run is asked"
+                 as one its node answered, and no run is asked"
             );
         }
         for said in [
@@ -499,14 +532,14 @@ mod tests {
         ] {
             assert_eq!(
                 reads(Err(said), KEPT),
-                ("failed", false, false, said.to_owned()),
+                ("failed", false, "machine", said.to_owned()),
                 "any other end is a failure that may have reached it, and no run is asked"
             );
         }
         let unsent = "mycelium can't run: Argument list too long (os error 7)";
         assert_eq!(
             reads(Err(unsent), KEPT),
-            ("failed", false, true, unsent.to_owned()),
+            ("failed", false, "unsent", unsent.to_owned()),
             "an act that couldn't start here sent nothing, so it too failed alone"
         );
     }

@@ -8,13 +8,15 @@ use std::fs;
 use std::path::Path;
 
 use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, copy, script, unreached};
-use pineapple::pause::{self, AT_ONCE, Plan, Took};
+use pineapple::pause::{self, AT_ONCE, Plan, SAID_MOST, Took, one_line};
 use pineapple::resume;
 use serde_json::{Value, json};
 
 use super::carry::{gave, heard, keep};
 use super::realms::LINK_DOWN;
 use super::{Machine, asked_with, json, machine, plan, resumed, scratch};
+
+mod refused;
 
 /// The name the stop of these cases is kept under here.
 const NAME: &str = "slack-C1-1.000000";
@@ -485,6 +487,27 @@ fn a_run_that_fails_after_the_act_is_told_with_what_the_node_said_of_the_act() {
             ..gave(NAME, "bare", Gift::Stop)
         },
         "why the run failed, and then why the node left it to a run"
+    );
+
+    let ended = "(exit status: 255)";
+    let wordy = format!("{}\n{ended}", "x".repeat(SAID_MOST));
+    here.refusal = Some(Box::leak(wordy.into_boxed_str()));
+    let gives = look(
+        &mut Carrier::default(),
+        &naming(&["bare"]),
+        &state,
+        0,
+        &mut here,
+    );
+    let told = one_line(gives[0].failed.as_deref().expect("it failed again"), "; ");
+    let kept = format!(
+        "x; {ended}; its node, asked first, said mycelium: no-folder: bare's node keeps \
+         no stops folder (exit status: 78)"
+    );
+    assert!(
+        told.ends_with(&kept) && told.chars().count() == SAID_MOST,
+        "a run that said much is cut on its own, so the journal's line keeps how it \
+         ended and who said what follows: {told}"
     );
 }
 
