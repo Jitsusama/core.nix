@@ -2,9 +2,11 @@
 // the shell runs it in: what it asks shown whole as the talk's first exchange, with what it
 // takes; his words answering it, a choice by its label or value or his own words where it
 // takes them, and nothing where it takes neither; and his answer sent, then answered or
-// working, or not delivered and why. The `a-talk-answers-what-its-session-asks` check copies
-// launcher/TalkAnswers.js, the TalkLine.js, Told.js and TalkNotes.js it reads and
-// tests/lib/Expect.js beside this file and runs `qml -platform offscreen talk-answers.qml`.
+// working, or not delivered and why; and the id his answer names its talk by, minted and
+// known at the edges of the agents daemon's rule. The `a-talk-answers-what-its-session-asks`
+// check copies launcher/AnswerIds.js and launcher/TalkAnswers.js, with the files they read,
+// and tests/lib/Expect.js beside this file and runs `qml -platform offscreen
+// talk-answers.qml`.
 import QtQuick
 import "Expect.js" as Expect
 import "launcher/AnswerIds.js" as AnswerIds
@@ -404,18 +406,22 @@ QtObject {
                 [[true, true], [true, true], [true, true]]);
             Expect.same("a part of a millisecond is rounded away", minted[0],
                 `answer-${at}-7`);
-            // The recogniser at the edges of the daemon's rule: the most it counts in and
-            // one past it, in either part, a number longer than any it counts in, a zero
-            // before a number, a part missing, a line end after it, and what isn't text.
-            const ids = ["answer-0-0", "answer-1-18446744073709551615",
-                "answer-18446744073709551615-1", "answer-1-18446744073709551616",
-                "answer-18446744073709551616-1", "answer-100000000000000000000-1",
-                "answer-01-1", "answer-1-01", "answer-1-", "answer-1-1\n", ["answer-1-1"],
-                11, null, undefined];
+            // The recogniser at the edges of the daemon's rule, the shell's one table of
+            // them: one as minted, the least and the most it counts in, and one past it in
+            // either part, a number longer than any it counts in, a zero before a number,
+            // a sign or a gap in one, a part missing or one too many, other letters before,
+            // after or in another case, a line end after it, and what isn't text.
+            const most = "18446744073709551615";
+            const known = ["answer-1796851844785-2", "answer-0-0", `answer-1-${most}`,
+                `answer-${most}-1`, `answer-${most}-${most}`];
+            const unknown = ["answer-1-18446744073709551616", "answer-18446744073709551616-1",
+                "answer-100000000000000000000-1", "answer-01-1", "answer-1-01", "answer-+7-1",
+                "answer-7 -1", "answer-1-", "answer--1", "answer-1", "answer-1-2-3",
+                "Answer-1-2", "t-answer-1-2", "answer-1-2 ", "answer-1-1\n", "",
+                ["answer-1-1"], 11, null, undefined];
             Expect.same("an answer's id is known by the agents daemon's rule, and only as text",
-                ids.map(id => AnswerIds.names(id)),
-                [true, true, true, false, false, false, false, false, false, false, false,
-                    false, false, false]);
+                [known.filter(id => !AnswerIds.names(id)),
+                    unknown.filter(id => AnswerIds.names(id))], [[], []]);
             // A receipt turns the answer whose talk it names, and no other that names one,
             // wherever it sits among a session's receipts, which the daemon serves three
             // of: it guards this lookup, since one read by the first receipt alone, or by
@@ -475,9 +481,10 @@ QtObject {
                         .map(each => each.stage)],
                 [[["failed", true]], ["failed"]]);
             // The node's word of an answer laid in, and what whoever gave it is told: that
-            // it's answered where its session said first that it took it, whatever the node
-            // says, else the node's own word, of one its session took nothing of too. By
-            // the answer itself among a session's several, and of one no longer kept.
+            // it's answered where its session said first that it took it, and refused, with
+            // the why its Talk reads, where it said first that it took nothing of it,
+            // whatever the node says; else the node's own word. By the answer itself among
+            // a session's several, and of one no longer kept.
             const nodePut = { put: true, why: "", unheard: false };
             const nodeSilent = { put: false, why: "", unheard: true };
             const nodeNo = { put: false, why: "no", unheard: false };
@@ -485,23 +492,25 @@ QtObject {
                 { at: new Date(at + 5000).toISOString(), talk: AnswerIds.minted(at + 5000, 6) });
             const sentOther = Object.assign({}, tookOther, { stage: "sent", taken: false });
             const answeredTold = { put: true, why: "", unheard: false };
+            const refusedTold = { put: false, why: "it took nothing", unheard: false,
+                refused: true };
             const laidAs = (list, node) => {
                 const heard = Answers.laid(list, sentTo, node);
                 return [heard.kept.map(each => each.stage),
                     heard.told === node ? "the node's" : heard.told];
             };
             Expect.same("the giver of an answer is told it's answered where its session took"
-                + " it first, whatever the node says, else the node's own word, by that"
-                + " answer among its session's",
+                + " it first, and refused where it took nothing of it first, whatever the"
+                + " node says, else the node's own word, by that answer among its session's",
                 [laidAs(early, nodePut), laidAs(tookSent, nodeSilent), laidAs(tookSent, nodeNo),
                     laidAs([sentTo], nodeSilent), laidAs([tookOther, sentTo], nodeSilent),
                     laidAs([sentOther, tookSent[0]], nodeSilent), laidAs(undefined, nodePut),
                     laidAs([tookOther], nodeNo), laidAs(tookThenRefused, nodePut)],
-                [[["failed"], "the node's"], [["answered"], answeredTold],
+                [[["failed"], refusedTold], [["answered"], answeredTold],
                     [["answered"], answeredTold], [["unheard"], "the node's"],
                     [["answered", "unheard"], "the node's"],
                     [["sent", "answered"], answeredTold], [[], "the node's"],
-                    [["answered"], "the node's"], [["failed"], "the node's"]]);
+                    [["answered"], "the node's"], [["failed"], refusedTold]]);
             // What the journal says of each answer turned, once: by its talk, what the node
             // had said of it, and its session's own why by that talk's receipt, cut short.
             // And the words to take back from his field: those of one the node said it

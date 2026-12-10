@@ -1782,9 +1782,11 @@ Provider {
             const left = Object.assign({}, provider.lookAnswers);
             if (left[one.id]?.sent !== sent)
                 return;
-            // Refused here before it went (answerKept's walk or second answer): what it stood
-            // as before is kept, an earlier failure still said, so its choices stay, and the
-            // foot says the shell's why, as For You's own want answers do, never the node's.
+            // Refused here before it went (answerKept's walk or second answer), or by its
+            // session, which said it took nothing of it before the node said it was put:
+            // what it stood as before is kept, an earlier failure still said, so its choices
+            // stay, and the foot says the shell's why, as For You's own want answers do,
+            // never the node's.
             if (refused !== undefined) {
                 console.info(`Now: look ${Presented.quoted(one.id)} wasn't answered: ${refused}`);
                 if (before === undefined)
@@ -1837,7 +1839,8 @@ Provider {
     // every word, raised under the same id, is never answered by his answer to the first
     // (#9167's round); `heard(put, answer, reached,
     // refused)` hears it as a steer's is, one gone unheard as dropped, one the node refused
-    // with its why, and one answerKept refused before it went with the shell's own.
+    // with its why, and one answerKept refused before it went, or whose session took nothing
+    // of it first, with the shell's own.
     function wantAnswered(told, choice, heard) {
         const agents = provider.source("agents");
         if (!agents) {

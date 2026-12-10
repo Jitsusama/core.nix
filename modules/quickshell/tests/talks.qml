@@ -85,22 +85,14 @@ ShellRoot {
                 // The record of how a session took an answer of his is no talk, though
                 // its delivered line holds words: none is listed, none folded for the
                 // rows and drafts that read the talks whole, and one named almost so is
-                // a talk as any other.
+                // a talk as any other. So is one whose id is a list holding an answer's:
+                // only text names one (tests/talk-answers.qml holds the rule's edges).
                 expect("the record of how a session took an answer is no talk of its session's,"
-                    + " and one named almost so is",
+                    + " and one named almost so is, as is one whose id is a list holding one",
                     orchestrators.talks.A117.length === 1
-                        && heard("A118") === "named almost as an answer",
-                    JSON.stringify([orchestrators.talks.A117, heard("A118")]));
-                const ids = ["answer-1796851844785-2", "answer-0-0",
-                    "answer-18446744073709551615-18446744073709551615", "answer-01-2",
-                    "answer-1-02", "answer-18446744073709551616-1", "answer-1-2-3", "answer-1-",
-                    "answer--1", "answer-1", "Answer-1-2", "t-answer-1-2", "answer-1-2 ", ""];
-                expect("an answer's record is told by its id as the agents daemon tells it:"
-                    + " two whole numbers written as themselves, each within what it counts in",
-                    JSON.stringify(ids.map(id => orchestrators.answers(id)))
-                        === JSON.stringify([true, true, true, false, false, false, false,
-                            false, false, false, false, false, false, false]),
-                    JSON.stringify(ids.map(id => orchestrators.answers(id))));
+                        && heard("A118") === "named almost as an answer"
+                        && heard("A119") === "a list for its id",
+                    JSON.stringify([orchestrators.talks.A117, heard("A118"), heard("A119")]));
                 expect("a talk delivered says so", orchestrators.talksOf("A117")[0].side
                     === orchestrators.stageSaid({ stage: "delivered", after: "" }),
                     orchestrators.talksOf("A117")[0].side);
@@ -182,7 +174,9 @@ ShellRoot {
                             root.talk("A117", "answer-1796851844785-2",
                                 [root.delivered("25", "merge it")]),
                             root.talk("A118", "answer-01-2",
-                                [root.delivered("26", "named almost as an answer")])
+                                [root.delivered("26", "named almost as an answer")]),
+                            root.talk("A119", ["answer-5-5"],
+                                [root.delivered("27", "a list for its id")])
                         ] };
                     } else if (ask.ask === "watch"
                         && (ask.kind === "session" || ask.kind === "run")) {
