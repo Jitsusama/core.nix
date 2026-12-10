@@ -34,11 +34,14 @@ QtObject {
             "  start   a\tcell  now", "start a fresh cloud pi session for it",
             "start 3 cells", "start 12 cells", "start me another cell",
             "start a cell: is the gate red?", "start a cell to ask: why is the gate red?",
-            // A task that asks is still a task: set off by a colon however short, or going
-            // on three words past the thing it starts in a line of more than six words.
+            // A task that asks is still a task: set off by a colon however short and
+            // wherever the colon stands, or asking past the third word after the thing
+            // it starts in a line of more than six words.
             "start a cell: gate red?", "start a cell to review this change?", "start 10 cells",
             "please spin up a cloud cell to see why it is red?",
-            "please start a cell to review this?"];
+            "start a cell now: gate red?", "start a cell for this: is it red?",
+            "please start a cell : is the gate red ?",
+            "please start a new cell to review this change?"];
         Expect.same("a line that begins by starting a cell or a session begins a start",
             begun.filter(line => !Starts.begins(line)), []);
         // Any other line goes to the void as it always did: one that only mentions a cell,
@@ -50,28 +53,36 @@ QtObject {
             "spin a cell up", "started a cell yesterday", "cell start", "start upcell"];
         // A line that names a cell or a session among its first words for another reason
         // is the void's too, each of these started as a cloud cell of his own before: one
-        // that forbids, one about a session there already, one that asks.
+        // that forbids, one about a session there already. A count of none forbids.
         const turned = ["start no cells until I say so", "start by reviewing the cell layout",
             "start with session TERN02: ask it why it stalled", "start the session over",
-            "start a cell? or wait", "spawn nothing, the cells are fine",
-            "please start without a session", "start 300 cells",
-            // A count of none forbids, and a question asks however its mark is set:
-            // rounded by more, standing alone, or ending a line that is only its beginning.
-            "start 0 cells until I say so", "start 00 cells", "start a cell ?",
-            "start a cell ? or wait for the gate to end", "start a cell?!", "start a cell?\"",
-            "start a cell now?", "start a cell for this?", "please start a session (now)?",
-            // Kind words ahead of it make a line longer, never less a question: what tells
-            // is how few words follow the thing, two at most.
-            "please spin up a cloud cell now?", "please spin up a cloud cell for this?",
-            "start a cell or wait?", "start a cell?! and then tell me how it went today",
-            // Six words in all that end by asking ask, as they always did, however many
-            // follow the thing: told by those alone, each of these began a paid cell where
-            // it had asked the void (a council, 2026-12-09).
-            "start a cell or not yet?", "start a cell for the gate?",
-            "spawn cells or hold off first?", "start a session for me, yes?",
-            "start a cell to review this?", "start cells for all of these?"];
+            "spawn nothing, the cells are fine", "please start without a session",
+            "start 300 cells", "start 0 cells until I say so", "start 00 cells"];
         Expect.same("a line whose start verb turns elsewhere before its cell is the void's",
             turned.filter(line => Starts.begins(line)), []);
+        // A question asks however its mark is set: on the thing, rounded by more,
+        // standing alone, or ending a line that is only its beginning.
+        const queried = ["start a cell? or wait", "start a cell ?",
+            "start a cell ? or wait for the gate to end", "start a cell?!", "start a cell?\"",
+            "start a cell now?", "start a cell for this?", "please start a session (now)?",
+            "start a cell or wait?", "start a cell?! and then tell me how it went today",
+            // Six words in all that end by asking ask, however many follow the thing: told
+            // by those alone, each began a paid cell (a council, 2026-12-09).
+            "start a cell or not yet?", "start a cell for the gate?",
+            "spawn cells or hold off first?", "start a session for me, yes?",
+            "start a cell to review this?", "start cells for all of these?",
+            // What leads the thing makes a line longer, never less a question: counted
+            // from its first word, each of these began a paid cell (a council, 2026-12-10).
+            "please spin up a cloud cell now?", "please spin up a cloud cell for this?",
+            "please spin up a cloud cell or not yet?", "please start a cell to review this?",
+            "start up a fresh cloud pi session for the gate?",
+            // A mark standing alone further on is its word's, and a mark with more said
+            // after it still asks.
+            "start a cell or not yet ?", "please start a new cell for this ?",
+            "start a cell now? or wait for the gate", "start a session or not? I can't tell",
+            "please start a cell or wait ?! the gate is still red"];
+        Expect.same("a line that asks as it begins is the void's, however led or marked",
+            queried.filter(line => Starts.begins(line)), []);
         Expect.same("a line that doesn't begin by starting one is the void's",
             voids.filter(line => Starts.begins(line)), []);
         Expect.same("nothing typed, or no words at all, begins nothing",

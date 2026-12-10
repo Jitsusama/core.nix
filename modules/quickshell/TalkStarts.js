@@ -60,10 +60,12 @@ const BETWEEN = /\s+/u;
 // What rounds a word's end.
 const ENDS = /[^a-z0-9]+$/u;
 
-// How many words may follow the thing a line starts and still be only how it
-// begins, as "now" and "for this": a third makes it a task, in a line longer
-// than WITHIN words.
-const AFTER = 2;
+// How many words after the thing a line starts may still be only how it
+// begins, as "now" and "or not yet": a mark on a fourth asks about its task.
+const AFTER = 3;
+
+// A line of so few words in all is only how it begins, however they fall.
+const SHORT = 6;
 
 // Whether a word as typed ends with `mark` among what rounds it.
 function endsBy(typed, mark) {
@@ -77,24 +79,34 @@ function asking(typed) {
     return endsBy(typed, "?");
 }
 
+// His words `typed` with each mark standing alone joined to the word before
+// it, so "start a cell or not yet ?" asks as "yet?" does.
+function joined(typed) {
+    const said = [];
+    for (const word of typed) {
+        if (said.length > 0 && word.replace(ROUND, "") === "") {
+            said[said.length - 1] += word;
+        } else {
+            said.push(word);
+        }
+    }
+    return said;
+}
+
 // Whether a line whose thing to start is its word `at` asks rather than tells:
-// the thing asks, a mark alone follows it ("start a cell ?"), or the whole line is
-// only how it begins and ends by asking ("start a cell now?"). A line that goes
-// on past that and asks further on is a start whose task is a question, and so
-// is any that sets its task off by a colon ("start a cell: is the gate red?").
-// How it begins is told two ways, and either is enough. By the words after
-// the thing: held to six words in all alone, "please spin up a cloud cell
-// now?" started a paid cell and "start a cell: gate red?" went to the void
-// (a council, 2026-12-09). And by those six words in all still: told by the
-// words after the thing alone, "start a cell or not yet?" began a start where
-// it had asked the void (the council on that change, the same day). A
-// question that starts a paid cell costs more than a short task the void is
-// asked to start, so where either says it asks, it asks.
+// the thing asks, or a word after it does that's still how the line begins,
+// one of the AFTER next or any in a line of SHORT words, whatever leads the
+// thing: counted from the line's first word, "please spin up a cloud cell or
+// not yet?" started a paid cell, and so did "start a cell now? or wait", read
+// at its last word alone (a council, 2026-12-10). What a colon sets off is the
+// task (TalkPuts.js's endsAt), and a task that asks is still a start, as is
+// one that asks further on. A question that starts a paid cell costs more than
+// a short task the void is asked to start, so where a line may ask, it asks.
 function asks(typed, at) {
-    const next = String(typed[at + 1] ?? "");
-    const brief = typed.length - 1 - at <= AFTER || typed.length <= WITHIN;
-    return asking(typed[at]) || (next !== "" && next.replace(ROUND, "") === "" && asking(next))
-        || (!endsBy(typed[at], ":") && brief && asking(typed[typed.length - 1]));
+    const said = joined(typed);
+    const reach = said.length <= SHORT ? said.length : at + AFTER;
+    return asking(said[at])
+        || said.slice(at + 1, Math.min(Puts.endsAt(said, at), reach) + 1).some(asking);
 }
 
 // Where the thing a line starts stands among its words `typed`, lower-cased
