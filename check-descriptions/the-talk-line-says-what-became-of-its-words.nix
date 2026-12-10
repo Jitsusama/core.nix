@@ -36,10 +36,11 @@
   only by the hold it started under on the machine holding it,
   the void told that it started and the cell's address, or
   that it failed and why, then his words whole, and any other line, one that forbids by
-  word or by a count of none, asks however its mark is set, on the thing it starts, on
-  one of the three words after it whatever leads it, or anywhere in six words in all, a
-  mark standing alone read with the word before it and no colon before the mark setting
-  a task off, or speaks of a
+  word or by a count of none, asks however its mark is set, on the thing it starts or a
+  word before it, on one of the three words after it whatever leads it, or on its last
+  word, a mark standing alone read with the word before it and a wide mark as his own,
+  no colon setting a task off but one on the thing or, in more than six words, on one of
+  the three after it, and never one in a word of marks alone, or speaks of a
   session there already among them, is the void's; and a line said over a window the agents
   daemon names
   no session for is said over the cell whose own window it is, pane said or not, else over
