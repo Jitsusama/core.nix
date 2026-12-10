@@ -28,7 +28,7 @@ in
       or under the user's runtime folder: the disk's page is then mounted
       at disk/ and reads its feed from there. Left null, on a machine with
       no such daemon, the page is neither mounted nor listed. The daemon
-      lands apart from the page, as modules/disk-account: until a machine
+      lands apart from the page, in a module of its own: until a machine
       runs it nothing answers here, and the page says it isn't hearing the
       disk's account. Whatever does answer here is drawn as the disk's
       account, so name only that daemon's socket.
