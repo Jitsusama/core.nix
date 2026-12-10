@@ -3583,4 +3583,42 @@ mod tests {
             "it is still asked to update"
         );
     }
+
+    // The owner's seat, 10 December 2026 (bfa76e77): the far end of a
+    // link holds a start for its restarting node no longer than the
+    // start's asker waits, which the asking end says on the frame. A
+    // node that asks through an end another machine dialled knows
+    // that wait and its end does not, so the node hands it with the
+    // ask.
+    #[tokio::test]
+    async fn a_node_hands_a_dialled_link_how_long_a_starts_asker_still_waits() {
+        let asks = Asks::default();
+        let mut link = Link::carried_by(&asks).await;
+        let start: Start =
+            serde_json::from_value(json!({"work": {}, "command": ["pi"]})).expect("a start");
+        let mut asking = tokio::spawn({
+            let asks = asks.clone();
+            async move {
+                asks.ask_within("tern", start, Duration::from_secs(40))
+                    .await
+            }
+        });
+        let crossed = tokio::select! {
+            biased;
+            crossed = link.heard() => crossed,
+            said = &mut asking => panic!("the link was handed no start: {said:?}"),
+        };
+        let handed: Value = serde_json::from_str(&crossed).expect("a line of JSON");
+        assert!(
+            handed["asked"]["Start"].is_object(),
+            "the node hands the start: {crossed}"
+        );
+        assert!(
+            handed["within"]
+                .as_u64()
+                .is_some_and(|within| (20_000..=40_000).contains(&within)),
+            "with what is left of its asker's forty seconds, in milliseconds: {crossed}"
+        );
+        asking.abort();
+    }
 }
