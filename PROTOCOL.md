@@ -10064,7 +10064,12 @@ said where it is read: `fence`, `ran` and `folder`, and `held` and
 `starter` where the passages on those say each is kept; and `run`,
 when the run of the node that kept it began, in milliseconds since
 the epoch, which says which run of the node told the carry (The
-Socket), as the line a node keeps of a person's carry says too.
+Socket). The line kept as a carry of a session here is told says
+it, a person's carry and a seat's own among them. The lines kept
+beside it by the carry's id, of how it fared, say none, nor does
+the line kept by a start's name where a start went unanswered, nor
+a line a build from before the word kept, nor the line a node
+keeps of a carry it asked of another machine's sessions.
 
 The steer says too, as `takes`, what the machine it goes to takes:
 the line that machine declares as `carry_takes` (The Socket), copied
@@ -16596,8 +16601,15 @@ carried on from the memory of the node that told it, so the node
 carries that one on no more, and the next asking tells the
 session again; which run ordered one is read off its line's
 `run`, not off the clock, and a line that says no `run`, or one
-that is no whole number, is read by its time, as another run's
-where it was ordered before this node began; but a session
+the node can't read as a whole number of 64 signed bits (a text,
+a number written with a point or an exponent, whole or not, and
+one past 64 signed bits that the node still reads as a number,
+among them), is read by its time,
+as another run's where it was ordered before this node began and
+as this run's where since; a line whose `run` is a number past
+what the node reads as any number is no line it can read, and is
+passed over whole as a torn line is; two runs that began in the
+same millisecond read as one; but a session
 gathering that carry still, or one a
 command told and waits on by itself, which outlives the node, may
 then be told a second carry while the first is gathered); and a
@@ -21829,8 +21841,9 @@ hold's seat asked before, or told that seat to carry itself within
 the minute, so a hold has one such carry at a time and one told a
 minute; where its record of carries keeps any carry of that seat
 from here as carrying still, or as ordered by this run of the node
-(its line's `run`; a line that says none, or one that is no whole
-number, is read by its time, as ordered since this node began),
+(its line's `run`; a line that says none, or one the node can't
+read as a whole number of 64 signed bits, is read by its time: as
+this run's where it was ordered since this node began),
 one a program asked of it among them (The Socket,
 `"CarryAsked"`), or can't be read, which
 is read at each judging, the one after the room's yes too; and
