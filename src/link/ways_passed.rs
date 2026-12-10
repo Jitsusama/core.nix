@@ -1304,8 +1304,103 @@ mod tests {
                 passer(dir.path(), "osprey", now).0,
                 dated(dir.path(), "osprey", now)
             ),
-            ("osprey".to_owned(), later),
-            "another end's word moves its time and leaves it its machine's"
+            ("osprey".to_owned(), own),
+            "another end's later word leaves it as it is, name and time"
+        );
+    }
+
+    /// Kestrel's passing over a link with tern, which has said its
+    /// own way over it as of `now`, so it passes ways on.
+    fn with_tern_vouched(folder: &std::path::Path, now: Timestamp) -> Passing {
+        holds(folder, "tern", "tern", now - SignedDuration::from_mins(10));
+        linked_with(folder, "tern")
+    }
+
+    // Our council on the maker's word standing three hours (000024,
+    // G1, G5, G10) and the security desk (ba27e63a), 10 December
+    // 2026: the same way said as of later by ANY end that passes
+    // ways on moved a record's time and kept its name, so a room
+    // beside this one kept the maker's name on a way for as long as
+    // it said the way, though the maker had let that machine go. A
+    // record's time now moves on the word of the end it was heard
+    // from alone: another end's leaves a record under three hours
+    // old as it is.
+    #[test]
+    fn another_ends_later_word_leaves_a_record_under_three_hours_old_as_it_is() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let second = SignedDuration::from_secs(1);
+        let said = now - SignedDuration::from_hours(3) + second;
+        holds(dir.path(), "osprey", "heron", said);
+        let mut passing = with_tern_vouched(dir.path(), now);
+        let later = now - SignedDuration::from_mins(5);
+        let maker = Maker::Another("heron".to_owned());
+        passing.hear(vec![says("osprey", later)], now, &maker);
+        assert_eq!(
+            (
+                passer(dir.path(), "osprey", now).0,
+                dated(dir.path(), "osprey", now)
+            ),
+            ("heron".to_owned(), said),
+            "the maker's name stands at the maker's time, a second short of three hours"
+        );
+    }
+
+    // And so that no way lapses for the silence of the end it was
+    // first heard from, nor flaps as its day runs out: once the time
+    // held is three hours old, another end's later word takes the
+    // record as that end's own, at the time it says. The name it was
+    // heard under goes with its time, so none outlives three hours
+    // of its own end's silence.
+    #[test]
+    fn another_ends_later_word_takes_a_record_three_hours_old_as_its_own() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        holds(
+            dir.path(),
+            "osprey",
+            "heron",
+            now - SignedDuration::from_hours(3),
+        );
+        let mut passing = with_tern_vouched(dir.path(), now);
+        let later = now - SignedDuration::from_mins(5);
+        let maker = Maker::Another("heron".to_owned());
+        passing.hear(vec![says("osprey", later)], now, &maker);
+        assert_eq!(
+            (
+                passer(dir.path(), "osprey", now).0,
+                dated(dir.path(), "osprey", now)
+            ),
+            ("tern".to_owned(), later),
+            "the way is kept as heard from the end that says it now"
+        );
+    }
+
+    // The maker is the one end trusted for every name, so its word
+    // takes back a record another end's word holds as it does one
+    // its machine's own word holds: else a room that said a way
+    // first, or took it while the maker was silent, would keep the
+    // maker's name off it for as long as it went on saying it.
+    #[test]
+    fn the_makers_word_takes_back_a_record_heard_from_another_end() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        holds(
+            dir.path(),
+            "osprey",
+            "tern",
+            now - SignedDuration::from_mins(10),
+        );
+        let said = now - SignedDuration::from_mins(40);
+        let mut passing = linked_with(dir.path(), "heron");
+        passing.hear(vec![says("osprey", said)], now, &Maker::TheOther);
+        assert_eq!(
+            (
+                passer(dir.path(), "osprey", now).0,
+                dated(dir.path(), "osprey", now)
+            ),
+            ("heron".to_owned(), said),
+            "the way is kept as heard from the maker, at the time the maker says"
         );
     }
 
