@@ -236,8 +236,9 @@ in
   # keyTimed's callers in Launcher.qml says its key is, a key listed without
   # an answer and the answer late count its letters, and a program's lagging
   # drawer says its desktop entry's id, never its name; pacing.qml holds the
-  # ids said as program. Asked to say every arrow's move, or to hold open the
-  # quiet Agents' wrapping gives a key, it refuses, the second in its journal,
+  # ids said as program. Asked to say every arrow's move, to hold the rows run
+  # once it is gone, or to hold open the quiet Agents' wrapping gives a key, it
+  # refuses, the last two in its journal,
   # as it refuses to say how a source's search stands, its head saying none,
   # and it names no row its sources made and gives no trace of his steps
   # (modules/quickshell/tests/lagging-keys-on-niri-test.py).
