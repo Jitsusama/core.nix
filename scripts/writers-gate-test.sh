@@ -1102,6 +1102,37 @@ GIT_NAMESPACE=elsewhere attempt "${plain}" "${more_tip}"
 check 0 has "${log}" "and unset here: GIT_NAMESPACE: git answers for the checkout this is run in" \
   "a run asked with a namespace named says so and runs in its own checkout"
 tests_at "${more_tip}" "and its tests run at the tip in its own tip's checkout"
+# The six names the gate set aside by hand before it asked git for
+# its list are set aside still, whatever git lists: one that listed
+# fewer would hand GIT_DIR through. The git here lists what
+# `git-lists` holds.
+printf '#!%s\n' "${BASH}" > "${work}/bin/git"
+cat >> "${work}/bin/git" << GIT
+if [[ "\$*" == "rev-parse --local-env-vars" ]]; then
+  cat "${work}/git-lists"
+  exit 0
+fi
+exec "${real_git}" "\$@"
+GIT
+chmod +x "${work}/bin/git"
+echo GIT_CONFIG_COUNT > "${work}/git-lists"
+orders
+mac_fetched
+shell_says
+GIT_DIR="${work}/theirs/.git" attempt "${plain}" "${more_tip}"
+check 0 has "${log}" "set where this was asked, and unset here: GIT_DIR: git answers" \
+  "a run asked with GIT_DIR set, of a git that doesn't list it, says so and runs in its own checkout"
+tests_at "${more_tip}" "and its tests run at the tip in its own tip's checkout"
+theirs_as_made "and the repository GIT_DIR named is left as it was"
+# A line of git's list that is no name of git's is unset on nobody's
+# word: the run ends before it reads a thing, saying which.
+printf '%s\n' GIT_DIR PATH > "${work}/git-lists"
+orders
+attempt "${plain}" "${more_tip}"
+rm -f "${work}/bin/git" "${work}/git-lists"
+check 2 has "${log}" "git lists PATH among the names it reads a repository by, which is no name" \
+  "a git that lists a name that is none of git's ends the gate, saying so"
+check 2 lacks "${cargos}" "fmt" "with no lint run"
 # The file a checkout is held by is never a link: one laid under that
 # name is not opened, so what it names is neither emptied nor held,
 # and the run ends before it lays anything.
