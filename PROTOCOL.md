@@ -2136,9 +2136,9 @@ The lines are:
    link takes the names it lists from a worker's session that
    says them, and a worker's socket counts them among the names
    other sessions go by, so a worker's `Presence` is refused
-   each of them, and that presence's id, for as long as the
-   store keeps it: a presence that names a machine reads as
-   living in every reading (The Socket, below). A name such a
+   each of them, and that presence's id (The Socket, below),
+   for as long as the store keeps it: a presence that names a
+   machine reads as living in every reading. A name such a
    presence lists is so in doubt, neither free nor answered.
    The listing shows its session under its id and the first
    address it lists, and a worker is refused those and each
