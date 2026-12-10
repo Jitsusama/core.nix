@@ -64839,14 +64839,23 @@ mod tests {
     /// answered with, each as JSON, and what its node was asked for
     /// them.
     async fn arrival_asked_after_of_skiff(carrier: Carrier) -> (Vec<Value>, Vec<Value>) {
+        let asked = "{\"Unbegun\":{\"ask\":1,\"session\":\"s-harbour\"}}\n\
+                     {\"Unbegun\":{\"ask\":2,\"session\":\"s-harbour\",\"held\":\"0a1b2c3d\"}}\n";
+        arrivals_asked_after_of_skiff(carrier, asked).await
+    }
+
+    /// As [`arrival_asked_after_of_skiff`], the two asks being the
+    /// lines `asked`, numbered 1 and 2.
+    async fn arrivals_asked_after_of_skiff(
+        carrier: Carrier,
+        asked: &str,
+    ) -> (Vec<Value>, Vec<Value>) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("room");
         std::fs::create_dir_all(&kept).expect("its folder");
         let starting = steering(&kept);
         let mut asks = braking_node(&starting.node);
         let (mut lines, mut far) = skiff_opened_by(carrier, &kept, starting).await;
-        let asked = "{\"Unbegun\":{\"ask\":1,\"session\":\"s-harbour\"}}\n\
-                     {\"Unbegun\":{\"ask\":2,\"session\":\"s-harbour\",\"held\":\"0a1b2c3d\"}}\n";
         far.write_all(asked.as_bytes()).await.expect("it asks");
         let mut answers = started_for(&mut lines, &[1, 2]).await;
         let answers = [1, 2].map(|ask| answers.remove(&ask).expect("answered"));
@@ -64903,14 +64912,57 @@ mod tests {
         );
         assert_eq!(asked, [Value::Null; 0], "and its node is asked nothing");
         let said = crate::lines::said().into_iter().skip(before);
-        let said: Vec<_> = said.filter(|line| line.ends_with(why)).collect();
-        let line =
-            format!("kestrel asked whether an arrival began no session here, refused: {why}");
+        let said: Vec<_> = said.filter(|line| line.contains(why)).collect();
+        let line = format!(
+            "kestrel asked whether an arrival began no session here, refused: {why}; said \
+             once a reason while this link stands"
+        );
         assert_eq!(
             said,
-            [line.clone(), line],
-            "and skiff's log says who was refused, and why"
+            [line],
+            "and skiff's log says who was refused, and why, once for the two"
         );
+    }
+
+    // A reader of the first head, 10 December 2026: the end handed its
+    // node a session and a hold of any length, and each was said in
+    // a log line as long. A session is named in 128 bytes at the
+    // most and a hold in 64, so an ask that names more is refused at
+    // this end in one fixed line, its node asked nothing, and the
+    // log says so once while the link stands.
+    #[tokio::test]
+    async fn an_ask_after_an_arrival_that_names_more_than_its_bound_is_refused_at_the_end() {
+        let (session, hold) = ("s".repeat(129), "h".repeat(65));
+        let asked = format!(
+            "{{\"Unbegun\":{{\"ask\":1,\"session\":\"{session}\"}}}}\n\
+             {{\"Unbegun\":{{\"ask\":2,\"session\":\"s-harbour\",\"held\":\"{hold}\"}}}}\n"
+        );
+        let before = crate::lines::said().len();
+        let (answers, node_asked) = arrivals_asked_after_of_skiff(Carrier::Maker, &asked).await;
+        let why = "skiff takes no ask after an arrival that names a session past 128 bytes \
+                   or a hold past 64";
+        let refused = json!({"Err": why});
+        assert_eq!(
+            answers,
+            [refused.clone(), refused],
+            "each is refused in the one line"
+        );
+        assert_eq!(
+            node_asked,
+            [Value::Null; 0],
+            "and its node is asked nothing"
+        );
+        let said = crate::lines::said().into_iter().skip(before);
+        let said: Vec<_> = said.filter(|line| line.contains(why)).collect();
+        assert_eq!(said.len(), 1, "said once for the two: {said:?}");
+        // At the bound each is handed on as it was.
+        let (session, hold) = ("s".repeat(128), "h".repeat(64));
+        let asked = format!(
+            "{{\"Unbegun\":{{\"ask\":1,\"session\":\"{session}\"}}}}\n\
+             {{\"Unbegun\":{{\"ask\":2,\"session\":\"s-harbour\",\"held\":\"{hold}\"}}}}\n"
+        );
+        let (_, node_asked) = arrivals_asked_after_of_skiff(Carrier::Maker, &asked).await;
+        assert_eq!(node_asked.len(), 2, "one that names no more is handed on");
     }
 
     // Council 000156, 7 December 2026: a room's node that was asked

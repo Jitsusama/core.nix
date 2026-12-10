@@ -50,6 +50,29 @@ fn holds(room: &Shared<Memory>, id: &str, command: &[String]) -> LetGo {
     LetGo(vec![holder, program])
 }
 
+/// The command the arrival of HARBOR's session is started with, as
+/// [`MAKER`]'s carry asks it of skiff.
+fn arrival_of_harbour() -> Vec<String> {
+    let one = crate::carry::Done {
+        session: "s-harbour".to_owned(),
+        started_before: None,
+    };
+    crate::carry::arriving(QUEST, MAKER, "skiff", &one, None).command
+}
+
+/// Keeps in `room`'s book of starts that the hold `held` here began
+/// as a start of `command` that `from` relayed to it.
+fn booked(room: &Shared<Memory>, held: &str, from: &str, command: &[String]) {
+    let at = jiff::Timestamp::now().as_millisecond();
+    let line = json!({"at": at, "by": "Person", "relayed_from": from,
+                      "program": command.first(),
+                      "arrives": crate::carry::arrives(command).is_some()});
+    let asked: starts::Kept = serde_json::from_value(line).expect("a start");
+    let admitted = room.starts.admit(asked).expect("it may start");
+    let landed = (room.machine.clone(), held.to_owned());
+    room.starts.keep(admitted, Ok(landed), 0);
+}
+
 // The first seat carried between two rooms by its own word, 9
 // December 2026: its arrival was answered as started, held, and the
 // program it ran refused the work it was handed and started no
@@ -67,6 +90,7 @@ async fn a_room_answers_the_end_of_its_link_that_an_arrival_nothing_here_names_b
         Ok(json!("Noted")),
         "no hold here names it, none of it waits, and none was ever present"
     );
+    booked(&room, "0a1b2c3d", MAKER, &arrival_of_harbour());
     let held = json!({"session": "s-harbour", "held": "0a1b2c3d", "from": MAKER});
     assert_eq!(
         asked_after(&room, held).await,
@@ -87,11 +111,7 @@ const CANT_SAY: &str = "skiff can't say that arrival began no session: ";
 // present here, which has its later work here.
 #[tokio::test]
 async fn a_room_says_no_of_an_arrival_a_hold_here_names_or_whose_session_was_ever_present() {
-    let one = crate::carry::Done {
-        session: "s-harbour".to_owned(),
-        started_before: None,
-    };
-    let arrival = crate::carry::arriving(QUEST, MAKER, "skiff", &one, None).command;
+    let arrival = arrival_of_harbour();
     let resume = ["pi", "--session", "s-harbour"].map(str::to_owned).to_vec();
     let other = ["pi", "--session", "s-wren"].map(str::to_owned).to_vec();
     let held = json!({"session": "s-harbour", "held": "5e55aa01", "from": MAKER});
@@ -104,6 +124,7 @@ async fn a_room_says_no_of_an_arrival_a_hold_here_names_or_whose_session_was_eve
         let mut room = skiff_asked_by_tern(dir.path());
         room.held = dir.path().join("held");
         let _let_go = holds(&room, "5e55aa01", &command);
+        booked(&room, "5e55aa01", MAKER, &arrival_of_harbour());
         let no = asked_after(&room, asked).await.expect_err("no yes");
         assert_eq!(
             no,
@@ -223,15 +244,44 @@ fn terns_end() -> Value {
     json!({"Carry": {"machine": "tern", "reopens": true, "unbegun": true}})
 }
 
-/// Whether the link whose `lines` these are is handed nothing for as
-/// long as a look's ask would long have crossed in: nothing else
-/// tells that a look asked none.
-async fn handed_nothing<R: tokio::io::AsyncBufRead + Unpin>(
+/// Whether asks a look of `skiff`'s made after its carries are out
+/// still, unanswered.
+fn asks_out(skiff: &Shared<Memory>) -> bool {
+    format!("{:?}", skiff.unbegun).contains("out: true")
+}
+
+/// Waits until the asks a look of `skiff`'s made are answered and
+/// what follows each answer is done.
+async fn asks_in(skiff: &Shared<Memory>) {
+    while asks_out(skiff) {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
+/// Whether a look of `skiff`'s at its carries hands the link whose
+/// `lines` these are nothing. The look is made once the asks of a
+/// look before it are in, since a look beside asks that are out asks
+/// none whatever is due; and the link is read once the look's own
+/// asks are in, since an ask handed to a link is in only once the
+/// link answered it, or its time ran out, so one handed is among
+/// its lines by then.
+async fn a_look_hands_nothing<R: tokio::io::AsyncBufRead + Unpin>(
+    skiff: &Shared<Memory>,
     lines: &mut tokio::io::Lines<R>,
 ) -> bool {
-    tokio::time::timeout(Duration::from_millis(300), lines.next_line())
+    asks_in(skiff).await;
+    skiff.settle_carries();
+    asks_in(skiff).await;
+    tokio::time::timeout(Duration::from_millis(50), lines.next_line())
         .await
         .is_err()
+}
+
+/// Moves the node's clock on by `time`, and nothing else.
+async fn passes(time: Duration) {
+    tokio::time::pause();
+    tokio::time::advance(time).await;
+    tokio::time::resume();
 }
 
 /// Waits until skiff's record keeps that its node told of HARBOR's
@@ -305,9 +355,8 @@ async fn a_carry_failed_at_its_answer_brings_its_session_back_once_where_it_went
         handover_of(&skiff).join("s-harbour.started").exists(),
         "the start's own mark stays, so a later carry names its start otherwise"
     );
-    skiff.settle_carries();
     assert!(
-        handed_nothing(&mut lines).await,
+        a_look_hands_nothing(&skiff, &mut lines).await,
         "and a carry no longer failed at its answer step is asked after no more"
     );
 }
@@ -331,9 +380,8 @@ async fn a_carry_whose_arrival_isnt_said_to_have_begun_none_brings_none_back_and
     let why = "tern can't say that arrival began no session: it stands here, running";
     let no = json!({"ask": asked["ask"], "reply": {"Err": why}});
     said(&mut writing, &no).await;
-    skiff.settle_carries();
     assert!(
-        handed_nothing(&mut lines).await,
+        a_look_hands_nothing(&skiff, &mut lines).await,
         "a look right after asks nothing again"
     );
     assert!(
@@ -366,9 +414,8 @@ async fn a_yes_of_a_start_marked_as_another_machines_brings_none_back() {
     let asked = heard(&mut lines).await;
     let yes = json!({"ask": asked["ask"], "reply": {"Ok": "Noted"}});
     said(&mut writing, &yes).await;
-    skiff.settle_carries();
     assert!(
-        handed_nothing(&mut lines).await,
+        a_look_hands_nothing(&skiff, &mut lines).await,
         "a look right after asks nothing again"
     );
     assert!(
@@ -475,27 +522,141 @@ async fn a_look_asks_after_no_carry_failed_at_its_start_or_held_here_nor_of_an_o
     let why = "HARBOR didn't start on tern: tern answered nothing";
     carry_fails(&skiff, (&session, began), "WCJQSG", ("start", why)).await;
     let (mut lines, _writing) = carried(&skiff, &terns_end()).await;
-    skiff.settle_carries();
     assert!(
-        handed_nothing(&mut lines).await,
+        a_look_hands_nothing(&skiff, &mut lines).await,
         "a carry failed at its start step is asked after by none"
     );
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, _) = failed_at_its_answer(dir.path(), "tern").await;
     let _join = joined(dir.path(), "5e551011");
     let (mut lines, _writing) = carried(&skiff, &terns_end()).await;
-    skiff.settle_carries();
     assert!(
-        handed_nothing(&mut lines).await,
+        a_look_hands_nothing(&skiff, &mut lines).await,
         "nor one whose session a hold here names"
     );
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, _) = failed_at_its_answer(dir.path(), "tern").await;
     let older = json!({"Carry": {"machine": "tern", "reopens": true}});
     let (mut lines, _writing) = carried(&skiff, &older).await;
-    skiff.settle_carries();
     assert!(
-        handed_nothing(&mut lines).await,
+        a_look_hands_nothing(&skiff, &mut lines).await,
         "nor is an end that doesn't say it carries the ask handed one"
+    );
+}
+
+/// Why a room says nothing of a hold its book keeps no arrival's
+/// start of from the machine that asks.
+const NOT_ITS_START: &str = "skiff says nothing of a hold its book keeps no arrival's start \
+                             of from the machine that asks";
+
+/// Why a room takes no ask that names a session or a hold past its
+/// bound.
+const NAMED_LONG: &str = "skiff takes no ask after an arrival that names a session past 128 \
+                          bytes or a hold past 64";
+
+// A reader of the first head, 10 December 2026: the answer was wider
+// than the carry. A proved end that named any hold's id learned
+// whether a hold of that id stands here and whether it is parked or
+// running, though it never asked this node to start it. So a hold is
+// spoken of only where this node's own book keeps it as an arrival's
+// start that the machine asking relayed here, and otherwise one
+// fixed line says so, whatever stands under that id.
+#[tokio::test]
+async fn a_room_says_nothing_of_a_hold_its_book_keeps_no_arrival_of_from_the_machine_asking() {
+    let other = ["pi", "--session", "s-wren"].map(str::to_owned).to_vec();
+    let held = json!({"session": "s-harbour", "held": "5e55aa01", "from": MAKER});
+    // None in its book; one a room beside relayed; one this machine
+    // relayed that was no arrival.
+    for booked_as in [
+        None,
+        Some((BESIDE, arrival_of_harbour())),
+        Some((MAKER, other.clone())),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = skiff_asked_by_tern(dir.path());
+        room.held = dir.path().join("held");
+        let _let_go = holds(&room, "5e55aa01", &other);
+        if let Some((from, command)) = &booked_as {
+            booked(&room, "5e55aa01", from, command);
+        }
+        assert_eq!(
+            asked_after(&room, held.clone()).await,
+            Err(NOT_ITS_START.to_owned()),
+            "a hold that stands here, booked as {booked_as:?}"
+        );
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = skiff_asked_by_tern(dir.path());
+    assert_eq!(
+        asked_after(&room, held).await,
+        Err(NOT_ITS_START.to_owned()),
+        "nor of one that doesn't stand: the same line either way"
+    );
+    // What it keeps of each ask is bounded by what an ask may name.
+    for (session, hold) in [
+        ("s".repeat(129), None),
+        ("s".repeat(128), Some("h".repeat(65))),
+    ] {
+        let long = json!({"session": session, "held": hold, "from": MAKER});
+        assert_eq!(
+            asked_after(&room, long).await,
+            Err(NAMED_LONG.to_owned()),
+            "a session of {} bytes, a hold of {:?}",
+            session.len(),
+            hold.map(|hold| hold.len())
+        );
+    }
+}
+
+/// The lines `room`'s log said, from the line numbered `before` on,
+/// of an ask after the arrival of `session`.
+fn said_of(before: usize, session: &str) -> Vec<String> {
+    let of = format!("asked whether the arrival of \"{session}\" began no session here");
+    let said = crate::lines::said().into_iter().skip(before);
+    said.filter(|line| line.contains(&of)).collect()
+}
+
+// The same reader: the machine that asks chooses how often, and the
+// node said a line each time, as long as the ask. So what a node
+// answers of one arrival is said once in ten minutes for each answer
+// it gives, with how many went unsaid, and each ask is still
+// answered.
+#[tokio::test]
+async fn a_room_says_in_its_log_once_what_it_answers_asks_of_one_arrival_made_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = skiff_asked_by_tern(dir.path());
+    let before = crate::lines::said().len();
+    for _ in 0..3 {
+        assert_eq!(
+            asked_after(&room, of_harbour()).await,
+            Ok(json!("Noted")),
+            "each ask is answered"
+        );
+    }
+    let said = said_of(before, "s-harbour");
+    assert_eq!(
+        said.len(),
+        1,
+        "three asks answered alike are said once: {said:?}"
+    );
+    assert!(
+        said[0].ends_with("; said once in ten minutes for an arrival and an answer"),
+        "and the line says it is paced: {said:?}"
+    );
+    let wren = json!({"session": "s-wren", "from": MAKER});
+    assert_eq!(asked_after(&room, wren).await, Ok(json!("Noted")));
+    let said = said_of(before, "s-wren");
+    assert_eq!(
+        said.len(),
+        1,
+        "another arrival's is said as it comes: {said:?}"
+    );
+    passes(Duration::from_secs(601)).await;
+    assert_eq!(asked_after(&room, of_harbour()).await, Ok(json!("Noted")));
+    let said = said_of(before, "s-harbour");
+    assert_eq!(said.len(), 2, "ten minutes on it is said again: {said:?}");
+    assert!(
+        said[1].ends_with("2 more went unsaid since it was last said"),
+        "with how many it left unsaid: {said:?}"
     );
 }
