@@ -7,6 +7,7 @@
 .pragma library
 .import "ForYou.js" as ForYou
 .import "LookForm.js" as LookForm
+.import "MeshAddress.js" as MeshAddress
 .import "Order.js" as Order
 .import "Raised.js" as Raised
 
@@ -133,17 +134,16 @@ function offers(choices, wants) {
 // (85PKB2, 2026-11-12). A cell that is its leaver only by listing the
 // look's address among its own, which any session may claim, takes it at
 // the look's own address, as before cells, never at one of its choosing.
-// Null where neither is known. It names the showing he was shown, the count
-// its record said (`raised`, Raised.js), where it says one: pointing at the
-// same thing again keeps a look's id, so the id alone told no two apart.
+// Null where neither is known or the name has no address's shape
+// (MeshAddress.js). It names the showing he was shown, by the count its record
+// said (`raised`, Raised.js): the same thing pointed at again keeps its id.
 function answer(one, choice, cell, at) {
     const quest = String(one.quest ?? "").split("-").pop();
     const live = leftIt(one, cell);
-    const upper = name => String(name ?? "").toUpperCase();
     const itself = live && (leftByItsId(one, cell)
-        || [one.address, cellNamed(one)].some(name => upper(name) !== ""
-            && upper(name) === upper(cell.address)));
-    const address = upper((itself ? cell.address : live ? one.address : quest)
+        || [one.address, cellNamed(one)].some(name => MeshAddress.capitals(name) !== ""
+            && MeshAddress.capitals(name) === MeshAddress.capitals(cell.address)));
+    const address = MeshAddress.capitals((itself ? cell.address : live ? one.address : quest)
         || one.address);
     if (address === "") {
         return null;
@@ -168,9 +168,9 @@ function cellOf(one, running, parked) {
     if (left !== undefined || quest === "") {
         return left ?? null;
     }
-    const own = quest.split("-").pop().toUpperCase();
+    const own = MeshAddress.capitals(quest.split("-").pop());
     const on = held.filter(session => onQuest(session, quest));
-    return on.find(session => String(session.address ?? "").toUpperCase() === own)
+    return on.find(session => own !== "" && MeshAddress.capitals(session.address) === own)
         ?? on[0] ?? null;
 }
 
@@ -214,9 +214,9 @@ function servedSettles(one, opened) {
 // cell the look names (cellNamed), so Joel's answer and who asks go where
 // Talk does.
 function leftIt(one, cell) {
-    const named = cellNamed(one).toUpperCase();
+    const named = MeshAddress.capitals(cellNamed(one));
     return cell !== null && cell !== undefined && (ForYou.leftBy(one, cell)
-        || (named !== "" && named === String(cell.address ?? "").toUpperCase()));
+        || (named !== "" && named === MeshAddress.capitals(cell.address)));
 }
 
 // Whether `session` is the one that left look `one`, by pi's own id for it,

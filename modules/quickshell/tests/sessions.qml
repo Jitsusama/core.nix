@@ -83,6 +83,8 @@ ShellRoot {
 
     // Each session Sessions said Joel was at, in order.
     property var visits: []
+    // Each address a steer's refusal was said of, in order.
+    property var unsteeredAt: []
     Connections {
         target: Sessions
         function onVisited(address) {
@@ -468,6 +470,15 @@ ShellRoot {
         });
         expect("pi's source sends no steer by such a name, telling its caller at once",
             direct === null, JSON.stringify(direct));
+        // Nor is what became of a steer said of any session by such a name,
+        // or he said to have been at one.
+        const blamed = root.unsteeredAt.length;
+        const put = Sessions.steered("\u017farawy", { error: { message: "refused" } }, "pause");
+        Sessions.visit("\u017farawy");
+        expect("a refusal by a name out of the shape is no session's, and no visit",
+            put === false && root.unsteeredAt.length === blamed
+                && root.visits[root.visits.length - 1] === "FARAWY",
+            JSON.stringify([put, root.unsteeredAt.slice(blamed), root.visits.slice(-2)]));
         // Nor is one parked at such a name woken; that the node was asked
         // none of the three is read as the last stage ends (lost).
         Sessions.wake({ address: "\u017foddly", presence: { session: "s-oddly",
@@ -3861,6 +3872,7 @@ ShellRoot {
 
         function onUnsteered(session, why, act) {
             try {
+                root.unsteeredAt = root.unsteeredAt.concat([session.address]);
                 // One Wake mustn't reopen, or can't, is said as the node
                 // refused it (reopensUnwoken); one it reopens never is.
                 if (session.address === "STRAY") {
