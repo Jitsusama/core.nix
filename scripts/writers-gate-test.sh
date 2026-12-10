@@ -3,8 +3,16 @@
 # before it lands, in repositories made here and with programs that
 # stand in for nix, nix-offload, cargo, rumdl and rustc: each stand-in
 # keeps what it was asked and answers as the case orders, so a case
-# reads what the run asked for and what it said of the answers. What
-# they hold: which checks are asked of a tip and which of a head, whose
+# reads what the run asked for and what it said of the answers. The
+# stand-in for cargo also keeps the commit and the state of the tree
+# it was run in, counts a test program for each file under tests/
+# there, and fails the test `breaks_on_plain` where the tree holds
+# both it and what the head `plain` changes. What
+# they hold: that with a tip the tests and their count are the tip's
+# tree's, in a checkout kept for it, moved from tip to tip and left
+# with nothing of an earlier run, and with no tip the head's; that a
+# tip which doesn't hold the head, or can't be had, ends the run
+# before a step; which checks are asked of a tip and which of a head, whose
 # gate names them, when the tests in nix's sandbox are owed at the
 # head, when the Mac's type-check is run, falls away or is said as not
 # run, that a red lint ends the run before anything else, that a red
@@ -62,6 +70,9 @@ OFFLOAD
 printf '#!%s\n' "${BASH}" > "${work}/bin/cargo"
 cat >> "${work}/bin/cargo" << 'CARGO'
 echo "$*" >> "${STUB}/cargo"
+stands=$(git rev-parse HEAD 2> /dev/null) || stands=nowhere
+left=$(git status --short 2> /dev/null | grep -c .) || left=0
+echo "${stands} left=${left} $*" >> "${STUB}/cargo-at"
 ordered() {
   local code=0
   [[ ! -f ${STUB}/rc-$1 ]] || code=$(< "${STUB}/rc-$1")
@@ -73,7 +84,13 @@ said() {
 case "$*" in
   "fmt --check") ordered fmt ;;
   clippy*) ordered clippy ;;
-  metadata*) echo '{"targets":[{"kind":["lib"]},{"kind":["bin"]},{"kind":["test"]},{"kind":["bench"]}]}' ;;
+  metadata*)
+    printf '{"targets":[{"kind":["lib"]},{"kind":["bin"]}'
+    for each in tests/*.rs; do
+      [[ ! -e ${each} ]] || printf ',{"kind":["test"]}'
+    done
+    echo ',{"kind":["bench"]}]}'
+    ;;
   check*)
     [[ ! -f ${STUB}/rc-mac ]] || printf '%s\n' "error[E0425]: a name only a Mac reads" "  --> src/lib.rs:1:1"
     ordered mac
@@ -84,7 +101,27 @@ case "$*" in
     ordered lib
     ;;
   *--doc) echo "test result: ok. 1 passed; 0 failed; 0 ignored" ;;
-  *) said rest "test result: ok. 2 passed; 0 failed; 0 ignored" "test result: ok. 2 passed; 0 failed; 0 ignored" ;;
+  *)
+    if [[ -f ${STUB}/rest ]]; then
+      cat "${STUB}/rest"
+      exit 0
+    fi
+    # The command's own tests, then each file under tests/ in the tree
+    # this is run in.
+    code=0
+    echo "test result: ok. 2 passed; 0 failed; 0 ignored"
+    for each in tests/*.rs; do
+      [[ -e ${each} ]] || continue
+      if grep -q breaks_on_plain "${each}" && grep -q 'fn plain' src/lib.rs; then
+        echo "test breaks_on_plain ... FAILED"
+        echo "test result: FAILED. 0 passed; 1 failed; 0 ignored"
+        code=101
+      else
+        echo "test result: ok. 2 passed; 0 failed; 0 ignored"
+      fi
+    done
+    exit "${code}"
+    ;;
 esac
 CARGO
 # rumdl's says whether the last run's `rc` still stood as a step ran.
@@ -165,7 +202,8 @@ printf '%s\n' '[package]' 'name = "fixture"' > Cargo.toml
 echo 'pub fn lent() {}' > src/lib.rs
 echo 'pub fn given() {}' > src/share/mod.rs
 echo '#[test] fn holds() {}' > tests/held.rs
-git add nix scripts src tests Cargo.toml
+echo '*.kept' > .gitignore
+git add nix scripts src tests Cargo.toml .gitignore
 eleven=(counts-only-fall merge-gate-holds mycelium-passes-clippy rust-is-formatted)
 names_checks "${eleven[*]}"
 before=$(commit "a main whose gate names no check for a Mac")
@@ -213,7 +251,31 @@ cut_at unkempt "${main}"
 printf '%s\n' 'exit 1' > nix/counts.sh
 git add nix
 unkempt=$(commit "a head whose counts rose")
+# A main that gained a test program since `plain` was cut, and one
+# after it that gained a test which breaks on what `plain` changes;
+# and the tip of `plain` on each: only a tip's tree holds both what
+# main gained and what the head changes. Each commit here adds a line
+# to the one file `said`, so the two sides are merged taking main's.
+cut_at more "${main}"
+echo '#[test] fn more() {}' > tests/more.rs
+git add tests
+more=$(commit "a main that gained a test program")
+git checkout -q -b more-tip
+git merge -q --no-ff -X ours -m "the head on the main that gained a program" plain
+more_tip=$(git rev-parse HEAD)
+cut_at gained "${more}"
+echo '#[test] fn breaks_on_plain() {}' > tests/gained.rs
+git add tests
+gained=$(commit "a main that gained a test the head breaks")
+git checkout -q -b gained-tip
+git merge -q --no-ff -X ours -m "the head on the main that gained a test it breaks" plain
+gained_tip=$(git rev-parse HEAD)
 git checkout -q main
+# The same repository once main gained those, to fetch main from.
+git clone -q "${work}/origin" "${work}/later-origin" 2> /dev/null
+git -C "${work}/later-origin" checkout -q -B main "${gained}"
+git -C "${work}/later-origin" branch -q more-tip "${more_tip}"
+git -C "${work}/later-origin" branch -q gained-tip "${gained_tip}"
 # The same repository as it stood before the check joined, to fetch
 # main from.
 git clone -q "${work}/origin" "${work}/older-origin" 2> /dev/null
@@ -240,6 +302,31 @@ code=0
 log=
 asked=
 cargos=
+# Where the run is told to keep its target folders.
+target=${work}/target
+# Where cargo was run: `tests_ran` how often for a test or the count
+# of programs, `tests_elsewhere` how many of those anywhere but at the
+# commit named with nothing changed or untracked there.
+tests_ran=0
+tests_elsewhere=0
+ran_at() {
+  local lines=
+  [[ ! -f ${STUB}/cargo-at ]] || lines=$(grep -E ' (test|metadata) ' "${STUB}/cargo-at") || lines=
+  tests_ran=$(grep -c . <<< "${lines}") || tests_ran=0
+  tests_elsewhere=$(grep -c -v "^$1 left=0 " <<< "${lines}") || tests_elsewhere=0
+  [[ -n ${lines} ]] || tests_elsewhere=0
+}
+# Whether every test and the count ran at the commit named, six
+# askings of cargo in all.
+tests_at() {
+  ran_at "$1"
+  if [[ "${tests_ran} ${tests_elsewhere}" != "6 0" ]]; then
+    echo "FAIL $2: cargo was asked ${tests_ran} times for a test or the count," \
+      "${tests_elsewhere} of them anywhere but at ${1:0:12} with nothing left there" >&2
+    cut -c1-160 "${STUB}/cargo-at" >&2
+    failed=1
+  fi
+}
 ran() {
   local from=$1
   shift
@@ -251,7 +338,7 @@ ran() {
 attempt() {
   code=0
   cd "${work}/run"
-  WRITERS_GATE_OUT="${work}/out" CARGO_TARGET_DIR="${work}/target" \
+  WRITERS_GATE_OUT="${work}/out" CARGO_TARGET_DIR="${target}" \
     bash "${gate}" "$@" > "${work}/said" 2>&1 || code=$?
   cd "${work}"
   log=$(< "${work}/said")
@@ -501,6 +588,139 @@ check 1 has "${log}" "at-tip-rc=1" "a tip a check fails at is red"
 check 1 has "${log}" "at the tip: Cannot build said 1 times" "and the log counts what nix could not build"
 tips_log=$(< "${work}/out/at-tip-${tip:0:8}.log")
 check 1 has "${tips_log}" "test a_check_went_red ... FAILED" "and the failed check's own words are kept beside it"
+
+# With a tip the tests are the tip's: a program main gained since the
+# head was cut is run and counted, in the tip's tree with nothing
+# changed there, and the lints stay the head's. Until the change of
+# 10 December 2026 that moved them the tests were the head's own,
+# whatever tip was named.
+orders
+mac_fetched
+shell_says
+ran "${work}/later-origin" "${plain}" "${more_tip}"
+check 0 has "${log}" "tests: programs 5 of 5 listed, passed 12, failed 0" \
+  "a test program main gained since the head was cut is run at the tip and counted"
+check 0 has "${log}" "the tests run at the tip ${more_tip}, the head as it lands on main" \
+  "and the log says where the tests ran"
+tests_at "${more_tip}" "with a tip every test and the count of programs run in the tip's tree"
+lints=$(grep -c "^${plain} left=[0-9]* \(fmt --check\|clippy \)" "${STUB}/cargo-at") || lints=0
+if [[ ${lints} != 2 ]]; then
+  echo "FAIL with a tip the format check and clippy still read the head: ${lints} of 2 did" >&2
+  failed=1
+fi
+stood=$(git -C "${work}/run" rev-parse HEAD)
+if [[ ${stood} != "${plain}" ]]; then
+  echo "FAIL the run's own checkout stays at the head where a tip is laid: ${stood}" >&2
+  failed=1
+fi
+# A second run in that folder moves the kept checkout to its own tip:
+# what the first left there, changed or untracked, is gone, and a file
+# the two tips share keeps its date, so cargo builds only what differs.
+kept_tip=${work}/target/gate/tip
+mkdir -p "${kept_tip}/src" "${kept_tip}/tests"
+echo 'pub fn stray() {}' >> "${kept_tip}/src/lib.rs"
+echo '#[test] fn stray() {}' > "${kept_tip}/tests/stray.rs"
+echo "what git is told to pass over" > "${kept_tip}/stray.kept"
+dated=$(stat -c %y "${kept_tip}/Cargo.toml" 2> /dev/null) || dated="no file"
+orders
+mac_fetched
+shell_says
+attempt "${plain}" "${tip}"
+check 0 has "${log}" "tests: programs 4 of 4 listed, passed 10, failed 0" \
+  "a second run's tests are its own tip's, with no program an earlier run left"
+tests_at "${tip}" "a second run in the folder moves the kept checkout to its tip and clears it"
+if [[ -e ${kept_tip}/stray.kept ]]; then
+  echo "FAIL a file git passes over, left by an earlier run, is gone from the kept checkout" >&2
+  failed=1
+fi
+dated_now=$(stat -c %y "${kept_tip}/Cargo.toml" 2> /dev/null) || dated_now="none"
+if [[ ${dated} != "${dated_now}" ]]; then
+  echo "FAIL a file two tips share keeps its date from run to run: ${dated} then ${dated_now}" >&2
+  failed=1
+fi
+# A test main gained that breaks on what the head changes is red at
+# the tip, named in the log; with no tip the same head passes, its
+# tests its own, and the log says what was not run.
+orders
+mac_fetched
+shell_says
+ran "${work}/later-origin" "${plain}" "${gained_tip}"
+check 1 has "${log}" "test breaks_on_plain ... FAILED" \
+  "a test main gained that the head breaks is red at the tip, by name"
+check 1 has "${log}" "tests: programs 6 of 6 listed, passed 12, failed 1" "and counted as failed"
+orders
+ran "${work}/later-origin" "${plain}"
+check 0 has "${log}" "no tip is named, so the tests run at the head ${plain:0:12}: what main gained since ${main:0:12} is not run against it, and a run with no tip lands nothing" \
+  "with no tip the log says the tests are the head's and what that leaves unrun"
+tests_at "${plain}" "with no tip every test and the count run at the head"
+# A tip that doesn't hold the head ends the run before a step, and so
+# does one that can't be had: nothing is built or tested at either.
+orders
+ran "${work}/origin" "${shares}" "${tip}"
+check 1 has "${log}" "TIP IS RED: the tip ${tip:0:12} doesn't hold the head ${shares:0:12}" \
+  "a tip that doesn't hold the head is refused"
+check 1 lacks "${asked}" "mycelium" "and nothing is built at it"
+check 1 lacks "${cargos}" "test" "nor any test run"
+orders
+gone=0123456789abcdef0123456789abcdef01234567
+ran "${work}/origin" "${plain}" "${gone}"
+check 1 has "${log}" "the tip ${gone} can't be had from origin, so nothing is run at it" \
+  "a tip that can't be had ends the run"
+check 1 lacks "${asked}" "mycelium" "with nothing built at it"
+check 1 lacks "${log}" "Not a valid object name" "and the log holds no word of git's own asking after it"
+said_rc=$(< "${work}/out/rc")
+if [[ ${said_rc} != rc=no-tip ]]; then
+  echo "FAIL a run whose tip can't be had says rc=no-tip in its rc file: ${said_rc}" >&2
+  failed=1
+fi
+# Target folders inside the run's own checkout, and where the tip's
+# checkout is kept a folder that is none, though it holds the place
+# its links to what git holds would be written: git asked in that
+# folder answers for the run's checkout, and moving or clearing that
+# would take the head from under the lints. The tip is laid in a
+# checkout made there anew and the run's own stays at the head.
+orders
+mac_fetched
+shell_says
+rm -rf "${work}/run" "${work}/out"
+git clone -q "${work}/later-origin" "${work}/run" 2> /dev/null
+git -C "${work}/run" checkout -q --detach
+target=${work}/run/target
+mkdir -p "${target}/gate/tip/.git/objects/info"
+echo "an earlier run's" > "${target}/gate/tip/left"
+attempt "${plain}" "${more_tip}"
+target=${work}/target
+check 0 has "${log}" "tests: programs 5 of 5 listed, passed 12, failed 0" \
+  "a plain folder inside the run's checkout is made the tip's checkout anew"
+tests_at "${more_tip}" "and every test and the count run at the tip there"
+stood=$(git -C "${work}/run" rev-parse HEAD)
+if [[ ${stood} != "${plain}" || ! -d ${work}/run/target/gate ]]; then
+  echo "FAIL the run's own checkout stays at the head with its folders: ${stood}" >&2
+  failed=1
+fi
+# A tip that can't be laid ends the run with no test run, said so: the
+# folder its checkout is kept under can't be written. Root writes
+# where it likes, so the case is another user's alone.
+if ((EUID != 0)); then
+  orders
+  mac_fetched
+  shell_says
+  target=${work}/sealed
+  mkdir -p "${target}/gate"
+  chmod 555 "${target}/gate"
+  ran "${work}/later-origin" "${plain}" "${more_tip}"
+  chmod 755 "${target}/gate"
+  target=${work}/target
+  check 1 has "${log}" "TIP NOT LAID: the tip ${more_tip:0:12} could not be laid in a checkout of its own" \
+    "a tip that can't be laid ends the run"
+  check 1 lacks "${cargos}" "--no-run" "with no test built"
+  check 1 lacks "${asked}" "mycelium" "and nothing built at the tip"
+  said_rc=$(< "${work}/out/rc")
+  if [[ ${said_rc} != rc=no-tip ]]; then
+    echo "FAIL a run whose tip can't be laid says rc=no-tip in its rc file: ${said_rc}" >&2
+    failed=1
+  fi
+fi
 
 # What it refuses: a sha that isn't whole, a word too many, and a
 # checkout standing on a branch at another commit, which is somebody's
