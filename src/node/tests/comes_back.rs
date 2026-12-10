@@ -969,3 +969,37 @@ async fn a_commands_word_seats_no_session_where_another_could_be_meant() {
         assert_eq!(line(dir.path(), id), None, "{why} keeps no line");
     }
 }
+
+// A hold whose program is a shell that runs pi holds a session that
+// is the shell's child: its process is not the hold's, and a pi
+// that runs names no wake file, so nothing seats it and until 10
+// December 2026 a boot lost it in silence. A hold nobody stands in
+// keeps the line of the one session its command resumes that no
+// hold seats, the model its script chose with it.
+#[tokio::test]
+async fn a_session_a_shell_runs_keeps_the_line_of_the_hold_whose_command_resumes_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    let script = "pi --session s-w1 --model anthropic/claude-opus-5; echo done";
+    holds(dir.path(), "w1", &json!({"command": ["sh", "-c", script]}));
+    stands_unseated(&store, dir.path(), ("s-w1", "LANE01"));
+    assert_eq!(
+        read_as_held_in(&skiff, "LANE01"),
+        None,
+        "its process seats it in no hold"
+    );
+    looks(&skiff);
+
+    let kept = line(dir.path(), "w1").expect("the line of the hold that resumes it");
+    assert_eq!(
+        (&kept["session"], &kept["address"]),
+        (&json!("s-w1"), &json!("LANE01")),
+        "{kept}"
+    );
+    assert_eq!(
+        kept["flags"],
+        json!(["--model", "anthropic/claude-opus-5"]),
+        "with the model its script chose: {kept}"
+    );
+}
