@@ -13,7 +13,8 @@
 # src/main.rs read at 346ed52c, and nothing here holds it. Nor is the
 # other thing that ends 64 held: the client ends so on words it can't
 # read as a command, which no arm of the match says. Nor a drop's
-# status or word: pineapple ends a stop by a keep and asks no drop.
+# status or word: pineapple ends a stop by a keep and asks no drop, so
+# a drop is weighed only where it would be read as a keep.
 { lib }:
 let
   # What the two files are called where one falls short.
@@ -24,10 +25,12 @@ let
   # matches: each way it names, parted by bars, then what it gives, the
   # last group, and anything after its comma. A line comment naming a way
   # doesn't count. The lines are read as text, not as code: an arm inside
-  # a block comment or a string still counts, and one folded over two
-  # lines, bound to a name or given a guard is not read, its ways then
-  # having nothing given, which is said.
-  arm = gives: "[[:space:]]*((Self::[A-Za-z]+( [{] [.][.] [}])?( [|] )?)+) => ${gives},.*";
+  # a block comment or a string still counts. An arm of any other shape
+  # isn't read: one folded over two lines, bound to a name, given a
+  # guard or a tuple's fields, giving a name where a value goes, or
+  # standing for every way left. Each such line of a match that is read
+  # is said (`unread`), so none passes for want of being seen.
+  arm = gives: "[[:space:]]*((Self::[A-Za-z0-9]+( [{] [.][.] [}])?( [|] )?)+) => ${gives},.*";
   # A Rust constant's declaration, read the same way, at any depth and
   # any visibility: its name, where `name` is a group, then what it
   # holds, the last group.
@@ -54,6 +57,37 @@ let
     else
       lib.splitString "\n" (lib.head (lib.splitString "\n}\n" (lib.elemAt parts 1)));
 
+  # The lines of the match that `fn name` among the block's `lines`
+  # opens with: those after its `match self {`, which must be the line
+  # after the function's own, up to the first that closes a brace. Null
+  # where the block holds no such function or it opens otherwise.
+  matched =
+    name: lines:
+    let
+      at = lib.lists.findFirstIndex (line: builtins.match ".*fn ${name}\\(.*" line != null) null lines;
+      rest = lib.drop (at + 1) lines;
+      inside = lib.tail rest;
+      closes = lib.lists.findFirstIndex (
+        line: builtins.match "[[:space:]]*[}].*" line != null
+      ) (lib.length inside) inside;
+    in
+    if
+      at == null || rest == [ ] || builtins.match "[[:space:]]*match self [{]" (lib.head rest) == null
+    then
+      null
+    else
+      lib.take closes inside;
+
+  # Each of a match's `lines` that is neither an arm giving `gives`, a
+  # line comment nor empty, without the blanks it opens with.
+  unread =
+    gives: lines:
+    map (line: lib.head (builtins.match "[[:space:]]*(.*)" line)) (
+      lib.filter (
+        line: builtins.match (arm gives) line == null && builtins.match "[[:space:]]*(//.*)?" line == null
+      ) lines
+    );
+
   # What `lines` give each way their arms of one kind name: every value
   # given it, in the order of the lines, so a way given two shows as two.
   given =
@@ -61,7 +95,7 @@ let
     let
       named =
         groups:
-        map (way: lib.head (builtins.match "Self::([A-Za-z]+).*" way)) (
+        map (way: lib.head (builtins.match "Self::([A-Za-z0-9]+).*" way)) (
           lib.splitString " | " (lib.head groups)
         );
       arms = lib.concatMap (
@@ -72,7 +106,7 @@ let
         }) (named groups)
       ) (matching (arm gives) lines);
     in
-    lib.mapAttrs (_: map (one: one.value)) (lib.groupBy (one: one.way) arms);
+    lib.mapAttrs (_: map (each: each.value)) (lib.groupBy (each: each.way) arms);
 
   # The one thing `values` holds, or why they give none: `what` names what
   # was looked for, `kind` what it would have held.
@@ -104,18 +138,21 @@ let
 in
 {
   # Why the two files don't end an ask as one, a line for each thing that
-  # falls short. Either file missing (given as null), or the node's
-  # opening no one `impl Ended`, is said alone. Otherwise: a way pineapple
-  # decides by with no status or two, or a status other than the constant
-  # paired with it holds; a constant not declared or declared as two
-  # things; a status constant the reader declares that is paired with no
-  # way; a keep that doesn't end 0, or is said in another word than the
-  # reader takes it by; an unknown ending with no status read; and any
-  # way, the unknown or one pineapple has no name for, that ends with a
-  # status a constant holds for another, since it would be read as that
-  # other. None where they agree. A way pineapple has no name for that
-  # ends with a status of its own is none of these: it is read as a give
-  # that may have landed.
+  # falls short. Either file missing (given as null), the node's opening
+  # no one `impl Ended`, or that block's holding no `fn status` or no
+  # `fn word` that opens with a match on itself, is said alone.
+  # Otherwise: a way pineapple decides by with no status or two, or a
+  # status other than the constant paired with it holds; a constant not
+  # declared or declared as two things; an `i32` constant the reader
+  # declares that is paired with no way; a keep that doesn't end 0, or
+  # is said in another word than the reader takes it by; another way
+  # that ends 0 in the word the reader takes a keep by; an unknown
+  # ending with no status read; any way but a drop, the unknown or one
+  # pineapple has no name for, that ends with a status a constant holds
+  # for another, since it would be read as that other; and each line of
+  # either match that no arm can be read from. None where they agree. A
+  # way pineapple has no name for that ends with a status of its own is
+  # none of these: it is read as a give that may have landed.
   shorts =
     files:
     let
@@ -125,26 +162,43 @@ in
       ];
       body = ended files.node;
       lines = lib.splitString "\n" files.reader;
-      statuses = given number body;
-      words = given quoted body;
+      matches = lib.genAttrs [ "status" "word" ] (name: matched name body);
+      absent = map (
+        name: "${node} holds no `fn ${name}` in `impl Ended` that opens with a match on itself"
+      ) (lib.filter (name: matches.${name} == null) (lib.attrNames matches));
+      statuses = given number matches.status;
+      words = given quoted matches.word;
+      strange = lib.concatLists (
+        lib.mapAttrsToList
+          (
+            name: gives:
+            map (line: "${node} holds a line in `${name}` no arm can be read from: ${line}") (
+              unread gives matches.${name}
+            )
+          )
+          {
+            status = number;
+            word = quoted;
+          }
+      );
       ends = way: one way "status" (statuses.${way} or [ ]);
       holds = name: one name "value" (map lib.last (matching (constant "i32" number name) lines));
       short =
         name: way:
         let
           held = holds name;
-          ended = ends way;
+          status = ends way;
         in
         if held ? why then
           "${reader} ${held.why}"
-        else if ended ? why then
-          "${node} ${ended.why}"
-        else if held.value != ended.value then
-          "${reader} holds ${name} as ${held.value} where the node ends ${way} with ${ended.value}"
+        else if status ? why then
+          "${node} ${status.why}"
+        else if held.value != status.value then
+          "${reader} holds ${name} as ${held.value} where the node ends ${way} with ${status.value}"
         else
           null;
       declared = lib.unique (
-        map (groups: lib.elemAt groups 2) (matching (constant "i32" number "([A-Z_]+)") lines)
+        map (groups: lib.elemAt groups 2) (matching (constant "i32" number "([A-Z][A-Z0-9_]*)") lines)
       );
       unpaired = map (name: "${reader} holds ${name}, a status stop-endings.nix pairs with no ending") (
         lib.filter (name: !(decided ? ${name})) declared
@@ -170,10 +224,23 @@ in
           "${reader} reads a keep by the word \"${reads.value}\" where the node says \"${said.value}\""
         else
           null;
+      # Each way but a keep that ends 0 in the word the reader takes a
+      # keep by.
+      echoed =
+        map
+          (way: "${node} ends ${way} with 0 in the word \"${reads.value}\", which pineapple reads as a keep")
+          (
+            lib.filter (
+              way:
+              way != "Kept"
+              && lib.elem "0" (statuses.${way} or [ ])
+              && lib.elem (reads.value or null) words.${way}
+            ) (lib.attrNames words)
+          );
       unknown = ends "Unknown";
       unsure = if unknown ? why then "${node} ${unknown.why}" else null;
       # Each way no constant is paired with, by each status it ends with
-      # that a constant holds.
+      # that a constant holds: all but a drop, which pineapple never asks.
       taken = lib.concatLists (
         lib.mapAttrsToList (
           way: values:
@@ -186,13 +253,15 @@ in
               as != [ ]
             ) "${node} ends ${way} with ${value}, which pineapple reads as ${lib.concatStringsSep ", " as}"
           ) (lib.unique values)
-        ) (removeAttrs statuses (lib.attrValues decided))
+        ) (removeAttrs statuses (lib.attrValues decided ++ [ "Dropped" ]))
       );
     in
     if missing != [ ] then
       missing
     else if body == null then
       [ "${node} opens no one `impl Ended` block" ]
+    else if absent != [ ] then
+      absent
     else
       lib.filter (why: why != null) (
         lib.mapAttrsToList short decided
@@ -202,6 +271,8 @@ in
           word
           unsure
         ]
+        ++ echoed
         ++ taken
+        ++ strange
       );
 }
