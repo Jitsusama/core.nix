@@ -1503,6 +1503,24 @@ mod tests {
         );
     }
 
+    // Pinned beside it: to an end this machine did not make, a room
+    // beside it or the machine that made it, every way held is said
+    // on as before, whoever it was heard from but that end.
+    #[test]
+    fn a_machine_says_on_every_way_it_holds_to_an_end_it_did_not_make() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(1);
+        holds(dir.path(), "tern", "tern", said);
+        holds(dir.path(), "gull", "tern", said);
+        let mut passing = with_osprey(dir.path());
+        assert_eq!(
+            passing.say(now),
+            vec![says("gull", said), says("tern", said)],
+            "a way passed on is said on to an end this machine did not make"
+        );
+    }
+
     // Our council on the maker staying a way's passer (000023, F7,
     // F19): a way held as the maker's word vouches for its machine
     // only where it is the very way that machine said over this
