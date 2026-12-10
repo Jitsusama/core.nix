@@ -183,6 +183,13 @@ fn kept_by_a_build_before(dir: &Path) {
     });
 }
 
+/// Has every line skiff's node keeps of a carry read as this
+/// node's own after its clock was set back: ordered five minutes
+/// before the node began, by what else the line says.
+fn timed_before_its_node(dir: &Path) {
+    ordered_before(dir, |_| {});
+}
+
 // A carry told is carried on from the memory of the node that told
 // it, and by nothing once that node has stopped: its session, still
 // here, is waited on by no one. A node started since read it as on
@@ -228,6 +235,34 @@ async fn a_carry_whose_line_says_no_run_is_read_by_when_it_was_ordered() {
         matches!(&told, Answer::Ok(Response::Carried(_))),
         "the program's carry is made, the line read by its time: {told:?}"
     );
+}
+
+// Whether this node told a carry was read by two readings of its
+// clock, the line's time against when the node began, so a carry
+// told once the clock was set back to before the node began read
+// as one from before it, and a second asking of the seat was let
+// while the first was carried on. The seat's own carry to tern is
+// told, and its line then reads as ordered before the node began:
+// a program's asking is refused all the same, the line saying this
+// node's run.
+#[tokio::test]
+async fn a_carry_this_node_told_holds_its_seat_though_timed_before_the_node_began() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let _stops = Stops(room.stopped.clone());
+    heron_given(dir.path());
+    let said = seat_asks(&room, carry_to("tern")).await;
+    assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
+    timed_before_its_node(dir.path());
+    let end = as_its_links_end(dir.path(), &room);
+    let told = answered(&end, Ok(asks_heron())).await;
+    let why = refused(&told);
+    assert!(
+        why.contains("7WRKR1 was told a carry to tern") && why.ends_with(NO_OTHER),
+        "the program's asking is refused for the carry this node carries on: {told:?}"
+    );
+    assert_eq!(carries_kept(dir.path()), 1, "and one carry is kept");
 }
 
 // Where the carries kept here can't be read, which of the seat's are
