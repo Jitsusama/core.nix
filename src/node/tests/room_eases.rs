@@ -556,9 +556,9 @@ async fn a_rooms_carry_refuses_a_seat_that_says_no_plain_quest() {
     );
 }
 
-// A room beside that holds the most sessions it holds: nobody asks
-// that room before the seat is told, so its node refuses what it can
-// tell would be refused there.
+// A room beside that holds the most sessions it holds: its node
+// refuses what it can tell would be refused there, before that room
+// is asked or the seat told.
 #[tokio::test]
 async fn a_rooms_carry_refuses_a_room_beside_that_is_full() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -586,10 +586,10 @@ async fn a_rooms_carry_refuses_a_room_beside_that_is_full() {
 }
 
 // A room beside starts a seat's arrival only where their maker said
-// it was given the seat's quest, and nobody asks that room before
-// the seat is told. Heron stands beside skiff as tern does, and
-// kestrel never said it was given the quest, so the carry is refused
-// with nothing told and nothing kept.
+// it was given the seat's quest, which this room reads before it
+// asks that room or tells the seat. Heron stands beside skiff as
+// tern does, and kestrel never said it was given the quest, so the
+// carry is refused with nothing told and nothing kept.
 #[tokio::test]
 async fn a_rooms_carry_refuses_a_room_its_maker_never_gave_the_seats_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");

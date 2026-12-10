@@ -3,7 +3,8 @@
 //! a quest that is a quest's id, that the room shares itself, and
 //! that its maker said the room beside was given. What can't be read
 //! refuses every room, and is said to the log once each time the
-//! fault comes.
+//! fault comes. Its look goes by those words, and by what the room
+//! beside declares of its launcher, as the carry does.
 
 use super::super::worker::Holdings;
 use super::super::worker::tests::{Client, presence};
@@ -108,6 +109,38 @@ async fn a_rooms_look_carries_a_seat_that_says_no_quests_id_nowhere() {
     assert!(
         line["choice"] == "nothing" && why.contains(NO_ID) && !why.contains("QUAY"),
         "the look carries it nowhere, saying why in its own words: {line}"
+    );
+}
+
+// The carry refuses a room beside that doesn't say its launcher
+// makes an arrival a session, before its seat is told, and the look
+// goes by the same word: with tern declaring no such thing it is
+// left out, in the carry's own words, rather than chosen for a carry
+// its node refuses each time it is asked.
+#[tokio::test]
+async fn a_rooms_look_passes_over_a_room_whose_launcher_takes_no_arrival() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (room, _holdings, _seat) = skiff_over_with_a_seat_to_choose(dir.path(), &store).await;
+    let beside = as_a_room_beside(dir.path());
+    let unsaid = |one: &mut facts::Machine| {
+        beside(one);
+        let declared = one.declared.as_mut().expect("it declares");
+        declared.arrives_fenced = crate::declared::ArrivesFenced::No;
+    };
+    let line = last_look_beside(&room, &[], unsaid).await;
+    let why = line["why"].as_str().unwrap_or_default();
+    let undeclared = "7WRKR1 isn't carried to tern: tern, a room beside this one, doesn't say \
+                      that its launcher makes an arrival a session";
+    assert!(
+        line["choice"] == "nothing" && why.contains(undeclared),
+        "a room that takes no arrival is left out, saying why: {line}"
+    );
+    let line = last_look_beside(&room, &[], beside).await;
+    assert_eq!(
+        (&line["choice"], &line["to"]),
+        (&json!("carry"), &json!("tern")),
+        "and chosen once it says it does: {line}"
     );
 }
 
