@@ -37814,13 +37814,13 @@ mod tests {
         }
     }
 
-    /// Skiff sharing [`QUEST`], whose journey names a place under
-    /// tern's home folder as skiff wrote it, with tern and that text.
+    /// Skiff sharing [`QUEST`], whose journey names two places under
+    /// tern's home folder as skiff wrote them, with tern and that text.
     fn names_terns_home() -> (Machine, Machine, String) {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         let terns = tern.places.home.display();
-        let text = format!("# Journey\n\n- the room keeps its state under {terns}/state\n");
+        let text = format!("# Journey\n\n- the room keeps {terns}/state and {terns}/logs\n");
         skiff.write("README.md", "# Shared\n");
         skiff.write("JOURNEY.md", &text);
         skiff.places.offer(QUEST, &[]).expect("shared");
@@ -37901,7 +37901,7 @@ mod tests {
         let skiffs = skiff.places.home.display();
         let ospreys = osprey.places.home.display();
         let wrote = |own: &dyn std::fmt::Display| {
-            format!("# Journey\n\n- {own}/notes, then {kestrels}/state, then {own}/more\n")
+            format!("# Journey\n\n- {own}/a, {kestrels}/b, {own}/c, {kestrels}/d, {own}/e\n")
         };
         let text = wrote(&skiffs);
         skiff.write("README.md", "# Shared\n");
@@ -38190,10 +38190,9 @@ mod tests {
         for _ in 0..4 {
             talk(&mut near, &mut far);
         }
-        let skiffs = skiff.places.home.display();
-        let taken = format!(
-            "# Journey\n\n- the room keeps its state under {skiffs}/state\n- a line of tern's\n"
-        );
+        let skiffs = skiff.places.home.display().to_string();
+        let terns = tern.places.home.display().to_string();
+        let taken = format!("{}- a line of tern's\n", text.replace(&terns, &skiffs));
         assert_eq!(
             skiff.read("JOURNEY.md").as_deref(),
             Some(taken.as_str()),
@@ -38306,6 +38305,512 @@ mod tests {
         );
         let said = said_since(before, "wrote by name");
         assert!(said.is_empty(), "with no word of a place named: {said:?}");
+    }
+
+    /// Has `machine` hold [`QUEST`] as a build did that kept nothing
+    /// of what a file landed as: its ledger holds none of it, nor
+    /// the size and time any file was last read at, so its next look
+    /// reads each file, marks it whole and holds it as changed here.
+    fn forgets_what_landed(machine: &Machine) {
+        let mut held = machine.places.ledgers().hold(QUEST).expect("held");
+        held.ledger.landed.clear();
+        for entry in held.ledger.files.values_mut() {
+            entry.seen = None;
+        }
+        held.keep().expect("kept");
+    }
+
+    // A room that took a text naming its own home folder on a build
+    // that kept nothing of what it landed as holds it as changed
+    // there, for good: it never asks, and the machine that wrote it
+    // never reads it held. On the build that keeps it, the room hears
+    // the hash the writer holds the text under, finds its own bytes
+    // are that text, and holds it so with no byte written.
+    #[test]
+    fn a_copy_held_as_changed_since_it_landed_is_held_as_the_text_it_is() {
+        let (skiff, tern, text) = names_terns_home();
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        forgets_what_landed(&tern);
+        let before = crate::lines::said().len();
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            tern.read("JOURNEY.md").as_deref(),
+            Some(text.as_str()),
+            "tern's bytes stand as they landed"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
+        let held = |read: &BTreeMap<String, State>| read.contains_key(JOURNEY);
+        assert!(
+            ledger.read.get("tern").is_some_and(held),
+            "and skiff reads the file held there"
+        );
+        let said = said_since(before, "holds as it landed here, 2 of the places");
+        assert_eq!(said.len(), 1, "the log says it once: {said:?}");
+    }
+
+    // The same of a file no ledger keeps the last text of: a lead
+    // page is weighed by the ways its places may be read, against
+    // the hash the machine that wrote it holds it under.
+    #[test]
+    fn a_lead_page_held_as_changed_since_it_landed_is_held_as_the_text_it_is() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let terns = tern.places.home.display();
+        let text = format!("# Shared\n\n- the room keeps {terns}/state and {terns}/logs\n");
+        skiff.write("README.md", &text);
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        forgets_what_landed(&tern);
+        let before = crate::lines::said().len();
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            tern.read("README.md").as_deref(),
+            Some(text.as_str()),
+            "tern's bytes stand as they landed"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
+        let held = |read: &BTreeMap<String, State>| read.contains_key(README);
+        assert!(
+            ledger.read.get("tern").is_some_and(held),
+            "and skiff reads the page held there"
+        );
+        let said = said_since(before, "holds as it landed here, 2 of the places");
+        assert_eq!(said.len(), 1, "the log says it once: {said:?}");
+        // Held as its landing would have left it: at skiff's version.
+        let terns = tern.places.ledgers().read(QUEST).expect("tern's ledger");
+        assert_eq!(
+            terns.files[README].version, ledger.files[README].version,
+            "held at the version it landed at"
+        );
+    }
+
+    // Held as the text it is, the copy takes what is written next.
+    #[test]
+    fn a_copy_held_as_the_text_it_is_takes_what_is_written_next() {
+        let (skiff, tern, text) = names_terns_home();
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        forgets_what_landed(&tern);
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        let next = format!("{text}- and a line more\n");
+        skiff.write("JOURNEY.md", &next);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            tern.read("JOURNEY.md").as_deref(),
+            Some(next.as_str()),
+            "tern takes what skiff wrote next, whole"
+        );
+    }
+
+    // So does a lead page, over a link begun anew since: what the
+    // writer keeps of the version the room said is kept for a link,
+    // so the room must itself hold the page at the version it landed
+    // at to take a newer text.
+    #[test]
+    fn a_lead_page_held_as_the_text_it_is_takes_what_is_written_next() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let terns = tern.places.home.display();
+        let text = format!("# Shared\n\n- the room keeps {terns}/state and {terns}/logs\n");
+        skiff.write("README.md", &text);
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        forgets_what_landed(&tern);
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        let next = format!("{text}- and a line more\n");
+        skiff.write("README.md", &next);
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            tern.read("README.md").as_deref(),
+            Some(next.as_str()),
+            "tern takes what skiff wrote next, whole"
+        );
+    }
+
+    // A copy naming more places under its home folder than are
+    // weighed, with no journey kept for it, is left as it is, which
+    // the log says once for the two hashes, however often it is
+    // heard of.
+    #[test]
+    fn a_copy_naming_more_places_than_are_weighed_is_left_and_said_once() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let terns = tern.places.home.display();
+        let text = format!("# Shared\n\n{}", format!("- {terns}/state\n").repeat(9));
+        skiff.write("README.md", &text);
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        forgets_what_landed(&tern);
+        let before = crate::lines::said().len();
+        for _ in 0..2 {
+            let mut near = skiff.exchange(&tern).for_worker();
+            let mut far = tern.exchange(&skiff);
+            for _ in 0..3 {
+                talk(&mut near, &mut far);
+            }
+        }
+        assert_eq!(
+            tern.read("README.md").as_deref(),
+            Some(text.as_str()),
+            "tern's bytes stand"
+        );
+        let said = said_since(before, "is not weighed as");
+        assert_eq!(said.len(), 1, "said once over two links: {said:?}");
+        let healed = said_since(before, "is held as that text from now");
+        assert!(healed.is_empty(), "and held as nothing new: {healed:?}");
+    }
+
+    // The same of a room that writes the quest: its copy, held as the
+    // text it is, sends nothing back, and the text stays as written.
+    #[test]
+    fn a_writers_copy_held_as_changed_since_it_landed_leaves_the_text_as_written() {
+        let (skiff, tern, text) = names_terns_home();
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        forgets_what_landed(&tern);
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read("JOURNEY.md").as_deref(),
+            Some(text.as_str()),
+            "skiff's text stands as it wrote it"
+        );
+        assert_eq!(
+            tern.read("JOURNEY.md").as_deref(),
+            Some(text.as_str()),
+            "as tern's copy does"
+        );
+    }
+
+    // The known form: the room took a journey naming its home on a
+    // build that kept nothing of what it landed as, held it as
+    // changed, and the machine that wrote it has written it again
+    // since. The room's bytes match no reading of what that machine
+    // holds now, but they are the journey both last held as it
+    // landed: held as that, the room takes what was written since.
+    #[test]
+    fn a_journey_held_as_changed_and_written_again_since_is_taken_anew() {
+        let (skiff, tern, text) = names_terns_home();
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        forgets_what_landed(&tern);
+        // Tern's look alone enters the change that never was, as the
+        // older build's did before skiff wrote again.
+        tern.exchange(&skiff).look().expect("tern looks");
+        let next = format!("{text}- and a line more\n");
+        skiff.write("JOURNEY.md", &next);
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            tern.read("JOURNEY.md").as_deref(),
+            Some(next.as_str()),
+            "tern takes what skiff wrote since, whole"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
+        let held = |read: &BTreeMap<String, State>| read.contains_key(JOURNEY);
+        assert!(
+            ledger.read.get("tern").is_some_and(held),
+            "and skiff reads the file held there"
+        );
+    }
+
+    // A file truly changed on a room that kept nothing of what it
+    // landed as matches no way of reading it: it is weighed once,
+    // which the log says, and never again, over links begun anew and
+    // whatever skiff writes of it since; tern's change stands.
+    #[test]
+    fn a_copy_truly_changed_is_weighed_once_and_left() {
+        let (skiff, tern, text) = names_terns_home();
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let changed = format!("{text}- a line of tern's\n");
+        tern.write("JOURNEY.md", &changed);
+        forgets_what_landed(&tern);
+        let before = crate::lines::said().len();
+        for more in ["", "- a line of skiff's\n", "- and one more\n"] {
+            if !more.is_empty() {
+                let written = skiff.read("JOURNEY.md").expect("skiff's journey");
+                skiff.write("JOURNEY.md", &format!("{written}{more}"));
+            }
+            let mut near = skiff.exchange(&tern).for_worker();
+            let mut far = tern.exchange(&skiff);
+            for _ in 0..3 {
+                talk(&mut near, &mut far);
+            }
+        }
+        assert_eq!(
+            tern.read("JOURNEY.md").as_deref(),
+            Some(changed.as_str()),
+            "tern's change stands"
+        );
+        let said = said_since(before, "by any of the 3 ways of reading");
+        assert_eq!(said.len(), 1, "weighed once over three links: {said:?}");
+        let all = said_since(before, "held here under another hash than");
+        assert_eq!(all.len(), 1, "and nothing else is said of it: {all:?}");
+    }
+
+    // A text that mixes a place skiff wrote under its own home, which
+    // crosses marked, with one it wrote by name under tern's: only
+    // the way that reads the second as written by name is skiff's
+    // text, and tern's copy is held as that.
+    #[test]
+    fn a_copy_mixing_a_place_marked_with_one_written_by_name_is_held_as_the_text_it_is() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let (skiffs, terns) = (skiff.places.home.display(), tern.places.home.display());
+        let text = format!("# Shared\n\n- from {skiffs}/state to {terns}/logs\n");
+        skiff.write("README.md", &text);
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let landed = tern.read("README.md");
+        forgets_what_landed(&tern);
+        let before = crate::lines::said().len();
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(tern.read("README.md"), landed, "tern's bytes stand");
+        let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
+        let held = |read: &BTreeMap<String, State>| read.contains_key(README);
+        assert!(
+            ledger.read.get("tern").is_some_and(held),
+            "and skiff reads the page held there"
+        );
+        let said = said_since(before, "holds as it landed here, 1 of the places");
+        assert_eq!(said.len(), 1, "the log says it once: {said:?}");
+    }
+
+    // A node that is only behind says an older journey under its
+    // older hash. This machine took the newer one whole from another
+    // node and holds it as changed, as a build that kept nothing of
+    // what it landed as did: held as the journey it is, at the
+    // version it landed at, it is not given up for the older one,
+    // and the node behind takes it as it was written.
+    #[test]
+    fn a_newer_journey_held_as_changed_is_not_given_up_for_the_older_one_of_a_node_behind() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let tern = Machine::new("tern");
+        let terns = tern.places.home.display();
+        let older = format!("# Journey\n\n- the room keeps {terns}/state\n");
+        skiff.write("README.md", "# Shared\n");
+        skiff.write("JOURNEY.md", &older);
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let newer = format!("{older}- and a line more\n");
+        skiff.write("JOURNEY.md", &newer);
+        let (mut near, mut far) = (skiff.exchange(&tern), tern.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            kestrel.read("JOURNEY.md").as_deref(),
+            Some(older.as_str()),
+            "kestrel holds the older journey"
+        );
+        forgets_what_landed(&tern);
+        tern.exchange(&kestrel).look().expect("tern looks");
+        let (mut near, mut far) = (kestrel.exchange(&tern), tern.exchange(&kestrel));
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            tern.read("JOURNEY.md").as_deref(),
+            Some(newer.as_str()),
+            "tern keeps the newer journey"
+        );
+        assert_eq!(
+            kestrel.read("JOURNEY.md").as_deref(),
+            Some(newer.as_str()),
+            "and kestrel takes it as skiff wrote it"
+        );
+    }
+
+    // What tern writes next of a copy held as the text it is counts
+    // from above the count it said of the bytes held as changed, so
+    // it says no version of two texts, and skiff takes the change.
+    #[test]
+    fn a_writers_next_change_of_a_copy_held_as_the_text_it_is_is_taken() {
+        let (skiff, tern, text) = names_terns_home();
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        forgets_what_landed(&tern);
+        // Tern's look alone enters the change that never was, and it
+        // hears what skiff holds before skiff hears of that change.
+        tern.exchange(&skiff).look().expect("tern looks");
+        let said = tern.places.ledgers().read(QUEST).expect("tern's ledger");
+        let said = said.files[JOURNEY].version.clone();
+        let files = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
+        let files = BTreeMap::from([(JOURNEY.to_owned(), files.files[JOURNEY].state())]);
+        let quest = QUEST.to_owned();
+        let mut far = tern.exchange(&skiff);
+        far.hear(Say::Holds { quest, files })
+            .expect("tern hears skiff");
+        let healed = tern.places.ledgers().read(QUEST).expect("tern's ledger");
+        assert_eq!(
+            said.against(&healed.files[JOURNEY].version),
+            Standing::Newer,
+            "held at the version it landed at, below the one said"
+        );
+        let next = format!("{text}- a line of tern's\n");
+        tern.write("JOURNEY.md", &next);
+        tern.exchange(&skiff).look().expect("tern looks");
+        let written = tern.places.ledgers().read(QUEST).expect("tern's ledger");
+        assert_eq!(
+            written.files[JOURNEY].version.against(&said),
+            Standing::Newer,
+            "the change counts from above the count said before"
+        );
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        // A text changed on tern crosses with each place under its
+        // home marked, as any changed there does.
+        let (terns, skiffs) = (tern.places.home.display(), skiff.places.home.display());
+        let taken = next.replace(&terns.to_string(), &skiffs.to_string());
+        assert_eq!(
+            skiff.read("JOURNEY.md").as_deref(),
+            Some(taken.as_str()),
+            "and skiff takes tern's change"
+        );
+    }
+
+    // A node behind says the lead page first: it holds an older
+    // text, which tern's bytes are not. Its word spends nothing of
+    // the page's one weighing, so at its writer's word the copy is
+    // still proved the text it is, and the writer's own stands.
+    #[test]
+    fn a_lead_page_a_node_behind_says_first_is_still_held_as_the_text_it_is() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let tern = Machine::new("tern");
+        let terns = tern.places.home.display();
+        let older = format!("# Shared\n\n- the room keeps {terns}/state\n");
+        skiff.write("README.md", &older);
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let newer = format!("{older}- and a line more\n");
+        skiff.write("README.md", &newer);
+        let (mut near, mut far) = (skiff.exchange(&tern), tern.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        forgets_what_landed(&tern);
+        tern.exchange(&kestrel).look().expect("tern looks");
+        let behind = kestrel
+            .places
+            .ledgers()
+            .read(QUEST)
+            .expect("kestrel's ledger");
+        let files = BTreeMap::from([(README.to_owned(), behind.files[README].state())]);
+        let quest = QUEST.to_owned();
+        let mut far = tern.exchange(&kestrel);
+        far.hear(Say::Holds { quest, files })
+            .expect("tern hears kestrel");
+        let (mut near, mut far) = (skiff.exchange(&tern), tern.exchange(&skiff));
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        let held = tern.places.ledgers().read(QUEST).expect("tern's ledger");
+        let written = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
+        assert_eq!(
+            held.files[README].state(),
+            written.files[README].state(),
+            "tern holds the page as skiff does"
+        );
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(newer.as_str()),
+            "and skiff's own stands as it wrote it"
+        );
     }
 
     // The share weighs a README as it crosses and the answer reads it
