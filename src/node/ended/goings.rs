@@ -2,7 +2,7 @@
 //! lanes ([`super::lost`]): the order it knew them in, and when it
 //! first knew each session gone.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::node::ended::lost::stub;
 use crate::record::Session;
@@ -122,9 +122,65 @@ pub(super) struct Noticed {
     /// gone, the time its machine then said of it, as it was written,
     /// and the last look whose list held it.
     since: HashMap<(String, String), (jiff::Timestamp, String, u64)>,
+    /// Those of them whose id a session listed with its presence
+    /// emptied went by at the last look ([`Self::shown_again`]).
+    hid: HashSet<(String, String)>,
+    /// Those of them passed on as ended while such a session went
+    /// by their id ([`Self::told_hid`]).
+    told: HashSet<(String, String)>,
 }
 
 impl Noticed {
+    /// Knows anew, from `now`, each going whose id `hides` answers
+    /// for no longer though it did at the last look: one a session
+    /// listed with its presence emptied went by, and goes by no
+    /// more. While such a file stands the store takes no other
+    /// machine's word of the id but that of one the file says it
+    /// was relayed from, so a word that the session stands
+    /// elsewhere can land only once the file went: the going
+    /// settles again from there, and is told within a day of it, as
+    /// it was while such a file counted as the session standing.
+    /// A look asks this before [`Self::since`], and says after it
+    /// which goings are hid now ([`Self::hid_by`]).
+    pub(super) fn shown_again(&mut self, hides: &dyn Fn(&str) -> bool, now: jiff::Timestamp) {
+        let Self { since, hid, .. } = self;
+        hid.retain(|key| {
+            if hides(&key.1) {
+                return true;
+            }
+            if let Some((since, _, _)) = since.get_mut(key) {
+                *since = now;
+            }
+            false
+        });
+    }
+
+    /// Keeps which of the goings known are hid at this look: each
+    /// whose id `hides` answers for ([`Self::shown_again`]), but
+    /// one passed on as ended while hid ([`Self::told_hid`]).
+    pub(super) fn hid_by(&mut self, hides: &dyn Fn(&str) -> bool) {
+        let Self {
+            since, hid, told, ..
+        } = self;
+        told.retain(|key| since.contains_key(key));
+        let hides = |key: &&(String, String)| hides(&key.1) && !told.contains(*key);
+        *hid = since.keys().filter(hides).cloned().collect();
+    }
+
+    /// The going of `id` from `machine` was passed on as ended while
+    /// hid: its machine's node said so, asked. Its clock is left as
+    /// it is from here, whenever what hides it goes: it is told, so
+    /// nothing waits to land for it, and a clock begun again would
+    /// outlast the day a telling is kept and tell it twice. A going
+    /// of that id known anew is no such going
+    /// ([`Self::since`]).
+    pub(super) fn told_hid(&mut self, machine: &str, id: &str) {
+        let key = (machine.to_owned(), id.to_owned());
+        if self.hid.remove(&key) {
+            self.told.insert(key);
+        }
+    }
+
     /// Each of `gone` with when this node first knew it gone: `now`
     /// for one new to it, or one whose machine says another time of
     /// it than it did, which is another going; and for one gone
@@ -160,6 +216,7 @@ impl Noticed {
                 _ => {
                     let written = one.at.parse::<jiff::Timestamp>().ok();
                     let since = written.filter(|_| first).unwrap_or(now);
+                    self.told.remove(&key);
                     self.since.insert(key, (since, one.at.clone(), looks));
                     since
                 }

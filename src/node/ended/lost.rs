@@ -323,7 +323,15 @@ impl Telling {
     /// until 8 December 2026 its starter was told it was lost on the
     /// machine it had left. A word this node knows is from before
     /// the going ([`Self::before`]) shows no such thing, whatever
-    /// time it says.
+    /// time it says. One listed with its presence emptied
+    /// ([`names_its_reader`]) is no session standing: while it
+    /// counted as one, a going was known gone only once that file
+    /// went too, which no link makes it do but the own word of a
+    /// machine the file says it was relayed from
+    /// ([`crate::store::Stubbed`]). A going such a file hid is
+    /// known anew at the look that finds the file gone
+    /// ([`Noticed::shown_again`]), as it was then, but one told
+    /// under it ([`Self::told_shut_out`]).
     pub fn gone_since(
         &self,
         gone: Vec<Session>,
@@ -352,11 +360,30 @@ impl Telling {
             .into_iter()
             .filter(|one| !self.relayed.moved_on(&one.machine, &one.id, &one.at))
             .collect();
-        let stands = |id: &str| sessions.iter().any(|one| one.id == id);
-        self.noticed
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .since(gone, &stands, now)
+        let stands = |id: &str| {
+            sessions
+                .iter()
+                .any(|one| one.id == id && !names_its_reader(one))
+        };
+        let hides = |id: &str| {
+            sessions
+                .iter()
+                .any(|one| one.id == id && names_its_reader(one))
+        };
+        let mut noticed = self.noticed.lock().unwrap_or_else(PoisonError::into_inner);
+        noticed.shown_again(&hides, now);
+        let known = noticed.since(gone, &stands, now);
+        noticed.hid_by(&hides);
+        known
+    }
+
+    /// The lane of `session` on `machine`, shut out, was passed on
+    /// as ended, its machine's node saying so: the going keeps the
+    /// clock it has once what shuts it out goes
+    /// ([`Noticed::told_hid`]).
+    pub(super) fn told_shut_out(&self, machine: &str, session: &str) {
+        let mut noticed = self.noticed.lock().unwrap_or_else(PoisonError::into_inner);
+        noticed.told_hid(machine, session);
     }
 
     /// The goings it knows, `gone` taken in as one more look
@@ -386,7 +413,7 @@ impl Telling {
 
 /// Whether `session` says a home node relayed it: a stub of a
 /// session that lives on another machine, where it isn't under this
-/// node's own ([`own_word`]). One listed with none of its body is
+/// node's own ([`own_word`]). One listed with its presence emptied is
 /// read so too ([`names_its_reader`]): it is no machine's word and
 /// says nothing of where its session went, whatever it said.
 pub(super) fn stub(session: &Session) -> bool {
@@ -428,7 +455,7 @@ fn went_on_to(gone: &Session, other: &Session, here: &str) -> bool {
 /// `relayedFrom`, as whatever writes its presence may have it say,
 /// read as a stub, so its move on was never kept and its end here
 /// was told as a loss on the machine it had left. Not one under
-/// `here` that is listed with none of its body, though: its
+/// `here` that is listed with its presence emptied, though: its
 /// presence names the machine reading it
 /// ([`crate::mesh::session`]), which no session of this machine's
 /// own does, so it is no machine's word of where a session went.
@@ -442,12 +469,22 @@ fn own_word(session: &Session, here: &str) -> bool {
     }
 }
 
-/// Whether `session` is listed with none of its body, as only one
-/// whose presence names the machine reading it is
-/// ([`crate::mesh::session`]): its presence names no session, which
-/// every body listed whole does. It is read by that and not by an
-/// empty presence, since a session that arrived under another
-/// cell's name has the name it came by put among what it lists.
+/// Whether `session` is listed with its presence emptied, as only
+/// one whose presence names the machine reading it is
+/// ([`crate::mesh::session`]): its id, its address, its state and
+/// its time are listed, and no word of its body beside. Its
+/// presence names no session, which every body listed whole does.
+/// It is read by that and not by an empty presence, since a session
+/// that arrived under another cell's name has the name it came by
+/// put among what it lists. Such a one is no session standing to
+/// a look for lost lanes: it is no machine's word, and no link lets
+/// it go but the own word of a machine it says it was relayed from
+/// ([`crate::store::Stubbed`]), so a lane whose telling it held
+/// back while it stood was told only if that word came or something
+/// else took the file away. What it does is keep every other
+/// machine's word of its id out of the store, which holds one
+/// presence an id, so while it stands a lane of that id reads as
+/// back nowhere though it runs elsewhere ([`Lost::shut_out`]).
 fn names_its_reader(session: &Session) -> bool {
     session.presence.get("session").is_none()
 }
@@ -485,6 +522,15 @@ pub struct Lost {
     /// ([`super::confirmed`]); none for a lane here, and for one
     /// whose machine no link reached to ask.
     pub there: Option<There>,
+    /// Whether a session listed here with its presence emptied goes
+    /// by its session's id ([`names_its_reader`]). Such a file is
+    /// no session back, and it keeps the word of any machine the
+    /// lane stands on out of this node's store, so nothing here
+    /// can say the lane is back: it is told only as a loss its own
+    /// machine confirms ([`super::confirmed`]), and to nobody
+    /// otherwise, as it was while the file counted as the session
+    /// standing.
+    pub shut_out: bool,
 }
 
 impl Lost {
@@ -627,6 +673,7 @@ pub fn here(
                 at,
                 how: Some(outcome.how()),
                 there: None,
+                shut_out: false,
             })
         })
         .collect()
@@ -653,7 +700,9 @@ pub fn elsewhere(
     // is trusted for nothing: it is listed with an empty presence and read
     // as any stub is, whatever it said, which tells of a loss rather
     // than keeps it, and it is left out below. While it stands it is
-    // no word of a move on either ([`own_word`]).
+    // no word of a move on either ([`own_word`]), and no session
+    // back ([`names_its_reader`]); a lane it shares an id with is
+    // marked, and told only as its machine confirms.
     let mut last: HashMap<&str, jiff::Timestamp> = HashMap::new();
     for (one, _) in gone.iter().filter(|(one, _)| !stub(one)) {
         if let Ok(at) = one.at.parse::<jiff::Timestamp>() {
@@ -672,7 +721,8 @@ pub fn elsewhere(
             // its presence was last written, not when the node looked.
             let at = one.at.parse::<jiff::Timestamp>().ok()?;
             let settled = now.duration_since(*since) >= SETTLED_AFTER;
-            let back = sessions.iter().any(|other| other.id == one.id);
+            let listed = || sessions.iter().filter(|other| other.id == one.id);
+            let back = listed().any(|other| !names_its_reader(other));
             if !settled || !lately(*since, now) || back || (known.coming_back)(&one.id) {
                 return None;
             }
@@ -710,6 +760,7 @@ pub fn elsewhere(
                 at,
                 how: None,
                 there: None,
+                shut_out: listed().any(names_its_reader),
             })
         })
         .collect()

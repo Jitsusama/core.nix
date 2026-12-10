@@ -444,3 +444,202 @@ async fn a_lane_with_no_cell_here_to_tell_or_yet_to_settle_has_its_machine_asked
         "and nobody is told of either"
     );
 }
+
+/// Stands a presence of the lane `id` under skiff's own name that
+/// names skiff, as a store may hold one: while it stands the store
+/// takes no other machine's word of the id.
+fn names_skiff(store: &Memory, (id, address): (&str, &str)) {
+    let word = json!({"session": id, "addresses": [address], "groups": [],
+                      "state": "idle", "at": jiff::Timestamp::now().to_string()});
+    store.start_elsewhere(id, "skiff", word);
+}
+
+// Our council on a mend that passed such a presence over (000265,
+// 10 December 2026): it is no session back, but it keeps the word
+// of any machine the lane stands on out of the store, so the lane
+// read as back nowhere while it ran, and its going was told. On
+// main the presence counts as the session standing, so the going
+// is told to nobody for as long as the file stays, and nothing
+// takes it away. Only the lane's own machine can say: its node is
+// asked, and the going it says ended is told as a loss it confirms.
+#[tokio::test]
+async fn a_lane_a_word_of_here_shuts_out_is_told_once_its_machines_node_says_it_ended() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "j1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    gone_from_tern(&store, ("0j01", "LANE01"), "j1");
+    names_skiff(&store, ("0j01", "LANE01"));
+
+    let (skiff, (mut lines, mut writing)) = skiff_linked(dir.path(), &store, &terns_end()).await;
+    let asked = heard(&mut lines).await;
+    assert_eq!(
+        asked["asked"],
+        json!({"Stands": {"sessions": ["0j01"]}}),
+        "tern is asked of it though the word of here stands"
+    );
+    let ended = json!({"0j01": {"is": "ended", "since": "2026-12-10T07:00:00Z"}});
+    said(&mut writing, &answer(&asked, &ended)).await;
+    looks_until(&skiff, 1, || !told_lost(&store).is_empty()).await;
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "its starter is told once: {told:?}");
+    let lane = listed(&told[0], "LANE01");
+    assert!(
+        lane.contains("on tern, held j1,") && lane.contains("it ended, as tern's node confirms"),
+        "as a loss tern confirms: {lane}"
+    );
+    looks_in(&skiff, 2);
+    assert_eq!(told_lost(&store).len(), 1, "nor is it told again");
+}
+
+// The same council: what that mend told while the lane ran. A lane
+// shut out is told on `ended` alone. One its machine says runs is
+// hushed as any is; one its machine can't say of, which is told as
+// before where the store can show a lane back, is told to nobody
+// here, and the log says once why.
+#[tokio::test]
+async fn a_lane_a_word_of_here_shuts_out_is_told_to_nobody_on_any_word_but_ended() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "k1", &json!({}));
+    booked(dir.path(), "tern", "k2", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    gone_from_tern(&store, ("0k01", "LANE01"), "k1");
+    gone_from_tern(&store, ("0k02", "LANE02"), "k2");
+    names_skiff(&store, ("0k01", "LANE01"));
+    names_skiff(&store, ("0k02", "LANE02"));
+
+    let (skiff, (mut lines, mut writing)) = skiff_linked(dir.path(), &store, &terns_end()).await;
+    let asked = heard(&mut lines).await;
+    assert_eq!(
+        asked["asked"],
+        json!({"Stands": {"sessions": ["0k01", "0k02"]}}),
+        "tern is asked of both"
+    );
+    let stands = json!({"0k01": {"is": "runs"}, "0k02": {"is": "unknown"}});
+    said(&mut writing, &answer(&asked, &stands)).await;
+    let hushed = || {
+        crate::lines::said()
+            .into_iter()
+            .filter(|line| line.ends_with("is told as ended to nobody"))
+            .collect::<Vec<_>>()
+    };
+    looks_until(&skiff, 1, || hushed().len() == 2).await;
+    looks_in(&skiff, 2);
+    looks_in(&skiff, 30);
+    let mut said = hushed();
+    said.sort();
+    assert_eq!(
+        said,
+        [
+            "tern's node didn't say the session 0k02 ended there, and a presence that names \
+             this machine keeps any other machine's word of it out, so its lane, held k2, is \
+             told as ended to nobody",
+            "tern's node says the session 0k01 runs there, so its lane, held k1, is told as \
+             ended to nobody",
+        ],
+        "the log says what hushed each, once"
+    );
+    assert_eq!(
+        told_lost(&store),
+        Vec::<String>::new(),
+        "and neither is told as ended to anybody"
+    );
+}
+
+// Our council on that mend (000269, 10 December 2026): a hush made
+// while the word of here stood outlived it. On main the file kept
+// the lane's machine from being asked at all, so once it went the
+// going was known anew, settled, and tern's node was asked and its
+// answer told. A lane hushed under the file is no different once
+// the file is gone: the look that finds it gone knows the going
+// anew, and past the settle tern is asked once more and what it
+// can't say is told as of any lane.
+#[tokio::test]
+async fn a_lane_hushed_while_a_word_of_here_shut_it_out_is_asked_anew_once_that_word_goes() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "n1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    gone_from_tern(&store, ("0n01", "LANE01"), "n1");
+    names_skiff(&store, ("0n01", "LANE01"));
+
+    let (skiff, (mut lines, mut writing)) = skiff_linked(dir.path(), &store, &terns_end()).await;
+    let asked = heard(&mut lines).await;
+    let unknown = json!({"0n01": {"is": "unknown"}});
+    said(&mut writing, &answer(&asked, &unknown)).await;
+    let hushed = || {
+        (crate::lines::said().iter())
+            .any(|line| line.contains("0n01") && line.ends_with("is told as ended to nobody"))
+    };
+    looks_until(&skiff, 1, hushed).await;
+
+    store.remove_presence("0n01", "skiff").expect("let go");
+    looks_in(&skiff, 2);
+    assert_eq!(
+        told_lost(&store),
+        Vec::<String>::new(),
+        "the look that finds it gone tells nothing: the going settles anew"
+    );
+    looks_in(&skiff, 13);
+    let again = heard(&mut lines).await;
+    assert_eq!(
+        again["asked"],
+        json!({"Stands": {"sessions": ["0n01"]}}),
+        "settled, tern is asked of it once more"
+    );
+    said(&mut writing, &answer(&again, &unknown)).await;
+    looks_until(&skiff, 13, || !told_lost(&store).is_empty()).await;
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "its starter is told once: {told:?}");
+    let lane = listed(&told[0], "LANE01");
+    assert!(
+        lane.contains("on tern, held n1,") && lane.contains("couldn't say (`unknown`)"),
+        "as of any lane tern can't say of: {lane}"
+    );
+}
+
+// Our council on that cure (000272, 10 December 2026): it began
+// again the clock of every going such a file hid, one already told
+// among them. A telling is kept a day and a loss is told within a
+// day of its going being known, so a going told under the file and
+// known anew once the file went outlasted its telling: tern was
+// asked again and the same loss told the same cell a second time.
+// A going passed on as ended while hid keeps the clock it has.
+#[tokio::test]
+async fn a_lane_told_while_a_word_of_here_shut_it_out_is_told_once_though_that_word_goes() {
+    const DAY: i64 = 24 * 60;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "p1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    gone_from_tern(&store, ("0p01", "LANE01"), "p1");
+    names_skiff(&store, ("0p01", "LANE01"));
+
+    let (skiff, (mut lines, mut writing)) = skiff_linked(dir.path(), &store, &terns_end()).await;
+    let asked = heard(&mut lines).await;
+    let ended = json!({"0p01": {"is": "ended", "since": "2026-12-10T07:00:00Z"}});
+    said(&mut writing, &answer(&asked, &ended)).await;
+    looks_until(&skiff, 1, || !told_lost(&store).is_empty()).await;
+    // A look under the file once the lane is told, as a node that
+    // runs makes many: the going is to stay out of those it hides.
+    looks_in(&skiff, 60);
+    assert!(
+        handed_nothing(&mut lines).await,
+        "told, it is asked of no more"
+    );
+
+    store.remove_presence("0p01", "skiff").expect("let go");
+    // The look that finds the file gone, one past a settle from it,
+    // one past the day the telling is kept, and one inside a day of
+    // the file's going.
+    for minutes in [120, 131, DAY + 10, DAY + 119] {
+        looks_in(&skiff, minutes);
+        assert!(
+            handed_nothing(&mut lines).await,
+            "{minutes} minutes on, tern is asked nothing more"
+        );
+    }
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "and its starter was told once: {told:?}");
+}

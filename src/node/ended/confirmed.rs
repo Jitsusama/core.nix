@@ -20,6 +20,26 @@
 //!   and of every end while its park markers can't be read, so a
 //!   hush on anything but `ended` would tell such a loss to nobody.
 //!
+//! One lane is told on `ended` alone: a lane whose session's id a
+//! presence naming this machine goes by ([`Lost::shut_out`]). That
+//! file keeps every other machine's word of the id out of this
+//! node's store, so the lane reads as back nowhere though it may
+//! run where it landed, and only its own machine can say. Where
+//! no link reaches that machine at a look, nor rests, the lane
+//! waits for a look at which one does, for as long as it is due.
+//! Once asked, an ask that couldn't be put hushes it as any answer
+//! but `ended` does. The hush lasts while the presence stands: the
+//! look that finds it gone knows the lane's going anew
+//! ([`super::goings::Noticed::shown_again`]), so the lane drops
+//! out of those due for its settle, its ask is let go, and it is
+//! asked and told as any lane is. One told on `ended` under the
+//! presence keeps its clock ([`super::goings::Noticed::told_hid`]):
+//! known anew, it would outlast the day its telling is kept and
+//! be told twice. What a look knew a presence hid, and which of
+//! those it passed on, is this node's memory alone: a node
+//! started again while the presence stands knows anew, when it
+//! goes, a going told before it started.
+//!
 //! What bounds the asking, each said in RETRIES.md too. A lane is
 //! asked of once while this node lives and the lane is due, never
 //! again whatever came of it: a second ask is a second chance to
@@ -81,8 +101,10 @@ impl There {
 enum Asked {
     /// Put to its machine's link, and not yet answered.
     Out,
-    /// Answered that its session may run yet, which a look has said
-    /// in the log: it is told to nobody.
+    /// Answered that its session may run yet, or with no word that
+    /// it ended of a lane told on that word alone
+    /// ([`Lost::shut_out`]), which a look has said in the log: it
+    /// is told to nobody.
     Hushed,
     /// Answered, or come back with nothing: what is told of it.
     Told(There),
@@ -218,7 +240,12 @@ impl<S: Store> Shared<S> {
     /// answer; so is one whose ask is out, and one answered as a
     /// session that may run yet, for good. Every other is passed on:
     /// one whose machine can't be asked as it was before there was
-    /// an ask, and one answered with what was said.
+    /// an ask, and one answered with what was said. But a lane shut
+    /// out ([`Lost::shut_out`]) is passed on only where its machine
+    /// answered that it ended: one whose machine can't be asked is
+    /// left out of this look, and one answered otherwise, or whose
+    /// ask couldn't be put once out, for as long as the presence
+    /// that shuts it out stands.
     pub(in crate::node) fn lanes_asked_there(
         &self,
         lanes: Vec<Lost>,
@@ -236,7 +263,9 @@ impl<S: Store> Shared<S> {
             let stretch = lane.stretch();
             let there = match asking.of(&stretch) {
                 None if !untold(&lane) || !self.asks_reach(&lane.machine) => {
-                    told.push(lane);
+                    if !lane.shut_out {
+                        told.push(lane);
+                    }
                     continue;
                 }
                 // Its machine would refuse the whole ask for it.
@@ -264,6 +293,21 @@ impl<S: Store> Shared<S> {
                     }
                 },
             };
+            if lane.shut_out && !there.confirmed() {
+                said!(
+                    "{}'s node didn't say the session {} ended there, and a presence that \
+                     names this machine keeps any other machine's word of it out, so its \
+                     lane, held {}, is told as ended to nobody",
+                    lane.machine.escape_debug(),
+                    session.escape_debug(),
+                    lane.held.escape_debug()
+                );
+                asking.keep(stretch, Asked::Hushed);
+                continue;
+            }
+            if lane.shut_out {
+                self.lost.told_shut_out(&lane.machine, &session);
+            }
             asking.keep(stretch, Asked::Told(there.clone()));
             lane.there = Some(there);
             told.push(lane);
