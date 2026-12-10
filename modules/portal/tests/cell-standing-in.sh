@@ -39,7 +39,10 @@ printf '%slanded%s    the mirror builds\n' "$muted" "$plain"
 printf '%snow%s       the gate, on a room\n' "$muted" "$plain"
 printf '%swaits on%s  rooms link to rooms\n\n' "$muted" "$plain"
 printf '> \n'
-printf '%s ~/src/core.nix  opus  41%%  38 cents%s' "$muted" "$plain"
+# From the row's first square, as pi's own starts: the portal's line is
+# pictured under it, and a square between the two would hide whether they
+# line up.
+printf '%s~/src/core.nix  opus  41%%  38 cents%s' "$muted" "$plain"
 # Up a line and to the third column: after the prompt.
 printf '\e[1A\e[3G'
 exec sleep infinity
