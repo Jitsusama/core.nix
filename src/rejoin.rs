@@ -888,12 +888,23 @@ enum Learnt {
 
 /// The part of `again` more that this process waits before it
 /// watches a node again that went: as many thirtieths of it as are
-/// left of this process's number divided by thirty, so none to
-/// twenty-nine seconds of a thirty-second wait. Processes started
-/// together have numbers near one another, so the joins of one
-/// machine are spread over it.
+/// left of this process's number, mixed, divided by thirty, so none
+/// to twenty-nine seconds of a thirty-second wait. The number is
+/// mixed first, each bit of it stirred into the rest: joins opened
+/// in one go have numbers a like stride apart, and a stride that
+/// shares a factor with thirty put the plain remainders on a few
+/// of the thirty instants, the same ones each time (our council
+/// 000124). Mixed, they fall as chance would have them, whatever
+/// the stride: some still share an instant, as any drawn do.
 fn spread(again: Duration) -> Duration {
-    again * (std::process::id() % 30) / 30
+    // The last step of MurmurHash3, for 32 bits.
+    let mut mixed = std::process::id();
+    mixed ^= mixed >> 16;
+    mixed = mixed.wrapping_mul(0x85eb_ca6b);
+    mixed ^= mixed >> 13;
+    mixed = mixed.wrapping_mul(0xc2b2_ae35);
+    mixed ^= mixed >> 16;
+    again * (mixed % 30) / 30
 }
 
 /// The session the node at `node` lists in the hold `target` on
