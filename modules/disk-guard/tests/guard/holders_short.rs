@@ -2,13 +2,14 @@
 //! measure, the place is left out of the sizes and the ledger and said
 //! so, and the measure's `walk` line counts it.
 
-use super::holders::home;
-use super::holders_rest::{HOUR, THEN, grow};
+use super::holders::{home, taken};
+use super::holders_rest::{COSTS, Disk, HOUR, THEN, grow, stamp};
 use disk_guard::anchor::{Counted, Dir, NoSize};
 use disk_guard::holders::{self, Asking, Clears, Measured, Place, Sized, Unkept, places};
 use disk_guard::ledger;
 use std::cell::Cell;
 use std::fs;
+use std::path::Path;
 
 /// A measure of `places` at `now` whose first walk fails with the
 /// error number `answered`, where it names one, and how many walks it
@@ -171,6 +172,97 @@ fn a_place_that_wont_open_is_given_no_size_and_keeps_what_was_kept_of_it() {
         kept.walks.get(&first),
         Some(&walk),
         "what its last walk cost was let go with a place still there"
+    );
+}
+
+/// Puts a file where the folder `place` was, so its open answers that
+/// it is no folder, which is neither gone nor refused; and puts the
+/// folder back, the same folder it was.
+fn swap(place: &Path, aside: &Path, back: bool) {
+    if back {
+        fs::remove_file(place).unwrap();
+        fs::rename(aside, place).unwrap();
+    } else {
+        fs::rename(place, aside).unwrap();
+        fs::write(place, b"").unwrap();
+    }
+}
+
+// What is carried for a place that won't open is what was kept, and
+// the measure that next opens it judges it as it would have: spared
+// where its subvolume is as it was when it was sized, walked where it
+// changed meanwhile, the kept size said by neither that measure nor
+// the one the fault was in.
+#[test]
+fn a_place_that_opens_again_is_spared_by_the_stamp_kept_and_walked_once_that_moved() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(dir.path()).unwrap();
+    let all = places(&home(&root));
+    let (app, aside) = (root.join("src/app"), root.join("aside"));
+    let mut disk = Disk::new(&COSTS);
+    let was = [("app", stamp(259, 40))];
+    disk.stamps = &was;
+    let mut kept = Sized::default();
+    let first = disk.measure_of(all.clone(), &mut kept, THEN);
+    let keep = kept.places.get(&app).copied();
+    assert!(keep.is_some(), "a stamp told keeps the place's size");
+    swap(&app, &aside, false);
+    let short = disk.measure_of(all.clone(), &mut kept, THEN + HOUR);
+    assert!(
+        short.sized.iter().all(|(place, _)| place.path != app) && short.short.len() == 1,
+        "a place that wouldn't open was given the size kept of it: {short:?}"
+    );
+    assert_eq!(
+        kept.places.get(&app).copied(),
+        keep,
+        "the stamp and size kept of a place still there were let go"
+    );
+    swap(&app, &aside, true);
+    let again = disk.measure_of(all.clone(), &mut kept, THEN + 2.0 * HOUR);
+    assert_eq!(
+        (again.spared, taken(&again.sized, "app")),
+        (1, taken(&first.sized, "app")),
+        "a place as it was when sized wasn't spared at the size kept"
+    );
+    // It changes while it won't open: what was kept is of a subvolume
+    // that moved on, and no measure says it.
+    swap(&app, &aside, false);
+    disk.measure_of(all.clone(), &mut kept, THEN + 3.0 * HOUR);
+    swap(&app, &aside, true);
+    grow(&root, "src/app/more", 64);
+    let now = [("app", stamp(259, 41))];
+    disk.stamps = &now;
+    let changed = disk.measure_of(all.clone(), &mut kept, THEN + 4.0 * HOUR);
+    assert!(
+        changed.spared == 0 && taken(&changed.sized, "app") > taken(&first.sized, "app"),
+        "a place that changed while it wouldn't open was said at the size kept: {changed:?}"
+    );
+}
+
+// A place whose last walk was costly rests on it for a day. A fault at
+// its open ends no rest: the walk kept is carried, and the measure that
+// next opens the same folder within the day takes that walk's size.
+#[test]
+fn a_costly_place_that_opens_again_within_the_day_rests_on_the_walk_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(dir.path()).unwrap();
+    let all = places(&home(&root));
+    let (tree, aside) = (root.join("trees/fix-1"), root.join("aside"));
+    let disk = Disk::new(&COSTS);
+    let mut kept = Sized::default();
+    let first = disk.measure_of(all.clone(), &mut kept, THEN);
+    swap(&tree, &aside, false);
+    let short = disk.measure_of(all.clone(), &mut kept, THEN + HOUR);
+    assert!(
+        short.rested.is_empty() && short.sized.iter().all(|(place, _)| place.path != tree),
+        "a place that wouldn't open rested, or was given a size: {short:?}"
+    );
+    swap(&tree, &aside, true);
+    let again = disk.measure_of(all.clone(), &mut kept, THEN + 2.0 * HOUR);
+    assert_eq!(
+        (again.rested.get(&tree), taken(&again.sized, "fix-1")),
+        (Some(&THEN), taken(&first.sized, "fix-1")),
+        "a costly place that opened again was walked, its rest lost to the fault"
     );
 }
 

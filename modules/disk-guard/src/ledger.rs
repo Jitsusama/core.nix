@@ -31,11 +31,19 @@ pub type Rested = BTreeMap<PathBuf, f64>;
 /// the size of each place it rested is of, which an entry kept before
 /// places rested lacks. Kept in the entry, so a guard started again
 /// reads the sizes and their days from one file written at once.
+///
+/// A place a fault left short by a folder is kept apart, in `short`,
+/// at what its walk counted: a guard started again says it as the one
+/// that measured it did, and no growth is read from it or up to it,
+/// since the folder hidden would read as growth once it's counted.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
     pub at: f64,
     #[serde(with = "crate::state::paths::keys")]
     pub sizes: BTreeMap<PathBuf, u64>,
+    #[serde(default, with = "crate::state::paths::keys")]
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub short: BTreeMap<PathBuf, u64>,
     #[serde(default, with = "crate::state::paths::keys")]
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub rested: Rested,
@@ -91,24 +99,30 @@ pub fn load(state: &Path) -> Vec<Entry> {
         .unwrap_or_default()
 }
 
-/// Keeps the measurement `measured`, taken at `at`, with when the size
-/// of each place it `rested` is of, letting go of those past two days,
-/// and says how much each place grew.
+/// Keeps the measurement `measured`, taken at `at`, with each place a
+/// fault left `short` by a folder and when the size of each place it
+/// `rested` is of, letting go of those past two days, and says how much
+/// each place sized whole grew.
 pub fn record(
     state: &Path,
     at: f64,
     measured: &[(Place, u64)],
+    short: &[(Place, u64)],
     rested: &Rested,
 ) -> io::Result<Grown> {
     let mut entries = load(state);
     let grew = grown(&entries, at, measured, rested);
     entries.retain(|entry| at - entry.at <= KEPT);
+    let by_path = |sized: &[(Place, u64)]| {
+        let paths = sized.iter();
+        paths
+            .map(|(place, bytes)| (place.path.clone(), *bytes))
+            .collect()
+    };
     entries.push(Entry {
         at,
-        sizes: measured
-            .iter()
-            .map(|(place, bytes)| (place.path.clone(), *bytes))
-            .collect(),
+        sizes: by_path(measured),
+        short: by_path(short),
         rested: rested.clone(),
     });
     state::save(&state.join(FILE), &entries)?;
@@ -120,19 +134,27 @@ pub fn record(
 /// then. A guard started again says these until its own first measure
 /// ends, which on a full home takes minutes, rather than holding nothing.
 /// A place it didn't size, gone since or newly named, waits for that.
-/// Each place that measure rested says when its size is of.
+/// Each place that measure rested says when its size is of, and one it
+/// left short by a folder is said at what it counted, of no growth.
 pub fn last(state: &Path, places: Vec<Place>) -> Option<Measure> {
     let mut entries = load(state);
     let newest = entries.pop()?;
+    let said = |place: &Place| {
+        let whole = newest.sizes.get(&place.path);
+        whole.or_else(|| newest.short.get(&place.path)).copied()
+    };
     let sized: Vec<(Place, u64)> = places
         .into_iter()
-        .filter_map(|place| {
-            let bytes = *newest.sizes.get(&place.path)?;
-            Some((place, bytes))
-        })
+        .filter_map(|place| Some((said(&place)?, place)))
+        .map(|(bytes, place)| (place, bytes))
+        .collect();
+    let whole: Vec<(Place, u64)> = sized
+        .iter()
+        .filter(|(place, _)| newest.sizes.contains_key(&place.path))
+        .cloned()
         .collect();
     let noted = Noted {
-        grew: grown(&entries, newest.at, &sized, &newest.rested),
+        grew: grown(&entries, newest.at, &whole, &newest.rested),
         sized_at: newest.rested,
     };
     Some((newest.at, sized, noted))

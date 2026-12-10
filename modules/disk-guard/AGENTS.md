@@ -1992,10 +1992,13 @@ or launchd, and [`home.nix`][2] the account's.
   having gone and, at the next measure, as all of it grown. What was
   kept of a place that wouldn't open stands, so the measure that next
   opens it may spare or rest it. A place short by a folder keeps its
-  size among the holders and is left out of that measure's ledger
-  entry (`Measured::record`), since a short size, once the oldest of
-  the day, would read as growth by the folder at each measure after;
-  it says nothing of growth until two measures size it whole. The
+  size among the holders, and that measure's ledger entry keeps it
+  apart from the sizes whole (`short`, by `Measured::record`), so a
+  guard started again says it as this one does. Growth is read
+  neither up to a short size nor from one, since the folder hidden
+  would read as growth once it is counted: such a place says nothing
+  of growth until it is sized whole and the entry growth is read from
+  sized it whole too. The
   guard's log says, once a measure, how many places weren't sized
   whole and the first three with what each one's call answered, a
   folder left out named by its path beneath the place; each name is

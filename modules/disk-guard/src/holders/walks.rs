@@ -448,7 +448,7 @@ mod tests {
     // out: an interrupted call beneath a place, as a Mac's answered on
     // 10 December, leaves the place its size, short by that folder.
     #[test]
-    fn a_place_short_by_a_folder_keeps_its_size_and_is_kept_from_the_ledger() {
+    fn a_place_short_by_a_folder_keeps_its_size_and_the_ledger_keeps_it_apart() {
         let dir = tempfile::tempdir().unwrap();
         let path = std::fs::canonicalize(dir.path()).unwrap();
         let owner = Owner {
@@ -496,7 +496,12 @@ mod tests {
         let entries = crate::ledger::load(&path);
         assert!(
             entries.len() == 1 && entries[0].sizes.is_empty(),
-            "the ledger keeps a size short by a folder, to read growth from: {entries:?}"
+            "the ledger keeps a size short by a folder among the whole: {entries:?}"
+        );
+        assert_eq!(
+            entries[0].short.get(&path),
+            Some(&7),
+            "the ledger keeps no size short by a folder apart, for a guard started again to say"
         );
         assert_eq!(
             (kept.places.get(&path), kept.walks[&path].unkept),

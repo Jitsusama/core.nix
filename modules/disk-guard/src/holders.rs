@@ -303,12 +303,17 @@ impl Measured {
     /// folder `state`, and says how much each place grew, as
     /// `ledger::record` does, by the places sized whole alone: a size
     /// short by a folder a fault hid would read, once it is the oldest
-    /// of the day, as growth by that folder at each measure after.
+    /// of the day, as growth by the folder at each measure after. The
+    /// ledger keeps such a size apart, for a guard started again to
+    /// say as this one does.
     pub fn record(&self, state: &Path, at: f64) -> std::io::Result<crate::ledger::Grown> {
-        let short = |path: &Path| self.short.iter().any(|(place, _)| place == path);
-        let whole = self.sized.iter().filter(|(place, _)| !short(&place.path));
-        let whole: Vec<(Place, u64)> = whole.cloned().collect();
-        crate::ledger::record(state, at, &whole, &self.rested)
+        let hid = |path: &Path| self.short.iter().any(|(place, _)| place == path);
+        let (short, whole): (Vec<_>, Vec<_>) = self
+            .sized
+            .iter()
+            .cloned()
+            .partition(|(place, _)| hid(&place.path));
+        crate::ledger::record(state, at, &whole, &short, &self.rested)
     }
 }
 

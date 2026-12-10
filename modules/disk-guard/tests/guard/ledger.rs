@@ -16,7 +16,7 @@ fn grown(entries: &[Entry], at: f64, measured: &[(Place, u64)]) -> Grown {
 
 /// Keeps a measure that rested no place.
 fn record(state: &std::path::Path, at: f64, measured: &[(Place, u64)]) -> std::io::Result<Grown> {
-    disk_guard::ledger::record(state, at, measured, &Rested::new())
+    disk_guard::ledger::record(state, at, measured, &[], &Rested::new())
 }
 
 fn sized(sizes: &[(&str, u64)]) -> Vec<(Place, u64)> {
@@ -42,6 +42,7 @@ fn entry(at: f64, sizes: &[(&str, u64)]) -> Entry {
             .iter()
             .map(|(path, bytes)| (PathBuf::from(path), *bytes))
             .collect(),
+        short: BTreeMap::new(),
         rested: BTreeMap::new(),
     }
 }
@@ -198,13 +199,70 @@ fn a_rested_place_s_growth_is_over_the_time_between_the_walks_its_sizes_are_of()
     );
 }
 
+// A place a fault left short by a folder is kept apart from those
+// sized whole. A guard started again says it at what was counted, as
+// the guard that measured it did; no growth is read up to a short size
+// or from one, since the folder hidden would read as growth once it's
+// counted; and a measure that sized nothing whole still says its
+// places.
+#[test]
+fn a_size_short_by_a_folder_is_said_by_a_guard_started_again_and_read_for_no_growth() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = dir.path();
+    let none = Rested::new();
+    let places = || {
+        sized(&[("/a", 0), ("/b", 0)])
+            .into_iter()
+            .map(|(place, _)| place)
+    };
+    record(state, DAY, &sized(&[("/a", GIB), ("/b", GIB)])).unwrap();
+    let at = DAY + 2.0 * HOUR;
+    let (whole, short) = (sized(&[("/a", 3 * GIB)]), sized(&[("/b", 9 * GIB)]));
+    let grew = disk_guard::ledger::record(state, at, &whole, &short, &none).unwrap();
+    let grown = Growth {
+        bytes: 2 * GIB,
+        over: 2.0 * HOUR,
+    };
+    let only_a = Grown::from([(PathBuf::from("/a"), grown)]);
+    assert_eq!(
+        grew, only_a,
+        "growth was read up to a size short by a folder"
+    );
+    let (_, said, noted) = last(state, places().collect()).expect("the ledger kept the measure");
+    assert_eq!(
+        (said, noted.grew),
+        (sized(&[("/a", 3 * GIB), ("/b", 9 * GIB)]), only_a),
+        "a guard started again doesn't say a short size, or says it grew"
+    );
+    // The short one is the earliest of its day: nothing grows from it.
+    let fresh = tempfile::tempdir().unwrap();
+    let state = fresh.path();
+    let short = sized(&[("/a", GIB), ("/b", GIB)]);
+    disk_guard::ledger::record(state, DAY, &[], &short, &none).unwrap();
+    let (_, said, _) = last(state, places().collect()).expect("the ledger kept the measure");
+    assert_eq!(
+        said, short,
+        "a measure that sized nothing whole says no place"
+    );
+    let grew = record(
+        state,
+        DAY + 2.0 * HOUR,
+        &sized(&[("/a", 5 * GIB), ("/b", 5 * GIB)]),
+    );
+    assert_eq!(
+        grew.unwrap(),
+        Grown::new(),
+        "growth was read from a size short by a folder"
+    );
+}
+
 #[test]
 fn a_guard_started_again_reads_when_each_rested_size_is_of_from_the_measure_itself() {
     let dir = tempfile::tempdir().unwrap();
     let rested = Rested::from([(PathBuf::from("/a"), 0.5 * DAY)]);
     let measured = sized(&[("/a", GIB), ("/b", GIB)]);
     record(dir.path(), DAY, &measured).unwrap();
-    disk_guard::ledger::record(dir.path(), 2.0 * DAY, &measured, &rested).unwrap();
+    disk_guard::ledger::record(dir.path(), 2.0 * DAY, &measured, &[], &rested).unwrap();
     let places = || measured.iter().map(|(place, _)| place.clone()).collect();
     let (at, _, noted) = last(dir.path(), places()).expect("the ledger kept no measurement");
     assert_eq!(

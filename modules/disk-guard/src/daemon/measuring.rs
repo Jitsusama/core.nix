@@ -81,13 +81,20 @@ impl Handed {
         // too, so there it runs as it is.
         #[cfg(target_os = "linux")]
         crate::commands::idle();
+        self.measure_by(places, &crate::holders::size)
+    }
+
+    /// Measures `places`, each walked by `size`, and keeps what the
+    /// measure found: the sizes for the status, short ones among them,
+    /// and the ledger's entry, which keeps a short size apart.
+    fn measure_by(self, places: Vec<crate::holders::Place>, size: &crate::holders::Walk) -> Gave {
         let walk = Walk::start();
         let boot = crate::subvolume::boot();
         let asking = Asking {
             now: self.now,
             stamp: &crate::holders::stamped,
             stop: &|| self.stop.load(Ordering::Relaxed),
-            size: &crate::holders::size,
+            size,
             read: &crate::disk_reads::so_far,
             cleared: &self.cleared,
             rest: self.rest,
@@ -100,8 +107,9 @@ impl Handed {
         }
         // A ledger that won't write leaves the holders unsaid only in
         // how much they grew, and a guard started again without the
-        // day each rested size is of. It keeps no size short by a
-        // folder: the holder says that size, and nothing of growth.
+        // day each rested size is of. It keeps a size short by a
+        // folder apart: the holder says that size, and nothing of
+        // growth.
         let grew = whole.record(&self.state, self.now);
         let grew = grew.unwrap_or_else(|error| {
             say!("disk-guard: keeping the ledger: {error}");
@@ -282,9 +290,70 @@ impl Guard {
 
 #[cfg(test)]
 mod tests {
-    use super::Again;
-    use crate::holders::RESTS;
+    use super::{Again, Handed};
+    use crate::anchor::{Counted, Dir};
+    use crate::holders::{Clears, Kind, Owner, Place, RESTS};
+    use std::ffi::OsStr;
     use std::path::{Path, PathBuf};
+    use std::sync::atomic::AtomicBool;
+    use std::sync::{Arc, Mutex};
+
+    // Where the measure's thread keeps what it found: a place a fault
+    // left short by a folder is said among the holders at what its walk
+    // counted, and the ledger keeps that size apart from the whole
+    // ones, so a guard started again says it too and no measure reads
+    // the hidden folder as growth.
+    #[test]
+    fn a_measures_thread_keeps_a_size_short_by_a_folder_apart_and_says_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(dir.path()).unwrap();
+        let (state, folder) = (root.join("state"), root.join("src"));
+        std::fs::create_dir_all(&state).unwrap();
+        std::fs::create_dir_all(&folder).unwrap();
+        let owner = Owner {
+            kind: Kind::Other,
+            name: "src".to_owned(),
+        };
+        let place = Place {
+            path: folder.clone(),
+            owner,
+        };
+        let handed = Handed {
+            state: state.clone(),
+            now: 100.0,
+            cleared: Clears::new(),
+            rest: true,
+            stop: Arc::new(AtomicBool::new(false)),
+            measured: Arc::new(Mutex::new(None)),
+        };
+        let measured = Arc::clone(&handed.measured);
+        let size = |_: &Dir, counted: &mut Counted, _: &dyn Fn() -> bool| {
+            let answered = std::io::Error::from_raw_os_error(libc::EIO);
+            counted.miss(OsStr::new("Caches"), &answered);
+            Ok(7)
+        };
+        let (_, ended) = handed.measure_by(vec![place.clone()], &size);
+        assert_eq!(
+            ended.map(|ended| ended.short),
+            Some(1),
+            "the measure's line doesn't count the place a fault left short"
+        );
+        let said = measured.lock().unwrap().take();
+        assert_eq!(
+            said.map(|(at, sized, _)| (at, sized)),
+            Some((100.0, vec![(place, 7)])),
+            "a place short by a folder isn't among the holders at what its walk counted"
+        );
+        let entries = crate::ledger::load(&state);
+        let [entry] = entries.as_slice() else {
+            panic!("one measure is one entry of the ledger, not {entries:?}");
+        };
+        assert_eq!(
+            (entry.sizes.get(&folder), entry.short.get(&folder)),
+            (None, Some(&7)),
+            "the ledger keeps a size short by a folder among the whole, or not at all"
+        );
+    }
 
     #[test]
     fn a_measure_is_handed_each_clear_within_the_day_however_the_one_before_ended() {
