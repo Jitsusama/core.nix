@@ -308,6 +308,9 @@ fn held_already(asked: &str, machine: &str) -> String {
 /// many others are seen there beside it (a security reader's row:
 /// what frees a hold is its session's absence, never another's
 /// presence, which a child of its pi could say).
+///
+/// A hold that only views a session a host runs has moved on, too,
+/// while nothing is joined in it ([`views_none`]).
 fn moved_on(held: &hold::Held, session: &str, sessions: &[Session], machine: &str) -> bool {
     let mut in_it = sessions.iter().filter(|one| {
         one.machine == machine
@@ -315,7 +318,35 @@ fn moved_on(held: &hold::Held, session: &str, sessions: &[Session], machine: &st
             && stands(one)
             && (one.presence.get("hosted")).is_none_or(|hosted| !hosted.is_object())
     });
-    in_it.clone().next().is_some() && !in_it.any(|one| easing::id(one).starts_with(session))
+    views_none(held, sessions, machine)
+        || in_it.clone().next().is_some() && !in_it.any(|one| easing::id(one).starts_with(session))
+}
+
+/// Whether the holder `held` only views a session a host runs and
+/// none is joined in it: its program is mycelium's own join by a
+/// host (`mycelium ... attach --host`), and no session of `machine`
+/// stands in that hold, as `sessions` were last judged. That
+/// program resumes nothing by itself: it ends where its host is
+/// gone, and its holder keeps the window for the host to come back,
+/// its record still naming the session it viewed. With the host's
+/// session joined in it the hold still holds that session, which
+/// is all that keeps a second pi from a session a host runs on a
+/// path where one still live is not judged. A shell that falls
+/// back to pi once its host releases the session is no such
+/// program, and holds what it names.
+fn views_none(held: &hold::Held, sessions: &[Session], machine: &str) -> bool {
+    let program = held
+        .command
+        .first()
+        .map(Path::new)
+        .and_then(Path::file_name);
+    let words = |word: &str| held.command.iter().any(|one| one == word);
+    program.is_some_and(|name| name == "mycelium")
+        && words("attach")
+        && words("--host")
+        && !sessions.iter().any(|one| {
+            one.machine == machine && one.held.as_deref() == Some(held.id.as_str()) && stands(one)
+        })
 }
 
 /// How `machine` refuses a start of `asked`, a session carried away from
