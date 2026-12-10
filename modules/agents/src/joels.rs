@@ -62,7 +62,9 @@ const SECRET_ASK: &str = "secret-ask";
 /// already its verdict, and the rule on who orchestrates a session that
 /// once stood here too put every such question to its orchestrator
 /// alone (Joel, 2026-12-10: "we should have those cells speaking to us
-/// instead of you"). A secret a session
+/// instead of you"). The mark is the harness's alone to set: nothing
+/// here reads it, so a presence written by a harness older than it that
+/// leads with a question is asked of him too. A secret a session
 /// asks for is never his as a want: the ask itself is put to him where his
 /// yes releases it, a session here's as one of For You's things to do
 /// (modules/secret-asks' Asks.qml) and one on another machine's by a node

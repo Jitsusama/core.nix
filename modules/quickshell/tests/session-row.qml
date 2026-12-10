@@ -77,8 +77,8 @@ QtObject {
             ["needs", true, true, "switch"],
             ["needs", false, false, "talk"],
             ["parked", false, true, "talk"],
-            // Asking its orchestrator, not Joel, it isn't his to answer,
-            // yet words said to it still come after the answer.
+            // Asking what isn't Joel's to answer now, as an action he can't
+            // do yet, words said to it still come after the answer.
             ["listening", true, true, "switch"]
         ];
         for (const [state, windowed, asking, want] of behind) {

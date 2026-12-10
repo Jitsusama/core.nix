@@ -168,8 +168,9 @@ pub(crate) fn sessions(top: &[Value]) -> HashMap<String, &Value> {
 /// counts a cell by its own standing alone, any cell with a want as
 /// needing Joel. So a cell whose want Joel put off (top.rs's `putOff`)
 /// leaves needs-you for where it would stand wanting nothing, lighting
-/// nothing for its hour, as does one whose want is put to someone else
-/// (`wants` without `waitsOnJoel`), for where it stands; and a lead
+/// nothing for its hour, as does one whose want isn't his to answer now,
+/// an action he can't do yet or a secret asked for (`wants` without
+/// `waitsOnJoel`), for where it stands; and a lead
 /// wearing his mark for a session under it (`anyWaitsOnJoel`) counts
 /// once more, unless that session, or a marked lead under it, is a cell
 /// here, counted already, or the lead has a want of its own (top.rs's
@@ -843,7 +844,7 @@ mod tests {
     }
 
     #[test]
-    fn a_want_put_to_someone_else_leaves_needs_you_for_where_its_cell_stands() {
+    fn a_want_not_his_to_answer_leaves_needs_you_for_where_its_cell_stands() {
         let asking = |address: &str, state: &str| {
             let mut asking = session(address, state, "session");
             asking["held"]["wants"] = json!("action");
