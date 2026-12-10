@@ -1492,3 +1492,36 @@ fn a_node_given_both_words_of_copies_or_its_own_name_starts_and_takes_no_name_to
         "and its links are told none"
     );
 }
+
+// The lead's term on that row (10 December 2026): a node given no
+// such name links that machine as it did, its record kept as ready
+// while the link stands, as a room built before the name does.
+#[test]
+fn a_node_told_of_no_machine_that_keeps_copies_keeps_one_a_keys_line_lets_in_as_ready() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel_serving(home, &[]);
+    let words = ["ssh", "--from", "tern", "--keeps-copies"];
+    let (_end, _told, _hears) = linked_as(home, &words, "tern");
+    // Asked until the node has taken what the end was told, each ask
+    // a process of its own.
+    let asked = Instant::now();
+    while stands(home, "tern").as_deref() != Some("ready") {
+        assert!(asked.elapsed() < PATIENCE, "tern never read as linked");
+    }
+}
+
+// And a node that dials that machine itself refuses its name by a
+// key's line that says the word, as by any way but its own dial.
+#[test]
+fn a_node_that_dials_the_machine_that_keeps_copies_refuses_it_by_a_keys_line_with_the_word() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let (_node, _) = kestrel_dialling(home, true);
+    let words = ["ssh", "--from", "tern", "--keeps-copies"];
+    let why = came_by(home, &words, "tern").expect_err("the name by a key's line");
+    assert!(
+        why.contains("which is reached by that dial alone"),
+        "refused in words that say why: {why}"
+    );
+}

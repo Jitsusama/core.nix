@@ -197,3 +197,56 @@ async fn a_far_end_that_says_the_name_told_to_dial_in_is_let_in_by_its_keys_word
         );
     }
 }
+
+// The keeper of the link's code (10 December 2026): the word a link
+// was started with is the word of whoever starts that end, so by
+// itself it leaves no record out. A node told no name keeps what
+// such a machine says of itself, as a node built before the name
+// does.
+#[tokio::test]
+async fn a_machine_let_in_by_its_keys_word_at_a_node_told_no_name_is_kept_as_ever() {
+    let skiff = Memory::default();
+    let (kinds, ended) = heard_of(skiff_keyed(skiff.clone(), "tern", true), "tern").await;
+    assert!(
+        ended.is_ok() && kinds.iter().any(|kind| kind == "Machine"),
+        "the link is let in: {kinds:?}, {ended:?}"
+    );
+    let kept = machines_kept(&skiff);
+    assert_eq!(kept, ["tern"], "and a record of it is kept, as of any");
+}
+
+// And all else an end does with such a machine goes on: no record
+// is put, and nothing after the put is passed over, so it is told
+// this machine's sessions as any machine is.
+#[tokio::test]
+async fn a_machine_told_to_dial_in_is_still_told_this_machines_sessions() {
+    let skiff = Memory::default();
+    told_dials_in(&skiff, "tern");
+    skiff.start_here("WALGIT", json!({"session": "WALGIT"}), true);
+    let (kinds, ended) = heard_of(skiff_keyed(skiff, "tern", true), "tern").await;
+    assert!(
+        ended.is_ok() && kinds.iter().any(|kind| kind == "Presence"),
+        "a session held here is told it: {kinds:?}, {ended:?}"
+    );
+}
+
+// A node that dials that machine itself is told its name by another
+// word, and refuses the name by a key's line whatever the line says.
+#[tokio::test]
+async fn a_node_that_dials_the_machine_that_keeps_copies_refuses_its_name_by_a_keys_word() {
+    let skiff = Memory::default();
+    skiff.tell_copies(Some("tern"));
+    let (kinds, ended) = heard_of(skiff_keyed(skiff.clone(), "tern", true), "tern").await;
+    assert_eq!(kinds, ["Hello"], "it is said skiff's hello and no more");
+    let refused = ended.err().map(|refused| refused.to_string());
+    assert!(
+        refused
+            .as_deref()
+            .is_some_and(|why| why.contains("which is reached by that dial alone")),
+        "refused as by any way but its own dial: {refused:?}"
+    );
+    assert!(
+        machines_kept(&skiff).is_empty(),
+        "and nothing is kept of it"
+    );
+}
