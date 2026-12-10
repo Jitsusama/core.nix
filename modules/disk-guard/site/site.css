@@ -1,0 +1,344 @@
+/* The Hold: below the machines' deck, a ship's hold in section. Tarred oak
+   for the ground and lamp-warm cream for what speaks; verdigris for the sea
+   outside the hull and the voice that names it, and by day, on the
+   manifest's paper, the violet of its copying ink; white paint for the load
+   line, Joel's; red lead where a cargo is past its own; and one ring, the
+   kit's accent, only where the keys are.
+
+   Every gigabyte on a disk: said first in one sentence under the title,
+   drawn over it as the hold, each class a crate stowed to scale with the
+   water standing where the disk's use is, then listed as the manifest, the
+   class holding most first against what it may hold. The log of what the
+   drive wrote and the stores Nix keeps follow. An interface to keep open:
+   the hold and the sentence are the overview, the rows the detail, and
+   nothing moves under the reader but the cursor. The serif names and is
+   read; the mono counts. */
+
+:root {
+  /* Tarred oak: the grounds, the inks and the ring turned from the kit's
+     forest round to pitch, a warm near-black no other site stands on. */
+  --turn: -36;
+  /* Verdigris, the sea's own green on copper: the hue the theme gives what
+     speaks for itself, which here is the water saying how full the disk is.
+     The light look's voice is violet, a manifest's copying ink. */
+  --tint: var(--voice);
+  --tint-word: color-mix(in oklab, var(--tint) 62%, var(--strong));
+  /* Each pigment has one job, taken from the kit's roles so both looks hold. */
+  --sea: var(--tint); /* The water outside the hull, where the disk's use stands */
+  --paint: var(--strong); /* White paint: the load line and every row's own line */
+  --red-lead: var(--alert); /* Red lead: what a cargo holds past its line */
+  --timber: var(--raised); /* A crate's boards */
+  --board: color-mix(in oklab, var(--muted) 60%, var(--raised)); /* And their edge */
+  --stowed: color-mix(in oklab, var(--muted) 82%, var(--background)); /* What a row holds */
+  --hull: color-mix(in oklab, var(--muted) 78%, var(--rule)); /* The hull's skin */
+  /* A crate's boards past its line: red lead rubbed into the ground, far
+     enough from the strong ink in both looks for a name drawn on it to hold 7:1. */
+  --past-wash: color-mix(in oklab, var(--red-lead) 36%, var(--background));
+  --column: 60rem;
+  --hold-tall: 18rem;
+}
+
+/* Code sits a little under the words round it, never under the sites' floor. */
+code {
+  font-size: max(0.92em, 12px);
+}
+
+/* In the dark, a lamp hangs under the hatch. */
+html:not([data-theme="light"]) body {
+  background-image: radial-gradient(
+    ellipse 60rem 26rem at 50% -4rem,
+    color-mix(in oklab, var(--strong) 7%, transparent),
+    transparent 70%
+  );
+  background-repeat: no-repeat;
+}
+
+@media (prefers-color-scheme: light) {
+  html:not([data-theme="dark"]) body {
+    background-image: none;
+  }
+}
+
+/* ---- The disks, as places: shown only where the guard accounts for more
+   than one, a quiet row of mounts laid over the room the hold keeps above its
+   deck, so a second disk told later moves nothing. ---- */
+
+.disks {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--groups);
+  padding-inline: var(--inset);
+}
+
+.disks[hidden] {
+  display: none;
+}
+
+.disks a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--mark);
+  min-block-size: var(--target);
+  padding-block: var(--apart);
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.disks a[aria-current="page"] {
+  color: var(--strong);
+}
+
+.disks a[aria-current="page"] code {
+  text-decoration: underline 1px var(--tint);
+  text-underline-offset: 0.3em;
+}
+
+.disks kbd {
+  padding: 0 0.3em;
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius);
+}
+
+/* ---- The first screen: the hold, then the kit's head (head.css) on its
+   centre axis, the page's own only in its title's size and its glyph. ---- */
+
+.hero {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--groups);
+  padding: var(--frames) var(--inset) var(--groups);
+  text-align: center;
+}
+
+/* The sentence's turn wears the tint, as the title's does. */
+.lede em {
+  color: var(--tint-word);
+}
+
+/* What's over leads to the first row that is, as a count leads to what it counts. */
+.lede em a {
+  text-decoration-color: color-mix(in oklab, var(--tint) 50%, transparent);
+}
+
+/* The sentence that says how the disk stands is the page's one moving line,
+   so it has a line of its own, a step over the lede it opens. */
+.page-head .lede #said {
+  display: block;
+  margin-block-end: var(--tie);
+  color: var(--strong);
+  font-size: var(--step-title);
+  line-height: 1.25;
+}
+
+/* The title names the page and never moves; the sentence under it does. */
+.page-head h1 {
+  font-size: var(--step-display);
+}
+
+@media (width >= 48rem) {
+  .page-head h1 {
+    font-size: var(--step-hero);
+    line-height: 1.02;
+  }
+}
+
+.page-head h1 em {
+  color: var(--tint-word);
+  font-weight: 420;
+}
+
+/* The lede opens on how full the disk is, on a line of its own, then says
+   the disk against Joel's line and its classes against theirs. Its box holds
+   that line and the lines the longest of the rest takes, three from a narrow
+   window up and more on a phone, so the head stays still as the daemon
+   answers. */
+.page-head .lede {
+  --said: calc(var(--step-title) * 1.25 + var(--tie));
+
+  min-block-size: calc(var(--said) + 3lh);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 40rem) {
+  .page-head .lede {
+    min-block-size: calc(var(--said) + 5lh);
+  }
+}
+
+@media (max-width: 22.5rem) {
+  .page-head .lede {
+    min-block-size: calc(var(--said) + 6lh);
+  }
+}
+
+/* The standing line's glyph is the load line's disc: its line drawn whole
+   while the page is live, the disc alone and dashed once it has stopped. */
+.glyph {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+  fill: none;
+  stroke: var(--tint);
+  stroke-width: 1.5;
+}
+
+.standing:has([data-state="connecting"]) .glyph path {
+  stroke-dasharray: 2 2;
+}
+
+.standing:has([data-state="stale"], [data-state="broken"]) .glyph {
+  stroke: var(--alert);
+}
+
+.standing:has([data-state="stale"], [data-state="broken"]) .glyph circle {
+  stroke-dasharray: 2 2;
+}
+
+.standing:has([data-state="stale"], [data-state="broken"]) .glyph path {
+  display: none;
+}
+
+/* When the disk was read and when its classes were counted, on the page's
+   face beside how live it is, on a line of their own so they never move it. */
+.page-head .standing {
+  justify-content: center;
+}
+
+#stamps {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+
+html:not(.js) .page-head .keys {
+  visibility: hidden;
+}
+
+.page-head .keys kbd[data-tap] {
+  cursor: pointer;
+}
+
+/* ---- The work: the manifest, the log and the stores, on one column. ---- */
+
+.work {
+  display: grid;
+  grid-template-columns: minmax(0, var(--column));
+  justify-content: center;
+  padding: var(--groups) var(--inset) var(--huge);
+  border-block-start: 1px solid var(--rule);
+}
+
+.work:focus {
+  outline: none;
+}
+
+.part {
+  padding-block-start: var(--frames);
+  container: part / inline-size;
+}
+
+.part + .part {
+  margin-block-start: var(--huge);
+  border-block-start: 1px solid var(--rule);
+}
+
+.part h2 {
+  font-size: var(--step-title);
+  font-weight: 560;
+}
+
+.part h2 em {
+  color: var(--tint-word);
+  font-weight: 420;
+}
+
+.legend {
+  max-inline-size: 44rem;
+  margin-block: var(--mark) var(--groups);
+  color: var(--text);
+  font-size: var(--step-small);
+  font-style: italic;
+}
+
+.work .empty {
+  color: var(--text);
+}
+
+/* ---- The inks every mark, gauge and chart under the hold draws in: what's
+   held, what's past its line in red lead, the line itself in white paint,
+   and the track they stand on. ---- */
+
+.mk .held,
+.gauge .held,
+.wear .held {
+  fill: var(--stowed);
+}
+
+.mk .past,
+.gauge .past {
+  fill: var(--red-lead);
+}
+
+.mk .its-line,
+.gauge .its-line,
+.wear .its-line {
+  fill: none;
+  stroke: var(--paint);
+  stroke-width: 1.5;
+}
+
+.gauge .track,
+.wear .track,
+.days .track {
+  fill: none;
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.gauge .break {
+  fill: none;
+  stroke: var(--red-lead);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.gauge .with {
+  fill: none;
+  stroke: var(--stowed);
+  stroke-width: 1;
+}
+
+@media (forced-colors: active) {
+  .mk .past,
+  .gauge .past {
+    fill: Highlight;
+  }
+}
+
+/* ---- The close: the load line's disc once more, and what the page won't do. ---- */
+
+.colophon {
+  display: grid;
+  justify-items: center;
+  gap: var(--items);
+  margin-block-start: var(--huge);
+  color: var(--muted);
+  font-size: var(--step-small);
+  font-style: italic;
+  text-align: center;
+}
+
+.colophon p {
+  max-inline-size: var(--measure);
+}
+
+.colophon .close {
+  inline-size: 4rem;
+  fill: none;
+  stroke: var(--tint);
+  stroke-width: 1.25;
+}
