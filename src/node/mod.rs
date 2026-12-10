@@ -8218,7 +8218,12 @@ impl Judgements {
         let placed = |session: &Session| {
             let mut session = session.clone();
             joins.place(&mut session, here);
-            session.twice = twice.get(&session.id).cloned().unwrap_or_default();
+            // Held twice only where it is held here: a session held
+            // by another machine's word isn't, whatever a link says.
+            session.twice = (session.machine == here)
+                .then(|| twice.get(&session.id).cloned())
+                .flatten()
+                .unwrap_or_default();
             session
         };
         let mut ids = HashSet::new();
