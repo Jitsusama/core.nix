@@ -57,6 +57,22 @@ async fn held_twice_comes_to(
     }
 }
 
+/// Waits, asking no judgement, until the node's record says `wanted`
+/// held twice, for as long as [`PATIENCE`]: what it said last.
+async fn on_record_comes_to(
+    shared: &Shared<Memory>,
+    wanted: &BTreeMap<String, Value>,
+) -> BTreeMap<String, Value> {
+    let until = tokio::time::Instant::now() + PATIENCE;
+    loop {
+        let held = on_record(shared);
+        if held == *wanted || tokio::time::Instant::now() >= until {
+            return held;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
 /// Skiff's node, on realm `work`, holding two sessions living here,
 /// `lane-7` and `lane-8`.
 fn skiff_holding(dir: &Path) -> Shared<Memory> {
@@ -164,11 +180,35 @@ async fn what_a_link_says_held_twice_the_record_says_with_nothing_else_to_wake_i
     said(&mut writing, &json!({"twice": ["lane-7"]})).await;
 
     let seven = twice_by(&["lane-7"], &["kestrel"]);
+    let held = on_record_comes_to(&shared, &seven).await;
+    assert_eq!(held, seven, "lane-7 held twice by kestrel");
+}
+
+// A test lead's row of 10 December 2026: the node's judging of twice
+// watches from the moment it is made, as the node's loop did from
+// before it began, so a word a link says before that judging first
+// runs is judged all the same.
+#[tokio::test(start_paused = true)]
+async fn what_a_link_says_held_twice_before_the_judging_first_runs_the_record_says() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = skiff_holding(dir.path());
+    let judging = shared.clone().judge_on_twice();
+    let carry = json!({"Carry": {"machine": "kestrel", "reopens": true}});
+    let (_lines, mut writing) = carried(&shared, &carry).await;
+    said(&mut writing, &json!({"twice": ["lane-7"]})).await;
     let until = tokio::time::Instant::now() + PATIENCE;
-    while on_record(&shared) != seven && tokio::time::Instant::now() < until {
+    while !shared.asks.twice().contains_key("lane-7") && tokio::time::Instant::now() < until {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    assert_eq!(on_record(&shared), seven, "lane-7 held twice by kestrel");
+    assert!(
+        shared.asks.twice().contains_key("lane-7"),
+        "kestrel's link says lane-7 held twice before the judging runs"
+    );
+
+    let _judging = AbortOnDrop(tokio::spawn(judging));
+    let seven = twice_by(&["lane-7"], &["kestrel"]);
+    let held = on_record_comes_to(&shared, &seven).await;
+    assert_eq!(held, seven, "lane-7 held twice by kestrel, said first");
 }
 
 #[tokio::test(start_paused = true)]
