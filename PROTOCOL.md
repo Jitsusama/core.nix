@@ -10226,8 +10226,9 @@ running. First what the room declares: one that doesn't say
 ROOM, a room beside this one, doesn't say that its launcher makes an
 arrival a session (`arrives_fenced` in what it declares), so a seat
 carried there would end here and start nowhere`. The person's own
-carry between two rooms, which the leaving room's node carries on,
-is refused in the same words and asked nothing more: the machine
+carry between two rooms is refused in the same words, whether the
+leaving room's node carries it on or leaves it to the steps that
+asked it, and is asked nothing more: the machine
 that made both tells the room it goes to of that carry over another
 link, and an ask could come before that word. Then the room's end of
 the link between them, once (`Weigh`, A Link): on anything but
@@ -10265,7 +10266,12 @@ still told from them, and a carry to it goes as before. Where the
 record of its maker can't be read, or is there and names no machine,
 no carry goes to any machine, the one that made it among them. Its
 look keeps a seat from such a machine in the same words. It reads
-again at the next carry asked.
+again at the next carry asked. The node's log says such a refusal
+too, in the same words and `; said once in ten minutes for a seat
+and a cause, N more unsaid since the last` after them: once in ten
+minutes for a seat, whichever carry of it was refused, so a reader
+of the log counts a room that can't read its records and no asker
+fills the log.
 
 ### A Machine Easing Itself
 
@@ -26189,10 +26195,12 @@ runs, so a disk that refuses one write costs no session its return.
 A return names this machine alone, so it begins here or nowhere.
 Where this machine doesn't take it, the node starts no stopped
 machine again for it, makes none, and asks no provider what it
-offers: no machine a provider offers would take it. So an ask that
-is refused runs nothing but this node's own placement. The start
-that brings a session back after its carry failed is asked the
-same way.
+offers: no machine a provider offers would take it. So an ask this
+machine doesn't take runs nothing but this node's own placement.
+One refused past that, as where the node couldn't start what holds
+the session, ran what such a start runs on this machine and
+nothing far. The start that brings a session back after its carry
+failed is asked the same way.
 
 A session that ran in a fence is begun as an agent's start, which
 the person's stop of agents' starts refuses. While that stop

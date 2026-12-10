@@ -152,15 +152,28 @@ impl<S: Store> Shared<S> {
     /// where whether `to` is a room beside this one can't be told,
     /// `unread` being what couldn't be read
     /// ([`Self::is_a_room_beside`]), after `opening`, which says the
-    /// carry isn't made.
-    pub(super) fn beside_unread(opening: &str, to: &str, unread: &str) -> String {
+    /// carry isn't made. The log says it too, once in a while for a
+    /// seat and this cause, as it says why a carry isn't carried on
+    /// ([`Self::beside_left_said`]): whoever may ask a carry chooses
+    /// how often, and a look asks each minute, so a line an ask
+    /// would fill the log, and none would leave its readers nothing
+    /// to count a room by that can't read its own records.
+    pub(super) fn beside_unread(&self, opening: &str, going: (&str, &str), unread: &str) -> String {
+        let (address, to) = going;
         let to = to.escape_debug();
         // An error's words, laid on one line.
         let unread = crate::forage::one_line(unread);
-        format!(
+        let refusal = format!(
             "{opening}whether {to} is a room beside this one couldn't be read, so {to} \
              couldn't be asked first whether it would let its arrival: {unread}"
-        )
+        );
+        if let Some(unsaid) = self.beside_left_said(address, "unread") {
+            said!(
+                "{refusal}; said once in ten minutes for a seat and a cause, {unsaid} more \
+                 unsaid since the last"
+            );
+        }
+        refusal
     }
 
     /// Why a look carries no seat by `address` to `to`, by what its
@@ -178,9 +191,9 @@ impl<S: Store> Shared<S> {
     ) -> Option<String> {
         match beside {
             Err(unread) => {
-                let (address, to_said) = (address.escape_debug(), to.escape_debug());
-                let opening = format!("{address} isn't carried to {to_said}: ");
-                Some(Self::beside_unread(&opening, to, unread))
+                let (seat, to_said) = (address.escape_debug(), to.escape_debug());
+                let opening = format!("{seat} isn't carried to {to_said}: ");
+                Some(self.beside_unread(&opening, (address, to), unread))
             }
             Ok(true) if !arrives => self.arrives_beside(to, address).err(),
             Ok(_) => None,
@@ -234,7 +247,7 @@ impl<S: Store> Shared<S> {
         let (address, to) = (ask.address.escape_debug(), ask.to.escape_debug());
         let beside = self.is_a_room_beside(&ask.to).map_err(|unread| {
             let opening = format!("{address} isn't carried to {to}, and still runs here: ");
-            Self::beside_unread(&opening, &ask.to, &unread)
+            self.beside_unread(&opening, (&ask.address, &ask.to), &unread)
         })?;
         if !beside {
             return Ok(());

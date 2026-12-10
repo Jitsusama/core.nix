@@ -16351,11 +16351,6 @@ impl<S: Store> Shared<S> {
         // line is this carry's.
         let began = jiff::Timestamp::now();
         let beside = self.carries_beside(&steer, &sessions).await?;
-        // Its seat would end here with nothing to start it there, so
-        // the person is told now, with the seat told nothing.
-        if let Some(beside) = &beside {
-            self.arrives_beside(&beside.to, &steer.address)?;
-        }
         let claimed = beside.as_ref().map(CarriedBeside::claimed);
         self.keep_persons_carry(&steer, &sessions, claimed)?;
         self.steer_here(&steer, &sessions)?;
@@ -16408,7 +16403,11 @@ impl<S: Store> Shared<S> {
     /// Where whether it goes to a room beside this one can't be read
     /// ([`Self::is_a_room_beside`]), saying what couldn't be: its
     /// steps ran where it was asked then, held to nothing the room
-    /// declares, so the seat is told nothing.
+    /// declares, so the seat is told nothing. And where it goes to
+    /// a room beside that doesn't declare that its launcher makes
+    /// an arrival a session ([`Self::arrives_beside`]), whether
+    /// this node would carry it on or leave it to its steps: either
+    /// way the seat would end here and start nowhere.
     async fn carries_beside(
         &self,
         steer: &Steer,
@@ -16425,11 +16424,16 @@ impl<S: Store> Shared<S> {
         let beside = self.is_a_room_beside(to).map_err(|unread| {
             let (address, to_said) = (steer.address.escape_debug(), to.escape_debug());
             let opening = format!("{address} isn't carried to {to_said}: ");
-            Self::beside_unread(&opening, to, &unread)
+            self.beside_unread(&opening, (&steer.address, to), &unread)
         })?;
         if !beside {
             return Ok(None);
         }
+        // Its seat would end here with nothing to start it there,
+        // whoever carries it on: this node, or the steps that run
+        // where it was asked. So the person is told now, with the
+        // seat told nothing.
+        self.arrives_beside(to, &steer.address)?;
         Ok(self.carried_on_beside(steer, sessions, to).await)
     }
 
