@@ -48,8 +48,9 @@ pub(super) const READ_WITHIN: Duration = Duration::from_secs(2);
 pub(super) struct Reads {
     /// Whether a read begun for the person's answer is out.
     out: Arc<AtomicBool>,
-    /// The machines the last read that read the book named; none
-    /// until one has.
+    /// The machines the last read that read the book named, one
+    /// that passed over a torn line or ended past its time among
+    /// them; none until one has.
     last: Arc<Mutex<Vec<String>>>,
 }
 
@@ -81,7 +82,12 @@ impl Drop for Out {
 }
 
 /// What the answer names where the book isn't read as it is made.
-const LAST: &str = "of those no link reaches, the ones the last read that read it named";
+/// One sentence for a node that has read the book and for one that
+/// hasn't since it started, since the log says a cause once and a
+/// read that ends late may come between two answers of one outage:
+/// words that told the two apart would be wrong by the second.
+const LAST: &str = "of those no link reaches, the ones the last read that read it named, none \
+                    where none has read it since this node started";
 
 impl<S: Store> Shared<S> {
     /// The machines this node made that its book holds standing,
