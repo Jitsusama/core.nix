@@ -319,6 +319,32 @@ fn a_stop_on_everything_whose_run_the_client_here_couldnt_start_is_owed_no_resum
 }
 
 #[test]
+fn a_stop_on_everything_whose_run_ended_in_an_unstarted_clients_words_is_owed_its_resume() {
+    let state = scratch("node-all-run-printed");
+    let named = naming(&["mac"]);
+    let printed = "mycelium can't run: Argument list too long (os error 7) (exit status: 1)";
+    let mut here = Machine {
+        refusing: Some("run --need machine=mac"),
+        refusal: Some(printed),
+        ..machine()
+    };
+
+    let took = pause::stop(&named, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+
+    let failed = [format!("couldn't stop there: {printed}")];
+    assert_eq!(
+        (
+            took_by(&took)[..1].to_vec(),
+            &json(&state.join("paused/stop-all-1.json"))["machines"][0]["asked"],
+        ),
+        (vec![("mac", false, true, &failed[..])], &json!(true)),
+        "a client that ended with a status started, whatever its run printed \
+         first: the stop may have landed on the Mac, which is owed its resume"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_stop_on_everything_the_client_here_couldnt_start_is_owed_no_resume() {
     let state = scratch("node-all-unstarted");
     let named = naming(&["room"]);
