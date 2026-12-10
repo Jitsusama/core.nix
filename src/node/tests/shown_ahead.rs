@@ -328,3 +328,81 @@ async fn facts_of_another_machines_name_that_wait_keep_no_row_the_facts_heard_ta
     let all = skiff.lists().await;
     assert!(names(&all, "s-wren"), "wren's row stands: {all:?}");
 }
+
+/// What moved of `session` since its room last said it whole: its
+/// title, now `title`, as a room that takes patches is told it.
+fn retitled(session: &str, title: &str) -> link::Frame {
+    link::Frame::Patch {
+        session: session.to_owned(),
+        set: serde_json::Map::from_iter([("title".to_owned(), json!(title))]),
+        unset: Vec::new(),
+        leases: None,
+        held: None,
+        started_by: None,
+    }
+}
+
+// A room says a session whole once and what moved of it after, and
+// both go ahead of the facts they were said after. The mend above
+// weighed the whole word by those facts and what moved by the links
+// heard before them, so of «links gull», a session on gull and its
+// new title in one breath the first was listed and the second took
+// its row off, said as let go: read of the code after the mend,
+// and seen on no link. What moved is weighed as the whole word is.
+#[tokio::test]
+async fn what_moved_of_one_said_in_a_breath_with_the_facts_that_name_its_room_keeps_it_listed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut tern) = tern_heard(dir.path(), &store).await;
+    let before = crate::lines::said().len();
+
+    let breath = [
+        tern.links(&["wren", "gull"]),
+        tells("s-gull", "GULLAA", "gull"),
+        retitled("s-gull", "Rows the lane"),
+    ];
+    tern.breathes(&breath).await;
+    marked(&skiff, &mut tern).await;
+
+    let said = said_of(before, "s-gull");
+    assert!(said.is_empty(), "nothing of it is let go: {said:?}");
+    let all = skiff.lists().await;
+    let titled: Vec<_> = (all.iter().filter(|one| one.id == "s-gull"))
+        .map(|one| one.title.as_deref())
+        .collect();
+    assert_eq!(
+        titled,
+        [Some("Rows the lane")],
+        "it is listed as it now stands: {all:?}"
+    );
+}
+
+// Facts wait for a share said before them, and a word of a session
+// waits for neither. Of «links wren», a share, «links wren and gull»
+// and a word of a session on gull in one breath, the word is heard
+// first and listed by the facts it was said after, and then the
+// first facts, which name no gull: they took its row off, and the
+// facts that name gull, heard after the share, brought none back.
+// Facts heard take no row of a room that facts of the same end,
+// still waiting, name.
+#[tokio::test]
+async fn one_said_after_facts_that_wait_behind_a_share_stays_listed_through_the_facts_before_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut tern) = tern_heard(dir.path(), &store).await;
+    let before = crate::lines::said().len();
+
+    let breath = [
+        tern.links(&["wren"]),
+        share(),
+        tern.links(&["wren", "gull"]),
+        tells("s-gull", "GULLAA", "gull"),
+    ];
+    tern.breathes(&breath).await;
+    terns_links_kept(&store, &["wren", "gull"]).await;
+
+    let said = said_of(before, "s-gull");
+    assert!(said.is_empty(), "nothing of it is let go: {said:?}");
+    let all = skiff.lists().await;
+    assert!(names(&all, "s-gull"), "it is listed still: {all:?}");
+}
