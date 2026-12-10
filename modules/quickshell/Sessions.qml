@@ -2953,11 +2953,12 @@ Singleton {
                 console.info("sessions: no screen said as Reopen Them All placed its "
                     + "sessions, so they give their windows no connector");
         }
-        const queue = Reopening.leadersFirst(here.map((one, at) => ({ one, at: places[at],
-            kept: placeable[at], unplaced: keptPlaces[at]?.unplaced === true, gone, told,
-            back: SessionStarts.backFor(one, Reopening.broughtBack(walk, keptPlaces[at],
-                arranged === true, Reopening.satHere(one))) }))
-            .sort(order));
+        // Those no kept place tells apart stay in the order listed, which
+        // Array.sort alone doesn't keep in Qt's engine (Order.sorted).
+        const queue = Reopening.leadersFirst(Order.sorted(here.map((one, at) => ({ one,
+            at: places[at], kept: placeable[at], unplaced: keptPlaces[at]?.unplaced === true,
+            gone, told, back: SessionStarts.backFor(one, Reopening.broughtBack(walk,
+                keptPlaces[at], arranged === true, Reopening.satHere(one))) })), order));
         if (reopening !== null) {
             if (tally !== null)
                 reopening.tally = tally;

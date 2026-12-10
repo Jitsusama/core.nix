@@ -1217,6 +1217,64 @@ onLinux {
       "Core's locked mycelium doesn't keep carry-guards.nix's guards, so every machine on core's lock would stop carrying: change the patterns there to the lines it has, or lock a mycelium with them. What the switch would say: ${missing self.inputs.mycelium}"
       (keepsTheLed self.inputs.mycelium);
 
+  # A Reopen reads three things of mycelium's as text
+  # (modules/quickshell/SessionStarts.js): the two phrases its node
+  # refuses a start in where the session stands already, and how many
+  # windows a hold says are joined to it. A lock moving to a mycelium
+  # that words either refusal another way would have the shell take it
+  # for a node that began none, and begin a second pi on the session's
+  # log; one naming `joined` another way would have each Reopen open
+  # another window. So each is held to the lock's own source and to the
+  # shell's, and a source holding none of them is shown lacking all, so
+  # the reading can't pass by reading nothing.
+  a-reopen-reads-its-lock-s-words =
+    let
+      lacking = lib.filter (one: !(lib.hasInfix one.holds one.text));
+      shell = builtins.readFile ../quickshell/SessionStarts.js;
+      said = map (one: one.said) (lacking (locked self.inputs.mycelium ++ read));
+      locked =
+        source:
+        let
+          read =
+            file: if builtins.pathExists "${source}/${file}" then builtins.readFile "${source}/${file}" else "";
+        in
+        [
+          {
+            said = "src/node/mod.rs has no \", so it isn't reopened\"";
+            text = read "src/node/mod.rs";
+            holds = "\", so it isn't reopened\"";
+          }
+          {
+            said = "src/node/mod.rs has no \" is being reopened on \"";
+            text = read "src/node/mod.rs";
+            holds = "\" is being reopened on \"";
+          }
+          {
+            said = "src/hold/mod.rs's hold has no `joined`";
+            text = read "src/hold/mod.rs";
+            holds = "pub joined: Option<u32>,";
+          }
+        ];
+      read = [
+        {
+          said = "SessionStarts.js no longer reads the two refusals as written here";
+          text = shell;
+          holds = "/, so it isn't reopened$| is being reopened on /u";
+        }
+        {
+          said = "SessionStarts.js no longer reads a hold's `joined`";
+          text = shell;
+          holds = "Number(held.joined) > 0";
+        }
+      ];
+    in
+    assert lib.assertMsg (
+      lib.length (lacking (locked ./tests/stale-mycelium/without)) == 3
+    ) "a-reopen-reads-its-lock-s-words: a source with none of the three was read as holding one";
+    holds "a-reopen-reads-its-lock-s-words"
+      "A Reopen reads words core's locked mycelium no longer says, so it would begin a second pi on a session's log or open a window at each press: ${lib.concatStringsSep "; " said}. Change SessionStarts.js and this check to the lock's words together."
+      (said == [ ]);
+
   # A machine's node carries only from a mycelium that keeps the person's
   # and the leading sessions in place. Each stand-in lacking a guard says
   # which of its files lack one, and all but two lack one in one file

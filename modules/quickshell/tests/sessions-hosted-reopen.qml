@@ -209,6 +209,8 @@ ShellRoot {
                 joining();
             else if (stage === "joined")
                 joined();
+            else if (stage === "ordered")
+                ordered();
             else if (stage === "tardy")
                 tardy();
             else if (stage === "renamed")
@@ -1637,6 +1639,32 @@ ShellRoot {
                 .join("; ")
             && spawned[1].endsWith('exec mycelium --realm "$0" attach "$1" harbour h-moved'),
             `${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
+        stage = "ordered";
+    }
+    // Four with no kept place, each standing already by the node's word,
+    // so the walk asks of each in turn and waits on no window: in the
+    // order listed, which a sort of equals alone doesn't keep.
+    property bool orderedAsked: false
+    function ordered() {
+        const listed = ["s-first", "s-second-up", "s-third-up", "s-fourth"];
+        if (!root.orderedAsked) {
+            root.orderedAsked = true;
+            root.nodeAsks = [];
+            root.listings = [];
+            const said = {};
+            for (const id of listed)
+                said[id] = nodeRefuses(`${id} is still live on skiff, so it isn't reopened`);
+            root.saidOf = said;
+            Sessions.reopenAll(listed.map(id => ({ id, cwd: "/tmp", way: "carried" })),
+                (one, cwd) => Expect.fail(`${one.id}'s ${cwd} gone`), kept({}), "");
+            return;
+        }
+        const started = root.nodeAsks.filter(ask => ask.includes(" start "))
+            .map(ask => ask.slice(ask.lastIndexOf(" ") + 1));
+        if (started.length < listed.length || Sessions.reopening !== null)
+            return;
+        Expect.expect("those no kept place tells apart are walked in the order listed",
+            started.join() === listed.join(), started.join());
         stage = "tardy";
     }
     // The node answers only after the walk's patience gave up on the
