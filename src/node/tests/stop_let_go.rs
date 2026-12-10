@@ -14,7 +14,7 @@ use super::*;
 /// machine, of HARBOR's session to tern: asking as an agent in the
 /// fence, its starts counted toward the session, with tern ready and
 /// the session's harness one that knows a start that never left.
-fn eased(dir: &Path) -> (Shared<Memory>, Session, jiff::Timestamp) {
+pub(super) fn eased(dir: &Path) -> (Shared<Memory>, Session, jiff::Timestamp) {
     let (mut skiff, session, began) = carried_on(dir, "node@skiff");
     runs_commands(&mut skiff, dir);
     declares_agent_fence(&skiff.declared, |_| {});
@@ -31,7 +31,7 @@ fn eased(dir: &Path) -> (Shared<Memory>, Session, jiff::Timestamp) {
 
 /// The lines of skiff's record of carries that say the failed carry
 /// of HARBOR's session ordered at `began` is owed a start here.
-fn held_kept(skiff: &Shared<Memory>, began: jiff::Timestamp) -> usize {
+pub(super) fn held_kept(skiff: &Shared<Memory>, began: jiff::Timestamp) -> usize {
     let kept = fs::read_to_string(&skiff.carries).expect("its record reads");
     (kept.lines())
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
@@ -42,7 +42,7 @@ fn held_kept(skiff: &Shared<Memory>, began: jiff::Timestamp) -> usize {
 /// Has skiff's carry of HARBOR's session fail at the start the
 /// person's stop, made once the carry was kept, refuses here, and
 /// answers the stop's refusal.
-async fn fails_at_a_start_the_stop_refused(
+pub(super) async fn fails_at_a_start_the_stop_refused(
     skiff: &Shared<Memory>,
     (session, began): (&Session, jiff::Timestamp),
 ) -> String {

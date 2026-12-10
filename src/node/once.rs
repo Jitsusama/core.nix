@@ -11,7 +11,9 @@
 //! that failed or was refused is let go, so asking again tries afresh.
 //! One sent to another machine that answered nothing may still land
 //! there, so for that hour an ask again goes back to that machine, under
-//! the same name, rather than being placed and counted again. One sent
+//! the same name, rather than being placed and counted again; one this
+//! node refuses before it asks there again stays held so, the hour
+//! counted from that refusal. One sent
 //! as a reopening let through without its asker's fence is held saying
 //! so, since only such a reopening, of a session there, may go back
 //! there without it.

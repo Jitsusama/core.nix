@@ -6102,6 +6102,11 @@ struct StartsCame {
     sent: bool,
     /// Whether any started.
     started: bool,
+    /// The name the start being asked now goes by, its carry's own
+    /// for it, where no line of the record of carries is known to
+    /// keep it as left unanswered ([`kept::unanswered`]): what such
+    /// a line would name, taken as one is kept.
+    unkept: Option<String>,
 }
 
 impl CarryStarts {
@@ -6117,7 +6122,21 @@ impl CarryStarts {
     /// of the carry asked for counted the next start as answered
     /// nowhere, though it was refused for another reason.
     fn asking(&self) {
-        self.came().nowhere_yet = false;
+        let mut came = self.came();
+        came.nowhere_yet = false;
+        came.unkept = None;
+    }
+
+    /// The start being asked goes by `name`, which no line of the
+    /// record of carries keeps as left unanswered.
+    fn goes_by(&self, name: &str) {
+        self.came().unkept = Some(name.to_owned());
+    }
+
+    /// The name to keep as left unanswered, once for the start
+    /// being asked; none where it has none or a line keeps it.
+    fn unkept(&self) -> Option<String> {
+        self.came().unkept.take()
     }
 
     /// Placement here answered nowhere for the start being asked.
@@ -6185,10 +6204,15 @@ impl CarryStarts {
     /// first went and placement isn't asked, and one that landed
     /// before this node last started is refused by its book of
     /// starts, with no nowhere ([`Shared::named`]). One sent and
-    /// never answered before this node last started is in neither:
-    /// a later carry answered nowhere reads as never sent though
-    /// the first may run where it went, as after a push or a share
-    /// that failed then. Nothing holds that today.
+    /// never answered is kept in the record of carries
+    /// ([`kept::unanswered`]), and a start asked under its name
+    /// within the week counts as gone to a link
+    /// ([`Shared::named_before`]). Until 10 December 2026 one sent
+    /// and never answered before this node last started, or over an
+    /// hour before, was in neither: a later carry answered nowhere
+    /// read as never sent though the first may run where it went.
+    /// A node stopped while that first ask is out keeps no line of
+    /// it.
     fn none_left(&self) -> bool {
         let came = self.came();
         came.asked > 0 && came.asked == came.nowhere && !came.sent
@@ -22860,6 +22884,7 @@ impl<S: Store> Shared<S> {
     async fn start(&self, asked: Start) -> Reply {
         if let Some(starts) = &self.carry_starts {
             starts.asking();
+            self.named_before(starts, asked.once.as_deref());
         }
         let arrives = (self.carry_starts.as_ref())
             .and_then(|_| crate::carry::arrives(&asked.command))
@@ -22908,6 +22933,79 @@ impl<S: Store> Shared<S> {
         } else {
             starts.sent();
         }
+    }
+
+    /// Counts the start a carry asks now under `name`, its own for
+    /// it, as gone to a link ([`CarryStarts::sent`]) where this
+    /// node's record of carries keeps that a start under that name
+    /// went to a link and was never answered
+    /// ([`kept::went_unanswered`]), within the week a failed carry
+    /// is looked for: that ask may have begun it where it went,
+    /// whatever this one comes to. The node's memory holds such a
+    /// name for an hour and while it runs ([`once`]); the record
+    /// holds it past both. Where the record can't be read the start
+    /// counts so too, and the log says so: a guess there could start
+    /// a session twice.
+    fn named_before(&self, starts: &CarryStarts, name: Option<&str>) {
+        let Some(name) = name else {
+            return;
+        };
+        let now = jiff::Timestamp::now();
+        let since = now.checked_sub(settle::LOOKED_FOR).unwrap_or(now);
+        match kept::went_unanswered(&self.carries, name, since) {
+            Ok(false) => starts.goes_by(name),
+            Ok(true) => starts.sent(),
+            Err(error) => {
+                said!(
+                    "whether a carry's start went unanswered before couldn't be read, so \
+                     it counts as one that did: {error}"
+                );
+                starts.sent();
+            }
+        }
+    }
+
+    /// Keeps, in this node's record of carries, that the start a
+    /// carry asks now went to a link and was never answered
+    /// ([`kept::unanswered`]), once an ask and only where no line is
+    /// known to keep it ([`Self::named_before`]). Where it can't be
+    /// kept the log says so, and the name is held by this node's
+    /// memory alone.
+    fn keep_unanswered(&self) {
+        let unkept = |starts: &Arc<CarryStarts>| starts.unkept();
+        let Some(name) = self.carry_starts.as_ref().and_then(unkept) else {
+            return;
+        };
+        let line = kept::unanswered(&name, jiff::Timestamp::now());
+        if let Err(error) = ordered::keep(&self.carries, &line) {
+            said!(
+                "that a carry's start went to a link unanswered couldn't be kept, so a \
+                 node started again counts a later ask of it as a first: {error}"
+            );
+        }
+    }
+
+    /// Ends `lead`, the lead of a start this node refused at `at`,
+    /// saying `refused`, before it placed it anywhere. One asked
+    /// again, of the machine and as `again` says, under the name
+    /// `there` is first laid unanswered again, so its lead holds the
+    /// name for asking there again: the first ask may still land
+    /// there, whatever this node answers a later one. Until 10
+    /// December 2026 such a refusal let the name go, so the ask
+    /// after it read as a first one.
+    fn ends_refused(
+        &self,
+        lead: Option<once::Lead>,
+        (again, there): (Option<&(String, bool)>, Option<&str>),
+        (at, refused): (i64, &str),
+    ) {
+        let Some(lead) = lead else {
+            return;
+        };
+        if let (Some((machine, reopens)), Some(there)) = (again, there) {
+            self.onces.unanswered(there, machine, true, *reopens);
+        }
+        lead.ends(at, &Err(refused.to_owned()));
     }
 
     /// Asks under the name `said`, as `by` for the cell `started_by`, at
@@ -23370,9 +23468,8 @@ impl<S: Store> Shared<S> {
             None => self.admitted(kept, waits).await,
         };
         let admitted = admitted.inspect_err(|refused| {
-            if let Some(lead) = lead.take() {
-                lead.ends(at, &Err(refused.clone()));
-            }
+            let named = (again.as_ref(), asked.once.as_deref());
+            self.ends_refused(lead.take(), named, (at, refused));
         })?;
         // A start here refused before it began spent nothing here.
         let unbegun_here = (
@@ -24603,6 +24700,8 @@ impl<S: Store> Shared<S> {
     /// under a name whose first ask a machine answered nothing to:
     /// that first ask may have begun it there, whatever this one is
     /// answered, so it proves nothing and is counted as no nowhere.
+    /// Nor does one under a name the record of carries keeps so
+    /// prove anything ([`Self::named_before`]).
     async fn admitted(
         &self,
         mut asked: starts::Kept,
@@ -27829,6 +27928,9 @@ impl<S: Store> Shared<S> {
         };
         self.start_went(&answered, machine, folder.as_deref());
         answered.unwrap_or_else(|unsent| {
+            if unsent.sent {
+                self.keep_unanswered();
+            }
             if let Some(there) = there {
                 self.onces.unanswered(&there, machine, unsent.sent, reopens);
             }
@@ -27861,6 +27963,7 @@ impl<S: Store> Shared<S> {
         if let Some(starts) = &self.carry_starts {
             starts.sent();
         }
+        self.keep_unanswered();
         let unfenced = self.unfenced_asking(by, asked.work.fence).await;
         let fence = starts_in(fence_of(by), held_or_run(unfenced.is_some(), by));
         let within = relayed_within(at, jiff::Timestamp::now().as_millisecond());
@@ -31698,6 +31801,8 @@ mod tests {
     // And which rooms the answer to that stop names.
     mod rooms_named;
     mod stood_asked;
+    // And a carry's start asked under a name left unanswered before.
+    mod named_before;
     // And a carry's start the person's stop refused where it was asked.
     mod stop_let_go;
     mod stops;

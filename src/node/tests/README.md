@@ -470,6 +470,13 @@ areas sharing one would hide one from a reader:
   session back too, which is told and kept as owed; and the first
   look once the stop is let go brings it back, asks it to go on and
   tells of it, once.
+- `named_before.rs`: a carry's start asked under a name an earlier
+  ask went out by and was never answered. The first ask may have
+  begun where it went, so the name stays one to ask again under
+  however often this node refuses the ask again, and the record of
+  carries keeps that it went unanswered: a later carry this node
+  refuses or places nowhere, by a node started again too, leaves
+  the carry failed at its start and brings no session back.
 - `told_ordered.rs`: whom a node tells how a carry it carried on
   ended. The address its orchestration was claimed by, once; the one
   its orderer goes by as the carry ends, where no other session goes

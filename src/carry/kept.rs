@@ -382,6 +382,42 @@ pub fn held_back(id: &str, at: jiff::Timestamp) -> Value {
     serde_json::json!({ HELD: id, "said": at.to_string() })
 }
 
+/// The field of the node's own line that names a start a carry asked
+/// which a link took and never answered ([`unanswered`]).
+const UNANSWERED: &str = "unanswered";
+
+/// The line this machine's node keeps, beside the carries' own, once
+/// a start a carry asked under `name` went to a link that took it
+/// and answered nothing, or was asked again where one had, said at
+/// `at`: it may have begun where it went, whatever a later ask
+/// under that name is answered, so a later carrying counts a start
+/// under it as gone to a link ([`went_unanswered`]), by a node
+/// started again too. It holds no `session`, so a reader of the
+/// carries, of any age, takes it for no carry.
+#[must_use]
+pub fn unanswered(name: &str, at: jiff::Timestamp) -> Value {
+    serde_json::json!({ UNANSWERED: name, "said": at.to_string() })
+}
+
+/// Whether a line of the node's own in `file`, said since `since`,
+/// says a start under `name` went unanswered ([`unanswered`]). One
+/// whose time doesn't read says nothing.
+///
+/// # Errors
+///
+/// When the file is there but can't be read.
+pub fn went_unanswered(file: &Path, name: &str, since: jiff::Timestamp) -> io::Result<bool> {
+    let lately = |line: &Value| {
+        let said = line.get("said").and_then(Value::as_str);
+        let said = said.and_then(|said| said.parse::<jiff::Timestamp>().ok());
+        said.is_some_and(|said| said >= since)
+    };
+    let lines = lines_kept(file)?;
+    let own = |line: &&Value| line.get("session").is_none();
+    let of_it = |line: &&Value| line.get(UNANSWERED).and_then(Value::as_str) == Some(name);
+    Ok(lines.iter().filter(own).filter(of_it).any(lately))
+}
+
 /// A carry this machine's node kept as failed, with why, and never
 /// said it told of.
 #[derive(Debug, Clone, PartialEq)]
