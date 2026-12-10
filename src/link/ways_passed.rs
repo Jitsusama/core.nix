@@ -136,7 +136,9 @@ enum Pinned {
     /// This way.
     To(Way),
     /// A way no longer kept as that machine's word once the link
-    /// could look: no way kept is known to be the key's.
+    /// could look, that machine being neither the end's own nor
+    /// the one that made this one: no way kept is known to be the
+    /// key's.
     Gone,
 }
 
@@ -249,11 +251,17 @@ impl Passing {
     /// maker is known, so a way not found then is looked for once
     /// more, as the end first says ways and before any is judged;
     /// not found then either, none is the key's while this link
-    /// stands. A record that is there and isn't taken, for its
-    /// reading failed or this machine's clock is hours behind it,
-    /// settles nothing: it is looked for again at the next ways
-    /// said, as the fault may be gone by then (our council 000042:
-    /// F44).
+    /// stands, where the line names such another machine. Where it
+    /// names the end's own or its maker, the way is looked for at
+    /// each ways said until one is found: a room beside this one
+    /// may hold the name on the record as a room long gone links
+    /// anew, until the maker's word or the room's own takes it
+    /// back, and that key is no less the word of one of those two
+    /// for it (our council 000043: F60). A record that is there
+    /// and isn't taken, for its reading failed or this machine's
+    /// clock is hours behind it, settles nothing: it is looked for
+    /// again at the next ways said, as the fault may be gone by
+    /// then (our council 000042: F44).
     fn pin(&mut self, now: Timestamp, maker: Option<&Maker>) {
         let Pinned::PassedOn(passer) = &self.pinned else {
             return;
@@ -271,7 +279,7 @@ impl Passing {
             .map(|held| held.way);
         match way {
             Some(way) => self.pinned = Pinned::To(way),
-            None if maker.is_some() => self.pinned = Pinned::Gone,
+            None if maker.is_some() && !near(passer) => self.pinned = Pinned::Gone,
             None => {}
         }
     }

@@ -3381,7 +3381,9 @@ The lines are:
     ways, where it is held as heard from the machine the line
     names, or, where the line names the end's own machine or the
     one `made-by` keeps, from either of those two; where no such
-    way is kept then, none counts while that link stands;
+    way is kept then, none counts while that link stands, but
+    where the line names one of those two, for which it is looked
+    for again each time the end says ways, until one is kept;
     and then only where none is held for that name,
     as heard from the end that said it, at the time its own machine
     said it. One naming the machine `made-by` keeps, in whatever
