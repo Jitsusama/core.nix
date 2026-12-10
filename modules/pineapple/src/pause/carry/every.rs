@@ -10,12 +10,12 @@
 //! A run of a stop on everything is the press's own: on one of Joel's
 //! machines it writes the record, refuses agents' starts and leaves
 //! the marks its resume reads (src/pause/stop.sh), which only the
-//! press's steps ask and undo. So a machine
-//! whose node says the act isn't for it, or that a mycelium from
-//! before the act stands before, is asked no run: it is noted as
-//! holding nothing and asked nothing more of that stop while this
-//! daemon runs. One of Joel's own that the press didn't reach is
-//! stopped by nothing here, as before, until a resume and a new stop.
+//! press's steps ask and undo. So a machine whose node says the act
+//! isn't for it, or that a mycelium from before the act stands
+//! before, is asked no run: it is noted as holding nothing and asked
+//! nothing more of that stop while this daemon runs. One of Joel's
+//! own that the press didn't reach is stopped by nothing here, as
+//! before, until a resume and a new stop.
 //!
 //! Each machine the press's record names as asked is left to the
 //! press, and to its resume (src/pause/undoing.rs), so no machine is
