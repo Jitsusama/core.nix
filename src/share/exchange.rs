@@ -25137,6 +25137,249 @@ mod tests {
         );
     }
 
+    /// The journal a session on tern keeps of [`QUEST`] on one day, as
+    /// the harness names it there, under the quest's record.
+    const TERNS_JOURNAL: &str = "attachments/journey/2026-12-09-from-tern.md";
+
+    /// Notes a session on tern keeps of [`QUEST`], under its record.
+    const TERNS_NOTES: &str = "attachments/notes-from-tern.md";
+
+    /// Skiff and tern, a worker given [`QUEST`] to write and then, as
+    /// on 7 December 2026, only to read, with each one's end of their
+    /// link.
+    fn written_then_read_by_tern() -> (Machine, Machine, Exchange, Exchange) {
+        let (skiff, tern, near, far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.places.give("tern", QUEST).expect("only to read");
+        (skiff, tern, near, far)
+    }
+
+    // A copy by hand on 10 December 2026 brought 1,025 journey
+    // files, under 419 quests, from 31 rooms to the machine that
+    // made them: a room given a quest only to read had nothing of
+    // its record taken.
+    #[test]
+    fn a_readers_own_journal_of_a_day_is_taken_and_no_file_named_nearly_so() {
+        let (skiff, tern, mut near, mut far) = written_then_read_by_tern();
+        near.findings();
+        let before = crate::lines::said().len();
+        let nearly = [
+            "attachments/journey/2026-12-09-from-wren.md",
+            "attachments/journey/2026-12-09-from-a-tern.md",
+            "attachments/journey/2026-12-09-from-tern-2.md",
+            "attachments/journey/2026-12-9-from-tern.md",
+            "attachments/journey/2026-12-09-from-tern.md.txt",
+            "attachments/journey/more/2026-12-09-from-tern.md",
+            "attachments/2026-12-09-from-tern.md",
+            TERNS_NOTES,
+        ];
+        for path in nearly {
+            tern.write(path, "none of its journal\n");
+        }
+        tern.write(TERNS_JOURNAL, "a line\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read(TERNS_JOURNAL).as_deref(),
+            Some("a line\n"),
+            "its own journal of the day is taken"
+        );
+        for path in nearly {
+            assert_eq!(skiff.read(path), None, "{path} stays on tern");
+        }
+        assert_eq!(
+            said_since(before, "read, its own journal"),
+            [format!(
+                "took record/{TERNS_JOURNAL} of {QUEST} from tern, a worker given it only to \
+                 read, its own journal"
+            )],
+            "and the log says whose it took, and as what"
+        );
+        let told = told_since(&mut near);
+        assert!(
+            matches!(told.as_slice(), [one] if one.contains("at least 8 of the files")),
+            "the quest's sessions are told of what stays, the journal apart: {told:?}"
+        );
+
+        // Its next line, written on the copy skiff took.
+        tern.write(TERNS_JOURNAL, "a line\nand one more\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read(TERNS_JOURNAL).as_deref(),
+            Some("a line\nand one more\n"),
+            "and so is its next line"
+        );
+    }
+
+    // What a worker given the quest to write may not do, a reader may
+    // not either: its journal never replaces a copy this machine
+    // changed apart, nor is its deletion taken.
+    #[test]
+    fn a_readers_journal_goes_beside_a_copy_changed_here_and_is_never_deleted_here() {
+        let (skiff, tern, mut near, mut far) = written_then_read_by_tern();
+        tern.write(TERNS_JOURNAL, "a line\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read(TERNS_JOURNAL).as_deref(),
+            Some("a line\n"),
+            "its journal is taken"
+        );
+
+        let before = crate::lines::said().len();
+        skiff.write(TERNS_JOURNAL, "skiff's\n");
+        tern.write(TERNS_JOURNAL, "a line\nand tern's\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        let beside = theirs_beside(TERNS_JOURNAL, "tern");
+        assert_eq!(
+            (skiff.read(TERNS_JOURNAL), skiff.read(&beside)),
+            (
+                Some("skiff's\n".to_owned()),
+                Some("a line\nand tern's\n".to_owned())
+            ),
+            "written apart, tern's is kept beside skiff's, which stands"
+        );
+        assert_eq!(
+            said_since(before, "from tern, a worker"),
+            [format!(
+                "put record/{TERNS_JOURNAL} of {QUEST} from tern, a worker given it only to \
+                 read, its own journal, beside this machine's copy of it, as {beside}"
+            )],
+            "said put beside, and as a reader's"
+        );
+
+        fs::remove_file(tern.places.quests.join(QUEST).join(TERNS_JOURNAL)).expect("removed");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read(TERNS_JOURNAL).as_deref(),
+            Some("skiff's\n"),
+            "removed on tern, it stays here"
+        );
+    }
+
+    // A room that journalled for days into two quests it only read
+    // was given seats on them on 10 December 2026, and four minutes
+    // on the machine that gave them had taken nothing: a worker says
+    // a file only as it changes, so what it said before the gift
+    // was heard by nobody.
+    #[test]
+    fn what_a_reader_said_it_changed_is_asked_for_as_it_is_given_a_seat() {
+        let (skiff, tern, mut near, mut far) = written_then_read_by_tern();
+        tern.write(TERNS_NOTES, "tern's notes\n");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(skiff.read(TERNS_NOTES), None, "a reader's notes stay there");
+
+        skiff
+            .places
+            .give_a_seat("tern", QUEST)
+            .expect("given a seat");
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read(TERNS_NOTES).as_deref(),
+            Some("tern's notes\n"),
+            "given a seat, they are taken with nothing written again there"
+        );
+    }
+
+    // The security register's row on the telling: a worker whose link
+    // begins anew, as often as its waits allow, had the quest's
+    // sessions told again each time.
+    #[test]
+    fn a_reader_told_of_on_one_link_is_told_of_on_the_next_only_where_it_says_more() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        near.findings();
+        let before = crate::lines::said().len();
+        let made = said_at(b"notes\n", Version::default().changed_on("tern"));
+        let notes = format!("record/{TERNS_NOTES}");
+        let one = || holds_of_it(BTreeMap::from([(notes.clone(), made.clone())]));
+        near.hear(one()).expect("what it wrote is heard");
+        assert_eq!(told_since(&mut near).len(), 1, "told of on the first link");
+
+        let mut anew = skiff.exchange(&Machine::new("tern")).for_worker();
+        anew.hear(one()).expect("what it wrote is heard again");
+        assert!(
+            told_since(&mut anew).is_empty(),
+            "on a link begun anew, saying no more, it has nobody told again"
+        );
+        assert_eq!(
+            said_since(before, "says it changed at least").len(),
+            2,
+            "though the log of each link says it once"
+        );
+
+        let mut third = skiff.exchange(&Machine::new("tern")).for_worker();
+        let two = holds_of_it(BTreeMap::from([
+            (notes.clone(), made.clone()),
+            (
+                "record/attachments/more-from-tern.md".to_owned(),
+                made.clone(),
+            ),
+        ]));
+        third.hear(two).expect("what more it wrote is heard");
+        let told = told_since(&mut third);
+        assert!(
+            matches!(told.as_slice(), [one] if one.contains("at least 2 of the files")),
+            "saying it changed twice as many, it is told of anew: {told:?}"
+        );
+
+        // One more a link is how a room that forges would be heard.
+        let mut fourth = skiff.exchange(&Machine::new("tern")).for_worker();
+        let three = holds_of_it(BTreeMap::from([
+            (notes, made.clone()),
+            (
+                "record/attachments/more-from-tern.md".to_owned(),
+                made.clone(),
+            ),
+            ("record/attachments/most-from-tern.md".to_owned(), made),
+        ]));
+        fourth.hear(three).expect("what more it wrote is heard");
+        assert!(
+            told_since(&mut fourth).is_empty(),
+            "one file more is not twice what was told, so nobody is told again"
+        );
+    }
+
+    // Our council on the journal (000014): an ask of a reader's
+    // journal that lapsed was forgotten, so its late answer was
+    // refused as unasked, where a writer's is waited on and taken.
+    #[test]
+    fn a_readers_journal_whose_ask_lapsed_is_taken_as_it_comes_late() {
+        let (skiff, tern, mut near, mut far) = written_then_read_by_tern();
+        tern.write(TERNS_JOURNAL, "a line\n");
+        let key = format!("record/{TERNS_JOURNAL}");
+        let mut wants = Vec::new();
+        for say in far.look().expect("tern looks") {
+            wants.extend(near.hear(say).expect("skiff hears"));
+        }
+        wants.retain(|say| matches!(say, Say::Want { file, .. } if *file == key));
+        assert_eq!(wants.len(), 1, "its journal is asked for");
+
+        let _ = near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert_eq!(near.waiting(), 1, "the ask lapsed, it is waited on still");
+        for want in wants {
+            for answer in far.hear(want).expect("tern hears") {
+                near.hear(answer).expect("skiff hears");
+            }
+        }
+        assert_eq!(
+            skiff.read(TERNS_JOURNAL).as_deref(),
+            Some("a line\n"),
+            "and its answer, late, is taken"
+        );
+    }
+
     /// Has `near` hear the other end name `quests` as those it shares.
     fn named_shared(near: &mut Exchange, quests: &[&str]) {
         near.hear(Say::Shares {
