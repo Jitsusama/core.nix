@@ -215,6 +215,45 @@ chord = "E"
 does = "To an end before a blank"
 group = "moving/words"
 
+# To a letter of the cursor's line, as his editor's go to one: the key
+# waits for the letter, a count before it is that many of the letter on,
+# and where the line holds fewer the cursor stays. A line is one the
+# screen wrapped, whole. ; and , go to the letter last typed again, and
+# after t or T pass the one the cursor stands beside.
+[[key]]
+chord = "f"
+does = "On to the letter typed after it, on the line"
+act = "to-letter"
+group = "moving/letters"
+
+[[key]]
+chord = "F"
+does = "Back to the letter typed after it, on the line"
+act = "to-letter-backward"
+group = "moving/letters"
+
+[[key]]
+chord = "t"
+does = "On to the square before the letter typed after it"
+group = "moving/letters"
+
+[[key]]
+chord = "T"
+does = "Back to the square after the letter typed after it"
+group = "moving/letters"
+
+[[key]]
+chord = ";"
+does = "To that letter again, the same way"
+act = "letter-again"
+group = "moving/letters"
+
+[[key]]
+chord = ","
+does = "To that letter again, the other way"
+act = "letter-again-backward"
+group = "moving/letters"
+
 [[key]]
 chord = "0"
 does = "To the line's start"
@@ -234,13 +273,24 @@ group = "moving"
 chord = "}"
 does = "To the next line that holds nothing"
 act = "paragraph-on"
-group = "moving"
+group = "moving/blocks"
 
 [[key]]
 chord = "{"
 does = "To the line that holds nothing before"
 act = "paragraph-back"
-group = "moving"
+group = "moving/blocks"
+
+# To a bracket's other end, as his editor's % goes on a terminal's page:
+# from the round, square or curly one under the cursor, or the next on
+# its line, to the one that pairs with it, however many lines off. With
+# none to go to the cursor stays. After a count it's another key, as in
+# his editor: to the line that percent of the way down, in its column.
+[[key]]
+chord = "%"
+does = "To the bracket's other end; after a count, to that percent of the lines"
+act = "bracket"
+group = "moving/blocks"
 
 # To a row of the view, which stays where it is, as his editor's H, M
 # and L go: with its margin of four lines the first stops four rows

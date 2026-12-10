@@ -131,7 +131,7 @@ mod tests {
     use crossterm::event::{Event, KeyCode};
 
     use super::*;
-    use crate::modes::{Does, Fold, Mode, Modes, Motion, Move, Put, Seek, Span, Step};
+    use crate::modes::{Does, Fold, Letter, Mode, Modes, Motion, Move, Put, Seek, Span, Step};
     use crate::pressed::{ALT, CONTROL, NONE, SHIFT, key, pressed};
 
     /// Where a key works, as the file says it.
@@ -227,10 +227,11 @@ mod tests {
                 let chord = said(key, "chord").expect("a key says its chord");
                 let does = owned(key, "does").unwrap_or_default();
                 assert!(!does.is_empty(), "{chord} doesn't say what it does");
+                let when = owned(key, "when").unwrap_or_default();
                 Listed {
                     chord: chord.to_owned(),
-                    keys: chord.split(' ').map(one).collect(),
-                    when: owned(key, "when").unwrap_or_default(),
+                    keys: pressing(chord, &when),
+                    when,
                     does,
                     act: owned(key, "act"),
                     verb: owned(key, "verb"),
@@ -240,12 +241,42 @@ mod tests {
             .collect()
     }
 
-    /// The keys taken from the cell, with nothing waiting.
+    /// The letter typed after a key that waits for one, and the one
+    /// Normal has gone to before any key is tried in it.
+    const LETTER: &str = "x";
+
+    /// The keys that press a chord: its own, and after one of Normal's
+    /// that waits for a letter of the line (modes/lettered.rs), a
+    /// letter, since the key alone does nothing yet.
+    fn pressing(chord: &str, when: &str) -> Vec<Event> {
+        let waits = when.is_empty() && matches!(chord, "f" | "F" | "t" | "T");
+        let after = waits.then_some(LETTER);
+        chord.split(' ').chain(after).map(one).collect()
+    }
+
+    /// The keys taken from the cell, with nothing waiting, and a
+    /// letter of a line gone to, so the keys that go to one again
+    /// have one to go to.
     fn normal() -> Modes {
         let mut modes = Modes::default();
         pressed(&mut modes, &[one("Shift+Escape")]);
         assert_eq!(modes.mode, Mode::Normal);
+        let went = pressed(&mut modes, &[one("f"), one(LETTER)]);
+        assert_eq!(went, [to_the_letter(false, false)]);
         modes
+    }
+
+    /// What going to the tests' letter asks of the window: onto the
+    /// next of it on the line or the one `back`, and whether `again`.
+    fn to_the_letter(back: bool, again: bool) -> Does {
+        let letter = LETTER.chars().next().unwrap_or_default();
+        let to = Letter {
+            letter,
+            back,
+            till: false,
+            again,
+        };
+        Does::Go(Motion::Letter(to), 1)
     }
 
     /// A line opened from Normal, with something typed on it.
@@ -592,6 +623,21 @@ mod tests {
         (does.into_iter().map(picked).collect(), mode)
     }
 
+    /// What an act to a letter of the line comes to, for the letter
+    /// the tests type after its key or the one Normal went to before,
+    /// or the act to a bracket's other end; none for any other act.
+    fn meant_on_the_line(act: &str) -> Option<Outcome> {
+        let went = match act {
+            "to-letter" => to_the_letter(false, false),
+            "to-letter-backward" => to_the_letter(true, false),
+            "letter-again" => to_the_letter(false, true),
+            "letter-again-backward" => to_the_letter(true, true),
+            "bracket" => Does::Go(Motion::Match, 1),
+            _ => return None,
+        };
+        Some((vec![went], Mode::Normal))
+    }
+
     #[test]
     fn a_key_that_names_an_act_of_the_language_does_that_act() {
         let acting: Vec<Listed> = chords()
@@ -609,7 +655,8 @@ mod tests {
         {
             let act = act.as_deref().unwrap_or_default();
             for place in places(when) {
-                let meant = over_a_selection(when, meant(act, &place.mode));
+                let meant = meant_on_the_line(act)
+                    .unwrap_or_else(|| over_a_selection(when, meant(act, &place.mode)));
                 assert_eq!(outcome(place, keys), meant, "{chord} is listed as {act}");
             }
         }
@@ -846,8 +893,10 @@ mod tests {
         let pairs: Vec<&Vec<Event>> = chords
             .iter()
             .filter(|listed| listed.when == when && listed.verb.is_none())
+            // A key that waits for a letter is no pair: whatever is
+            // typed after it is its letter.
+            .filter(|listed| listed.chord.split(' ').count() == 2)
             .map(|listed| &listed.keys)
-            .filter(|keys| keys.len() == 2)
             .collect();
         assert!(!pairs.is_empty(), "the file lists no pair of keys {when:?}");
         for pair in &pairs {

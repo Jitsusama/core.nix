@@ -472,6 +472,23 @@ pub fn to<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, count: u32) {
     }
 }
 
+/// Takes the cursor to the line a count's percent of the way down
+/// the screen's lines names, as his editor's `%` does after a count:
+/// that many hundredths of them, a part of a line being a line more.
+/// Past a hundred it goes nowhere.
+pub fn percent<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, count: u32) {
+    let lines = u64::try_from(screen.total_lines()).unwrap_or(u64::MAX);
+    let line = u64::from(count).saturating_mul(lines).div_ceil(100);
+    if count <= 100 {
+        to(
+            screen,
+            hidden,
+            bare,
+            u32::try_from(line).unwrap_or(u32::MAX),
+        );
+    }
+}
+
 /// Brings the view after a cursor that a key took to another line, as
 /// Neovim's own window goes after its cursor: not at all while the
 /// line is shown with its margin, the least that shows it so where

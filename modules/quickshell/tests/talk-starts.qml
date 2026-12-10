@@ -108,55 +108,111 @@ QtObject {
             [Starts.placeOf({ cwd: "/home/j/src/core.nix", repo: "core.nix" }, made, []),
                 Starts.placeOf({ cwd: "/home/j/src/core.nix" }, made, undefined)], ["", ""]);
 
-        // His words may name the place outright: a zone's //path wherever it stands in
-        // them, or a repository listed, right after "in". Joel's line of 22:58Z, said over
-        // Slack, named its zone and was told to say which repository.
+        // His words may name the place outright, where they put it as one: a zone's
+        // //path right after the thing they start, or a repository listed there after
+        // "in". Joel's line of 22:58Z, said over Slack, named its zone and was told to
+        // say which repository.
         const zones = [
             { folder: "/home/j/world/system/scm/lagoon", start: "//system/scm/lagoon" },
             { folder: "/home/j/world/system/reef", start: "//system/reef" }].concat(wheres);
-        const saidIn = (text, listed) => Starts.placeSaid(text, zones, listed ?? zones.length);
-        Expect.same("a zone's path in his words names the place, wherever it stands and rounded",
+        // The node's own names for its zones: one of them, //areas/shoal, two checkouts
+        // here share, so In the Cloud's rows don't hold it, and one the rows hold too.
+        const nodes = Starts.zonesNamed([{ kind: "zone", name: "//areas/shoal" },
+            { kind: "zone", name: "//pond" }, { kind: "checkout", name: "//not/a/zone" },
+            { kind: "zone", name: "shoal" }, { kind: "zone", name: "//ends/so/" }, null,
+            { kind: "zone", name: "//system/scm/lagoon" }]);
+        Expect.same("the node's zones are the places it calls one and names by a //path",
+            [nodes, Starts.zonesNamed(undefined)],
+            [["//areas/shoal", "//pond", "//system/scm/lagoon"], []]);
+        const saidIn = (text, listed) => Starts.placeSaid(text, zones, listed ?? zones.length,
+            nodes);
+        Expect.same("a zone's path put right after the thing started names the place, rounded",
             [saidIn("start a cell for the //system/scm/lagoon world zone to mend the merge"),
+                saidIn("Please start 2 new cells at //areas/reef: say hello"),
+                saidIn("start a cell in `//system/scm/lagoon`."),
+                saidIn("start a session //system/reef/ now"),
+                saidIn("start a cell under //pond"),
+                saidIn("start a cell on the //areas/shoal zone")].map(one => one.place),
+            ["//system/scm/lagoon", "//areas/reef", "//system/scm/lagoon", "//system/reef",
+                "//pond", "//areas/shoal"]);
+        // Further on, in the task, only a listed zone right after "in" or "inside" is
+        // the place: a path he mentions isn't where he said to start.
+        Expect.same("in the task only a listed zone after in or inside names the place",
+            [saidIn("start a cell to mend the merge in //system/scm/lagoon today"),
+                saidIn("start a cell now inside the //areas/shoal, please"),
                 saidIn("start a cell: look at (//areas/reef), then say"),
-                saidIn("start a cell in `//system/scm/lagoon`.")].map(one => one.place),
-            ["//system/scm/lagoon", "//areas/reef", "//system/scm/lagoon"]);
+                saidIn("start a cell to move //system/reef beside //areas/reef"),
+                saidIn("start a cell to mend the merge in //system/scm/lagoon/src/main.rs"),
+                saidIn("start a cell to read what's in //host/share and in //example.com/a"),
+                saidIn("start a cell to fix the merge in //areas/nowhere/at-all")]
+                .map(one => [one.place, one.named]),
+            [["//system/scm/lagoon", "//system/scm/lagoon"], ["//areas/shoal", "//areas/shoal"],
+                ["", ""], ["", ""], ["", ""], ["", ""], ["", ""]]);
+        Expect.same("the place put first is the one, whatever the task goes on to name",
+            [saidIn("start a cell in core.nix to copy what's in //system/reef"),
+                saidIn("start a cell for //areas/reef to mend what's in //system/reef")]
+                .map(one => one.place), ["core.nix", "//areas/reef"]);
         // The node starts only at a place it lists, so one it doesn't is no place, and
         // the foot can offer the one listed zone that ends as his does.
         Expect.same("a zone that's none listed is no place, with the one listed zone near it",
             [saidIn("start a cell for the //areas/scm/lagoon world zone"),
                 saidIn("start a cell for //tools/reef now"),
-                saidIn("start a cell for //areas/nowhere/at-all")],
+                saidIn("start a cell for //areas/nowhere/at-all"),
+                saidIn("start a cell for //tools/shoal")],
             [{ place: "", named: "//areas/scm/lagoon", near: "//system/scm/lagoon" },
                 { place: "", named: "//tools/reef", near: "" },
-                { place: "", named: "//areas/nowhere/at-all", near: "" }]);
+                { place: "", named: "//areas/nowhere/at-all", near: "" },
+                { place: "", named: "//tools/shoal", near: "//areas/shoal" }]);
+        // He put it as the place, so one mistyped is said, never started where the
+        // session works: a stray character, a step alone, a comment's word.
+        Expect.same("a path put as the place that's the shape of no zone is named and no place",
+            [saidIn("start a cell for //system/scm/lagoon@main"),
+                saidIn("start a cell in //lagoon"), saidIn("start a cell for //TODO cleanup"),
+                saidIn("start a cell for //system/scm/lagoon@main", 2000)]
+                .map(one => [one.place, one.named, one.near]),
+            [["", "//system/scm/lagoon@main", ""], ["", "//lagoon", "//system/scm/lagoon"],
+                ["", "//TODO", ""], ["", "//system/scm/lagoon@main", ""]]);
         Expect.same("a list as long as any is may be cut short, so the node is left to say",
-            saidIn("start a cell for the //areas/scm/lagoon world zone", 2000),
-            { place: "//areas/scm/lagoon", named: "//areas/scm/lagoon", near: "" });
-        Expect.same("a comment's slashes, a link and a one-step path unlisted name no zone",
+            [saidIn("start a cell for the //areas/scm/lagoon world zone", 2000),
+                saidIn("start a cell for the //areas/scm/lagoon world zone", 1999)],
+            [{ place: "//areas/scm/lagoon", named: "//areas/scm/lagoon", near: "" },
+                { place: "", named: "//areas/scm/lagoon", near: "//system/scm/lagoon" }]);
+        Expect.same("a comment's slashes, a link and bare slashes name no zone",
             [saidIn("start a cell to fix the //TODO in main"),
                 saidIn("start a cell to read https://example.com/a/b"),
-                saidIn("start a cell // then wait"), saidIn(""), saidIn(undefined)]
-                .map(one => [one.place, one.named]),
-            [["", ""], ["", ""], ["", ""], ["", ""], ["", ""]]);
-        Expect.same("a repository listed is named right after in, in any case, and only there",
+                saidIn("start a cell // then wait"), saidIn("start a cell in ///"),
+                saidIn(""), saidIn(undefined)].map(one => [one.place, one.named]),
+            [["", ""], ["", ""], ["", ""], ["", ""], ["", ""], ["", ""]]);
+        // A plain word is a place's name only by the list, so a repository counts only
+        // where his words put the place: "world" is one here, and "in the world" in a
+        // task, or after any word but "in", is not where he said to start.
+        Expect.same("a repository listed is named right after the thing and in, and only there",
             [saidIn("start a cell in core.nix to mend the gate"),
                 saidIn("start a cell in the World repo, for the merge queue"),
                 saidIn("start a cell for world peace"), saidIn("start a cell in time for tea"),
-                saidIn("start a cell in elsewhere")].map(one => one.place),
-            ["core.nix", "world", "", "", ""]);
+                saidIn("start a cell in elsewhere"),
+                saidIn("start a cell to find the best gate in the world"),
+                saidIn("start a cell to mend what broke in core.nix"),
+                saidIn("start a cell on world")].map(one => one.place),
+            ["core.nix", "world", "", "", "", "", "", ""]);
         // What his words name comes first, and one that's no place listed never falls
         // back to where the session works: he said where.
         const begunBy = (text, session) => Starts.placeBy({ text, session, made }, zones,
-            zones.length);
+            zones.length, nodes);
         Expect.same("his words' place comes before the session's, and an unlisted one is nowhere",
             [begunBy("start a cell for //areas/reef", { cwd: "/home/j/src/core.nix" }),
                 begunBy("start a cell to mend the gate", { cwd: "/home/j/src/core.nix" }),
                 begunBy("start a cell for //areas/scm/lagoon", { cwd: "/home/j/src/core.nix" }),
-                begunBy("start a cell to mend the gate", null)],
+                begunBy("start a cell to mend the gate", null),
+                begunBy("start a cell for //areas/shoal", { cwd: "/home/j/src/core.nix" }),
+                begunBy("start a cell to read //system/reef/README.md",
+                    { cwd: "/home/j/src/core.nix" })],
             [{ place: "//areas/reef", named: "//areas/reef", near: "" },
                 { place: "core.nix", named: "", near: "" },
                 { place: "", named: "//areas/scm/lagoon", near: "//system/scm/lagoon" },
-                { place: "tidepool", named: "", near: "" }]);
+                { place: "tidepool", named: "", near: "" },
+                { place: "//areas/shoal", named: "//areas/shoal", near: "" },
+                { place: "core.nix", named: "", near: "" }]);
 
         // What the foot goes by, of how the places stand as Agents holds them: coming
         // while asked for or never asked, none once an ask is answered with no place.
@@ -366,11 +422,13 @@ QtObject {
         Expect.same("a place his words named that's none listed is said, with the zone near it",
             [footFor({ listed: true, named: "//a/b", near: "//c/b", over: true }),
                 footFor({ listed: true, named: "//a/$&", near: "" }),
+                footFor({ listed: true, named: "//a/{near}", near: "//c/b" }),
                 footFor({ coming: true, listed: true, named: "//a/b" }),
                 footFor({ listed: false, named: "//a/b" }),
                 footFor({ listed: false, none: true, named: "//a/b" })],
             ["starts nothing: //a/b unlisted, //c/b is", "starts nothing: //a/$& unlisted",
-                "starts", "starts nothing: no list", "starts nothing: none listed"]);
+                "starts nothing: //a/{near} unlisted, //c/b is", "starts",
+                "starts nothing: no list", "starts nothing: none listed"]);
         const whys = { startUnplaced: "say it over a session", startNone: "none listed",
             startUnknown: "{place} unlisted", startUnknownNear: "{place} unlisted; {near} is",
             startUnread: "its session's unlisted", startUnlisted: "not listed: {why}",
@@ -405,9 +463,11 @@ QtObject {
                 feetSaid.slice(2).every(one => one.startsWith("starts nothing: ")),
                 feetSaid.slice(0, 2).some(one => one.startsWith("starts nothing"))],
             [true, 8, true, true, false]);
-        Expect.same("and name the place he said and the zone near it",
-            [feetSaid[6].includes("//a/b"), feetSaid[7].includes("//a/b"),
-                feetSaid[7].endsWith("//c/b is")], [true, true, true]);
+        // The foot is cut at its end where it runs long, so the zone that would work
+        // comes first and what he typed, which he knows, last.
+        Expect.same("and name the place he said, the zone near it first",
+            [feetSaid[6].includes("//a/b"), feetSaid[7].endsWith("//a/b isn't"),
+                feetSaid[7].startsWith("starts nothing: //c/b is")], [true, true, true]);
         const whysSaid = [Starts.whyNowhere({ unlisted: "the node is gone" }, shipped),
             Starts.whyNowhere({ none: true }, shipped),
             Starts.whyNowhere({ over: true }, shipped), Starts.whyNowhere({}, shipped),
@@ -417,7 +477,8 @@ QtObject {
         Expect.same("and each why the void is told of a start with no place",
             [whysSaid.every(one => one !== ""), new Set(whysSaid).size,
                 whysSaid[0].endsWith(": the node is gone"), whysSaid[5].startsWith("//a/b "),
-                whysSaid[6].endsWith("//c/b is")], [true, 7, true, true, true]);
+                whysSaid[6].includes("; //c/b is, should he mean that one")],
+            [true, 7, true, true, true]);
         Expect.same("the void is told the same of a start with no place to begin at",
             [Starts.whyNowhere({ over: true, unlisted: "" }, whys),
                 Starts.whyNowhere({ over: false, unlisted: "" }, whys),

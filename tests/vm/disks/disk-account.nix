@@ -10,17 +10,22 @@
 # class of its own, and what the classes hold comes to the data the disk
 # stores. A quest of more small files than one search of a tree gives
 # back is counted whole. A root that is a file, the first the guard
-# meets, keeps no disk from being counted, and one that is a link is
-# said to be one and counts nothing. A subvolume nothing changed isn't
+# meets, keeps no disk from being counted, one two classes declare is
+# counted once, in the later of them by name, one a class declares by
+# two of its names is no more than declared once, and one that is a link is
+# said to be one and counts nothing. The machine's unit keeps its own
+# note of the count it ran to its end. A subvolume nothing changed isn't
 # read again, and one written to is. The runs kept are root's alone, and
 # an account may neither count nor read them; the count kept stays any
 # account's to read when the machine's guard starts again. A count asked
 # for while another is under way is told to try again, and one of a
-# disk that isn't Btrfs is refused before anything is kept. While a
-# balance moves the disk, a count asked for is told to try again and
-# the guard's own waits or stands down, neither keeping anything, and
-# the disk is counted once it is still. The account's guard keeps the
-# day's most swap in use.
+# disk that isn't Btrfs is refused before anything is kept. A balance
+# of data alone, and one of the trees alone, each restamps the tree a
+# count compares, and the count after reads each subvolume again. While
+# a balance moves the disk, a count asked for is told to try again and
+# the guard's own says it waits for the balance, neither keeping
+# anything, and the disk is counted once it is still. The account's
+# guard keeps the day's most swap in use.
 # Each turns on Btrfs's own trees, runs shared by reference and stamps,
 # so only a mounted Btrfs disk shows them. The tests are
 # disk-account-vm-test.py, which pytest runs inside the driver
@@ -68,9 +73,20 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       hours = null;
       classes = {
         # First by its name of every class, and a file: the guard
-        # searches the disk through the folder it lies in.
-        "A lone file" = {
+        # searches the disk through the folder it lies in. The class
+        # after it by name declares the same file, and is the one that
+        # counts it.
+        "A file twice" = {
           roots = [ "/home/joel/lone" ];
+          made_by = "the test";
+          for = "a root another class declares too, which counts nothing";
+        };
+        "A lone file" = {
+          # The second is another name of the first, the same file.
+          roots = [
+            "/home/joel/lone"
+            "/home/joel/lone-again"
+          ];
           made_by = "the test";
           for = "a root that is a file";
         };

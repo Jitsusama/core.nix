@@ -9,6 +9,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
+use super::twice::{a_round_between, sends};
 use super::{
     an_alert_waits, gateway, home, journal, let_go, live_for_rounds, minutes_ago, phoned,
     sent_to_self,
@@ -48,9 +49,11 @@ fn gone_live(home: &Path, shadowed: u64, live: u64) {
 /// Whether a live reader, over twelve more asks of the gateway with an
 /// alert gone live a minute ago, which is some rounds past the one that
 /// sends, sent Joel's phone once and left two lines kept of it, the one
-/// in shadow unsent and then the live one sent; and what was sent, kept
-/// and said. With `unkept`, no line was kept of it in shadow before, as
-/// where no reader was there then, so the reader meets both untold.
+/// in shadow unsent and then the live one sent in the round that
+/// first read a thread, no search asked between that read and the
+/// send; and what was sent, kept and said. With `unkept`, no line
+/// was kept of it in shadow before, as where no reader was there
+/// then, so the reader meets both untold.
 fn told_the_live_one_alone(unkept: bool) -> (bool, String) {
     let (url, called) = gateway();
     let home = home();
@@ -65,9 +68,15 @@ fn told_the_live_one_alone(unkept: bool) -> (bool, String) {
         .into_iter()
         .map(|line| (line["shadow"].clone(), line["sent"].clone()))
         .collect();
-    let alone =
-        sent.len() == 1 && kept == [(json!(true), json!(false)), (json!(false), json!(true))];
-    let seen = format!("{sent:?} {kept:?} {}", journal(&home));
+    let (asked, at) = sends(&called);
+    let weighed = asked.iter().position(|tool| tool == "slack_read_thread");
+    let at_once = weighed
+        .zip(at.first())
+        .is_some_and(|(weighed, send)| weighed < *send && !a_round_between(&asked, weighed, *send));
+    let alone = sent.len() == 1
+        && at_once
+        && kept == [(json!(true), json!(false)), (json!(false), json!(true))];
+    let seen = format!("{sent:?} {kept:?} {asked:?} {}", journal(&home));
     std::fs::remove_dir_all(&home).expect("the case's home goes");
     (alone, seen)
 }
@@ -89,8 +98,8 @@ fn a_live_reader_writes_a_shadow_line_down_unsent_and_tells_the_live_one_after_i
     assert!(
         alone,
         "a live reader takes a line the daemon wrote down in shadow as in shadow, so \
-         it writes that one down unsent and sends Joel's phone the live one alone: \
-         {seen}"
+         it writes that one down unsent and sends Joel's phone the live one alone, in \
+         the round that met them both: {seen}"
     );
 }
 

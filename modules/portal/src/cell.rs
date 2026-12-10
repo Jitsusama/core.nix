@@ -33,8 +33,10 @@ use alacritty_terminal::vi_mode::ViMotion;
 use alacritty_terminal::vte::ansi::{Color as Said, CursorShape, NamedColor, Rgb};
 use crossterm::style::Color;
 
+use crate::brackets;
 use crate::folds::{self, Folds, Hidden, Row};
 use crate::frame::{Caret, Frame, Held, Looks, Shape, Square, Style, Under};
+use crate::letters;
 use crate::modes::{Fold, Motion, Move, Seek, Span};
 use crate::outline::{self, Part};
 use crate::pty::Patient;
@@ -386,10 +388,12 @@ impl Joined {
         let owed = self.hold(&mut screen, Instant::now());
         seat(&mut screen);
         self.moved.store(true, Ordering::Relaxed);
-        // A line has one start and one end, however many are asked.
-        let times = match motion {
-            Motion::LineStart | Motion::LineEnd => 1,
-            _ => times,
+        // A line has one start and one end, however many are asked,
+        // and a count before a letter of it says which, gone to at once.
+        let (times, which) = match motion {
+            Motion::LineStart | Motion::LineEnd => (1, 1),
+            Motion::Letter(_) => (1, times),
+            _ => (times, 1),
         };
         // Up or down a line the cursor goes back to the column a run
         // of the two began in, wherever a shorter line left it.
@@ -423,7 +427,7 @@ impl Joined {
                 screen.vi_mode_cursor.point.line = if up { first } else { last };
             }
             if !blocks {
-                step(&mut screen, motion);
+                step(&mut screen, motion, which);
             } else if !paragraph(&mut screen, motion, nth + 1 == times) {
                 screen.vi_mode_cursor.point = began;
                 break;
@@ -924,6 +928,7 @@ impl Joined {
                 screen.vi_mode_cursor.point.line = screen.bottommost_line();
             }
             Move::Line(count) => view::to(&mut screen, &hidden, bare, count),
+            Move::Percent(count) => view::percent(&mut screen, &hidden, bare, count),
             Move::Put(at) => view::put(&mut screen, &hidden, bare, at),
             Move::Onto(at, count) => view::onto(&mut screen, &hidden, bare, at, count),
         }
@@ -1332,8 +1337,9 @@ fn seat(screen: &mut Term<Listener>) {
 /// Moves the window's own cursor once, as Vim's key for the motion
 /// moves one. By a square or a line the screen's own key is Vim's; a
 /// word and a line's ends are found here, since the screen's own keys
-/// for them stop where Vim's don't.
-fn step(screen: &mut Term<Listener>, motion: Motion) {
+/// for them stop where Vim's don't, as is a letter of the line, the
+/// one of them that `which` counts to.
+fn step(screen: &mut Term<Listener>, motion: Motion, which: u32) {
     let stands = screen.vi_mode_cursor.point;
     let moved = match motion {
         Motion::Left => return screen.vi_motion(ViMotion::Left),
@@ -1365,6 +1371,8 @@ fn step(screen: &mut Term<Listener>, motion: Motion) {
         // The screen's own key to a line's end goes on to its last
         // square once there, which Vim's never does.
         Motion::LineEnd => line_end(screen),
+        Motion::Letter(to) => letters::to(screen, stands, to, which),
+        Motion::Match => brackets::to(screen, stands),
         // Gone by `paragraph`, which is told whether an end will do.
         Motion::ParagraphOn | Motion::ParagraphBack => return,
     };
@@ -1548,7 +1556,7 @@ mod tests {
     use test_pace::Timed;
 
     use super::*;
-    use crate::modes::Put;
+    use crate::modes::{Letter, Put};
     use crate::seek::End;
 
     const SIZE: Size = Size {
@@ -3689,6 +3697,125 @@ mod tests {
         };
         assert_eq!(joined.seek(&picked), Some(Found::Lines));
         assert_eq!(read(&joined)[1], CLOSED, "the search opened the fold");
+    }
+
+    /// A key to a letter of the line: `f`, `F`, `t` or `T` and the
+    /// letter after, or `;` where it's gone to `again`.
+    fn to_letter(way: char, letter: char, again: bool) -> Motion {
+        Motion::Letter(Letter {
+            letter,
+            back: way.is_uppercase(),
+            till: way.eq_ignore_ascii_case(&'t'),
+            again,
+        })
+    }
+
+    #[test]
+    fn a_key_to_a_letter_takes_the_cursor_along_its_line_and_a_selection_s_end_with_it() {
+        let (joined, _, _) = shown("printf 'one two one\\na.b.c x'; sleep 30", "x");
+        joined.stand(true);
+        joined.go(Motion::Up, 1);
+        joined.go(Motion::LineStart, 1);
+        // A count is that many of the letter on, at once.
+        joined.go(to_letter('f', 'o', false), 2);
+        assert_eq!(stood(&joined).0, (8, 0));
+        joined.go(to_letter('F', 'o', true), 1);
+        assert_eq!(stood(&joined).0, (6, 0));
+        // Fewer on the line than asked, and the cursor stays; the
+        // line under it is no part of this one.
+        joined.go(to_letter('f', 'o', false), 2);
+        assert_eq!(stood(&joined).0, (6, 0));
+        joined.go(to_letter('f', 'x', false), 1);
+        assert_eq!(stood(&joined).0, (6, 0));
+        // A selection's end goes with the cursor, as with any key
+        // that moves it.
+        joined.select(Span::Letters);
+        joined.go(to_letter('t', 'e', false), 1);
+        assert_eq!(stood(&joined).0, (9, 0));
+        let (text, picked) = joined.yanked().expect("a selection to yank");
+        assert_eq!((text.as_str(), picked), ("o on", Picked::Characters(4)));
+    }
+
+    #[test]
+    fn a_key_to_a_letter_opens_a_closed_fold_the_cursor_is_on_as_the_others_along_a_line_do() {
+        let joined = on_the_first_run_closed();
+        assert_eq!(read(&joined)[1], CLOSED, "the run wasn't closed");
+        joined.go(to_letter('f', 'x', false), 1);
+        assert_ne!(read(&joined)[1], CLOSED, "the fold stayed closed");
+    }
+
+    #[test]
+    fn percent_takes_the_cursor_to_a_bracket_s_other_end_and_a_selection_s_end_with_it() {
+        let (joined, _, _) = shown("printf 'f(a,\\n  [b],\\n  c) x'; sleep 30", "x");
+        joined.stand(true);
+        joined.go(Motion::LineStart, 1);
+        assert_eq!(stood(&joined).0, (0, 2));
+        // The next bracket on the line is the one it goes from, to
+        // its other end two lines up, and from that back again.
+        joined.go(Motion::Match, 1);
+        assert_eq!(stood(&joined).0, (1, 0));
+        joined.go(Motion::Match, 1);
+        assert_eq!(stood(&joined).0, (3, 2));
+        // With none from the cursor on, it stays.
+        joined.go(Motion::Right, 1);
+        joined.go(Motion::Match, 1);
+        assert_eq!(stood(&joined).0, (4, 2));
+        // A selection's end goes with the cursor, as with any key
+        // that moves it.
+        joined.go(Motion::Up, 1);
+        joined.select(Span::Letters);
+        joined.go(Motion::Match, 1);
+        assert_eq!(stood(&joined).0, (2, 1));
+        let (text, picked) = joined.yanked().expect("a selection to yank");
+        assert_eq!((text.as_str(), picked), ("[b]", Picked::Characters(3)));
+    }
+
+    #[test]
+    fn percent_opens_a_closed_fold_its_bracket_s_other_end_is_in() {
+        let script = "printf 'a (b\\n\\033[48;5;236m$ ran c) d\\033[m'; sleep 30";
+        let (joined, _, _) = shown(script, "c) d");
+        joined.stand(true);
+        assert!(joined.fold(Fold::Close), "a box was no fold to close");
+        assert_eq!(read(&joined)[1], "+-- 1 line: $ ran c) d");
+        joined.go(Motion::Up, 1);
+        joined.go(Motion::LineStart, 1);
+        joined.go(Motion::Match, 1);
+        assert_eq!(stood(&joined).0, (7, 1));
+        assert_eq!(read(&joined)[1], "$ ran c) d", "the fold stayed closed");
+    }
+
+    #[test]
+    fn a_count_before_percent_goes_that_far_down_the_lines_in_the_cursor_s_column() {
+        // Sixty-one rows on a screen of twelve, shown from line 26.
+        let script = "i=1; while [ $i -le 60 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; sleep 30";
+        let (joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        joined.go(Motion::Up, 30);
+        let after = |what: &str, column: u16, line: &str| {
+            let ((stands, _), says) = stood(&joined);
+            assert_eq!((stands, says.as_str()), (column, line), "after {what}");
+        };
+        after("thirty k", 3, "line 31");
+        // That many hundredths of the lines, a part of one being one
+        // more, as his editor counts them: of sixty-one, the seventh.
+        joined.scroll(Move::Percent(10));
+        after("10%", 3, "line 7");
+        joined.scroll(Move::Percent(1));
+        after("1%", 3, "line 1");
+        // A line shorter than the column has the cursor on its last
+        // letter, and past a hundred it goes nowhere.
+        joined.scroll(Move::Percent(100));
+        after("100%", 2, "end");
+        joined.scroll(Move::Percent(50));
+        after("50%", 3, "line 31");
+        joined.scroll(Move::Percent(101));
+        after("101%", 3, "line 31");
+        // A selection's end goes with the cursor.
+        joined.select(Span::Lines);
+        joined.scroll(Move::Percent(49));
+        after("49% selecting", 3, "line 30");
+        assert_eq!(joined.picked(), Some(Picked::Lines(2)), "V then 49%");
     }
 
     #[test]

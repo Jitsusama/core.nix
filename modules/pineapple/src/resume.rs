@@ -1,8 +1,16 @@
 //! Ending a stop, which only Joel does: which stops stand, which of them a
 //! scope he names reaches, and marking those resumed.
 //!
-//! A stop's record is never removed, and written over only by Joel's
-//! press of Stop once it holds nothing (src/acts.rs). Resuming it writes
+//! A stop's record is never removed, two copies apart, each said
+//! where it is taken away: one kept from an answer no second ask
+//! agreed with (`keep_stop` in src/bin/pineapple-slack/round.rs), and
+//! one carried to another machine (`taken_away` in src/pause/carry.rs).
+//! What keeps a stop here writes over one only once it holds nothing:
+//! Joel's press of Stop (src/acts.rs), or, where it doesn't say it is
+//! live and nobody resumed it, the same stop said live (src/record.rs). A record
+//! another machine gives, where its script writes one, is put in
+//! place as given, whatever record is there (src/pause/stop.sh, and
+//! the carrier's script in src/pause/carry.rs). Resuming a stop writes
 //! when and by whom into its `resumed`, so the record says afterwards
 //! what stood and for how long, and everything acting on stops (the
 //! harness's write guard, parking and holds) takes a record with
@@ -358,7 +366,8 @@ pub fn ended(stop: &Value) -> bool {
 ///
 /// # Errors
 ///
-/// Why a record couldn't be read or rewritten; those before it stay resumed.
+/// Why a record couldn't be read or rewritten; those before it stay
+/// resumed, and are named after why ([`after`]).
 pub fn resume_only(
     folder: &Path,
     scope: &str,
@@ -368,6 +377,47 @@ pub fn resume_only(
 ) -> io::Result<Vec<String>> {
     resume_among(folder, standing(folder), scope, at, by, keep)
 }
+
+/// Why a resume failed, `error`, with the stops it had `ended` by
+/// then named after it, where it had ended any: they stay ended, and
+/// a caller answered only why it failed is otherwise told of none of
+/// them, nor is whoever reads its line. Each id is said as a journal
+/// line says names ([`pause::named`]).
+fn after(error: io::Error, ended: &[String]) -> io::Error {
+    if ended.is_empty() {
+        return error;
+    }
+    let part = PartWay {
+        why: error.to_string(),
+        ended: pause::named(ended),
+    };
+    io::Error::new(error.kind(), part)
+}
+
+/// Why a resume failed once it had ended stops ([`after`]): the cause
+/// as it came, and the stops ended by then as a journal line names
+/// them, kept apart so a line that cuts a long cause ([`told`]) cuts
+/// none of the names, nor their count, with it.
+#[derive(Debug)]
+struct PartWay {
+    why: String,
+    ended: String,
+}
+
+impl PartWay {
+    /// This as one line says it, its cause given as `why`.
+    fn said(&self, why: &str) -> String {
+        format!("{why}; ended before that and left so: {}", self.ended)
+    }
+}
+
+impl std::fmt::Display for PartWay {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str(&self.said(&self.why))
+    }
+}
+
+impl std::error::Error for PartWay {}
 
 /// As [`resume_only`], of the stops `standing` in `folder` as one read
 /// of it answered them, so whoever reads what went unread beside them
@@ -392,15 +442,17 @@ fn resume_among(
         // it was listed, which a scope narrower than that doesn't end.
         let _alone = crate::placed::alone(folder);
         let same = |now: &Value| !ended(now) && now["heard_at"] == stop.record["heard_at"];
-        let Some(mut record) = crate::placed::there(&stop.file)?
-            .filter(|now| same(now) && keep(now) && named(&stop.id, now, scope))
+        let there = crate::placed::there(&stop.file).map_err(|error| after(error, &resumed))?;
+        let Some(mut record) =
+            there.filter(|now| same(now) && keep(now) && named(&stop.id, now, scope))
         else {
             continue;
         };
         if let Some(fields) = record.as_object_mut() {
             fields.insert("resumed".to_owned(), json!({ "at": at, "by": by }));
         }
-        crate::placed::place(&stop.file, &record, crate::placed::Unsynced::Placed)?;
+        crate::placed::place(&stop.file, &record, crate::placed::Unsynced::Placed)
+            .map_err(|error| after(error, &resumed))?;
         resumed.push(stop.id);
     }
     Ok(resumed)
@@ -498,9 +550,10 @@ const QUIET_MOST: usize = 8;
 /// once every reach is weighed: how many they were, the stops they
 /// name that weren't ended, and the first thing one of them couldn't
 /// read; a reader stopped before that line leaves those reaches
-/// untold. None of these lines tells what a reach ended before it
-/// failed ([`told`]), or before a reader was stopped within it. A
-/// reach that failed is told however many ended none, as it ever was.
+/// untold. A reach that failed tells what it ended before it failed
+/// in why it failed ([`told`]); none of these lines tells what a
+/// reach ended before a reader was stopped within it. A reach that
+/// failed is told however many ended none, as it ever was.
 pub fn told_each(
     folder: &Path,
     reaches: &[Target],
@@ -576,16 +629,23 @@ fn beside(left: &[String], unread: Option<&str>) -> String {
 /// journal names the resume by. `scope` comes from the resume's own
 /// words, so it is said on one short line, and so is each stop's id
 /// ([`beside`]). Where the resume failed,
-/// the line names the scope and the resume and says why, on one short
-/// line too, and not what it ended before it failed, which stays
-/// ended.
+/// the line names the scope and the resume and says why, its cause
+/// made one short line too, cut as any long cause is, and after it
+/// what it ended before it failed, left ended ([`after`]), named as
+/// stops are: as many as a line names, and the rest counted.
 #[must_use]
 pub fn told(ends: &io::Result<Ends>, scope: &str, shadow: bool, named: &str) -> String {
     let scope = one_line(scope, " ");
     let ends = match ends {
         Ok(ends) => ends,
         Err(why) => {
-            let why = one_line(&why.to_string(), " ");
+            let part = why
+                .get_ref()
+                .and_then(|part| part.downcast_ref::<PartWay>());
+            let why = match part {
+                Some(part) => part.said(&one_line(&part.why, " ")),
+                None => one_line(&why.to_string(), " "),
+            };
             return format!("<3>couldn't resume what Joel named ({scope}): {named}: {why}");
         }
     };
