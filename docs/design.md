@@ -2209,19 +2209,15 @@ works the same way everywhere.
   shows changes in place; onto or off one it fades in place once the
   selection rests, so holding an arrow never flickers it. It's Vim's
   preview window, a split the keys go into: Ctrl+W l takes them in, or
-  Ctrl+W and the right arrow, as Vim's own does, or his Neovim's Space
-  and the right arrow over it, where its frame takes
+  his Neovim's Space and the right arrow over it, where its frame takes
   the accent, an accent rule in its left margin marks the cursor's line
   as the reader's does, and the reader's keys move it (j k, counts, Ctrl+E Ctrl+Y and the rest), the
   view following at his scrolloff by whole lines, its eyebrow and title
   among them, so no line is ever shown cut at its top or foot. It stops
   above the card's foot, which stays and, while the drawer has the keys,
-  reads "Space ? keys · Ctrl+W ← back", the way out at the right end as
-  Return is on the card, named by its arrow, since every layout reaches
-  that and his has h, j, k and l on no row (Joel, 2026-12-10: "hjkl
-  really don't work for me"). Ctrl+W h, the left arrow or w, Space and
-  the left arrow, :q, ZZ or Space w bring them back, and Escape and q do
-  nothing there. Inside,
+  reads "Space ? keys · Ctrl+W h back", the way out at the right end as
+  Return is on the card. Ctrl+W h or w, Space and the left arrow, :q, ZZ
+  or Space w bring them back, and Escape and q do nothing there. Inside,
   the arrows move as j and k do, as in any Vim buffer (Joel, 2026-11-05),
   and Shift with an arrow scrolls nothing. Another program's words are shown plain, never as markup.
 - **A file picked shows what it is** (Joel, 2026-11-03: "i see no
@@ -2851,15 +2847,11 @@ act; Vim's :sp opens below.
 **The arrows move, as in a Vim buffer** (Joel, 2026-11-05: "In normal
 mode, in a buffer, arrows move the cursor"). In normal and visual, Down
 and Up are j and k and Left and Right are h and l, counts and all, so on
-a list Left and Right move nothing, as h and l move nothing there.
-On a line or in a prompt Left and Right move the caret and Down and Up
-choose. An arrow is its letter after a key that begins a sequence too,
-as Vim's own Ctrl+W and an arrow go between windows, and after the
-leader, Space and an arrow into the drawer and back. No arrow does
-anything its letter doesn't. His keyboard has h, j, k and l on no row
-(Joel, 2026-12-10: "hjkl really don't work for me", on Colemak Mod-DH),
-so a key list names each arrow after its letter, j and k and then ↓
-and ↑, and a line with room for one way names the arrow's, "Ctrl+W →".
+a list Left and Right mean what h and l do: nothing. On a line or in a
+prompt Left and Right move the caret and Down and Up choose. No arrow
+steps in, acts or makes a chord, but for the leader's Space and an arrow
+into the drawer and back, and no hint or key list names one: hints name
+the key that does it, "↵ open" and "- up".
 
 **The leader** is Space, in normal and visual, as his Neovim's
 (`keys.nix`, "What every layer shares"):
@@ -2872,7 +2864,7 @@ and ↑, and a line with room for one way names the arrow's, "Ctrl+W →".
 | Space Space | a fresh find across everything |
 | Space / | the reader's and the drawer's lines and headings |
 | Space . | the launcher on its last place and find |
-| Space → ← | into the drawer and back, over Ctrl+W l and h, or → and ← |
+| Space → ← | into the drawer and back, over Ctrl+W l and h |
 | Space Return | a terminal in this folder |
 | Space f r, Space f Space | files opened lately, and finding a file |
 | Space s h | earlier finds |
@@ -3046,9 +3038,8 @@ fits whole on the laptop's plate.
   its line alone or a search's match, so / and then yip copies the
   paragraph found. Escape at rest puts a character back to the line,
   and otherwise does nothing; q does nothing.
-- **The drawer** is the preview window: Ctrl+W l or → goes in and the
-  reader's keys work there, and Ctrl+W h, ← or :q comes back, Ctrl+W w
-  either way, as
+- **The drawer** is the preview window: Ctrl+W l goes in and the reader's
+  keys work there, and Ctrl+W h or :q comes back, Ctrl+W w either way, as
   Vim goes between windows, with his Neovim's Space and an arrow over
   them (Joel, 2026-11-05: "leader stuff can overlay default stuff");
   inside, the arrows move as j k h l do.

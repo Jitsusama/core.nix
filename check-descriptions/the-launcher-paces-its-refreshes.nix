@@ -14,9 +14,8 @@
   the launcher is gone waits with the rows asked before it, one asked with the launcher shut
   joining a closed frame or a moment waited for already and beginning neither again, one
   asked with it up waiting for a closed frame afresh, the launcher's source held to ask that
-  rule, to leave no held row due once a row is asked and to begin the moment again nowhere
-  but at the frame's swap and at the end of the second a frame is waited for; and an opening
-  says what its
+  rule, to leave no held row due once a row is asked and to begin the moment again nowhere but at the frame's swap and at the end of the
+  second a frame is waited for; and an opening says what its
   own work went on slowest first, and weighs the foot's room for Return's verbs again only once
   the words file or the face has changed; and a daemon's changes are timed from the first line
   its draw shows, and said a place a line, with where their time went as a key's is, a refresh
