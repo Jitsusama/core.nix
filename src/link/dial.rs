@@ -2657,4 +2657,74 @@ mod tests {
             "the name a way kept bore out is said as the ways' to bear out"
         );
     }
+
+    // Which lines are the ways-written file's: one it names nothing
+    // for, one whose name a way bore out and one whose name waits,
+    // and never a hand's, named or not. The nameless one holds its
+    // far end to nothing and leaves the ways nothing to bear out
+    // (#2407, whose own cases run the binary alone).
+    #[test]
+    fn a_line_of_the_ways_file_is_known_as_one_whatever_that_file_names_for_it() {
+        let cases = [
+            (Lined::unnamed(), false),
+            (Lined::held("plover".to_owned()), false),
+            (Lined::unnamed_of_ways(), true),
+            (Lined::borne("plover".to_owned()), true),
+            (Lined::awaiting("plover".to_owned()), true),
+        ];
+        for (lined, of_ways) in cases {
+            assert_eq!(lined.of_ways(), of_ways, "{lined:?}");
+        }
+        assert_eq!(
+            held_by(&Lined::unnamed_of_ways()),
+            (None, None),
+            "a line the ways' file names nothing for holds no name and weighs none"
+        );
+    }
+
+    // A line that passes between a hand's file and the ways-written
+    // one, neither naming it, passes all the same: the link that
+    // stands is held as it opened, the next as the file that has
+    // the line, and the log is told which file gives no name
+    // (#2407; our council on it, 000072: F3, F12, F21, F28).
+    #[test]
+    fn a_nameless_line_passed_to_or_from_the_ways_file_is_told_and_held_from_the_next_link() {
+        let lined = Lined::unnamed();
+        let stands = lined.opened();
+
+        lined.passes(&Lined::unnamed_of_ways(), "/a".to_owned());
+
+        assert_eq!(
+            (stands.of_ways(), lined.opened().of_ways()),
+            (false, true),
+            "the link that stands is a hand's line's still, the next the ways' file's"
+        );
+        assert_eq!(
+            lined.opened().tells("gull").as_deref(),
+            Some(
+                "gull is reached by a line of this node's SSH file that passed to the links \
+                 file /a, which gives its machine no name, as the file written from the ways \
+                 this node holds, where the file it passed from gave it no name: this is the \
+                 first link held as that file has it"
+            ),
+            "the passing to the ways' file is told as one"
+        );
+
+        lined.passes(&Lined::unnamed(), "/b".to_owned());
+
+        assert!(
+            !lined.opened().of_ways(),
+            "passed on to a hand's file, it is a hand's line"
+        );
+        assert_eq!(
+            lined.opened().tells("gull").as_deref(),
+            Some(
+                "gull is reached by a line of this node's SSH file that passed to the links \
+                 file /b, which gives its machine no name, where the file it passed from gave \
+                 it no name, as the file written from the ways this node holds: this is the \
+                 first link held as that file has it"
+            ),
+            "and the passing from the ways' file says what that file was"
+        );
+    }
 }

@@ -2463,4 +2463,38 @@ mod tests {
             );
         }
     }
+
+    // This machine's own dial of a line of the ways-written file
+    // holds its far end as a way's key naming no passer does: a
+    // maker kept on an end's own first word vouches for nothing it
+    // passes on, a laid maker does, and the end's own way stays
+    // held as heard from the maker in each row (#2407, whose own
+    // cases run the binary alone).
+    #[test]
+    fn an_end_dialled_by_a_ways_line_is_vouched_for_by_a_laid_maker_alone() {
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let lately = now - SignedDuration::from_hours(1);
+        let cases = [
+            (Maker::OnItsWord("heron".to_owned()), false),
+            (Maker::Another("heron".to_owned()), true),
+        ];
+        for (maker, passes) in cases {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            holds(dir.path(), "osprey", "heron", lately);
+            let mut passing = with_osprey_unheld(dir.path());
+            passing.dialled_by_a_ways_line();
+            passing.hear(vec![says("osprey", now), says("tern", now)], now, &maker);
+            assert_eq!(
+                dir.path().join("tern").exists(),
+                passes,
+                "a way passed on by an end a ways line dialled, its own held as heard from \
+                 {maker:?}"
+            );
+            assert_eq!(
+                record(dir.path(), now).map(|(from, _, _)| from).as_deref(),
+                Some("heron"),
+                "the end's own way stays held as heard from {maker:?}"
+            );
+        }
+    }
 }
