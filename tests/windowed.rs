@@ -727,6 +727,17 @@ fn node_saying(socket: &Path) -> Node {
             let mut reading = BufReader::new(&client);
             let mut ask = String::new();
             let _ = reading.read_line(&mut ask);
+            if ask.trim().is_empty() {
+                // A caller that hung up before it asked: a join
+                // drops a watch it had only connected as its words
+                // end at once, and as a waiting window's ask of the
+                // carries comes due. A node passes such a caller
+                // over. Taken for no watch, it ended this stand-in
+                // at its assert, and whichever case it served then
+                // waited out its patience (three gates and a set at
+                // main, 10 December 2026).
+                continue;
+            }
             if ask.contains("hello") {
                 // The daemon interface: a list of the carries follows,
                 // and whatever else does is refused as a node does.
