@@ -379,6 +379,13 @@ function recordOf(line) {
 const STANDS = /, so it isn't reopened$| is being reopened on /u;
 const RACING = / is being reopened on /u;
 
+// An ask of the node as a journal's line says it: its words up to the
+// program's own, which may hold what a session is told.
+function askSaid(command) {
+    const own = command.indexOf("--");
+    return command.slice(0, own < 0 ? command.length : own).join(" ");
+}
+
 // What the node said of a start of the session `id` asked through it
 // (throughNode's one line): `began`, the hold it runs in, "" where its
 // yes names none, since a yes of any shape is a pi begun and a second
@@ -388,6 +395,9 @@ const RACING = / is being reopened on /u;
 // in a refusal, stand for nothing; or `failed`, why, in the node's words
 // or that it didn't answer.
 function begunSaid(text, id) {
+    if (text === null) {
+        return { failed: "its node gave no answer in time", late: true };
+    }
     const answer = recordOf(String(text ?? "").trim());
     if (answer?.Ok !== undefined && answer.Ok !== null) {
         const held = answer.Ok?.Started?.held;

@@ -132,6 +132,9 @@ ShellRoot {
     Component.onCompleted: {
         root.realAsks = Sessions.asksNode;
         Sessions.asksNode = root.node;
+        // Each look of the ask's patience is made by hand below, so its
+        // own clock is put out of every case's reach.
+        Sessions.askTimer.interval = 3600000;
         windowsTell({ records: [windowRecord(90, "firefox", 40)] });
     }
 
@@ -1140,6 +1143,10 @@ ShellRoot {
     property string startSaid: ""
     property var saidOf: ({})
     property bool silent: false
+    // Silent to a start alone, as a node waiting for room is, and what
+    // each ask it left unanswered would have been told.
+    property bool silentStarts: false
+    property var unanswered: []
     // How many asks the node had been given at each look of the ask's
     // patience, in the step whose node answers none.
     property var lookedAt: []
@@ -1148,8 +1155,10 @@ ShellRoot {
     function node(command, then) {
         root.nodeAsks = root.nodeAsks.concat([command.join(" ")]);
         root.nodeWords = root.nodeWords.concat([command]);
-        if (root.silent)
+        if (root.silent || root.silentStarts && command.includes("start")) {
+            root.unanswered = root.unanswered.concat([then]);
             return;
+        }
         if (command.includes("start")) {
             const named = command.findIndex(word => word.startsWith("--session"));
             then(root.saidOf[command[named + 1]] ?? root.startSaid);
@@ -1203,8 +1212,8 @@ ShellRoot {
     property int spawnedBefore: 0
     property string classed: ""
     readonly property var steps: [{
-        // The shell's own asking, with no mycelium to run: it's told
-        // nothing, twice, and the session is begun as before.
+        // The shell's own asking, with no mycelium to run: each of its
+        // three asks is told nothing, and the session is begun as before.
         asks() {
             Sessions.asksNode = root.realAsks;
             root.classed = Sessions.reopened({ id: "s-unfound" }, "/tmp", "", null);
@@ -1295,15 +1304,20 @@ ShellRoot {
         asks() {
             root.startSaid = nodeRefuses("s-slow is being reopened on skiff already");
             root.listings = ["", "", "", holdOf("h-4", "s-slow")];
+            root.lookedAt = [];
             root.classed = Sessions.reopened({ id: "s-slow" }, "/tmp", "", null);
         },
         holds(spawned) {
             if (spawned.length === 0 && root.nodeAsks.length < 5) {
+                root.lookedAt = root.lookedAt.concat([
+                    Sessions.relistTimer.running ? root.nodeAsks.length : -1]);
                 Sessions.relistTimer.triggered();
                 return false;
             }
-            Expect.expect("one being reopened whose hold is listed late still has its window join",
-                root.nodeAsks.length === 5 && spawned.length === 1
+            Expect.expect("one being reopened whose hold is listed late still has its window "
+                + "join, each listing waiting on the pace's timer, which runs",
+                root.lookedAt.join() === "3,4" && root.nodeAsks.length === 5
+                && spawned.length === 1
                 && spawned[0].endsWith(joins(root.classed, "h-4")),
                 `${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
             return true;
@@ -1409,13 +1423,15 @@ ShellRoot {
         }
     }, {
         // A yes that names no hold is still a pi begun: the holds say
-        // which it runs in.
+        // which it runs in, listed again where it isn't there yet.
         asks() {
             root.startSaid = JSON.stringify({ Ok: { Started: { machine: "skiff" } } });
-            root.listings = ["", holdOf("h-yes", "s-yes")];
+            root.listings = ["", "", holdOf("h-yes", "s-yes")];
             root.classed = Sessions.reopened({ id: "s-yes" }, "/tmp", "", null);
         },
         holds(spawned) {
+            if (spawned.length === 0)
+                return root.looksOn();
             Expect.expect("a yes naming no hold begins no second pi, its window joining the "
                 + "hold listed",
                 spawned.length === 1 && spawned[0].endsWith(joins(root.classed, "h-yes")),
@@ -1434,17 +1450,65 @@ ShellRoot {
         holds(spawned) {
             if (spawned.length === 0) {
                 if (root.nodeAsks.length > 0)
-                    root.lookedAt = root.lookedAt.concat([root.nodeAsks.length]);
+                    root.lookedAt = root.lookedAt.concat([
+                        Sessions.askTimer.running ? root.nodeAsks.length : -1]);
                 Sessions.askTimer.triggered();
                 return false;
             }
             root.silent = false;
+            // Each ask answered after it was ended is heard by nobody.
+            for (const late of root.unanswered)
+                late(beganIn("h-too-late"));
+            root.unanswered = [];
             Expect.expect("a node that never answers leaves it begun by a holder of its own, "
-                + "each of its three asks ended at its second look and no sooner",
+                + "each of its three asks ended at its second look and no sooner, its "
+                + "patience's timer running, and an answer after that begins nothing",
                 root.lookedAt.join() === "1,1,2,2,3,3" && spawned.length === 1
                 && spawned[0].endsWith(ownHolder("s-unanswered"))
-                && Sessions.nodeAsking.length === 0,
+                && Sessions.nodeAsking.length === 0 && root.nodeAsks.length === 3
+                && Niri.spawns.length - root.spawnedBefore === 1,
                 `${root.lookedAt.join()}: ${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
+            return true;
+        }
+    }, {
+        // A start the node took and hasn't answered, as one waiting for
+        // room: its ask is ended, and the holds are listed again at the
+        // walk's pace, so the hold it begins late is joined and no
+        // holder of its own puts a second pi on its log.
+        asks() {
+            root.silentStarts = true;
+            root.listings = ["", "", "", holdOf("h-after", "s-late-start")];
+            root.classed = Sessions.reopened({ id: "s-late-start" }, "/tmp", "", null);
+        },
+        holds(spawned) {
+            if (spawned.length === 0)
+                return root.looksOn();
+            root.silentStarts = false;
+            Expect.expect("a start ended unanswered whose hold is listed later is joined, and "
+                + "no holder of its own begun",
+                root.nodeAsks.length === 5 && spawned.length === 1
+                && spawned[0].endsWith(joins(root.classed, "h-after")),
+                `${root.nodeAsks.join("; ")}\n${spawned.join("\n")}`);
+            return true;
+        }
+    }, {
+        // And where no hold of it is ever listed, by a node that answers
+        // each listing, it is begun by a holder of its own after the
+        // listings it is given, and no sooner.
+        asks() {
+            root.silentStarts = true;
+            root.classed = Sessions.reopened({ id: "s-never-begun" }, "/tmp", "", null);
+        },
+        holds(spawned) {
+            if (spawned.length === 0)
+                return root.looksOn();
+            root.silentStarts = false;
+            root.unanswered = [];
+            Expect.expect("a start ended unanswered that no listing ever shows is begun by a "
+                + "holder of its own, after every listing it is given",
+                root.nodeAsks.length === 3 + Sessions.lateTries && spawned.length === 1
+                && spawned[0].endsWith(ownHolder("s-never-begun")),
+                `${root.nodeAsks.length}: ${spawned.join("\n")}`);
             return true;
         }
     }, {
@@ -1475,6 +1539,22 @@ ShellRoot {
                 now.length === 1 && now[0].endsWith(joins(root.classed, "h-b")),
                 now.join("\n"));
             return spawned.length === 1;
+        }
+    }, {
+        // A join asked for longer ago than its patience stands in no
+        // window's way: one closed since is opened again.
+        asks() {
+            Sessions.attaching = Object.assign({}, Sessions.attaching,
+                { "h-old": Date.now() - Sessions.attachPatience - 1 });
+            root.listings = [holdOf("h-old", "s-old")];
+            root.classed = Sessions.reopened({ id: "s-old" }, "/tmp", "", null);
+        },
+        holds(spawned) {
+            Expect.expect("a Reopen joins a hold whose last join was asked longer ago than "
+                + "its patience",
+                spawned.length === 1 && spawned[0].endsWith(joins(root.classed, "h-old")),
+                spawned.join("\n"));
+            return true;
         }
     }, {
         // One that comes back with no window is begun through the node
@@ -1516,6 +1596,16 @@ ShellRoot {
             return true;
         }
     }]
+    // One look more for a step whose start goes unanswered: of the ask's
+    // patience while an ask stands, else of the pace the holds are listed
+    // again at. False, as a step not yet done says.
+    function looksOn() {
+        if (Sessions.nodeAsking.length > 0)
+            Sessions.askTimer.triggered();
+        else
+            Sessions.relistTimer.triggered();
+        return false;
+    }
     function through() {
         const now = root.steps[root.step];
         if (now === undefined) {

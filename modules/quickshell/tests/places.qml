@@ -2277,10 +2277,12 @@ QtObject {
                 { Err: "no machine can take it" }, { Err: "it isn't reopened, said midway" },
                 { Err: "s-2 is held on skiff already, so it isn't reopened" },
                 { Err: "/a/s-1 is being reopened on skiff already" },
+                { Err: "s-1 is held on skiff already, so it isn't reopened, said midway" },
+                { Err: "s-10 is held on skiff already, so it isn't reopened" },
                 { Ok: { Started: { held: "" } } }, { Ok: "taken" },
                 { Ok: { Started: { held: "--host" } } }, { Err: 7 }, { Ok: null }]
                 .map(said => SessionStarts.begunSaid(JSON.stringify(said), "s-1"))
-                .concat(["", "mycelium: no node", undefined]
+                .concat(["", "mycelium: no node", undefined, null]
                     .map(said => SessionStarts.begunSaid(said, "s-1"))),
             [{ began: "h-9" },
                 { stands: "s-1 is held on skiff already, so it isn't reopened", racing: false },
@@ -2290,8 +2292,16 @@ QtObject {
                 { failed: "it isn't reopened, said midway" },
                 { failed: "s-2 is held on skiff already, so it isn't reopened" },
                 { failed: "/a/s-1 is being reopened on skiff already" },
+                { failed: "s-1 is held on skiff already, so it isn't reopened, said midway" },
+                { failed: "s-10 is held on skiff already, so it isn't reopened" },
                 { began: "" }, { began: "" }, { began: "" }]
-                .concat(Array(5).fill({ failed: "its node didn't answer" })));
+                .concat(Array(5).fill({ failed: "its node didn't answer" }),
+                    [{ failed: "its node gave no answer in time", late: true }]));
+        expect("an ask is said by its words up to the program's own",
+            [["mycelium", "--realm", "harbour", "start", "--folder", "/a b", "--", "pi", "--",
+                "told"], ["mycelium", "--realm", "harbour", "holds"]]
+                .map(command => SessionStarts.askSaid(command)),
+            ["mycelium --realm harbour start --folder /a b", "mycelium --realm harbour holds"]);
         expect("one running here held, in no window or kitty, is what a window joins",
             [{ held: "h-1", window: null, kitty: null }, { held: "h-1", window: { id: 4 } },
                 { held: "h-1", kitty: { window: 2 } }, { held: null }, { held: 7 }, null,

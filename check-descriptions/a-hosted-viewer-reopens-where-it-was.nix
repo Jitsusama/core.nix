@@ -9,5 +9,8 @@
   plain pi begun again is begun by nobody where a hold here resumes it, by its id or its log's
   path, unless another session sits in that hold, and through the node otherwise, its window
   joining the hold, or by a holder of its own where the node begins none; one running held in no
-  window has one opened that joins it, and the walk waits for no window that won't come
+  window has one opened that joins it, and the walk waits for no window that won't come; an
+  ask the node never answers is ended, and a start so ended has the holds listed again before a
+  holder of its own; a viewer's hold holds its session only while a host here runs it; a hold a
+  window joined moments ago gets no second; and those with no kept place are walked as listed
 ''
