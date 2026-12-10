@@ -303,8 +303,12 @@ async fn a_lane_reads_only_its_holds_cell_and_what_every_cell_may() {
         covered(&socket, 3);
         let own = Client::connect(&worker).ask(&json!({"Sensed": {"cell": "8HOME1"}}));
         let records = own["Ok"]["Sensed"].as_array().expect("its records");
-        assert_eq!(records.len(), 1, "{own}");
+        assert_eq!(records.len(), 2, "{own}");
         assert_eq!(records[0]["said"], TERN, "{own}");
+        // A lane is proved by name alone, so it is told how many of
+        // its cell's records it is kept from, and nothing of them.
+        assert_eq!(records[1]["held_back"], 1, "{own}");
+        assert!(records[1].get("seq").is_none(), "{own}");
         assert!(!own.to_string().contains("osprey"), "{own}");
         for cell in ["4UHC5Q", "9AWAY1"] {
             let anothers = Client::connect(&worker).ask(&json!({"Sensed": {"cell": cell}}));
