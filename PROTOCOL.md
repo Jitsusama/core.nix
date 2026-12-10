@@ -9407,15 +9407,27 @@ carry told beside the one that asked: of the same session before
 it left, or a whole one of the same quest, for its own trees'
 start. A
 carry that began after the line was said reads nothing in it: a
-carry takes a session's done file only where it was written since
-the carry began, so the line speaks of a leaving before it, since
-which the session ran here again. A whole carry takes the quest's
-own trees' done file wherever nothing marks it started, whatever
-its age, so a line under the trees' name, passed over so, leaves
-the trees' start asked of that machine twice, which no pi takes
-up. Both times compared are the node's own clock: one set back
-between a carry's beginning and a line said beside it leaves that
-line unread. Inside the hour the node's memory holds the name, an
+carry takes the done file of a session it was told only where
+that reads as written since the carry began, so the line speaks
+of a leaving before it, since which the session ran here again. A
+whole carry takes the quest's own trees' done file wherever
+nothing marks it started, whatever its age, so a line under the
+trees' name may speak of the very file a later carry asks of.
+That carry asks the trees' start again whether the line counts
+or not, which no pi takes up. Passed over, the line leaves that
+ask counted as begun nowhere where the node reads it so: where
+the carry fails at its start with each of its starts counted so
+and none counted as gone to a link, the node keeps the failure
+as `start-unsent` and does of it what that step has it do,
+though the first ask may have laid the trees on that machine.
+Both times compared are the node's own clock. One set back
+between a carry's beginning and a line said beside it, so far
+that the line's time reads before that beginning, leaves the
+line unread, so a session may run here again that the first ask
+began there; one set back after a line was said lets it count
+for a carry begun before the clock passes the line's time
+again, so a session that could have run here again stays closed.
+Inside the hour the node's memory holds the name, an
 ask under it by the same asker for the same cell is one asked
 again whichever carry asks it, and proves nothing either. Where
 that record can't be read, a carry's start counts as

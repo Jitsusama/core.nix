@@ -98,9 +98,9 @@ async fn a_start_refused_here_as_it_is_asked_again_stays_one_to_ask_again() {
         .stop()
         .expect("the person stops agents' starts");
     for ask in ["second", "third"] {
-        // As a carry told beside the first counts its starts, inside
-        // the hour the memory holds the name: an ask again whatever
-        // the record says.
+        // A count begun now, so the line the first ask left says
+        // nothing to it: inside the hour the memory holds the name,
+        // the memory alone makes this an ask again.
         skiff.carry_starts = Some(Arc::default());
         let refused = tokio::time::timeout(PATIENCE, arrival_answered(&skiff))
             .await
