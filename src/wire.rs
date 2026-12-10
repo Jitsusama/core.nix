@@ -3063,6 +3063,52 @@ mod tests {
         );
     }
 
+    // A row of 10 December 2026: the fence each unit's cell runs in on
+    // a room is said by the unit, in the words a fence reads by, and
+    // none is written where none is said.
+    #[test]
+    fn a_rooms_senses_say_the_fence_of_each_units_cell_and_write_none_unsaid() {
+        use crate::declared::Kind;
+        let fenced = BTreeMap::from([
+            ("threads/harbour/rooms/1".to_owned(), Kind::None),
+            ("threads/harbour/rooms/2".to_owned(), Kind::Strict),
+        ]);
+        let asked = |fences: BTreeMap<String, Kind>| Request::RoomSenses {
+            room: "tern".to_owned(),
+            source: "threads".to_owned(),
+            units: vec!["threads/harbour/rooms/1".to_owned()],
+            after: 7,
+            ask: 3,
+            opened: 1_796_500_000_000,
+            fences,
+        };
+        let written = serde_json::to_value(asked(fenced.clone())).expect("it writes");
+        assert_eq!(
+            written["RoomSenses"]["fences"],
+            serde_json::json!({
+                "threads/harbour/rooms/1": "none",
+                "threads/harbour/rooms/2": "strict",
+            }),
+            "each unit's fence by the unit, in a fence's own words"
+        );
+        assert_eq!(
+            serde_json::from_value::<Request>(written).expect("it reads back"),
+            asked(fenced),
+            "and reads back as said"
+        );
+        let unsaid = serde_json::to_value(asked(BTreeMap::new())).expect("it writes");
+        assert_eq!(
+            unsaid["RoomSenses"].get("fences"),
+            None,
+            "none is written where none is said, so an older node reads it as before"
+        );
+        let unknown = r#"{"RoomSenses":{"room":"tern","source":"threads","units":[],"fences":{"threads/harbour/rooms/1":"loose"}}}"#;
+        assert!(
+            serde_json::from_str::<Request>(unknown).is_err(),
+            "a fence of a word this end doesn't know fails the ask whole, as the page says"
+        );
+    }
+
     #[test]
     fn a_run_saying_its_quest_reads_and_writes_as_said_and_one_naming_none_says_nothing() {
         let said = r#"{"Run":{"work":{},"command":["true"],"from":"tern","quest":"QEST-20261201-HARBOR"}}"#;
