@@ -277,10 +277,12 @@ impl<S: Store> Shared<S> {
     /// kept. Until 10 December 2026 a program's asking read only the
     /// carries made for a program or to ease the machine, and a
     /// seat's own read none. One still told to its session that
-    /// was kept before this node began holds nothing back: a carry
+    /// another run of the node told holds nothing back: a carry
     /// is carried on from the memory of the node that told it, so
     /// nothing waits on that session now, and an asking let here
-    /// tells it again with this node to carry it on. One whose
+    /// tells it again with this node to carry it on. Which run
+    /// told it is what its line says ([`Self::told_by_this_run`]),
+    /// not what the clock reads since. One whose
     /// session has gone counts whenever it was kept, as before:
     /// whether anything carries that one on after a restart is
     /// not read here. Where the carries kept here can't be read,
@@ -297,12 +299,11 @@ impl<S: Store> Shared<S> {
             return Ok(());
         }
         let sightings = self.sightings();
-        let began = jiff::Timestamp::from_millisecond(self.run.began).ok();
         let on_way = |one: &&&kept::Kept| {
             let seen = sightings.seen(one, self.handed(one));
             match kept::judged(one, &seen, now) {
                 kept::State::Carrying => true,
-                kept::State::Ordered => began.is_none_or(|began| one.at >= began),
+                kept::State::Ordered => self.told_by_this_run(one),
                 _ => false,
             }
         };
@@ -314,6 +315,41 @@ impl<S: Store> Shared<S> {
                 one.at
             ))),
             None => Ok(()),
+        }
+    }
+
+    /// Keeps `line`, a carry of a session here that this node
+    /// tells, in its record of carries, saying as `run` the run of
+    /// the node that told it: when this run began, which is what
+    /// [`Self::told_by_this_run`] reads. A line that is no object
+    /// is kept as it is.
+    ///
+    /// # Errors
+    ///
+    /// When the record can't be written.
+    pub(super) fn keep_as_this_runs(&self, mut line: serde_json::Value) -> std::io::Result<()> {
+        if let Some(line) = line.as_object_mut() {
+            line.insert("run".to_owned(), self.run.began.into());
+        }
+        ordered::keep(&self.carries, &line)
+    }
+
+    /// Whether this run of the node told the carry `one`, kept
+    /// here: its line's `run` is when this run began, as each
+    /// carry this node keeps of a session here says
+    /// ([`Self::keep_as_this_runs`]). A line that
+    /// says no run, as one kept by a build from before a line said
+    /// its run does, or says one that is no whole number, is read
+    /// by its time, as every line was until then: told by this run
+    /// where it was ordered no earlier than this run began, which
+    /// a clock set back between the two reads wrongly. Two runs
+    /// that began in one millisecond read as one run.
+    fn told_by_this_run(&self, one: &kept::Kept) -> bool {
+        let run = one.line.get("run").and_then(serde_json::Value::as_i64);
+        let began = jiff::Timestamp::from_millisecond(self.run.began).ok();
+        match run {
+            Some(run) => run == self.run.began,
+            None => began.is_none_or(|began| one.at >= began),
         }
     }
 
