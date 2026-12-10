@@ -3915,11 +3915,22 @@ Three seams shape a link:
   what it says of its machine is heard and put nowhere, so
   placement and carries, which go by the records a store holds,
   find no machine of that name, and no word that lists machines
-  lists it. Nothing crosses that link but what is named here.
+  lists it. Nothing of what it says of its machine is kept at
+  this end, as nothing is at the end of a node that dials
+  that machine; and each session an earlier link kept here as
+  NAME's is let go as the link is let in, said once with how
+  many. Nothing crosses that link but what is named here.
   This end says its hello, what its machine is, and a quest's
   open view its node asks of NAME; every frame of another kind
   is held back where the link's frames are written, so NAME is
-  said nothing of a session, a message or a quest. It takes
+  said nothing of a session, a message or a quest but the id
+  of the quest asked and who asked it. No line leaves over
+  that link, so its end, which runs apart from its node, says
+  to it nothing of how lines fare and marks no link as
+  standing apart, and the node tells a sender whose line
+  reached nobody as it would with no such link; nor does the
+  log say that lines are sent NAME where NAME says a person
+  works at it. It takes
   NAME's hello, what NAME says of its machine, and NAME's answer
   to such an ask: an answer to no ask this end has out is let
   go, and one that is neither a quest's record nor a refusal is
@@ -3934,8 +3945,9 @@ Three seams shape a link:
   `NAME is the machine this node is told keeps copies of the
   quests shared with this machine, and is asked a quest's open
   view and nothing else`, ending as a refusal written at this
-  end does, so the node counts NAME as not asked, and that as
-  no failure of NAME or of this machine. A kind of frame added
+  end does, so a node asking after a quest counts NAME as not
+  asked, and that as no failure of NAME or of this machine;
+  any other ask comes back as that refusal. A kind of frame added
   later crosses neither way until it is named among these.
   NAME's own end is as any node's end: it goes on saying what a
   node says into a link that lets it go, a known cost, and

@@ -208,6 +208,28 @@ pub(super) fn record_left_taken_away(store: &impl Store, name: &str) {
     }
 }
 
+/// Lets go of each session an earlier link kept here as `name`'s,
+/// the machine this node is told keeps copies and dials it, as
+/// its link is let in, and says how many. That link ended with
+/// them marked out of reach, and nothing after settles them: this
+/// link takes no word of a session, and the sweep of machines no
+/// record is kept of leaves one whose link stands
+/// ([`crate::store::let_go_unrecorded`]).
+pub(super) fn sessions_left_let_go(store: &impl Store, name: &str) {
+    let kept = (store.presences().iter())
+        .filter(|one| one.elsewhere.as_deref() == Some(name))
+        .count();
+    if kept == 0 {
+        return;
+    }
+    crate::store::let_go(store, name, |_| false);
+    said!(
+        "an earlier link kept {kept} of {name}'s sessions here, which are let go: {name} \
+         is let in as the machine that keeps copies of the quests shared with this \
+         machine, and nothing it says of a session is taken over that link"
+    );
+}
+
 /// What the log says once as such a link is let in
 /// ([`dials_in_as`]).
 pub(super) fn kept_out_said(name: &str) -> String {
@@ -250,8 +272,10 @@ pub(super) fn made_nobody(other: Hello, record: Record) -> Hello {
 /// dials it, is not asked what this machine's node asks of it,
 /// which is anything but a quest's open view: the words are fixed
 /// but for its name, and end in `asked_none`, the words by which
-/// this machine's node knows that machine was asked nothing and
-/// counts it as not asked, no failure of it or of this machine.
+/// this machine's node, asking after a quest, knows that machine
+/// was asked nothing and counts it as not asked, no failure of it
+/// or of this machine. Any other ask comes back to its asker as
+/// this refusal.
 pub(super) fn asked_its_view_alone(other: &str, asked_none: &str) -> String {
     format!(
         "{other} is the machine this node is told keeps copies of the quests shared with \

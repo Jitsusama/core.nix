@@ -1810,8 +1810,10 @@ async fn run_paced(
     // over that link ([`copies`]).
     let record = copies::dials_in_as(&store, membership.keeps_copies(), &other.machine);
     let other = copies::made_nobody(other, record);
-    if record == copies::Record::LeftOut {
-        writing.reaches_copies(copies::Side::DialledIn);
+    // Which end this is, asked as the end itself asks it
+    // ([`End::copies`]).
+    if let Some(side) = copies::Side::of(keeper, record) {
+        writing.reaches_copies(side);
     }
 
     // Whether the other end's name is more than its hello's word: a
@@ -1881,6 +1883,7 @@ async fn run_paced(
     // told keeps copies and dials it goes ahead of its admission.
     if record == copies::Record::LeftOut {
         copies::record_left_taken_away(&store, &other.machine);
+        copies::sessions_left_let_go(&store, &other.machine);
     }
     let began = let_in(&store, &other.machine, (lent, name_pinned))?;
     if record == copies::Record::LeftOut {
@@ -13982,10 +13985,13 @@ impl<S: Store> End<S> {
     /// its peer by the rooms' own link too, with that machine out of
     /// reach or not, and this copy waits for it as any word does.
     /// What this machine heard over a link is its sender's to tell.
+    /// The machine that keeps copies is sent no line, whatever it
+    /// says of a person there ([`Self::lines_that_cross`]).
     const fn tells_its_own_whole(&self) -> bool {
         (self.homed.made || self.whole.attended)
             && matches!(self.homed.here, Here::Worker)
             && !self.sends_to_a_worker()
+            && self.copies().is_none()
     }
 
     /// Judges again, each by its file, what this link held back before
@@ -15383,8 +15389,14 @@ impl<S: Store> End<S> {
 
     /// Has this end say to its node how its lines fare, where it runs
     /// apart from it, and gives where the node's answers come out.
+    /// No line leaves over a link with the machine that keeps copies
+    /// ([`Self::lines_that_cross`]), so its end says nothing of how
+    /// lines fare and marks nothing as standing apart: a node reads
+    /// an end apart that says nothing of a line as a link the line
+    /// may have left over, and would tell no sender that a line
+    /// reached nobody for as long as that link stood.
     fn fares(&mut self) -> Option<mpsc::UnboundedReceiver<fared::Answer>> {
-        let apart = self.housed == Housed::ApartFromItsNode;
+        let apart = self.housed == Housed::ApartFromItsNode && self.copies().is_none();
         let node = self.node.clone().filter(|_| apart)?;
         let (fared, heard) = fared::Fared::new(node, self.other.clone());
         self.fared = Some(fared);

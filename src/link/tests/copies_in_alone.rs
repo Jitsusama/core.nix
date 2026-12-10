@@ -443,3 +443,119 @@ async fn the_machine_that_dials_in_is_said_this_machine_each_minute_whatever_it_
     far_writing.shutdown().await.expect("the far end closes");
     let _ = skiff_end.await;
 }
+
+// Our council on the change that let little cross this link
+// (000071, two reviewers by two roads): the end that machine dials
+// runs apart from its node, and it still marked that it stood apart
+// and said so to its node while it said nothing of any line, since
+// none crosses. A node reads such an end as a link a line may have
+// left over, so for as long as that machine's link stood no sender
+// here was told its line reached nobody. No line leaves over that
+// link, so its end says nothing of how lines fare and marks nothing.
+#[tokio::test]
+async fn an_end_apart_the_machine_that_dials_in_reaches_stands_apart_from_no_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_noting, noted) = watch::channel(Noting::Noted);
+    let (hearing, mut heard) = mpsc::unbounded_channel();
+    noting_node(dir.path(), noted, hearing);
+    let skiff = Memory::default();
+    let starting = Starting {
+        asking: Some(Asking::Dialled),
+        ..steering(dir.path())
+    };
+    let (_skiff_end, far_reading, mut far_writing) =
+        skiff_dialled_by_tern(skiff.clone(), None, Some(starting));
+    let hello = Frame::Hello(realm("tern").hello());
+    says(&mut far_writing, &[hello, machine_of("tern")]).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    assert_eq!(
+        skiff.apart_until(),
+        None,
+        "no mark is laid that a link stands apart: no line leaves over this one"
+    );
+    assert!(
+        heard.try_recv().is_err(),
+        "and its node is said no word of how lines fare"
+    );
+}
+
+// The same council: a session an earlier link kept here as that
+// machine's, one from before the node was told its name, was marked
+// out of reach as that link ended and settled by nothing after,
+// since this link takes no word of a session and the sweep of
+// machines with no record leaves one whose link stands. It is let
+// go as the link is let in, and said.
+#[tokio::test]
+async fn sessions_an_earlier_link_kept_of_the_machine_that_dials_in_are_let_go_as_it_is_let_in() {
+    let skiff = Memory::default();
+    let lane = json!({"session": "lane-9", "addresses": ["TERN09"]});
+    skiff
+        .put_presence("lane-9", "tern", &lane)
+        .expect("a memory store puts");
+    skiff.start_here("WALGIT", json!({"session": "WALGIT"}), true);
+    let before = crate::lines::said().len();
+    let ends = skiff_dialled_by_tern(skiff.clone(), None, None);
+    let (kinds, ended) = heard_of(ends, "tern").await;
+    assert!(
+        ended.is_ok() && kinds.iter().any(|kind| kind == "Machine"),
+        "the link came up and skiff said its machine: {kinds:?}, {ended:?}"
+    );
+    let kept: Vec<(String, Option<String>)> = (skiff.presences().into_iter())
+        .map(|one| (one.session, one.elsewhere))
+        .collect();
+    assert_eq!(
+        kept,
+        [("WALGIT".to_owned(), None)],
+        "what an earlier link kept as tern's is let go, and this machine's own stands"
+    );
+    let said: Vec<String> = (crate::lines::said()[before..].iter())
+        .filter(|line| line.contains("an earlier link kept"))
+        .cloned()
+        .collect();
+    assert!(
+        said.len() == 1 && said[0].contains("an earlier link kept 1 of tern's sessions here"),
+        "and the log says so once, with how many: {said:?}"
+    );
+}
+
+// The same council: where that machine says a person works at it, a
+// room's end said in its log that it sends that machine each line
+// its own sessions say, and sent none, since the writer holds each
+// back. What that machine says of a person there changes nothing
+// this end sends, so nothing is said of it.
+#[tokio::test]
+async fn a_room_says_it_sends_the_machine_that_dials_in_no_line_though_a_person_works_there() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = dir.path().join("room");
+    let skiff = Memory::default();
+    told_dials_in(&skiff, "tern");
+    let keyed = membership::KeepsCopies(Proven {
+        by: member("skiff"),
+        far: "tern".to_owned(),
+    });
+    let before = crate::lines::said().len();
+    let (near, pipe) = tokio::io::duplex(1 << 16);
+    let shares = (places_in(&room), |connection| connection);
+    let end = end_admitting((&skiff, keyed), near, (&room, true), shares);
+    let (reading, mut writing) = tokio::io::split(pipe);
+    let mut lines = BufReader::new(reading).lines();
+    let Frame::Machine(mut attended) = machine_of("tern") else {
+        panic!("what a machine says of itself is a Machine");
+    };
+    attended.attended = facts::Attended::ByAPerson;
+    let hello = Frame::Hello(realm("tern").hello());
+    says(&mut writing, &[hello, Frame::Machine(attended)]).await;
+    heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    writing.shutdown().await.expect("the far end closes");
+    heard_until(&mut lines, |_| false).await;
+    let ended = end.await.expect("skiff's end ran");
+    let said: Vec<String> = (crate::lines::said()[before..].iter())
+        .filter(|line| line.starts_with("skiff sends tern "))
+        .cloned()
+        .collect();
+    assert!(
+        ended.is_ok() && said.is_empty(),
+        "the log says of no line that it is sent that machine: {said:?}, {ended:?}"
+    );
+}
