@@ -4849,12 +4849,13 @@ async fn greet(
 /// far end writes a line of this node's log by the name it gives
 /// (our council on the count of the links a ways line proves,
 /// 000080: F35). Two ways are asked a name ahead of this and say
-/// the one given in the middle of what refuses it, its controls
-/// escaped: the dial held to the name this node was told
-/// ([`told_keeps_copies`]), and a link let in by a key whose line
-/// says its machine keeps copies ([`copies::its_own_way_alone`]),
-/// which cuts it and hands why to what keeps such a key's
-/// refusals. Why is kept under `pinned`, the name its way's
+/// the one given in what refuses it, its controls escaped: the
+/// dial held to the name this node was told
+/// ([`told_keeps_copies`]), in the middle of its line, and a link
+/// let in by a key whose line says its machine keeps copies
+/// ([`copies::its_own_way_alone`]), which cuts it, opens what it
+/// says to the far end with it, and hands why to what keeps such
+/// a key's refusals. Why is kept under `pinned`, the name its way's
 /// pin held before, as that pin's own refusal keeps it and for the
 /// names it keeps it for ([`pinned`]): health says it while no link
 /// reaches that machine.
