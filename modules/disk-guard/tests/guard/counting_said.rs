@@ -6,6 +6,29 @@
 use disk_guard::counting::said::{cut_short, stands_down_for, twice};
 use std::path::Path;
 
+/// What the four say, each made here by hand: that a real root is
+/// refused with one of them is held where the refusal is made, for a
+/// link and a root that isn't there in `pool.rs`, and a pipe and a
+/// file mounted from another disk need Btrfs to be met at all.
+#[test]
+fn what_refuses_a_path_as_none_to_count_through_answers_no_root_and_another_failure_doesnt() {
+    use disk_guard::counting::said::{Answer, answer, apart, linked, neither, unfound};
+    use std::io::{Error, ErrorKind};
+    let path = Path::new("/data/root");
+    let gone = unfound(path, Error::from(ErrorKind::NotFound));
+    assert_eq!(gone.kind(), ErrorKind::NotFound, "as asked by hand: {gone}");
+    for refused in [linked(path), neither(path), apart(path), gone] {
+        // What has a night leave the disk to its next root.
+        assert_eq!(answer(&refused), Some(Answer::NoRoot), "{refused}");
+        let said = refused.to_string();
+        assert!(said.starts_with("/data/root "), "it names the path: {said}");
+    }
+    // Any other failure to take hold of a root is the count's own.
+    let denied = unfound(path, Error::from(ErrorKind::PermissionDenied));
+    assert_eq!(answer(&denied), None, "{denied}");
+    assert_eq!(denied.kind(), ErrorKind::PermissionDenied, "{denied}");
+}
+
 #[test]
 fn a_count_stands_down_for_the_first_of_a_hold_its_hours_low_power_and_a_full_disk() {
     // Whether a writers' hold stands, whether the count may go on by

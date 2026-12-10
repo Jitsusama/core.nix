@@ -46,7 +46,7 @@ fn rooms(record: &Value) -> Vec<(String, bool)> {
 }
 
 /// How a client here that couldn't start says so.
-const UNSTARTED: &str = "mycelium can't run: Argument list too long (os error 7)";
+pub(super) const UNSTARTED: &str = "mycelium can't run: Argument list too long (os error 7)";
 
 #[test]
 fn a_stop_on_everything_is_kept_by_a_rooms_node_and_kept_as_resumed_at_its_resume() {
@@ -111,6 +111,12 @@ fn a_stop_on_everything_is_kept_by_a_rooms_node_and_kept_as_resumed_at_its_resum
          after the stop, so a keep of the stop put before it is refused whenever it \
          lands; nothing is dropped or run \
          there, the Mac runs its resume, and the stop is undone whole"
+    );
+    assert_eq!(
+        asked_with(&here, "mycelium stops keep -- mac ").len(),
+        2,
+        "and the Mac's node was asked first at the resume as at the stop: Joel's \
+         own stop knows no machine to take a run"
     );
     let _ = fs::remove_dir_all(&state);
 }

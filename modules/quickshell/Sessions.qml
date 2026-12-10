@@ -5324,11 +5324,12 @@ Singleton {
     // kitty. With `on` empty the node places it, as Wherever It Fits does.
     // The folder is the quest's, found at the same place under the home of
     // the machine it starts on, or none (""), which the node begins at that
-    // machine's home: its caller names none for a room, which holds none of
-    // his folders, and where the node places it (RealmMachines.js's
-    // startsIn). With `quest` empty it starts on none, as Machines' Start a
-    // Session Here does; `among` names the realm whose node is asked, this
-    // machine's when left out.
+    // machine's home: its caller names none for a machine that's lent, which
+    // holds none of his folders (RealmMachines.js's startsIn). One the node
+    // places names the folder, and is placed only where it is. With `quest`
+    // empty it starts on none, as Machines' Start a Session Here does;
+    // `among` names the realm whose node is asked, this machine's when
+    // left out.
     // One the node starts runs `pi` by its name, through the login shell
     // of the machine it lands on: the pi this machine's account names is
     // this machine's, and the node may place one asked of no machine here.

@@ -197,13 +197,11 @@ pub struct HeldDisk {
 /// 6.10 the file's pool is asked through its folder too
 /// (`btrfs_id_of`).
 pub fn held_disk(path: &Path) -> io::Result<Option<HeldDisk>> {
-    let Some((held, folder)) = held_to_search(path)? else {
-        let linked = format!(
-            "{} is reached through a link, so no disk is counted through it: name the \
-             path the link leads to",
-            path.display()
-        );
-        return Err(crate::counting::said::no_root(linked));
+    use crate::counting::said;
+    // One that isn't there is none to count through, as a link is.
+    let found = held_to_search(path).map_err(|error| said::unfound(path, error))?;
+    let Some((held, folder)) = found else {
+        return Err(said::linked(path));
     };
     let sysfs = Path::new(super::BTRFS_SYSFS);
     if !is_btrfs(&rustix::fs::fstatfs(&held)?) || !sysfs.exists() {
@@ -213,16 +211,11 @@ pub fn held_disk(path: &Path) -> io::Result<Option<HeldDisk>> {
     // answers with its device alone, which is no folder's pool, and
     // would be told it lies on another disk.
     if !counted_kind(&held)? {
-        return Err(crate::counting::said::no_root(neither(path)));
+        return Err(said::neither(path));
     }
     let pool = pool_of_held(&held, path, true)?;
     if pool_held(&folder)? != pool {
-        let apart = format!(
-            "{} lies in a folder on another disk, so no disk is counted through it: \
-             declare a path on its own disk",
-            path.display()
-        );
-        return Err(crate::counting::said::no_root(apart));
+        return Err(said::apart(path));
     }
     let sysfs = sysfs.join(fsid_named(fsid_asked(&folder)?));
     Ok(Some(HeldDisk {
@@ -238,11 +231,6 @@ fn counted_kind(held: &rustix::fd::OwnedFd) -> io::Result<bool> {
     use rustix::fs::FileType;
     let kind = FileType::from_raw_mode(rustix::fs::fstat(held)?.st_mode);
     Ok(matches!(kind, FileType::Directory | FileType::RegularFile))
-}
-
-/// What is said of `path`, which is neither.
-fn neither(path: &Path) -> String {
-    format!("{} is neither a file nor a folder", path.display())
 }
 
 /// The pool `path` is on where a count may go through it, read through
@@ -261,12 +249,23 @@ pub fn placed(path: &Path) -> io::Result<Option<u64>> {
 /// there and reached through no link. Where a link leads is its
 /// owner's to say, as where a folder above a root is aimed is, and a
 /// count follows neither, so a root lies where the machine declared
-/// it and not where either leads. False where no folder above answers.
+/// it and not where either leads. True where no folder above answers,
+/// or the one that does won't say its kind: a guard that can look at
+/// nothing takes each root as lost, so its night isn't a silent one.
 #[must_use]
 pub fn lies_on_btrfs(root: &Path) -> bool {
+    let Some(held) = nearest_unlinked(root) else {
+        return true;
+    };
+    rustix::fs::fstatfs(&held).map_or(true, |stats| is_btrfs(&stats))
+}
+
+/// The nearest folder above `root`, or `root` itself, that is there
+/// and reached through no link, held without following one.
+#[must_use]
+pub fn nearest_unlinked(root: &Path) -> Option<rustix::fd::OwnedFd> {
     let held = |folder: &Path| Some(held_unlinked(folder).ok()??.0);
-    let nearest = root.ancestors().find_map(held);
-    nearest.is_some_and(|held| rustix::fs::fstatfs(&held).is_ok_and(|stats| is_btrfs(&stats)))
+    root.ancestors().find_map(held)
 }
 
 /// Whether the filesystem behind the mount numbered `mount` is
@@ -475,7 +474,7 @@ fn btrfs_id_of(found: &rustix::fd::OwnedFd, path: &Path) -> io::Result<[u8; 16]>
     let none = rustix::fs::Mode::empty();
     let kind = rustix::fs::FileType::from_raw_mode(rustix::fs::fstat(found)?.st_mode);
     if !counted_kind(found)? {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, neither(path)));
+        return Err(crate::counting::said::neither(path));
     }
     // A file is asked through the folder `path` names it in, where that
     // is on the file's own disk: a file its writer holds a lease on

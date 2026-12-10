@@ -265,9 +265,12 @@ chord = "^"
 does = "To the line's first letter"
 group = "moving"
 
+# A count before it is of lines, as his editor's: 3 $ is the end of
+# the line two below, a line the screen wrapped and a closed fold one
+# each. After it j and k keep to each line's end.
 [[key]]
 chord = "$"
-does = "To the line's end"
+does = "To the line's end; after a count, to that many lines' end"
 act = "line-end"
 group = "moving"
 
@@ -326,17 +329,17 @@ group = "moving"
 # short of one. A line on and a screen on go past the cell's last
 # line as his editor's go past a buffer's end, to that line on the
 # view's first row with rows of nothing under it, which fill as the
-# cell goes on.
+# cell goes on. A count before a line on or back is that many lines.
 
 [[key]]
 chord = "Ctrl+E"
-does = "The view down a line"
+does = "The view down a line, or a count of them"
 act = "scroll-down"
 group = "scrolling"
 
 [[key]]
 chord = "Ctrl+Y"
-does = "The view up a line"
+does = "The view up a line, or a count of them"
 act = "scroll-up"
 group = "scrolling"
 
@@ -893,8 +896,9 @@ group = "copying"
 # A count is that many of the motion. Y is `y $`, as his editor maps
 # it. `y ^` takes to the line's first letter from either side of it.
 # `y G` and `y g g` take whole lines to the last line and the first,
-# and after `y g g` the cursor rests on the first; neither takes a
-# count yet, which names a line. A search isn't here yet.
+# and after `y g g` the cursor rests on the first; after a count
+# either takes them to the line it names, the one the cursor's own
+# `G` goes to after that count. A search isn't here yet.
 [[key]]
 chord = "y w"
 does = "Copy to the next word's start"
