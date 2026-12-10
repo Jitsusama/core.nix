@@ -52850,6 +52850,9 @@ mod tests {
         Worker,
         /// As a machine skiff made, dialled by a way that names it.
         Made,
+        /// As `Made`, the name its way held ahead the one a make of
+        /// skiff's booked.
+        Booked,
         /// As a peer, by a key pinned to it.
         Peer,
         /// As skiff's worker, its name its hello's word alone.
@@ -52960,6 +52963,12 @@ mod tests {
                     releases: true,
                     ..dialled_by_a_line(end)
                 },
+                Room::Booked => Connection {
+                    releases: true,
+                    named: Some(Arc::new(OnceLock::from("tern".to_owned()))),
+                    booked: Some("tern".to_owned()),
+                    ..end
+                },
                 Room::Peer => end,
                 Room::Worker | Room::Unpinned | Room::Unsaid => Connection {
                     worker: true,
@@ -52967,7 +52976,7 @@ mod tests {
                 },
             };
             let (store, starting) = (Memory::default(), Some(starting));
-            if matches!(room, Room::Made | Room::Unpinned) {
+            if matches!(room, Room::Made | Room::Booked | Room::Unpinned) {
                 run(store, &realm("skiff"), end, None, starting).await
             } else {
                 let keyed = Proven {
@@ -53043,6 +53052,47 @@ mod tests {
                 let answer = started_for(&mut sensing.lines, &[ask]).await.remove(&ask);
                 assert_eq!(answer, Some(Ok(sensed())), "{room:?}: {source} in its turn");
             }
+        }
+    }
+
+    // A row of 10 December 2026: a room's word on the fence each
+    // unit's cell runs in reaches this machine's node only from an
+    // end a make of this node's booked by the name its way held
+    // ahead; from a room it made that no make booked, and from a
+    // worker, it is dropped before the node hears it.
+    #[tokio::test]
+    async fn a_rooms_fences_reach_the_node_only_from_a_room_a_make_booked() {
+        let fences = BTreeMap::from([
+            (SENSED.to_owned(), Kind::None),
+            ("threads/harbour/rooms/2".to_owned(), Kind::Fence),
+        ]);
+        for (room, handed) in [
+            (Room::Booked, true),
+            (Room::Made, false),
+            (Room::Worker, false),
+        ] {
+            let mut sensing = skiff_sensing_for(room, Some(Ok(sensed()))).await;
+            let Frame::Senses(mut asked) = senses_asked(1, "threads", &[SENSED]) else {
+                unreachable!("an ask of what a room senses");
+            };
+            asked.fences.clone_from(&fences);
+            says(&mut sensing.far, &[Frame::Senses(asked)]).await;
+            let answers = started_for(&mut sensing.lines, &[1]).await;
+            assert_eq!(answers.get(&1), Some(&Ok(sensed())), "{room:?}: answered");
+            let crate::wire::Request::RoomSenses { fences: heard, .. } =
+                told(&mut sensing.asks).await
+            else {
+                panic!("{room:?}: skiff's node hears an ask of what a room senses");
+            };
+            let said = if handed {
+                fences.clone()
+            } else {
+                BTreeMap::new()
+            };
+            assert_eq!(
+                heard, said,
+                "{room:?}: the fences it said reach the node only where a make booked it"
+            );
         }
     }
 
