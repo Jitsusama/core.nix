@@ -5,8 +5,9 @@
 //! is weighed before those facts are heard. These hold which links
 //! it is weighed by then: those of the facts it was said after, as
 //! hearing them in their order would weigh it, and no others.
-//! The first case is the one that failed; the rest held before it
-//! was mended and hold what the mend must not lend.
+//! The first case is the one that failed, and the last two failed
+//! once it was mended; the rest held before each mend and hold what
+//! neither must lend.
 
 use super::shown_alone::{Home, Room, home, names, tells};
 use super::*;

@@ -2372,7 +2372,8 @@ The lines are:
    later one while a worker refuses its asks as above: a session is
    then weighed by the `Machine` already heard, not the one it was
    said after. One word is weighed otherwise: a worker's of a
-   session living on a machine it links itself (Stubs, below).
+   session living on a machine it links itself (Stubs, below),
+   said whole or as a `Patch` of what moved.
    Heard ahead of a `Machine`, it is weighed by the `links` of the
    last `Machine` it was said after, kept as they are of one heard:
    a `Machine` that names another machine lends it none, and it is
@@ -2381,7 +2382,13 @@ The lines are:
    one already heard such a word was let go, and its session in no
    list until said again. No frame is heard sooner or later for
    it, and what the end keeps as the worker's `links` moves only
-   as a `Machine` is heard.
+   as a `Machine` is heard. A `Machine` heard takes off the list
+   what the worker told of a machine it names no longer (Stubs,
+   below), but for a machine that a `Machine` of the worker's own,
+   still waiting to be heard, names: where a `Share` parts two, a
+   word said after the second is listed by it and the first is
+   heard next, and it took that session off again. The second, or
+   a newer heard in its place, takes off what it doesn't name.
    An end
    fallen behind what it hears keeps, of the `Machine` frames waiting
    before the next `Share` or `HandedOver`, only the newest, since each
@@ -6003,7 +6010,9 @@ Three seams shape a link:
   there whose id or address a session held goes by, weighed the
   same way, or whose machine the node has come to link itself. It
   goes as the worker says the session ended, says `links` without
-  its machine, says a word of it that is dropped, or ends its link.
+  its machine while no `Machine` of its own still waiting names it
+  (`Machine`, above), says a word of it that is dropped, or ends
+  its link.
   One worker is kept 64 of one machine and 1,024 in all, and every
   worker 4,096, counted apart from the presences and stubs held, so
   none takes a place of theirs; one dropped is said in the log with
