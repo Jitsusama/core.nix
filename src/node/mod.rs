@@ -127,6 +127,7 @@ pub(crate) mod standing;
 mod start_unread;
 use start_unread::start_taken;
 mod starts;
+mod starts_of;
 mod stops;
 mod team;
 mod tie;
@@ -15010,7 +15011,7 @@ impl<S: Store> Shared<S> {
             }
             Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
             Request::CarryAsked(_) => Err("an asked carry is answered by `carry_asked`".to_owned()),
-            Request::Unbegun(_) | Request::Secret(_) | Request::Stops(_) => {
+            Request::Unbegun(_) | Request::Secret(_) | Request::Stops(_) | Request::StartsOf(_) => {
                 Err("answered by `of_an_end`".to_owned())
             }
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
@@ -29663,9 +29664,12 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
         Ok(Request::CarryAsked(asked)) => shared.carry_asked(asked).await.into(),
-        Ok(of @ (Request::Unbegun(_) | Request::Secret(_) | Request::Stops(_))) => {
-            shared.of_an_end(of).await.into()
-        }
+        Ok(
+            of @ (Request::Unbegun(_)
+            | Request::Secret(_)
+            | Request::Stops(_)
+            | Request::StartsOf(_)),
+        ) => shared.of_an_end(of).await.into(),
         Ok(take @ Request::Take { .. }) => shared.take_said(take).await.into(),
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
         Ok(Request::Found { source, lines }) => shared.found(source, lines).await.into(),
@@ -31214,6 +31218,7 @@ mod tests {
     mod fold_unlocked;
     mod from_demand;
     // And a room saying how the take of the build it runs went.
+    mod starts_of;
     mod stood_asked;
     mod stops;
     mod stops_asked;

@@ -840,11 +840,31 @@ enum Action {
     /// machine's node, so each machine's is stopped on its own. Only the
     /// person may list, stop or resume, and their own starts are never
     /// stopped.
+    ///
+    /// With a room made here named after it, the room's node is
+    /// asked instead, over the link that reaches it now. It prints
+    /// one word of how that ended, alone on a line, and ends with a
+    /// status of its own for each: `stopped` or `allowed` (0), how
+    /// agents' starts stand on the room after it, with the sessions
+    /// its node started lately on the lines after, one each;
+    /// `unreached` (69), `unknown` (75), `refused` (65), `unasked`
+    /// (64), `not-its-maker` (77) or `too-old` (76), with why on one
+    /// line of stderr. `unknown` went unanswered, so the room's
+    /// starts may be stopped or not, and is safe asked again;
+    /// `unasked` is said on this machine before any link is tried,
+    /// of an asker that isn't the person. Where this machine's own
+    /// node can't be asked it prints no word and fails as any
+    /// command does (1). It dials no room and asks none again. A
+    /// room hears it only from the machine that made it, over a
+    /// link its key proved.
     #[command(after_help = "Example:\n  mycelium starts stop")]
     Starts {
         /// What to do.
         #[arg(value_enum, default_value = "list")]
         act: StartsAsked,
+        /// The room whose starts are asked, such as `tern`; this
+        /// machine's own where none is named.
+        machine: Option<String>,
         #[command(flatten)]
         lines: Lines,
     },
@@ -4548,9 +4568,16 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             signers,
             into,
         } => return records(&from, &branch, line.as_deref(), signers.as_deref(), into),
-        Action::Starts { act, lines: Lines } => {
-            print_reply(&socket, &Request::Starts { act: act.into() })
-        }
+        Action::Starts {
+            act,
+            machine: Some(machine),
+            lines: Lines,
+        } => return starts_of(&socket, machine, act.into()),
+        Action::Starts {
+            act,
+            machine: None,
+            lines: Lines,
+        } => print_reply(&socket, &Request::Starts { act: act.into() }),
         Action::Rooms {
             act,
             machine,
@@ -11398,6 +11425,59 @@ fn stops(socket: &Path, act: StopsAct) -> io::Result<ExitCode> {
     stop_ended(&ended)
 }
 
+/// Asks this machine's node to have `machine`, a room made here,
+/// stop, resume or list its agents' starts, prints the one word of
+/// how that ended and, where the room said how they stand, the
+/// sessions its node started lately, and answers the ending's status.
+fn starts_of(socket: &Path, machine: String, act: StartsAct) -> io::Result<ExitCode> {
+    use mycelium::starts_of::{Asked, Ended};
+    let asked = Request::StartsOf(Asked {
+        machine,
+        act,
+        from: None,
+    });
+    let mut client = Client::connect(socket).map_err(|error| {
+        let why = format!("this machine's node couldn't be asked: {error}");
+        io::Error::new(error.kind(), why)
+    })?;
+    let answered = client.ask(&asked).map_err(|error| Ended::Unknown {
+        why: format!(
+            "this machine's node was asked and didn't answer, so the room's starts may be \
+             stopped or allowed or as they were: {error}"
+        ),
+    });
+    let ended = match answered {
+        Ok(Ok(Response::StartsOf(answered))) => answered.ended,
+        // What it did with the ask can't be read from such an answer.
+        Ok(Ok(_)) => Ended::Unknown {
+            why: "this machine's node answered something other than how a room's starts \
+                  stand, so they may be stopped or allowed or as they were"
+                .to_owned(),
+        },
+        Ok(Err(why)) if why.starts_with(mycelium::stop_kept::UNREAD_BY_AN_OLDER_NODE) => {
+            Ended::TooOld {
+                why: format!("this machine's node is from before the ask ({why})"),
+            }
+        }
+        // The node here answers every ask it takes as how it ended,
+        // so its refusal is of the ask itself, before any link.
+        Ok(Err(why)) => Ended::Unasked { why },
+        Err(unknown) => unknown,
+    };
+    let word = ended.word();
+    if let Some(why) = ended.why() {
+        tell!("mycelium: {word}: {why}");
+    }
+    let mut out = io::stdout().lock();
+    writeln!(out, "{word}")?;
+    if let Ended::Stopped { newest } | Ended::Allowed { newest } = &ended {
+        for start in newest {
+            write_line(&mut out, start)?;
+        }
+    }
+    Ok(ExitCode::from(ended.status()))
+}
+
 /// The most of a record `mycelium stops keep` reads from its input:
 /// past the most a room keeps of one, so one too long is read far
 /// enough to be refused for its length, and no further.
@@ -14011,6 +14091,53 @@ mod tests {
                 _ => format!("`{word}` ({status})"),
             };
             assert!(help.contains(&said), "the help says {said}: {help:?}");
+        }
+    }
+
+    #[test]
+    fn starts_names_a_room_whose_starts_are_asked_and_its_help_says_each_ending() {
+        let stops = |words: &[&str]| {
+            let words = [["mycelium", "starts"].as_slice(), words].concat();
+            match Command::try_parse_from(words.clone()).map(|asked| asked.action) {
+                Ok(Some(Action::Starts { act, .. })) => Ok(matches!(act, super::StartsAsked::Stop)),
+                Ok(_) => panic!("{words:?} asks nothing of starts"),
+                Err(error) => Err(error.kind()),
+            }
+        };
+        assert_eq!(stops(&["stop"]), Ok(true), "this machine's own");
+        assert_eq!(stops(&[]), Ok(false), "a list of this machine's own");
+        assert_eq!(stops(&["stop", "tern"]), Ok(true), "a room's, by its name");
+        assert_eq!(stops(&["list", "tern"]), Ok(false), "a room's, listed");
+        assert_eq!(
+            stops(&["stop", "--", "-tern"]),
+            Ok(true),
+            "a name that opens with a dash is read as one after `--`"
+        );
+        assert!(
+            stops(&["stop", "tern", "wren"]).is_err(),
+            "one room an ask: a second is refused, never dropped"
+        );
+        assert!(
+            stops(&["tern"]).is_err(),
+            "a room is named after what is asked of it"
+        );
+        // Whatever asks reads the status, so the help a person reads
+        // names each with the word it is printed as.
+        let starts = Command::command();
+        let starts = starts.find_subcommand("starts").expect("the command");
+        let help = starts.get_long_about().map(ToString::to_string);
+        let help = help.unwrap_or_default();
+        let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        for said in [
+            "`stopped` or `allowed` (0)",
+            "`unreached` (69)",
+            "`unknown` (75)",
+            "`refused` (65)",
+            "`unasked` (64)",
+            "`not-its-maker` (77)",
+            "`too-old` (76)",
+        ] {
+            assert!(help.contains(said), "the help says {said}: {help:?}");
         }
     }
 

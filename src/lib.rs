@@ -151,6 +151,7 @@ pub mod sprout;
 pub mod ssh;
 #[cfg(test)]
 mod stand_in;
+pub mod starts_of;
 pub mod state;
 pub mod steer;
 pub mod stimuli;

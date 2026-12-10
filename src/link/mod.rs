@@ -92,6 +92,7 @@ mod stand_in;
 pub(crate) mod stands;
 mod started;
 pub mod starts;
+mod starts_of;
 pub mod steers;
 mod stood;
 mod stops;
@@ -533,6 +534,18 @@ pub enum Frame {
         ask: u64,
         /// What is asked of the stops folder there.
         act: crate::stop_kept::Act,
+    },
+    /// Have the other end's machine stop, resume or list its agents'
+    /// starts ([`crate::starts_of`]), answered by [`Frame::Started`]
+    /// with how that ended. An end hands it to its node only where
+    /// its key proved the other end and its record names that
+    /// machine as the one that made this one, as it hands on
+    /// [`Frame::Stops`].
+    StartsOf {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// What is asked of the starts there.
+        act: crate::wire::StartsAct,
     },
     /// Ask the other end's node whether the arrival of a carried
     /// session this end's machine asked it began no session there
@@ -2696,6 +2709,7 @@ fn awaited(frame: &Frame) -> bool {
         | Frame::Stood { .. }
         | Frame::Stays { .. }
         | Frame::Stops { .. }
+        | Frame::StartsOf { .. }
         | Frame::Unbegun { .. }
         | Frame::Weigh { .. }
         | Frame::Stands { .. }
@@ -2917,6 +2931,7 @@ const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Stood { .. }
         | Frame::Stays { .. }
         | Frame::Stops { .. }
+        | Frame::StartsOf { .. }
         | Frame::Unbegun { .. }
         | Frame::Weigh { .. }
         | Frame::Stands { .. }
@@ -3027,6 +3042,7 @@ const fn asks(frame: &Frame) -> bool {
             | Frame::Stood { .. }
             | Frame::Stays { .. }
             | Frame::Stops { .. }
+            | Frame::StartsOf { .. }
             | Frame::Unbegun { .. }
             | Frame::Weigh { .. }
             | Frame::Stands { .. }
@@ -4829,6 +4845,7 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
         Asked::Stood => (said.stood, "say how its take went"),
         Asked::Stays { .. } => (said.stays, "be asked to stay on the build it runs"),
         Asked::Stops(_) => (said.stops, crate::stop_kept::AN_OLDER_END_CANNOT),
+        Asked::StartsOf(_) => (said.starts_of, crate::starts_of::AN_OLDER_END_CANNOT),
         Asked::Unbegun { .. } => (
             said.unbegun,
             "say whether an arrival began no session there",
@@ -7391,7 +7408,7 @@ impl<S: Store> End<S> {
             }
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
             of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
-            Frame::Stops { ask, act } => self.stops(ask, act),
+            its @ (Frame::Stops { .. } | Frame::StartsOf { .. }) => self.of_its_maker(its),
             Frame::Unbegun { ask, session, held } => self.unbegun(ask, session, held),
             ask @ (Frame::Weigh { .. } | Frame::Stands { .. }) => self.answered_as_judged(ask),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
@@ -7771,6 +7788,7 @@ impl<S: Store> End<S> {
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
             Frame::Stays { ask, lift } => Some(self.brake_refused(*ask, *lift)),
             Frame::Stops { ask, act } => Some(self.stop_refused(*ask, act)),
+            Frame::StartsOf { ask, act } => Some(self.starts_of_refused(*ask, *act)),
             Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
@@ -8914,6 +8932,7 @@ impl<S: Store> End<S> {
             Asked::Stood => Frame::Stood { ask: id },
             Asked::Stays { lift } => Frame::Stays { ask: id, lift },
             Asked::Stops(act) => Frame::Stops { ask: id, act },
+            Asked::StartsOf(act) => Frame::StartsOf { ask: id, act },
             Asked::Unbegun { session, held } => unbegun::asks(id, session, held),
             Asked::Weigh { start } => Frame::Weigh { ask: id, start },
             Asked::Stands { sessions } => stands::asks(id, sessions),
@@ -17374,6 +17393,7 @@ mod tests {
     mod other_words_narrowed;
     mod other_words_paced;
     mod stands;
+    mod starts_of;
     mod starts_read;
     mod stops_kept;
     mod twice_kept;
@@ -30419,6 +30439,7 @@ mod tests {
             stands: true,
             secrets: true,
             stops: true,
+            starts_of: true,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),

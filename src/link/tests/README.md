@@ -51,6 +51,10 @@ grow no further:
   socket, only for an end something proved and only where it names no
   more than a node answers of, and says each refusal once a link in
   its log.
+- `starts_of.rs`: a room's starts asked stopped, resumed or listed
+  over its link. An end hands the ask to its node only for the machine
+  that made this one, over a key a hand pinned, as it hands on a stop's
+  record, and says each refusal in its log.
 - `starts_read.rs`: when a start's line was read off the link, kept
   until the link's loop hears it. One read past the most kept takes
   the place of the one read longest ago.

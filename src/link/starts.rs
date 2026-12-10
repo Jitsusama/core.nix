@@ -210,6 +210,8 @@ pub(super) enum Asked {
     /// Keep the record of a stop the person said in that machine's
     /// stops folder, or drop one there.
     Stops(crate::stop_kept::Act),
+    /// Stop, resume or list that machine's agents' starts.
+    StartsOf(crate::wire::StartsAct),
     /// Say whether the arrival of `session` a carry of this machine
     /// asked there, held there as `held` where this machine kept
     /// that, began no session there.
@@ -837,6 +839,34 @@ impl Asks {
         // Said so no way takes a rest of it until this is answered.
         let _asked = self.at_rest().asked_of(machine);
         let (_, answered) = self.put(machine, Asked::Stops(act), Some(ANSWERED_WITHIN))?;
+        let answered = waited(machine, Some(ANSWERED_WITHIN), answered).await?;
+        answered.ok_or_else(|| Unsent {
+            why: format!("the link to {machine} dropped before it answered"),
+            sent: true,
+        })
+    }
+
+    /// Asks `machine`, a room this machine made, to stop, resume or
+    /// list its agents' starts as `act` says, through the link that
+    /// reaches it now, waiting [`ANSWERED_WITHIN`] for how that
+    /// ended. As a stop's record is asked kept ([`Self::stops`]), it
+    /// dials no machine at rest and waits for no link: a machine at
+    /// rest runs no agent to start anything, and whoever asks sees
+    /// it unreached and asks again. Asked once, of no second link.
+    ///
+    /// # Errors
+    ///
+    /// Where no link reaches `machine` now, or the one that did let
+    /// the ask go unanswered, which may have been done there all the
+    /// same.
+    pub async fn starts_of(
+        &self,
+        machine: &str,
+        act: crate::wire::StartsAct,
+    ) -> Result<Reply, Unsent> {
+        // Said so no way takes a rest of it until this is answered.
+        let _asked = self.at_rest().asked_of(machine);
+        let (_, answered) = self.put(machine, Asked::StartsOf(act), Some(ANSWERED_WITHIN))?;
         let answered = waited(machine, Some(ANSWERED_WITHIN), answered).await?;
         answered.ok_or_else(|| Unsent {
             why: format!("the link to {machine} dropped before it answered"),
@@ -2071,6 +2101,52 @@ pub(super) async fn stops(
         },
     };
     Ok(Response::Stops(Answered { machine, ended }))
+}
+
+/// Hands the ask of the machine `from`, proved by its link, that
+/// this machine's agents' starts be stopped, resumed or listed, as
+/// `act` says, to this machine's node at `node`, which judges for
+/// itself who hands it, and answers how that ended. A node that
+/// couldn't be reached did nothing, which is said as unreached. One
+/// that was asked and went before it answered may have done it, so
+/// that is said as unknown and never as starts left as they were.
+pub(super) async fn starts_of(
+    node: PathBuf,
+    here: String,
+    from: String,
+    act: crate::wire::StartsAct,
+) -> Reply {
+    use crate::starts_of::{Answered, Asked, Ended};
+    let machine = here.clone();
+    let asked = tokio::task::spawn_blocking(move || {
+        let mut client = Client::connect(&node).map_err(|error| (false, error))?;
+        let starts = Request::StartsOf(Asked {
+            machine: here,
+            act,
+            from: Some(from),
+        });
+        client.ask(&starts).map_err(|error| (true, error))
+    })
+    .await;
+    let ended = match asked {
+        Ok(Ok(reply)) => return reply,
+        Ok(Err((false, error))) => Ended::Unreached {
+            why: format!("its node couldn't be asked, so its starts are as they were: {error}"),
+        },
+        Ok(Err((true, error))) => Ended::Unknown {
+            why: format!(
+                "its node was asked and went before it answered, so its starts may be \
+                 stopped or allowed or as they were: {error}"
+            ),
+        },
+        Err(error) => Ended::Unknown {
+            why: format!(
+                "the ask of its node stopped, so its starts may be stopped or allowed or as \
+                 they were: {error}"
+            ),
+        },
+    };
+    Ok(Response::StartsOf(Answered { machine, ended }))
 }
 
 /// Hands the other end's ask how each of `sessions` stands here to

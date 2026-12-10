@@ -336,6 +336,12 @@ reader.
   record read from the input, one word printed and a status of its
   own for each way it ends with why on one line of stderr, and what
   no room keeps refused before any node is asked
+- `starts_of.rs`: `mycelium starts ACT ROOM` asking this machine's
+  node to have a room stop, resume or list the starts agents ask of
+  it: the ask reaching the node as said, one word printed of how the
+  room's starts stand with the sessions begun there lately after it,
+  a status of its own for each way it ends with why on one line of
+  stderr, and no word where no node here answers
 - `stopped.rs`: a node told to stop while a client watches it, letting
   go, taking its socket away and ending well
 - `taken.rs`: a node started on a build of mycelium a take pointed its

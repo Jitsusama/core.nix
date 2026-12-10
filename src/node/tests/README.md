@@ -148,6 +148,11 @@ areas sharing one would hide one from a reader:
   to nobody; one it says ended is told as a loss it confirms; one it
   can't say of, gives no answer of or can't be asked of is told as
   before, saying which, and never counted or worded as a loss.
+- `starts_of.rs`: a room's starts stopped, resumed or listed from
+  where the person works. The node there hands the ask to the link
+  that reaches the room now, for the person alone; the room's node
+  does it at the word of the machine that made it and of nobody else;
+  and each way the ask ends is told by a word of its own.
 - `said_held.rs`: what a session says of the hold it is in, which
   proves nothing of it. One that only says it is joined in a hold
   is not the session a lost lane is told by, though a hold only
