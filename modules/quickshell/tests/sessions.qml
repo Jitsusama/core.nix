@@ -206,7 +206,8 @@ ShellRoot {
         const other = find("OTHER2");
         if (addresses() !== "FARAWY LIVE01 NOWIN6 OTHER2 OUTRCH OUTSHW" || !other
             || !other.window
-            || Sessions.toReopen.length === 0 || Sessions.keptPlaces["s-moving"] === undefined)
+            || Sessions.toReopen.length === 0 || Sessions.keptPlaces["s-moving"] === undefined
+            || !markAnswered)
             return;
         const live = find("LIVE01");
         expect("a kitty with one window has it", live.window && live.window.id === 10,
@@ -258,6 +259,24 @@ ShellRoot {
         expect("known as the daemon knows it, and rung for, being new",
             Sessions.key(live) === "LIVE01 question-1" && Sessions.ringing === live,
             `${Sessions.key(live)} ${Sessions.ringing?.address}`);
+        // Its bell rang as it was first heard, the node marking Joel nowhere. Once the node
+        // says his desktop marks him away, the same ask heard as new sounds nothing, and
+        // sounds again once the mark says he's here; the node is asked for a machine only
+        // as its mark moves. What's said of each is read from the journal
+        // (sessions-heard.sh).
+        const bells = () => Niri.spawns.filter(one => one === "ring --volume=0.5 bell.oga").length;
+        const marked = word => {
+            PiSource.markKind.said(JSON.stringify({ id: "all", records: [{ key: "machine:here",
+                name: Sessions.machine, here: true,
+                here_mark: { mark: word, written: Date.now() } }] }));
+            Sessions.told = {};
+            Sessions.stoppedChanged();
+            return [Sessions.markedAway, bells()];
+        };
+        const bellsHeard = [bells(), marked("away"), marked("here"), root.markWhen];
+        expect("the want bell sounds but while the node says his desktop marks him away",
+            JSON.stringify(bellsHeard) === '[1,[true,1],[false,2],["here_mark"]]',
+            JSON.stringify(bellsHeard));
         // One he puts off stays put off while its session stands on that
         // ask, though the daemon, whose hour for it is over or never began,
         // says nothing of it (this stand-in never does): among those put off,
@@ -3930,6 +3949,12 @@ ShellRoot {
     // for every change, and whether one was asked again under its id.
     property var whens: []
     property bool rewatched: false
+    // The fields the watch of machines was asked to be sent for.
+    property var markWhen: null
+    // Its answer moves nothing else a stage here waits on, so it's looked at again as it
+    // comes.
+    readonly property bool markAnswered: PiSource.markKind?.answered === true
+    onMarkAnsweredChanged: Qt.callLater(check)
 
     // A stand-in for the machine's node, listening only once asked, which
     // speaks the daemon interface as mycelium's does (its PROTOCOL.md, The
@@ -3966,6 +3991,12 @@ ShellRoot {
                         root.watchId = ask.id;
                         answer = { id: ask.id, records: root.sessions() };
                     } else if (ask.ask === "watch" && (ask.kind === "run" || ask.kind === "talk")) {
+                        answer = { id: ask.id, records: [] };
+                    } else if (ask.ask === "watch" && ask.kind === "machine") {
+                        // pi's source watches the realm's machines for the mark of
+                        // whether Joel is at his desktop; this node lists none, so
+                        // he's marked nowhere until a case says a record itself.
+                        root.markWhen = ask.when ?? null;
                         answer = { id: ask.id, records: [] };
                     } else if (ask.ask === "steer") {
                         root.steers = root.steers.concat([{ ask: ask }]);

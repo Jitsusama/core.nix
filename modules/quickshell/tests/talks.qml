@@ -158,8 +158,7 @@ ShellRoot {
         active: true
         path: Sessions.nodePath
         handler: Socket {
-            id: asked
-            Component.onCompleted: root.answering = asked
+            id: connection
             parser: SplitParser {
                 onRead: line => {
                     const ask = JSON.parse(line);
@@ -167,6 +166,9 @@ ShellRoot {
                     if (ask.ask === "hello") {
                         answer = { id: ask.id, version: 1, domain: "node", state: "running" };
                     } else if (ask.ask === "watch" && ask.kind === "talk") {
+                        // The connection watching talks, which is told each
+                        // change, among those pi's source makes to the node.
+                        root.answering = connection;
                         root.watchId = ask.id;
                         answer = { id: ask.id, records: [
                             root.talk("A003", "t-1", [root.delivered("00", "wrap up the release")]),
@@ -182,16 +184,17 @@ ShellRoot {
                                 [root.delivered("27", "a list for its id")])
                         ] };
                     } else if (ask.ask === "watch"
-                        && (ask.kind === "session" || ask.kind === "run")) {
-                        // pi's source watches its sessions and runs too,
-                        // which this node holds none of.
+                        && ["session", "run", "machine"].includes(ask.kind)) {
+                        // pi's source watches its sessions and runs too, and
+                        // the realm's machines for the mark of whether Joel is
+                        // at his desktop, which this node holds none of.
                         answer = { id: ask.id, records: [] };
                     } else {
                         root.fail(`an ask the talks have no need of: ${line}`);
                         answer = { id: ask.id, error: { code: "unknown-ask", message: line } };
                     }
-                    asked.write(`${JSON.stringify(answer)}\n`);
-                    asked.flush();
+                    connection.write(`${JSON.stringify(answer)}\n`);
+                    connection.flush();
                 }
             }
         }

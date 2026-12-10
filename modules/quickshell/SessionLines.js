@@ -194,11 +194,48 @@ function placeUntold(id, asks, shown) {
         + `ended${behind}`;
 }
 
+// The kind of want a session's presence names, or "a want" where it
+// names none, as a line of its bell says it.
+function wantSaid(kind, shown) {
+    return (kind ?? null) === null ? "a want" : Viewers.idSaid(kind, shown);
+}
+
 // The want bell rung for a session, with the kind of want its presence
-// names, or "a want" where it names none.
+// names.
 function wantBellRung(address, kind, shown) {
-    const what = (kind ?? null) === null ? "a want" : Viewers.idSaid(kind, shown);
-    return `sessions: rang the want bell for ${Viewers.idSaid(address, shown)} (${what})`;
+    return `sessions: rang the want bell for ${Viewers.idSaid(address, shown)} `
+        + `(${wantSaid(kind, shown)})`;
+}
+
+// Whether Joel's desktop marks him away from it, by the realm's machines
+// as the node holds them: only the word "away" on this machine's own
+// record (`here_mark`, which the node reads from the file the harness
+// writes as he leaves and is back) says so. A record with no mark, as a
+// node told of no file or one too old to say keeps it, a word it doesn't
+// know, or no record of this machine is him here for all the shell knows.
+function markedAway(records, machine) {
+    return records.some(record => (record?.here === true
+        || (machine !== "" && record?.name === machine))
+        && record?.here_mark?.mark === "away");
+}
+
+// What becomes of a want's bell: "rung"; "held" while he's marked away,
+// since it rang twice in his sleep on 2026-12-10 with nobody to hear it;
+// or "" where no sound is set or notices are held, which says nothing.
+// One held is never rung later: For You lists what gathered, and a bell
+// for each as he sits down is the ringing he asked to be rid of.
+function wantBell(sound, quiet, away) {
+    if (sound === "" || quiet) {
+        return "";
+    }
+    return away ? "held" : "rung";
+}
+
+// The want bell held for a session, said as one rung is, so the journal
+// counts what asked for him while he was gone.
+function wantBellHeld(address, kind, shown) {
+    return `sessions: held the want bell for ${Viewers.idSaid(address, shown)} `
+        + `(${wantSaid(kind, shown)}), since his desktop marks him away`;
 }
 
 // One begun held with no window, and whose word that was: its
