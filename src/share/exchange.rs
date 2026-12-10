@@ -25646,6 +25646,149 @@ mod tests {
         );
     }
 
+    // What the take of a reader's own journal must not widen to.
+    #[test]
+    fn a_readers_journal_is_asked_of_no_undeclared_end_and_for_no_quest_shared_no_longer() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        let made = said_at(b"a line\n", Version::default().changed_on("tern"));
+        let journal = format!("record/{TERNS_JOURNAL}");
+        let says = || holds_of_it(BTreeMap::from([(journal.clone(), made.clone())]));
+
+        let tern = Machine::new("tern");
+        let mut undeclared = skiff.exchange(&tern).for_worker_undeclared();
+        let asks = undeclared.hear(says()).expect("what it says is heard");
+        assert!(
+            asks.is_empty(),
+            "served as a worker undeclared, it is asked for nothing: {asks:?}"
+        );
+
+        skiff.places.ledgers().stop(QUEST).expect("stopped");
+        let asks = near.hear(says()).expect("what it says is heard");
+        assert!(
+            asks.is_empty(),
+            "of a quest shared here no longer nothing is asked: {asks:?}"
+        );
+    }
+
+    // Our council on the telling (000013): the pin above of a file
+    // said gone named one this machine never held, and nothing had
+    // the worker hold this machine's own bytes under a count of its
+    // own.
+    #[test]
+    fn a_reader_is_told_of_for_no_file_held_here_that_it_says_gone_or_holds_alike() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger read");
+        let ours = ledger.state_of(README);
+        near.findings();
+        let own = ours.version.changed_on("tern");
+        let says = |hash: Option<String>| {
+            let state = State {
+                hash,
+                version: own.clone(),
+            };
+            holds_of_it(BTreeMap::from([(README.to_owned(), state)]))
+        };
+
+        near.hear(says(None)).expect("what it says gone is heard");
+        near.hear(says(ours.hash.clone()))
+            .expect("what it holds alike is heard");
+        assert!(
+            told_since(&mut near).is_empty(),
+            "a file gone there and one held as here, each under its own count, tell nobody"
+        );
+        let other = Some(content(b"# Written on tern\n").hash);
+        near.hear(says(other)).expect("what it changed is heard");
+        assert_eq!(
+            told_since(&mut near).len(),
+            1,
+            "other bytes under that same count are its change"
+        );
+    }
+
+    // Our council on the telling (000013): nothing failed were the
+    // line said at each look while the gifts stayed another's.
+    #[test]
+    fn a_reader_has_the_log_say_once_a_link_that_the_gifts_stay_anothers_over_a_look() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        near.findings();
+        let before = crate::lines::said().len();
+        let made = said_at(b"a line\n", Version::default().changed_on("tern"));
+        let says = || holds_of_it(BTreeMap::from([(WRITTEN_ON_TERN.to_owned(), made.clone())]));
+        let unread = || said_since(before, "so nobody is told at this word of it");
+
+        gifts_wait_here(Duration::from_millis(50));
+        let held = skiff
+            .places
+            .holds_gifts()
+            .expect("held, as a person's word holds them");
+        near.hear(says()).expect("what it wrote is heard");
+        assert_eq!(unread().len(), 1, "the log says why: {:?}", unread());
+        near.look().expect("the link looks");
+        near.hear(says()).expect("and heard after the look");
+        assert!(
+            told_since(&mut near).is_empty(),
+            "the gifts another's still, nobody is told"
+        );
+        assert_eq!(
+            unread().len(),
+            1,
+            "and the log says it no more: {:?}",
+            unread()
+        );
+
+        drop(held);
+        near.look().expect("the link looks again");
+        near.hear(says())
+            .expect("and heard once the gifts are free");
+        assert_eq!(told_since(&mut near).len(), 1, "which then tells");
+    }
+
+    // Our council on the journal (000014): a file under a journal's
+    // name sent unasked would have been said at each sending.
+    #[test]
+    fn a_reader_that_sends_its_journal_unasked_has_the_log_say_so_once_a_link() {
+        let (_skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        let before = crate::lines::said().len();
+        let sends = || Say::File {
+            quest: QUEST.to_owned(),
+            file: format!("record/{TERNS_JOURNAL}"),
+            state: said_at(b"a line\n", Version::default().changed_on("tern")),
+            body: Some(STANDARD.encode(b"a line\n")),
+            mode: None,
+        };
+        for _ in 0..3 {
+            let says = near.hear(sends()).expect("what it sends is heard");
+            assert!(says.is_empty(), "sent unasked, it is answered nothing");
+        }
+        let said = said_since(before, "so it isn't taken");
+        assert_eq!(said.len(), 1, "and the log says so once: {said:?}");
+    }
+
+    // Our council on the journal (000014): told to the log alone, as
+    // of a quest a worker began, the sessions would have been kept as
+    // told for as long as the node ran.
+    #[test]
+    fn a_reader_told_of_to_the_log_alone_is_told_of_so_on_the_next_link_too() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        holds_said(&mut near);
+        skiff
+            .places
+            .begun_beside("osprey", QUEST)
+            .expect("marked as a worker's");
+        let before = crate::lines::said().len();
+        let made = said_at(b"notes\n", Version::default().changed_on("tern"));
+        let says = || holds_of_it(BTreeMap::from([(WRITTEN_ON_TERN.to_owned(), made.clone())]));
+        near.hear(says()).expect("what it wrote is heard");
+        let mut anew = skiff.exchange(&Machine::new("tern")).for_worker();
+        anew.hear(says()).expect("and heard on a link begun anew");
+        let said = said_since(before, "so no group of sessions was told");
+        assert_eq!(said.len(), 2, "each link's log holds the finding: {said:?}");
+    }
+
     /// Has `near` hear the other end name `quests` as those it shares.
     fn named_shared(near: &mut Exchange, quests: &[&str]) {
         near.hear(Say::Shares {
