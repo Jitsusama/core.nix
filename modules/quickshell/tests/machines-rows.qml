@@ -171,6 +171,13 @@ ShellRoot {
                 ["function", "anchor", true], ["function", "skiff", true]]) && facts.length > 0
             && JSON.stringify(stepped.slice(0, facts.length)) === JSON.stringify(facts),
             JSON.stringify([drawers, facts, stepped]));
+        // Start a Session Here, which another machine's row holds, names no folder,
+        // so its node begins it at that machine's home: it named this machine's home
+        // on every machine, a folder a room hasn't (a council on #9399, 10 Dec).
+        named("skiff").verbs().find(row => row.name === "Start a Session Here")?.run();
+        Expect.expect("a session started on another machine names no folder",
+            JSON.stringify(Sessions.startedOn) === JSON.stringify(["skiff", "", "", "personal"]),
+            JSON.stringify(Sessions.startedOn));
         // The drawer goes by kind, so a row holding one and never saying
         // it's a thing never shows it: another machine's didn't, from the
         // day the place was made (a council on #9232, 9 Dec).

@@ -2323,15 +2323,25 @@ QtObject {
                 + "already, so that's left"]);
         // A start asked of the node: a folder is named only where one is given, since a
         // machine that hasn't the folder named is to refuse the start, and a room has none.
+        // Each word apart, as the command is run: joined by spaces, a folder with a space
+        // in it read as two words and the case couldn't tell (a council, 2026-12-10). The
+        // four shapes the launcher asks: a quest's row for one of his own machines and
+        // for a room, Wherever It Fits, and Machines' start, on another realm's machine.
+        const reef = "/home/anchor/my quests/reef";
+        const loads = ["env", "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1", "pi"];
         expect("a start elsewhere names a machine, a folder and a quest only where each is given",
-            [SessionStarts.elsewhere("home", "tern", "QEST-1", "/home/anchor/quests/reef"),
+            [SessionStarts.elsewhere("home", "tern", "QEST-1", reef),
                 SessionStarts.elsewhere("home", "room", "QEST-1", ""),
-                SessionStarts.elsewhere("work", "", "", "")].map(words => words.join(" ")),
-            ["mycelium --realm home start --need machine=tern --folder /home/anchor/quests/reef"
-                + " -- env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1 pi",
-                "mycelium --realm home start --need machine=room"
-                + " -- env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1 pi",
-                "mycelium --realm work start -- pi"]);
+                SessionStarts.elsewhere("home", "", "QEST-1", reef),
+                SessionStarts.elsewhere("work", "room", "", ""),
+                SessionStarts.elsewhere("work", "", "", "")],
+            [["mycelium", "--realm", "home", "start", "--need", "machine=tern", "--folder", reef,
+                "--"].concat(loads),
+                ["mycelium", "--realm", "home", "start", "--need", "machine=room", "--"]
+                    .concat(loads),
+                ["mycelium", "--realm", "home", "start", "--folder", reef, "--"].concat(loads),
+                ["mycelium", "--realm", "work", "start", "--need", "machine=room", "--", "pi"],
+                ["mycelium", "--realm", "work", "start", "--", "pi"]]);
         if (failures.length > 0) {
             for (const failure of failures)
                 console.warn(failure);

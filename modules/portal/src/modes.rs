@@ -1524,14 +1524,16 @@ fn moves(letter: char, count: Option<u32>) -> Does {
 /// Where a key that moves normal's view moves it, as Vim's own do,
 /// or takes the cursor to in the view as it stands: to a row a count
 /// names from its first or its last. A count before `G` names a line
-/// of the screen's, as one before `g g` does.
+/// of the screen's, as one before `g g` does, and one before Ctrl+E
+/// or Ctrl+Y is that many lines.
 fn scrolls(key: &KeyEvent, count: Option<u32>) -> Option<Move> {
+    let lines = i32::try_from(count.unwrap_or(1)).unwrap_or(i32::MAX);
     let control = key.modifiers == KeyModifiers::CONTROL;
     let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
     match key.code {
         KeyCode::Char('G') if plain => Some(count.map_or(Move::Bottom, Move::Line)),
-        KeyCode::Char('e') if control => Some(Move::Lines(-1)),
-        KeyCode::Char('y') if control => Some(Move::Lines(1)),
+        KeyCode::Char('e') if control => Some(Move::Lines(-lines)),
+        KeyCode::Char('y') if control => Some(Move::Lines(lines)),
         KeyCode::Char('d') if control => Some(Move::Half { back: false }),
         KeyCode::Char('u') if control => Some(Move::Half { back: true }),
         KeyCode::Char('f') if control => Some(Move::Screen { back: false }),
@@ -3177,6 +3179,14 @@ mod tests {
             ]
             .map(Does::Scroll)
         );
+        // A count before a line on or back is that many lines, and
+        // is spent by it.
+        let held = |with: char| key(KeyCode::Char(with), CONTROL);
+        let twelve = [letter('1'), letter('2'), held('y'), held('y')];
+        let mut counted = pressed(&mut modes, &[letter('3'), held('e')]);
+        counted.extend(pressed(&mut modes, &twelve));
+        let lines = [Move::Lines(-3), Move::Lines(12), Move::Lines(1)];
+        assert_eq!(counted, lines.map(Does::Scroll));
     }
 
     #[test]

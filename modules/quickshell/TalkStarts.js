@@ -85,6 +85,23 @@ function begins(text) {
     return thing >= 0 && !Asks.asks(typed, thing);
 }
 
+// What the foot says over a line that names a thing to start yet asks, so
+// is the void's (begins), in `words` (the line's own), "" over any other:
+// that it goes to the void for asking, and that a colon after the thing it
+// names, the "cell" of "start a cell or wait?", starts it. The foot said
+// what it says over any line, so a task that only bore a mark, as "mend
+// the a ?? b fallback" does, read as a start until none came (a council,
+// 2026-12-10).
+function saidAsking(text, words) {
+    const typed = String(text ?? "").trim().toLowerCase().split(BETWEEN);
+    const thing = thingIn(typed);
+    if (thing < 0 || !Asks.asks(typed, thing)) {
+        return "";
+    }
+    const named = typed[thing].replace(ROUND, "");
+    return String(words?.asksVoid ?? "").replace("{thing}", () => named);
+}
+
 // Whether `folder` is `under` or inside it.
 function inside(folder, under) {
     return folder === under || folder.startsWith(`${under}/`);
@@ -122,8 +139,12 @@ function placeOf(session, made, wheres) {
     return "";
 }
 
-// What may round a place's name in his words and is no part of it.
-const ROUND_PLACE = /^[("'`[<]+|[)\]>"'`.,;:!?]+$/gu;
+// What may round a place's name in his words and is no part of it: the
+// wide colon and the curly quotes' closings too, which set a task off as
+// his own colon does (TalkPuts.js's SETS_OFF). Left on the name, "start a
+// cell in core.nix\uff1a mend it" named no repository and started where the
+// session works (a council, 2026-12-10).
+const ROUND_PLACE = /^[("'`[<]+|[)\]>"'`.,;:!?\uff1a\u2019\u201d]+$/gu;
 
 // The names of the zones among the node's `places`, as launcher/Wheres.js's
 // listable left them (`{ kind, name }`): what the node calls a zone and
