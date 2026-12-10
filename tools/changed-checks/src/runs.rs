@@ -2,7 +2,8 @@
 //! under XDG's state folder, so the time from a change to its proof is
 //! measured run after run rather than remembered: each side's evaluation
 //! chunk by chunk, the record of each check's reads it judged from and how
-//! far main and the tree had moved from it, what the comparison named, and
+//! far main and the tree had moved from it, how old the tree's last commit
+//! was when the run began, what the comparison named, and
 //! the build: where it ran,
 //! and, on a lent builder, what it sent up, so a build sent there is seen
 //! to cost the upload nothing bulky.
@@ -27,6 +28,24 @@ pub struct Run {
     built: Option<Value>,
     beside: Option<u64>,
     waited: Duration,
+    aged: Option<u64>,
+}
+
+/// When the tree's last commit was made, in seconds since 1970, or none,
+/// with why said, where git can't say.
+pub fn committed(root: &str) -> Option<u64> {
+    let asked = crate::run("git", &["-C", root, "log", "-1", "--format=%ct"]);
+    match asked.map(|at| at.parse::<u64>()) {
+        Ok(Ok(at)) => Some(at),
+        Ok(Err(why)) => {
+            eprintln!("changed-checks: git gave the last commit no time: {why}");
+            None
+        }
+        Err(why) => {
+            eprintln!("changed-checks: couldn't ask when the last commit was made: {why}");
+            None
+        }
+    }
 }
 
 /// One side's evaluation, chunk by chunk, as it goes.
@@ -72,7 +91,16 @@ impl Run {
             built: None,
             beside: None,
             waited: Duration::ZERO,
+            aged: None,
         }
+    }
+
+    /// Note when the tree's last commit was made, where git said, so the
+    /// line and the log say how old it was when the run began: on 10
+    /// December no seat kept a count of the stretch from a head's last
+    /// commit to its gate's start, which this is on every machine.
+    pub fn aged(&mut self, committed: Option<u64>) {
+        self.aged = committed.map(|at| self.at.saturating_sub(at));
     }
 
     /// A run of the same base and system, for a side evaluated on a
@@ -150,10 +178,16 @@ impl Run {
                 crate::checks::gib(held)
             )
         });
+        let aged = self.aged.map_or_else(String::new, |aged| {
+            format!("; the tree's last commit was {aged} s old when the run began")
+        });
         if phases.is_empty() {
-            return format!("the run took {took:.1} s{beside}");
+            return format!("the run took {took:.1} s{beside}{aged}");
         }
-        format!("the run took {took:.1} s: {}{beside}", phases.join(", "))
+        format!(
+            "the run took {took:.1} s: {}{beside}{aged}",
+            phases.join(", ")
+        )
     }
 
     /// Note how many checks the comparison named.
@@ -186,6 +220,7 @@ impl Run {
             "base": self.base,
             "system": self.system,
             "seconds": seconds(self.began.elapsed()),
+            "aged": self.aged,
             "evaluated": self.evaluations,
             "phases": self
                 .phases
@@ -274,6 +309,27 @@ mod tests {
             run.line()["phases"],
             json!([{ "of": "base", "seconds": 517.7 }, { "of": "tree", "seconds": 714.4 }])
         );
+    }
+
+    #[test]
+    fn a_run_says_and_logs_how_old_its_trees_last_commit_was() {
+        let mut run = Run::new("abc", "x86_64-linux");
+        run.at = 1_796_900_000;
+        run.aged(Some(1_796_898_866));
+        let said = run.said();
+        assert!(
+            said.ends_with("; the tree's last commit was 1134 s old when the run began"),
+            "{said}"
+        );
+        assert_eq!(run.line()["aged"], json!(1134));
+        // A commit dated after the run began, by a clock set back, is no
+        // age below nothing.
+        run.aged(Some(1_796_900_060));
+        assert_eq!(run.line()["aged"], json!(0));
+        run.aged(None);
+        let said = run.said();
+        assert!(!said.contains("last commit"), "{said}");
+        assert_eq!(run.line()["aged"], Value::Null);
     }
 
     #[test]

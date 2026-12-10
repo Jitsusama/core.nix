@@ -344,6 +344,7 @@ fn changed(options: &Options, out: &Pen) -> Result<(), Failure> {
         };
     let held = quarantine::on_main(&root, ORIGIN_MAIN);
     let mut noted = Run::new(&base, &system);
+    noted.aged(runs::committed(&root));
     let compared = compare(options, &root, &base, &system, &held, &mut noted, out);
     eprintln!("changed-checks: {}", noted.said());
     let log = state().join("changed-checks/runs.jsonl");
