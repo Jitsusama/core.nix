@@ -520,11 +520,12 @@ areas sharing one would hide one from a reader:
   word alone; said once in the log where it is let go; and answered
   apart from the node's one thread.
 - `shown_ahead.rs`: such a word said in one breath with the facts
-  of which rooms its teller links, so heard ahead of them. Facts
-  that name another room, facts said under another machine's name
-  and facts that name its room past the most kept lend it nothing,
-  and one said between facts that name its room and facts that
-  don't comes to be listed no more.
+  of which rooms its teller links, so heard ahead of them. It is
+  listed where those facts name its room, as it is said after them.
+  Facts that name another room, facts said under another machine's
+  name and facts that name its room past the most kept lend it
+  nothing, and one said between facts that name its room and facts
+  that don't comes to be listed no more.
 - `sprout_present_as.rs`: the address a sprout's answer says. The one
   its own session was present as when the node proved it, off the
   watch that proves it, whatever other session was present first.

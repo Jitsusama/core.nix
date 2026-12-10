@@ -5,6 +5,8 @@
 //! is weighed before those facts are heard. These hold which links
 //! it is weighed by then: those of the facts it was said after, as
 //! hearing them in their order would weigh it, and no others.
+//! The first case is the one that failed; the rest held before it
+//! was mended and hold what the mend must not lend.
 
 use super::shown_alone::{Home, Room, home, names, tells};
 use super::*;
@@ -37,6 +39,34 @@ async fn tern_heard(dir: &Path, store: &Memory) -> (Home, Room) {
 async fn marked(skiff: &Home, tern: &mut Room) {
     tern.says(&[tells("s-mark", "MARKAA", "wren")]).await;
     skiff.lists_one("s-mark").await;
+}
+
+// Home's log, 10 December 2026, said 640 times in 36 minutes of
+// ten rooms that one «told of … as living on …, which it never
+// said it links itself». By a read of the code, and no capture
+// of a link: a room says which rooms it links, then who lives on
+// them, and the node heard the second ahead of the first, so a
+// word said in one breath with the facts that first name its room
+// was weighed by the links heard before them and let go, its row
+// in no list until the room said that session again.
+#[tokio::test]
+async fn one_said_in_a_breath_with_the_facts_that_first_name_its_room_is_listed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut tern) = tern_heard(dir.path(), &store).await;
+    let before = crate::lines::said().len();
+
+    let breath = [
+        tern.links(&["wren", "gull"]),
+        tells("s-gull", "GULLAA", "gull"),
+    ];
+    tern.breathes(&breath).await;
+    marked(&skiff, &mut tern).await;
+
+    let said = said_of(before, "s-gull");
+    assert!(said.is_empty(), "nothing of it is let go: {said:?}");
+    let all = skiff.lists().await;
+    assert!(names(&all, "s-gull"), "it is listed: {all:?}");
 }
 
 // The facts said ahead of a word lend it no room they don't name:
