@@ -1,0 +1,447 @@
+//! The holds this node keeps word of where a boot can't take it.
+//!
+//! A hold's record, its socket and its holder live in the machine's
+//! runtime folder and in its memory, so a boot ends every one, and
+//! until 10 December 2026 nothing the node kept said afterwards what
+//! it had held: each session stayed ended until a hand started it
+//! again, and only where that hand knew its id and its folder.
+//!
+//! So at each look the node keeps a line for each hold here that one
+//! session of this machine stands in ([`Shared::keep_holds`]), a file
+//! a hold in a folder of its own state, beside its record of carries
+//! ([`Kept`]), written whole under another name first: the hold's id,
+//! the boot it was seen in, when it began, the folder its program
+//! started in and the one its session says it runs in, whether it is
+//! parked, the session that stands in it with its address and its
+//! quest, the strictest fence that session said, was seen in or was
+//! started in, and the words of its command that choose its model
+//! ([`flags`]). A session a host runs has no line: its host brings
+//! it back itself, and a pi begun beside that would be a second
+//! program writing the one log.
+//!
+//! A line is taken away at the look that finds its hold ended as
+//! asked or its session carried from here, and at the first look two
+//! minutes or more after any other end of its hold ([`OUTLIVED`]). A
+//! machine going down ends every program on it, and a node that
+//! lived a moment longer would read each of those as a session that
+//! ended by itself; so an end nobody asked is kept beside its line
+//! with its time, and the line goes only once the machine has
+//! outlived that end. One whose session stands in a newer hold goes
+//! as that hold's line is kept. A line of an earlier boot is left as
+//! it stands: it says what the machine held as it went down, for
+//! whatever begins those sessions again, and nothing here begins
+//! anything.
+//!
+//! The line holds no command. A hold's command may carry the first
+//! words its session was given, which can say anything, so of it
+//! only four flags and the plain name after each are kept; the id of
+//! the session is what begins it again.
+
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::io::{self, Read as _, Write as _};
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+use super::{Shared, ran_in, stands};
+use crate::carry::easing;
+use crate::declared::Kind;
+use crate::hold;
+use crate::record::Session;
+use crate::store::Store;
+
+/// The folder the lines are kept in, beside the record of carries.
+const FOLDER: &str = "comes-back";
+
+/// How long the machine must outlive an end nobody asked before the
+/// line of that hold is taken away: two minutes, longer than a
+/// machine takes to go down once it has begun ending its programs.
+/// What it gives: the sessions a shutdown ended are still kept when
+/// the machine is up again, and one that ended by itself while the
+/// machine ran on is not.
+const OUTLIVED: jiff::SignedDuration = jiff::SignedDuration::from_mins(2);
+
+/// The most lines read at a look, and the longest one read.
+const KEPT_MOST: usize = 1024;
+const LINE_MOST: u64 = 16 << 10;
+
+/// The flags of a hold's command a line keeps, each with the word
+/// after it: those that choose the model a session runs on, which a
+/// session begun again by its id alone would otherwise choose anew.
+const FLAGS: [&str; 4] = ["--model", "--models", "--provider", "--thinking"];
+
+/// The longest word kept after one of [`FLAGS`].
+const WORD_MOST: usize = 128;
+
+/// How the log opens its word that the lines can't be kept.
+const UNKEPT: &str = "the holds here aren't kept to come back after a boot: ";
+
+/// What the node keeps of one hold a session stands in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Line {
+    /// The hold's id, which names the line's file.
+    pub id: String,
+    /// The boot the hold was seen in.
+    pub boot: String,
+    /// When the hold began, as its record says.
+    pub since: String,
+    /// The folder the hold's program started in.
+    pub folder: PathBuf,
+    /// The folder its session says it runs in, as a start that brings
+    /// one back reads it ([`ran_in`]), where it says one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<PathBuf>,
+    /// Whether the hold is parked.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub parked: bool,
+    /// The session that stands in it, by its own id.
+    pub session: String,
+    /// The address that session goes by.
+    pub address: String,
+    /// The quest it says it is on, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quest: Option<String>,
+    /// The strictest fence the session said, was seen in or was
+    /// started in, which only ever tightens while the same session
+    /// stands in the hold; none where what it was seen in can't be
+    /// told and no line said one before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ran: Option<Kind>,
+    /// The words of the hold's command that choose its model
+    /// ([`flags`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub flags: Vec<String>,
+    /// When the hold ended with no end asked, where a look found it
+    /// so ([`OUTLIVED`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<String>,
+    /// The last time the node began its session again after a boot,
+    /// where it has: none on a line of the boot that keeps it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub again: Option<Again>,
+}
+
+/// A start the node asked of a line's session after a boot, kept in
+/// the line so it is asked once a boot and no more.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Again {
+    /// The boot it was asked in.
+    pub boot: String,
+    /// When it was asked.
+    pub at: String,
+    /// Why it began nothing, where it didn't.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+}
+
+/// The words of `command` a line keeps: each of [`FLAGS`] that a
+/// plain name follows, with that name, the first of each. A plain
+/// name is letters, digits and `. _ - / : ,`, at most [`WORD_MOST`]
+/// of them, opening with none of `- / .` and climbing nowhere, so it
+/// is a model's, a provider's or a level's name and no path, flag or
+/// sentence. A flag written with `=`, or within a script a shell
+/// runs, is not read.
+pub(super) fn flags(command: &[String]) -> Vec<String> {
+    let plain = |word: &str| {
+        (1..=WORD_MOST).contains(&word.len())
+            && !word.starts_with(['-', '/', '.'])
+            && !word.contains("..")
+            && (word.bytes()).all(|byte| byte.is_ascii_alphanumeric() || b"._-/:,".contains(&byte))
+    };
+    FLAGS
+        .iter()
+        .filter_map(|flag| (command.windows(2)).find(|pair| pair[0] == *flag && plain(&pair[1])))
+        .flat_map(|pair| pair.iter().cloned())
+        .collect()
+}
+
+/// Whether a host runs `session`, as its presence says.
+fn hosted(session: &Session) -> bool {
+    (session.presence.get("hosted")).is_some_and(serde_json::Value::is_object)
+}
+
+/// Where the lines are kept: a folder of the node's own, made for its
+/// account alone, a file a hold named by the hold's id.
+#[derive(Debug, Clone)]
+pub(super) struct Kept(PathBuf);
+
+impl Kept {
+    /// The lines kept beside the record of carries at `carries`.
+    pub(super) fn beside(carries: &std::path::Path) -> Self {
+        Self(carries.with_file_name(FOLDER))
+    }
+
+    /// Every line that reads, at most [`KEPT_MOST`]: none where the
+    /// folder isn't there yet. One that won't read, or names another
+    /// hold than its file does, is passed over.
+    ///
+    /// # Errors
+    ///
+    /// When the folder is there and can't be listed.
+    pub(super) fn lines(&self) -> io::Result<Vec<Line>> {
+        let entries = match fs::read_dir(&self.0) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(error),
+        };
+        let mut lines = Vec::new();
+        for entry in entries {
+            let name = entry?.file_name();
+            let id = name.to_str().and_then(|name| name.strip_suffix(".json"));
+            if let Some(line) = id.and_then(|id| self.line(id))
+                && lines.len() < KEPT_MOST
+            {
+                lines.push(line);
+            }
+        }
+        Ok(lines)
+    }
+
+    /// The line kept of the hold `id`, where one reads.
+    fn line(&self, id: &str) -> Option<Line> {
+        if !hold::is_an_id(id) {
+            return None;
+        }
+        let file = fs::File::open(self.0.join(format!("{id}.json"))).ok()?;
+        let mut said = Vec::new();
+        file.take(LINE_MOST).read_to_end(&mut said).ok()?;
+        (serde_json::from_slice::<Line>(&said).ok()).filter(|line| line.id == id)
+    }
+
+    /// Keeps `line`, whole or not at all: written and synced under
+    /// another name beside its place, then renamed there, in a folder
+    /// and a file this account alone may read or write.
+    ///
+    /// # Errors
+    ///
+    /// When its id is none a hold could have, or the folder or the
+    /// file can't be written.
+    pub(super) fn keep(&self, line: &Line) -> io::Result<()> {
+        if !hold::is_an_id(&line.id) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "a hold's id names its line",
+            ));
+        }
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&self.0)?;
+        let writing = self.0.join(format!(".{}.new", line.id));
+        let said = serde_json::to_vec(line).map_err(io::Error::other)?;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&writing)?;
+        file.write_all(&said)?;
+        file.sync_all()?;
+        fs::rename(&writing, self.0.join(format!("{}.json", line.id)))
+    }
+
+    /// Takes the line of the hold `id` away, if one is kept.
+    ///
+    /// # Errors
+    ///
+    /// When a line is there and can't be removed.
+    pub(super) fn take_away(&self, id: &str) -> io::Result<()> {
+        match fs::remove_file(self.0.join(format!("{id}.json"))) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
+    }
+}
+
+impl<S: Store> Shared<S> {
+    /// Where this node keeps the lines of its holds: beside its
+    /// record of carries.
+    pub(super) fn kept_holds(&self) -> Kept {
+        Kept::beside(&self.carries)
+    }
+
+    /// Keeps a line for each hold here that one of `sessions` stands
+    /// in, and takes away each line whose hold is over, as the look
+    /// at `now` finds them, by the rules this file opens with.
+    /// Nothing is kept or taken away at a look that can't read this
+    /// boot's id or list
+    /// the lines, and a hold that can't be looked for keeps its line.
+    /// The log says each line taken away and why, and once what
+    /// keeps the lines from being kept. What it gives: after a boot
+    /// the node still knows which sessions the machine held.
+    pub(super) fn keep_holds(&self, sessions: &[Session], now: jiff::Timestamp) {
+        // Lines of another boot are left as they stand, but for one
+        // whose session stands in a newer hold: what begins those
+        // sessions again keeps its own word in them ([`Again`]).
+        let folder = self.kept_holds();
+        let Some(boot) = crate::store::folders::boot_id() else {
+            return self.holds_unkept("this boot's id can't be read");
+        };
+        let kept = match folder.lines() {
+            Ok(kept) => kept,
+            Err(error) => return self.holds_unkept(&format!("they can't be listed: {error}")),
+        };
+        let mut kept: HashMap<String, Line> =
+            (kept.into_iter().map(|line| (line.id.clone(), line))).collect();
+        let seated = self.seat_holds(&folder, &boot, sessions, &mut kept);
+        let (mut away, mut over) = (None, None);
+        for line in kept.values() {
+            if line.boot != boot || seated.contains(&line.id) {
+                continue;
+            }
+            let Ok(lies) = hold::lies(&self.held, &line.id) else {
+                continue;
+            };
+            let carried = (away.get_or_insert_with(|| self.carried_away().unwrap_or_default()))
+                .contains(&line.session);
+            if carried {
+                self.forget(&folder, line, "its session was carried from here");
+                continue;
+            }
+            if lies {
+                continue;
+            }
+            let over = over.get_or_insert_with(|| hold::outcome::kept(&self.held));
+            let outcome = over.iter().find(|one| one.id == line.id);
+            if outcome.is_some_and(|one| one.asked) {
+                self.forget(&folder, line, "it ended as asked");
+                continue;
+            }
+            let said = line.ended.as_deref().or(outcome.map(|one| one.at.as_str()));
+            let ended = said.and_then(|at| at.parse::<jiff::Timestamp>().ok());
+            if ended.is_some_and(|ended| now.duration_since(ended) >= OUTLIVED) {
+                self.forget(&folder, line, "it ended, and this machine outlived it");
+            } else if line.ended.is_none() {
+                let ended = Some(ended.unwrap_or(now).to_string());
+                self.keep_line(
+                    &folder,
+                    &Line {
+                        ended,
+                        ..line.clone()
+                    },
+                );
+            }
+        }
+    }
+
+    /// Keeps the line of each hold here one of `sessions` stands in,
+    /// where it differs from the one in `kept`, taking away any older
+    /// line of the same session; the holds so seated. A hold two
+    /// sessions stand in is no one's seat, and keeps what it had, and
+    /// a session a host runs seats none.
+    fn seat_holds(
+        &self,
+        lines: &Kept,
+        boot: &str,
+        sessions: &[Session],
+        kept: &mut HashMap<String, Line>,
+    ) -> HashSet<String> {
+        let here = |hold: &hold::Held| {
+            let mut in_it = (sessions.iter())
+                .filter(|one| one.machine == self.machine && stands(one) && !hosted(one))
+                .filter(|one| one.held.as_deref() == Some(hold.id.as_str()));
+            in_it.next().filter(|_| in_it.next().is_none())
+        };
+        let mut seated = HashSet::new();
+        for hold in hold::held(&self.held) {
+            let Some(seat) = here(&hold) else {
+                continue;
+            };
+            seated.insert(hold.id.clone());
+            let line = self.line_of(boot, &hold, seat, kept.get(&hold.id));
+            if kept.get(&hold.id) == Some(&line) {
+                continue;
+            }
+            let older: Vec<String> = (kept.values())
+                .filter(|other| other.session == line.session && other.id != line.id)
+                .map(|other| other.id.clone())
+                .collect();
+            for id in older {
+                if let Some(other) = kept.remove(&id) {
+                    let why = format!("its session stands in the hold {} since", line.id);
+                    self.forget(lines, &other, &why);
+                }
+            }
+            self.keep_line(lines, &line);
+            kept.insert(hold.id.clone(), line);
+        }
+        seated
+    }
+
+    /// The line of `hold`, seen in `boot` with `seat` standing in it,
+    /// given the line kept of it `before`, if any: the fence it ran
+    /// in never loosens, and the model's words stay as they were,
+    /// while the same session stands there.
+    fn line_of(
+        &self,
+        boot: &str,
+        hold: &hold::Held,
+        seat: &Session,
+        before: Option<&Line>,
+    ) -> Line {
+        let session = easing::id(seat).to_owned();
+        let before = before.filter(|line| line.session == session);
+        // One it says that this build can't read is taken as strict.
+        let said = (seat.presence.get("fence"))
+            .map(|kind| serde_json::from_value::<Kind>(kind.clone()).unwrap_or(Kind::Strict));
+        let known = [
+            said,
+            hold::fenced_in(&self.held, &hold.id),
+            before.and_then(|line| line.ran),
+        ];
+        let ran = match self.fences.strictest(&session) {
+            Ok(seen) => Some(known.into_iter().flatten().fold(seen, Kind::max)),
+            Err(_) => known.into_iter().flatten().max(),
+        };
+        let named = flags(&hold.command);
+        let flags = match before {
+            Some(line) if named.is_empty() => line.flags.clone(),
+            _ => named,
+        };
+        Line {
+            id: hold.id.clone(),
+            boot: boot.to_owned(),
+            since: hold.since.clone(),
+            folder: hold.folder.clone(),
+            cwd: ran_in(seat),
+            parked: hold.parked,
+            session,
+            address: seat.address.clone(),
+            quest: seat.quest.clone(),
+            ran,
+            flags,
+            ended: None,
+            again: None,
+        }
+    }
+
+    /// Keeps `line` among `lines`, the log saying once what keeps it
+    /// from being kept.
+    fn keep_line(&self, lines: &Kept, line: &Line) {
+        if let Err(error) = lines.keep(line) {
+            self.holds_unkept(&format!("a line can't be written: {error}"));
+        }
+    }
+
+    /// Takes `line` away from `lines`, the log saying `why`.
+    fn forget(&self, lines: &Kept, line: &Line, why: &str) {
+        match lines.take_away(&line.id) {
+            Ok(()) => said!(
+                "the hold {} of {} is no longer kept to come back after a boot: {why}",
+                line.id,
+                line.session.escape_debug()
+            ),
+            Err(error) => self.holds_unkept(&format!("a line can't be taken away: {error}")),
+        }
+    }
+
+    /// Says once in the log that the lines can't be kept, and `why`.
+    fn holds_unkept(&self, why: &str) {
+        let why = format!("{UNKEPT}{why}");
+        if self.unreadable.first(&why) {
+            said!("{why}");
+        }
+    }
+}

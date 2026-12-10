@@ -70,6 +70,7 @@ mod asker;
 mod asks_carry;
 pub use asker::Processes;
 mod cell;
+mod comes_back;
 #[cfg(target_os = "linux")]
 mod viewed;
 pub use cell::{KIND as CELL_KIND, records as cell_records};
@@ -10917,6 +10918,7 @@ impl<S: Store> Shared<S> {
         // job out.
         self.tell_lost(&sessions, now);
         self.note_ends(&sessions, now);
+        self.keep_holds(&sessions, now);
         // A notes folder there but unread could hide any lane's jobs, so
         // none is told this minute.
         let Some(waiting) = self.waiting_here(now) else {
