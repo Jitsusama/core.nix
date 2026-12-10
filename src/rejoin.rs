@@ -1593,21 +1593,48 @@ fn came<T>(waited: Wait<T>, code: i32) -> Result<T, Option<i32>> {
     }
 }
 
+/// The modes the terminal this process reads had before it was set
+/// to hand each key over as typed ([`keys_come_as_typed`]), kept
+/// until they are put back.
+static BY_THE_LINE: std::sync::Mutex<Option<rustix::termios::Termios>> =
+    std::sync::Mutex::new(None);
+
+/// Puts the terminal this process reads back as it was before it
+/// was set to hand each key over as typed, dropping what was typed
+/// and not read; nothing where it was not so set. Left so, the SSH
+/// run next started on a terminal that takes no key for a signal's:
+/// a Ctrl+C typed between its tries was kept and handed to it, and
+/// so reached the far session, and the far terminal began with the
+/// same modes, an SSH handing on those it finds (our council 000132
+/// of 10 December 2026).
+fn terminal_put_back() {
+    use rustix::termios::{OptionalActions, QueueSelector, tcflush, tcsetattr};
+    let Some(was) = BY_THE_LINE.lock().ok().and_then(|mut was| was.take()) else {
+        return;
+    };
+    let terminal = rustix::stdio::stdin();
+    let _ = tcflush(terminal, QueueSelector::IFlush);
+    let _ = tcsetattr(terminal, OptionalActions::Now, &was);
+}
+
 /// Has the terminal this process reads hand each key over as it is
 /// typed, echoing none and taking none for a signal's. A hold's own
 /// program is sent no signal by its terminal, and an SSH that ended
 /// has put that terminal back reading by the line and taking Ctrl+C
 /// as its signal's key: typed at a window that said Ctrl+C closes
 /// it, it reached nothing (our council 000131 of 10 December 2026).
-/// The terminal is left so: nothing else reads a hold's, and an SSH
-/// started there next sets it as it needs. Nothing is done where
-/// what is read is no terminal.
+/// The modes it had are kept, to be put back before anything else
+/// reads it ([`terminal_put_back`]). Nothing is done where what is
+/// read is no terminal.
 fn keys_come_as_typed() {
     use rustix::termios::{LocalModes, OptionalActions, SpecialCodeIndex, tcgetattr, tcsetattr};
     let terminal = rustix::stdio::stdin();
     let Ok(mut modes) = tcgetattr(terminal) else {
         return;
     };
+    if let Ok(mut was) = BY_THE_LINE.lock() {
+        was.get_or_insert_with(|| modes.clone());
+    }
     modes
         .local_modes
         .remove(LocalModes::ICANON | LocalModes::ISIG | LocalModes::ECHO);
@@ -2251,8 +2278,13 @@ impl Over {
         }
         let ended = match taken {
             Some(saw) => {
-                self.awaits_a_carry(&mut windows, &mut seat, &saw, code)
-                    .await
+                let ended = self
+                    .awaits_a_carry(&mut windows, &mut seat, &saw, code)
+                    .await;
+                // Before the join started in this one's place, or
+                // whatever else the hold starts next, reads it.
+                terminal_put_back();
+                ended
             }
             None => code,
         };
@@ -2307,7 +2339,9 @@ impl Over {
     ) -> i32 {
         let (node, on, target) = (self.node.clone(), self.on.clone(), self.target.clone());
         // Heard from before anything is said, so a key typed at
-        // what is said is never among what is put aside first.
+        // what is said is never among what is put aside first. The
+        // terminal is set here: `hears` sets it only where this
+        // join has its windows, and they are lent to this wait.
         keys_come_as_typed();
         let mut pressed = self.hears(Arc::new(AtomicBool::new(false)));
         self.reset();
@@ -2468,6 +2502,9 @@ impl Joining for Over {
         // window where the words before them had run: those stand,
         // which is said, and the node's are taken again only once
         // it says others (our council 000102 of 9 December 2026).
+        // A window that stayed had its keys handed over as typed:
+        // the words run on the terminal as it was before.
+        terminal_put_back();
         let mut joined = match (started(&self.words), before) {
             (Err(error), Some(before)) => {
                 let named = self.words.first().cloned().unwrap_or_default();
