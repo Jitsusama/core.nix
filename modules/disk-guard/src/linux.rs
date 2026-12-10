@@ -6,7 +6,7 @@ use crate::band::{BtrfsSpace, Space};
 use crate::pace::Settling;
 pub use pool::{
     HeldDisk, Rooted, btrfs_sysfs, filesystem_read_only, held_disk, held_read_only, held_to_search,
-    is_btrfs, lies_on_btrfs, placed, pool, pool_held, rooted, subvolume_beneath,
+    is_btrfs, lies_on_btrfs, nearest_unlinked, placed, pool, pool_held, rooted, subvolume_beneath,
     subvolume_on_the_mount, subvolume_within,
 };
 use pool::{btrfs_fsid, btrfs_generation};

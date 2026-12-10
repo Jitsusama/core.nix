@@ -59,15 +59,30 @@ const TAIL = 12;
 // A face typed against a word, "cell:)" or "cell:-(": its colon is the
 // face's eyes and sets nothing off, as a face standing alone sets none
 // (MARKS_ALONE). Read as a colon after the thing, "start a cell:) or not?"
-// started a paid cell (a council, 2026-12-10).
-const FACED = /^:-?[)(|\\/]/u;
+// started a paid cell (a council, 2026-12-10). Its eyes his colon or the
+// wide one, a nose or a tear or neither, and a mouth of a bracket or a
+// stroke: held to five mouths behind his colon, "start a cell:] or not?"
+// and "start a cell:') or not?" started one too (a council, 2026-12-10).
+// A star and a quote are no mouths, since they close what a note is
+// written in.
+const FACED = /^[:\uff1a][-'^]?[)(|\\/\][}{><]/u;
 
 // A mark standing alone that is the word before's: one that asks, with what
 // stresses it, or a colon. And a word of marks alone that's none of those:
-// a face, a dash, an arrow, whose colon sets no task off, so ":)" is no
-// colon typed after a word.
+// a face, a dash, an arrow, a picture, whose colon sets no task off, so
+// ":)" is no colon typed after a word. His keyboard's marks, and those a
+// pasted line may bear: Latin-1's, the dashes, the ellipsis, the arrows and
+// the drawn signs, the upright, the wide and the small forms, and the
+// pictures with what joins and varies them. Held to his keyboard's, an em
+// dash, a picture or a pasted mark that asks was a word where it stood
+// alone, and "start a cell now: gate red? \u2014" started a paid cell
+// where the same line ending in a hyphen asked (a council, 2026-12-10).
 const LONE = /^[?!:\uff1f\uff1a]+$/u;
-const MARKS_ALONE = /^[!-/:-@[-`{-~]+$/u;
+const PLAIN_MARKS = "!-/:-@[-`{-~";
+const PASTED_MARKS = "\u00a1-\u00bf\u00d7\u00f7\u037e\u061f\u2000-\u2bff\u2e00-\u2e7f"
+    + "\u3000-\u303f\ufe00-\ufe1f\ufe50-\ufe6f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40"
+    + "\uff5b-\uff65\u{1f000}-\u{1faff}";
+const MARKS_ALONE = new RegExp(`^[${PLAIN_MARKS}${PASTED_MARKS}]+$`, "u");
 
 // What ends a place's name where he typed it after one: a comma, a full
 // stop, a semicolon, a mark that asks or stresses, or a bracket closing,
@@ -111,7 +126,7 @@ function lone(word) {
 }
 
 // Whether `word`, as typed, is marks alone and no word (MARKS_ALONE): a
-// dash, an arrow, a face, a mark that asks standing by itself.
+// dash, an arrow, a face, a picture, a mark that asks standing by itself.
 function wordless(word) {
     return MARKS_ALONE.test(String(word ?? ""));
 }

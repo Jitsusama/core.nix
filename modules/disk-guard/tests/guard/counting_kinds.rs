@@ -70,13 +70,13 @@ fn refusing(guard: &mut Guard) -> (Arc<Mutex<Vec<String>>>, Arc<AtomicUsize>) {
 }
 
 /// Each root a guard's counter was asked through.
-type Asked = Arc<Mutex<Vec<std::path::PathBuf>>>;
+pub(crate) type Asked = Arc<Mutex<Vec<std::path::PathBuf>>>;
 
 /// A guard of `config` whose counter answers each root as `by` has
 /// it, with what it hears and each root it was asked through. A root
 /// on no disk, or a link, lies where a count reads, whatever the disk
 /// the case runs on.
-fn answering(
+pub(crate) fn answering(
     home: &Home,
     config: Config,
     by: impl Fn(&std::path::Path) -> std::io::Result<Option<Counted>> + Send + Sync + 'static,
@@ -98,12 +98,8 @@ fn answering(
 
 /// Steps `guard` until the count that ended is taken up, which begins
 /// no other this night.
-fn taken_up(guard: &mut Guard) {
-    let began = test_pace::Timed::start();
-    while begins(guard, NIGHT) {
-        assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
-        std::thread::yield_now();
-    }
+pub(crate) fn taken_up(guard: &mut Guard) {
+    taken_up_at(guard, NIGHT);
 }
 
 #[test]
@@ -283,7 +279,7 @@ fn a_disk_is_done_by_what_its_count_kept_whichever_disk_the_look_named() {
 
 #[test]
 fn a_root_that_is_none_to_count_through_leaves_its_disk_to_the_next_root_on_it() {
-    use disk_guard::counting::said::no_root;
+    use disk_guard::counting::said::apart;
     let home = Home::new();
     let mut config = home.config("100%", "100%");
     config.scope = Scope::System;
@@ -295,10 +291,6 @@ fn a_root_that_is_none_to_count_through_leaves_its_disk_to_the_next_root_on_it()
     let alone = config.clone();
     also(&mut config, "b sound", &sound);
     // As a file mounted from another disk is refused, by its own word.
-    let apart = |root: &std::path::Path| {
-        let said = format!("{} lies in a folder on another disk", root.display());
-        no_root(said)
-    };
     let unrooted = refused.clone();
     let (mut guard, heard, asked) = answering(&home, config, move |root| {
         if root == unrooted {
@@ -326,33 +318,78 @@ fn a_root_that_is_none_to_count_through_leaves_its_disk_to_the_next_root_on_it()
     heard_only(&heard, &["is left to another root", NOTHING_COUNTED]);
 }
 
+/// A machine's config of two classes, a folder each in its home, the
+/// first counted through first, with the two folders.
+pub(crate) fn two_roots(home: &Home) -> (Config, std::path::PathBuf, std::path::PathBuf) {
+    let mut config = home.config("100%", "100%");
+    config.scope = Scope::System;
+    config.account.hours = None;
+    let (first, second) = (home.root.join("first"), home.root.join("second"));
+    for (name, root) in [("a first", &first), ("b second", &second)] {
+        fs::create_dir(root).unwrap();
+        also(&mut config, name, root);
+    }
+    (config, first, second)
+}
+
+/// The two disks `on_its_own` has roots on: the one root's own, and
+/// every other's.
+pub(crate) const OWN: u64 = 100;
+pub(crate) const REST: u64 = 7;
+
+/// What has `root`, and each root within it, on a disk of its own,
+/// and every other root on one other.
+pub(crate) fn on_its_own(root: &std::path::Path) -> Placing {
+    let alone = root.to_owned();
+    Arc::new(move |root| Ok(Some(if root.starts_with(&alone) { OWN } else { REST })))
+}
+
+/// As `taken_up`, of a count begun at `wall`.
+pub(crate) fn taken_up_at(guard: &mut Guard, wall: f64) {
+    let began = test_pace::Timed::start();
+    while begins(guard, wall) {
+        assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
+        std::thread::yield_now();
+    }
+}
+
 #[test]
-fn a_disk_another_count_holds_stands_the_night_s_down_to_begin_again_five_minutes_on() {
-    use disk_guard::counting::said::under_way;
+fn a_root_answered_as_on_a_disk_of_another_kind_leaves_the_disk_looked_at_to_its_next_root() {
+    // A root aimed at a disk of another kind between the look and its
+    // count: the disk the look named isn't done by that answer, which
+    // is the one a night says nothing of.
     let home = Home::new();
-    let held = std::sync::atomic::AtomicBool::new(true);
-    let (mut guard, heard, _) = answering(&home, declaring(&home), move |root| {
-        if held.swap(false, Ordering::Relaxed) {
-            return Err(under_way());
+    let (config, aimed, sound) = two_roots(&home);
+    let off = aimed.clone();
+    let (mut guard, heard, asked) = answering(&home, config, move |root| {
+        if root == off {
+            return Err(another_kind(root));
         }
         found(root)
     });
     until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
-    heard_only(
-        &heard,
-        &["begin again five minutes on: a count of this disk is"],
-    );
-    assert!(
-        !begins(&mut guard, NIGHT + 100.0),
-        "not while it may hold it"
-    );
-    until(&mut guard, NIGHT + 400.0, &|| {
-        walks(&home, "account").len() > 1
-    });
+    taken_up(&mut guard);
+    assert_eq!(*asked.lock().unwrap(), [aimed, sound], "then the next");
     let walked = walks(&home, "account");
-    assert_eq!(walked[0]["cut_short"], true, "stood down: {walked:?}");
-    assert_eq!(walked[1].get("cut_short"), None, "then whole: {walked:?}");
-    heard_only(&heard, &["begin again five minutes on"]);
+    assert_eq!(walked.len(), 1, "for the disk counted: {walked:?}");
+    assert_eq!(kept(&home.root.join("state")).len(), 1, "and it is kept");
+    heard_only(&heard, &[]);
+}
+
+#[test]
+fn each_root_on_a_disk_of_another_kind_is_asked_through_and_the_night_is_silent_all_the_same() {
+    // What a root answers is all that says which disk it was on as
+    // it was asked, so one answer doesn't pass its disk's other roots
+    // over: each costs a look at its disk's kind, and no word.
+    let home = Home::new();
+    let (config, first, second) = two_roots(&home);
+    let (mut guard, heard, asked) = answering(&home, config, |root| Err(another_kind(root)));
+    until(&mut guard, NIGHT, &|| asked.lock().unwrap().len() == 2);
+    taken_up(&mut guard);
+    assert_eq!(*asked.lock().unwrap(), [first, second], "each, once");
+    assert_eq!(walks(&home, "account"), [0u8; 0], "nothing is journalled");
+    heard_only(&heard, &[]);
+    assert!(begins(&mut guard, NIGHT + 20.0 * 3600.0), "but tomorrow");
 }
 
 #[test]
