@@ -9904,6 +9904,26 @@ as one no record holds, two hold, or another quest's does, is passed
 over, never told, since the node would refuse its steer and so stop the
 carry over a session asleep: it stays here, and `find` and the last
 line name it. One running is told, and its refusal stops the carry.
+Where the node refuses to tell one, as it does an agent's order
+under the person's stop of agents' starts, no session after it is
+told and the carry fails, `ADDRESS wasn't told: WHY`. Those told
+before it leave and end whatever follows. Those this machine's node
+carries on go on by it, asked of nothing more, and the last line
+names them as its node's to carry on. For those the command carries
+on, what refused the one may refuse their starts too, so this
+machine's node is asked again whether they would start on `to`
+before any of their work is moved: where they wouldn't, or the node
+can't say, nothing of theirs is shared or started, and the last line
+says they end with their work in the handover, started nowhere.
+Otherwise the command carries them on to `to` without the one,
+their own work alone, and its last line names them as gone on. It
+fails at its `answer` step where any of them may run on `to`, and
+at its `push` step only where none may, since a failure at `push`
+is read as nothing started there. Where a step of theirs fails,
+that step's line is the last, and a line before their push said
+which wasn't told; but where the node carries others on and theirs
+failed before any start, the last line is at `answer` and says they
+weren't carried on.
 The quests' records are read only for an ordered carry, which is
 refused when they can't be. With no session of the quest here, or only
 parked ones passed over, it is refused too: only a session's steer
