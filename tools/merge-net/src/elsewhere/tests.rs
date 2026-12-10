@@ -27,25 +27,27 @@ fn asked() -> Asked<'static> {
 
 /// A plan whose folders lie under `state`, sending `CHECK`, 600 s quiet.
 fn plan_under(state: &Scratch, at_once: usize) -> Plan {
+    plan(&plan_said(state, at_once)).expect("a plan that reads")
+}
+
+/// What the file of such a plan says.
+fn plan_said(state: &Scratch, at_once: usize) -> String {
     let folder = |name: &str| state.root.join(name).display().to_string();
     for name in ["inbox", "ended", "carried"] {
         fs::create_dir_all(state.root.join(name)).expect("a plan's folder");
     }
-    plan(
-        &json!({
-            "header": ["# cores 8", "# asker SOMEONE"],
-            "pin": "# room {}",
-            "machines": ["one", "two"],
-            "at_once": at_once,
-            "staging": folder("staging"),
-            "inbox": folder("inbox"),
-            "ended": folder("ended"),
-            "carried": folder("carried"),
-            "tests": { CHECK: 600 },
-        })
-        .to_string(),
-    )
-    .expect("a plan that reads")
+    json!({
+        "header": ["# cores 8", "# asker SOMEONE"],
+        "pin": "# room {}",
+        "machines": ["one", "two"],
+        "at_once": at_once,
+        "staging": folder("staging"),
+        "inbox": folder("inbox"),
+        "ended": folder("ended"),
+        "carried": folder("carried"),
+        "tests": { CHECK: 600 },
+    })
+    .to_string()
 }
 
 /// What a run says of itself, `key` said as `value` where one is given.
@@ -219,6 +221,31 @@ fn no_plan_file_sends_nothing_and_one_that_cant_read_says_so() {
     assert!(
         matches!(plan_in(&state.root), Some(Err(_))),
         "a broken plan didn't say what is wrong with it"
+    );
+}
+
+#[test]
+fn only_a_plan_that_reads_and_lists_a_test_sends_it() {
+    // 10 December: a round starts the tests its plan sends ahead of
+    // its longest, so what it asks must be what a send would do.
+    let state = Scratch::named("elsewhere-sends");
+    assert!(
+        !sends(&state.root, CHECK),
+        "a test was sent where no plan is"
+    );
+    fs::write(state.root.join(PLAN), "{").expect("a broken plan");
+    assert!(
+        !sends(&state.root, CHECK),
+        "a test was sent by a plan that doesn't read"
+    );
+    fs::write(state.root.join(PLAN), plan_said(&state, 1)).expect("a plan");
+    assert!(
+        sends(&state.root, CHECK),
+        "a test the plan lists isn't sent"
+    );
+    assert!(
+        !sends(&state.root, "vm-desktop-looks"),
+        "a test the plan doesn't list is sent"
     );
 }
 

@@ -409,6 +409,10 @@ pub trait World: Sync {
     /// The tests with a pass at `commit` counted from another machine,
     /// each with the machine (`elsewhere.rs`).
     fn elsewhere(&self, commit: &str) -> Vec<(String, String)>;
+    /// Whether the whole of `check` goes to another machine, where the
+    /// plan sends it (`elsewhere.rs`). A round starts such a test ahead
+    /// of its longest (`longest_first`).
+    fn sent_away(&self, check: &str) -> bool;
 }
 
 /// How a test ended at a commit, over every run of it there.
@@ -818,7 +822,7 @@ pub fn attempt_all(
     then: &(dyn Fn(&str, Outcome) + Sync),
 ) -> Vec<Outcome> {
     let next = Mutex::new(0_usize);
-    let order = longest_first(checks, &state.lasted());
+    let order = longest_first(checks, &state.lasted(), &|check| world.sent_away(check));
     let outcomes = Mutex::new(vec![Outcome::Unsent; checks.len()]);
     std::thread::scope(|scope| {
         for _ in 0..state.at_once.min(checks.len()) {
@@ -1661,10 +1665,25 @@ pub fn round_beside(
 /// to pass, which may be as long. A round takes as long as its last test to end,
 /// and started by name, on 14 November the round from 05:18 began
 /// vm-guide-installs, 26 minutes long, 46 minutes in, and ended with it.
-fn longest_first(checks: &[String], lasted: &std::collections::HashMap<String, u64>) -> Vec<usize> {
+///
+/// Ahead of them all go those `away` says another machine takes: such
+/// a test waits on that machine and on none of this one's builders,
+/// so each minute it waits its turn here is a minute the round ends
+/// later. On 10 December the round at aa98a7391195 sent
+/// vm-desktop-keeps-pace 9 minutes in and
+/// vm-desktop-keeps-pace-in-places 25 minutes in, each at its turn
+/// by length, and ended with the second.
+fn longest_first(
+    checks: &[String],
+    lasted: &std::collections::HashMap<String, u64>,
+    away: &dyn Fn(&str) -> bool,
+) -> Vec<usize> {
     let mut order: Vec<usize> = (0..checks.len()).collect();
-    order.sort_by_key(|&index| {
-        std::cmp::Reverse(lasted.get(&checks[index]).copied().unwrap_or(u64::MAX))
+    // The key is made once a check, since `away` may read a file.
+    order.sort_by_cached_key(|&index| {
+        let check = &checks[index];
+        let took = lasted.get(check).copied().unwrap_or(u64::MAX);
+        std::cmp::Reverse((away(check), took))
     });
     order
 }
@@ -2945,6 +2964,8 @@ mod tests {
         /// Each commit and test with a pass counted from another machine,
         /// and the machine.
         elsewhere: Vec<(String, String, String)>,
+        /// The tests another machine takes.
+        sent_away: Vec<String>,
         /// A pause that came since the stand-in was made.
         paused: Mutex<Option<String>>,
         /// The head main has moved to since the stand-in was made.
@@ -3293,6 +3314,9 @@ mod tests {
                 .filter(|(at, _, _)| at == commit)
                 .map(|(_, test, machine)| (test.clone(), machine.clone()))
                 .collect()
+        }
+        fn sent_away(&self, check: &str) -> bool {
+            self.sent_away.iter().any(|sent| sent == check)
         }
     }
 
@@ -4481,6 +4505,63 @@ mod tests {
         assert!(
             first.contains(&"vm-n"),
             "vm-n, never seen to pass, waited for a quick test to end: {first:?}"
+        );
+    }
+
+    #[test]
+    fn a_round_starts_a_test_another_machine_takes_ahead_of_its_longest() {
+        // 10 December: the round at aa98a7391195 sent its second test
+        // for another machine 25 minutes in, at its turn by length,
+        // and ended with it, 16 minutes after the first was sent.
+        let state = state("away-first");
+        let log = state.log("s", "vm-a", 1);
+        let slower = names("vm-a vm-b vm-c vm-d vm-e vm-f vm-g vm-h vm-i vm-j vm-k vm-l vm-m");
+        for test in &slower {
+            state
+                .record("s", test, Ran::Passed, Some(0), &log, 600)
+                .unwrap();
+        }
+        state
+            .record("s", "vm-far", Ran::Passed, Some(0), &log, 60)
+            .unwrap();
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed(&format!("{} vm-far", slower.join(" "))),
+            runs_for: Duration::from_millis(200),
+            sent_away: names("vm-far"),
+            ..Stand::default()
+        };
+        assert!(
+            slower.len() > state.at_once,
+            "the round would start every test at once, and so shows nothing"
+        );
+        round(&world, &state, "s").unwrap();
+        let place = world.built().iter().position(|(_, test)| test == "vm-far");
+        assert!(
+            place.is_some_and(|place| place < state.at_once),
+            "vm-far, which another machine takes, waited its turn by length: {place:?}"
+        );
+    }
+
+    #[test]
+    fn the_order_tests_start_in_puts_those_sent_away_first_then_the_unseen_then_the_longest() {
+        let checks = names("vm-quick vm-far vm-long vm-new vm-far-too");
+        let lasted: std::collections::HashMap<String, u64> = [
+            ("vm-quick", 60),
+            ("vm-far", 30),
+            ("vm-long", 890),
+            ("vm-far-too", 700),
+        ]
+        .into_iter()
+        .map(|(test, took)| (test.to_owned(), took))
+        .collect();
+        let order = longest_first(&checks, &lasted, &|check| check.starts_with("vm-far"));
+        let started: Vec<&str> = order.iter().map(|&index| checks[index].as_str()).collect();
+        assert_eq!(
+            started,
+            ["vm-far-too", "vm-far", "vm-new", "vm-long", "vm-quick"],
+            "the tests started in another order"
         );
     }
 
