@@ -2426,75 +2426,72 @@ mod tests {
         );
     }
 
-    // A way's key whose line names no passer is a way's key too:
-    // read as none, its end was the one a first-word maker's saying
-    // of its way still vouched for (our council 000067: F56, F67,
-    // F71). A laid maker vouches for it as for any. Each row holds
-    // the end's way as heard from the maker still, so neither is
-    // decided by the record becoming the end's own word. No row
-    // holds such an end to its name ahead: no link does for a key
-    // whose line names no passer, and held so its own word takes
-    // the record, which is another rule's case (our councils
-    // 000069: F13; 000073: F4, F11, F16, F23, F24).
-    #[test]
-    fn an_end_a_ways_key_naming_no_passer_let_in_is_vouched_for_by_a_laid_maker_alone() {
+    /// Holds what vouches for an end `marked` as one a way's word
+    /// let in, `what` it is in a failure's words: a maker kept on an
+    /// end's own first word vouches for nothing it passes on, a
+    /// laid maker does, and so does the first-word maker where the
+    /// end was held to its name ahead. Each row holds besides that
+    /// the end's way stays held as heard from the maker, so none is
+    /// decided by the record becoming the end's own word: an hour
+    /// old, the maker's saying stands.
+    fn vouched_as_a_ways_word(marked: fn(&mut Passing), what: &str) {
         let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
         let lately = now - SignedDuration::from_hours(1);
         let cases = [
-            (Maker::OnItsWord("heron".to_owned()), false),
-            (Maker::Another("heron".to_owned()), true),
+            (Maker::OnItsWord("heron".to_owned()), false, false),
+            (Maker::Another("heron".to_owned()), false, true),
+            (Maker::OnItsWord("heron".to_owned()), true, true),
         ];
-        for (maker, passes) in cases {
+        for (maker, ahead, passes) in cases {
             let dir = tempfile::tempdir().expect("a temporary folder");
             holds(dir.path(), "osprey", "heron", lately);
-            let mut passing = with_osprey_unheld(dir.path());
-            passing.let_in_by_a_way_naming_none();
+            let mut passing = if ahead {
+                with_osprey(dir.path())
+            } else {
+                with_osprey_unheld(dir.path())
+            };
+            marked(&mut passing);
             passing.hear(vec![says("osprey", now), says("tern", now)], now, &maker);
             assert_eq!(
                 dir.path().join("tern").exists(),
                 passes,
-                "a way passed on by an end a way's key naming no passer let in, its own held \
-                 as heard from {maker:?}"
+                "a way passed on by an end {what}, held to its name ahead: {ahead}, its own \
+                 held as heard from {maker:?}"
             );
             assert_eq!(
-                record(dir.path(), now).map(|(from, _, _)| from).as_deref(),
-                Some("heron"),
+                record(dir.path(), now),
+                Some(("heron".to_owned(), way("osprey"), lately)),
                 "the end's own way stays held as heard from {maker:?}"
             );
         }
     }
 
-    // This machine's own dial of a line of the ways-written file
-    // holds its far end as a way's key naming no passer does: a
-    // maker kept on an end's own first word vouches for nothing it
-    // passes on, a laid maker does, and the end's own way stays
-    // held as heard from the maker in each row (#2407, whose own
-    // cases run the binary alone).
+    // A way's key whose line names no passer is a way's key too:
+    // read as none, its end was the one a first-word maker's saying
+    // of its way still vouched for (our council 000067: F56, F67,
+    // F71). A laid maker vouches for it as for any. The third row
+    // is the rule's own «unless something held it to its name
+    // ahead», and the state of no link today: nothing holds an end
+    // ahead for a key whose line names no passer (our councils
+    // 000069: F13; 000073: F4, F11, F16, F23, F24; 000074: F26, F34,
+    // F39, which found the row dropped here for a reason this
+    // fixture doesn't bear out, the record staying the maker's).
     #[test]
-    fn an_end_dialled_by_a_ways_line_is_vouched_for_by_a_laid_maker_alone() {
-        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
-        let lately = now - SignedDuration::from_hours(1);
-        let cases = [
-            (Maker::OnItsWord("heron".to_owned()), false),
-            (Maker::Another("heron".to_owned()), true),
-        ];
-        for (maker, passes) in cases {
-            let dir = tempfile::tempdir().expect("a temporary folder");
-            holds(dir.path(), "osprey", "heron", lately);
-            let mut passing = with_osprey_unheld(dir.path());
-            passing.dialled_by_a_ways_line();
-            passing.hear(vec![says("osprey", now), says("tern", now)], now, &maker);
-            assert_eq!(
-                dir.path().join("tern").exists(),
-                passes,
-                "a way passed on by an end a ways line dialled, its own held as heard from \
-                 {maker:?}"
-            );
-            assert_eq!(
-                record(dir.path(), now).map(|(from, _, _)| from).as_deref(),
-                Some("heron"),
-                "the end's own way stays held as heard from {maker:?}"
-            );
-        }
+    fn an_end_a_ways_key_naming_none_let_in_is_vouched_by_a_first_word_maker_only_held_ahead() {
+        vouched_as_a_ways_word(
+            Passing::let_in_by_a_way_naming_none,
+            "a way's key naming no passer let in",
+        );
+    }
+
+    // This machine's own dial of a line of the ways-written file
+    // holds its far end as a way's key naming no passer does
+    // (#2407, whose own cases run the binary alone). Its third row
+    // a link does reach: a line whose name a way kept bore out
+    // holds its far end to that name ahead, and there the cut stops
+    // (our council on these pins, 000074: F27, F33, F38).
+    #[test]
+    fn an_end_a_ways_line_dialled_is_vouched_for_by_a_first_word_maker_only_held_ahead() {
+        vouched_as_a_ways_word(Passing::dialled_by_a_ways_line, "a ways line dialled");
     }
 }
