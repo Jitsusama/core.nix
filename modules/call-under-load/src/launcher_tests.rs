@@ -357,6 +357,18 @@ const UNTOLD: &[(&str, &[f64], usize)] = &[
         &[40.0],
         0,
     ),
+    // The same with the loop's turns after the thread's words, what ran
+    // in the longest of them a name holding the words that open the
+    // time: written there its `;` is taken out (modules/quickshell/
+    // launcher/Thread.js's turned), so the time is the line's own.
+    (
+        "240 ms from the ask, its longest stall 168 ms, 72 ms in: the drawer 160, closed \
+         first; not usable before 40 ms, picked 80 ms in, asked again; its thread ran 150 ms \
+         of the stall; its loop held it in 2 turns of 10, 20 ms, the longest running hearing \
+         x, not usable before 0 ms, y 4",
+        &[40.0],
+        0,
+    ),
     // Shut by a pick whose closing was its longest stall, with the
     // stall his key sat behind kept apart, after what was its own.
     (
