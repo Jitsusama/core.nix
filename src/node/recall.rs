@@ -25,7 +25,8 @@
 //!
 //! The end of a link asks a recall for the machine at its other
 //! end ([`Shared::recall_for`]). Only the machine that made this
-//! one is answered, as a start it relays is taken as the person's,
+//! one is answered, as a start it relays is taken as the person's
+//! and where the node reads for itself that it made this one,
 //! and by this machine's reader alone: what a session wrote goes to
 //! no room beside this one, to no machine this one made, and from
 //! the person's own machine to none. A few are read at once and the
@@ -562,9 +563,20 @@ impl<S: Store> Shared<S> {
     /// machine made it ([`Shared::keeps_a_maker`]) and the asker may
     /// say that machine asks ([`Shared::is_its_makers`]). A machine
     /// that keeps none, as the person's own, answers no machine: a
-    /// room it made reads nothing of its sessions by this ask. The
-    /// log says once while the node runs that the machine named was
-    /// answered, and once that an asker was refused.
+    /// room it made reads nothing of its sessions by this ask.
+    ///
+    /// Where a person works that asker is believed whichever machine
+    /// it names, and a declaration that can't be read is taken as a
+    /// worker's. So the node reads for itself, whoever works here,
+    /// that the machine named made this one
+    /// ([`Shared::unread_as_its_maker`]): its record names it, was
+    /// laid as this machine was made, and what it declares was read
+    /// as a worker's. One it doesn't read so is refused as every
+    /// other asker is, and the log says what the node read, the
+    /// name its record holds among it. The log says once while the
+    /// node runs that the machine named was answered, once that an
+    /// asker was refused, and once for each thing read that a
+    /// machine named wasn't read as its maker.
     ///
     /// # Errors
     ///
@@ -576,6 +588,17 @@ impl<S: Store> Shared<S> {
         let (from, made) = (asked.from.as_str(), asked.proven && asked.made);
         let ((by, claims, _), _) = self.judged_noting().await?;
         let its_makers = self.keeps_a_maker() && self.is_its_makers((made, from), by, &claims);
+        if let Some(why) = its_makers.then(|| self.unread_as_its_maker(from)).flatten() {
+            // Quoted, since its asker names it.
+            let unread = format!(
+                "recall: {from:?} isn't read as the machine that made this one, so it is \
+                 answered nothing of what this machine's sessions wrote: {why}; said once"
+            );
+            if self.untold.first(&unread) {
+                said!("{unread}");
+            }
+            return Err(ONLY_ITS_MAKER.to_owned());
+        }
         if !its_makers {
             let refused = format!(
                 "recall: refused an asker that said a link's words what this machine's \

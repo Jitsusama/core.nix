@@ -211,6 +211,101 @@ async fn a_recall_over_a_link_is_refused_every_asker_but_the_maker() {
     }
 }
 
+// Our council on the test above, and the term set before any link
+// bears a recall: where a person works the node believed its link's
+// end whichever machine that end named, and read a declaration it
+// couldn't read as a worker's. What a session wrote is the
+// person's, so the node reads for itself that the machine named
+// made this one, whoever works here: its record names it, was laid
+// as this machine was made, and what it declares was read as a
+// worker's. The log says what it read, the record's name among it.
+#[tokio::test]
+async fn a_recall_over_a_link_is_answered_only_the_machine_the_node_reads_as_its_maker() {
+    /// What a case leaves in the room's state and of what it declares.
+    type Left = fn(&Path, &Path);
+    /// Leaves a folder where `file` was, which can't be read as one.
+    fn unreadable(file: &Path) {
+        let _ = fs::remove_file(file);
+        fs::create_dir(file).expect("a folder where the file was");
+    }
+    let cases: [(&str, Keeps, &str, Left, &str); 7] = [
+        (
+            "a room beside it that its end says made it",
+            Keeps::AsAWorker,
+            BESIDE,
+            |_, _| {},
+            "names \"tern\"",
+        ),
+        (
+            "a record naming another",
+            Keeps::AsAWorker,
+            MAKER,
+            |state, _| fs::write(state.join("made-by"), "osprey").expect("another's name"),
+            "names \"osprey\"",
+        ),
+        (
+            "a record it can't read",
+            Keeps::AsAWorker,
+            MAKER,
+            |state, _| unreadable(&state.join("made-by")),
+            "couldn't be read",
+        ),
+        (
+            "a record kept on an end's first word",
+            Keeps::AsAWorker,
+            MAKER,
+            |state, _| fs::write(state.join("said-made-by"), MAKER).expect("the mark"),
+            "kept on the first word of an end",
+        ),
+        (
+            "no declaration",
+            Keeps::AsAWorker,
+            MAKER,
+            |_, declared| fs::remove_file(declared).expect("its declaration is gone"),
+            "wasn't read as a worker's",
+        ),
+        (
+            "a declaration it can't read",
+            Keeps::AsAWorker,
+            MAKER,
+            |_, declared| unreadable(declared),
+            "wasn't read as a worker's",
+        ),
+        (
+            "the person's own machine, its declaration gone",
+            Keeps::AsNoWorker,
+            MAKER,
+            |_, declared| fs::remove_file(declared).expect("its declaration is gone"),
+            "wasn't read as a worker's",
+        ),
+    ];
+    for (what, keeps, from, leave, why) in cases {
+        for attended in [false, true] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (mut link, _) = a_room(dir.path(), keeps, attended);
+            reads(&mut link, dir.path(), "true", &found());
+            leave(&dir.path().join("state"), &link.declared);
+            let before = crate::lines::said().len();
+            let refused = recalled_for(&link, (from, true, true), json!([seeks("s-a")])).await;
+            assert_eq!(
+                refused,
+                Err(ONLY_ITS_MAKER.to_owned()),
+                "{what}, attended {attended}: refused in the one fixed line"
+            );
+            assert!(
+                !dir.path().join("asked").exists(),
+                "{what}, attended {attended}: and no reader heard of it"
+            );
+            let said = crate::lines::said();
+            assert!(
+                said[before..].iter().any(|line| line.contains(why)),
+                "{what}, attended {attended}: the log says what the node read: {:?}",
+                &said[before..]
+            );
+        }
+    }
+}
+
 // Joel, 9 December 2026: «protect against thundering herds». A
 // machine's maker asks one recall at a time; whatever else says the
 // maker's words asks as many as it likes, and each runs a reader
