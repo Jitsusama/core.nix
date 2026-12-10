@@ -476,6 +476,12 @@ pub struct Linked {
     pub said: Option<Box<Machine>>,
     /// Those the other end said last, as kept ([`links_heard`]).
     pub there: BTreeSet<String>,
+    /// Those of the facts the frame now being heard was said after,
+    /// where it is heard ahead of them ([`links_said`]): what a word
+    /// of a session on another machine is weighed by in place of
+    /// `there`, for that one frame. None while no frame is heard,
+    /// and where it passed no facts of the other end's own.
+    pub passed: Option<BTreeSet<String>>,
     /// Whether the log was told that some it said were dropped, so it
     /// is said once for as long as the link stands.
     pub dropped: bool,
@@ -742,11 +748,30 @@ const LONGEST_NAME: usize = 255;
 /// were dropped: what an end says is bounded where it is heard, in
 /// how many names and in how long each is, since no line of a link
 /// after its hello is held to a length.
-pub fn links_heard(said: &mut Vec<String>) -> usize {
+pub fn links_heard<Name: AsRef<str>>(said: &mut Vec<Name>) -> usize {
     let all = said.len();
-    said.retain(|name| name.len() <= LONGEST_NAME && safe(name).is_ok());
+    said.retain(|name| {
+        let name = name.as_ref();
+        name.len() <= LONGEST_NAME && safe(name).is_ok()
+    });
     said.truncate(MOST);
     all - said.len()
+}
+
+/// The machines the facts `said` name as ones the end `other` links
+/// itself, as an end that hears them keeps them: none of facts that
+/// name another machine, which say nothing of `other`, and else
+/// each that [`links_heard`] keeps. The one judgement of which
+/// machines an end links, for the facts it hears and for those a
+/// word of a session is heard ahead of, so the two can't come to
+/// differ.
+pub fn links_said(other: &str, said: &Machine) -> Option<BTreeSet<String>> {
+    if said.name != other {
+        return None;
+    }
+    let mut links: Vec<&str> = said.links.iter().map(String::as_str).collect();
+    links_heard(&mut links);
+    Some(links.into_iter().map(str::to_owned).collect())
 }
 
 /// The machine a link is with, as its stubs are chosen: its name,

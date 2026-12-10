@@ -2371,7 +2371,17 @@ The lines are:
    `Machine` it said ahead of them, but for its first, and for a
    later one while a worker refuses its asks as above: a session is
    then weighed by the `Machine` already heard, not the one it was
-   said after.
+   said after. One word is weighed otherwise: a worker's of a
+   session living on a machine it links itself (Stubs, below).
+   Heard ahead of a `Machine`, it is weighed by the `links` of the
+   last `Machine` it was said after, kept as they are of one heard:
+   a `Machine` that names another machine lends it none, and it is
+   then weighed by the one already heard. A room says which
+   machines it links and then who lives on them, so weighed by the
+   one already heard such a word was let go, and its session in no
+   list until said again. No frame is heard sooner or later for
+   it, and what the end keeps as the worker's `links` moves only
+   as a `Machine` is heard.
    An end
    fallen behind what it hears keeps, of the `Machine` frames waiting
    before the next `Share` or `HandedOver`, only the newest, since each
@@ -5970,7 +5980,9 @@ Three seams shape a link:
   worker's, of a session on a machine the worker said it links
   itself (`links`), which is neither end of the link, which the node
   made or let in, and which no link of the node's own reaches
-  now. The word may say the session's id, the
+  now. Heard ahead of a `Machine` the worker said before it, the
+  word is weighed by that one's `links` (`Machine`, above). The
+  word may say the session's id, the
   addresses it goes by, eight at most, no groups, `relayedFrom`, a
   state and a title, an id or an address 128 bytes at most, and
   nothing beside. One that says a fence, a lease, a holder, a
