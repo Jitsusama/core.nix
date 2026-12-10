@@ -5,8 +5,8 @@
 
 use super::carried::{carried, handed, heard, said};
 use super::carry_failed::{
-    QUEST, carried_on, carry_fails, given_and_held, harness_knows_unsent, said_to, stands_as,
-    tern_stands_ready, told_kept, word_left,
+    QUEST, carried_on, carry_fails, given_and_held, harness_knows_unsent, joined, said_to,
+    stands_as, tern_stands_ready, told_kept, word_left,
 };
 use super::makers::{BESIDE, Keeps, MAKER, a_room};
 use super::starter_said::ends_link_with;
@@ -459,5 +459,43 @@ async fn a_session_whose_bringing_back_a_stop_cut_short_comes_back_at_the_look_a
         given[given.len() - 3..],
         ["pi", "--session", "s-harbour"],
         "its holder is given pi's bare resume of it: {given:?}"
+    );
+}
+
+// What a look asks after is one thing: a carry kept as failed at its
+// answer step whose session rests closed. One failed at its start
+// step may have an ask out that begins a session yet; one whose
+// session a hold here names runs here or is about to; and an end
+// that doesn't say it carries the ask can't read one. Each is asked
+// nothing, as before there was an ask.
+#[tokio::test]
+async fn a_look_asks_after_no_carry_failed_at_its_start_or_held_here_nor_of_an_older_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    let why = "HARBOR didn't start on tern: tern answered nothing";
+    carry_fails(&skiff, (&session, began), "WCJQSG", ("start", why)).await;
+    let (mut lines, _writing) = carried(&skiff, &terns_end()).await;
+    skiff.settle_carries();
+    assert!(
+        handed_nothing(&mut lines).await,
+        "a carry failed at its start step is asked after by none"
+    );
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _) = failed_at_its_answer(dir.path(), "tern").await;
+    let _join = joined(dir.path(), "5e551011");
+    let (mut lines, _writing) = carried(&skiff, &terns_end()).await;
+    skiff.settle_carries();
+    assert!(
+        handed_nothing(&mut lines).await,
+        "nor one whose session a hold here names"
+    );
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _) = failed_at_its_answer(dir.path(), "tern").await;
+    let older = json!({"Carry": {"machine": "tern", "reopens": true}});
+    let (mut lines, _writing) = carried(&skiff, &older).await;
+    skiff.settle_carries();
+    assert!(
+        handed_nothing(&mut lines).await,
+        "nor is an end that doesn't say it carries the ask handed one"
     );
 }
