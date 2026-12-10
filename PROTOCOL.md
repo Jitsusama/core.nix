@@ -3268,10 +3268,23 @@ The lines are:
     order said, the first 256 of a frame. A way naming this machine
     is let go: its own is the one its node is told. A way naming the
     other end's machine is that machine's own word: it replaces what
-    is held for it, and is kept as heard from it now. Any other is one
+    is held for it, and is kept as heard from it now. Where the way
+    held is the very one it says, and was heard from the machine
+    `made-by` keeps, in the record's own letters, less than three
+    hours before by the time kept, the record is left as it is,
+    the maker's name and the maker's time: whatever reads whom a
+    way was heard from, as what lets its key in does, still reads
+    the maker, and only the maker's saying keeps its name there.
+    The maker says a way on each hour its machine says it, so
+    three hours is three of its sayings; past them its name stands
+    on no word it still says, and the machine's own word takes
+    the record as its own, as of now, so no way lapses for the
+    maker's silence. Any other is one
     passed on, kept only from the machine that made this one, or from
     a machine whose own way is held as its own word, which is why it
-    says that first; and then only where none is held for that name,
+    says that first, a way held as its maker's word counting so only
+    once its machine has said the same way over this very link;
+    and then only where none is held for that name,
     as heard from the end that said it, at the time its own machine
     said it. One naming the machine `made-by` keeps, in whatever
     case its letters are said, is kept from no
@@ -3321,7 +3334,8 @@ The lines are:
     way so said, the maker's own among them, is refused as one
     whose way held stands unread, as under any name held in
     other letters. Such an end is any whose own way is
-    held as heard from it over a link ways cross: one a pinned
+    held as heard from it, or as its maker's word and said by it,
+    over a link ways cross: one a pinned
     key let in, a hand's or one pinned from a way passed on, or
     the far end of a line this machine dialled, which is said
     no line, this machine's log being the dialler's, and reads
@@ -3338,7 +3352,13 @@ The lines are:
     which the log says once a link as a way is passed on. One kept so
     before the maker was known stands until its day is out or the
     maker says its own. Where the same way is held, its time moves to
-    the later of the two; where another is held, the one said is
+    the later of the two; but where it is held as its machine's own
+    word and the end that says it made this machine, at a time
+    under three hours old, the record becomes the maker's at the
+    time the maker says, though its machine's own word was later:
+    the maker is the one end trusted for that name, so its word
+    takes the record back, and no other end's moves whom a way was
+    heard from. Where another is held, the one said is
     refused, whoever said it, so only a machine's own word over its
     own link changes the way kept for its name. A way said from more
     than an
@@ -5653,7 +5673,9 @@ Three seams shape a link:
   which alone links it as it is made: nothing here has one room make
   another. What the rules don't hold: a machine that passes ways on
   can keep one alive whose machine is gone, by saying a later time
-  for it, and can be the first to say a way under a name no machine
+  for it, the maker's name on it too where the maker hears that
+  time and says the way on, until the maker lets the way go; and
+  it can be the first to say a way under a name no machine
   holds, or one that lapsed, which is then kept as heard from it
   until it lapses; and the key a way lets in is bound to no address
   by this, so what reads the file binds it.

@@ -3,7 +3,9 @@
 //! other ([`Passing`]), so one made while its maker's machine is out
 //! of reach of the others is told to them by whichever it does reach. A
 //! machine's own word of its way, said over its own link, replaces
-//! what is held; a way passed on is kept only from the machine that
+//! what is held, but for the very way the machine that made this
+//! one said within three hours, which stays that maker's word
+//! ([`MAKERS_WORD_STANDS`]); a way passed on is kept only from the machine that
 //! made this one or from one that has said its own, only where none
 //! is held for its name, and never for that maker's name from
 //! another, so no machine's way is written over by another's word.
@@ -52,6 +54,31 @@ const MOST_REFUSED: usize = 64;
 /// How long the time said with a way may be for it to wait as said:
 /// no time is written as long, so a longer one waits as none.
 const TIME_AT_MOST: usize = 64;
+
+/// How long the maker's name stands on a way it passed on, past the
+/// time it last said: three of its hourly sayings ([`SAID_AGAIN`]).
+/// The maker says a way on again each hour its machine says it to
+/// the maker, so a name older than this stands on no word the maker
+/// still says, as where it let the machine go; the way is then its
+/// machine's own word, and the maker's word of it takes the record
+/// back.
+const MAKERS_WORD_STANDS: SignedDuration = SignedDuration::from_hours(3);
+
+/// Whether what the machine that made this one says of a way,
+/// `since` ago by the time it says, takes the record `held` back:
+/// `maker` is the other end, the one end trusted for that name, the
+/// record is its machine's own word, and the maker's is within
+/// [`MAKERS_WORD_STANDS`]. The record is then the maker's at the
+/// time it says, though its machine's own word was later. No other
+/// end's word moves whom a way was heard from.
+fn takes_back(maker: &Maker, held: &Heard, since: SignedDuration) -> bool {
+    matches!(maker, Maker::TheOther) && held.from == held.way.machine && since < MAKERS_WORD_STANDS
+}
+
+/// What a link says where a way to `name` it heard can't be written.
+fn cant_be_kept(name: &str, error: &io::Error) -> String {
+    format!("its way to {name} can't be kept: {error}")
+}
 
 /// Which machine made this one, as a link that hears ways knows it.
 #[derive(Debug)]
@@ -283,23 +310,16 @@ impl Passing {
             return Ok(());
         }
         let file = self.folder.join(&name);
-        let written = |error: io::Error| format!("its way to {name} can't be kept: {error}");
+        let written = |error: io::Error| cant_be_kept(&name, &error);
         if name == self.other {
-            // Its own word of its own way, as of when it was heard.
-            self.told.insert(name.clone(), (way.clone(), now));
-            let heard = Heard {
-                way,
-                from: name.clone(),
-                at: now,
-            };
-            return keep_one(&file, &heard).map_err(written);
+            return self.hear_its_own(way, now, maker);
         }
         if let Maker::Unread(why) = maker {
             return Err(format!(
                 "it is a way to {name}, passed on while the maker's record can't be read: {why}"
             ));
         }
-        if !matches!(maker, Maker::TheOther) && !self.vouched(now) {
+        if !matches!(maker, Maker::TheOther) && !self.vouched(now, maker) {
             return Err(format!(
                 "it is a way to {name}, and one passed on is kept only from the machine that \
                  made this one or from one that has said its own way over its own link"
@@ -379,6 +399,13 @@ impl Passing {
                 }
                 Ok(())
             }
+            // The maker's word of the very way held as its machine's
+            // own takes the record back ([`MAKERS_WORD_STANDS`]).
+            Some(held) if takes_back(maker, &held, now.duration_since(at)) => {
+                self.told.insert(name.clone(), (way.clone(), at));
+                let from = self.other.clone();
+                keep_one(&file, &Heard { way, from, at }).map_err(written)
+            }
             Some(held) => {
                 self.told.insert(name.clone(), (way, at.max(held.at)));
                 if at > held.at {
@@ -408,6 +435,26 @@ impl Passing {
         }
     }
 
+    /// Keeps `way`, the other end's machine's own word of its own
+    /// way, as of `now`, when it was heard: under its own name,
+    /// unless the record stands as its maker's
+    /// ([`Self::stands_as_its_makers`]), which is left as it is. It
+    /// is noted as said over this link either way.
+    fn hear_its_own(&mut self, way: Way, now: Timestamp, maker: &Maker) -> Result<(), String> {
+        let name = self.other.clone();
+        self.told.insert(name.clone(), (way.clone(), now));
+        if self.stands_as_its_makers(&way, now, maker) {
+            return Ok(());
+        }
+        let file = self.folder.join(&name);
+        let heard = Heard {
+            way,
+            from: name.clone(),
+            at: now,
+        };
+        keep_one(&file, &heard).map_err(|error| cant_be_kept(&name, &error))
+    }
+
     /// Whether the folder of ways lists fewer entries than the ways a
     /// node may hold, one that can't be listed counting as none, so
     /// one more may be kept.
@@ -426,11 +473,46 @@ impl Passing {
         fits(&heard.to_string())
     }
 
+    /// Whether the way kept for the other end's machine as of `now`
+    /// stands as the word of `maker`, the machine that made this
+    /// one: it is `way`, the very one that machine says now, it was
+    /// heard from that maker, by the record's letters as they are,
+    /// and the maker said it less than [`MAKERS_WORD_STANDS`] ago.
+    /// Such a record is left as it is, name and time, by its
+    /// machine's own word: what reads whom a way was heard from, as
+    /// what lets its key in does, goes on reading the maker, and
+    /// only the maker's saying keeps its name there. Past that, or
+    /// where the machine says another way, the record is its
+    /// machine's own as of now, so a way never lapses for the
+    /// maker's silence.
+    fn stands_as_its_makers(&self, way: &Way, now: Timestamp, maker: &Maker) -> bool {
+        let Maker::Another(made) = maker else {
+            return false;
+        };
+        let file = self.folder.join(&self.other);
+        kept(&file, &self.other, now).is_ok_and(|held| {
+            held.is_some_and(|held| {
+                held.way == *way
+                    && held.from == *made
+                    && now.duration_since(held.at) < MAKERS_WORD_STANDS
+            })
+        })
+    }
+
     /// Whether the other end's machine has said its own way over its own
-    /// link with this machine, and that way stands as of `now`.
-    fn vouched(&self, now: Timestamp) -> bool {
-        kept(&self.folder.join(&self.other), &self.other, now)
-            .is_ok_and(|held| held.is_some_and(|held| held.from == self.other))
+    /// link with this machine, and that way stands as of `now`: the
+    /// way kept for it was heard from it, or from `maker`, the
+    /// machine that made this one, and is the one it said over this
+    /// link ([`Self::stands_as_its_makers`]).
+    fn vouched(&self, now: Timestamp, maker: &Maker) -> bool {
+        let Ok(Some(held)) = kept(&self.folder.join(&self.other), &self.other, now) else {
+            return false;
+        };
+        if held.from == self.other {
+            return true;
+        }
+        let said = (self.told.get(&self.other)).is_some_and(|(way, _)| *way == held.way);
+        said && matches!(maker, Maker::Another(made) if *made == held.from)
     }
 }
 
@@ -1011,6 +1093,248 @@ mod tests {
             said_by(&mut passing, now),
             vec![says("skiff", an_hour_on), says("tern", an_hour_on)],
             "and both are, an hour after the time each was said"
+        );
+    }
+
+    /// Whom the way kept for `name` in `folder` was heard from, and
+    /// the way, as of `now`.
+    fn passer(folder: &std::path::Path, name: &str, now: Timestamp) -> (String, Way) {
+        let held = kept(&folder.join(name), name, now);
+        let held = held.ok().flatten().expect("a way is kept");
+        (held.from, held.way)
+    }
+
+    // The owner's seat, 10 December 2026 (448f2113): what lets a
+    // room beside this one in by the way kept for it names the
+    // machine that way was heard from, and a room's node is heard
+    // in its own voice only where that machine is the one that made
+    // this one. A room said its own way over its own link as soon
+    // as it linked, and that word wrote the maker's out as whom the
+    // way was heard from, though the way was the very one the maker
+    // passed on.
+    #[test]
+    fn a_way_the_maker_passed_on_is_still_the_makers_word_once_its_machine_says_it_too() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(2);
+        holds(dir.path(), "osprey", "heron", said);
+        let mut passing = with_osprey(dir.path());
+        let maker = Maker::Another("heron".to_owned());
+        passing.hear(vec![says("osprey", now)], now, &maker);
+        assert_eq!(
+            passer(dir.path(), "osprey", now),
+            ("heron".to_owned(), way("osprey")),
+            "the way is kept as heard from the machine that made this one"
+        );
+        let held = kept(&dir.path().join("osprey"), "osprey", now);
+        assert_eq!(
+            held.ok().flatten().map(|held| held.at),
+            Some(said),
+            "and its time is the maker's still, which a room's own word doesn't move"
+        );
+    }
+
+    /// Kestrel's passing of the ways kept in `folder` over a link
+    /// with `other`, nothing said over it yet.
+    fn linked_with(folder: &std::path::Path, other: &str) -> Passing {
+        Passing {
+            other: other.to_owned(),
+            ..with_osprey(folder)
+        }
+    }
+
+    /// When the way kept for `name` in `folder` was said, as of `now`.
+    fn dated(folder: &std::path::Path, name: &str, now: Timestamp) -> Timestamp {
+        let held = kept(&folder.join(name), name, now);
+        held.ok().flatten().expect("a way is kept").at
+    }
+
+    // The security desk's read of that change (d637e20a), the same
+    // day, ruled by the owner's seat (3af5169c): each time a room
+    // said its own way the record stayed the maker's as of now, so
+    // the maker's name never aged while the room talked, though the
+    // maker may have let the room go. The maker says a way on again
+    // each hour its machine says it to the maker, so its name stands
+    // three hours past its last word and no longer; past that the
+    // room's own word takes the record, so the way never lapses for
+    // the maker's silence.
+    #[test]
+    fn the_makers_word_of_a_way_stands_three_hours_and_then_its_machines_own_takes_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let maker = Maker::Another("heron".to_owned());
+        let turns = now - SignedDuration::from_hours(3);
+        let just_under = turns + SignedDuration::from_secs(1);
+        holds(dir.path(), "osprey", "heron", just_under);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says("osprey", now)], now, &maker);
+        assert_eq!(
+            (
+                passer(dir.path(), "osprey", now).0,
+                dated(dir.path(), "osprey", now)
+            ),
+            ("heron".to_owned(), just_under),
+            "a second under three hours, the record is the maker's, name and time"
+        );
+        holds(dir.path(), "osprey", "heron", turns);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says("osprey", now)], now, &maker);
+        assert_eq!(
+            (
+                passer(dir.path(), "osprey", now).0,
+                dated(dir.path(), "osprey", now)
+            ),
+            ("osprey".to_owned(), now),
+            "at three hours its machine's own word takes it, as of now"
+        );
+    }
+
+    // And so that the name comes back when the maker does: the
+    // maker is the one end trusted for that name, so its word of the
+    // very way held as the machine's own takes the record back, at
+    // the time the maker says.
+    #[test]
+    fn the_makers_word_of_the_very_way_held_as_its_machines_own_takes_the_record_back() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        holds(
+            dir.path(),
+            "osprey",
+            "osprey",
+            now - SignedDuration::from_mins(10),
+        );
+        let said = now - SignedDuration::from_mins(40);
+        let mut passing = linked_with(dir.path(), "heron");
+        passing.hear(vec![says("osprey", said)], now, &Maker::TheOther);
+        assert_eq!(
+            passer(dir.path(), "osprey", now),
+            ("heron".to_owned(), way("osprey")),
+            "the way is kept as heard from the maker"
+        );
+        assert_eq!(
+            dated(dir.path(), "osprey", now),
+            said,
+            "at the time the maker says, though its machine's own word was later"
+        );
+    }
+
+    // Pinned beside it: a machine that says another way than the
+    // one the maker passed on is its own passer, since no maker
+    // said that way; and the maker's word is the only one that
+    // stands so, another machine's is written over as before.
+    #[test]
+    fn a_way_its_machine_says_otherwise_or_no_maker_passed_on_is_its_machines_own_word() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(2);
+        let maker = Maker::Another("heron".to_owned());
+        holds(dir.path(), "osprey", "heron", said);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says_another("osprey", now)], now, &maker);
+        let (from, kept_way) = passer(dir.path(), "osprey", now);
+        assert_eq!(
+            from, "osprey",
+            "another way than the maker's is its own word"
+        );
+        assert_ne!(kept_way, way("osprey"), "and it is the way kept");
+        holds(dir.path(), "osprey", "gull", said);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says("osprey", now)], now, &maker);
+        assert_eq!(
+            passer(dir.path(), "osprey", now).0,
+            "osprey",
+            "a way another machine than the maker passed on is written over"
+        );
+    }
+
+    // And a machine whose way the maker passed on passes ways on
+    // once it has said its own over this link, as before, and not
+    // until then.
+    #[test]
+    fn a_machine_whose_way_the_maker_passed_on_passes_ways_on_once_it_says_its_own() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(2);
+        let maker = Maker::Another("heron".to_owned());
+        holds(dir.path(), "osprey", "heron", said);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says("tern", now)], now, &maker);
+        assert!(
+            !dir.path().join("tern").exists(),
+            "one that has not said its own way passes none on"
+        );
+        passing.hear(vec![says("osprey", now), says("tern", now)], now, &maker);
+        assert_eq!(
+            passer(dir.path(), "tern", now).0,
+            "osprey",
+            "once it has, a way it passes on is kept as heard from it"
+        );
+    }
+
+    // Pinned beside them: a maker's word three hours old takes no
+    // record back, since its name would stand on no word it still
+    // says; and no end's but the maker's does, whatever it passes
+    // on.
+    #[test]
+    fn no_word_but_the_makers_within_three_hours_takes_a_machines_own_record_back() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let own = now - SignedDuration::from_mins(10);
+        holds(dir.path(), "osprey", "osprey", own);
+        let mut passing = linked_with(dir.path(), "heron");
+        let stale = now - SignedDuration::from_hours(3);
+        passing.hear(vec![says("osprey", stale)], now, &Maker::TheOther);
+        assert_eq!(
+            (
+                passer(dir.path(), "osprey", now).0,
+                dated(dir.path(), "osprey", now)
+            ),
+            ("osprey".to_owned(), own),
+            "the maker's word three hours old leaves the record its machine's"
+        );
+        // Tern has said its own way over its own link, so it passes
+        // ways on, and heron made this machine.
+        holds(dir.path(), "tern", "tern", own);
+        let mut passing = linked_with(dir.path(), "tern");
+        let later = now - SignedDuration::from_mins(5);
+        let maker = Maker::Another("heron".to_owned());
+        passing.hear(vec![says("osprey", later)], now, &maker);
+        assert_eq!(
+            (
+                passer(dir.path(), "osprey", now).0,
+                dated(dir.path(), "osprey", now)
+            ),
+            ("osprey".to_owned(), later),
+            "another end's word moves its time and leaves it its machine's"
+        );
+    }
+
+    // Our council on the maker staying a way's passer (000023, F7,
+    // F19): a way held as the maker's word vouches for its machine
+    // only where it is the very way that machine said over this
+    // link, so one the record holds otherwise since vouches for
+    // none.
+    #[test]
+    fn a_way_held_as_the_makers_that_its_machine_said_otherwise_vouches_for_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(1);
+        let maker = Maker::Another("heron".to_owned());
+        holds(dir.path(), "osprey", "heron", said);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says("osprey", now)], now, &maker);
+        // The record then holds another way, as the maker's word.
+        let another: Way = says_another("osprey", now).way.parse().expect("a way");
+        let heard = Heard {
+            way: another,
+            from: "heron".to_owned(),
+            at: said,
+        };
+        keep_one(&dir.path().join("osprey"), &heard).expect("the way is kept");
+        passing.hear(vec![says("tern", now)], now, &maker);
+        assert!(
+            !dir.path().join("tern").exists(),
+            "it passes none on while the way held is not the one it said"
         );
     }
 }
