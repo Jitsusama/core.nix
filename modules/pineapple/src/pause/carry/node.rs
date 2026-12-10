@@ -38,10 +38,22 @@
 //! copy is sent again whenever the record here changes at all. The node
 //! names where the copy came from itself, from the link that asked.
 //!
-//! A node counts every record in its folder against a bound, so a stop
-//! resumed is dropped there rather than kept as resumed: a guard reads
-//! a record gone as it reads one resumed. A stop pressed again over its
-//! resume is kept again, as any change to a record is.
+//! A stop resumed is kept there as resumed, never dropped. Nothing
+//! orders what a node is asked: a keep put and not answered may be
+//! taken after the resume that followed it, and a drop would leave
+//! nothing there to refuse it, so the machine would stand stopped by a
+//! stop already resumed. Each copy therefore says when it was sent, by
+//! this machine's clock, and a node refuses a keep sent before the
+//! record it holds under that id, whichever it took first. A stop
+//! pressed again over its resume is sent later than the resume, and is
+//! kept over it. Should the clock here step back, a keep is refused
+//! until it passes what the node holds, and is asked again each minute
+//! as any refused. A node counts every record in its folder against a
+//! bound, and at it makes room by taking away the resumed record sent
+//! longest ago, so no resumed copy keeps a standing stop out. Only a
+//! stop kept here no longer is dropped, as the hand that took its
+//! record away here did, and nothing then orders a keep of it still on
+//! its way.
 //!
 //! The road is chosen afresh at each ask, by the answer, and nothing
 //! notes which a copy took. A machine made for agents fails every run,
@@ -58,7 +70,6 @@ use serde_json::{Map, Value, json};
 
 use super::super::reach::{self, Reached};
 use super::super::{AT_ONCE, Runs, unstarted};
-use super::kept::stands;
 use super::{Failed, Here, taken_away};
 
 /// mycelium's word for the acts on a machine's stops, said before `keep`
@@ -93,6 +104,10 @@ const COPIED: [&str; 7] = [
     "id", "shadow", "said_by", "where", "words", "reaches", "resumed",
 ];
 
+/// The field of a copy that says when it was sent, in milliseconds by
+/// this machine's clock: what a node orders the keeps of one id by.
+const SENT: &str = "sent";
+
 /// The most characters of a stop's words a copy holds as they were
 /// said, before the mark that they were cut: enough to say which stop
 /// it is, where the words as said may run to a whole message.
@@ -115,9 +130,9 @@ pub(super) const CUT: &str = " ...";
 /// What a machine is asked of the stop kept here under a name.
 #[derive(Clone, Copy)]
 pub(super) enum Act<'a> {
-    /// To keep this record, as it stands here.
+    /// To keep this record as it is here, standing or resumed.
     Keep(&'a Value),
-    /// To drop the copy it was given.
+    /// To drop the copy it was given, its record kept here no longer.
     Drop,
 }
 
@@ -132,11 +147,12 @@ enum Answer {
     Failed(Failed),
 }
 
-/// The copy of `record`, kept here under `name`, that a node is handed:
-/// only the fields a guard reads, its id `name`, and of words longer
-/// than 2,000 characters those first 2,000, with ` ...` after them.
+/// The copy of `record`, kept here under `name`, that a node is handed
+/// at `sent`: only the fields a guard reads, its id `name`, when it was
+/// sent, and of words longer than 2,000 characters those first 2,000,
+/// with ` ...` after them.
 #[must_use]
-pub fn copy(name: &str, record: &Value) -> Value {
+pub fn copy(name: &str, record: &Value, sent: u64) -> Value {
     let mut copy = Map::new();
     for field in COPIED {
         if let Some(value) = record.get(field) {
@@ -144,6 +160,7 @@ pub fn copy(name: &str, record: &Value) -> Value {
         }
     }
     copy.insert("id".to_owned(), json!(name));
+    copy.insert(SENT.to_owned(), json!(sent));
     let words = record.get("words").and_then(Value::as_str);
     if let Some(words) = words.filter(|words| words.chars().count() > WORDS_MOST) {
         let start: String = words.chars().take(WORDS_MOST).collect();
@@ -152,15 +169,16 @@ pub fn copy(name: &str, record: &Value) -> Value {
     Value::Object(copy)
 }
 
-/// What `mycelium` is asked for `act` on the stop `name` at `target`, and
-/// the word it prints first once that is done: a keep of the copy while
-/// the record stands, and a drop of it otherwise. The machine and what
-/// follows it come after a `--`, so neither is read as an option
-/// whatever it opens with: a stop's name here may open with a dash.
-fn asked(act: Act<'_>, name: &str, target: &Reached) -> (Vec<String>, &'static str) {
+/// What `mycelium` is asked for `act` on the stop `name` at `target`,
+/// as one sent at `sent`, and the word it prints first once that is
+/// done: a keep of the record's copy, or a drop by name. The machine
+/// and what follows it come after a `--`, so neither is read as an
+/// option whatever it opens with: a stop's name here may open with a
+/// dash.
+fn asked(act: Act<'_>, name: &str, target: &Reached, sent: u64) -> (Vec<String>, &'static str) {
     let kept = match act {
-        Act::Keep(record) if stands(record) => Some(copy(name, record).to_string()),
-        Act::Keep(_) | Act::Drop => None,
+        Act::Keep(record) => Some(copy(name, record, sent).to_string()),
+        Act::Drop => None,
     };
     let (verb, done) = if kept.is_some() {
         ("keep", KEPT)
@@ -250,8 +268,11 @@ pub(super) fn give(
     let unstarted = unstarted(mycelium);
     let mut answers = Vec::new();
     for lot in at.chunks(AT_ONCE) {
+        // Read as each lot is put, so a lot that follows one that hung
+        // isn't stamped as sent before the hang.
+        let sent = reach::now_from(runs, here.at);
         let (acts, done): (Vec<Vec<String>>, Vec<&str>) =
-            lot.iter().map(|one| asked(act, name, one)).unzip();
+            lot.iter().map(|one| asked(act, name, one, sent)).unzip();
         let read: Vec<Answer> = all(runs, mycelium, &acts)
             .into_iter()
             .zip(done)
@@ -333,17 +354,21 @@ mod tests {
         let standing = json!({"words": "stop", "resumed": null});
         let resumed = json!({"words": "stop", "resumed": {"at": 5}});
         let words = |act: Act<'_>, name: &str, realm: Option<&str>| {
-            let (args, done) = asked(act, name, &room(realm));
+            let (args, done) = asked(act, name, &room(realm), 9);
             (args.join(" "), done)
         };
         assert_eq!(
             words(Act::Keep(&standing), "n", Some("work")),
             (
-                r#"stops keep --realm work -- room {"id":"n","resumed":null,"words":"stop"}"#
-                    .to_owned(),
+                concat!(
+                    "stops keep --realm work -- room ",
+                    r#"{"id":"n","resumed":null,"sent":9,"words":"stop"}"#
+                )
+                .to_owned(),
                 KEPT
             ),
-            "a standing stop is a keep of its copy, in the realm the machine is reached in"
+            "a standing stop is a keep of its copy, in the realm the machine is reached in, \
+             saying when it was sent"
         );
         assert_eq!(
             (
@@ -351,11 +376,16 @@ mod tests {
                 words(Act::Drop, "-x", None)
             ),
             (
-                ("stops drop -- room n".to_owned(), DROPPED),
+                (
+                    r#"stops keep -- room {"id":"n","resumed":{"at":5},"sent":9,"words":"stop"}"#
+                        .to_owned(),
+                    KEPT
+                ),
                 ("stops drop -- room -x".to_owned(), DROPPED)
             ),
-            "a stop resumed, or kept here no longer, is a drop by name; a name that opens \
-             with a dash comes after the options' end"
+            "a stop resumed is a keep of its copy as resumed, so a node holds what refuses \
+             the stop sent before it; one kept here no longer is a drop by name, and a \
+             name that opens with a dash comes after the options' end"
         );
     }
 
@@ -437,27 +467,28 @@ mod tests {
             "widened": {"at": 1, "by": "joel"}, "stopped_by": null,
         });
 
-        let copied = copy("slack-C1-1.0", &record);
+        let copied = copy("slack-C1-1.0", &record, 7);
 
         let cut = format!("{}{CUT}", "\u{e9}".repeat(WORDS_MOST));
         assert_eq!(
             copied,
             json!({
                 "id": "slack-C1-1.0", "shadow": false, "said_by": "U1", "where": "there",
-                "words": cut, "reaches": ["everything"], "resumed": null,
+                "words": cut, "reaches": ["everything"], "resumed": null, "sent": 7,
             }),
-            "only what a guard reads, the id the file's name, the words cut by characters"
+            "only what a guard reads, the id the file's name, when it was sent, the words \
+             cut by characters"
         );
         let mut whole = record.clone();
         whole["words"] = json!("\u{e9}".repeat(WORDS_MOST));
         assert_eq!(
-            copy("n", &whole)["words"],
+            copy("n", &whole, 0)["words"],
             whole["words"],
             "words no longer than the most are kept whole"
         );
         assert_eq!(
-            copy("n", &json!({"shadow": false})),
-            json!({"id": "n", "shadow": false}),
+            copy("n", &json!({"shadow": false, "sent": 1}), 3),
+            json!({"id": "n", "shadow": false, "sent": 3}),
             "a field the record lacks is left out"
         );
     }

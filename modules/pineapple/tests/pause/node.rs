@@ -1,7 +1,7 @@
 //! A stop given to a machine whose own node keeps its stops: asked of the
-//! node first, as a keep while the stop stands and a drop once it is
-//! resumed or kept here no longer, and run there only where the node says
-//! the act isn't for its machine.
+//! node first, as a keep of the record as it is, standing or resumed,
+//! and a drop once it is kept here no longer, and run there only where
+//! the node says the act isn't for its machine.
 
 use std::fs;
 use std::path::Path;
@@ -49,6 +49,13 @@ fn runs_on(here: &Machine, machine: &str) -> usize {
     asked_with(here, &format!("mycelium run --need machine={machine} --")).len()
 }
 
+/// When the copy `machine` was first asked to keep says it was sent.
+fn sent_to(here: &Machine, machine: &str) -> Option<u64> {
+    let asked = asked_with(here, &format!("mycelium stops keep -- {machine} "));
+    let (_, copy) = asked.first()?.split_once(&format!(" {machine} "))?;
+    serde_json::from_str::<Value>(copy).ok()?["sent"].as_u64()
+}
+
 #[test]
 fn a_stop_is_kept_by_a_rooms_own_node_and_run_only_where_the_act_isnt_for_the_machine() {
     let state = scratch("node-keep");
@@ -79,9 +86,11 @@ fn a_stop_is_kept_by_a_rooms_own_node_and_run_only_where_the_act_isnt_for_the_ma
             "words": "<@U0JOEL0001> pineapple override on this PR, it's queued",
             "reaches": ["pr:owner/name#12"],
             "resumed": null,
+            "sent": 0,
             "carried_from": "here",
         })),
-        "the room's node keeps what a guard reads of it, under the name it is kept by here"
+        "the room's node keeps what a guard reads of it, under the name it is kept by \
+         here, with when it was sent"
     );
     assert_eq!(
         here.asked
@@ -92,7 +101,7 @@ fn a_stop_is_kept_by_a_rooms_own_node_and_run_only_where_the_act_isnt_for_the_ma
         "each machine is asked the act, once: {:?}",
         here.asked
     );
-    let handed = format!("mycelium stops keep -- room {}", copy(NAME, &record));
+    let handed = format!("mycelium stops keep -- room {}", copy(NAME, &record, 0));
     assert!(
         here.asked.contains(&handed),
         "the room is asked by its name, with the copy: {:?}",
@@ -140,7 +149,7 @@ fn a_stop_is_kept_by_a_rooms_own_node_and_run_only_where_the_act_isnt_for_the_ma
 }
 
 #[test]
-fn a_resume_goes_to_a_room_as_a_drop_and_a_stop_standing_again_as_a_keep() {
+fn a_resume_goes_to_a_room_as_a_keep_of_the_stop_resumed_and_never_as_a_drop() {
     let state = scratch("node-resume");
     let record = heard("slack:C1:1.000000");
     keep(&state, NAME, &record);
@@ -162,15 +171,18 @@ fn a_resume_goes_to_a_room_as_a_drop_and_a_stop_standing_again_as_a_keep() {
         ],
         "each holding it takes the resume"
     );
+    let held = kept_on(&here, "room").expect("the room holds a copy still");
     assert_eq!(
         (
-            kept_on(&here, "room"),
-            asked_with(&here, "mycelium stops drop -- room"),
+            &held["resumed"],
+            &held["sent"],
+            asked_with(&here, "mycelium stops drop").len(),
             runs_on(&here, "room")
         ),
-        (None, vec![format!("mycelium stops drop -- room {NAME}")], 0),
-        "the room's node is asked to drop its copy by name, since it counts each it keeps, \
-         and no run is asked there"
+        (&resumed["resumed"], &json!(5_000), 0, 0),
+        "the room's node keeps the copy as resumed, sent when its resume was, so a keep \
+         of the stop put before it is refused whenever it lands; nothing is dropped, and \
+         no run is asked there"
     );
     let run = format!(
         "mycelium run --need machine=mac -- sh -c {}",
@@ -186,13 +198,56 @@ fn a_resume_goes_to_a_room_as_a_drop_and_a_stop_standing_again_as_a_keep() {
     widened["reaches"] = json!(["everything"]);
     keep(&state, NAME, &widened);
     let stands = look(&mut carrier, &named, &state, 10_000, &mut here);
+    let held = kept_on(&here, "room").expect("the room holds a copy still");
     assert_eq!(
         (
             stands.len(),
-            kept_on(&here, "room").map(|kept| kept["reaches"].clone())
+            &held["reaches"],
+            &held["resumed"],
+            &held["sent"]
         ),
-        (2, Some(json!(["everything"]))),
-        "standing again, and changed, it is kept there again as it now stands: {stands:?}"
+        (2, &json!(["everything"]), &Value::Null, &json!(10_000)),
+        "standing again, and changed, it is kept over its resume as sent after it: {stands:?}"
+    );
+}
+
+#[test]
+fn a_keep_sent_before_the_copy_a_node_holds_is_refused_and_asked_again_a_minute_on() {
+    let state = scratch("node-clock");
+    let record = heard("slack:C1:1.000000");
+    keep(&state, NAME, &record);
+    let named = naming(&["room"]);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &named, &state, 10_000, &mut here);
+    let mut widened = record.clone();
+    widened["reaches"] = json!(["everything"]);
+    keep(&state, NAME, &widened);
+
+    // The clock here stepped back between the looks.
+    let gives = look(&mut carrier, &named, &state, 5_000, &mut here);
+
+    let refused = "mycelium: refused: the record of that id there was sent at 10000, later \
+                   than this one's 5000 (exit status: 65)";
+    assert_eq!(
+        gives[0],
+        Carried {
+            failed: Some(refused.to_owned()),
+            ..gave(NAME, "room", Gift::Stop)
+        },
+        "the node holds a copy sent later, so it refuses this one, and that is told"
+    );
+    assert_eq!(
+        kept_on(&here, "room").map(|kept| kept["reaches"].clone()),
+        Some(record["reaches"].clone()),
+        "and the copy it holds is left as it was"
+    );
+    look(&mut carrier, &named, &state, 5_000 + AGAIN_MS, &mut here);
+    assert_eq!(
+        kept_on(&here, "room").map(|kept| (kept["reaches"].clone(), kept["sent"].clone())),
+        Some((json!(["everything"]), json!(5_000 + AGAIN_MS))),
+        "asked again a minute on, the clock past what the node held, the stop is kept \
+         as it now stands"
     );
 }
 
@@ -328,7 +383,11 @@ fn machines_are_asked_a_lot_at_a_time_each_lots_runs_following_its_acts() {
         .chain(std::iter::once("away".to_owned()))
         .collect();
     let named = naming(&lot.iter().map(String::as_str).collect::<Vec<_>>());
-    let mut here = machine();
+    let mut here = Machine {
+        clock: Some(1_000),
+        tick: 10,
+        ..machine()
+    };
 
     let gives = look(&mut Carrier::default(), &named, &state, 0, &mut here);
 
@@ -362,6 +421,14 @@ fn machines_are_asked_a_lot_at_a_time_each_lots_runs_following_its_acts() {
         vec![AT_ONCE, AT_ONCE - 1, 2, 1],
         "a lot's machines that take a run are run before the next lot is asked the act, \
          so none waits on every lot's acts"
+    );
+    let between = u64::try_from(2 * AT_ONCE - 1).expect("a count of runs fits");
+    assert_eq!(
+        sent_to(&here, "away")
+            .zip(sent_to(&here, "full"))
+            .map(|(second, first)| second - first),
+        Some(10 * between),
+        "each lot's copies say they were sent as that lot was put, after every ask before it"
     );
 }
 
@@ -423,19 +490,20 @@ fn a_resume_no_link_carries_to_a_room_backs_off_and_one_its_node_refuses_waits_t
     assert_eq!(
         waits,
         [1, 2, 4].map(|times| (times * AGAIN_MS, AGAIN_MS)),
-        "a drop no link carried never reached the room, so its wait doubles as a run's \
+        "a resume no link carried never reached the room, so its wait doubles as a run's \
          that never ran; one a node refused was answered, so it is asked again each minute"
     );
+    let standing = |here: &Machine| kept_on(here, "room").map(|kept| kept["resumed"].is_null());
     assert_eq!(
-        (kept_on(&here, "room").is_some(), runs_on(&here, "room")),
-        (true, 0),
-        "the room holds its copy all the while, and is never run on"
+        (standing(&here), runs_on(&here, "room")),
+        (Some(true), 0),
+        "the room holds its copy standing all the while, and is never run on"
     );
     here.unreached = None;
     look(&mut carrier, &named, &state, at, &mut here);
     assert_eq!(
-        kept_on(&here, "room"),
-        None,
-        "its link up again, the room's node drops the copy"
+        standing(&here),
+        Some(false),
+        "its link up again, the room's node keeps the copy as resumed"
     );
 }

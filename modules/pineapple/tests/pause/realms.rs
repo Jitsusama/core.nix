@@ -14,10 +14,12 @@ pub(super) const LINK_DOWN: &str = "the room's link";
 /// named, as its client ends and what it says (mycelium's design of
 /// the act): `room` keeps a stops folder of its node's, which keeps
 /// each copy under its id and names where it came from, while its link
-/// is up; `full` holds as many as it may; `away` has no link up; `bare`
-/// was told no folder; and any other, as the Mac, is one of Joel's own
-/// that this machine never made. Words set any other way than a realm, a `--`, the machine and
-/// one word more fail as nothing here reads, so no case passes on them.
+/// is up, and refuses one sent before the copy it holds of that id;
+/// `full` holds as many as it may; `away` has no link up; `bare` was
+/// told no folder; and any other, as the Mac, is one of Joel's own that
+/// this machine never made. Words set any other way than a realm, a
+/// `--`, the machine and one word more fail as nothing here reads, so
+/// no case passes on them.
 pub(super) fn stops(machine: &mut Machine, act: &str, asked: &[&str]) -> Result<String, String> {
     let ended = |said: &str, status: u8| Err(format!("mycelium: {said} (exit status: {status})"));
     let (["--", at, last] | ["--realm", _, "--", at, last]) = asked else {
@@ -30,8 +32,22 @@ pub(super) fn stops(machine: &mut Machine, act: &str, asked: &[&str]) -> Result<
         "room" if act == "keep" => {
             let mut copy: Value = serde_json::from_str(last).expect("a record as JSON");
             let id = copy["id"].as_str().expect("a copy names its id").to_owned();
+            let key = ("room".to_owned(), id);
+            let held = machine
+                .kept
+                .get(&key)
+                .and_then(|held| held["sent"].as_u64());
+            if let (Some(held), Some(sent)) = (held, copy["sent"].as_u64())
+                && held > sent
+            {
+                let later = format!("sent at {held}, later than this one's {sent}");
+                return ended(
+                    &format!("refused: the record of that id there was {later}"),
+                    65,
+                );
+            }
             copy["carried_from"] = Value::from("here");
-            machine.kept.insert(("room".to_owned(), id), copy);
+            machine.kept.insert(key, copy);
             Ok("kept\n".to_owned())
         }
         "room" => {
