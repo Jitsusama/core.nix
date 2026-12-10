@@ -25415,8 +25415,14 @@ stands there, `"flags"` and `"ended"`. It holds no command: a hold's
 command may carry the first words its session was given, so of it the
 line keeps only `--model`, `--models`, `--provider` and `--thinking`
 with the plain name after each, and the session's id is what begins
-it again. A hold no session stands in, one two sessions claim and a
-session a host runs have no line; a host brings its own back.
+it again, and those four are read within the script a shell runs as
+that shell reads its words. A hold nobody stands in keeps the line of
+the one session its command resumes that stands in no hold, as a pi a
+shell runs does, whose process is not its hold's: read as a start
+relayed here reads a command, and only where no other hold nobody
+stands in resumes that session too. Any other hold no session stands
+in, one two sessions claim and a session a host runs have no line; a
+host brings its own back.
 
 A line is taken away, which the log says, at the look that finds its
 hold ended as asked or its session carried from here since that hold
