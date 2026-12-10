@@ -441,8 +441,8 @@ if ((after_landing)); then
   # gate can say them: every commit on main's line landed through the
   # gate that stood then, on the checks that gate named, and a check
   # main has named since is in no flake before it, so nothing can be
-  # built there to pass it. Until the change after 10 December 2026
-  # the lists here judged every landing, and from the merge that made
+  # built there to pass it. Until the change after 10 December
+  # 2026's first the lists here judged every landing, and from the merge that made
   # a twelfth check wait no main before it could be taken by main's
   # own gate. A landing whose tree holds no gate, or a gate from before
   # one answered --asks, or one that answers with anything but checks
@@ -710,7 +710,7 @@ fi
 #   which is when the last check kept there was; a later build there
 #   changes it again, so the tip's own date, which no pass comes
 #   before, is held to the thirty minutes too. Fifteen until the
-#   change after 10 December 2026: a tip is eleven minutes old as
+#   change after 10 December 2026's third: a tip is eleven minutes old as
 #   its gate ends, and from that day the landing type-checks the tip
 #   made again, up to five minutes where no build is kept, so two
 #   heads lost their pass to main moving under that check within a

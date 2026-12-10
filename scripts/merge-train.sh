@@ -72,8 +72,8 @@
 # than thirty minutes. The pass says nothing of what main gained
 # since, so land then type-checks the tip made again itself: its
 # whole tree, every target, for the machine it runs on, by the dev
-# shell's own cargo
-# (`nix develop path:TREE -c cargo check --locked --all-targets`), laid in
+# shell's own cargo (`nix develop path:TREE -c cargo check --color
+# never --locked --all-targets`), laid in
 # merge-train-check in the checkout's git folder with the build kept
 # there from one landing to the next, under a minute to about three
 # so and up to five with none kept. Only where that passes does main move
@@ -579,27 +579,72 @@ checks_laid="$(git rev-parse --path-format=absolute --git-common-dir)/merge-trai
 # under `held.breaking`, made the same way, so one landing alone takes
 # it and none takes a living one's; a process that can't be seen from
 # here, as one in another container, is taken for gone. One that
-# lives is waited for, said once. It is let go as the landing ends,
-# however it ends, and by `lets_go` once cargo has answered.
+# lives is waited for, said once, and so is one that lives and is
+# taking the folder over: until the change after 10 December 2026's
+# fourth a landing went round that one with no rest and no word. It
+# is let go as the landing ends, however it ends, and by `lets_go`
+# once cargo has answered; a landing lets go of its own hold alone,
+# where until that change it took away whoever's stood there.
+#
+# The link names the process by its number and, after a `.`, by when
+# it began, as the kernel counts that: a number is given again once
+# its process is gone, and until that change a landing waited with
+# no end for a holder killed outright whose number another process,
+# or a thread of one, had since. A number alone, as a machine with
+# no /proc writes and as landings wrote before, is read as before,
+# but none that isn't above zero, which the shell would answer for
+# as its own group. A wait ends the landing once it has lasted as
+# long as a pass carries: the gate would refuse its tip by then,
+# and a holder that neither ends nor lets go would otherwise hold
+# every landing of the checkout with it. `MERGE_TRAIN_WAITS`, a
+# number of seconds below that, shortens the wait and never
+# lengthens it.
 #
 # Whether a process lives is asked of the shell itself and of /proc,
 # never of `ps`: a room, or the sandbox these scripts' cases run in,
 # may have none on its path, and a `ps` that can't be run would read
 # every living holder as gone. The shell's `kill -0` answers for a
 # process of this user; /proc, where there is one, for another's.
-# `alive` holds the answer: 1, or nothing for one that is gone.
+# `alive` holds the answer: 1, or nothing for one that is gone;
+# `began` when process `$1` began, the twenty-second word of its
+# line in /proc past the name's `)`, or nothing where it has none
+# or has ended and waits only to be counted.
 alive=""
+began=""
+holds_as=""
+waited_turn=""
+waits_at_most=1800
+if [[ ${MERGE_TRAIN_WAITS:-} =~ ^[0-9]+$ ]] && ((MERGE_TRAIN_WAITS < waits_at_most)); then
+  waits_at_most=${MERGE_TRAIN_WAITS}
+fi
+begins() {
+  local line="" words=()
+  began=""
+  [[ -r /proc/$1/stat ]] || return 0
+  { read -r line < "/proc/$1/stat"; } 2> /dev/null || return 0
+  line=${line##*) }
+  read -r -a words <<< "${line}"
+  [[ ${words[0]:-} == Z ]] || began=${words[19]:-}
+}
 lives() {
+  local number=${1%%.*} from=""
   alive=""
-  [[ $1 =~ ^[0-9]+$ ]] || return 0
-  if kill -0 "$1" 2> /dev/null || [[ -d /proc/$1 ]]; then
+  [[ $1 != *.* ]] || from=${1#*.}
+  [[ ${number} =~ ^[1-9][0-9]*$ ]] || return 0
+  if [[ -n ${from} ]]; then
+    begins "${number}"
+    [[ ${began} != "${from}" ]] || alive=1
+  elif kill -0 "${number}" 2> /dev/null || [[ -d /proc/${number} ]]; then
     alive=1
   fi
 }
 holds_check() {
-  local held="${checks_laid}/held" by="" tries=0 waited=""
+  local held="${checks_laid}/held" by="" tries=0 doing="" since=${SECONDS}
+  waited_turn=""
   mkdir -p "${checks_laid}"
-  until ln -s "$$" "${held}" 2> /dev/null; do
+  begins "$$"
+  holds_as="$$${began:+.${began}}"
+  until ln -s "${holds_as}" "${held}" 2> /dev/null; do
     if ! by=$(readlink "${held}" 2> /dev/null); then
       tries=$((tries + 1))
       ((tries > 3)) || continue
@@ -607,31 +652,44 @@ holds_check() {
         "type-checked here and nothing landed." >&2
       exit 1
     fi
+    doing="type-checking its tip"
     lives "${by}"
-    if [[ -n ${alive} ]]; then
-      [[ -n ${waited} ]] ||
-        echo "merge-train: another landing in this checkout, process ${by}," \
-          "is type-checking its tip: this one waits for it." >&2
-      waited=1
-      sleep 1
-    elif ln -s "$$" "${held}.breaking" 2> /dev/null; then
-      by=$(readlink "${held}" 2> /dev/null) || by=""
-      lives "${by}"
-      [[ -z ${by} || -n ${alive} ]] || rm -f "${held}"
-      rm -f "${held}.breaking"
-    elif by=$(readlink "${held}.breaking" 2> /dev/null); then
+    if [[ -z ${alive} ]]; then
+      if ln -s "${holds_as}" "${held}.breaking" 2> /dev/null; then
+        by=$(readlink "${held}" 2> /dev/null) || by=""
+        lives "${by}"
+        [[ -z ${by} || -n ${alive} ]] || rm -f "${held}"
+        rm -f "${held}.breaking"
+        continue
+      fi
+      by=$(readlink "${held}.breaking" 2> /dev/null) || continue
       lives "${by}"
       if [[ -z ${alive} ]]; then
         echo "merge-train: a landing that ended as it took over ${held} left" \
           "${held}.breaking, so nothing landed: remove it and land again." >&2
         exit 1
       fi
+      doing="taking the folder its tip is checked in"
     fi
+    [[ -n ${waited_turn} ]] ||
+      echo "merge-train: another landing in this checkout, process ${by%%.*}," \
+        "is ${doing}: this one waits for it." >&2
+    waited_turn=1
+    if ((SECONDS - since >= waits_at_most)); then
+      echo "merge-train: process ${by%%.*} has held ${held} for the" \
+        "$((SECONDS - since)) seconds this landing waited, as long as a pass" \
+        "carries or as it was told to wait, so nothing landed. Where that" \
+        "process is no landing, end it or remove ${held}; then land again." >&2
+      exit 1
+    fi
+    sleep 1
   done
   trap lets_go EXIT
 }
 lets_go() {
-  rm -f "${checks_laid}/held"
+  local by=""
+  by=$(readlink "${checks_laid}/held" 2> /dev/null) || by=""
+  [[ ${by} != "${holds_as}" ]] || rm -f "${checks_laid}/held"
   trap - EXIT
 }
 
@@ -649,12 +707,26 @@ lets_go() {
 # is this script, as the header says to run it, and none of it is
 # cargo's. Its words are asked in no colour, whatever the shell
 # asks of cargo, since its no is read off them: until the change
-# after 10 December 2026 a tip that didn't compile, said in colour,
-# was named to build the checks at. Cargo says nothing until it has
-# ended, so the landing says first that it asks.
+# after 10 December 2026's third a tip that didn't compile, said in
+# colour, was named to build the checks at. It is asked so on
+# cargo's own line as well as through the shell, which a dev shell
+# could set otherwise. Cargo says nothing until it has
+# ended, so the landing says first that it asks. A landing that
+# waited its turn reads main once more before it asks: the one it
+# waited for has likely moved main, and until the change after 10
+# December 2026's fourth cargo was asked of a tip that could no
+# longer land. `main_moved` then says so, and nothing was asked.
+main_moved=""
 type_checks() {
   local passed_at=$1 tip=$2 tree="${checks_laid}/tree" said="" ended=0 first place
+  main_moved=""
   holds_check
+  if [[ -n ${waited_turn} ]] && git fetch -q --no-tags origin "${main_fetched}" &&
+    ! git merge-base --is-ancestor "${main_ref}" "${tip}"; then
+    lets_go
+    main_moved=1
+    return 0
+  fi
   echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again, is" \
     "type-checked before it lands, and cargo says nothing until it ends:" \
     "up to five minutes where no build is kept here yet, fewer where one is." >&2
@@ -668,7 +740,8 @@ type_checks() {
     exit 1
   fi
   said=$(cd "${tree}" && CARGO_TARGET_DIR="${checks_laid}/target" CARGO_TERM_COLOR=never \
-    nix develop "path:${tree}" -c cargo check --locked --all-targets 2>&1 < /dev/null) ||
+    nix develop "path:${tree}" -c cargo check --color never --locked --all-targets \
+    2>&1 < /dev/null) ||
     ended=$?
   lets_go
   ((ended)) || return 0
@@ -685,7 +758,8 @@ type_checks() {
   fi
   echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again," \
     "couldn't be type-checked here, so nothing landed: \`nix develop" \
-    "path:${tree} -c cargo check --locked --all-targets\` ended ${ended}" \
+    "path:${tree} -c cargo check --color never --locked --all-targets\`" \
+    "ended ${ended}" \
     "with no word from" \
     "cargo that it doesn't compile, saying last: ${said##*$'\n'}" >&2
   echo "merge-train: so the pass at ${passed_at:0:12} carries nowhere by" \
@@ -855,6 +929,10 @@ land_train() {
   # the pass was kept before main gained what the tip now holds.
   if [[ -n ${passed_at} ]]; then
     type_checks "${passed_at}" "${tip}"
+    if [[ -n ${main_moved} ]]; then
+      lay_once_more "${passed_at}" "${tip}"
+      return
+    fi
   fi
   if ! git push -q origin "${tip}:refs/heads/main"; then
     # What the remote has now says what the push did, whatever it said:
