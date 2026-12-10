@@ -14,7 +14,8 @@
 //! failed included, since a run can fail after its script wrote the stop
 //! there; one that never held it is given nothing. A stop no longer kept
 //! here, such as one read from an answer that couldn't be read, forgotten
-//! once the answer could be, is taken away from each machine given it.
+//! once the answer could be, is ended on each machine given it: kept as
+//! resumed by a machine's node, and taken away where a run holds it.
 //! Only a record the machine says isn't there is kept no longer: one
 //! torn by a power loss keeps its copies, nobody having resumed it,
 //! and so does every stop while the stops' folder can't be looked
@@ -171,7 +172,9 @@ pub enum Gift {
     Stop,
     /// The stop, resumed.
     Resume,
-    /// The stop taken away, since it is no longer kept here.
+    /// The stop's end, since it is no longer kept here: a resumed
+    /// copy kept by a machine's node, or the copy a run wrote taken
+    /// away.
     Removal,
 }
 
@@ -240,7 +243,7 @@ pub struct Carrier {
 /// which is said apart, since a node that refused did answer.
 pub(super) struct Failed {
     pub(super) why: String,
-    pub(super) never_ran: bool,
+    never_ran: bool,
     alone: bool,
     refused: bool,
 }
@@ -248,9 +251,9 @@ pub(super) struct Failed {
 impl Failed {
     /// Whether what was asked may have landed there all the same, so
     /// that its undoing is owed: not where mycelium never ran it or put
-    /// it to no node, nor where the failure is the stop's alone, each
-    /// cause of which leaves nothing there. A cause named the stop's
-    /// alone that may leave something there is to be told apart here.
+    /// it to no node, nor where the failure is the stop's alone, which
+    /// leaves there what was there. What that is can't be said here of
+    /// an end a node refused, which its caller notes so (`take_away`).
     pub(super) fn may_have_landed(&self) -> bool {
         !(self.never_ran || self.alone)
     }
@@ -414,13 +417,13 @@ impl Carrier {
             .unwrap_or_else(|| Note::read(state, name))
     }
 
-    /// Notes, before the stop kept under `name` is put to `lacking`,
-    /// each of them `note` doesn't name, as one asked, which may hold it, and
-    /// when its next copy says it was sent: no sooner than now, and
-    /// later than the last put for it, whatever the clock reads
-    /// (`note.rs`). A note that can't be written is unsaid here: the
-    /// give's own note, written once it has answered, says so and is
-    /// kept in memory in its place.
+    /// Notes, before the stop kept under `name`, or its end, is put to
+    /// `lacking`, each of them `note` doesn't name, as one asked,
+    /// which may hold it, and when its next copy says it was sent: no
+    /// sooner than now, and later than the last put for it, whatever
+    /// the clock reads (`note.rs`). A note that can't be written is
+    /// unsaid here: the give's own note, written once it has answered,
+    /// says so and is kept in memory in its place.
     fn owed(here: Here<'_>, runs: &dyn Runs, name: &str, note: &mut Note, lacking: &[Reached]) {
         if lacking.is_empty() {
             return;
@@ -609,19 +612,35 @@ impl Carrier {
         carried
     }
 
-    /// Takes the stop kept under `name` away from each machine it was
-    /// given to, since it is kept here no longer, and forgets each machine
-    /// it was taken from.
+    /// Ends the stop kept under `name` on each machine it was given to,
+    /// since it is kept here no longer, and forgets each machine that
+    /// took its end: a node keeps a bare copy that says it was resumed,
+    /// sent later than the last copy put for the stop and noted so
+    /// before it is put, as a stop's is, and a machine that takes a
+    /// run has the copy it was given taken away.
     fn take_away(&mut self, here: Here<'_>, runs: &mut dyn Runs, name: &str) -> Vec<Carried> {
-        let note = self.given(here.state, name);
-        let mut sent = note.sent;
+        let mut note = self.given(here.state, name);
         let (mut kept, taking): (Vec<_>, Vec<_>) = note
             .machines
-            .into_iter()
+            .iter()
+            .cloned()
             .partition(|(target, _)| self.waits(&target.machine, here.at, Gift::Removal, name));
         let targets: Vec<Reached> = taking.iter().map(|(target, _)| target.clone()).collect();
+        // Until its end answers, each is noted as asked, holding the
+        // stop or its end: the same record kept here again is then
+        // given there anew, where the note took its write.
+        for (target, holds) in &mut note.machines {
+            if targets.iter().any(|one| one.machine == target.machine) {
+                *holds = note::asking();
+            }
+        }
+        // A stop heard again while a machine is owed this end is so sent
+        // after it, whatever the clock reads, where the note took its write.
+        Self::owed(here, runs, name, &mut note, &targets);
+        let mut sent = note.sent;
         let takers = &mut self.takers;
-        let answers = node::give(here, runs, &targets, name, Act::Drop, takers, &mut sent);
+        let act = Act::End(here.host, here.at);
+        let answers = node::give(here, runs, &targets, name, act, takers, &mut sent);
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
         for ((target, holds), answer) in taking.into_iter().zip(answers) {
@@ -633,10 +652,19 @@ impl Carrier {
                 name,
                 failed.as_ref(),
             );
-            let failed = failed.map(|failed| failed.why);
-            if failed.is_some() {
-                kept.push((target.clone(), holds));
+            if let Some(failed) = &failed {
+                // An end that may have landed leaves its machine holding the
+                // stop or its end; one its node refused leaves there what was
+                // there, which the note can't say (the stop, a later copy or
+                // none); one never sent leaves what it held.
+                let held = if failed.may_have_landed() || failed.refused {
+                    Value::Null
+                } else {
+                    holds
+                };
+                kept.push((target.clone(), held));
             }
+            let failed = failed.map(|failed| failed.why);
             carried.push(Carried {
                 name: name.to_owned(),
                 machine: target.machine,

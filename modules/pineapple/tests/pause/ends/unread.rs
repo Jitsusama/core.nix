@@ -121,7 +121,8 @@ const WAYS: [(&str, &str, &str); 3] = [
 const UNTIL_READ: &str = "until a look reads it, or finds it taken away as one that will \
                           never read has to be, which undoes it here alone: what it holds \
                           on each machine it reached holds on until its record there is \
-                          resumed and any starts the stop itself refused there are let go";
+                          resumed, or dropped where the machine's own node keeps its \
+                          stops, and any starts the stop itself refused there are let go";
 
 /// What ends the wait on a folder a look couldn't list, where a record
 /// taken away is never found gone.
@@ -132,11 +133,12 @@ const UNTIL_LISTED: &str = "until a look lists the folder, which taking the reco
 /// here is a record of the stop to ask them with.
 const HOLDS_ON: &str = "the stop's record here is gone or is none of its own, so nothing \
                         here can ask a resume there: what the stop holds there holds on \
-                        until the stop's record is back here, resumed, which asks the \
-                        resume there and ends this telling; resuming its record there, and \
-                        letting go any starts the stop itself refused there as mycelium \
-                        starts resume does for their realm, ends the hold there and not \
-                        this telling";
+                        until its record is back here, resumed, which asks one there and \
+                        ends this telling; resuming it there, or dropping it from here by \
+                        mycelium [--realm REALM] stops drop -- MACHINE ID, \
+                        where its node keeps it, and letting go any starts the stop \
+                        refused there as mycelium starts resume does for their realm, \
+                        ends the hold there, not this telling";
 
 /// Leaves the record of the stop under `state` unread, in the `way`
 /// [`WAYS`] names, until what this answers is dropped; none where a

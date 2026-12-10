@@ -19,14 +19,14 @@ use super::{LATER, NAME, kept_on, look, naming, sent_to};
 
 /// Whether the copy the room's node keeps stands, and when it says it
 /// was sent.
-fn stands_as_sent(here: &Machine) -> Option<(bool, u64)> {
+pub(super) fn stands_as_sent(here: &Machine) -> Option<(bool, u64)> {
     let kept = kept_on(here, "room")?;
     Some((kept["resumed"].is_null(), kept["sent"].as_u64()?))
 }
 
 /// The fake machine, keeping the note of the stop under `state` as
 /// each thing is asked of it.
-fn peeking(state: &Path) -> Peeking {
+pub(super) fn peeking(state: &Path) -> Peeking {
     Peeking {
         machine: machine(),
         record: state.join(format!("carried/{NAME}.json")),
@@ -38,7 +38,7 @@ fn peeking(state: &Path) -> Peeking {
 
 /// The note as it stood when a node was first asked anything, among
 /// what `here` was asked from its `from`th ask on.
-fn noted_at_first_put(here: &Peeking, from: usize) -> Value {
+pub(super) fn noted_at_first_put(here: &Peeking, from: usize) -> Value {
     let asks = here.machine.asked.iter().skip(from);
     let mut puts = asks.zip(here.held.iter().skip(from));
     puts.find(|(ask, _)| ask.starts_with("mycelium stops "))
@@ -517,20 +517,28 @@ fn a_stop_heard_again_while_a_machine_is_owed_its_end_is_sent_later_than_its_las
     let record = heard("slack:C1:1.000000");
     keep(&state, NAME, &record);
     let named = naming(&["room"]);
-    let mut here = machine();
+    let mut here = peeking(&state);
     let mut carrier = Carrier::default();
     let ahead = 5 * AGAIN_MS;
-    look(&mut carrier, &named, &state, ahead, &mut here);
+    carrier.carry(&named, &state, "here", ahead, &mut here);
     fs::remove_file(state.join(format!("stops/{NAME}.json"))).expect("forgotten here");
     // The clock here stepped back, and no link carries the end to the
     // room, so it is owed there and the stop's note is kept.
-    here.unreached = Some(LINK_DOWN);
-    look(&mut carrier, &named, &state, 5_000, &mut here);
+    here.machine.unreached = Some(LINK_DOWN);
+    let asked = here.machine.asked.len();
+    carrier.carry(&named, &state, "here", 5_000, &mut here);
+    let peeked = noted_at_first_put(&here, asked);
+    let mut here = here.machine;
     let noted = json(&state.join(format!("carried/{NAME}.json")));
     assert_eq!(
-        (stands_as_sent(&here), &noted["machines"][0]["machine"]),
-        (Some((true, ahead)), &json!("room")),
-        "the room's node holds the copy it was given still, and is noted as owed its end"
+        (
+            stands_as_sent(&here),
+            &noted["machines"][0]["machine"],
+            &peeked["sent"]
+        ),
+        (Some((true, ahead)), &json!("room"), &json!(ahead + 1)),
+        "the room's node holds the copy it was given still, and is noted as owed its \
+         end, whose stamp, after that copy's, was noted as the first node was asked it"
     );
     let mut widened = record.clone();
     widened["reaches"] = json!(["everything"]);
@@ -544,9 +552,19 @@ fn a_stop_heard_again_while_a_machine_is_owed_its_end_is_sent_later_than_its_las
             stands_as_sent(&here),
             kept_on(&here, "room").map(|kept| kept["reaches"].clone())
         ),
-        (Some((true, ahead + 1)), Some(json!(["everything"]))),
-        "heard again and wider, the stop is put to the room as sent after the copy it \
-         holds, not as the clock reads, so its node keeps it as it now stands"
+        (Some((true, ahead + 2)), Some(json!(["everything"]))),
+        "heard again and wider, the stop is put to the room as sent after the end it \
+         was owed, not as the clock reads, so its node keeps it as it now stands"
+    );
+    fs::remove_file(state.join(format!("stops/{NAME}.json"))).expect("forgotten again");
+
+    look(&mut carrier, &named, &state, 6_000 + AGAIN_MS, &mut here);
+
+    assert_eq!(
+        stands_as_sent(&here),
+        Some((false, ahead + 3)),
+        "and its end is kept there as resumed, sent after the copy the node holds \
+         whatever the clock reads"
     );
 }
 
