@@ -1443,6 +1443,63 @@ fn a_join_started_again_as_its_last_window_goes_follows_the_session_a_carry_took
     );
 }
 
+// A join whose try begins with a window on its hold asked the node
+// once which session the hold lists, so one the node came to list a
+// moment later was never learnt while that window stayed, and a
+// carry that took it then was not followed once the window closed
+// (Joel's two cloud sessions, 9 December 2026). The join is now told
+// by its node as the session comes to be listed, on no clock.
+#[test]
+fn a_window_opened_before_its_session_is_listed_is_told_it_once_it_is_and_follows_it() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let empty = serde_json::json!({"SessionsChanged": {"sessions": []}});
+    *node.lists.lock().expect("no thread panicked") = empty.to_string();
+    let _holder = holder_told(
+        home.path(),
+        "late1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let waits = |what: &str| {
+        let waited = node.watching.recv_timeout(PATIENCE);
+        assert!(waited.is_ok(), "never: {what}");
+    };
+    waits("the join watches the node");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let mut first = window(&held, "late1");
+    sees(&mut first, "far joined");
+    waits("the join, a window on it and no session seen, is to be told of one");
+    assert!(
+        !held.join("late1.seat").exists(),
+        "no session is kept before the node lists one"
+    );
+    node.says
+        .send(listed())
+        .expect("the node says the session is listed");
+    let kept = until("the join keeps the session the node came to list", || {
+        fs::read_to_string(held.join("late1.seat"))
+            .ok()
+            .filter(|kept| kept.ends_with('\n'))
+    });
+    assert_eq!(kept, "0e50 skiff 5e55\n", "the session, where it was seen");
+
+    // The carry: from here on the node lists the session on kestrel
+    // alone, to whoever asks or watches.
+    let words = kestrel_words(home.path());
+    let there = seat_on("kestrel", "0e50", "idle", &words);
+    let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
+    *node.lists.lock().expect("no thread panicked") = all.to_string();
+    drop(first);
+    waits("the join started again watches the node");
+
+    let pointed = says(&held.join("late1.json"), |said| {
+        said["command"] == serde_json::json!(words)
+    });
+    assert_eq!(pointed["joined"], 0, "with no window on it: {pointed}");
+}
+
 // A hold a carry leaves here is given the join as its program while
 // the person's window is on it, so that join starts joined: it never
 // waits, watches nothing and sees no session in its hold. It asks
