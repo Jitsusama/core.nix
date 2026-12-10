@@ -8708,7 +8708,7 @@ fn carried_starts_nowhere(to: &str) -> String {
 
 /// The sessions a node might carry to ease itself, each by id, address
 /// and quest, and the machines it might carry them to, by name.
-type Bound = (Vec<(String, String, Option<String>)>, Vec<String>);
+type Bound = (Vec<(String, String, Option<String>)>, Vec<(String, bool)>);
 
 /// What a carry of `address` to `to` is refused with where `to` was
 /// made for another asker and agent-rooms doesn't name it
@@ -18372,8 +18372,11 @@ impl<S: Store> Shared<S> {
 
     /// Why this node, a room, carries no seat of `quest` to `to` to
     /// ease itself, by what its own disk says the room beside would
-    /// refuse the seat's start for, since nobody asks that room
-    /// before the seat is told. `quest` is no quest's id, so no
+    /// refuse the seat's start for. The carry asks that room before
+    /// the seat is told ([`Self::weighed_there`]); this is judged
+    /// first, so the look passes the room over, no ask is spent on a
+    /// carry this room knows it won't make, and what can't be read
+    /// here refuses rather than asks. `quest` is no quest's id, so no
     /// record holds it, and it goes into no reason. Or this machine
     /// shares none of it itself ([`shared_here`]): that room starts
     /// a seat only of a quest its own record says this room was
@@ -18471,7 +18474,8 @@ impl<S: Store> Shared<S> {
 
     /// What [`Self::eased_to_no_more`] asks of: each of `here`, this
     /// machine's sessions, by id, address and quest, and each other of
-    /// `machines` by name; its own, to read on another thread.
+    /// `machines` by name, with whether it declares that its launcher
+    /// makes an arrival a session; its own, to read on another thread.
     fn eased_bound(&self, here: &[&Session], machines: &[facts::Machine]) -> Bound {
         let sessions = here
             .iter()
@@ -18484,7 +18488,11 @@ impl<S: Store> Shared<S> {
         let others = machines
             .iter()
             .filter(|one| one.name != self.machine)
-            .map(|one| one.name.clone())
+            .map(|one| {
+                let said = one.declared.as_ref();
+                let arrives = said.is_some_and(|said| !said.arrives_fenced.is_none());
+                (one.name.clone(), arrives)
+            })
             .collect();
         (sessions, others)
     }
@@ -18495,7 +18503,10 @@ impl<S: Store> Shared<S> {
     /// ([`Self::taken_back_from`]), which is a file read, on a room
     /// (`room`) what its own disk says a room beside would refuse
     /// the session's start for, by the quest the session says
-    /// ([`Self::never_given`]), another, a room
+    /// ([`Self::never_given`]), a room beside this one that doesn't
+    /// declare that its launcher makes an arrival a session
+    /// ([`Self::arrives_beside`]), which the carry refuses before it
+    /// asks that room anything, a room
     /// made for another asker that agent-rooms doesn't name
     /// ([`Self::carry_floor`]), and a machine of `full`, which holds
     /// the sessions it holds at most ([`full_among`]), counted by what
@@ -18509,17 +18520,26 @@ impl<S: Store> Shared<S> {
         room: bool,
     ) -> ease::KeptFrom {
         let mut kept = ease::KeptFrom::new();
+        // Read once a look: which machine is a room beside is this
+        // machine's record of its maker, the same for every session.
+        let unsaid: Vec<&String> = machines
+            .iter()
+            .filter(|(to, arrives)| !arrives && self.is_a_room_beside(to))
+            .map(|(to, _)| to)
+            .collect();
         for (id, address, quest) in here {
             // On a room, whatever the seat says, none too: what is
             // no quest's id is refused as that, and goes into no
             // reason.
             let given = room.then(|| quest.as_deref().unwrap_or_default());
-            for to in machines {
+            for (to, _) in machines {
                 let taken = quest
                     .as_deref()
                     .and_then(|quest| self.taken_back_from(quest, to))
                     .or_else(|| self.never_given(given?, to));
+                let unsaid = unsaid.contains(&to);
                 let why = taken
+                    .or_else(|| unsaid.then(|| self.arrives_beside(to, address).err())?)
                     .or_else(|| self.carry_floor(to, address).err())
                     .or_else(|| Some(full_for_a_carry(to, *full.get(to)?, address)));
                 if let Some(why) = why {

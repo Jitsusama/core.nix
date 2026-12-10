@@ -10034,7 +10034,9 @@ it, and with none of that quest's own trees. Where whether it
 shares the quest, or what its maker said of the rooms beside it,
 can't be read, no room is taken, and the log alone says why, once
 each time the fault comes. The look leaves out a room never given
-the quest and tries the next, and carries nowhere a seat that says
+the quest, and one that doesn't say `arrives_fenced`, in the words
+the carry refuses it by (A Session Carrying Itself), and tries the
+next, and carries nowhere a seat that says
 no quest's id. This is the room's own word of what the room beside
 would refuse: that room judges the arrival by its own record, so a
 start may still be refused there. Any other node serving no quests'
