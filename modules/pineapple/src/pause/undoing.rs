@@ -155,7 +155,7 @@ pub(super) const NO_RECORD: &str = "the stop's record here is gone or is none of
      nothing here can ask a resume there: what the stop holds there holds on until the \
      stop's record is back here, resumed, which asks the resume there and ends this \
      telling; resuming its record there, or dropping it from here by mycelium stops \
-     drop where its node keeps it, and letting go any starts the stop itself refused \
+     drop MACHINE ID where its node keeps it, and letting go any starts the stop itself refused \
      there as mycelium starts resume does for their realm, ends the hold there and not \
      this telling";
 

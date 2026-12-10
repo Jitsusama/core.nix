@@ -1,10 +1,10 @@
 //! A stop given to a machine whose own node keeps its stops: asked of the
 //! node first, as a keep of the record as it is, standing or resumed,
-//! and a drop once it is kept here no longer, and run there only where
-//! the node says the act isn't for its machine, or at once where the
-//! machine is known to take a run (`takers.rs`). Joel's own stop on
-//! everything asks each machine's node first too, at every ask, and
-//! knows none.
+//! and of a bare resumed copy once it is kept here no longer, and run
+//! there only where the node says the act isn't for its machine, or at
+//! once where the machine is known to take a run (`takers.rs`). Joel's
+//! own stop on everything asks each machine's node first too, at every
+//! ask, and knows none.
 
 use std::fs;
 use std::path::Path;
@@ -19,6 +19,7 @@ use super::realms::LINK_DOWN;
 use super::{Machine, asked_with, json, machine, plan, scratch};
 
 mod all;
+mod ended;
 mod refused;
 mod sent;
 mod takers;

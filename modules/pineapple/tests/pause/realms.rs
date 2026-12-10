@@ -11,12 +11,34 @@ use super::Machine;
 /// What a case sets as `unreached` to have the link to `room` down.
 pub(super) const LINK_DOWN: &str = "the room's link";
 
+/// What a case sets as `unreached` to have `room` keep what it is
+/// handed and its answer lost on the way back.
+pub(super) const ANSWER_LOST: &str = "the room's answer";
+
+/// The fields a node keeps of a stop, and of when it was resumed: a
+/// record holding any other is refused before it is asked of a link
+/// (mycelium's `src/stop_kept.rs` at 72485992), and needs none but
+/// its id.
+const KEPT: [&str; 8] = [
+    "id", "shadow", "said_by", "where", "words", "reaches", "resumed", "sent",
+];
+
+/// The first field of `copy` no node keeps, where it holds one.
+fn unkept(copy: &Value) -> Option<&String> {
+    fn among<'a>(of: &'a Value, kept: &[&str]) -> Option<&'a String> {
+        let mut fields = of.as_object()?.keys();
+        fields.find(|field| !kept.contains(&field.as_str()))
+    }
+    among(copy, &KEPT).or_else(|| among(&copy["resumed"], &["at", "by"]))
+}
+
 /// What mycelium answers an act on the stops another machine's node
 /// keeps, `asked` after `stops keep`, by the machine
 /// named, as its client ends and what it says (mycelium's design of
 /// the act): `room` keeps a stops folder of its node's, which keeps
 /// each copy under its id and names where it came from, while its link
-/// is up, and refuses one sent before the copy it holds of that id;
+/// is up, takes no record that holds a field no node keeps, and
+/// refuses one sent before the copy it holds of that id;
 /// `full` holds as many as it may; `slow` didn't answer in time, so
 /// whether it kept the copy isn't known; `away` has no link up; `bare` was
 /// told no folder; and any other, as the Mac, is one of Joel's own that
@@ -41,6 +63,10 @@ pub(super) fn stops(machine: &mut Machine, act: &str, asked: &[&str]) -> Result<
         "room" => {
             let mut copy: Value = serde_json::from_str(last).expect("a record as JSON");
             let id = copy["id"].as_str().expect("a copy names its id").to_owned();
+            if let Some(field) = unkept(&copy) {
+                let none = format!("a room keeps no field {field:?} of a stop");
+                return ended(&format!("unasked: {none}"), 64);
+            }
             let key = ("room".to_owned(), id);
             let held = machine
                 .kept
@@ -57,6 +83,9 @@ pub(super) fn stops(machine: &mut Machine, act: &str, asked: &[&str]) -> Result<
             }
             copy["carried_from"] = Value::from("here");
             machine.kept.insert(key, copy);
+            if machine.unreached == Some(ANSWER_LOST) {
+                return ended("unknown: room didn't answer within 30 s", 75);
+            }
             Ok("kept\n".to_owned())
         }
         "full" => ended("refused: full holds 256 stops already", 65),
