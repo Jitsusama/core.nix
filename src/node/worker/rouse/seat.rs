@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 
+use jiff::Timestamp;
 use serde_json::Value;
 
 use crate::node::worker::stands;
@@ -32,7 +33,8 @@ pub(super) struct Seat {
     /// name, and each name a session held here that goes by that
     /// one goes by: one that runs or parked on a machine in reach
     /// or, where none such goes by it, one out of reach
-    /// ([`Reach`]), less each name a session in reach goes by.
+    /// ([`Reach`]), less each name a session in reach goes by and
+    /// each it left ([`Held::left`]).
     leader: Vec<String>,
     /// Whether its process runs, in a turn or waiting for one.
     pub(super) runs: bool,
@@ -203,13 +205,74 @@ pub(super) struct Leads {
 /// below any of one that stands, also one that says none leads
 /// it, and one out of reach may have ended unseen, so its word is
 /// below any of one in reach; and a session that names none says
-/// nothing of who leads one beside it that names one. Sessions
-/// are read by id, so which of two of one rank is read last is no
+/// nothing of who leads one beside it that names one. Of two that
+/// ended, alike in that, the one whose presence was written later
+/// left the address last, where each says a time that reads, and
+/// one that says none is below one that says one. Sessions are
+/// read by id, so which of two of one rank is read last is no
 /// judgement of either.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Rank {
     reach: Reach,
     names: bool,
+    /// When the presence of one that ended says it was written.
+    ended: Option<Timestamp>,
+}
+
+/// A session a node holds, as who leads whom is read from it.
+struct Held<'a> {
+    session: &'a Session,
+    /// Its seat, where it is one of this machine's.
+    seat: Option<Seat>,
+    reach: Reach,
+    /// What it goes by.
+    names: Vec<String>,
+    /// When its presence says it was written, where it says a time
+    /// that reads: its own word, which its harness sets as it
+    /// writes the presence anew, at each start of its process and
+    /// each change of what it says, and which stands still while
+    /// it waits.
+    written: Option<Timestamp>,
+}
+
+/// When the presence of each session that ended says it was
+/// written, with what that session went by.
+type Ends = [(Timestamp, Vec<String>)];
+
+impl<'a> Held<'a> {
+    fn of(session: &'a Session, here: Here<'_>) -> Self {
+        let seat = (session.machine == here.0).then(|| Seat::of(session));
+        let names = (seat.as_ref()).map_or_else(|| goes_by(session), |seat| seat.addresses.clone());
+        let written =
+            (session.presence.get("at").and_then(Value::as_str)).and_then(|at| at.parse().ok());
+        Self {
+            session,
+            seat,
+            reach: Reach::of(session, here),
+            names,
+            written,
+        }
+    }
+
+    /// Whether it has left `name`, one it lists: it is out of
+    /// reach, so it may have ended unseen, and a session that
+    /// ended went by `name` and says a later time than its own,
+    /// so that one took the name up after it. One in reach holds
+    /// each name it lists whatever an ended one says, since a
+    /// session that waits writes no presence anew. Where its own
+    /// time does not read nothing is left, and an end that says
+    /// none that reads is in no `ends`: a seat woken once for a
+    /// name its leader left costs less than one left asleep on
+    /// its leader's question.
+    fn left(&self, name: &str, ends: &Ends) -> bool {
+        let later = |own: Timestamp| {
+            let took = |(at, names): &(Timestamp, Vec<String>)| {
+                *at > own && names.iter().any(|one| one.eq_ignore_ascii_case(name))
+            };
+            ends.iter().any(took)
+        };
+        self.reach == Reach::Out && self.written.is_some_and(later)
+    }
 }
 
 impl Leads {
@@ -226,30 +289,39 @@ impl Leads {
 /// up, and its other names are no names of that one. What it said
 /// of who leads it stands, since word of its end is judged after.
 /// A park of this machine's that an earlier boot wrote is out of
-/// reach in both, until its session is begun again.
+/// reach in both, until its session is begun again. And a session
+/// out of reach holds no name it left ([`Held::left`]): it lends
+/// none such, holds none for a seat that says it, and says nothing
+/// of who leads it.
 pub(super) fn read<'a>(
     sessions: impl Iterator<Item = &'a Session>,
     here: Here<'_>,
 ) -> (Vec<Seat>, Leads) {
+    let held: Vec<_> = sessions.map(|session| Held::of(session, here)).collect();
+    let ended = |one: &Held<'_>| (one.reach == Reach::Ended).then_some(one.written).flatten();
+    let ends: Vec<_> = (held.iter())
+        .filter_map(|one| Some((ended(one)?, one.names.clone())))
+        .collect();
     let (mut seats, mut said, mut names) = (Vec::new(), HashMap::new(), Vec::new());
-    for session in sessions {
-        let seat = (session.machine == here.0).then(|| Seat::of(session));
-        let mut its =
-            (seat.as_ref()).map_or_else(|| goes_by(session), |seat| seat.addresses.clone());
-        let reach = Reach::of(session, here);
+    for one in held {
         let rank = Rank {
-            reach,
-            names: session.orchestrated_by.as_deref().is_some_and(may_name),
+            reach: one.reach,
+            names: one.session.orchestrated_by.as_deref().is_some_and(may_name),
+            ended: ended(&one),
         };
+        let mut its: Vec<String> = (one.names.iter())
+            .filter(|name| !one.left(name, &ends))
+            .cloned()
+            .collect();
         for led in &its {
             if said.get(led).is_none_or(|(kept, _)| rank >= *kept) {
-                said.insert(led.clone(), (rank, session.orchestrated_by.clone()));
+                said.insert(led.clone(), (rank, one.session.orchestrated_by.clone()));
             }
         }
-        seats.extend(seat);
-        if reach > Reach::Ended {
-            its.push(session.id.clone());
-            names.push((reach, its));
+        seats.extend(one.seat);
+        if one.reach > Reach::Ended {
+            its.push(one.session.id.clone());
+            names.push((one.reach, its));
         }
     }
     for seat in &mut seats {
