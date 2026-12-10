@@ -1755,7 +1755,7 @@ async fn run_paced(
     let mut changes = store.changes()?;
     let mut writing = Counted::new(writing, now());
     if keeper {
-        writing.reaches_copies();
+        writing.reaches_copies(copies::Side::Dialled);
     }
     // Bound after the writer, so it is let go ahead of it: what
     // carries the link is looked at for its end before this end
@@ -1790,6 +1790,17 @@ async fn run_paced(
     let other = taken(other, starting.as_ref());
     let (other, from_a_way) = over_a_way(other, membership);
     let other = unkeyed(other, membership);
+    // The machine this node is told keeps copies and dials it, let
+    // in by a key whose line says so, has no record kept: by the
+    // node's start line and the key's line both, and never by this
+    // link's word alone. Its hello made nobody here, and from here
+    // on the writer holds back every frame this end doesn't say
+    // over that link ([`copies`]).
+    let record = copies::dials_in_as(&store, membership.keeps_copies(), &other.machine);
+    let other = copies::made_nobody(other, record);
+    if record == copies::Record::LeftOut {
+        writing.reaches_copies(copies::Side::DialledIn);
+    }
 
     // Whether the other end's name is more than its hello's word: a
     // key its link came in by proved it, or this node's dial pins the
@@ -1854,11 +1865,8 @@ async fn run_paced(
     if let Some(held) = &keeps_copies {
         earlier_record_taken_away(&store, held);
     }
-    // The machine this node is told keeps copies and dials it, let
-    // in by a key whose line says so, has no record kept: by the
-    // node's start line and the key's line both, and never by this
-    // link's word alone.
-    let record = copies::dials_in_as(&store, membership.keeps_copies(), &other.machine);
+    // A record an earlier link left of the machine this node is
+    // told keeps copies and dials it goes ahead of its admission.
     if record == copies::Record::LeftOut {
         copies::record_left_taken_away(&store, &other.machine);
     }
@@ -1912,6 +1920,11 @@ async fn run_paced(
     } else {
         waiting::Waiting::default()
     };
+    // Nothing is said of a quest, either way, over the link of the
+    // machine this node is told keeps copies and dials it: so this
+    // end carries none with it, as an end of a node that shares
+    // none does, and nothing is read, booked or waited for there.
+    let shares = shares.filter(|_| record == copies::Record::Kept);
     let sharing = shares.is_some();
     let ledgers = shares.as_ref().map(Places::ledgers);
     let places = shares.clone();
@@ -5452,9 +5465,9 @@ struct End<S: Store> {
     unsaid: store::Revived,
     /// Whether a record is kept of the other machine. None is of
     /// the one this node is told keeps copies and dials it, let in
-    /// by a key whose line says so, though all else crosses this
-    /// link as any machine's ([`copies::dials_in_as`]). Read where
-    /// what it says of its machine would be put, and nowhere else.
+    /// by a key whose line says so ([`copies::dials_in_as`]). It is
+    /// this end's mark of such a link, by which it is the end that
+    /// machine dialled ([`Self::copies`]).
     record: copies::Record,
     /// Whether this end carries quests with the other now.
     homed: Homed,
@@ -6504,7 +6517,7 @@ impl<S: Store> End<S> {
         // them, and they are said again only as they move. The
         // machine that keeps copies is said none: no presence is
         // read for it after this, so none said here would move.
-        if self.unstubbed.is_none() && !self.homed.keeps_copies() {
+        if self.unstubbed.is_none() && self.copies().is_none() {
             self.linked.here = stubs::linked(&reading.presences, &self.other);
         }
         let living = living.into_keys().collect();
@@ -7091,37 +7104,85 @@ impl<S: Store> End<S> {
         taken
     }
 
+    /// Which end of a link with the machine that keeps copies this
+    /// is, where the other end is that machine: the end that
+    /// dialled it by the dial held to a file of keys
+    /// ([`Homed::keeps_copies`]), or the end it dialled, at a node
+    /// told its name, let in by a key whose line says so
+    /// ([`copies::dials_in_as`]). Every door of such a link asks
+    /// here.
+    const fn copies(&self) -> Option<copies::Side> {
+        copies::Side::of(self.homed.keeps_copies(), self.record)
+    }
+
     /// Whether `frame` is let go as one the machine that keeps
-    /// copies said that doesn't cross its link ([`copies`]): its
-    /// hello, what it says of its machine and what it says of a
-    /// quest alone are taken. The first let go is said in the log
-    /// with its kind, and the rest are counted for the link's end.
+    /// copies said that doesn't cross its link at this end
+    /// ([`copies::crosses`]), or as an answer no ask of this end's
+    /// is out for ([`Self::answers_no_view_asked`]). The first let
+    /// go is said in the log with its kind, and the rest are
+    /// counted for the link's end.
     fn lets_go_of_copies(&mut self, frame: &Frame) -> bool {
-        let let_go = self.homed.keeps_copies() && !copies::crosses(frame);
+        let Some(side) = self.copies() else {
+            return false;
+        };
+        let let_go =
+            !copies::crosses(frame, side, copies::Way::Heard) || self.answers_no_view_asked(frame);
         if let_go {
-            self.let_go.heard(&self.other, tally::kind(frame));
+            self.let_go.heard(&self.other, side, tally::kind(frame));
         }
         let_go
     }
 
-    /// Why the other end is asked nothing, where it is the machine
-    /// that keeps copies: no ask crosses its link ([`copies`]), so
-    /// one framed for it would be held back at the writer and its
-    /// asker left to wait for an answer that can't come. The asker
-    /// is answered here instead, in these words, which end as a
-    /// refusal of a quest's ask written at this end does (the first
-    /// of [`NO_QUEST_ASKED`]): by them this machine's node knows
-    /// that machine was asked nothing, and counts it as not asked.
-    fn asks_nothing_of_copies(&self) -> Option<String> {
+    /// Whether `frame` is an answer the machine that keeps copies
+    /// said that is not taken: one to an ask this end has none out
+    /// for, which it never sent or has had answered, or one of
+    /// another shape than a quest's open view is answered in
+    /// ([`copies::answers_a_view`]). This end sends that machine
+    /// no ask but for a quest's open view
+    /// ([`Self::asks_nothing_of_copies`]), so an ask out is one.
+    /// The asker of one answered in another shape is told so here,
+    /// and waits no longer.
+    fn answers_no_view_asked(&mut self, frame: &Frame) -> bool {
+        let Frame::Started { ask, reply } = frame else {
+            return false;
+        };
+        if !self.asks.contains_key(ask) {
+            return true;
+        }
+        if copies::answers_a_view(reply) {
+            return false;
+        }
+        self.carrying_back.answered(*ask);
+        if let Some(answer) = self.asks.remove(ask) {
+            // The asker may have given up; then nobody hears it.
+            let _ = answer.send(Err(copies::no_view_answered(&self.other)));
+        }
+        true
+    }
+
+    /// Why the other end is not asked `asked`, where it is the
+    /// machine that keeps copies. No ask crosses the link this
+    /// node dialled it by, and none but for a quest's open view
+    /// the link it dialled in by ([`copies`]), so one framed for
+    /// it would be held back at the writer and its asker left to
+    /// wait for an answer that can't come. The asker is answered
+    /// here instead, in these words, which end as a refusal of a
+    /// quest's ask written at this end does (the first of
+    /// [`NO_QUEST_ASKED`]): by them this machine's node knows that
+    /// machine was asked nothing, and counts it as not asked.
+    fn asks_nothing_of_copies(&self, asked: &Asked) -> Option<String> {
         let [asked_none, _] = NO_QUEST_ASKED;
-        self.homed.keeps_copies().then(|| {
-            format!(
+        let open = matches!(asked, Asked::Hypha { document: Some(view), .. } if view == "open");
+        match self.copies()? {
+            copies::Side::Dialled => Some(format!(
                 "{} is the machine that keeps copies of the quests this machine shares, and \
                  is asked nothing: its link carries each end's hello, what each says of its \
                  machine and what each says of a quest, and no more, {asked_none}",
                 self.other
-            )
-        })
+            )),
+            copies::Side::DialledIn if open => None,
+            copies::Side::DialledIn => Some(copies::asked_its_view_alone(&self.other, asked_none)),
+        }
     }
 
     /// Takes `frame` as this end weighs the other: a worker's is
@@ -8585,7 +8646,7 @@ impl<S: Store> End<S> {
         // The machine that keeps copies is asked nothing whatever
         // its hello says it carries, so which refusal an asker
         // hears is none of that machine's to choose.
-        let copies = self.asks_nothing_of_copies();
+        let copies = self.asks_nothing_of_copies(&ask.asked);
         if let (None, Some(cannot)) = (&copies, cannot_carry(&ask.asked, &self.said)) {
             let why = format!("{}'s mycelium is too old to {cannot}", self.other);
             self.too_old(&ask.asked, why, ask.answer);
@@ -12597,8 +12658,11 @@ impl<S: Store> End<S> {
         // copies and no session carried to it, there being no
         // machine of its name to judge, and a record an earlier
         // link left of it was taken away as this one was let in
-        // ([`earlier_record_taken_away`]).
-        if self.homed.keeps_copies() {
+        // ([`earlier_record_taken_away`],
+        // [`copies::record_left_taken_away`]): at either end of
+        // its link, the one this node dialled and the one it
+        // dialled in by.
+        if self.copies().is_some() {
             return relinked;
         }
         // Written only where it says more than the last written did
@@ -12608,13 +12672,7 @@ impl<S: Store> End<S> {
             Some(stubs::More::Links(all)) => said.links = all,
             Some(stubs::More::Else) | None => {}
         }
-        // A machine this node is told keeps copies and dials it
-        // has what it says heard as any machine's and put nowhere
-        // ([`copies::dials_in_as`]).
-        let put = match self.record {
-            copies::Record::LeftOut => Ok(()),
-            copies::Record::Kept => self.store.put_machine(&said),
-        };
+        let put = self.store.put_machine(&said);
         self.linked.kept = put.is_ok().then(|| stubs::Written::of(&said));
         self.kept(&said.name, put);
         relinked
@@ -13408,7 +13466,7 @@ impl<S: Store> End<S> {
     /// as sent there or held back under its name, and the node's
     /// word that a line reached nobody stands.
     fn lines_that_cross(&self, ids: Vec<String>) -> Vec<String> {
-        if self.homed.keeps_copies() {
+        if self.copies().is_some() {
             return Vec::new();
         }
         ids
@@ -14418,7 +14476,7 @@ impl<S: Store> End<S> {
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        if self.homed.keeps_copies() {
+        if self.copies().is_some() {
             return Ok(());
         }
         let (reading, mut living, carried) = self.read_living(Store::carried_leases).await?;

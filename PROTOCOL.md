@@ -3843,7 +3843,31 @@ Three seams shape a link:
   what it says of its machine is heard and put nowhere, so
   placement and carries, which go by the records a store holds,
   find no machine of that name, and no word that lists machines
-  lists it. All else crosses that link as any machine's. A record
+  lists it. Nothing crosses that link but what is named here.
+  This end says its hello, what its machine is, and a quest's
+  open view its node asks of NAME; every frame of another kind
+  is held back where the link's frames are written, so NAME is
+  said nothing of a session, a message or a quest. It takes
+  NAME's hello, what NAME says of its machine, and NAME's answer
+  to such an ask: an answer to no ask this end has out is let
+  go, and one that is neither a quest's record nor a refusal is
+  let go with its asker told so. Every other frame NAME says is
+  let go unanswered, the first said in the log with its kind
+  and the rest counted as the link ends, so what NAME asks
+  starts, runs and carries nothing here and waits out its own
+  time. NAME's hello makes nobody here: its word that its way
+  in releases this machine is taken as unsaid, and said so.
+  Whatever else this machine's node asks of NAME is answered at
+  this end and never sent, in fixed words but for the name,
+  `NAME is the machine this node is told keeps copies of the
+  quests shared with this machine, and is asked a quest's open
+  view and nothing else`, ending as a refusal written at this
+  end does, so the node counts NAME as not asked, and that as
+  no failure of NAME or of this machine. A kind of frame added
+  later crosses neither way until it is named among these.
+  NAME's own end is as any node's end: it goes on saying what a
+  node says into a link that lets it go, a known cost, and
+  NAME's own to spare. A record
   an earlier link left of NAME is taken away as the node starts
   and as the link is let in, said once each: `the record an
   earlier link left of NAME is taken away`. One that can't be
