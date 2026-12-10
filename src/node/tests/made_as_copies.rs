@@ -27,19 +27,19 @@
 use super::*;
 
 /// The provider every make here was made by.
-const LENDER: &str = "/usr/bin/lend";
+pub(super) const LENDER: &str = "/usr/bin/lend";
 
 /// The way a machine that provider made as wren is dialled by.
 const WRENS_WAY: &str = "lend wren-place";
 
 /// A book of the work realm's makes in `dir`.
-fn book_in(dir: &Path) -> Book {
+pub(super) fn book_in(dir: &Path) -> Book {
     Book::at(dir.join("made.jsonl")).of_realm("work")
 }
 
 /// A store whose node was told wren keeps copies, that keeps wren
 /// as the machine [`WRENS_WAY`] reaches, as a make booked it.
-fn told_wren_keeps_copies() -> Memory {
+pub(super) fn told_wren_keeps_copies() -> Memory {
     let store = Memory::default();
     store.tell_copies(Some("wren"));
     store

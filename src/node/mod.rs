@@ -5443,8 +5443,9 @@ const COPIES_MAKE_ENDED: &str = "its time was up, and it was made under the name
 /// that machine's: so the make is not linked again, no leaving is
 /// said under the name and the name its way kept is neither moved
 /// nor kept as let go. Where its time was up the book says it was
-/// let go; else its provider ends it at its time, and the book says
-/// so then ([`let_go_ended`]). One named a room before this node was
+/// let go, which the log says once the book does; else its provider
+/// ends it at its time, and the book says so then
+/// ([`let_go_ended`]). One named a room before this node was
 /// told that name is a room no longer, since every agent's work
 /// would else be sent to a machine this node links no more.
 fn stands_as_copies(book: &Book, made: &Made, now: jiff::Timestamp) {
@@ -5474,11 +5475,21 @@ fn stands_as_copies(book: &Book, made: &Made, now: jiff::Timestamp) {
             ),
         }
     }
-    if ended && let Err(error) = book.released(made, ends) {
-        said!(
+    if !ended {
+        return;
+    }
+    match book.released(made, ends) {
+        // Said once the book does, as the minute's look says its
+        // own, so never of a book that couldn't be written.
+        Ok(()) => said!(
+            "{}, made under the name of the machine that keeps copies of the quests \
+             this machine shares, was let go in the book alone: {ends}",
+            made.machine
+        ),
+        Err(error) => said!(
             "{} was let go, but the book doesn't say so: {error}",
             made.machine
-        );
+        ),
     }
 }
 
@@ -32083,6 +32094,8 @@ mod tests {
     mod lent_line;
     // And a machine made under the copies machine's name.
     mod made_as_copies;
+    // And one such whose time was up as the node started.
+    mod copies_ended;
     // And who a link's end says asked for a quest.
     mod named;
     // And a presence that names the machine reading it, as listed.
