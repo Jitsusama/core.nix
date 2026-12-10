@@ -19,9 +19,6 @@ import { count, listed } from "./read.ts";
 /** What a record's key opens with, before its disk's mount. */
 const KEYED = "disk-account:";
 
-/** The account's shape this page reads, as the guard names it. */
-const SCHEMA = "disk-guard.account/2";
-
 /**
  * A twentieth of a GiB. The page says sizes to a tenth of one, so a size
  * nearer its line than this reads the same as the line, and is said as at
@@ -321,10 +318,6 @@ function accountOf(record: Told, unread: string[]): Account | undefined {
   }
   if (pool === undefined) {
     unread.push(`${key}'s Btrfs lines, which aren't sizes`);
-  }
-  const schema = text(record, "schema");
-  if (schema !== SCHEMA) {
-    unread.push(`${key}, an account as ${schema ?? "no schema"} where this page reads ${SCHEMA}`);
   }
   const used = count(record, "used_bytes") ?? Math.max(0, size - free);
   const divided = count(record, "divided_bytes") ?? pool?.data.stored ?? used;

@@ -79,7 +79,6 @@ in
     feeds.disk = {
       socket = cfg.diskAccount;
       kinds.disk-account.fields = [
-        "schema"
         "size_bytes"
         "free_bytes"
         "used_bytes"

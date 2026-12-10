@@ -571,7 +571,7 @@ def test_a_record_the_page_cant_read_is_said_so_while_the_rest_stays_drawn(
     standing = page.locator("#standing")
     expect(standing, "a whole answer was said as unread").not_to_contain_text("Couldn't read")
     # A second disk told with no size, as a daemon half started tells one.
-    half = {"key": "disk-account:/home", "schema": day["schema"]}
+    half: Record = {"key": "disk-account:/home", "read_at": day["read_at"]}
     accounting_daemon.tell("disk-account", changed=[half])
     expect(standing, "a record with no size wasn't said as unread").to_contain_text(
         "Couldn't read: disk-account:/home, which names no disk or says no size and room.",

@@ -4,7 +4,6 @@
       {
         "key": "disk-account:/",
         "kind": "disk-account",
-        "schema": "disk-guard.account/2",
         "size_bytes": 1023168584090,
         "free_bytes": 315143225345,
         "used_bytes": 708025358745,
@@ -721,7 +720,8 @@
           "more_alone_bytes": 0,
           "unrooted_paths": 6512,
           "unrooted_bytes": 10522669875,
-          "shared_bytes": 59762536346
+          "shared_bytes": 59762536346,
+          "keeps_outputs": true
         },
         "budgets": [
           {

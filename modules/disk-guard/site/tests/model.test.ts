@@ -290,9 +290,7 @@ it("the count's notes are read as how many they are", () => {
 });
 
 it("a record that says no size is said as unread while the rest still draw", () => {
-  const { accounts, unread } = accountsOf(
-    holding([theDay(), { key: "disk-account:/home", schema: "disk-guard.account/2" }]),
-  );
+  const { accounts, unread } = accountsOf(holding([theDay(), { key: "disk-account:/home" }]));
   assert.deepEqual(
     accounts.map((account) => account.mount),
     ["/"],
@@ -305,16 +303,11 @@ it("a record that says no size is said as unread while the rest still draw", () 
   );
 });
 
-it("an account in another shape is said, and still read as far as it goes", () => {
-  const { accounts, unread } = accountsOf(holding([told({ schema: "disk-guard.account/3" })]));
-  assert.equal(accounts.length, 1, "what the page can still read of it is drawn");
-  assert.deepEqual(
-    unread,
-    [
-      "disk-account:/, an account as disk-guard.account/3 where this page reads disk-guard.account/2",
-    ],
-    "the shape the page doesn't know should be said",
-  );
+it("a record is known by its kind and is read whole with no schema word", () => {
+  assert.equal("schema" in theDay(), false, "the daemon's record says no schema");
+  const { accounts, unread } = accountsOf(holding([theDay()]));
+  assert.equal(accounts.length, 1, "the record should draw");
+  assert.deepEqual(unread, [], "a record with no schema word was said as unread");
 });
 
 it("two disks come with / first", () => {

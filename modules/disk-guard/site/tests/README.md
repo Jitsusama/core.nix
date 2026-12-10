@@ -11,8 +11,9 @@ module of its own, answering the kind `disk-account` with a record keyed
 `disk-account:<mount>` for each disk. So every test here reads a
 record made by hand to the shape that daemon tells, and no test here
 holds the daemon to it; that is the daemon's own to prove. The shape is
-`disk-guard account --json` (schema `disk-guard.account/2`) with `key`,
-`kind` and `read_at`, less what would say where anything is:
+`disk-guard account --json` with `key`, `kind` and `read_at`, less its
+`schema` word, since a record is known by its kind, and less what would
+say where anything is:
 
 - no `path`, and no `path` of a swap file, whose sizes stay;
 - no `roots` of a class, and no `name` of a class's folder, whose sizes
