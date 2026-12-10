@@ -3444,7 +3444,9 @@ def test_a_rooms_file_look_opens_a_copy_of_its_words_written_here(shell: Shell) 
     to a file in the shell's runtime folder, named from the look's id alone, and opens
     that; opening it answers nothing, so its choices still wait on him. Its drawer says a
     copy opens, and Open pressed again opens it again: the copy was opened only as its
-    write was said, and nothing is said of words already written (#9420's round).
+    write was said, and nothing is said of words already written (#9420's round). Being
+    markdown it's read by the reader's own program, never by what opens a file of its
+    ending: the desktop reads a file's first bytes too, and took one for a picture.
     """
     since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     words = "# Two Replies\n\n\tFirst: yes.\nSecond: not yet.\n"
@@ -3465,7 +3467,11 @@ def test_a_rooms_file_look_opens_a_copy_of_its_words_written_here(shell: Shell) 
     try:
         on_a_looks_open(shell, "To Look At", "Two Replies", "a copy of its file, written here")
         shell.send_key("ret")
-        copies = [Path(one) for one in opened_since(before)]
+        asked = opened_since(before)
+        assert [one.partition(":")[0] for one in asked] == ["reader"], (
+            f"a room's markdown opened by other than the reader's own program: {asked}"
+        )
+        copies = [Path(one.removeprefix("reader:")) for one in asked]
         runtime = Path(os.environ["XDG_RUNTIME_DIR"])
         assert [one.parent for one in copies] == [runtime], (
             f"a room's file look opened other than one file of the shell's own: {copies}"
@@ -3484,7 +3490,7 @@ def test_a_rooms_file_look_opens_a_copy_of_its_words_written_here(shell: Shell) 
         assert "Post Both" in shell.showing()["rows"], shell.showing()["rows"]
         shell.send_key("ret")
         again = opened_since(once)
-        assert again == [str(copies[0])], (
+        assert again == [f"reader:{copies[0]}"], (
             f"Open pressed again on a room's file look opened {again}, not its copy again"
         )
         assert not answers(inbox), f"opening a look with choices answered it: {answers(inbox)}"
@@ -3543,7 +3549,6 @@ def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
     """
     since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     words = "The same words, twice.\n"
-    just = [{"value": "seen", "label": "Just See"}]
     for address, title in (("SHOWER", "First Showing"), ("SHOWN2", "Second Showing")):
         look = {"kind": "file", "title": title, "target": "/home/room/notes.txt", "text": words}
         wants = {
@@ -3551,7 +3556,7 @@ def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
             "since": since,
             "said": f"Look: {title}",
             "asked": "Open: /home/room/notes.txt",
-            "ask": {"look": look, "choices": just},
+            "ask": {"look": look, "choices": [{"value": "seen", "label": "Just See"}]},
         }
         lay(address, f"{title} Quest", {"state": "listening", "busy": False, "wants": wants})
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
@@ -3562,7 +3567,6 @@ def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
     first.mkdir()
     steered = steers("SHOWER")
     before = opened_before()
-    unwritten = "its file's copy couldn't be written here, so nothing opened"
     try:
         on_a_looks_open(shell, "To Read", "First Showing", "a copy of its file, written here")
         shell.send_key("ret")
@@ -3570,14 +3574,25 @@ def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
         shell.launcher_closed()
         shell.as_account(shell.ipc("collection", "on"))
         shell.launcher_ready()
-        shell.launcher_until(lambda shown: unwritten in foot(shown))
+        shell.launcher_until(
+            lambda shown: "copy couldn't be written here, so nothing opened" in foot(shown)
+        )
         shell.close_launcher()
         assert opened_before() == before, f"an unwritten copy opened {opened_before()}"
         assert steers("SHOWER") == steered, f"an unopened look was answered: {steers('SHOWER')}"
         first.rmdir()
+        # Walked to again, it's still his to read, and by now an answer sent as the copy
+        # failed would have reached the inbox: read once as the foot spoke, one still on
+        # its way passed, and was then taken for the one its opening sends.
         on_a_looks_open(shell, "To Read", "First Showing", "a copy of its file, written here")
+        assert steers("SHOWER") == steered, (
+            f"a look whose copy opened nothing was answered since: {steers('SHOWER')}"
+        )
         shell.send_key("ret")
-        assert opened_since(before) == [str(first)], opened_before()
+        opened = opened_since(before)
+        assert opened == [str(first)], (
+            f"once its copy could be written, Open opened {opened}, not the copy {first}"
+        )
         deadline = time.monotonic() + 10
         while steers("SHOWER") == steered:
             assert time.monotonic() < deadline, "a look whose copy opened was never said seen"
@@ -3586,7 +3601,10 @@ def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
         once = opened_before()
         on_a_looks_open(shell, "To Read", "Second Showing", "a copy of its file, written here")
         shell.send_key("ret")
-        assert opened_since(once) == [str(second)], opened_before()
+        twice = opened_since(once)
+        assert twice == [str(second)], (
+            f"a second look carrying the same words opened {twice}, not its own copy {second}"
+        )
         assert second.read_text() == words, f"the second copy reads {second.read_text()!r}"
     finally:
         for address in ("shower", "shown2"):
