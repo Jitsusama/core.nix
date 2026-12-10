@@ -179,7 +179,7 @@ const ENDED: &str = "(exit status: ";
 
 /// What opens the signal a program was ended by, where what a failed
 /// run said ends with one in a status's place (src/pause/system.rs).
-const SIGNALLED: &str = " (signal: ";
+pub(in crate::pause) const SIGNALLED: &str = " (signal: ";
 
 /// The fields of a record a machine's copy holds: what the guard there
 /// reads of a stop, and nothing pineapple keeps for itself.
@@ -400,9 +400,10 @@ pub(in crate::pause) fn read(answer: Result<String, String>, unstarted: &str) ->
 /// nothing was sent: it opens as `unstarted` does and names neither a
 /// status the client ended with nor a signal that ended it. One that
 /// started and was read names one of the two after what it printed,
-/// so what a machine's run printed can't be read as nothing sent; one
-/// killed at its limit, or whose words were still held open then, is
-/// told in this machine's own words, which open otherwise.
+/// so what a machine's run printed can't be read as nothing sent. One
+/// killed at its limit, one whose words were still held open then or
+/// couldn't be read as it ran, and one whose end the system wouldn't
+/// say are told in words of this machine's own, which open otherwise.
 fn unsent(why: &str, unstarted: &str) -> bool {
     why.starts_with(unstarted) && ended(why).is_none() && !why.contains(SIGNALLED)
 }
@@ -739,6 +740,7 @@ mod tests {
         for printed in [
             "mycelium can't run: so it printed (exit status: 1)",
             "mycelium can't run: so it printed (signal: 9 (SIGKILL))",
+            "mycelium can't run: so it printed (signal: 34)",
         ] {
             assert_eq!(
                 (
