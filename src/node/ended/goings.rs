@@ -228,3 +228,89 @@ impl Noticed {
         known
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::Noticed;
+    use crate::node::ended::tests::session;
+    use crate::record::{Session, State};
+
+    /// A time `seconds` after the tests' own.
+    fn after(seconds: i64) -> jiff::Timestamp {
+        jiff::Timestamp::from_second(1_795_413_600 + seconds).expect("the tests stand in this age")
+    }
+
+    /// The session `id`, ended on tern.
+    fn went(id: &str) -> Session {
+        session(id, "tern", State::Ended, json!({"state": "ended"}))
+    }
+
+    /// One look of `noticed` at `now` over `gone`, none of which
+    /// stands again, as the look for lost lanes asks it: what is
+    /// shown again, what went, then what is hid, by `hides`.
+    fn look(noticed: &mut Noticed, gone: Vec<Session>, hides: bool, now: jiff::Timestamp) {
+        noticed.shown_again(&|_| hides, now);
+        noticed.since(gone, &|_| false, now);
+        noticed.hid_by(&|_| hides);
+    }
+
+    /// When `noticed` keeps tern's going of `id` as known from.
+    fn clock(noticed: &Noticed, id: &str) -> jiff::Timestamp {
+        noticed.since[&("tern".to_owned(), id.to_owned())].0
+    }
+
+    #[test]
+    fn a_going_told_while_hid_keeps_its_clock_when_shown_again() {
+        let gone = || vec![went("0p01"), went("0p02")];
+        let mut noticed = Noticed::default();
+        look(&mut noticed, gone(), true, after(0));
+        let first = clock(&noticed, "0p01");
+        noticed.told_hid("tern", "0p01");
+        // A look under the file still, at which nothing marks the
+        // going told: what was told must stay out of what is hid.
+        look(&mut noticed, gone(), true, after(60));
+        look(&mut noticed, gone(), false, after(120));
+        assert_eq!(
+            clock(&noticed, "0p01"),
+            first,
+            "a going passed on while hid began a clock again"
+        );
+        assert_eq!(
+            clock(&noticed, "0p02"),
+            after(120),
+            "a going hid and told to nobody kept its clock when shown"
+        );
+    }
+
+    #[test]
+    fn a_going_known_anew_after_it_was_told_is_hid_as_any() {
+        let mut noticed = Noticed::default();
+        look(&mut noticed, vec![went("0p01")], true, after(0));
+        noticed.told_hid("tern", "0p01");
+        // Its machine says another time of it: another going.
+        let mut again = went("0p01");
+        again.at = after(30).to_string();
+        look(&mut noticed, vec![again.clone()], true, after(60));
+        assert_eq!(clock(&noticed, "0p01"), after(60));
+        look(&mut noticed, vec![again], false, after(120));
+        assert_eq!(
+            clock(&noticed, "0p01"),
+            after(120),
+            "a going known anew was kept as the one told before it"
+        );
+    }
+
+    #[test]
+    fn a_going_forgotten_is_kept_as_told_no_longer() {
+        let mut noticed = Noticed::default();
+        look(&mut noticed, vec![went("0p01")], true, after(0));
+        noticed.told_hid("tern", "0p01");
+        // Its session stands again, so its going is forgotten.
+        noticed.shown_again(&|_| true, after(60));
+        noticed.since(Vec::new(), &|_| true, after(60));
+        noticed.hid_by(&|_| true);
+        assert!(noticed.told.is_empty(), "{:?}", noticed.told);
+    }
+}
