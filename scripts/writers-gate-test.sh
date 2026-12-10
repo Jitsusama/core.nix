@@ -261,14 +261,14 @@ echo '#[test] fn more() {}' > tests/more.rs
 git add tests
 more=$(commit "a main that gained a test program")
 git checkout -q -b more-tip
-git merge -q --no-ff -X ours -m "the head on the main that gained a program" plain
+git merge -q --no-ff -X ours -m "the head on the main that gained a program" plain > /dev/null
 more_tip=$(git rev-parse HEAD)
 cut_at gained "${more}"
 echo '#[test] fn breaks_on_plain() {}' > tests/gained.rs
 git add tests
 gained=$(commit "a main that gained a test the head breaks")
 git checkout -q -b gained-tip
-git merge -q --no-ff -X ours -m "the head on the main that gained a test it breaks" plain
+git merge -q --no-ff -X ours -m "the head on the main that gained a test it breaks" plain > /dev/null
 gained_tip=$(git rev-parse HEAD)
 git checkout -q main
 # The same repository once main gained those, to fetch main from.
@@ -318,6 +318,15 @@ ran_at() {
 }
 # Whether every test and the count ran at the commit named, six
 # askings of cargo in all.
+# Where a run in the checkout named keeps its tip's checkout, under
+# the target folder named: `tip-` and a short sum of where the run's
+# checkout lies, as git says it.
+kept_for() {
+  local top named
+  top=$(git -C "$1" rev-parse --show-toplevel)
+  named=$(printf '%s' "${top}" | sha256sum)
+  echo "$2/gate/tip-${named:0:12}"
+}
 tests_at() {
   ran_at "$1"
   if [[ "${tests_ran} ${tests_elsewhere}" != "6 0" ]]; then
@@ -616,7 +625,7 @@ fi
 # A second run in that folder moves the kept checkout to its own tip:
 # what the first left there, changed or untracked, is gone, and a file
 # the two tips share keeps its date, so cargo builds only what differs.
-kept_tip=${work}/target/gate/tip
+kept_tip=$(kept_for "${work}/run" "${work}/target")
 mkdir -p "${kept_tip}/src" "${kept_tip}/tests"
 echo 'pub fn stray() {}' >> "${kept_tip}/src/lib.rs"
 echo '#[test] fn stray() {}' > "${kept_tip}/tests/stray.rs"
@@ -686,8 +695,9 @@ rm -rf "${work}/run" "${work}/out"
 git clone -q "${work}/later-origin" "${work}/run" 2> /dev/null
 git -C "${work}/run" checkout -q --detach
 target=${work}/run/target
-mkdir -p "${target}/gate/tip/.git/objects/info"
-echo "an earlier run's" > "${target}/gate/tip/left"
+inside=$(kept_for "${work}/run" "${target}")
+mkdir -p "${inside}/.git/objects/info"
+echo "an earlier run's" > "${inside}/left"
 attempt "${plain}" "${more_tip}"
 target=${work}/target
 check 0 has "${log}" "tests: programs 5 of 5 listed, passed 12, failed 0" \
@@ -696,6 +706,56 @@ tests_at "${more_tip}" "and every test and the count run at the tip there"
 stood=$(git -C "${work}/run" rev-parse HEAD)
 if [[ ${stood} != "${plain}" || ! -d ${work}/run/target/gate ]]; then
   echo "FAIL the run's own checkout stays at the head with its folders: ${stood}" >&2
+  failed=1
+fi
+# A run that finds the tip's checkout held by another moves nothing
+# and ends with no test run; once the other lets go, it runs.
+orders
+mac_fetched
+shell_says
+ran "${work}/later-origin" "${plain}" "${more_tip}"
+exec {others}> "${kept_tip}.held"
+flock -n "${others}"
+orders
+mac_fetched
+shell_says
+attempt "${plain}" "${tip}"
+check 1 has "${log}" "the tip's checkout ${kept_tip} is held by another run" \
+  "a run that finds the tip's checkout held ends, saying so"
+check 1 lacks "${cargos}" "--no-run" "with no test built"
+stands=$(git -C "${kept_tip}" rev-parse HEAD 2> /dev/null) || stands="no checkout"
+if [[ ${stands} != "${more_tip}" ]]; then
+  echo "FAIL a held checkout is left at the tip its holder laid: ${stands}" >&2
+  failed=1
+fi
+exec {others}>&-
+orders
+mac_fetched
+shell_says
+attempt "${plain}" "${tip}"
+tests_at "${tip}" "and once the holder lets go the run moves the checkout and tests there"
+# A run in another checkout, told to keep its targets in the same
+# folder, has a tip's checkout of its own and leaves the first run's
+# where it stood, held or not.
+exec {others}> "${kept_tip}.held"
+flock -n "${others}"
+git clone -q "${work}/later-origin" "${work}/run2" 2> /dev/null
+git -C "${work}/run2" checkout -q --detach
+orders
+mac_fetched
+shell_says
+code=0
+cd "${work}/run2"
+WRITERS_GATE_OUT="${work}/out2" CARGO_TARGET_DIR="${target}" \
+  bash "${gate}" "${plain}" "${more_tip}" > "${work}/said2" 2>&1 || code=$?
+cd "${work}"
+exec {others}>&-
+tests_at "${more_tip}" "a run in another checkout on the same target folder tests at its own tip"
+stands=$(git -C "${kept_tip}" rev-parse HEAD 2> /dev/null) || stands="no checkout"
+other=$(kept_for "${work}/run2" "${work}/target")
+if [[ "${code} ${stands}" != "0 ${tip}" || ${other} == "${kept_tip}" ]]; then
+  echo "FAIL a run in another checkout leaves the first one's tip's checkout where it stood:" \
+    "it ended ${code}, the first's stands at ${stands}, kept as ${other##*/} and ${kept_tip##*/}" >&2
   failed=1
 fi
 # A tip that can't be laid ends the run with no test run, said so: the
