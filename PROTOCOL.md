@@ -26802,7 +26802,10 @@ the node's. Root alone asks a node of another account, and only at
 a place it chose, a socket named with `--socket` or one in a runtime
 folder it was given, never one looked for in the temporary folder:
 so a hand of root's asks as the node's own account, or names the
-place. Only an end of 0 says what is kept: a caller takes 69, 77
+place. A runtime folder is given wherever the asker's environment
+names one, its own or one it was started with, and on macOS always,
+the cache folder standing for it: so root asks whatever answers
+there, which is known. Only an end of 0 says what is kept: a caller takes 69, 77
 and 1 each as not known, never as nothing kept. Until 10 December
 2026 a socket another account laid where a node's was looked for
 was asked and believed. A build from before the word reads `kept`
