@@ -261,7 +261,9 @@ pub struct Waits {
     /// How long a try must have run to count as joined, so the drop that
     /// ends it waits only `first` again: longer than a try that died
     /// connecting at each of two addresses, [`CONNECTS_WITHIN`] at
-    /// each, which joined nothing.
+    /// each, which joined nothing. And how long a node must keep a
+    /// join's word of its window for it to be told again after
+    /// `first` ([`tells`]).
     pub held: Duration,
     /// How long the node has to say a session ended whose join ended
     /// otherwise than as a dropped way does, before its window stays: a
@@ -1952,7 +1954,11 @@ impl Drop for Told {
 /// connection stands. A node that goes is told again once it is
 /// back, after a wait of `waits.first` doubling to `waits.most`, and
 /// a part of a second more that this process's number sets, so the
-/// joins of a node started again don't all ask it at once. A node
+/// joins of a node started again don't all ask it at once. The wait
+/// begins again at `waits.first` only after a word the node kept for
+/// `waits.held`: one it let go sooner waits on doubling, so a node
+/// that takes each word and drops it is not asked every second by
+/// every join on its machine. A node
 /// that refuses the word, or is too old to know it, is told nothing
 /// more. It runs on the runtime this is called within.
 #[must_use]
@@ -1973,10 +1979,15 @@ pub fn tells(node: PathBuf, on: &str, target: &Target, window: Window, waits: Wa
         let mut wait = waits.first;
         loop {
             match told_to(&node, &ask).await {
-                Heard::Kept(mut lines, _asked) => {
-                    wait = waits.first;
+                Heard::Kept(lines, _asked) => {
+                    let kept = tokio::time::Instant::now();
                     // The node says nothing more; its going ends this.
-                    while let Ok(Some(_)) = lines.next_line().await {}
+                    // Read as bytes, so no line it says is held whole.
+                    let mut says = lines.into_inner();
+                    let _ = tokio::io::copy(&mut says, &mut tokio::io::sink()).await;
+                    if kept.elapsed() >= waits.held {
+                        wait = waits.first;
+                    }
                 }
                 Heard::Refused => return,
                 Heard::Unreached => {}
@@ -5422,5 +5433,97 @@ mod tests {
         );
         assert!(!Carried::Nowhere.leads_to("kestrel", 7), "none takes it");
         assert!(!Carried::Unheard.leads_to("kestrel", 7), "none was heard");
+    }
+
+    /// A window of kitty's, as a join tells its node.
+    fn kitty() -> Window {
+        Window {
+            terminal: "kitty".to_owned(),
+            id: "7".to_owned(),
+            within: None,
+            app_id: None,
+            joined_at: None,
+        }
+    }
+
+    /// How long after `began` each time a join told the node at `node`
+    /// of its window, within `within`: the node, at `listens`, keeps
+    /// each word and lets its connection go after `stands`, the first
+    /// word after the first of them, and so on, every word past them
+    /// after the last.
+    async fn told_at(
+        listens: &tokio::net::UnixListener,
+        stands: &[Duration],
+        within: Duration,
+    ) -> Vec<Duration> {
+        let began = Instant::now();
+        let mut asked = Vec::new();
+        while let Ok(Ok((asking, _))) =
+            tokio::time::timeout_at(began + within, listens.accept()).await
+        {
+            asked.push(began.elapsed());
+            let (reading, mut writing) = asking.into_split();
+            let mut line = String::new();
+            let mut reading = tokio::io::BufReader::new(reading);
+            reading
+                .read_line(&mut line)
+                .await
+                .expect("the word is read");
+            let mut kept = serde_json::to_vec(&Reply::Ok(Response::Joined)).expect("an answer");
+            kept.push(b'\n');
+            writing.write_all(&kept).await.expect("the word is kept");
+            let stand = stands.get(asked.len() - 1).or(stands.last());
+            tokio::time::sleep(stand.copied().unwrap_or_default()).await;
+        }
+        asked
+    }
+
+    // A test lead's row of 10 December 2026, and a lead's word of the
+    // 9th to guard against herds: a node that keeps a join's word of
+    // its window and lets it go at once was told again a second on,
+    // every time, by every join on the machine, for as long as that
+    // went on. A word kept for less than a try that held waits on
+    // doubling, as one the node never heard does.
+    #[tokio::test(start_paused = true)]
+    async fn a_node_that_lets_a_kept_window_go_at_once_is_told_again_ever_more_slowly() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("work.sock");
+        let listens = tokio::net::UnixListener::bind(&node).expect("a node's socket");
+        let target = Target::Held("5e55".to_owned());
+        let told = tells(node, "skiff", &target, kitty(), Waits::default());
+
+        let asked = told_at(&listens, &[Duration::ZERO], Duration::from_secs(60)).await;
+        drop(told);
+
+        // 1, 2, 4, 8 and 16 s apart, each a part of a second more:
+        // six in a minute, where a second apart would be thirty.
+        assert!(
+            (2..=7).contains(&asked.len()),
+            "told again ever more slowly, not a second apart: {asked:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_node_that_kept_a_window_as_long_as_a_try_holds_is_told_again_a_second_on() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("work.sock");
+        let listens = tokio::net::UnixListener::bind(&node).expect("a node's socket");
+        let target = Target::Held("5e55".to_owned());
+        let told = tells(node, "skiff", &target, kitty(), Waits::default());
+
+        // The first word let go at once, so the wait has doubled to
+        // 2 s; the second kept past a try's `held` of 45 s.
+        let stands = [Duration::ZERO, Duration::from_secs(50)];
+        let asked = told_at(&listens, &stands, Duration::from_secs(60)).await;
+        drop(told);
+
+        // So the first wait again, 1 s and a part of one, not the
+        // 2 s and a part the doubling had come to.
+        let again = (asked.get(1).zip(asked.get(2)))
+            .and_then(|(second, third)| third.checked_sub(*second)?.checked_sub(stands[1]));
+        assert!(
+            again.is_some_and(|after| after < Duration::from_secs(2)),
+            "told again a second on: {asked:?}"
+        );
     }
 }
