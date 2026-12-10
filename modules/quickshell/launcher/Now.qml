@@ -1511,14 +1511,20 @@ Provider {
             return false;
         }
         const up = launcher?.open === true || launcher?.opening === true;
+        const toldBefore = launcher?.walkTold?.length ?? 0;
         if (!Sessions.wakeToGo(Sessions.parkedAs(cell.address), cell)) {
-            // Agents' refusedGoing has said why: to the walk that asked, which is
+            // Agents' refusedGoing says why: to the walk that asked, which is
             // no press of his, so nothing opens over what he types in; else on the
             // foot, or kept for his next opening, and may have opened the launcher
             // to say it, so the journal says whether it was up before the asking.
-            const walked = launcher?.walking === true;
-            const heard = walked ? "its walk, as Agents told it"
-                : launcher?.heardNothing("") ?? "nobody, with no launcher";
+            // It tells a walk nothing where it holds its word back, as for a wake
+            // refused at once, and a walk told nothing answers done: so one told
+            // no why as the going was asked is told Now's own.
+            const told = launcher?.walking === true
+                && (launcher.walkTold ?? []).slice(toldBefore).some(why => why !== "");
+            const heard = told ? "its walk, as Agents told it"
+                : launcher?.heardNothing("", waitingSaid("notGoneTo", {}))
+                    ?? "nobody, with no launcher";
             console.warn(`Now: look ${JSON.stringify(one.id)}'s session`
                 + ` ${JSON.stringify(cell.address ?? null)} couldn't be gone to, the`
                 + ` launcher ${up ? "up" : "not up"} as it was asked, heard by: ${heard}`);
@@ -1530,14 +1536,14 @@ Provider {
     // it (the launcher's heardNothing), for the journal. The word is told
     // first, which says it on a foot that is up and keeps it for his next
     // opening where none is; with no why to tell a walk, the word itself
-    // is its why, since an empty one reads as done.
+    // is its why (heardNothing's `what`), since an empty one reads as done.
     function heardGone(moved) {
         const launcher = provider.launcher ?? null;
         if (launcher === null)
             return "nobody, with no launcher";
         const gone = launcher.goneSaid(moved);
         launcher.toldThat(gone.gone, gone.why);
-        return launcher.heardNothing(gone.why || gone.gone);
+        return launcher.heardNothing(gone.why, gone.gone);
     }
 
     // What a look's row does with the cell behind it (Joel, 2026-11-16:
@@ -3753,6 +3759,7 @@ Provider {
     // in the hue of what it holds rather than muted (Joel, 2026-11-18
     // 10:18: "they are all loose amongst other things properly categorized").
     function kindRow(kind, rows) {
+        kindHolds[kind] = rows;
         if (rows.length === 0)
             return foldLeft(kind);
         return [keptAlike(kindsKept, kind, rows, () => madeKindRow(kind, rows))];
@@ -3785,9 +3792,23 @@ Provider {
         }
     }
     readonly property var kindsKept: keeper()
+    // What each kind's row holds as For You was last listed, by kind, read
+    // by the row as it's stepped into rather than kept by it as it was
+    // made: the launcher keeps the row it holds while what For You's rows
+    // say reads the same (changedTo), so two looks leaving as two others
+    // came, To Read's count standing at 2, left it holding a row that
+    // listed the two that were gone and neither that came (Y2YBTS's run
+    // on niri, 2026-12-10). Written as For You is listed (waitingRows)
+    // and never as its filter is, which lists Agents whole, with what he
+    // took out, and reads that from the row as made (`made`). Its side
+    // and its mark's hue stay as it was made: another count is another
+    // row to the launcher, and the hue is left. A plain object never
+    // reassigned, as a keeper is, so writing into it notifies nothing.
+    readonly property var kindHolds: ({})
 
     function madeKindRow(kind, rows) {
         const id = `for-you:kind:${kind}`;
+        const held = () => provider.kindHolds[kind] ?? rows;
         // Agents holds each cell's heading over its rows, which says
         // whose they are but is none of them to count or weigh.
         const things = rows.filter(one => one.heading !== true);
@@ -3804,7 +3825,8 @@ Provider {
             thing: true,
             drawer: () => ({
                 title: Words.name(id),
-                facts: [provider.fact("heaviest", things[0]?.name ?? "")]
+                facts: [provider.fact("heaviest",
+                    held().find(one => one.heading !== true)?.name ?? "")]
             }),
             // What d reads of it (Launcher's actionsOf): Clear It alone, so
             // d takes the row out and never reaches into what it holds,
@@ -3817,8 +3839,9 @@ Provider {
                 provider.heldIn(provider.bandsWhole(Date.now()), null)[key] ?? [],
                 provider.keysClock()),
                 kind === "agent" ? provider.keysRestart : undefined)],
-            verbs: () => rows,
-            targets: () => rows,
+            verbs: held,
+            targets: held,
+            made: () => rows,
             run: () => provider.launcher?.enter(row)
         });
         return row;
@@ -3854,6 +3877,7 @@ Provider {
         // What needs him now, Agents among it with each cell's rows
         // inside, so the agents' rows are made as part of it (cellRows).
         const made = cellRows(bands.all, now);
+        kindHolds.agent = made.find(row => row.key === "on:waitingOnYou:kind:agent")?.made() ?? [];
         // Agents stepped into is offered still once its last row has gone
         // (foldLeft), standing last among what needs him.
         const cells = made.some(row => row.key === "on:waitingOnYou:kind:agent") ? made
@@ -3919,7 +3943,7 @@ Provider {
         // Whole, so what a row he took out holds is still found here.
         const bands = bandsWhole(now);
         const opened = row => row.key !== "on:waitingOnYou:kind:agent" ? [row]
-            : Array.from(row.targets()).filter(one => one.heading !== true).map(agentsOwn);
+            : Array.from(row.made()).filter(one => one.heading !== true).map(agentsOwn);
         return latelyRows(now).filter(latelyComingIn).concat(
             cellRows(bands.all, now).reduce((rows, row) => rows.concat(opened(row)), []),
             bandRows(bands.look, now), bandRows(bands.try, now), bandRows(bands.read, now));
@@ -4487,8 +4511,19 @@ Provider {
     readonly property var forYouTold: Hearing.carried(() => provider.forYouMoved())
 
     function forYouMoved() {
+        if (forYouLeads())
+            waitingRows();
         if (heldKeys().length > 0)
             changedTo(all);
+    }
+    // Whether For You is the step the launcher holds as Now's own, as when
+    // he found it by name from home (latelySteps): no row of Now's stands
+    // above it to be asked what it holds (changedTo asks only a row held
+    // below Now's own), so For You is listed again here, which is what
+    // tells each kind's row what it holds now (kindHolds).
+    function forYouLeads() {
+        const steps = launcher && launcher.open ? launcher.held ?? [] : [];
+        return steps.find(step => step.row?.from === provider)?.row?.key === "on:waitingOnYou";
     }
 
     // The words a filter's kinds and sources are said in, for its head.

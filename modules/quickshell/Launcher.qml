@@ -156,12 +156,14 @@ Scope {
     function stayUp() {
         stayedUp = open || opening;
     }
-    // Whether a row of the Return last run asked so: over a selection each
-    // row runs in turn (ranOver), and one that went had its closing waiting
-    // on the next frame, which shut the launcher on the why another had
-    // just said (#9446's round). A closing reads it (closedAfter), and the
-    // next Return clears it.
+    // Whether a row of the selection whose Return is running asked so, and
+    // the rows of it that acted at once and went (wentOver): each row runs
+    // in turn (ranOver), and one that went had its closing waiting on the
+    // next frame, which shut the launcher on the why another had just said
+    // (#9446's round). Only ranOver reads them, once those rows have run,
+    // and it clears both before any does.
     property bool stayedOver: false
+    property var wentOver: []
 
     // Wide enough for a long action and its chord at the large size, or
     // as wide as a narrow screen gives, the margin the card keeps from the
@@ -1951,8 +1953,8 @@ Scope {
     // Says a Go To's session is no longer here, in a notice's Go To's own words, opening the
     // launcher on Agents to say it with Joel's first keys held back (Prompt.qml's linked), as
     // one he didn't open himself; over a launcher in use it says nothing (inUse). goToCell's,
-    // and a look's Go in Now, which runs once the launcher has shut, while he may be typing
-    // into the terminal he expected, and a session's own Go To made before it was heard.
+    // which a link asks, and a session's own Go To made before it was heard, which runs once
+    // the launcher has shut, while he may be typing into the terminal he expected.
     // As an act asked from outside runs, its walk is told why and nothing opens: the word
     // waits for no opening then (tellOnOpen), so the launcher came up saying nothing.
     // Whether it said so.
@@ -1961,39 +1963,40 @@ Scope {
             return false;
         const gone = goneSaid(moved);
         toldThat(gone.gone, gone.why);
-        heardNothing(gone.why);
+        heardNothing(gone.why, gone.gone);
         return true;
     }
 
     // Decides who hears that an act did nothing, and says which. Its word
     // is told by its caller first (toldThat or tellOnOpen), which says it
-    // on the foot where the launcher is open and keeps it for the next
-    // opening where it isn't; this says nothing itself. In this order,
-    // since a walk is asked before what is up: an act asked from outside
-    // has its walk told `why`, whatever is up, and nothing stays or opens
-    // ("walk"; "late" where its walk answered before it ran, so only the
-    // journal hears); a launcher up or still opening stays, its foot
-    // saying it ("stayed", stayUp); over his talk line alone nothing opens
-    // and the word waits for his next opening ("waits"); shut, it opens on
-    // Agents to say it, his first keys held back ("opened"). One rule for
+    // on the foot where the launcher is open, under a walk too, as a
+    // refusal's word is, and keeps it for the next opening where it
+    // isn't; this says nothing itself. The order is Reached.heard's, held
+    // there by its own rows: an act asked from outside has its walk told
+    // `why`, or `what` it was where no why is said, since a walk told
+    // nothing reads as done, and nothing stays or opens; a launcher up or
+    // still opening stays, its foot saying it (stayUp, which the next
+    // Return clears before its act, so one asked with no Return read
+    // keeps nothing); over his talk line alone nothing opens and the word
+    // waits for his next opening; shut, it opens on Agents to say it, his
+    // first keys held back. One rule for
     // a look's Go To that found no session, one that couldn't go, and a
     // copy that couldn't be written (Now.qml): kept apart there, a walk
     // over his talk line was answered done for a look that opened nothing
     // (#9452's round; Y2YBTS's ruling, 2026-12-10 [1c1cdd1f]).
-    function heardNothing(why) {
-        if (walking) {
-            walkRefused(why);
-            return walkedLate ? "late" : "walk";
-        }
-        if (open || opening) {
+    function heardNothing(why, what) {
+        const word = [why, what].find(said => typeof said === "string" && said !== "") ?? "";
+        const by = Reached.heard({ walking, late: walkedLate, worded: word !== "", open,
+            opening, talk: talkLine.up });
+        if (by === "walk" || by === "late") {
+            walkRefused(word);
+        } else if (by === "stayed") {
             stayUp();
-            return "stayed";
+        } else if (by === "opened") {
+            intoAgentsToTell();
+            prompt.linked();
         }
-        if (talkLine.up)
-            return "waits";
-        intoAgentsToTell();
-        prompt.linked();
-        return "opened";
+        return by;
     }
 
     // Whether Joel has the launcher or the void's line up, which a mycelium: link, asking
@@ -9253,9 +9256,38 @@ Scope {
         if (said !== "")
             operatorSays(said);
         Report.say(`opened ${opening.length} of ${rows.length}`);
+        // The rows that act at once run first, and the keys go only once
+        // each has: one of them may open nothing and ask to keep the
+        // launcher (stayUp). Let go by a row before it and taken back a
+        // frame on, the keys were a window's for that frame with the card
+        // still drawn, and its taking them could shut the launcher on the
+        // why; a row run once the launcher is gone shut it outright
+        // (#9462's round).
         stayedOver = false;
-        for (const row of opening)
-            run(row, false, true);
+        wentOver = [];
+        for (const row of opening.filter(one => one.now))
+            run(row, false, "among");
+        const went = wentOver;
+        const kept = stayedOver;
+        wentOver = [];
+        stayedOver = false;
+        if (kept) {
+            for (const row of went)
+                learn(row);
+        } else if (went.length > 0) {
+            lettingGo = true;
+            Report.say("let go of the keys");
+            afterFrame(() => {
+                for (const row of went)
+                    closedAfter(row);
+            });
+        }
+        for (const row of opening.filter(one => !one.now))
+            run(row, false, kept ? "kept" : "among");
+        // The list is as it was, so what waits on it to settle for a row
+        // that went ends here, as the row that stayed ended its own (run).
+        if (kept)
+            settledNow();
     }
 
     function operated(act, count, motion) {
@@ -9707,10 +9739,13 @@ Scope {
 
     // Arming.changesNone reads this order up to the words asked for, to
     // time a line's key as acting, so a step added or moved there is said
-    // there too, with its case in tests/arming.qml. Run `among` the rows of
-    // a selection (ranOver), a row leaves what another of them asked of the
-    // launcher as it stands (stayedOver).
-    function run(choice, below, among) {
+    // there too, with its case in tests/arming.qml. Run `over` a selection
+    // (ranOver's word: "among" its rows, or "kept" where one of them keeps
+    // the launcher), a row that acts at once leaves the keys and its
+    // closing to ranOver, and one run while it's kept opens with the
+    // launcher left up.
+    function run(choice, below, over) {
+        const kept = over === "kept";
         if (!choice) {
             open = false;
             return;
@@ -9749,7 +9784,7 @@ Scope {
         // asking for words asks only now, and the rest close the launcher,
         // the row learned as what was meant, never its act.
         if (choice.returns) {
-            ranReturn(choice, choice.returns);
+            ranReturn(choice, choice.returns, kept);
             return;
         }
         // A category, or a row holding a provider's things, steps in.
@@ -9784,7 +9819,8 @@ Scope {
         // row an empty run; one opened below another needs no run.
         if (!choice.run && !choice.opens && !(below && choice.below)) {
             learn(choice);
-            open = false;
+            if (!kept)
+                open = false;
             return;
         }
         // One into a place of the launcher's own (a piece's `into`) steps
@@ -9824,7 +9860,6 @@ Scope {
         // the launcher let go (clipboard/src/main.rs).
         if (choice.now) {
             stayedUp = false;
-            stayedOver = among === true && stayedOver;
             choice.run();
             // One that did nothing and said why keeps the launcher, its
             // foot saying so, and is never learned as what was meant. The
@@ -9833,8 +9868,12 @@ Scope {
             // moved a row (#9446's round).
             if (stayedUp) {
                 stayedUp = false;
-                stayedOver = true;
+                stayedOver = over === "among";
                 settledNow();
+                return;
+            }
+            if (over === "among") {
+                wentOver = wentOver.concat([choice]);
                 return;
             }
             lettingGo = true;
@@ -9843,6 +9882,15 @@ Scope {
             return;
         }
         learn(choice);
+        // Kept by another row of the same Return, the launcher stays up
+        // with that row's why on its foot, and this one runs as it stands.
+        if (kept) {
+            if (below && choice.below)
+                choice.below();
+            else
+                choice.run();
+            return;
+        }
         // Said as the foot's other words are, beside the key they follow.
         if (verbOf(choice) === "copy")
             leaveSaying("copied");
@@ -9856,21 +9904,16 @@ Scope {
     }
 
     // A row that acted at once learned, said and closed for, once the frame
-    // giving the keys back has been drawn. Where another row of the same
-    // Return asked to keep the launcher (stayedOver), it's learned and the
-    // keys are taken back, the foot left saying that row's why.
+    // giving the keys back has been drawn.
     function closedAfter(choice) {
         learn(choice);
-        if (stayedOver) {
-            lettingGo = false;
-            return;
-        }
         if (verbOf(choice) === "copy")
             leaveSaying("copied");
         open = false;
     }
 
-    function ranReturn(row, act) {
+    // `kept` where another row of the same Return keeps the launcher (run).
+    function ranReturn(row, act, kept) {
         if (act.given) {
             ask(act);
             return;
@@ -9880,6 +9923,10 @@ Scope {
         // keeps the launcher, the row saying how it stands now, as it would
         // from its step in; as does one into a place of the launcher's own.
         if (act.stays || act.into) {
+            act.run();
+            return;
+        }
+        if (kept) {
             act.run();
             return;
         }

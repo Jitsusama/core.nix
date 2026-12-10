@@ -541,12 +541,35 @@ fn filed_by_kind(
         owner: m.owner.clone(),
         names: Vec::new(),
         text: format!(
-            "cadence hour: {yours}, {says}. Please reply with its cause and fix in \
+            "cadence hour: {yours}, {says}.{} Please reply with its cause and fix in \
              his order of importance, never by a date, or why it can't move. It closes by \
-             itself once its figure is back in."
+             itself once its figure is back in.",
+            behind(m)
         ),
         says,
     }]
+}
+
+/// What's behind a measure's figure, for an ask of the whole measure:
+/// its first three lines and how many more, quoted, since what was read
+/// names them and not cadence; nothing where it names none. The ask
+/// gave the figure alone, so on 10 December the node placing sessions
+/// was asked twice of one crowded machine and each time asked which.
+fn behind(m: &Measure) -> String {
+    const MOST: usize = 3;
+    if m.behind.is_empty() {
+        return String::new();
+    }
+    let mut named: Vec<String> = m
+        .behind
+        .iter()
+        .take(MOST)
+        .map(|line| quoted(line))
+        .collect();
+    if m.behind.len() > MOST {
+        named.push(format!("and {} more", m.behind.len() - MOST));
+    }
+    format!(" Behind it: {}.", named.join("; "))
 }
 
 /// When the ask of a heavy run closes: a run is over once it's counted,
@@ -2304,6 +2327,42 @@ mod tests {
         let mut m = measure("crowded", Class::Ship, 1.0, Some(0.0));
         m.owner = owner.to_owned();
         m
+    }
+
+    // On 10 December the node placing sessions was asked twice of one
+    // crowded machine and each time had to ask which: the ask gave the
+    // count alone, and the lines behind it stayed on the card.
+    #[test]
+    fn an_ask_of_a_whole_measure_names_what_is_behind_its_figure() {
+        let mut m = crowded("PLACER");
+        m.behind = vec!["east is over its room (cpu) while west has room".to_owned()];
+        let asked = filed(&m, None, None);
+        assert!(
+            asked[0].text.contains(
+                "against at most 0. Behind it: \"east is over its room (cpu) while west has \
+                 room\". Please reply"
+            ),
+            "the ask didn't name the machine behind its count: {}",
+            asked[0].text
+        );
+        m.behind = (1..=5).map(|n| format!("m{n} is `over`")).collect();
+        let asked = filed(&m, None, None);
+        assert!(
+            asked[0].text.contains(
+                "Behind it: \"m1 is 'over'\"; \"m2 is 'over'\"; \"m3 is 'over'\"; and 2 more. \
+                 Please reply"
+            ),
+            "five lines behind weren't said as three, quoted, and a count: {}",
+            asked[0].text
+        );
+        m.behind.clear();
+        let asked = filed(&m, None, None);
+        assert!(
+            !asked[0].text.contains("Behind it")
+                && asked[0].text.contains("against at most 0. Please reply"),
+            "a measure naming nothing behind it was said to: {}",
+            asked[0].text
+        );
     }
 
     /// Who the hour told, in order.
