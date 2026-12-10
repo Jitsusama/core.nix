@@ -12,7 +12,7 @@ use super::super::super::Shared;
 use super::super::Holdings;
 use super::leases::refuses;
 use super::reads::{client_with, room, started};
-use super::{Client, presence};
+use super::{Client, presence, said_starting};
 use crate::node::asker::Processes;
 use crate::store::memory::Memory;
 
@@ -367,4 +367,22 @@ async fn a_process_that_took_an_askers_number_reads_no_cells_as_its_own() {
     let unread = client_with(&room, &Holdings::default());
     let (_, refused) = asked(unread, json!({"Cells": {}})).await;
     assert!(refuses(&refused, TAKEN), "no start read: {refused}");
+    // The node's log says of each that it was refused and which way,
+    // in its own fixed words: a number taken again reads as the
+    // first, a node that couldn't read its askers' starts as the
+    // second. One memory paces these lines for every test here, so
+    // they are counted only because no other test's read of the
+    // cells is refused so.
+    assert_eq!(
+        said_starting("a read of this machine's cells was refused"),
+        [
+            "a read of this machine's cells was refused: the process that asked can't be told \
+             from one that took its number since; it began at another time than the process \
+             the node found as it took the connection up, or its start isn't read now",
+            "a read of this machine's cells was refused: the process that asked can't be told \
+             from one that took its number since; the node read no start of it as it took the \
+             connection up",
+        ],
+        "each said once, which way it was among its words, and no hold or number"
+    );
 }

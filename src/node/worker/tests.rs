@@ -12,6 +12,7 @@ use super::super::tests::{P4242, P4343, alone_with, bare};
 mod again;
 mod asker;
 mod beside;
+mod cells;
 mod elsewhere;
 mod far;
 mod groups;
