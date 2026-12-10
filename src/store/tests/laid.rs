@@ -24,6 +24,7 @@ use serde_json::{Value, json};
 use crate::store::Store;
 use crate::store::folders::Folders;
 
+mod ahead;
 mod bounds;
 mod edges;
 mod filed;

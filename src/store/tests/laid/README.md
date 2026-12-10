@@ -47,6 +47,9 @@ of it that shares its helpers:
   machine, goes to the whole of it, withdraws another's or is a node's
   alone to write, and no more or longer targets than a worker's
   session may name; and what a worker's session may say is taken.
+- `ahead.rs`: a mark out of reach no store wrote, in a presence laid
+  by hand: what a start's sweep makes anew, what it leaves as laid,
+  and what a stop's sweep keeps. Its opening note lists each case.
 - `stray.rs`: what one sweep and the looks after it do with one
   presence file laid by hand. Its own note says which file, which
   sweep, in which folders the store reads the file and in which it
