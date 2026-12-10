@@ -2543,8 +2543,9 @@ The lines are:
     that wait ends is kept ten minutes more. The asking node's log
     says so as it first keeps a machine so, and not again while
     the machine answers so within ten minutes of each wait's end.
-16. `{"Carry": {"ask", "quest", "to", "checked"}}`: carry `quest`'s
-    sessions off the other end's machine to machine `to`, for the
+16. `{"Carry": {"ask", "quest", "to", "checked", "asked"?}}`: carry
+    `quest`'s sessions off the other end's machine to machine `to`,
+    for the
     person, answered by `Started` with `Carried`. `checked` says this
     end's node saw the person's own login ask, and is left out when
     false. The other end takes it only if its membership proved which
@@ -2638,6 +2639,21 @@ The lines are:
     an agent on a room starts nothing on the machine that made it,
     and this lets only what the person asked there. No time limits
     the answer, since a carry waits minutes for its sessions to end.
+    Said with `asked`, `{"unit", "why"}`, it is no person's carry:
+    a program on this end's machine asks it, by the unit it runs
+    in, for the reason it gives, and `checked` is left out. The
+    other end takes one only where its membership proved which
+    machine asked by a key a hand pinned and its record names
+    that machine as the one that made its own (`made-by`); one
+    said with `checked` too is refused whole, since no node both
+    saw the person ask and asks for a program. It runs no step of
+    such a carry: it hands its own node one `CarryAsked` (The
+    Socket), naming this end's machine as `from`, and answers what
+    that node answers, `Started` with `Carried` once the seat is
+    told, or why it wasn't. An end from before the word drops it,
+    and so refuses the carry as one nobody saw the person ask.
+    This build's node sends none: the word is read, and what asks
+    it is to come.
 17. `{"Carries": {"carries": [carry]}}`: the carries the sending end's
     node ordered or settled within the last day, newest first, after
     its Machine and again whenever they change, so the person sees each

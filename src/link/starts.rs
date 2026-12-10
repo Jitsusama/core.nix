@@ -27,7 +27,7 @@ use crate::placement::Need;
 use crate::share::exchange::Places;
 use crate::steer::Steer;
 use crate::take::{Kind, RESTARTING, Take, Taken};
-use crate::wire::{Ran, Reply, Request, Response, Run, Start, Started, Stay, View};
+use crate::wire::{CarryAsked, Ran, Reply, Request, Response, Run, Start, Started, Stay, View};
 
 /// How long a run, a lend or a steer asked of another machine has to be
 /// answered.
@@ -1592,6 +1592,35 @@ pub(super) async fn stood(node: PathBuf, here: String) -> Reply {
         Ok(Ok(reply)) => reply,
         Ok(Err(error)) => Err(format!("its node couldn't be asked: {error}")),
         Err(error) => Err(format!("the ask of its node stopped: {error}")),
+    }
+}
+
+/// Hands the carry `asked`, which a program on the machine that made
+/// this one asks of its seat ([`Request::CarryAsked`]), to this
+/// machine's node at `node`, which judges for itself who hands it,
+/// and answers as it does. A node that couldn't be reached told no
+/// seat. One that was asked and went before it answered may have
+/// told its seat, so that is said as unknown.
+pub(super) async fn carry_asked(node: PathBuf, asked: CarryAsked) -> Reply {
+    let put = tokio::task::spawn_blocking(move || {
+        let mut client = Client::connect(&node).map_err(|error| (false, error))?;
+        client
+            .ask(&Request::CarryAsked(asked))
+            .map_err(|error| (true, error))
+    })
+    .await;
+    match put {
+        Ok(Ok(reply)) => reply,
+        Ok(Err((false, error))) => Err(format!(
+            "its node couldn't be asked, so its seat was told nothing: {error}"
+        )),
+        Ok(Err((true, error))) => Err(format!(
+            "its node was asked and gave no answer, so whether its seat was told isn't \
+             known: {error}"
+        )),
+        Err(error) => Err(format!(
+            "the ask of its node stopped, so whether its seat was told isn't known: {error}"
+        )),
     }
 }
 

@@ -859,6 +859,7 @@ mod tests {
             quest: quest.to_owned(),
             to: "dory".to_owned(),
             checked: true,
+            asked: None,
         }
     }
 

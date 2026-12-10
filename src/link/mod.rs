@@ -540,7 +540,8 @@ pub enum Frame {
         onward: crate::take::Onward,
     },
     /// Carry a quest's sessions off the other end's machine, as the
-    /// person asked on this one.
+    /// person asked on this one; or, said with `asked`, its one seat
+    /// there to a room beside it, as a program on this one asks.
     Carry {
         /// Which ask, so its answer finds it.
         ask: u64,
@@ -549,9 +550,17 @@ pub enum Frame {
         /// The machine it goes to.
         to: String,
         /// Whether this end's node saw the person's own login ask, which
-        /// the other end carries nothing without.
+        /// the other end carries nothing without, unless `asked` says
+        /// who asks in the person's place.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         checked: bool,
+        /// Who on this end's machine asks it where the person didn't,
+        /// and why ([`crate::wire::ByAProgram`]): left out of the
+        /// person's carry, and never said with `checked`. An end
+        /// from before the word drops it, and so refuses the carry
+        /// as one nobody saw the person ask.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        asked: Option<crate::wire::ByAProgram>,
     },
     /// End a session held on the other end's machine for good, as this
     /// end's node judged who asked.
@@ -6973,7 +6982,8 @@ impl<S: Store> End<S> {
                 quest,
                 to,
                 checked,
-            } => self.carry(ask, (quest, to), checked),
+                asked,
+            } => self.carry(ask, (quest, to), checked, asked),
             Frame::End { ask, held, by } => self.end(ask, held, &by),
             Frame::Follow { talks } => {
                 if let Some(following) = self.following.as_mut() {
@@ -8354,6 +8364,7 @@ impl<S: Store> End<S> {
                 quest,
                 to,
                 checked,
+                asked: None,
             },
             Asked::End { held, by } => Frame::End { ask: id, held, by },
             Asked::Hypha {
@@ -11391,7 +11402,8 @@ impl<S: Store> End<S> {
     /// that made this machine told of no carry for, or why none does.
     /// It is such an arrival by what it says
     /// ([`crate::carry::seats_own_arrival`]): ordered by a cell, or
-    /// carried by that room's own node to ease its machine, and
+    /// carried by that room's own node, to ease its machine or at
+    /// the asking of a program on the machine that made it, and
     /// never marked the person's carry, so this machine's node starts
     /// it as an agent's, in its agent fence or stricter. And the
     /// machine kept as having made this one said that room was given
@@ -11785,7 +11797,20 @@ impl<S: Store> End<S> {
     /// a key proved to say it made this machine is kept, a room
     /// beside this one as readily as its maker, which writing the
     /// record as the machine is made closes.
-    fn carry(&self, ask: u64, (quest, to): (String, String), checked: bool) {
+    ///
+    /// One that says who `asked` it in the person's place is no
+    /// person's carry, and is handed to this machine's node whole
+    /// ([`Self::carry_asked`]).
+    fn carry(
+        &self,
+        ask: u64,
+        (quest, to): (String, String),
+        checked: bool,
+        asked: Option<crate::wire::ByAProgram>,
+    ) {
+        if let Some(asked) = asked {
+            return self.carry_asked(ask, (quest, to), checked, asked);
+        }
         let answering = self.answering.clone();
         let hands = if !self.proven {
             Err(format!(
@@ -11835,6 +11860,86 @@ impl<S: Store> End<S> {
         let here = self.here.clone();
         tokio::spawn(async move {
             let reply = starts::carry(node, places, here, (quest, to, vouched)).await;
+            // A link that dropped meanwhile has nobody to answer.
+            let _ = answering.send((ask, reply));
+        });
+    }
+
+    /// Hands this machine's node the carry of `quest`'s one seat here
+    /// to `to` that a program on the other end's machine `asked`,
+    /// away from the link's own work: one ask
+    /// ([`crate::wire::Request::CarryAsked`]) naming the other end
+    /// as the machine that asks, which the node judges for itself
+    /// and answers once its seat is told or refused. This end runs
+    /// no step of such a carry. What it gives: a program on the
+    /// machine that made the rooms moves a seat between two of them
+    /// with nothing of the person's hand.
+    ///
+    /// Taken only from the machine kept as the one that made this
+    /// one, over a link a key a hand pinned proved
+    /// ([`Self::vouches_for_its_maker`]), with that test's window,
+    /// and never said with `checked`: no node both saw the person
+    /// ask and asks for a program, so one that says both is refused
+    /// whole, not carried as either. A sibling room and any other
+    /// worker is refused the frame before this, as it is refused the
+    /// person's carry. Each refusal is answered before the node is
+    /// asked anything.
+    fn carry_asked(
+        &self,
+        ask: u64,
+        (quest, to): (String, String),
+        checked: bool,
+        asked: crate::wire::ByAProgram,
+    ) {
+        let answering = self.answering.clone();
+        let (here, other) = (&self.here, &self.other);
+        let refused = if !self.proven {
+            Some(format!(
+                "{here} carries a session only when asked over a link its key proved, which \
+                 this one isn't"
+            ))
+        } else if checked {
+            Some(format!(
+                "{other} said both that it saw the person ask and that a program of its own \
+                 asks, so {here} carries none of {quest}'s sessions for it"
+            ))
+        } else if !self.vouches_for_its_maker() {
+            Some(format!(
+                "{here} carries a seat at a program's asking only for the machine that made \
+                 it, over a link a key a hand pinned proved, and it doesn't read {other} as \
+                 that over this link"
+            ))
+        } else {
+            None
+        };
+        let said = format!("carry {quest} to {to}");
+        let node = match (refused, self.node.clone()) {
+            (None, Some(node)) => Ok(node),
+            (None, None) => Err(format!("{here} carries no sessions over this link")),
+            (Some(why), _) => Err(why),
+        };
+        let node = match node {
+            Ok(node) => node,
+            Err(why) => {
+                let outcome = format!(", for a program there, refused: {why}");
+                said!("{}", asked_said(other, here, &said, &outcome));
+                // The link outlives this call, so its loop is there to send it.
+                let _ = answering.send((ask, Err(why)));
+                return;
+            }
+        };
+        let outcome = ", for a program there, handed to its node as asked by the machine that \
+                       made it";
+        said!("{}", asked_said(other, here, &said, outcome));
+        let carry = crate::wire::CarryAsked {
+            quest,
+            to,
+            from: other.clone(),
+            unit: asked.unit,
+            why: asked.why,
+        };
+        tokio::spawn(async move {
+            let reply = starts::carry_asked(node, carry).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
@@ -16889,6 +16994,7 @@ mod tests {
             quest: "QEST-20261126-SKIFF1".to_owned(),
             to: "dory".to_owned(),
             checked: true,
+            asked: None,
         };
         let tern = facts::measure("tern", &facts::Sources::nowhere());
         let facts = |cores: u32| {
@@ -18052,6 +18158,7 @@ mod tests {
             quest: "QEST-20261126-SKIFF1".to_owned(),
             to: "dory".to_owned(),
             checked: true,
+            asked: None,
         };
         for kept in [
             start_of(1),
@@ -18175,6 +18282,7 @@ mod tests {
                 quest: "QEST-20261126-SKIFF1".to_owned(),
                 to: "dory".to_owned(),
                 checked: true,
+                asked: None,
             },
             run_for(3, Some("QEST-20261126-SKIFF1")),
             run_for(4, None),
@@ -29550,6 +29658,7 @@ mod tests {
                 quest: "QEST-20261115-HARBOR".to_owned(),
                 to: "kestrel".to_owned(),
                 checked,
+                asked: None,
             };
             send(&mut Counted::new(&mut far_writing, 0), &carry)
                 .await
@@ -29763,6 +29872,7 @@ mod tests {
             quest: "QEST-20261115-HARBOR".to_owned(),
             to: "wren".to_owned(),
             checked: carrier != Carrier::Unchecked,
+            asked: None,
         };
         says(&mut far_writing, &[carry]).await;
         let reply = started_for(&mut lines, &[1]).await.remove(&1);
@@ -29819,6 +29929,7 @@ mod tests {
             quest: "QEST-20261115-HARBOR".to_owned(),
             to: to.to_owned(),
             checked: true,
+            asked: None,
         };
         says(&mut far_writing, &[carry]).await;
         let reply = started_for(&mut lines, &[1]).await.remove(&1);
@@ -31807,6 +31918,7 @@ mod tests {
                 quest: quest.to_owned(),
                 to: "tern".to_owned(),
                 checked: true,
+                asked: None,
             },
             Frame::End {
                 ask: 6,
