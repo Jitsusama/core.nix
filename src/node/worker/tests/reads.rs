@@ -32,7 +32,7 @@ mod words;
 
 /// Skiff as a room, its sessions run as an account of their own: the
 /// reading lane's session, its own by no mark until its hold's wake is
-/// laid ([`super::own::woken`]), hold 5e551011, where this process runs
+/// laid ([`super::own::woken`]), in hold 5e551011, where this process runs
 /// below its program 4242, another lane's beside it, and one of tern's.
 /// Its node said it started 5e551011 in the fence `said` names, if any.
 pub(super) fn room(dir: &Path, said: Option<&str>) -> Shared<Memory> {

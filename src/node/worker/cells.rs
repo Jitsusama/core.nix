@@ -44,15 +44,43 @@ fn as_read_by(record: Value, wake: Option<&str>) -> Value {
     Value::Object(kept)
 }
 
+/// `why` a read of this machine's cells is refused for who asks it,
+/// `asker`, said in the log as it is handed on. The log's words are
+/// the node's own and fixed: they name no hold, no number and nothing
+/// the asker said, so no asker writes the log by them, and each is
+/// left unsaid for a minute once said ([`reads::told`]). A process
+/// the node can't tell from one that took its number is said with
+/// which way: no start of it was read as its connection was taken up,
+/// as a node short of files reads of every asker, or one was and
+/// another is read now, or none, as a number taken again reads.
+fn refused(why: String, asker: Asker) -> String {
+    let which = match (why == own::TAKEN, asker.1) {
+        (false, _) => "",
+        (true, None) => "; the node read no start of it as it took the connection up",
+        (true, Some(_)) => {
+            "; it began at another time than the process the node found as it took the \
+             connection up, or its start isn't read now"
+        }
+    };
+    reads::told(format!(
+        "a read of this machine's cells was refused: {why}{which}"
+    ));
+    why
+}
+
 /// The cells of this machine alone, read for the process `asker`
 /// names, which runs in a hold the node keeps here, its ask naming
 /// nothing as `named`; and whether that hold reads the realm whole, on
 /// a connection of its own, or why it doesn't. The hold is the asker's
-/// only while it is still the process that connected
-/// ([`own::asker_hold`]): a process's number is taken again once it
-/// ends, and one that took a dead asker's number below another hold
-/// would else be handed that hold's own record whole. The log says
-/// which hold read them, never what they held.
+/// only while it is still the process the node found at that number
+/// as it took the connection up ([`own::asker_hold`]): a process's
+/// number is taken again once it ends, and one that took a dead
+/// asker's number below another hold would else be handed that hold's
+/// own record whole. So a lane whose start the node's own read failed
+/// at is refused too, and may ask again on a new connection, where a
+/// node still short of files reads it no better. The log says which
+/// hold read them, never what they held, and of a read refused for who
+/// asks it that it was and why ([`refused`]).
 pub(super) fn here<S: Store>(
     shared: &Shared<S>,
     asker: Asker,
@@ -61,7 +89,8 @@ pub(super) fn here<S: Store>(
     if !named.is_empty() {
         return Err("a read of the cells names nothing".to_owned());
     }
-    let held = own::asker_hold(&shared.held, asker, &shared.processes)?;
+    let held = own::asker_hold(&shared.held, asker, &shared.processes)
+        .map_err(|why| refused(why, asker))?;
     let wake = crate::hold::wake(&shared.held, &held);
     let wake = wake.to_str();
     let here = |record: &Value, field: &str| record[field].as_str() == Some(&shared.machine);
