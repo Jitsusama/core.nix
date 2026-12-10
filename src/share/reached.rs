@@ -937,6 +937,55 @@ mod tests {
         );
     }
 
+    // A seat is served the README of each quest kept above its own as
+    // it was given it, so a wait counts those, and none a README
+    // written since names.
+    #[test]
+    fn a_wait_for_a_seat_counts_the_readmes_kept_above_as_it_was_given() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = places(dir.path());
+        let (parent, other) = ("QEST-20261013-4UHC5Q", "QEST-20261026-IZH11J");
+        let top = "---\nparent: null\n---\n# Above\n";
+        put(places.record(parent).join("README.md"), top);
+        put(places.record(other).join("README.md"), top);
+        put(
+            places.record(QUEST).join("README.md"),
+            &format!("---\nparent: {parent}\n---\n# Child\n"),
+        );
+        places.offer(QUEST, &[]).expect("shared");
+        places.give_a_seat("skiff", QUEST).expect("a seat given");
+        put(
+            places.record(QUEST).join("README.md"),
+            &format!("---\nparent: {other}\n---\n# Child\n"),
+        );
+        says_skiff_holds(
+            &places,
+            holds_here(&places, QUEST, "kestrel").expect("read"),
+        );
+        let waits = |places: &Places| {
+            let mut worker = Clock {
+                worker: true,
+                ..clock(true)
+            };
+            let within = Duration::from_secs(3);
+            reach(places, QUEST, ("kestrel", "skiff"), within, &mut worker).expect("waited")
+        };
+        let reached = waits(&places);
+        assert_eq!(
+            reached.lacking,
+            [format!("{parent}/record/README.md")],
+            "the README kept above is waited for, and no other: {reached:?}"
+        );
+
+        skiff_holds_of(
+            &places,
+            parent,
+            holds_here(&places, parent, "kestrel").expect("read"),
+        );
+        let reached = waits(&places);
+        assert!(reached.held, "held once that README is: {reached:?}");
+    }
+
     /// A clock that moves on `step` at each pause, with a link to skiff
     /// or not, to a worker or not, doing `between` at each pause, while
     /// the link drops for the times in `down`.
