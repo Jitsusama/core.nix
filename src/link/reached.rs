@@ -180,12 +180,13 @@ impl Unheld {
 /// over this node's dial of the line, where no way kept bore it out
 /// as the line was first dialled ([`Lined::awaiting`]). It is
 /// weighed again as the link opens and as the ways kept change, by
-/// the rule it was first weighed by ([`unvouched`]) and, as any far
-/// end of such a line is at its link's opening, by whether the ways
-/// kept leave it the address its line reached ([`kept_in`]): a way
-/// kept under the name at another address bears nothing out for the
-/// machine at this one, whoever it was heard from (our council on
-/// the weighing again, 000050: F1, F17, F20). It is only ever
+/// the rule it was first weighed by ([`unborne`]): whom the way kept
+/// under the name was heard from and, as any far end of such a line
+/// is asked at its link's opening, whether the ways kept leave it
+/// the address its line reached. A way kept under the name at
+/// another address bears nothing out for the machine at this one,
+/// whoever it was heard from (our council on the weighing again,
+/// 000050: F1, F17, F20). It is only ever
 /// weighed upward: once a way kept bears it out the far end is held
 /// to it for as long as the link stands, and nothing weighs it
 /// after. Why it waits still is told the log as that changes.
@@ -262,11 +263,8 @@ impl Awaited {
             let changed = fs::metadata(folder)
                 .and_then(|folder| folder.modified())
                 .ok();
-            let borne = (due || changed != last).then(|| {
-                unvouched(&places, &name, now)
-                    .or_else(|| kept_in(folder, &name, at.as_deref(), now))
-                    .map_or(Ok(()), Err)
-            });
+            let borne = (due || changed != last)
+                .then(|| unborne(&places, &name, at.as_deref(), now).map_or(Ok(()), Err));
             (changed, borne)
         });
         let Ok((changed, Some(borne))) = read.await else {
@@ -314,6 +312,32 @@ impl Awaited {
     }
 }
 
+/// Why no way this process keeps bears out `name`, the name a file
+/// written from the ways the node holds gives the line that dials
+/// `reached`, as of `now`; or none where one does: the way kept
+/// under the name is a word that bears it out ([`unvouched`]) and
+/// the ways kept leave the machine at that address the name
+/// ([`against`]). The way kept under the name is read the once, and
+/// both are asked of that one reading: asked of two, a way that
+/// lapsed between them bore the name out for want of anything
+/// against it, with no way kept under it at all (our council
+/// 000051: F2, F12, F16).
+pub(super) fn unborne(
+    places: &Places,
+    name: &str,
+    reached: Option<&str>,
+    now: Timestamp,
+) -> Option<String> {
+    let Some(folder) = ways::KEPT_IN.get() else {
+        return Some("this node keeps no ways".to_owned());
+    };
+    if safe(name).is_err() {
+        return Some("no way is kept under such a name".to_owned());
+    }
+    let kept = ways::kept(&folder.join(name), name, now);
+    unvouched(places, name, &kept).or_else(|| against(folder, &kept, reached, now))
+}
+
 /// What the ways kept in `folder` as of `now` say against the machine
 /// dialled at `reached` being `name`, as it said, if any does: the way
 /// kept under that name is at another address or can't be read, or one
@@ -323,10 +347,22 @@ fn kept_in(folder: &Path, name: &str, reached: Option<&str>, now: Timestamp) -> 
     if safe(name).is_err() {
         return Some("it is no name a way is kept under".to_owned());
     }
+    let kept = ways::kept(&folder.join(name), name, now);
+    against(folder, &kept, reached, now)
+}
+
+/// What [`kept_in`] says, of `kept`, the way kept under the name
+/// as it was read.
+fn against(
+    folder: &Path,
+    kept: &Result<Option<Heard>, Unkept>,
+    reached: Option<&str>,
+    now: Timestamp,
+) -> Option<String> {
     let reached = reached.and_then(|address| address.parse::<IpAddr>().ok());
-    match ways::kept(&folder.join(name), name, now) {
+    match kept {
         Ok(Some(heard)) => {
-            let kept = address(&heard);
+            let kept = address(heard);
             return (kept != reached).then(|| {
                 let kept = kept.map_or_else(|| "no address".to_owned(), |kept| kept.to_string());
                 format!("the way kept for it is at {kept}")
