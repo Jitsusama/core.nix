@@ -147,22 +147,31 @@ async fn a_seats_own_carry_its_session_refused_reads_on_its_way_no_more() {
     );
 }
 
-/// Has every line skiff's node keeps of a carry say it was ordered
-/// five minutes ago, before the node of this test began, and be
-/// what `as_kept` makes of it besides.
-fn ordered_before(dir: &Path, as_kept: impl Fn(&mut Value)) {
+/// Has every line skiff's node keeps of a carry be what `as_kept`
+/// makes of it, timed as it was kept unless `as_kept` says
+/// otherwise.
+fn kept_as(dir: &Path, as_kept: impl Fn(&mut Value)) {
     let carries = dir.join("carries.jsonl");
-    let before = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(5);
     let kept = fs::read_to_string(&carries).expect("the carries kept");
     let mut again = String::new();
     for line in kept.lines() {
         let mut line: Value = serde_json::from_str(line).expect("a line kept whole");
-        line["at"] = json!(before.to_string());
         as_kept(&mut line);
         again.push_str(&line.to_string());
         again.push('\n');
     }
-    fs::write(&carries, again).expect("kept as ordered before");
+    fs::write(&carries, again).expect("kept as made");
+}
+
+/// Has every line skiff's node keeps of a carry say it was ordered
+/// five minutes ago, before the node of this test began, and be
+/// what `as_kept` makes of it besides.
+fn ordered_before(dir: &Path, as_kept: impl Fn(&mut Value)) {
+    let before = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(5);
+    kept_as(dir, |line| {
+        line["at"] = json!(before.to_string());
+        as_kept(line);
+    });
 }
 
 /// Has every line skiff's node keeps of a carry read as one kept
@@ -263,6 +272,137 @@ async fn a_carry_this_node_told_holds_its_seat_though_timed_before_the_node_bega
         "the program's asking is refused for the carry this node carries on: {told:?}"
     );
     assert_eq!(carries_kept(dir.path()), 1, "and one carry is kept");
+}
+
+/// What a program's asking of skiff's seat is told once the seat's
+/// own carry to tern is told and each line kept of it is what
+/// `as_kept` makes of it, given when the node's run began; and how
+/// many carries are kept then. The line's time is left as it was
+/// kept: since the node began.
+async fn asked_once_kept_as(as_kept: impl Fn(&mut Value, i64)) -> (Answer, usize) {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let _stops = Stops(room.stopped.clone());
+    heron_given(dir.path());
+    let said = seat_asks(&room, carry_to("tern")).await;
+    assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
+    let began = room.run.began;
+    kept_as(dir.path(), |line| as_kept(line, began));
+    let end = as_its_links_end(dir.path(), &room);
+    let told = answered(&end, Ok(asks_heron())).await;
+    (told, carries_kept(dir.path()))
+}
+
+/// Whether `told` refuses a program's asking for the carry to tern
+/// that skiff's seat was told and that is on its way still.
+fn refused_for_the_one_told(told: &Answer) -> bool {
+    let why = refused(told);
+    why.contains("7WRKR1 was told a carry to tern") && why.ends_with(NO_OTHER)
+}
+
+// Which run told a carry is read off its line's `run` and not off
+// the clock: a line that says another run holds no asking back
+// though it is timed since this node began, as one a node since
+// stopped told reads where the clock was set back before the next
+// began. The run it says is the millisecond before this node's,
+// then the one after, then the first there could be: none is this
+// run's, on either side of it.
+#[tokio::test]
+async fn a_carry_another_run_told_holds_no_asking_back_though_timed_since_this_node_began() {
+    let others: [fn(i64) -> i64; 3] = [|began| began - 1, |began| began + 1, |_| 1];
+    for other in others {
+        let as_kept = |line: &mut Value, began: i64| line["run"] = json!(other(began));
+        let (told, kept) = Box::pin(asked_once_kept_as(as_kept)).await;
+        assert!(
+            matches!(&told, Answer::Ok(Response::Carried(_))),
+            "the program's carry is made, another run having told the first: {told:?}"
+        );
+        assert_eq!(kept, 2, "each carry is kept");
+    }
+}
+
+// A line that says no run is read by its time on both sides: one
+// ordered since this node began reads as this run's, and holds its
+// seat's next asking back as every line did before one said its
+// run.
+#[tokio::test]
+async fn a_carry_whose_line_says_no_run_holds_its_seat_where_ordered_since_the_node_began() {
+    let no_run = |line: &mut Value, _| {
+        if let Some(line) = line.as_object_mut() {
+            line.remove("run");
+        }
+    };
+    let (told, kept) = Box::pin(asked_once_kept_as(no_run)).await;
+    assert!(
+        refused_for_the_one_told(&told),
+        "the program's asking is refused, the line read by its time: {told:?}"
+    );
+    assert_eq!(kept, 1, "and one carry is kept");
+}
+
+// A `run` the node can't read as a whole number of its own kind is
+// read as no run, by the line's time: a text, a fraction, a whole
+// value written with a point and a whole number past what the node
+// counts a run's beginning in each hold the seat where the line
+// was ordered since this node began, and hold no asking back where
+// it was ordered before. Read as another run's, each would let the
+// first asking; read as this run's, each would refuse the second.
+#[tokio::test]
+async fn a_carry_whose_run_the_node_cant_read_as_a_number_is_read_by_its_time() {
+    let before = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(5);
+    for run in [json!("x"), json!(1.5), json!(1.0), json!(u64::MAX)] {
+        let since = |line: &mut Value, _| line["run"] = run.clone();
+        let (told, kept) = Box::pin(asked_once_kept_as(since)).await;
+        assert!(
+            refused_for_the_one_told(&told),
+            "the program's asking is refused, the run {run} read as none: {told:?}"
+        );
+        assert_eq!(kept, 1, "and one carry is kept");
+        let earlier = |line: &mut Value, _| {
+            line["run"] = run.clone();
+            line["at"] = json!(before.to_string());
+        };
+        let (told, kept) = Box::pin(asked_once_kept_as(earlier)).await;
+        assert!(
+            matches!(&told, Answer::Ok(Response::Carried(_))),
+            "the program's carry is made, the run {run} read as none and the line as \
+             ordered before the node began: {told:?}"
+        );
+        assert_eq!(kept, 2, "each carry is kept");
+    }
+}
+
+// The line a node keeps of a carry it tells says its run as when
+// that run began, in milliseconds since the epoch: the value the
+// node holds for its run, which lies between when this test began
+// and when the line is read.
+#[tokio::test]
+async fn a_carry_this_node_tells_is_kept_saying_when_its_run_began() {
+    let before = jiff::Timestamp::now().as_millisecond();
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let _stops = Stops(room.stopped.clone());
+    let said = seat_asks(&room, carry_to("tern")).await;
+    assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
+    let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("the carries kept");
+    let runs: Vec<Value> = (kept.lines())
+        .map(|line| serde_json::from_str::<Value>(line).expect("a line kept whole"))
+        .filter(|line| line.get("session").is_some())
+        .map(|line| line["run"].clone())
+        .collect();
+    assert_eq!(
+        runs,
+        [json!(room.run.began)],
+        "the one line of the carry says this node's run"
+    );
+    let now = jiff::Timestamp::now().as_millisecond();
+    assert!(
+        (before..=now).contains(&room.run.began),
+        "which is when it began, in milliseconds: {} in {before}..={now}",
+        room.run.began
+    );
 }
 
 // Where the carries kept here can't be read, which of the seat's are
