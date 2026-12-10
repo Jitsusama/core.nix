@@ -356,6 +356,10 @@ let
       "--health-socket"
       cfg.healthSocket
     ]
+    # Every realm's node says whether the person is at the machine, where
+    # the machine names the file that holds the word (here.nix): the
+    # word is of the machine.
+    ++ here.args
     # Every realm's node paces what it shares (pace.nix).
     ++ pace.args;
   # The harness's files a realm's node serves, and on the home realm's the
@@ -381,6 +385,8 @@ let
   # What the home realm's node runs to answer a search of what this
   # machine's sessions wrote (recalls.nix).
   recalls = import ./recalls.nix { inherit config lib mycelium; };
+  # Where the machine's nodes read whether the person is at it (here.nix).
+  here = import ./here.nix { inherit config lib mycelium; };
   # Whom the machine tells each hour what paid machines carried (tells.nix).
   tells = import ./tells.nix {
     inherit
@@ -812,6 +818,7 @@ in
   // agentsSocket.options
   // gates.options
   // recalls.options
+  // here.options
   // pace.options
   // tells.options
   // packs.options;
@@ -822,6 +829,7 @@ in
     { inherit (agentsSocket) assertions; }
     { inherit (gates) assertions; }
     { inherit (recalls) assertions warnings; }
+    { inherit (here) warnings; }
     { inherit (senses) assertions; }
     { inherit (readers) assertions warnings; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where

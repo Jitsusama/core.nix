@@ -1539,6 +1539,59 @@ onLinux {
         )
       );
 
+  # A machine's nodes say whether the person is at it only from a file
+  # (here.nix), and only where the machine names it: the file is then
+  # handed to the home realm's node and to each further realm's, since
+  # the word is of the machine, on Linux and on a Mac. A machine that
+  # names none hands none, and a node built from a source without the
+  # flag is handed none and the switch warns of it. A name that is no
+  # whole path of plain words is refused, one a unit would rewrite among
+  # them. It proves what a node is handed, not who writes the file nor
+  # what a node reads of it.
+  mycelium-says-here-only-where-told =
+    holds "mycelium-says-here-only-where-told"
+      "A machine that names the file saying whether the person is at it doesn't hand each of its nodes --here-mark with it; or one that names none, or a node built from a source without the flag, is handed one; or a name that is no whole path of plain words is taken."
+      (
+        let
+          hands = lib.hasInfix " --here-mark ";
+          file = "/a/state/here";
+          # Whether a node's words hand it the file, wherever among them.
+          handed = words: lib.hasInfix " --here-mark ${file} " "${words} ";
+          start = home: unit: toString home.systemd.user.services.${unit}.Service.ExecStart;
+          named = both // {
+            hereMark = file;
+          };
+          namedOn = linux named;
+          namedMac =
+            toString
+              (mac (links // { hereMark = file; })).launchd.agents.mycelium.config.ProgramArguments;
+          without = withoutAs named;
+          warned = home: lib.filter (lib.hasInfix "hereMark") home.warnings;
+          # Whether a machine naming `name` is refused as its node's
+          # words are read.
+          refused =
+            name: !(builtins.tryEval (start (linux (both // { hereMark = name; })) "mycelium")).success;
+        in
+        handed (start namedOn "mycelium")
+        && handed (start namedOn "mycelium-other")
+        && handed " ${namedMac}"
+        && warned namedOn == [ ]
+        && !(hands (start bothOn "mycelium"))
+        && !(hands otherNode)
+        && !(lib.elem "--here-mark" macNode)
+        && !(hands (start without "mycelium"))
+        && map (lib.hasInfix "(stand-in-without)") (warned without) == [ true ]
+        && warned (withoutAs both) == [ ]
+        && lib.elem "    here_mark: Option<PathBuf>," (lockedLines "main.rs")
+        && lib.all refused [
+          "%t/here"
+          "/a/%t/here"
+          "a/state/here"
+          "/a state/here"
+          ""
+        ]
+      );
+
   # The home realm's node on Linux shows the Nix builders nix-offload's
   # lists name beside the machines, the lent one among them, by the folder
   # its lender keeps its health in; a further realm's node shows none, as
@@ -2324,6 +2377,10 @@ onLinux {
           )
           # The node of a machine told to pack, which reads its loop's file.
           (toString (linux (both // { packs = true; })).systemd.user.services.mycelium.Service.ExecStart)
+          # The node of a machine told the file that says the person is here.
+          (toString
+            (linux (links // { hereMark = "/a/state/here"; })).systemd.user.services.mycelium.Service.ExecStart
+          )
           # The node of a machine told a reader of what its sessions wrote.
           (toString
             (linux (links // { recallsWith = [ "/bin/reader" ]; }))
@@ -11574,7 +11631,12 @@ onLinux {
         # core but this one says `--here-mark`, searched
         # as text, so by that search no node core starts
         # says the word; a word built from parts would
-        # pass it, and no check holds it. An end keeps it
+        # pass it, and no check holds it. That was so
+        # at that lock and at each since, as their
+        # records say; core hands it from here.nix on,
+        # only where a machine names the file, held
+        # by mycelium-says-here-only-where-told.
+        # An end keeps it
         # only of the machine that made its own, as the
         # record of who a link lends to says of
         # `keep_machine`. `recall` changes, read: an
