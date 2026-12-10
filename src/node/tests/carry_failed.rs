@@ -11,7 +11,7 @@
 use super::*;
 
 /// The quest HARBOR's session works on.
-const QUEST: &str = "QEST-20261115-HARBOR";
+pub(super) const QUEST: &str = "QEST-20261115-HARBOR";
 
 /// Skiff holding HARBOR's session, whose carry to tern it carried on
 /// for `by`: its line kept, told unfenced, its done file written
@@ -79,7 +79,7 @@ fn back_fence(skiff: &Shared<Memory>, session: &str) -> Option<FenceKind> {
 
 /// Each message skiff's node said to `address`, as its store holds
 /// them.
-fn said_to(skiff: &Shared<Memory>, address: &str) -> Vec<Message> {
+pub(super) fn said_to(skiff: &Shared<Memory>, address: &str) -> Vec<Message> {
     let group = format!("peer.{}", address.to_ascii_lowercase());
     (skiff.store.message_ids(0).iter())
         .filter_map(|id| skiff.store.message(id))
@@ -90,7 +90,7 @@ fn said_to(skiff: &Shared<Memory>, address: &str) -> Vec<Message> {
 
 /// The word skiff's node left in HARBOR's handover for `session`, where
 /// it left one.
-fn word_left(skiff: &Shared<Memory>, session: &str) -> Option<Value> {
+pub(super) fn word_left(skiff: &Shared<Memory>, session: &str) -> Option<Value> {
     let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
     let handover = through::handover(scratch, QUEST, &skiff.hostname);
     let word = fs::read(handover.join(format!("{session}.carry-failed.json"))).ok()?;
@@ -99,7 +99,7 @@ fn word_left(skiff: &Shared<Memory>, session: &str) -> Option<Value> {
 
 /// A hold in skiff's folder of holds, as `id`, that the harness's join
 /// of HARBOR's session runs in, naming it, with what lets it go.
-fn joined(dir: &Path, id: &str) -> LetGo {
+pub(super) fn joined(dir: &Path, id: &str) -> LetGo {
     let folder = dir.join("held");
     let (holder, program) = holds_for_real(&folder, id);
     let record = folder.join(format!("{id}.json"));
@@ -119,7 +119,7 @@ fn joined(dir: &Path, id: &str) -> LetGo {
 
 /// How HARBOR's carry stands as skiff's record of it says, and the
 /// step it says it failed at.
-fn stands_as(skiff: &Shared<Memory>) -> (Value, Value) {
+pub(super) fn stands_as(skiff: &Shared<Memory>) -> (Value, Value) {
     let records = skiff.carry_records();
     let [record] = records.values().collect::<Vec<_>>()[..] else {
         panic!("one carry is kept: {records:?}");
@@ -739,7 +739,7 @@ fn told_again(skiff: &Shared<Memory>, more: &Value) {
 /// What the holder in `dir` is given as `failing` starts a session
 /// again, the start then held for real until what it answers with is
 /// dropped, and `failing` run to its end.
-async fn given_and_held(
+pub(super) async fn given_and_held(
     dir: &Path,
     mut failing: std::pin::Pin<Box<dyn Future<Output = ()> + '_>>,
 ) -> (Vec<String>, LetGo) {
@@ -1726,7 +1726,7 @@ fn failed_and_stopped(skiff: &Shared<Memory>, began: jiff::Timestamp, why: Optio
 
 /// The lines of skiff's record of carries that say the node told of
 /// the failed carry of HARBOR's session ordered at `began`.
-fn told_kept(skiff: &Shared<Memory>, began: jiff::Timestamp) -> usize {
+pub(super) fn told_kept(skiff: &Shared<Memory>, began: jiff::Timestamp) -> usize {
     let kept = fs::read_to_string(&skiff.carries).expect("its record reads");
     (kept.lines())
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
@@ -2375,7 +2375,7 @@ fn harness_believes(skiff: &Shared<Memory>, steps: &[&str]) {
 /// Has skiff's record of HARBOR's carry keep that its session's
 /// harness believes the step of a start that never left the machine,
 /// among the others.
-fn harness_knows_unsent(skiff: &Shared<Memory>) {
+pub(super) fn harness_knows_unsent(skiff: &Shared<Memory>) {
     harness_believes(skiff, &["push", "share", "start-unsent"]);
 }
 
@@ -3729,7 +3729,7 @@ async fn a_persons_carry_the_node_carries_on_brings_its_session_back_and_tells_n
 
 /// Stands tern in skiff's realm as a machine ready to take a start,
 /// as one a carry's share reached stands.
-fn tern_stands_ready(skiff: &Shared<Memory>) {
+pub(super) fn tern_stands_ready(skiff: &Shared<Memory>) {
     let tern = facts::Machine {
         state: Readiness::Ready,
         ..facts::measure("tern", &facts::Sources::nowhere())

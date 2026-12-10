@@ -64749,6 +64749,86 @@ mod tests {
         }
     }
 
+    /// What skiff, a room kestrel made, answers `carrier`'s asks
+    /// whether the arrival of a session began no session there, by
+    /// its session alone and then with the hold its start was
+    /// answered with, each as JSON, and what its node was asked for
+    /// them.
+    async fn arrival_asked_after_of_skiff(carrier: Carrier) -> (Vec<Value>, Vec<Value>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let starting = steering(&kept);
+        let mut asks = braking_node(&starting.node);
+        let (mut lines, mut far) = skiff_opened_by(carrier, &kept, starting).await;
+        let asked = "{\"Unbegun\":{\"ask\":1,\"session\":\"s-harbour\"}}\n\
+                     {\"Unbegun\":{\"ask\":2,\"session\":\"s-harbour\",\"held\":\"0a1b2c3d\"}}\n";
+        far.write_all(asked.as_bytes()).await.expect("it asks");
+        let mut answers = started_for(&mut lines, &[1, 2]).await;
+        let answers = [1, 2].map(|ask| answers.remove(&ask).expect("answered"));
+        let answers = answers.map(|reply| serde_json::to_value(reply).expect("a reply is JSON"));
+        // Each ask is answered only once its node answered or its end
+        // refused it, so all the node was asked is heard by now.
+        let asked = std::iter::from_fn(|| asks.try_recv().ok()).collect();
+        (answers.to_vec(), asked)
+    }
+
+    // The first seat carried between two rooms by its own word, 9
+    // December 2026, was answered as started on the room beside,
+    // where its arrival began no session, and rested closed on the
+    // room it left: only the node it went to can say none began. The
+    // room it left asks that node over their link, and the end hands
+    // the ask to its node as that machine's, for any end something
+    // proved to be the machine it says and for no other. Its node
+    // judges again who hands it the ask.
+    #[tokio::test]
+    async fn an_ask_after_an_arrival_is_handed_to_its_node_for_an_end_something_proved_alone() {
+        let answered = json!({"Ok": {"Stays": {"machine": "skiff", "stands": "as skiff read it"}}});
+        for (carrier, from) in [
+            (Carrier::Sibling, "tern"),
+            (Carrier::Maker, "kestrel"),
+            (Carrier::Line, "kestrel"),
+        ] {
+            let (answers, mut asked) = arrival_asked_after_of_skiff(carrier).await;
+            assert_eq!(
+                answers,
+                [answered.clone(), answered.clone()],
+                "{carrier:?}: what its node answered goes back as it answered"
+            );
+            // The two are handed on apart, so in either order.
+            asked.sort_by_key(|asked| asked["Unbegun"]["held"].is_string());
+            assert_eq!(
+                asked,
+                [
+                    json!({"Unbegun": {"session": "s-harbour", "from": from}}),
+                    json!({"Unbegun": {"session": "s-harbour", "held": "0a1b2c3d",
+                                       "from": from}}),
+                ],
+                "{carrier:?}: its node is told which machine asks, and the hold where one is said"
+            );
+        }
+        let before = crate::lines::said().len();
+        let (answers, asked) = arrival_asked_after_of_skiff(Carrier::Unkeyed).await;
+        let why = "skiff says whether an arrival began no session only over a link something \
+                   proved the other end of, which this one isn't";
+        let refused = json!({"Err": why});
+        assert_eq!(
+            answers,
+            [refused.clone(), refused],
+            "an end no key proved is refused"
+        );
+        assert_eq!(asked, [Value::Null; 0], "and its node is asked nothing");
+        let said = crate::lines::said().into_iter().skip(before);
+        let said: Vec<_> = said.filter(|line| line.ends_with(why)).collect();
+        let line =
+            format!("kestrel asked whether an arrival began no session here, refused: {why}");
+        assert_eq!(
+            said,
+            [line.clone(), line],
+            "and skiff's log says who was refused, and why"
+        );
+    }
+
     // Council 000156, 7 December 2026: a room's node that was asked
     // and went before it answered was said to have left the mark as
     // it was, which its end can't know: a node restarting on a build

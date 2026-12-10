@@ -30387,6 +30387,8 @@ mod tests {
     mod says_its_maker;
     // And a claim kept while its session is woken.
     mod woken_claims;
+    // And an arrival that began no session, asked after and answered.
+    mod unbegun;
     // And a machine no way in names any more.
     mod unnamed;
     // And the end of a hold whose record is longer than is read.
