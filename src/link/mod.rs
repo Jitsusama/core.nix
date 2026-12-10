@@ -16486,6 +16486,7 @@ mod tests {
     mod copies_alone;
     mod copies_named;
     mod here_mark;
+    mod node_away;
     mod other_words_narrowed;
     mod other_words_paced;
 
