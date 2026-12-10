@@ -1659,6 +1659,7 @@ mod tests {
         ];
         for maker in makers {
             let dir = tempfile::tempdir().expect("a temporary folder");
+            let before = crate::lines::said().len();
             let mut passing = with_osprey_unheld(dir.path());
             passing.hear(vec![says("osprey", now)], now, &maker);
             passing.hear(vec![says("osprey", now)], now, &maker);
@@ -1666,7 +1667,10 @@ mod tests {
                 !dir.path().join("osprey").exists(),
                 "no record is written on the word of an end nothing held, made by {maker:?}"
             );
-            let told = passing.refused.iter();
+            // The lines said, since what the link keeps of them holds
+            // each once however often it is said.
+            let said = crate::lines::said();
+            let told = said.iter().skip(before);
             let told: Vec<_> = told.filter(|line| line.contains("osprey's own")).collect();
             assert_eq!(told.len(), 1, "and the log is told so once: {told:?}");
         }
@@ -1789,10 +1793,13 @@ mod tests {
         );
     }
 
-    // An end whose own word was let go has said no way that stands,
-    // so a way it passes on is kept no more than its own.
+    // Where none is held for its name, an end whose own word was let
+    // go has no way that stands, so a way it passes on is kept no
+    // more than its own. No more than that is pinned here: the
+    // machine that made this one is believed of every name, held
+    // to its own or not (our council 000034, F18).
     #[test]
-    fn an_unheld_end_whose_own_word_was_let_go_passes_no_way_on() {
+    fn an_unheld_end_none_is_held_for_that_made_no_machine_here_passes_no_way_on() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
         let maker = Maker::Another("heron".to_owned());

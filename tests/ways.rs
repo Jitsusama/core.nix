@@ -713,6 +713,38 @@ fn an_end_no_maker_passed_on_still_takes_the_very_way_its_maker_said_three_hours
     );
 }
 
+// One more pin, which holds before the rule below and after it. A
+// way kept as a machine's own word is what lets that machine's key
+// in, the line saying the way was heard from the machine itself.
+// Nothing held such an end to its name ahead, and its word keeps the
+// very way alive; the record that vouches for it is the one its key
+// was pinned from, so what it passes on is kept, as two rooms that
+// kept each other by their own word pass ways on through their
+// maker's silence.
+#[test]
+fn an_end_let_in_by_a_key_from_its_own_word_of_its_way_passes_ways_on() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let line = way("gull", "192.0.2.12");
+    heard(&ways, "gull", &line, "gull", SignedDuration::from_hours(2));
+    let mut far = linked_by_a_way(home, "gull", "gull");
+    far.declares_as_it_does("gull");
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (line, minute),
+        (way("tern", "192.0.2.10"), minute),
+    ]));
+
+    assert_eq!(
+        kept(home, &ways.join("tern")),
+        ("gull".to_owned(), way("tern", "192.0.2.10")),
+        "a way passed on by an end its own word of its way let in isn't kept as heard from it"
+    );
+}
+
 // Any end can say in its hello that it made this machine, and one
 // nobody made keeps the first that does as its maker. Every machine
 // made is a worker, so a maker's word of ways counts only on one, and
