@@ -39,6 +39,7 @@
 //! - `window`: the loop that hears the terminal, the cell and the node.
 //! - `words`: where Vim's word keys take a cursor on a cell's screen.
 
+mod brackets;
 pub mod buffers;
 pub mod cell;
 pub mod cells;
@@ -52,6 +53,7 @@ pub mod help;
 pub mod keys;
 pub mod language;
 pub mod last;
+mod letters;
 pub mod line;
 pub mod lines;
 pub mod modes;

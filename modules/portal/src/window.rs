@@ -7720,6 +7720,68 @@ mod tests {
     }
 
     #[test]
+    fn f_and_t_wait_for_a_letter_and_go_to_it_on_the_line_and_semicolon_goes_again() {
+        let mut opened = opened("printf 'one two one\\na.b.c x'; sleep 30");
+        // Not the x alone, which the line's own «next» holds.
+        opened.until("c x");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let stands = |opened: &Opened| {
+            let caret = opened.window.frame().caret.expect("a cursor is shown");
+            (caret.column, caret.row)
+        };
+        opened.type_in("k0");
+        assert_eq!(stands(&opened), (0, 0));
+        // The key waits, said with its count as his editor says one.
+        opened.type_in("2f");
+        assert_eq!(at_right(&opened.rows()[7]), "2f");
+        assert_eq!(stands(&opened), (0, 0));
+        opened.type_in("o");
+        assert_eq!(stands(&opened), (8, 0));
+        assert_ne!(at_right(&opened.rows()[7]), "2f");
+        // Again the other way, and the same way past the line's last.
+        opened.type_in(",");
+        assert_eq!(stands(&opened), (6, 0));
+        opened.type_in(";;");
+        assert_eq!(stands(&opened), (8, 0));
+        // Up to a letter while selecting, the selection standing, and
+        // again past the one the cursor then stands beside.
+        opened.type_in("0vt.");
+        assert_eq!(stands(&opened), (0, 0));
+        opened.type_in("jt.");
+        assert_eq!(stands(&opened), (0, 1));
+        opened.type_in(";");
+        assert_eq!(stands(&opened), (2, 1));
+        assert_eq!(opened.window.modes.selects(), Some(Span::Letters));
+    }
+
+    #[test]
+    fn percent_goes_to_a_bracket_s_other_end_and_after_a_count_that_far_down_the_lines() {
+        let mut opened = opened("printf 'f(a,\\n  [b],\\n  c) x'; sleep 30");
+        // Not the x alone, which the line's own «next» holds.
+        opened.until("c) x");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let stands = |opened: &Opened| {
+            let caret = opened.window.frame().caret.expect("a cursor is shown");
+            (caret.column, caret.row)
+        };
+        opened.type_in("0");
+        assert_eq!(stands(&opened), (0, 2));
+        opened.type_in("%");
+        assert_eq!(stands(&opened), (1, 0));
+        opened.type_in("%");
+        assert_eq!(stands(&opened), (3, 2));
+        // After a count it's the key to that percent of the lines,
+        // the column kept, and says nothing once it's spent.
+        opened.type_in("1%");
+        assert_eq!(stands(&opened), (3, 0));
+        assert_ne!(at_right(&opened.rows()[7]), "1");
+        // While selecting it takes the selection's end.
+        opened.type_in("0v%");
+        assert_eq!(stands(&opened), (3, 2));
+        assert_eq!(opened.window.modes.selects(), Some(Span::Letters));
+    }
+
+    #[test]
     fn normal_scrolls_back_through_what_the_cell_said_and_g_returns_to_its_newest() {
         let script = "i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; sleep 30";
         let mut opened = opened(script);

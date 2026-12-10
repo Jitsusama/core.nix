@@ -100,7 +100,7 @@ fn a_mark_that_cant_be_trusted_is_said_once_and_a_stop_is_still_heard() {
 /// once, each stop kept and its line written, its mark then put back
 /// as it was, as a reader stopped before the round was kept as judged
 /// leaves it: the home, and its state.
-fn weighed_once(origin: &str) -> (PathBuf, PathBuf) {
+pub(super) fn weighed_once(origin: &str) -> (PathBuf, PathBuf) {
     let home = home();
     let state = home.join("state/pineapple");
     let unjudged = std::fs::read(state.join("judged.json")).expect("the mark a home starts with");
@@ -200,6 +200,39 @@ fn a_stop_weighed_again_has_its_reply_aged_counted_and_dated_by_the_readers_cloc
         "its reply's line is dated as the reader's clock says when it went, not as \
          its record says the stop was heard, so it counts against the day it was \
          said in: {dated:?} {before} {replies}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+#[test]
+fn a_reader_in_shadow_weighs_a_reply_that_went_out_as_one_it_would_have_sent() {
+    let (origin, _) = stand_in();
+    let (home, state) = weighed_once(&origin);
+    // The ledger as a live reader leaves it: its reply's line says
+    // it went out.
+    let ledger = state.join("replies.jsonl");
+    let went: Vec<String> = std::fs::read_to_string(&ledger)
+        .expect("the ledger of the first weighing")
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .map(|mut line| {
+            line["shadow"] = json!(false);
+            format!("{line}\n")
+        })
+        .collect();
+    std::fs::write(&ledger, went.concat()).expect("the ledger of replies that went");
+    let again = weighed_again(&home, &origin);
+    assert!(
+        went.len() == 1
+            && each(&again, "gate")
+                == [
+                    "held:too-old",
+                    "held:repeat-in-thread",
+                    "held:repeat-in-thread"
+                ],
+        "a reader in shadow weighs each line of the ledger, so a reply that went \
+         out holds back the one it would send in that thread, as one it only would \
+         have sent does: {again:?} {went:?}"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }
@@ -608,7 +641,7 @@ fn a_stop_whose_record_in_place_cant_be_read_has_its_reply_held_and_is_said() {
 
 /// Each stop's record in `stops`: where it is kept, what it says and
 /// the second it was said in, in the order they were said.
-fn as_said(stops: &Path) -> Vec<(PathBuf, Value, u64)> {
+pub(super) fn as_said(stops: &Path) -> Vec<(PathBuf, Value, u64)> {
     let said = |record: &Value| -> Option<u64> {
         record["said_at"].as_str()?.split('.').next()?.parse().ok()
     };

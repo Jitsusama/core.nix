@@ -4,7 +4,9 @@
 //! ends no live stop until Slack resumes are let go live. That reply is
 //! posted only once every stop of its round stands, what is written
 //! down after it of a message that says no stop is heard as it's
-//! written, and a stop resumed meanwhile is told nothing.
+//! written, and a stop resumed meanwhile is told nothing. A stop a
+//! reader in shadow kept before stands for real once weighed live,
+//! unless Joel resumed it.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -13,6 +15,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
+use super::kept::{as_said, weighed_once};
 use super::{
     Answered, PATIENCE, TORN, a_stop, answer, answering, answering_whole, decisions, each, home,
     joel_resumes, journal, reader_with, resumed, stop_in, stops_of_a_round, the_one_reply, until,
@@ -404,6 +407,55 @@ fn let_go_live_a_stop_joel_resumes_while_an_earlier_reply_is_posted_is_told_noth
         "the stop Joel resumed while Slack was over the reply to the one before it is \
          written down as a stop and its thread told nothing: his agents are no longer \
          stopped for it, which the reply would say they are: {threads:?} {said:?}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+#[test]
+fn let_go_live_a_stop_kept_in_shadow_stands_for_real_unless_joel_resumed_it() {
+    let (origin, asked) = answering(live);
+    // A reader in shadow weighs the round and is stopped before it is
+    // kept as judged, as one started again to be let go live may be.
+    let (home, state) = weighed_once(&origin);
+    let stops = state.join("stops");
+    // Joel resumed the last of the three while it was in shadow. The
+    // ledger holds the reply the reader in shadow would have sent.
+    let (last, mut record, _) = as_said(&stops).swap_remove(2);
+    record["resumed"] = json!({"at": millis(), "by": "joel"});
+    std::fs::write(&last, record.to_string()).expect("the stop marked resumed");
+    let would: Vec<Value> = std::fs::read_to_string(state.join("replies.jsonl"))
+        .expect("the ledger of a reader in shadow")
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect();
+    let answered = as_said(&stops).swap_remove(1).1["id"].clone();
+    let mut reading = reader_with(&home, &origin, &["--live"]);
+    until_decided(&home, 8);
+    until_a_line_and_a_round(&state.join("replies.jsonl"), &asked, "no reply was said");
+    reading.kill().expect("the reader stops");
+    reading.wait().expect("the reader is gone");
+
+    // Each record as it is now: whether it is live, and whether it
+    // was resumed.
+    let kept: Vec<(bool, bool)> = as_said(&stops)
+        .iter()
+        .map(|(_, stop, _)| (stop["shadow"] == false, !stop["resumed"].is_null()))
+        .collect();
+    let threads: Vec<Value> = posted(&asked)
+        .iter()
+        .map(|post| post["thread_ts"].clone())
+        .collect();
+    assert!(
+        kept == [(true, false), (true, false), (false, true)]
+            && would.iter().any(|line| line["key"] == answered)
+            && would.iter().all(|line| line["shadow"] == true)
+            && threads == [json!("1700000000.000001")],
+        "a stop said live is kept over the record a reader in shadow kept of it, which \
+         held nothing, so his agents are stopped as its thread is told: the reply a \
+         reader in shadow would have sent there went nowhere, and holds this one \
+         back from nothing; the one Joel resumed in shadow is left as he left it: \
+         {kept:?} {would:?} {threads:?} {:?}",
+        decisions(&home)
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }

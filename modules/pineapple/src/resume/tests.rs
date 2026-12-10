@@ -34,6 +34,94 @@ fn missed(unread: &Unread, stem: &str) -> String {
 }
 
 #[test]
+fn a_resume_that_fails_part_way_names_what_it_ended_before_it_failed() {
+    let stops = [
+        stop("first", &["everything"]),
+        stop("second", &["everything"]),
+    ];
+    let resumed = |dir: &Path, file: &str| {
+        let kept = fs::read_to_string(dir.join(file)).expect("the record reads");
+        serde_json::from_str::<Value>(&kept).expect("the record parses")["resumed"]["at"] == 7
+    };
+    let part = folder("part-way", &stops);
+    fs::create_dir(part.join("1.new")).expect("a folder in the second record's way");
+    let why = resume(&part, "all", 7, "joel")
+        .expect_err("the second can't be placed")
+        .to_string();
+    assert!(
+        why.ends_with("; ended before that and left so: first")
+            && resumed(&part, "0.json")
+            && !resumed(&part, "1.json"),
+        "a resume that ended one stop and couldn't end the next says why and, after \
+         it, the stop it ended, which stays ended: {why}"
+    );
+    let none = folder("part-way-none", &stops);
+    fs::create_dir(none.join("0.new")).expect("a folder in the first record's way");
+    let why = resume(&none, "all", 7, "joel")
+        .expect_err("the first can't be placed")
+        .to_string();
+    assert!(
+        !why.contains("ended before that") && !resumed(&none, "0.json"),
+        "and one that failed at its first names none: {why}"
+    );
+    // A folder put in the second record's place once the resume has
+    // listed it, so it is the read of it again that fails.
+    let read = folder("part-way-read", &stops);
+    let done = std::cell::Cell::new(false);
+    let why = resume_only(&read, "all", 7, "joel", |record| {
+        if record["id"] == "second" && !done.replace(true) {
+            fs::remove_file(read.join("1.json")).expect("the second is taken away");
+            fs::create_dir(read.join("1.json")).expect("a folder in its place");
+        }
+        true
+    })
+    .expect_err("the second can't be read again")
+    .to_string();
+    assert!(
+        why.ends_with("; ended before that and left so: first") && resumed(&read, "0.json"),
+        "and one whose read of a record again failed names what it ended as well: {why}"
+    );
+}
+
+#[test]
+fn a_resume_that_failed_is_told_with_the_stops_it_ended_after_its_cause_cut_short() {
+    let ids: Vec<String> = (10..22)
+        .map(|at| format!("slack:C0ONE00001:17000000{at}.000100"))
+        .collect();
+    let cause = io::Error::other(format!("a\n<0>b {}", "x".repeat(600)));
+    let whole = after(cause, &ids);
+    let names = format!("; ended before that and left so: {}", ids.join(", "));
+    let line = told(&Err(whole), "all", false, "there");
+    assert!(
+        line.starts_with("<3>couldn't resume what Joel named (all): there: a <0>b xxx")
+            && line.ends_with(&format!(
+                "{} ... {}{names}",
+                "x".repeat(10),
+                "x".repeat(100)
+            ))
+            && !line.contains('\n'),
+        "a journal line cuts a long cause as any is cut, on one line, and names after \
+         it the stops the resume ended before it failed, none cut with the cause: \
+         {line}"
+    );
+    let many: Vec<String> = (0..41).map(|nth| format!("s{nth}")).collect();
+    let line = told(
+        &Err(after(io::Error::other("why"), &many)),
+        "all",
+        false,
+        "there",
+    );
+    assert!(
+        line.ends_with(&format!(
+            ": why; ended before that and left so: {} and 1 more",
+            many[..40].join(", ")
+        )),
+        "past as many as a line names, the rest it ended are counted, as stops are \
+         named wherever a line names them: {line}"
+    );
+}
+
+#[test]
 fn a_listing_cut_short_leaves_unread_only_the_records_it_didnt_reach() {
     let resumed = json!({ "id": "over", "resumed": { "at": 1, "by": "joel" } });
     let dir = folder("cut-short", &[stop("stands", &["everything"]), resumed]);

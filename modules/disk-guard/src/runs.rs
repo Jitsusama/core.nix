@@ -13,8 +13,9 @@
 //! One subvolume's runs are kept as files of them in the order of where
 //! each starts, so the tally reads every file once, front to back, and
 //! holds a part of each in memory: a million runs of a subvolume sort in
-//! 24 MB, and the tally over two thousand files takes 16 MB. A run is written as how far it starts past the one before, its
-//! length and, where the file holds more than one place, which; each a
+//! 24 MB, and the tally over two thousand files takes 16 MB. A run is
+//! written as how far it starts past the one before, its length and,
+//! where the file holds more than one place, which; each a
 //! variable-length number, in the filesystem's blocks where every run is
 //! whole blocks.
 

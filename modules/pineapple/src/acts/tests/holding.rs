@@ -176,7 +176,7 @@ fn a_scoped_resume_leaves_a_stop_the_widening_itself_made_reach_everything_since
     // its read of the record with the folder held.
     let resumed = resume::resume_only(&stops, "pr:example/shop#12", 30, BY, |_| {
         if !done.replace(true) {
-            widen(&stops, "s1", 8).expect("widened");
+            widen(&stops, "pineapple:s1", "s1", 8).expect("widened");
         }
         true
     });

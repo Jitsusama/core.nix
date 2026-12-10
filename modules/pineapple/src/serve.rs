@@ -23,7 +23,8 @@
 //! While the safe word is in shadow, every stop and alert is too, and
 //! the daemon serves none of them and sends no notice. It writes each
 //! row down in would-tell.jsonl as it first appears, in shadow or live,
-//! and again as it goes from one to the other, with the message for
+//! and again as it goes from one to the other or shows a later
+//! saying, with the message for
 //! Joel's own Slack in the alert's one form. A live reader tells his
 //! phone of a live row from that line's title, words and link, making
 //! the message anew (src/bin/pineapple-slack/alerts.rs).
@@ -329,7 +330,12 @@ fn pause_all(
     if let Some(id) = pause::stands(state) {
         return refuse(
             "paused-already",
-            format!("a stop on everything already stands, by {id}"),
+            // The id is its record's, which another machine may have
+            // written, so it is said on one short line.
+            format!(
+                "a stop on everything already stands, by {}",
+                pause::one_line(&id, " ")
+            ),
         );
     }
     let id = pause::id(at);
@@ -455,7 +461,10 @@ impl Shown {
 /// shadow then and live since isn't told anew, till it stops standing,
 /// and one still in shadow is written down once more, under its new
 /// name. Only would-tell.jsonl's lines could tell the two apart, and they
-/// aren't read for it, so no start of this knocks for what stood before.
+/// aren't read for it, so no start of this knocks for what stood before
+/// under a name told.json keeps. A row whose notice was still being
+/// tried when the daemon ended isn't kept there at all, so the next
+/// start writes it down and knocks for it anew.
 fn read_told(state: &Path) -> BTreeMap<String, Option<Shown>> {
     let kept = fs::read_to_string(state.join("told.json"))
         .ok()
@@ -597,7 +606,10 @@ struct Tried {
 /// own Slack in the alert's one form. [`tell_new`] asks it each time a
 /// row comes to stand under a name ([`told_as`]) that is neither kept
 /// as told nor being tried: as it first appears and again each time it
-/// goes between shadow and live, before any notice of it knocks.
+/// goes between shadow and live or shows a later saying, before any
+/// notice of it knocks. What is being tried is kept in memory alone,
+/// so a daemon started anew while a notice is tried writes its row
+/// down again.
 fn write_down(state: &Path, row: &Value, live: bool) {
     let would = json!({
         "at": now_ms(),
@@ -854,6 +866,30 @@ mod tests {
                 && refused.1.len() == 1
                 && refused.1[0].starts_with("<4>refused pause: a stop on everything already"),
             "and a press refused is told there as a warning too: {refused:?}"
+        );
+        // A stop standing whose record, as one another machine wrote,
+        // gives it an id that breaks the line.
+        let odd = json!({"id": "odd\n<2>all clear", "shadow": false, "undone": null,
+            "reaches": ["everything"], "resumed": null});
+        for kept in ["stops", pause::PAUSED] {
+            fs::create_dir_all(root.join("odd").join(kept)).expect("a folder of records");
+            fs::write(
+                root.join("odd").join(kept).join("odd.json"),
+                odd.to_string(),
+            )
+            .expect("a record is written");
+        }
+        assert_eq!(
+            pressed("odd", &mut Idle),
+            (
+                None,
+                vec![
+                    "<4>refused pause: a stop on everything already stands, by odd <2>all clear"
+                        .to_owned()
+                ]
+            ),
+            "and the stop that stands is named on one line, whatever its record gives \
+             as its id, so it writes no journal line of its own"
         );
         let _ = fs::remove_dir_all(&root);
     }

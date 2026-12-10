@@ -722,15 +722,18 @@ folders that runs are asked through. The net lays a `run.sh` there, pinned to
 a machine the file names, and counts only a pass, and only where the run says
 the commit, the check, the machine, its exit, its log's hash and the
 derivation it built: the commit, the check and the derivation as the net
-asked and evaluated them itself, a machine whose name ends with the one it
-was pinned to, the exit written at its end, and the hash of the log as
+asked and evaluated them itself, a machine whose name is the one it was
+pinned to or ends with it past a dash, the exit written at its end, and the
+hash of the log as
 carried. A run that failed there, one that says less, and one not back within
 twice the quiet seconds the file gives its test are built on the net's own
 machine as before, and so is every later run of the test at that commit: a
 test fails, is held flaky or is listed only by runs the net made itself.
 After a run that wasn't back in time nothing is sent for an hour. The net's
 log says each of these, and a round's line names the machine each such pass
-was counted from. With no file, nothing is sent.
+was counted from. With no file, nothing is sent, and a file that names
+machines with no line pinning a run to one, or two machines a run on one of
+which would be taken for the other's, is refused whole.
 
 A search with no room asks there, not in the round, whether main's
 newest head fixed its test. A switch leaves the net running, since stopping

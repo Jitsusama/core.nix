@@ -57,12 +57,20 @@ pub(crate) struct Disk {
     /// The subvolume whose search sets `stopped` as it begins.
     pub(crate) stops_in: Cell<Option<u64>>,
     pub(crate) stopped: Cell<bool>,
-    /// A subvolume deleted since it was listed: its search finds none.
+    /// A subvolume deleted since it was listed: its search finds none,
+    /// and neither does asking where a folder of it lies.
     pub(crate) gone: Cell<Option<u64>>,
     /// The subvolume whose search finds the disk moved as it begins,
     /// and how many moves the disk's own tree for them has stamped.
     pub(crate) moved_in: Cell<Option<u64>>,
     pub(crate) moves: Cell<u64>,
+    /// A change to that tree not yet committed, as a relocation over
+    /// before the count leaves: stamped at the next commit, which the
+    /// count asks for or which lands as the first subvolume is read.
+    pub(crate) pending: Cell<bool>,
+    /// A folder each search removes as it begins, as something taking
+    /// the count's own files from under it would.
+    pub(crate) removes: RefCell<Option<std::path::PathBuf>>,
 }
 
 impl Disk {
@@ -146,6 +154,15 @@ impl Disk {
     }
 }
 
+impl Disk {
+    /// Stamps what was pending, as a commit does.
+    fn commit(&self) {
+        if self.pending.take() {
+            self.moves.set(self.moves.get() + 1);
+        }
+    }
+}
+
 impl Trees for Disk {
     fn subvolumes(&self) -> io::Result<Vec<Subvolume>> {
         Ok(self.subvolumes.clone())
@@ -155,8 +172,16 @@ impl Trees for Disk {
         Ok((self.moves.get(), 0))
     }
 
+    fn settle(&self) -> io::Result<()> {
+        self.commit();
+        Ok(())
+    }
+
     fn folder_of(&self, tree: u64, inode: u64) -> io::Result<Option<(u64, OsString)>> {
         self.asked.set(self.asked.get() + 1);
+        if self.gone.get() == Some(tree) {
+            return Err(io::ErrorKind::NotFound.into());
+        }
         Ok(self.folders.get(&(tree, inode)).cloned())
     }
 
@@ -165,9 +190,14 @@ impl Trees for Disk {
             return Err(io::ErrorKind::NotFound.into());
         }
         self.scans.borrow_mut().push(tree);
+        if let Some(folder) = &*self.removes.borrow() {
+            // One already gone was removed at an earlier search.
+            let _ = std::fs::remove_dir_all(folder);
+        }
         if self.stops_in.get() == Some(tree) {
             self.stopped.set(true);
         }
+        self.commit();
         if self.moved_in.get() == Some(tree) {
             self.moves.set(self.moves.get() + 1);
         }
@@ -400,6 +430,8 @@ fn a_root_of_more_folders_than_a_count_names_counts_the_rest_as_the_class() {
         last = placing.of_file(HOME, 1, TREES, name.as_ref()).unwrap();
     }
     assert_eq!(placing.places().len(), PLACES + 1, "no more are named");
+    let unnamed: Vec<u32> = placing.unnamed().collect();
+    assert_eq!(unnamed, [2], "and the class that was cut short is said");
     assert_eq!(
         named(&placing, last),
         place("trees", None),
