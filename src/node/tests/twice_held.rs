@@ -184,6 +184,27 @@ async fn what_a_link_says_held_twice_the_record_says_with_nothing_else_to_wake_i
     assert_eq!(held, seven, "lane-7 held twice by kestrel");
 }
 
+// A test lead's row of 10 December 2026: what a link no longer says
+// held twice leaves the record by the same judging, with nothing
+// else to wake one and nobody asking.
+#[tokio::test(start_paused = true)]
+async fn what_a_link_no_longer_says_held_twice_leaves_the_record_with_nothing_else_to_wake_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = skiff_holding(dir.path());
+    let _judging = AbortOnDrop(tokio::spawn(shared.clone().judge_on_twice()));
+    let carry = json!({"Carry": {"machine": "kestrel", "reopens": true}});
+    let (_lines, mut writing) = carried(&shared, &carry).await;
+    said(&mut writing, &json!({"twice": ["lane-7", "lane-8"]})).await;
+    let both = twice_by(&["lane-7", "lane-8"], &["kestrel"]);
+    let held = on_record_comes_to(&shared, &both).await;
+    assert_eq!(held, both, "lane-7 and lane-8 held twice by kestrel");
+
+    said(&mut writing, &json!({"twice": ["lane-8"]})).await;
+    let eight = twice_by(&["lane-8"], &["kestrel"]);
+    let held = on_record_comes_to(&shared, &eight).await;
+    assert_eq!(held, eight, "lane-7 no longer held twice, lane-8 still");
+}
+
 // A test lead's row of 10 December 2026: the node's judging of twice
 // watches from the moment it is made, as the node's loop did from
 // before it began, so a word a link says before that judging first
