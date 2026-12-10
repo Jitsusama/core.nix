@@ -2102,6 +2102,7 @@ async fn run_paced(
         unkept: BTreeMap::new(),
         waiting: taken_up,
         last_words: last_words::LastWords::default(),
+        its_node: ItsNode::Unheard,
         unbegun_refused: 0,
         secret_refused: 0,
         ending: BTreeMap::new(),
@@ -4046,6 +4047,17 @@ enum Dialled {
     Line,
 }
 
+/// Whether a link has taken a line its worker's own node said under
+/// its name ([`End::said_by_its_node`]), which the log says of the
+/// first alone.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ItsNode {
+    /// None yet.
+    Unheard,
+    /// One, and the log said so.
+    Heard,
+}
+
 /// The other end's hello as this end takes it. An end says
 /// `releases` of the machine its own dial reaches, so the word
 /// stands only from the end that dialled the link. Over a link this
@@ -5205,6 +5217,10 @@ struct End<S: Store> {
     /// The names a worker's sessions gone from it answered to, by
     /// which their last words are taken ([`last_words`]).
     last_words: last_words::LastWords,
+    /// Whether the log has said that this link takes what the
+    /// worker's own node says under its name
+    /// ([`Self::said_by_its_node`]): said once a link.
+    its_node: ItsNode,
     /// The reasons this end has said in its log that it refused an
     /// ask after an arrival, each a bit, so each is said once while
     /// its link stands ([`Self::unbegun`]).
@@ -7817,9 +7833,11 @@ impl<S: Store> End<S> {
     /// between its presences waits for the next ([`waiting`]), and is
     /// taken only once it stands, but for one a session gone from the
     /// worker answered to, which is the last that session said and is
-    /// taken as it comes ([`last_words`]); one signed with a name a session
-    /// elsewhere answers to, between its presences or not, is refused
-    /// as it comes. One that waited already and is found so since may
+    /// taken as it comes ([`last_words`]), and for one the worker's own
+    /// node said under its name over a link that holds the worker to
+    /// that name ([`Self::said_by_its_node`]); one signed with a name a
+    /// session elsewhere answers to, between its presences or not, is
+    /// refused as it comes. One that waited already and is found so since may
     /// wait on, to be refused here once somebody can be told
     /// ([`Named::untold`]).
     fn message_refused(
@@ -7890,6 +7908,9 @@ impl<S: Store> End<S> {
         if let Err(why) = mesh::omni(body.get("omni")) {
             return Some(Untaken::Dropped(format!("{other} said {id}, but {why}")));
         }
+        if self.said_by_its_node(id, from) {
+            return None;
+        }
         let (its_own, taken) = self.speaks_as(from, presences);
         if taken {
             let (told, for_name) = self.tell_refused(id, from, presences);
@@ -7923,6 +7944,42 @@ impl<S: Store> End<S> {
             );
         }
         None
+    }
+
+    /// Whether `from`, which signs a worker's message `id`, is the
+    /// name the worker's own node says its lines under, letter for
+    /// letter as a node writes it (`mycelium@` and its machine, each
+    /// `-` an `_`), where more than its hello names the worker
+    /// ([`Self::named_past_its_hello`]). A node holds no presence
+    /// and says lines of its own, as how a carry it took on ended, to
+    /// the session that ordered it; held to a presence, each waited
+    /// its two minutes and was let go, 97 in an hour at the owner's
+    /// desk (91392fa1, 10 December 2026). Judged ahead of the
+    /// presences, since a node's name is no session's, and behind all
+    /// a worker's line is held to, so it steers nothing and goes no
+    /// further than a worker's may. An end only its hello names
+    /// speaks as no node, and no end as another machine's, nor under
+    /// another spelling of its own: each such line is judged by its
+    /// presences, as before. A session on the worker signs nothing
+    /// so by its node, which refuses a client any name with an `@`.
+    /// The log says the first such line of a link.
+    fn said_by_its_node(&mut self, id: &str, from: &str) -> bool {
+        let its_nodes = format!("mycelium@{}", self.other.replace('-', "_"));
+        if !(self.named_past_its_hello() && from == its_nodes) {
+            return false;
+        }
+        if std::mem::replace(&mut self.its_node, ItsNode::Heard) == ItsNode::Unheard {
+            said!(
+                "{} said {} as {}, the name its own node speaks as, which holds no \
+                 presence, over a link that holds its other end to that machine's name, \
+                 so it is taken as that node's, as each more it signs so over this link \
+                 is, unsaid",
+                self.other,
+                id_said(id),
+                cut(from)
+            );
+        }
+        true
     }
 
     /// Whether a session the worker holds a presence for now answers to
@@ -9477,6 +9534,20 @@ impl<S: Store> End<S> {
     /// itself who is a sibling.
     const fn proved(&self) -> bool {
         self.proven || matches!(self.dialled, Dialled::Line)
+    }
+
+    /// Whether more than its hello's word names the other end: it is
+    /// proved ([`Self::proved`]), or a provider's program this node
+    /// runs reached it ([`Dialled::Program`], [`Dialled::Placed`]),
+    /// as the machine that made a room reaches it. That dial pins a
+    /// name before or at the first hello, the one the node booked
+    /// the machine under or the first said over its way, and turns
+    /// away any other from then ([`pinned`]). It proves no sibling
+    /// and lets in nothing the far end asks: it says only which
+    /// machine this node holds the far end to be, the name all the
+    /// far end says here is kept under.
+    const fn named_past_its_hello(&self) -> bool {
+        self.proved() || matches!(self.dialled, Dialled::Program | Dialled::Placed)
     }
 
     /// Whether the other end is a sibling a pinned key proved: both
