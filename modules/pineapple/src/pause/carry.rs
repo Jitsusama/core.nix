@@ -561,15 +561,24 @@ impl Carrier {
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
         let mut waiting = false;
+        let asked = note::asking();
         for target in one_each(&targets) {
-            let unheld = note.holds(&target.machine).is_none();
-            if unheld && self.waits(&target.machine, here.at, gift, name) {
-                // A machine waiting to be tried again after another stop
-                // is noted as lacking this one too, so Joel's row names it
-                // until it takes it.
-                note.machines.push((target.clone(), Value::Null));
-                waiting = true;
+            if !self.waits(&target.machine, here.at, gift, name) {
+                continue;
             }
+            // A machine waiting to be tried again after another stop
+            // is noted as lacking this one too, so Joel's row names it
+            // until it takes it: one the note doesn't name, and one a
+            // give that was cut off left noted as asked, of which no
+            // more is known.
+            let named = &target.machine;
+            let mut noted = note.machines.iter_mut();
+            match noted.find(|(one, _)| one.machine == *named) {
+                None => note.machines.push((target.clone(), Value::Null)),
+                Some((_, holds)) if *holds == asked => *holds = Value::Null,
+                Some(_) => continue,
+            }
+            waiting = true;
         }
         for (target, answer) in lacking.into_iter().zip(answers) {
             let failed = answer.err();

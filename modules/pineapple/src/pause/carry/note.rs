@@ -13,7 +13,10 @@
 //! the next copy stamped later than one that may still land. Until
 //! its give answers, a machine the note didn't name is noted as
 //! asked, which says only that it may hold the stop: nothing has
-//! failed there, so no row names it as lacking the stop.
+//! failed there, so no row names it as lacking the stop. A give cut
+//! off leaves it so, and the look after gives it the stop again, or,
+//! where it waits untried after another stop failed there, notes it
+//! as lacking this one as any waiting machine is.
 //!
 //! Three things can still have a copy stamped sooner than one put
 //! before it, each only where the clock has stepped back as well. A
@@ -43,8 +46,9 @@ use super::{CARRIED, Carried, Gift};
 #[derive(Clone, Debug, Default)]
 pub(super) struct Note {
     /// What each machine holds of it: the record as it was last given,
-    /// null for one that may hold it or not, its give having failed,
-    /// or [`asking`] for one whose give hasn't answered.
+    /// null for one that may hold it or not, its give having failed
+    /// or the machine waiting untried, or [`asking`] for one whose
+    /// give hasn't answered.
     pub(super) machines: Vec<(Reached, Value)>,
     /// When the latest copy of it put to a node says it was sent, in
     /// milliseconds; nought where none was put.
@@ -101,8 +105,9 @@ impl Note {
         fs::rename(&written, &path)
     }
 
-    /// What `machine` is noted as holding, null for one that may hold
-    /// the stop or not; nothing for one the note doesn't name.
+    /// What `machine` is noted as holding, null or [`asking`] for one
+    /// that may hold the stop or not; nothing for one the note doesn't
+    /// name.
     pub(super) fn holds(&self, machine: &str) -> Option<&Value> {
         self.machines
             .iter()
@@ -115,6 +120,8 @@ impl Note {
 /// until its give answers: nothing any record equals, so it is given
 /// the stop again, and whatever follows, should the give be cut off,
 /// and not null, since nothing has failed there for a row to tell.
+/// One left so by a give that was cut off, and waiting untried since,
+/// is noted as null in its place (`give_each`).
 pub(super) fn asking() -> Value {
     json!("asking")
 }
@@ -130,7 +137,8 @@ pub(super) fn forget(state: &Path, name: &str) -> io::Result<()> {
 /// Each machine that couldn't take the stop kept here under `name` when
 /// last given it, by name, so Joel's row can say his agents there may
 /// not have stopped; none once each has taken it, and none whose give
-/// is still running, where nothing has failed.
+/// is still running, or was cut off and is tried again at the next
+/// look, where nothing has failed.
 #[must_use]
 pub fn unreached(state: &Path, name: &str) -> Vec<String> {
     let mut machines: Vec<String> = Note::read(state, name)

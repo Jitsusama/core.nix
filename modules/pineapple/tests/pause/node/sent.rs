@@ -148,6 +148,115 @@ fn each_machine_a_stop_is_put_to_is_noted_as_owed_it_before_the_put() {
     );
 }
 
+/// Notes the room, in the note at `note`, as asked and unanswered,
+/// as a daemon cut off while a give to it ran leaves it.
+fn cut_off_at_room(note: &Path) {
+    let mut noted = json(note);
+    let machines = noted["machines"].as_array_mut();
+    for one in machines.into_iter().flatten() {
+        if one["machine"] == "room" {
+            one["holds"] = json!("asking");
+        }
+    }
+    fs::write(note, noted.to_string()).expect("the note as the give ran");
+}
+
+#[test]
+fn a_machine_whose_give_was_cut_off_is_told_as_lacking_the_stop_once_it_waits_untried() {
+    let state = scratch("node-sent-cut-waits");
+    keep(&state, LATER, &heard("slack:C2:2.000000"));
+    let named = naming(&["room"]);
+    let note = state.join(format!("carried/{LATER}.json"));
+    let mut here = machine();
+    look(&mut Carrier::default(), &named, &state, 9_000, &mut here);
+    cut_off_at_room(&note);
+    // A stop heard since is given first, and no link carries it.
+    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    here.unreached = Some(LINK_DOWN);
+    let mut carrier = Carrier::default();
+
+    let gives = look(&mut carrier, &named, &state, 9_001, &mut here);
+
+    let failed: Vec<(&str, &str)> = gives
+        .iter()
+        .filter(|one| one.failed.is_some())
+        .map(|one| (one.name.as_str(), one.machine.as_str()))
+        .collect();
+    assert_eq!(
+        (failed, unreached(&state, LATER), unreached(&state, NAME)),
+        (
+            vec![(NAME, "room")],
+            vec!["room".to_owned()],
+            vec!["room".to_owned()]
+        ),
+        "the room, which the daemon started after the give tries for the other stop \
+         alone, is named as lacking both: nothing says it took the one whose give \
+         was cut off"
+    );
+
+    here.unreached = None;
+    let later = look(&mut carrier, &named, &state, 9_001 + AGAIN_MS, &mut here);
+
+    assert_eq!(
+        (later, unreached(&state, LATER)),
+        (
+            vec![
+                gave(NAME, "room", Gift::Stop),
+                gave(LATER, "room", Gift::Stop)
+            ],
+            Vec::new()
+        ),
+        "and a minute on, in reach again, it is given both and named by neither"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_whose_give_was_cut_off_is_given_the_stops_resume_and_its_end() {
+    let state = scratch("node-sent-cut-follows");
+    let record = heard("slack:C1:1.000000");
+    keep(&state, NAME, &record);
+    let named = naming(&["room"]);
+    let note = state.join(format!("carried/{NAME}.json"));
+    let mut here = machine();
+    look(&mut Carrier::default(), &named, &state, 9_000, &mut here);
+    cut_off_at_room(&note);
+    keep(&state, NAME, &resumed(&record));
+
+    let resumes = look(&mut Carrier::default(), &named, &state, 9_001, &mut here);
+
+    assert_eq!(
+        (resumes, stands_as_sent(&here)),
+        (
+            vec![
+                gave(NAME, "room", Gift::Resume),
+                gave(NAME, "mac", Gift::Resume)
+            ],
+            Some((false, 9_001))
+        ),
+        "a resume goes to each machine the note names and to no other, so the room, \
+         noted only as asked, is given it by the daemon started after the give"
+    );
+
+    cut_off_at_room(&note);
+    fs::remove_file(state.join(format!("stops/{NAME}.json"))).expect("the stop ends");
+    let ends = look(&mut Carrier::default(), &named, &state, 9_002, &mut here);
+
+    assert_eq!(
+        (ends, note.exists()),
+        (
+            vec![
+                gave(NAME, "room", Gift::Removal),
+                gave(NAME, "mac", Gift::Removal)
+            ],
+            false
+        ),
+        "and the stop's end goes to it as to one that holds the stop, the note \
+         forgotten once each has taken it"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
 #[test]
 fn a_copy_that_follows_another_is_noted_as_sent_before_it_is_put() {
     let state = scratch("node-sent-second");
@@ -461,8 +570,11 @@ fn every_copy_of_one_try_of_a_resume_says_it_was_sent_at_once_and_the_pause_note
 fn a_stop_on_everything_is_resumed_on_a_room_though_the_clock_stepped_back_since() {
     let state = scratch("node-sent-all");
     let named = naming(&["room", "mac"]);
-    let mut here = machine();
     let paused = state.join("paused/stop-all-1.json");
+    let mut here = Peeking {
+        record: paused.clone(),
+        ..peeking(&state)
+    };
     let held = |here: &Machine| {
         let kept = here
             .kept
@@ -470,21 +582,17 @@ fn a_stop_on_everything_is_resumed_on_a_room_though_the_clock_stepped_back_since
         Some((kept["resumed"].is_null(), kept["sent"].as_u64()?))
     };
     let ahead = 10 * AGAIN_MS;
-    here.clock = Some(ahead);
-    here.peek = Some(paused.clone());
+    here.machine.clock = Some(ahead);
 
     pause::stop(&named, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
 
-    let noted = here
-        .peeked
-        .take()
-        .and_then(|note| serde_json::from_str::<Value>(&note).ok());
     assert_eq!(
-        (held(&here), noted.map(|note| note["sent"].clone())),
-        (Some((true, ahead)), Some(json!(ahead))),
+        (held(&here.machine), &noted_at_first_put(&here, 0)["sent"]),
+        (Some((true, ahead)), &json!(ahead)),
         "the room's node keeps the stop as sent when the clock read, which the pause \
-         noted before any machine was asked, as the Mac's run reads"
+         had noted as the first node was asked"
     );
+    let mut here = here.machine;
 
     // The clock stepped back before the resume, whose first try no
     // link carries to the room.
