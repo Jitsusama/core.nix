@@ -55,6 +55,9 @@ pub fn mycelium(home: &Path, args: &[&str]) -> Command {
         // Nor the queue's record a room's node is told of, which a node
         // started here would say in its log it can't read.
         .env_remove("MYCELIUM_QUEUE_RECORD")
+        // Nor the folder a room's node keeps the person's stops in,
+        // which a node started here would then keep them in too.
+        .env_remove("MYCELIUM_STOPS")
         // Nor its word that a key came from a way, which set at all
         // makes every link a test lets in a way's (council 000172).
         .env_remove("MYCELIUM_FROM_A_WAY")

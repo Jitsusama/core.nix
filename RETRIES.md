@@ -28,6 +28,7 @@ named. Where the code holds a number or a name, it is named beside it.
 | Launcher «Reopen Them All» | Y2YBTS, 0AC8C136 | every session held on another machine joined AT ONCE | no pace (its own machine's are 2 s apart) | none | NONE | N joins in one instant |
 | Receptors' reader, changes | J181AW | GitHub, never a room | fixed 60 s after a round ends | none | one timer a machine | one query a batch |
 | Receptors' reader, Slack | J181AW | Slack, never a room | fixed 30 s | none | one daemon a machine | one round of counts |
+| A stop's record asked of a room (§12) | the tool that hears the person's stops, which is no part of mycelium | nothing: one ask over a link that stands | that tool's own: a minute apart a room, for as long as the stop stands | none | none of the node's: one ask a room a try | one judging of who asks, then one file written and two syncs, or one file read and removed and one sync |
 | A node asking after an arrival (§10) | Q6MSGA | nothing: one ask over a link that stands | 60 s doubling to 15 min, a carry | none | one ask a machine a look, four carries a look, a day a carry | one listing of its holds, a look at its presences and records |
 | A node bringing a session back after its carry failed (since the 1091st, #2233) | Q6MSGA | nothing: one start of its own, on this machine | once more, at once, naming no folder, and only where the first start was refused because the folder its carry's line keeps is gone (`back_here` in `src/node/mod.rs`, by the start's own `lacks_folder`), which is said before anything starts; any other refusal is asked nothing again, and the second ask's answer stands whatever it is | none: nothing is dialled | one more start a bringing back | nothing far; one more start judged by this machine's own node, and one line in its log |
 
@@ -555,3 +556,62 @@ no measure, one whose far end takes no facts too; in `src/facts.rs`,
 a file met empty as it is written is read once more. Pinned: a file
 written again with the word it held says nothing on a link, and a
 pipe laid at the file is no mark and holds nobody.
+
+## 12. A Stop's Record Asked of a Room
+
+A stop the person said is kept on a room by one ask of home's node for
+each room (`Stops`, `mycelium stops`). MYCELIUM RETRIES NONE OF IT: no
+node and no link asks a stop again, holds one to ask later, or dials
+for one. The tool that hears the person's stops holds each stop and
+asks again, and this section is what that tool may count on and what a
+try of its costs.
+
+1. WHAT A TRY COSTS. Home's node: one judging of who asks, and one line
+   handed to the link that is up. The link: one line of at most 32 KiB
+   (`Record::MOST_BYTES`), and no dial. The room: its end's three
+   checks, one ask of its own node, one judging there, and then one
+   file written with two syncs, or one file read and removed with one
+   sync, off its loop. A try that reaches no link costs home's node the
+   judging alone, and is answered at once.
+2. IT DIALS NOTHING. A room whose link the node lets rest stays at
+   rest, and is answered `unreached` as a room no link reaches is. A
+   stop said for sixty rooms is sixty asks of home's node and no dial,
+   where every other ask that names a machine dials it first (§2).
+3. HOW LONG A TRY WAITS. 30 s for the room's answer (`ANSWERED_WITHIN`),
+   then `unknown`. A link that dropped with the ask on it is `unknown`
+   at once. Nothing is asked of a link that took over.
+4. WHAT THE ASKER DOES WITH EACH ENDING. `unreached` and `unknown`: ask
+   again, a minute apart a room, for as long as the stop stands, since
+   a room that links later holds nothing until it is asked. `unknown`
+   is safe asked again: a record kept twice is the same bytes, and one
+   dropped twice is as gone. `refused`: the room answered, so it is in
+   reach; say why and ask no more of that room for that copy; a keep
+   refused for a record there sent later is one the asker has
+   overtaken, and the newest copy is what it asks. `unasked`, status
+   64: refused on the asker's own machine with no link tried, so it
+   says nothing of the room's reach and no wait is cut by it; asked
+   again the same way it ends the same. `not-its-maker`, `no-folder`,
+   `too-old`, and status 64 with no word from a client before the act:
+   nothing on this road will keep it however often it is asked. On
+   each of those, `unasked` among them, go on by the road from before
+   it, a command run on the room as the person's. Status 1 with no
+   word is the command's own failure, as where this machine's node
+   couldn't be asked: ask again at the next look, with no backing off,
+   since that node is back in seconds.
+5. WHAT BOUNDS IT. From 256 records a room (`MAKES_ROOM_AT`) a keep of
+   an id not there takes the place of the resumed record sent longest
+   ago, so an asker that resumes by keeping and never drops leaves no
+   room's disk or sessions paying for the resumed. A stop that stands
+   is never taken away, and is kept however many stand, up to 4096
+   (`MOST_RECORDS`), the one guard of the room's disk; past 256
+   standing, each keep of a new id reads every record there once. The
+   node keeps no count of asks and paces none: an asker is the
+   person's own tool, judged the person at home's node, and any other
+   is ended `unasked` there with nothing handed on.
+
+Red cases, in `src/node/tests/stops.rs`, `src/link/tests/stops_kept.rs`
+and `tests/stops.rs`: a stop asked of a machine at rest dials it not and
+waits no time; one asked where no link reaches is `unreached` and says
+no line of a dial; one put to a link that drops is `unknown`; an end
+that doesn't say `stops` is asked none and a steer after it is the next
+frame it hears; and each ending has a word and a status of its own.

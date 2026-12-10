@@ -538,6 +538,7 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::Update { .. } => "Update",
         Frame::Stood { .. } => "Stood",
         Frame::Stays { .. } => "Stays",
+        Frame::Stops { .. } => "Stops",
         Frame::Unbegun { .. } => "Unbegun",
         Frame::Secret { .. } => "Secret",
         Frame::Take { .. } => "Take",

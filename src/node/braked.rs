@@ -53,7 +53,13 @@ impl<S: Store> Shared<S> {
         let named = told::plain(machine);
         said!("stay asked of {named}: to {word} its mark, by {asker}");
         let done = if machine == here {
-            match self.makers_word(from.as_deref(), lift).await {
+            let lifting = if lift { " --lift" } else { "" };
+            let what = ItsMakers {
+                does: "lays and lifts its mark",
+                asked_there: format!("mycelium stays {here}{lifting}"),
+                logged: "stay",
+            };
+            match self.makers_word(from.as_deref(), &what).await {
                 Ok(maker) => acted(self.builds.links.clone(), lift, maker.to_owned()).await,
                 Err(why) => Err(why),
             }
@@ -89,22 +95,30 @@ impl<S: Store> Shared<S> {
     }
 
     /// The machine that made this one, where the asker hands on its
-    /// word that this machine's mark be laid or lifted: it says
-    /// `from`, and is believed as an asker that says a start is its
-    /// maker's is ([`Self::is_its_makers`]).
+    /// word that this machine do `what` it does at that word alone: it
+    /// says `from`, and is believed as an asker that says a start is
+    /// its maker's is ([`Self::is_its_makers`]).
     ///
     /// # Errors
     ///
     /// Why the word isn't that machine's, in words that name nothing
     /// the asker chose.
-    async fn makers_word<'a>(&self, from: Option<&'a str>, lift: bool) -> Result<&'a str, String> {
+    pub(super) async fn makers_word<'a>(
+        &self,
+        from: Option<&'a str>,
+        what: &ItsMakers<'_>,
+    ) -> Result<&'a str, String> {
         let here = &self.machine;
+        let ItsMakers {
+            does,
+            asked_there,
+            logged,
+        } = what;
         let Some(from) = from else {
-            let lifting = if lift { " --lift" } else { "" };
             return Err(format!(
-                "{here} lays and lifts its mark only at the word of the machine that made \
+                "{here} {does} only at the word of the machine that made \
                  it, which the end of its link with that machine hands on: ask at that \
-                 machine, `mycelium stays {here}{lifting}`"
+                 machine, `{asked_there}`"
             ));
         };
         let (by, claims) = self.judged().await.map_err(|why| {
@@ -118,14 +132,27 @@ impl<S: Store> Shared<S> {
                 return Ok(from);
             };
             // Quoted, since its asker names it.
-            said!("stay of {here}: {from:?} isn't read as the machine that made it: {why}");
+            said!("{logged} of {here}: {from:?} isn't read as the machine that made it: {why}");
         }
         Err(format!(
-            "{here} lays and lifts its mark only at the word of the machine that made it, \
+            "{here} {does} only at the word of the machine that made it, \
              handed on by the end of its link with that machine, and this asker isn't \
              believed to hand on that machine's word"
         ))
     }
+}
+
+/// What a room does only at the word of the machine that made it, as
+/// its refusal of any other asker says it ([`Shared::makers_word`]).
+pub(super) struct ItsMakers<'a> {
+    /// What it does so, as the words after its name: `lays and lifts
+    /// its mark`.
+    pub does: &'a str,
+    /// What whoever asks at the room itself is told to run at the
+    /// machine that made it.
+    pub asked_there: String,
+    /// What its log calls the ask: `stay`.
+    pub logged: &'a str,
 }
 
 /// Lays or lifts the mark as [`act`] does, away from the node's one

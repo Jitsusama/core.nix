@@ -174,6 +174,7 @@ enum Carried {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         held: Option<String>,
     },
+    Stops(crate::stop_kept::Act),
     Carry {
         quest: String,
         to: String,
@@ -230,6 +231,7 @@ impl Carried {
             Asked::Stood => Self::Stood,
             Asked::Stays { lift } => Self::Stays { lift },
             Asked::Unbegun { session, held } => Self::Unbegun { session, held },
+            Asked::Stops(act) => Self::Stops(act),
             Asked::Carry {
                 quest,
                 to,
@@ -294,6 +296,7 @@ impl Carried {
             Self::Stood => Asked::Stood,
             Self::Stays { lift } => Asked::Stays { lift },
             Self::Unbegun { session, held } => Asked::Unbegun { session, held },
+            Self::Stops(act) => Asked::Stops(act),
             Self::Carry {
                 quest,
                 to,
@@ -401,6 +404,8 @@ pub enum Newer {
     Copies,
     /// An ask whether an arrival began no session.
     Unbegun,
+    /// An ask that a stop's record be kept or dropped.
+    Stops,
 }
 
 /// What a link said it carries as it connected. A link runs apart from
@@ -440,6 +445,7 @@ impl Carries {
             braked,
             copies,
             unbegun,
+            stops,
         } = request
         else {
             return None;
@@ -457,6 +463,7 @@ impl Carries {
             (Newer::Braked, *braked),
             (Newer::Copies, *copies),
             (Newer::Unbegun, *unbegun),
+            (Newer::Stops, *stops),
         ]);
         Some((machine, said))
     }
@@ -487,6 +494,7 @@ impl Carries {
             Carried::Stood => (Newer::Stood, "how a take went"),
             Carried::Stays { .. } => (Newer::Stays, "a brake's word"),
             Carried::Unbegun { .. } => (Newer::Unbegun, "an ask whether an arrival began"),
+            Carried::Stops(_) => (Newer::Stops, crate::stop_kept::AN_OLDER_LINK_CARRIES_NO),
             // Each named, so a kind added later says here whether a
             // link older than it is handed one.
             Carried::Start(_)
@@ -1037,6 +1045,7 @@ fn carries(machine: &str, copies: bool) -> Request {
         braked: true,
         copies,
         unbegun: true,
+        stops: true,
     }
 }
 
@@ -2033,6 +2042,7 @@ mod tests {
             braked: true,
             copies: false,
             unbegun: true,
+            stops: true,
         })
         .expect("a carry is said")
         .replace(",\"reopens\":true", "");
@@ -2612,6 +2622,7 @@ mod tests {
             braked: true,
             copies: false,
             unbegun: true,
+            stops: true,
         })
         .expect("a carry is said");
         assert!(
@@ -3097,6 +3108,7 @@ mod tests {
             braked: true,
             copies: false,
             unbegun: true,
+            stops: true,
         })
         .expect("a carry is said");
         assert!(
