@@ -19,9 +19,52 @@
 //! size, so the size a holder says is older by the wait for the next
 //! measure, and it says the day and minute it is of.
 
+use crate::anchor::{Counted, Dir, Ended};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::io;
 use std::path::{Path, PathBuf};
+
+/// What walks an open place for its size, until told to stop.
+pub type Walk<'a> = dyn Fn(&Dir, &mut Counted, &dyn Fn() -> bool) -> Result<u64, Ended> + 'a;
+
+/// The walk a measure makes of a place: its size as `Dir::size_until`
+/// gives it.
+pub fn size(dir: &Dir, counted: &mut Counted, stop: &dyn Fn() -> bool) -> Result<u64, Ended> {
+    dir.size_until(counted, stop)
+}
+
+/// Why a walk gave its place no size, or one short of what lies there,
+/// in words for the guard's log; none where it sized the place whole. A
+/// place whose own folder won't list is said to hold nothing until a
+/// measure lists it, and one short by a folder is said at that size, so
+/// the log is where either shows.
+#[must_use]
+pub fn short(bytes: &io::Result<u64>, counted: &Counted) -> Option<String> {
+    match (bytes, counted.faults()) {
+        (Err(error), _) => Some(format!("its own folder wouldn't list: {error}")),
+        (Ok(_), Some((1, first))) => Some(format!("it left out {first}")),
+        (Ok(_), Some((faults, first))) => {
+            Some(format!("it left out {faults} names, the first {first}"))
+        }
+        (Ok(_), None) => None,
+    }
+}
+
+/// What the guard's log says of a measure's places that weren't sized
+/// whole: how many, and the first with why; none where each was. Said
+/// there alone: a place's size says nothing of what a fault hid from
+/// its walk, and a walk's line counts none.
+#[must_use]
+pub fn left_short(short: &[(PathBuf, String)]) -> Option<String> {
+    let (place, why) = short.first()?;
+    Some(format!(
+        "the measure of what holds the disks couldn't size {} of its places whole; the \
+         first, {}: {why}",
+        short.len(),
+        place.display()
+    ))
+}
 
 /// How much a walk read from the disk, in bytes, from which its place is
 /// costly and rests. A walk reads only what the page cache doesn't hold,
@@ -189,8 +232,52 @@ pub fn costliest(mut walks: Vec<(PathBuf, LastWalk)>) -> Vec<(PathBuf, LastWalk)
 
 #[cfg(test)]
 mod tests {
-    use super::{COSTLY, LastWalk, SAID, SLOW, costliest};
+    use super::{COSTLY, LastWalk, SAID, SLOW, costliest, left_short, short};
+    use crate::anchor::Counted;
+    use std::ffi::OsStr;
+    use std::io::Error;
     use std::path::PathBuf;
+
+    #[test]
+    fn a_walk_a_fault_left_short_or_unsized_says_what_it_left_out_and_why() {
+        let mut counted = Counted::default();
+        assert_eq!(short(&Ok(7), &counted), None, "a place sized whole");
+        let interrupted = || Error::from_raw_os_error(libc::EINTR);
+        let unlisted = short(&Err(interrupted()), &counted).unwrap_or_default();
+        assert!(
+            unlisted.starts_with("its own folder wouldn't list: ")
+                && unlisted.contains("os error 4"),
+            "a place that wouldn't list doesn't say what its call answered: {unlisted}"
+        );
+        counted.miss(OsStr::new("Caches"), &interrupted());
+        let one = short(&Ok(7), &counted).unwrap_or_default();
+        assert!(
+            one.starts_with("it left out Caches: ") && one.contains("os error 4"),
+            "a size short by a folder doesn't name it and what its call answered: {one}"
+        );
+        counted.miss(OsStr::new("Logs"), &Error::from_raw_os_error(libc::EIO));
+        let two = short(&Ok(7), &counted).unwrap_or_default();
+        assert!(
+            two.starts_with("it left out 2 names, the first Caches: "),
+            "a size short by two folders doesn't count them and name the first: {two}"
+        );
+        assert_eq!(
+            left_short(&[]),
+            None,
+            "a measure that sized each place whole"
+        );
+        let places = [
+            (PathBuf::from("/home/a/Library"), unlisted),
+            (PathBuf::from("/home/a/src"), two),
+        ];
+        let line = left_short(&places).unwrap_or_default();
+        assert!(
+            line.contains("couldn't size 2 of its places whole")
+                && line.contains("the first, /home/a/Library: its own folder wouldn't list: ")
+                && line.contains("os error 4"),
+            "the log's line doesn't count the places and say the first with why: {line}"
+        );
+    }
 
     #[test]
     fn the_costliest_walks_go_by_reads_then_seconds_and_cheap_ones_are_left_unnamed() {

@@ -6,7 +6,7 @@
 //! the rest, and whose it is.
 
 use crate::activity::Use;
-use crate::anchor::{Counted, Dir};
+use crate::anchor::{Counted, Dir, Ended};
 use crate::config::{Config, Source};
 use crate::keeps::{Keep, Keeps, covering};
 use crate::ledger::{Growth, Noted};
@@ -21,7 +21,10 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 mod walks;
-pub use walks::{CLEARS, COSTLY, Clears, LastWalk, RESTS, SAID, SLOW, Unkept, forget, took};
+pub use walks::{
+    CLEARS, COSTLY, Clears, LastWalk, RESTS, SAID, SLOW, Unkept, Walk, forget, left_short, size,
+    took,
+};
 
 /// How many holders a status file lists, biggest first.
 pub const SHOWN: usize = 10;
@@ -268,6 +271,8 @@ pub struct Asking<'a> {
     pub stamp: &'a dyn Fn(&Path, &Dir) -> Result<Stamp, Unkept>,
     /// Whether to end at the next folder, as a writers' hold has it.
     pub stop: &'a dyn Fn() -> bool,
+    /// What walks an open place for its size: `size`, but for a case.
+    pub size: &'a Walk<'a>,
     /// What its thread has read from the disk so far, where that's told.
     pub read: &'a dyn Fn() -> Option<u64>,
     /// Each path a clear took from, with when.
@@ -279,13 +284,15 @@ pub struct Asking<'a> {
 
 /// What a measure found: each place's size, how many were spared the
 /// walk, each place rested with when its size is of, in wall seconds,
-/// and the costliest of the walks it made.
+/// the costliest of the walks it made, and each place a fault left
+/// short or unsized, with why (`walks::short`).
 #[derive(Debug, Default, PartialEq)]
 pub struct Measured {
     pub sized: Vec<(Place, u64)>,
     pub spared: usize,
     pub rested: BTreeMap<PathBuf, f64>,
     pub costliest: Vec<(PathBuf, LastWalk)>,
+    pub short: Vec<(PathBuf, String)>,
 }
 
 /// Each place's size, as it takes the disk: its blocks, with hard links
@@ -344,13 +351,20 @@ pub fn measure(places: Vec<Place>, kept: &mut Sized, asking: &Asking) -> Option<
         }
         let (began, before) = (Instant::now(), (asking.read)());
         let mut counted = Counted::default();
-        let bytes = dir.size_until(&mut counted, asking.stop);
-        if matches!(&bytes, Err(error) if crate::anchor::told_to_stop(error)) {
-            kept.places.extend(sized);
-            kept.walks.extend(walks);
-            return None;
-        }
+        let bytes = match (asking.size)(&dir, &mut counted, asking.stop) {
+            Err(Ended::Stopped) => {
+                kept.places.extend(sized);
+                kept.walks.extend(walks);
+                return None;
+            }
+            Err(Ended::Failed(error)) => Err(error),
+            Ok(bytes) => Ok(bytes),
+        };
         let keep = keeps(stamped, &bytes, &counted);
+        let short = walks::short(&bytes, &counted);
+        measured
+            .short
+            .extend(short.map(|why| (place.path.clone(), why)));
         let bytes = bytes.unwrap_or(0);
         let walk = LastWalk {
             at: asking.now,
@@ -768,7 +782,10 @@ mod tests {
             Err(Unkept::Failed),
             "the walk failed"
         );
-        whole.miss(&Error::from_raw_os_error(libc::EIO));
+        whole.miss(
+            std::ffi::OsStr::new("target"),
+            &Error::from_raw_os_error(libc::EIO),
+        );
         assert_eq!(
             keeps(Ok(stamp), &Ok(7), &whole),
             Err(Unkept::Missed),

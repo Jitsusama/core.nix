@@ -1980,12 +1980,18 @@ or launchd, and [`home.nix`][2] the account's.
   begins stands down at the next folder, keeping what it sized, and
   begins again as the hold ends: on 8 December one read 20 GB in nine
   minutes at 70 MB a second, and would have read on through a call
-  begun under it. Its `walk` line says `cut_short`. Only the walk's
-  own word cuts a measure short: a call the kernel says a signal
-  interrupted is of the same kind, and leaves its folder out of the
-  size as any fault does. On 10 December a Mac's guard had taken that
-  for a hold 3,153 times, each six seconds into a measure, and
-  finished none, so the fullest disk had nothing said of what held it.
+  begun under it. Its `walk` line says `cut_short`. Only a stop cuts
+  a measure short: a walk told to stop ends with a word of its own
+  (`anchor::Ended`) and never with an error's kind, since the kernel
+  answers a call it interrupted with the kind a stop once ended as.
+  Such a call beneath a walk leaves its folder out of the size, as any
+  fault does, and one at a place's own listing leaves the place
+  unsized, said to hold nothing until a measure lists it. The guard's
+  log says, once a measure, how many places weren't sized whole and
+  the first of them with what its call answered. On 10 December a
+  Mac's guard had taken an interrupted call for a hold 3,153 times,
+  each some six seconds into a measure, and finished none, so the
+  fullest disk had nothing said of what held it.
   A call holds as a
   mark does: `calls_heard` names the folder of the accounts' runtime
   folders, `/run/user` on Linux by default, in each of which calls-heard
@@ -2097,6 +2103,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/written.rs`          | what each disk was written each day, and its wear, kept 30 days |
 | `src/clears.rs`           | the folders Joel asked cleared now                       |
 | `src/anchor.rs`           | removal that never leaves its root                       |
+| `src/anchor/counted.rs`   | what a size walk counts once, and how it ends            |
 | `src/footprint.rs`        | what files take on a compressed disk, read as root       |
 | `src/accounting.rs`       | a disk's own lines and what holds its data, by class      |
 | `src/budgets.rs`          | what the account is held to, and how far past each it is  |

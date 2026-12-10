@@ -85,6 +85,7 @@ impl Handed {
             now: self.now,
             stamp: &crate::holders::stamped,
             stop: &|| self.stop.load(Ordering::Relaxed),
+            size: &crate::holders::size,
             read: &crate::disk_reads::so_far,
             cleared: &self.cleared,
             rest: self.rest,
@@ -92,6 +93,9 @@ impl Handed {
         let Some(whole) = crate::holders::measure_kept(&self.state, places, boot, &asking) else {
             return (walk.end(), None);
         };
+        if let Some(line) = crate::holders::left_short(&whole.short) {
+            say!("disk-guard: {line}");
+        }
         // A ledger that won't write leaves the holders unsaid only in
         // how much they grew, and a guard started again without the
         // day each rested size is of.

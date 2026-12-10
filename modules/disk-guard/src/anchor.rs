@@ -14,12 +14,15 @@
 use rustix::fs::ResolveFlags;
 use rustix::fs::{Access, AtFlags, Dev, FileType, Mode, OFlags, RawMode, RenameFlags};
 use rustix::io::Errno;
-use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::fd::OwnedFd;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Component, Path};
+
+mod counted;
+use counted::beneath;
+pub use counted::{Counted, Ended};
 
 pub struct Dir {
     fd: OwnedFd,
@@ -51,78 +54,6 @@ const DEEPEST: usize = 256;
 /// shared between builds is mostly libraries and binaries of megabytes,
 /// and mapping every small file would cost a call each.
 const SHARED_FROM: u64 = 1 << 20;
-
-/// A walk's own word that it was told to stop, which its error holds.
-#[derive(Debug)]
-struct Stopped;
-
-impl std::fmt::Display for Stopped {
-    fn fmt(&self, said: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        said.write_str("told to stop")
-    }
-}
-
-impl std::error::Error for Stopped {}
-
-/// What a walk told to stop ends with: interrupted, as a call a signal
-/// cut into is, and holding the walk's own word, which the kernel's
-/// never does.
-#[must_use]
-pub fn stopped() -> io::Error {
-    io::Error::new(io::ErrorKind::Interrupted, Stopped)
-}
-
-/// Whether `error` is a walk's word that it was told to stop, and not
-/// the kernel's that a signal interrupted a call, which is of the same
-/// kind. On 10 December a Mac's guard had begun its measure of what
-/// holds the disk 3,153 times and finished none, each cut short some six
-/// seconds in. No hold stood and nothing told it to stop, so each was a
-/// call beneath the walk answering interrupted, which the measure took
-/// for a hold beginning: the fullest disk had nothing said of what held
-/// it.
-#[must_use]
-pub fn told_to_stop(error: &io::Error) -> bool {
-    matches!(error.get_ref(), Some(said) if said.is::<Stopped>())
-}
-
-/// What a size has counted already: files with several links, by device
-/// and inode, and shared extents, by where they lie on the disk; and
-/// whether a fault had it leave anything out.
-#[derive(Default)]
-pub struct Counted {
-    inodes: HashSet<(Dev, u64)>,
-    extents: HashSet<u64>,
-    missed: bool,
-}
-
-impl Counted {
-    /// Whether a size counted here left out what a fault kept it from
-    /// reading, so it is short by what lies there and says nothing of
-    /// what the next would find. A name gone since its folder was listed
-    /// is none, and neither is what this account may not read: that is
-    /// left out by every walk until its mode or owner changes, and the
-    /// change stamps its subvolume as a write does.
-    #[must_use]
-    pub fn missed(&self) -> bool {
-        self.missed
-    }
-
-    /// Notes what a size left out for `error`, where it's a fault.
-    pub(crate) fn miss(&mut self, error: &io::Error) {
-        let kind = error.kind();
-        self.missed |= kind != io::ErrorKind::NotFound && kind != io::ErrorKind::PermissionDenied;
-    }
-
-    /// How many of a file's bytes lie in shared extents counted already,
-    /// counting those that aren't yet.
-    fn again(&mut self, file: &OwnedFd) -> u64 {
-        crate::pool::shared_extents(file)
-            .into_iter()
-            .filter(|&(physical, _)| !self.extents.insert(physical))
-            .map(|(_, length)| length)
-            .sum()
-    }
-}
 
 impl Detached<'_> {
     pub fn name(&self) -> &OsStr {
@@ -480,13 +411,21 @@ impl Dir {
     /// several directories through one counts what they share once, for
     /// the first measured, as deleting all of them frees it once.
     pub fn size_counted(&self, counted: &mut Counted) -> io::Result<u64> {
-        self.size_until(counted, &|| false)
+        match self.size_until(counted, &|| false) {
+            Ok(bytes) => Ok(bytes),
+            Err(Ended::Failed(error)) => Err(error),
+            // Nothing tells this walk to stop.
+            Err(Ended::Stopped) => Err(io::Error::other("a walk nothing stops was stopped")),
+        }
     }
 
     /// The bytes allocated beneath this directory, as `size_counted` says,
     /// unless `stop` says yes at a directory on the way, when the walk ends
-    /// as interrupted: a daemon told to stop doesn't finish a walk first.
-    pub fn size_until(&self, counted: &mut Counted, stop: &dyn Fn() -> bool) -> io::Result<u64> {
+    /// as stopped: a daemon told to stop doesn't finish a walk first. A
+    /// call that fails at this directory's own listing ends it as failed,
+    /// and one that fails beneath is a miss in `counted`, an interrupted
+    /// call as any other.
+    pub fn size_until(&self, counted: &mut Counted, stop: &dyn Fn() -> bool) -> Result<u64, Ended> {
         self.size_into(counted, stop)
     }
 
@@ -721,9 +660,9 @@ impl Dir {
         Ok(rustix::fs::chmod(link.as_str(), Mode::from_raw_mode(mode))?)
     }
 
-    fn size_into(&self, counted: &mut Counted, stop: &dyn Fn() -> bool) -> io::Result<u64> {
+    fn size_into(&self, counted: &mut Counted, stop: &dyn Fn() -> bool) -> Result<u64, Ended> {
         if stop() {
-            return Err(stopped());
+            return Err(Ended::Stopped);
         }
         let mut total = 0;
         for name in self.names()? {
@@ -731,7 +670,7 @@ impl Dir {
             let stat = match rustix::fs::statat(&self.fd, name, AtFlags::SYMLINK_NOFOLLOW) {
                 Ok(stat) => stat,
                 Err(error) => {
-                    counted.miss(&error.into());
+                    counted.miss(name, &error.into());
                     continue;
                 }
             };
@@ -756,38 +695,13 @@ impl Dir {
                 continue;
             }
             // A folder on another filesystem is no part of this one's size.
-            let within = self
-                .entry(name)
-                .and_then(|child| child.map_or(Ok(0), |child| child.size_into(counted, stop)));
-            match within {
-                Ok(bytes) => total += bytes,
-                Err(error) if told_to_stop(&error) => return Err(error),
-                // A call the kernel says a signal cut into among them:
-                // the folder is left out, and the walk goes on.
-                Err(error) => counted.miss(&error),
-            }
+            let within = match self.entry(name) {
+                Ok(Some(child)) => child.size_into(counted, stop),
+                Ok(None) => Ok(0),
+                Err(error) => Err(Ended::Failed(error)),
+            };
+            total += beneath(within, name, counted)?;
         }
         Ok(total)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::Counted;
-    use std::io::{Error, ErrorKind};
-
-    #[test]
-    fn a_name_gone_or_refused_is_no_miss_and_a_fault_is() {
-        let mut counted = Counted::default();
-        // A build replaces its files under a walk, and what went takes no
-        // room now.
-        counted.miss(&Error::from(ErrorKind::NotFound));
-        assert!(!counted.missed(), "a name gone since its folder was listed");
-        counted.miss(&Error::from(ErrorKind::PermissionDenied));
-        assert!(!counted.missed(), "a folder this account may not read");
-        counted.miss(&Error::from_raw_os_error(libc::EIO));
-        assert!(counted.missed(), "a read the disk failed");
-        counted.miss(&Error::from(ErrorKind::NotFound));
-        assert!(counted.missed(), "a miss stays one whatever follows");
     }
 }

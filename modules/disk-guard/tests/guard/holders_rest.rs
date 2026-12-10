@@ -3,7 +3,7 @@
 //! costliest walks a measure made.
 
 use super::holders::{home, taken};
-use disk_guard::anchor::Dir;
+use disk_guard::anchor::{Counted, Dir, Ended};
 use disk_guard::config::Config;
 use disk_guard::holders::{
     self, Asking, COSTLY, Clears, Kind, LastWalk, Measured, Offers, Owner, Place, RESTS, SAID,
@@ -33,6 +33,7 @@ pub(super) fn plain(
         now: 0.0,
         stamp: &|path, dir| stamp(path, dir).ok_or(Unkept::Unstamped),
         stop,
+        size: &holders::size,
         read: &|| None,
         cleared: &Clears::new(),
         rest: true,
@@ -51,6 +52,7 @@ pub(super) fn plain_kept(
         now: 0.0,
         stamp: &|path, dir| stamp(path, dir).ok_or(Unkept::Unstamped),
         stop: &|| false,
+        size: &holders::size,
         read: &|| None,
         cleared: &Clears::new(),
         rest: true,
@@ -161,6 +163,7 @@ impl<'a> Disk<'a> {
             now,
             stamp: &stamping,
             stop,
+            size: &holders::size,
             read: &reading,
             cleared: &self.cleared,
             rest: self.rest,
@@ -404,6 +407,7 @@ fn what_a_walk_cost_outlives_a_boot_and_a_guard_started_again_says_when_each_siz
             now,
             stamp: &stamping,
             stop: &|| false,
+            size: &holders::size,
             read: &reading,
             cleared: &disk.cleared,
             rest: true,
@@ -705,4 +709,61 @@ pub(super) mod on_a_machine {
             "a walk that read nothing from the disk was named"
         );
     }
+}
+
+// The kernel answers a call it interrupted with the kind a stop once
+// ended as, and a measure that took it for a hold beginning began again
+// 3,153 times on a Mac and finished none. Only a stop cuts a measure
+// short now: a place whose own folder answers interrupted is left
+// unsized, said so with what its call answered, and the rest are sized.
+#[test]
+fn a_place_whose_listing_is_interrupted_is_said_unsized_and_ends_no_measure() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(dir.path()).unwrap();
+    let config = home(&root);
+    let walked = Cell::new(0);
+    let interrupted = |dir: &Dir, counted: &mut Counted, stop: &dyn Fn() -> bool| {
+        walked.set(walked.get() + 1);
+        if walked.get() == 1 {
+            let answered = std::io::Error::from_raw_os_error(libc::EINTR);
+            return Err(Ended::Failed(answered));
+        }
+        holders::size(dir, counted, stop)
+    };
+    let asking = Asking {
+        now: THEN,
+        stamp: &|_, _| Err(Unkept::Unstamped),
+        stop: &|| false,
+        size: &interrupted,
+        read: &|| None,
+        cleared: &Clears::new(),
+        rest: true,
+    };
+    let mut kept = Sized::default();
+    let measured = holders::measure(places(&config), &mut kept, &asking)
+        .expect("an interrupted call cut the measure short, as a hold beginning does");
+    assert!(
+        walked.get() > 1 && walked.get() == measured.sized.len(),
+        "the places after the one interrupted weren't each walked: {measured:?}"
+    );
+    let (first, bytes) = &measured.sized[0];
+    assert_eq!(*bytes, 0, "a place that wouldn't list was given a size");
+    let walk = &kept.walks[&first.path];
+    assert_eq!(
+        walk.unkept,
+        Some(Unkept::Failed),
+        "its walk isn't kept as one that failed"
+    );
+    let [(place, why)] = measured.short.as_slice() else {
+        panic!("one place wasn't sized whole, not {:?}", measured.short);
+    };
+    assert_eq!(place, &first.path, "another place is said as unsized");
+    assert!(
+        why.starts_with("its own folder wouldn't list: ") && why.contains("os error 4"),
+        "why it wasn't sized doesn't say what its call answered: {why}"
+    );
+    assert!(
+        measured.sized[1..].iter().any(|(_, bytes)| *bytes > 0),
+        "nothing after the place interrupted was sized: {measured:?}"
+    );
 }

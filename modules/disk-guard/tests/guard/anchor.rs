@@ -1,4 +1,4 @@
-use disk_guard::anchor::{Counted, Dir};
+use disk_guard::anchor::{Counted, Dir, Ended};
 use std::fs;
 use std::io;
 use std::os::unix::fs::{PermissionsExt, symlink};
@@ -136,35 +136,11 @@ fn a_size_told_to_stop_ends_there() {
     let sized = Dir::open(root.path())
         .unwrap()
         .size_until(&mut Counted::default(), &stop);
-    let ended = sized.unwrap_err();
-    assert_eq!(ended.kind(), io::ErrorKind::Interrupted);
     assert!(
-        disk_guard::anchor::told_to_stop(&ended),
-        "a walk told to stop didn't say that it was"
+        matches!(sized, Err(Ended::Stopped)),
+        "a walk told to stop didn't end as stopped: {sized:?}"
     );
     assert_eq!(asked.get(), 4, "it ends at the first ask that says stop");
-}
-
-// The kernel answers a call a signal cut into with the kind a walk told
-// to stop ends with. Only the walk's own word is a stop: a measure that
-// took the kernel's for one began again at every step and finished none.
-#[test]
-fn a_call_a_signal_interrupted_is_no_word_to_stop() {
-    let interrupted = io::Error::from_raw_os_error(libc::EINTR);
-    assert_eq!(interrupted.kind(), io::ErrorKind::Interrupted);
-    assert!(
-        !disk_guard::anchor::told_to_stop(&interrupted),
-        "the kernel's interrupted call was read as a word to stop"
-    );
-    let worded = io::Error::new(io::ErrorKind::Interrupted, "interrupted system call");
-    assert!(
-        !disk_guard::anchor::told_to_stop(&worded),
-        "another's interrupted error was read as a word to stop"
-    );
-    assert!(
-        disk_guard::anchor::told_to_stop(&disk_guard::anchor::stopped()),
-        "the walk's own word to stop wasn't read as one"
-    );
 }
 
 #[test]
