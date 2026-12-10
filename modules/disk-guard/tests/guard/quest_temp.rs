@@ -407,15 +407,7 @@ fn a_quest_a_live_session_works_on_keeps_what_it_left_lately() {
             &sessions.join(format!("{id}.json")),
             &format!(r#"{{"quest":"{id}","process":{{{process}}}}}"#),
         );
-        let workspace = dir(&workspaces.join(id));
-        let script = workspace.join("tmp/splice.sh");
-        file(&script, "x");
-        written_ago(&script, 1.5 * DAY);
-        let lab = dir(&workspace.join("lab"));
-        file(&lab.join("run.log"), "x");
-        written_ago(&lab.join("run.log"), 8.0 * DAY);
-        written_ago(&lab, 8.0 * DAY);
-        [script, lab]
+        left_lately(&dir(&workspaces.join(id)))
     };
     let token = lstart_wall(2026, 11, 15, [17, 43, 8]);
     let linux = left("QEST-20200101-LINUXA", r#""pid":41,"startTicks":500"#);
@@ -568,6 +560,19 @@ fn a_live_quests_tmp_gives_up_what_it_left_two_days_unwritten() {
          goes: {:?}",
         offer.action
     );
+}
+
+/// What a quest left in its `workspace`: a script in `tmp/` written a
+/// day and a half ago, and a lab beside `tmp/` written eight days ago.
+pub(crate) fn left_lately(workspace: &Path) -> [PathBuf; 2] {
+    let script = workspace.join("tmp/splice.sh");
+    file(&script, "x");
+    written_ago(&script, 1.5 * DAY);
+    let lab = dir(&workspace.join("lab"));
+    file(&lab.join("run.log"), "x");
+    written_ago(&lab.join("run.log"), 8.0 * DAY);
+    written_ago(&lab, 8.0 * DAY);
+    [script, lab]
 }
 
 /// A quest a live session works on, its config and its workspace.

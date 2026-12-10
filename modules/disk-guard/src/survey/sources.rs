@@ -249,11 +249,24 @@ pub(super) enum Worked {
 }
 
 impl Worked {
-    pub(super) fn read(sessions: Option<&Path>, rosters: Option<&Path>, world: &World) -> Self {
+    /// Reads the sessions' records in `sessions`, the hosts' rosters and
+    /// the markers of parked sessions, counting in `world` what the
+    /// markers held and which told less; `quests` is where each quest's
+    /// README is.
+    pub(super) fn read(
+        sessions: Option<&Path>,
+        (rosters, parked): (Option<&Path>, Option<&Path>),
+        quests: &Path,
+        world: &mut World,
+    ) -> Self {
+        let parks = parked
+            .map_or_default(|parked| workspaces::parks(parked, quests, world.boot.wall, world.now));
+        world.parked[0] += parks.quests.len();
+        world.parked[1] += parks.untold.len();
         let Some(sessions) = sessions else {
             return Worked::Unknown;
         };
-        workspaces::worked_on(sessions, rosters, world.processes, &world.boot)
+        workspaces::worked_on(sessions, (rosters, &parks), world.processes, &world.boot)
             .map_or(Worked::Any, Worked::These)
     }
 }
