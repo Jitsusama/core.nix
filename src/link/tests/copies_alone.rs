@@ -678,3 +678,48 @@ async fn a_far_end_that_says_the_told_name_and_is_refused_for_itself_is_refused_
         "why is kept under the name skiff was told, in the words of what refused it"
     );
 }
+
+// Our council on the change that let such sessions go where that
+// machine dials this node (000072, two findings) and the link's
+// keeper: the end that dials that machine let none go, so a session
+// an earlier plain link kept as that machine's stayed listed, out
+// of reach, for as long as this link stood. Each is let go as the
+// link is let in, and another machine's stands.
+#[tokio::test]
+async fn sessions_an_earlier_link_kept_of_the_machine_that_keeps_copies_are_let_go() {
+    let skiff = Memory::default();
+    for (session, machine) in [
+        ("lane-8", "kestrel"),
+        ("lane-9", "kestrel"),
+        ("wren01", "wren"),
+    ] {
+        let seat = json!({"session": session, "addresses": []});
+        skiff
+            .put_presence(session, machine, &seat)
+            .expect("a memory store puts");
+    }
+    let before = crate::lines::said().len();
+    let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), held, None);
+    says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    let mut kept: Vec<(String, Option<String>)> = (skiff.presences().into_iter())
+        .map(|one| (one.session, one.elsewhere))
+        .collect();
+    kept.sort();
+    assert_eq!(
+        kept,
+        [("wren01".to_owned(), Some("wren".to_owned()))],
+        "while the link stands none of that machine's is kept, and another machine's is"
+    );
+    far_writing.shutdown().await.expect("the far end closes");
+    let _ = skiff_end.await;
+    let said: Vec<String> = (crate::lines::said()[before..].iter())
+        .filter(|line| line.contains("an earlier link kept"))
+        .cloned()
+        .collect();
+    assert!(
+        said.len() == 1 && said[0].contains("an earlier link kept 2 of kestrel's sessions here"),
+        "and the log says so once, with how many: {said:?}"
+    );
+}

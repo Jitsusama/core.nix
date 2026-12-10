@@ -87,10 +87,13 @@ pub fn says_its_name(store: &impl Store, name: &str) -> bool {
 /// other name is refused too, so a line of the file of keys that
 /// gives the word to another name makes no plain link of it. The
 /// name by such a key is let in only where that key is pinned to
-/// it, which `keyed` says beside whether the key's line has the
-/// word ([`super::Membership::keyed_to`]): a key pinned to another
-/// name is refused the name here, ahead of the refusal that would
-/// keep why under the name. All else such a key's line holds its
+/// it, which `keyed_to` says beside `by_its_key`, whether the
+/// key's line has the word ([`super::Membership::keyed_to`]): a
+/// key pinned to another name is refused the name here, ahead of
+/// the refusal that would keep why under the name, and so is one
+/// that names no machine it is pinned to, which no membership
+/// says with the word today and which would let any far end in
+/// under the name. All else such a key's line holds its
 /// far end to is asked after this, and refuses in its own words,
 /// a machine held off among them, which reads its hold by them. A
 /// node told of no such machine asks nothing here, and a link's
@@ -120,9 +123,16 @@ pub(super) fn its_own_way_alone(
              quests this machine shares, which is reached by that dial alone: the link \
              is refused, and nothing is kept or moved under that name"
         ),
-        (_, Some(told)) if by_its_key && told == said => match another {
-            None => return Ok(()),
-            Some(far) => format!(
+        (_, Some(told)) if by_its_key && told == said => match (keyed_to, another) {
+            (Some(_), None) => return Ok(()),
+            (None, _) => format!(
+                "{shown} said hello over a link let in by a key whose line says its machine \
+                 keeps copies of the quests shared with it, and that key is pinned to no \
+                 name, so it lets in none: this node is told that {told} is the machine \
+                 that keeps copies of the quests shared with this machine, so the link is \
+                 refused, and nothing is kept or moved under that name"
+            ),
+            (Some(_), Some(far)) => format!(
                 "{shown} said hello over a link let in by a key whose line says its machine \
                  keeps copies of the quests shared with it, and that key is pinned to {far}, \
                  which lets in no other name: this node is told that {told} is the machine \
@@ -209,25 +219,44 @@ pub(super) fn record_left_taken_away(store: &impl Store, name: &str) {
 }
 
 /// Lets go of each session an earlier link kept here as `name`'s,
-/// the machine this node is told keeps copies and dials it, as
-/// its link is let in, and says how many. That link ended with
-/// them marked out of reach, and nothing after settles them: this
-/// link takes no word of a session, and the sweep of machines no
-/// record is kept of leaves one whose link stands
-/// ([`crate::store::let_go_unrecorded`]).
-pub(super) fn sessions_left_let_go(store: &impl Store, name: &str) {
-    let kept = (store.presences().iter())
-        .filter(|one| one.elsewhere.as_deref() == Some(name))
-        .count();
-    if kept == 0 {
+/// the machine that keeps copies at the other end of a link, as
+/// that link is let in at this `side` of it, and says how many
+/// went and how many could not. That link ended with them marked
+/// out of reach, and nothing after settles them: this link takes
+/// no word of a session, and the sweep of machines no record is
+/// kept of leaves one whose link stands
+/// ([`crate::store::let_go_unrecorded`]). They are those kept
+/// under the name letter for letter, as a record is: the far end
+/// has said that name so, by the dial or the key held to it,
+/// before this is asked.
+pub(super) fn sessions_left_let_go(store: &impl Store, name: &str, side: Side) {
+    let kept = || {
+        (store.presences().iter())
+            .filter(|one| one.elsewhere.as_deref() == Some(name))
+            .count()
+    };
+    let before = kept();
+    if before == 0 {
         return;
     }
     crate::store::let_go(store, name, |_| false);
-    said!(
-        "an earlier link kept {kept} of {name}'s sessions here, which are let go: {name} \
-         is let in as the machine that keeps copies of the quests shared with this \
-         machine, and nothing it says of a session is taken over that link"
-    );
+    let left = kept();
+    if left < before {
+        said!(
+            "an earlier link kept {} of {name}'s sessions here, which are let go: {name} \
+             is linked as {}, and nothing it says of a session is taken over that link",
+            before - left,
+            side.whose()
+        );
+    }
+    if left > 0 {
+        said!(
+            "{left} of {name}'s sessions an earlier link kept here can't be let go, and \
+             read as out of reach while its link stands: {name} is linked as {}, and \
+             nothing it says of a session is taken over that link",
+            side.whose()
+        );
+    }
 }
 
 /// What the log says once as such a link is let in

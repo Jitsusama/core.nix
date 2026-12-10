@@ -3990,9 +3990,12 @@ Three seams shape a link:
   what was asked to its first 512, beside its whole length as
   `asked_chars`; and why, whole where it is no longer than 2048
   characters and else what opens it and what ends it, 2048 in
-  all with ` [cut] ` between, beside its whole length as
-  `why_chars`. A refusal says what was asked at one end of why
-  and the reason at the other, so both ends are kept.
+  all with `[cut]` between, a space on each side of it, beside
+  its whole length as `why_chars`, which passes 2048 only
+  where why was cut. A refusal says what was asked at one end of why
+  and the reason at the other, so both ends are kept. The
+  folder is made where it is not there yet, its account's
+  alone to read.
   A node that such a machine dials may be told its name, alone, in
   `--copies-link-in NAME`, given once: the name that machine says
   in its hello, held to the letters and the length that
@@ -4015,7 +4018,8 @@ Three seams shape a link:
   this end, as nothing is at the end of a node that dials
   that machine; and each session an earlier link kept here as
   NAME's is let go as the link is let in, said once with how
-  many. Nothing crosses that link but what is named here.
+  many, and one that can't be let go is said too. Nothing
+  crosses that link but what is named here.
   This end says its hello, what its machine is, and a quest's
   open view its node asks of NAME; every frame of another kind
   is held back where the link's frames are written, so NAME is
@@ -4051,7 +4055,9 @@ Three seams shape a link:
   an earlier link left of NAME is taken away as the node starts
   and as the link is let in, said once each: `the record an
   earlier link left of NAME is taken away`. One that can't be
-  taken away is said, and the link let in writes it back as
+  taken away is said, with that the link let in tries again
+  and that a link standing from before the start is to be
+  ended once, and the link let in writes it back as
   ready no more. As the link is let in
   the log says `NAME is linked as the machine this node is told
   keeps copies of the quests shared with this machine, let in by
@@ -4073,7 +4079,9 @@ Three seams shape a link:
   other is not taken, and starts, saying too, where the two name
   different machines, that NAME, where it is another machine than
   this one, is then linked as any machine, its record kept as
-  ready; one given its own name takes no
+  ready, and that a link of NAME let in under the word before
+  that start goes on leaving the record out until it ends, so
+  is to be ended once; one given its own name takes no
   such word and says so. The node says the name to a link that
   comes in as `copies_in`, beside `copies`
   ([The Socket](#the-socket)); beside a node of a build before
@@ -4256,7 +4264,8 @@ Three seams shape a link:
   to the far end and, as it is refused, kept as a JSON line in
   `refused-keys.jsonl` in mycelium's folder: the name said as
   `said`, and of the key that let the link in the machine its
-  line names as `from` and how the line came by that name as
+  line names as `from`, each to its first 200 characters, and
+  how the line came by that name as
   `pinned` (`hand`, `way` for a way passed on, or `copies`),
   none of either where no key did. No more than one line is
   kept in an hour for a name and a key so pinned, while the
@@ -4288,7 +4297,9 @@ Three seams shape a link:
   `talked` this end says of its machine names no cell, and
   its `links` name no machine. Its `Have` being let
   go, nothing an earlier link kept of it is settled by this
-  one.
+  one, but that each session an earlier link kept as its own
+  is let go as the link is let in, said once with how many;
+  one that can't be let go is said too.
   As the link is taken
   the log says once `NAME is linked as the machine that keeps copies
   of the quests this machine shares, reached at HOST by a dial that

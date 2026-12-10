@@ -929,6 +929,54 @@ mod tests {
         );
     }
 
+    // Our council 000070 (F3, F5, F14), 10 December 2026: the name
+    // a key is pinned to is asked through what wraps the key in a
+    // real link, and nothing held that each wrapper hands it on.
+    #[test]
+    fn the_name_a_key_is_pinned_to_shows_through_whatever_wraps_it() {
+        let proven = || Proven {
+            by: realm("work", "skiff"),
+            far: "tern".to_owned(),
+        };
+        assert_eq!(proven().keyed_to(), Some("tern"), "a key's own name");
+        assert_eq!(
+            realm("work", "skiff").keyed_to(),
+            None,
+            "a realm alone is pinned to none"
+        );
+        assert_eq!(
+            KeepsCopies(proven()).keyed_to(),
+            Some("tern"),
+            "through the word that its machine keeps copies"
+        );
+        assert_eq!(
+            FromAWay(proven()).keyed_to(),
+            Some("tern"),
+            "through a way's pin"
+        );
+        let passed = PassedOnBy {
+            by: proven(),
+            passer: "osprey".to_owned(),
+        };
+        assert_eq!(
+            passed.keyed_to(),
+            Some("tern"),
+            "through the name of the machine that passed a way on, which is no name of the key's"
+        );
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let held = Holding::new(KeepsCopies(proven()), HeldOff(dir.path().to_owned()));
+        assert_eq!(
+            held.keyed_to(),
+            Some("tern"),
+            "and through what holds a machine off, as a link's end reads it"
+        );
+        assert_eq!(
+            KeepsCopies(realm("work", "skiff")).keyed_to(),
+            None,
+            "a wrapper adds no name of its own"
+        );
+    }
+
     // Our council 000027 (F1, F7, F8, F12, F20), 8 December 2026:
     // nothing held the guard of the word that a machine keeps
     // copies, nor what its wrapper keeps of the membership beneath
