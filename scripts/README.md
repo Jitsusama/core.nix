@@ -303,14 +303,16 @@ Programs run beside the repository rather than built into the command:
   where the room can't fetch the Mac's library the step says `MAC
   NOT RUN` and is no red. It unsets `RED_FIRST_MAIN`, saying so in
   its log where it was set, so red-first reads main as the run
-  fetched it, and ends where main can't be fetched; the log says
-  where main was fetched from where `WRITERS_GATE_FROM` names
-  another place than origin, what `RED_FIRST_CARGO` names where it
-  is set, and red-first's word of why a head wasn't read as one
-  that only takes main back. It lays the head in the checkout it
-  stands in, so it refuses one standing on a branch at another
-  commit. Run main's copy, as the gate is run; its opening comment
-  says the rest.
+  fetched it, and ends `no-main` where main can't be fetched: a run
+  that ended so judged no head, so its writer lays it again, and it
+  is no second run of a program that was red at a bar of time. The
+  log says where main was fetched from where `WRITERS_GATE_FROM`
+  names another place than origin, what `RED_FIRST_CARGO` names
+  where it names a program, and red-first's word of why a head
+  wasn't read as one that only takes main back. It lays the head
+  in the checkout it stands in, so it refuses one standing on a
+  branch at another commit. Run main's copy, as the gate is run;
+  its opening comment says the rest.
 - `writers-gate-test.sh`: its cases, with stand-ins for nix,
   nix-offload, cargo, rumdl and rustc that keep what they were asked,
   which `merge-gate-holds` runs

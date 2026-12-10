@@ -112,14 +112,16 @@ L=${out}/gate-${H:0:8}.log
   uptime
 } > "${L}" 2>&1
 # What the shell that asked this names for the run's steps is said
-# where it names anything: where main is fetched from, and the
-# program red-first runs as cargo. Until the change after 10 December
-# 2026's fourth neither stood in the log, so a head read against
-# another place's main, or tested by another program, showed nowhere.
+# where it names anything: where main is fetched from, where that
+# isn't origin, and the program red-first runs as cargo, where the
+# name isn't empty, which red-first reads as none. Until the change
+# after 10 December 2026's fourth neither stood in the log, so a
+# head read against another place's main, or tested by another
+# program, showed nowhere.
 if [[ ${from} != origin ]]; then
   echo "WRITERS_GATE_FROM names ${from:0:200}: main is fetched from there" >> "${L}"
 fi
-if [[ -n ${RED_FIRST_CARGO+set} ]]; then
+if [[ -n ${RED_FIRST_CARGO:-} ]]; then
   echo "RED_FIRST_CARGO names ${RED_FIRST_CARGO:0:200}: red-first runs that as cargo" >> "${L}"
 fi
 # RED_FIRST_MAIN is the word of whoever runs red-first, and a gate's

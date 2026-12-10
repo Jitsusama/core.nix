@@ -375,12 +375,18 @@ fi
 # counts bytes, which read such a character's close as another's
 # opening until a council of 7 December 2026; and a string is raw
 # where `r`, after `b` or `c` or no letter, and any `#` come before
-# its quote: after a `'` it is a lifetime's name, and opens none.
+# its quote: after a `'` it is a lifetime's name, and opens none,
+# and where it stands straight after a string's close, on the line
+# that closed it, it is that string's suffix, as a macro may be
+# handed one, and the string after it is plain. Until the change
+# after 10 December 2026's fourth that one was read raw, so
+# `"a"r"\"/*"` left a comment open that Rust never opened.
 # What of the line stands outside every comment is left in `bare`, a
 # space where a block comment stood, with its strings as they are.
 reads_rust='
-  function left_open(line, state,    i, j, c, depth, mark, kept) {
+  function left_open(line, state,    i, j, c, depth, mark, kept, shut) {
     i = 1
+    shut = 0
     bare = ""
     kept = state ~ /^c/ ? 0 : 1
     while (i <= length(line)) {
@@ -403,7 +409,8 @@ reads_rust='
         } else if (c == "\"") {
           mark = ""
           for (j = i - 1; j >= 1 && substr(line, j, 1) == "#"; j--) mark = mark "#"
-          if (substr(line, 1, j) ~ /(^|[^A-Za-z0-9_\047])[bc]?r$/) state = "\"" mark
+          if (shut && (shut == j || (shut == j - 1 && substr(line, shut, 1) ~ /[bc]/))) state = "s"
+          else if (substr(line, 1, j) ~ /(^|[^A-Za-z0-9_\047])[bc]?r$/) state = "\"" mark
           else state = "s"
           i++
         } else if (substr(line, i + 1, 1) == "\\") {
@@ -419,7 +426,7 @@ reads_rust='
         if (!match(substr(line, i), /["\\]/)) break
         i += RSTART - 1
         if (substr(line, i, 1) == "\\") i += 2
-        else { state = ""; i++ }
+        else { state = ""; i++; shut = i }
       } else if (state ~ /^c/) {
         if (!match(substr(line, i), /\*\/|\/\*/)) return state
         i += RSTART + 1
@@ -431,6 +438,7 @@ reads_rust='
         if (!j) break
         i += j - 1 + length(state)
         state = ""
+        shut = i
       }
     }
     if (kept) bare = bare substr(line, kept)
@@ -504,8 +512,11 @@ named() {
   # each less its comments; a line of one side alone is itself on
   # the other, where its mark matches nothing asked of that side.
   # What a side left open is dropped where the lines of a file
-  # begin, so the lines that name the file are read by whatever
-  # the file before left, and nothing asked here matches one.
+  # begin, at its `@@`, the patch holding every line of the file
+  # as one run of them. So the lines that name the file are read
+  # by whatever the file before left and open nothing for it, and
+  # a rule one of them matches finds nothing set, the `diff` line
+  # above them having cleared it.
   {
     adds = cuts = $0
     if (/^[+ ]/) {
@@ -600,7 +611,9 @@ own_patch=("${patch_as[@]}" --unified=0)
 # And for a patch tests are named from: the same with every line
 # that stands kept, a million being more than any file here holds,
 # so a test attribute that stands is seen however far above the
-# function laid under it.
+# function laid under it, and a comment that opened however far
+# above a line is known where the line is read: `named` drops what
+# is open at each `@@`, which is right only where a file is one.
 names_patch=("${patch_as[@]}" --unified=1000000)
 
 # A git that failed listing or showing what changed from `$1` to `$2`
