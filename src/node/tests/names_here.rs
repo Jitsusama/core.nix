@@ -364,3 +364,48 @@ async fn a_word_staying_under_this_machines_own_name_holds_a_loss_none_can_confi
         );
     }
 }
+
+// Our council on the mend that asks such a lane's machine (000269,
+// 10 December 2026): it counted the going's settle from when the
+// lane went, so where the file stood past the settle and was then
+// taken away, with no link to ask tern by, the loss was told at the
+// very next look. While the file stands the store takes no other
+// machine's word of the id (but that of one the file says it was
+// relayed from), so a word that the session stands elsewhere can
+// land only once the file is gone: the going is known anew at the
+// look that finds it gone, and settles from there, as it did while
+// the file counted as the session standing.
+#[tokio::test]
+async fn a_word_gone_from_under_this_machines_own_name_lets_its_lanes_going_settle_anew() {
+    use super::told_lost::{booked, lane_saying, looks_in, runs_here, started, told_lost};
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "m1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    let went = jiff::Timestamp::now();
+    let at = json!({"at": went.to_string()});
+    lane_saying(&store, ("0m01", "LANE01"), ("tern", "m1"), 0, &at);
+    let skiff = started(dir.path(), &store);
+    store.remove_presence("0m01", "tern").expect("let go");
+    let later = went + jiff::SignedDuration::from_mins(2);
+    let word = json!({"session": "0m01", "addresses": ["LANE01"], "groups": [],
+                      "state": "idle", "at": later.to_string()});
+    store.start_elsewhere("0m01", "skiff", word);
+    for minutes in [1, 13] {
+        looks_in(&skiff, minutes);
+    }
+    store.remove_presence("0m01", "skiff").expect("let go");
+    for minutes in [14, 20] {
+        looks_in(&skiff, minutes);
+        assert_eq!(
+            told_lost(&store),
+            [""; 0],
+            "{minutes} minutes on, the going known anew has yet to settle"
+        );
+    }
+    looks_in(&skiff, 25);
+    looks_in(&skiff, 26);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "settled, tern's loss is told once: {told:?}");
+    assert!(told[0].contains("on tern, held m1,"), "of tern: {told:?}");
+}
