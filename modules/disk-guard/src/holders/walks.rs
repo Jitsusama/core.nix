@@ -128,7 +128,10 @@ pub const SAID: usize = 3;
 pub const SLOW: f64 = 5.0;
 
 /// The most paths clears took from within a day that are kept. Past it
-/// the root stands for them all, and no place rests on an older walk.
+/// the deepest give way to the folders holding them, a level at a time
+/// until half as many are kept, and no place in or over such a folder
+/// rests on a walk older than the newest clear beneath it. The root
+/// stands for them all only where nothing nearer holds them.
 pub const CLEARS: usize = 4096;
 
 /// Why a walk's size isn't kept by its subvolume's stamp, so the place
@@ -204,11 +207,12 @@ pub type Clears = BTreeMap<PathBuf, f64>;
 /// Notes in `clears` that a clear took from `path` at `at`, by where
 /// the path lies with its links resolved, as a place's is. A command's
 /// candidate is named for its folder and its source (`survey::named`),
-/// so the folder is noted beside the name as it stands. Says whether
-/// the most kept was reached, the root now standing for all before.
-pub fn took(clears: &mut Clears, path: &Path, at: f64) -> bool {
+/// so the folder is noted beside the name as it stands. Where the most
+/// kept was reached, says how many paths are kept once folders stand
+/// for those before.
+pub fn took(clears: &mut Clears, path: &Path, at: f64) -> Option<usize> {
     let folder = unnamed(path);
-    let mut reached = false;
+    let mut stand = None;
     for taken in std::iter::once(path).chain(folder.as_deref()) {
         let lies = resolved(taken);
         // A path kept already is no more to keep, whatever is kept.
@@ -220,15 +224,39 @@ pub fn took(clears: &mut Clears, path: &Path, at: f64) -> bool {
             forget(clears, at);
         }
         if full(clears) {
-            // Every place lies under the root.
-            let newest = clears.values().copied().fold(at, f64::max);
-            *clears = Clears::from([(PathBuf::from("/"), newest)]);
-            reached = true;
+            fold(clears);
+            stand = Some(clears.len());
         }
         let known = clears.entry(lies).or_insert(at);
         *known = known.max(at);
     }
-    reached
+    stand
+}
+
+/// Has the deepest paths of `clears` give way to the folders holding
+/// them, each folder at the newest of its clears' times, a level at a
+/// time until half the most are kept or fewer: a day's clears lie
+/// mostly beside one another, so the folders a few levels up are few,
+/// and a place elsewhere keeps its rest. The root stands for them all
+/// where the folding reaches it, every place lying under the root.
+fn fold(clears: &mut Clears) {
+    let depth = |path: &Path| path.components().count();
+    while clears.len() > CLEARS / 2 {
+        let deepest = clears.keys().map(|path| depth(path)).max().unwrap_or(0);
+        let mut folded = Clears::new();
+        for (path, at) in std::mem::take(clears) {
+            let above = match path.parent() {
+                Some(above) if depth(&path) == deepest && path.has_root() => above.to_owned(),
+                // A path that names no folder from the root has none
+                // above it that a place could lie in.
+                _ if !path.has_root() || deepest <= 1 => PathBuf::from("/"),
+                _ => path,
+            };
+            let known = folded.entry(above).or_insert(at);
+            *known = known.max(at);
+        }
+        *clears = folded;
+    }
 }
 
 /// The folder a command's candidate runs in, where `path` is named as

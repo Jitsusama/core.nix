@@ -59,7 +59,7 @@ fn a_place_a_clear_took_from_since_its_walk_is_sized_whatever_rest_it_had() {
 }
 
 #[test]
-fn clears_are_kept_a_day_by_their_newest_time_and_past_their_most_the_root_stands_for_all() {
+fn clears_are_kept_a_day_by_their_newest_time_and_past_their_most_folders_stand_for_them() {
     let mut clears = holders::Clears::new();
     let path = Path::new("/proc/nowhere/scratch/old");
     holders::took(&mut clears, path, 200.0);
@@ -73,37 +73,82 @@ fn clears_are_kept_a_day_by_their_newest_time_and_past_their_most_the_root_stand
     assert_eq!(clears.len(), 1, "a clear within the day was let go");
     holders::forget(&mut clears, 200.0 + RESTS);
     assert_eq!(clears.len(), 0, "a clear a day old was kept");
-    // More than are kept: the root stands for them, at the newest time.
+    // More than are kept: the folder holding them stands for them, at
+    // the newest of their times, and a clear elsewhere stays as it was.
+    let elsewhere = Path::new("/proc/elsewhere/apart");
+    holders::took(&mut clears, elsewhere, 150.0);
     let most = u32::try_from(holders::CLEARS).unwrap();
-    for index in 0..most {
-        let path = format!("/proc/nowhere/{index}");
+    for index in 1..most {
+        let path = format!("/proc/nowhere/work/{index}");
         let folded = holders::took(&mut clears, Path::new(&path), 300.0 + f64::from(index));
-        assert!(
-            !folded,
-            "the root is said to stand for clears within the most"
-        );
+        assert_eq!(folded, None, "a fold is said of clears within the most");
     }
     assert_eq!(clears.len(), holders::CLEARS, "each within the most");
     // A path kept already is no more to keep.
-    let again = holders::took(&mut clears, Path::new("/proc/nowhere/7"), 200.0);
+    let again = holders::took(&mut clears, Path::new("/proc/nowhere/work/7"), 200.0);
     assert!(
-        !again && clears.len() == holders::CLEARS,
-        "a path cleared again at the most kept had the root stand for all"
+        again.is_none() && clears.len() == holders::CLEARS,
+        "a path cleared again at the most kept had folders stand for the clears"
     );
     let folded = holders::took(&mut clears, Path::new("/proc/nowhere/one-more"), 250.0);
-    assert!(
+    assert_eq!(
         folded,
-        "the root standing for every clear before isn't said"
+        Some(2),
+        "how many are kept once folders stand for the clears before isn't said"
     );
     let newest = 299.0 + f64::from(most);
     assert_eq!(
         clears,
         holders::Clears::from([
-            (PathBuf::from("/"), newest),
+            (elsewhere.to_owned(), 150.0),
+            (PathBuf::from("/proc/nowhere/work"), newest),
             (PathBuf::from("/proc/nowhere/one-more"), 250.0),
         ]),
-        "past the most, the root stands for all before, at the newest of their times"
+        "past the most, the deepest paths give way to the folders holding them, each at \
+         the newest of its clears' times, and no further up than brings them under half"
     );
+}
+
+#[test]
+fn clears_no_folder_but_the_root_holds_are_stood_for_by_the_root() {
+    let mut clears = holders::Clears::new();
+    let most = u32::try_from(holders::CLEARS).unwrap();
+    // Half lie a level down and half at the root: folding the deeper
+    // half alone leaves more than half the most, so the root is reached.
+    for index in 0..most {
+        let path = match index % 2 {
+            0 => format!("/proc-nowhere-{index}"),
+            _ => format!("/proc/nowhere-{index}"),
+        };
+        holders::took(&mut clears, Path::new(&path), 300.0 + f64::from(index));
+    }
+    assert_eq!(clears.len(), holders::CLEARS, "each within the most");
+    let folded = holders::took(&mut clears, Path::new("/proc/nowhere/one-more"), 250.0);
+    assert_eq!(
+        folded,
+        Some(1),
+        "the root alone stands for the clears before"
+    );
+    assert_eq!(
+        clears,
+        holders::Clears::from([
+            (PathBuf::from("/"), 299.0 + f64::from(most)),
+            (PathBuf::from("/proc/nowhere/one-more"), 250.0),
+        ]),
+        "where folding reaches the root, it stands for all at the newest of their times"
+    );
+    // A path that names no folder from the root has none above it to
+    // fold to, so such paths past the most are stood for by the root.
+    let mut clears = holders::Clears::new();
+    for index in 0..=most {
+        holders::took(&mut clears, Path::new(&format!("relative-{index}")), 9.0);
+    }
+    assert_eq!(
+        clears.keys().next(),
+        Some(&PathBuf::from("/")),
+        "paths with no folder above them were kept past the most"
+    );
+    assert!(clears.len() <= 2, "{} kept past the most", clears.len());
 }
 
 #[test]
