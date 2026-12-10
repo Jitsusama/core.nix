@@ -16559,9 +16559,10 @@ would be empty. So a node told no stop answers letter for letter
 as one from before 10 December 2026, which named none, and a
 reader from before then drops it unread. While the stop stands it
 names each machine a link there reaches, each it asked under that
-stop, in reach still or not, and each room a word is kept of;
-once the person has resumed, each room still owed that resume and
-no other. `stands` is one of six words today:
+stop, in reach still or not, each machine the node made that its
+book holds standing, linked yet or not, and each room a word is
+kept of; once the person has resumed, each room still owed that
+resume and no other. `stands` is one of six words today:
 
 | `stands` | What it says | May agents there start sessions still |
 |----------|--------------|----------------------------------------|
@@ -16583,7 +16584,10 @@ log and rides no answer. These are the whole set today, and a
 later node may say another: a reader shows a word it doesn't know
 as it was given, fails no answer for one, and counts a machine as
 one where agents may start sessions still wherever `stands` is
-`untold`, `asking` or a word it doesn't know.
+`untold`, `asking` or a word it doesn't know, and wherever it is
+`by-name` and the word the person said of the room by name was a
+`resume`, which this answer doesn't say and `mycelium starts list
+MACHINE` does.
 
 Every machine reads `asking` in the answer to the `stop` itself,
 which waits on none; `mycelium starts list` says how each ask
@@ -16592,7 +16596,13 @@ node starts again each machine a link reaches reads `asking`
 until it has answered, though nothing is put to its link before
 the link takes the node's asks; and a room the node before kept
 as asked to stop, which no link reaches now, reads `untold` with
-`unreached`. A machine that takes no such word from this one, as
+`unreached`. So does a room the node made that no link has reached
+since the stop was said: it is asked nothing until it links, and
+is named from the node's book of its makes. A room that answered
+and has gone out of reach since reads by that answer still,
+however old: `stopped` and `left` are what the room last said,
+asked once while its link holds. A machine that takes no such
+word from this one, as
 another of the person's own machines, reads `untold` with
 `not-its-maker`: the stop said here doesn't stop its starts, and
 the answer says so.
@@ -16600,9 +16610,9 @@ the answer says so.
 Known wrong: the `list` and the `stop` are two asks, so a room
 stopped by name between them is kept as stopped by the node; a
 room the machine made that no link has reached since the stop was
-said, or since the node started again, is named nowhere, since the
-node names what its links reach and not what its book of rooms
-holds; a room released while it is kept stays in the record, and
+said is named nowhere where the node's book of its makes can't be
+read, which its log says at each such answer; a room released
+while it is kept stays in the record, and
 so in `rooms`, with no link to ask it through; nothing but
 `mycelium starts` reads `rooms` yet, so whatever shows the person
 their stop from `stopped` alone says nothing of a room it hasn't
