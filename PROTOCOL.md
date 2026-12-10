@@ -3268,7 +3268,12 @@ The lines are:
     every hour whether or not it did, and says each way it holds that
     it hasn't said over this link, or that its machine said an hour or
     more after what was said; never one naming the other end's
-    machine, nor one it heard from it. It is answered by nothing, and
+    machine, nor one it heard from it. To a machine it made it says
+    only a way held as heard from the way's own machine, its own
+    among them: that machine keeps what its maker says as the
+    maker's word (below), and a way another end passed on to the
+    maker is that end's word and no more, so the maker says it on
+    to none it made. It is answered by nothing, and
     goes ahead of the shares this end has yet to send.
 
     The end that hears one keeps each way by these rules, in the

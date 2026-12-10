@@ -240,7 +240,11 @@ impl Passing {
     /// The ways to say to the other end as of `now`: each this machine
     /// holds, its own first, that the other end neither said nor is the
     /// machine of, and that differs from what was last said or was said
-    /// by its machine an hour or more after. The folder is read only
+    /// by its machine an hour or more after. To a machine this one
+    /// made, only a way held as its own machine's word: that machine
+    /// keeps what its maker says as the maker's word, the one end it
+    /// trusts for every name, and a way another end passed on to the
+    /// maker is that end's word and no more. The folder is read only
     /// where it changed since, or an hour on.
     pub fn say(&mut self, now: Timestamp) -> Vec<Said> {
         let changed = fs::metadata(&self.folder)
@@ -265,7 +269,8 @@ impl Passing {
         let mut says = Vec::new();
         for heard in held {
             let name = &heard.way.machine;
-            if *name == self.other || heard.from == self.other {
+            let passed_on = heard.from != *name;
+            if *name == self.other || heard.from == self.other || (self.made_it && passed_on) {
                 continue;
             }
             let said = self.told.get(name).is_some_and(|(way, at)| {
