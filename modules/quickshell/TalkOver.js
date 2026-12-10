@@ -26,34 +26,109 @@ const ADDRESS = /^[A-Za-z0-9]{1,12}$/u;
 // start's seed, so it's held to one line of that length. The next line
 // character parts words too, though JavaScript's \s doesn't count it.
 const LONGEST_NAME = 120;
-const BLANKS = /[\s\u0085]+/gu;
+const NEXT_LINE = /\u0085/gu;
+const BLANKS = /\s+/gu;
 
-// The first half of a character written as a pair of UTF-16 halves.
+// The most of a title that's read at all: the rules below walk it a
+// character at a time on the shell's own thread, and nothing bounds what a
+// session writes, so one of a megabyte stalled every frame while the line
+// was up over it (a council, 2026-12-10). Eight names' worth leaves room
+// for what's never seen ahead of what is.
+const MOST_READ = 8 * LONGEST_NAME;
+
+// The first half of a character written as a pair of UTF-16 halves, and
+// the codes the halves have: first halves, then second ones.
 const FIRST_HALF = /[\uD800-\uDBFF]$/u;
+const FIRST_HALVES = 0xd800;
+const SECOND_HALVES = 0xdc00;
+const LAST_HALF = 0xdfff;
+
+// `text` with each half that has no other left out, walked by its halves
+// as launcher/Sprouting.js's rules walk a string: a pattern for a half,
+// read by code point, didn't leave a whole pair whole in Qt's engine.
+function paired(text) {
+    let kept = "";
+    for (let at = 0; at < text.length;) {
+        const code = text.charCodeAt(at);
+        const next = text.charCodeAt(at + 1);
+        const half = code >= FIRST_HALVES && code <= LAST_HALF;
+        const pair = half && code < SECOND_HALVES && next >= SECOND_HALVES && next <= LAST_HALF;
+        const width = pair ? 2 : 1;
+        if (pair || !half) {
+            kept += text.slice(at, at + width);
+        }
+        at += width;
+    }
+    return kept;
+}
+
+// The marks that sit on the letter before them, the Latin, Cyrillic and
+// symbol ones a title stacks: a run of more than MOST_MARKS on one letter
+// draws over the rows round it, and one with no letter before it sits on
+// whatever the row puts there.
+const MARK = ["\\u0300-\\u036f", "\\u0483-\\u0489", "\\u1ab0-\\u1aff", "\\u1dc0-\\u1dff",
+    "\\u20d0-\\u20ff", "\\ufe20-\\ufe2f"].join("");
+const MOST_MARKS = 3;
+const MARK_RUN = new RegExp(`([${MARK}]{${MOST_MARKS}})[${MARK}]+`, "gu");
+const BARE_MARKS = new RegExp(`(^|\\s)[${MARK}]+`, "gu");
+const OPENS_MARKED = new RegExp(`^[${MARK}]`, "u");
+const MARKED_END = new RegExp(`[^${MARK}][${MARK}]*$`, "u");
+
+// `title` with what's never seen left out, in the order a start's seed is
+// read (launcher/Sprouting.js's offered): the next line character parts
+// words first, since it's a control and would go unseen; then format and
+// blank characters go, before \s is folded, which counts U+FEFF a space
+// where the seed drops it from inside a word; then controls. A half with no
+// other goes before any of it: left in, two halves parted by something
+// dropped met as the tag character the rules drop (a council, 2026-12-10).
+function seenOf(title) {
+    const whole = paired(String(title ?? "").slice(0, MOST_READ)).replace(NEXT_LINE, " ");
+    return Sprouting.uncontrolled(Sprouting.unformatted(whole).replace(BLANKS, " "));
+}
 
 // A session's `title` as the name said of it: on one line, its control,
 // format and blank characters left out as a start's seed leaves them
-// (launcher/Sprouting.js), and cut at LONGEST_NAME, never through a pair of
-// halves. Held to JavaScript's \s alone, a title kept its escapes and the
+// (seenOf), its stacked marks held to MOST_MARKS a letter, and cut at
+// LONGEST_NAME, never through a pair of halves nor between a letter and its
+// marks. A flag or a syllable of several letters may still be cut through.
+// Held to JavaScript's \s alone, a title kept its escapes and the
 // characters that turn text around, and the cut could leave half a
-// character at its end (a council, 2026-12-10).
+// character at its end (a council, 2026-12-10). A joiner and a variation
+// selector go as they do from a seed, so a family of faces is drawn apart
+// and a heart in its plain form: one rule for both, at that cost.
 function oneLine(title) {
-    const parted = String(title ?? "").replace(BLANKS, " ");
-    const seen = Sprouting.uncontrolled(Sprouting.unformatted(parted))
+    const seen = seenOf(title).replace(BARE_MARKS, "$1").replace(MARK_RUN, "$1")
         .replace(BLANKS, " ").trim();
     if (seen.length <= LONGEST_NAME) {
         return seen;
     }
-    const cut = seen.slice(0, LONGEST_NAME - 1).replace(FIRST_HALF, "").trim();
-    return `${cut}\u2026`;
+    const kept = seen.slice(0, LONGEST_NAME - 1).replace(FIRST_HALF, "");
+    const cut = OPENS_MARKED.test(seen.slice(LONGEST_NAME - 1)) ? kept.replace(MARKED_END, "")
+        : kept;
+    return `${cut.trim()}\u2026`;
 }
 
 // Whom the daemon names for a window, `{ to, name }`, with the name held as
 // the shell's own reading holds one, or null for none: what the daemon
-// names a session by is the session's to write as well.
+// names a session by is the session's to write as well, and so is the
+// address it answers, a presence's own put in capitals. One not the shape
+// of an address is nobody, as it is on the shell's own reading (named):
+// taken as given, one with a line break in it laid a line of the session's
+// writing under the row and in a start's seed (a council, 2026-12-10).
 function heldTo(found) {
     const to = String(found?.to ?? "");
-    return to === "" ? null : { to, name: oneLine(found.name) || to };
+    return ADDRESS.test(to) ? { to, name: oneLine(found.name) || to } : null;
+}
+
+// Whom a line is said over once the daemon has answered `found` for its
+// window, and whether the daemon named nobody, so the shell's own reading,
+// which `shown` gives, stands in and is read again as the sessions move:
+// `{ session, unnamed }`. Decided on the answer as given, one the daemon
+// named by an address not the shape of one fell to the shell's reading and
+// was never read again (a council, 2026-12-10).
+function overOf(found, shown) {
+    const held = heldTo(found);
+    return { session: held ?? shown(), unnamed: held === null };
 }
 
 // The one of `own`, the sessions saying a window is theirs, that it is, or
