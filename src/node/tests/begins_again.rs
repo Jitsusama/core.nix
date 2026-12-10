@@ -635,9 +635,18 @@ async fn a_session_begun_again_has_its_holder_told_the_echo_is_off() {
     left_by_a_boot(&skiff, dir.path(), "e1", ("s-quiet", "LANE04"), &open);
     skiff.settle_carries();
     let (given, _let_go) = begun(dir.path(), 1).await;
+    // Among the holder's own words, ahead of the `--` that opens
+    // the command's: the same word after it would be the program's
+    // to read.
     assert!(
-        given[0].iter().any(|word| word == "--no-echo"),
-        "its holder is told so: {:?}",
+        given[0].iter().any(|word| word == "--"),
+        "its holder is given a command after its own words: {:?}",
+        given[0]
+    );
+    let mut its_own = given[0].iter().take_while(|word| *word != "--");
+    assert!(
+        its_own.any(|word| word == "--no-echo"),
+        "its holder is told so, not its program: {:?}",
         given[0]
     );
 }
