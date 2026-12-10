@@ -26414,12 +26414,29 @@ shell named to run next among them, reads each line and shows none
 of it until it or a hand turns the echo on (`stty echo`). A hold's
 first start is on the modes as opened, and where a terminal's modes
 couldn't be read as it was opened none is set at any start.
-They are set once, as a start begins, and the holder ends nothing
-the last run left: anything that run started that outlives it
-reads the same terminal still, and may set modes of its own under
+They are set as a start begins, and the echo alone is set off once
+before that, as the holder takes the end of the program before:
+one that draws each key itself may put the echo back as it ends,
+and what reached the terminal from then until the next start, as
+what is typed behind the key that wakes a parked program, was
+shown as it was typed (10 December 2026). It is kept for the
+program started next, whichever that is, and no longer shown. A
+parked program is given no key, one waiting its turn among them:
+a key wakes it, or starts it now, and is dropped. The echo is set
+off in the modes read at that end, so where a terminal's modes
+couldn't be read as it was opened and can be at an end, it is set
+off there though none is set at a start. Shown still: what is
+typed between a program's putting the echo back and the holder's
+taking its end, and what is typed behind the key that starts a
+hold whose first start waited its turn, which has had no end
+taken. The holder ends nothing the last run left: anything that
+run started that outlives it reads the same terminal still, finds
+its echo off from that end on, and may set modes of its own under
 the program started after it. A holder runs the build that started
 it, as above, so a hold that stood before its machine took this
-starts its program on the modes the last one left until the
+starts its program on the modes the last one left, and one begun
+on a build that set them at a start alone leaves the echo as its
+program left it from an end to the next start, each until the
 session is held again.
 What a program asked of its window by what it wrote, as the other
 screen or reports of the mouse, is not among them and stands as
@@ -26432,8 +26449,9 @@ on while a program starts again; from then the terminal takes
 keys as it does at a first start, but for that echo, so a Ctrl+C
 typed before the program has set modes of its own is taken for a
 signal and not read. A Mac's holder opens the child end anew at each start and
-sets no modes on it: what was typed between two starts may be
-dropped there, and whether a start there finds the modes a killed
+sets no modes on it, at a start or at an end: what was typed
+between two starts may be dropped there, and whether a start
+there finds the modes a killed
 program left has not been run. One such quit with three others in
 the minute before it is parked instead, so a program that quits as it
 starts can't start forever: every window, and each joining while it
