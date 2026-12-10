@@ -4,10 +4,13 @@
 //! what no far end reads goes too, but no oftener than every minute, so
 //! a far session's `at`, which readers there judge it heard by, lags by
 //! at most about a minute. A worker's link sends such a change no oftener
-//! than every ten minutes, since a worker acts on a far `at` in one
-//! place alone: a question's wake reads a session out of reach as
-//! having left a name to one that ended later, and PROTOCOL.md says
-//! the ten minutes as that reading's bound. Beside that it only dates
+//! than every ten minutes, since a worker acts on a far `at` in two
+//! readings alone, both made as its node judges whom a line that
+//! landed wakes: a session out of reach is read as having left a name
+//! to one that ended later, and the words of two that ended are
+//! ordered by it, an end said from a machine since out of reach among
+//! them. PROTOCOL.md says both, and the ten minutes among the first's
+//! known wrongs: no margin is kept for them. Beside those it only dates
 //! and orders the node's records and health's count of presences left
 //! saying they run, which no launcher reads and which ten minutes' lag
 //! leaves true enough. So does a worker's link to a
@@ -30,13 +33,14 @@
 //!   minute's lag leaves true enough, and the harness reads it only of
 //!   presences with an owner, which far ones lack, and of a starting
 //!   session's own last presence, which it takes as its restart within
-//!   ten minutes. A worker's node reads it too, of a session out of
-//!   reach, to tell a name it left to one that ended later, which the
-//!   ten minutes and the five below both bound. A node's own store may
-//!   leave the `at` in a session's file up to five minutes behind the
-//!   one it reads out (its
-//!   `TICKS_FOR`), which that last reading meets, and the node's own
-//!   next run until each machine says its sessions again. It goes in
+//!   ten minutes. A node's own store may leave the `at` in a session's
+//!   file up to five minutes behind the one it reads out (its
+//!   `TICKS_FOR`), which the harness's reading of a restart meets, and
+//!   the node's own next run until each machine says its sessions
+//!   again. A worker's node reads it too, for the names a session out
+//!   of reach left and the order of two ended sessions' words, and may
+//!   be wrong by the ten minutes, and by the five more where it ended
+//!   holding one unwritten. It goes in
 //!   each body sent, and at least each minute while it moves, or each
 //!   ten minutes to a worker.
 //! - Of `usage`, only what the launcher's lists read is compared, as the
@@ -86,8 +90,9 @@ pub const PACE: Duration = Duration::from_secs(10);
 pub const REFRESH: Duration = Duration::from_secs(60);
 
 /// [`REFRESH`] over a link to a worker, whose machine reads a far `at`
-/// only for the names a session out of reach left, a reading this
-/// bounds, so a far `at` there lags by at most about this.
+/// only for the names a session out of reach left and the order of two
+/// ended sessions' words, readings this lag may make wrong, so a far
+/// `at` there lags by at most about this.
 pub const WORKER_REFRESH: Duration = Duration::from_secs(10 * 60);
 
 /// The fields of a presence no far reader takes as news.
