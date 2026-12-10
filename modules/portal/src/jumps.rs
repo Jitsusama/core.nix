@@ -332,6 +332,52 @@ mod tests {
         assert!(MARKED.contains(" `a="), "no run goes to a mark");
     }
 
+    /// What Neovim 0.12.6 answers with `y` up to a mark among the
+    /// keys, as `MARKED` says the rest: `y'a`, a backtick's, and
+    /// either key twice after the `y`, each line of the buffer
+    /// indented alike.
+    const YANKED: &str = include_str!("ymarks.neovim.txt");
+
+    /// Presses a key of a run that copies up to a mark as the cell
+    /// does (cell/jumped.rs), or any other as `marked` does: going
+    /// to the mark is a jump from where he stands, and where the
+    /// cursor rests once it has copied is where that jump landed.
+    fn yanked(jumps: &mut Jumps, stands: &Place, key: &str) -> (Place, bool) {
+        let Some(to) = key.strip_prefix('y') else {
+            return marked(jumps, stands, key);
+        };
+        let mut keys = to.chars();
+        let (by, what) = (keys.next(), keys.next());
+        let to = match what {
+            Some(letter) if what != by => jumps.named(letter).cloned(),
+            _ => jumps.before().cloned(),
+        };
+        let Some(to) = to else {
+            return (stands.clone(), true);
+        };
+        jumps.leaves(stands.clone());
+        let rests = if by == Some('`') {
+            let first = (to.line, to.column).min((stands.line, stands.column));
+            at(first.0, first.1)
+        } else if to.line < stands.line {
+            at(to.line, INDENT)
+        } else if to.line == stands.line {
+            at(stands.line, stands.column.min(INDENT))
+        } else {
+            stands.clone()
+        };
+        jumps.lands(&rests);
+        (rests, false)
+    }
+
+    #[test]
+    fn y_to_a_mark_is_a_jump_that_lands_where_the_cursor_rests_as_neovim_s() {
+        assert_eq!(agrees(YANKED, yanked), 9600);
+        for by in [" y'a=", " y`a=", " y''=", " y``="] {
+            assert!(YANKED.contains(by), "no run copies by{by}");
+        }
+    }
+
     #[test]
     fn a_place_marked_is_the_one_gone_back_to_though_he_stands_on_it_after() {
         let mut jumps = Jumps::default();

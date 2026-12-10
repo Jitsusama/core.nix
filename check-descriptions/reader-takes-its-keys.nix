@@ -21,7 +21,8 @@
   Ctrl+Y, the files after :e, runs the last line again on @: and an earlier one from :his,
   fetches no picture a page others write names until :pic asks, and then those it names and
   none added after, a page its link leads to waiting to be asked too, one named in words not
-  shown yet fetched only at an ask once they show, the ask before saying it asked for none,
-  an ask of a page whose file can't be read saying that,
+  shown yet fetched only at an ask once they show, the ask before saying it asked for none
+  only once the page's own set is said shown, an ask of a page whose file can't be read
+  saying that and when to ask, in its whole line,
   and closes on :q; markdown files open in it
 ''

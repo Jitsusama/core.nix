@@ -1103,13 +1103,24 @@ impl Joined {
         let mut screen = self.screen.lock();
         let owed = self.hold(&mut screen, Instant::now());
         seat(&mut screen);
+        self.takes(&mut screen, (taken, times), owed)
+    }
+
+    /// What `operated` does once the screen is his to read: takes
+    /// it, holds it lit and rests the cursor.
+    fn takes(
+        &self,
+        screen: &mut Term<Listener>,
+        (taken, times): (Taken, u32),
+        owed: bool,
+    ) -> Option<(String, Picked)> {
         self.moved.store(true, Ordering::Relaxed);
-        self.keeps(&screen);
-        let took = select::operated(&mut screen, taken, times);
-        let (picked, text) = self.taking(&mut screen, |screen| {
+        self.keeps(screen);
+        let took = select::operated(screen, taken, times);
+        let (picked, text) = self.taking(screen, |screen| {
             (select::picked(screen), screen.selection_to_string())
         });
-        self.rests_once_copied(&mut screen, took.goes, owed);
+        self.rests_once_copied(screen, took.goes, owed);
         Some((took.copied(text?), picked?))
     }
 
