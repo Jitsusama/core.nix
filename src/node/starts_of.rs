@@ -8,7 +8,8 @@
 //! record ([`Shared::makers_word`]). Where the person works, the node
 //! takes the ask only from an asker it judges the person, and puts it
 //! to the link that reaches the room now: it dials none and asks
-//! nothing again.
+//! nothing again. The stop the person says of that machine's own
+//! starts reaches each room by the same ask ([`super::rooms_stopped`]).
 
 use super::asker::Processes;
 use super::braked::ItsMakers;
@@ -126,6 +127,20 @@ impl<S: Store> Shared<S> {
                 };
             }
         }
+        // On the room's turn, so the word the person says of it by
+        // name and what their stop said here asks of it never cross.
+        let turn = self.rooms.turn(machine);
+        let _turn = turn.lock().await;
+        let ended = self.asked_of(machine, act).await;
+        self.room_said_by_name(machine, act, &ended);
+        ended
+    }
+
+    /// Puts `act` to the link that reaches `machine` now and says
+    /// how that ended, judging nobody: its callers say for whom it
+    /// is asked, the person by name ([`Self::starts_there`]) or
+    /// their stop said at this node ([`Self::room_asked`]).
+    pub(super) async fn asked_of(&self, machine: &str, act: StartsAct) -> Ended {
         match self.asks.starts_of(machine, act).await {
             Ok(Ok(Response::StartsOf(Answered { ended, .. }))) => ended,
             // It says nothing of its starts, which may be stopped by now.

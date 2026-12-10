@@ -14763,7 +14763,9 @@ act, `mycelium starts stop`, which holds through a restart till
 `mycelium starts resume`, and while whether it stands can't be told;
 an agent asking either, or the list, is refused. The stop is
 `starts.stopped` in the node's state folder, so an agent able to
-write there could lift it, as it could stop the node. Every start,
+write there could lift it, as it could stop the node. The stop and
+its resume go on to each room a link there reaches (`"StartsOf"`,
+below), once the person is answered. Every start,
 refused ones too, is kept in `starts.jsonl` beside `runs.jsonl` as a
 JSON line, `{"at", "by", "started_by", "folder", "program",
 "resumes", "reopens", "carried", "left_started_by",
@@ -16395,9 +16397,45 @@ this asks as` what it was judged, with nothing handed on.
 It dials nothing and is asked once: it goes to the link that is up
 as it is asked, or ends `unreached`, `no link reaches MACHINE now`.
 A machine whose link the node lets rest runs no agent to start
-anything, and a room that links after a stop was said at home is
-stopped only when it is asked again, so whatever stops every room
-asks each again as it links.
+anything, and a room that links after a stop was said by name is
+stopped only when it is asked again.
+
+The stop the person says of the machine they work at (`"Starts"`)
+reaches its rooms by this ask, with nobody asking each by name.
+Once the node there has stopped its own starts it answers the
+person, how its own starts stand and no more, and then asks each
+machine a link there reaches: a `list` first, and a `stop` where
+the room says its starts are allowed. A room that says they are
+stopped already was stopped by another word, as the person's by
+name, and is left to it. A room that links while the stop stands
+is asked the same as its link takes the node's asks, and a link
+is asked once for each stop: one that answered how the room
+stands, or that it takes no such ask from there, is asked no
+second time, and one that went unanswered is asked again as the
+room next links or at the person's next `stop` or `resume` there,
+never by time. The node keeps which rooms it stopped in
+`starts.stopped.rooms` beside `starts.stopped`: `stop` while the
+person's stop said there stands, then `ours MACHINE` for each room
+it stopped and `theirs MACHINE` for each the person said a `stop`
+or a `resume` of by name while it stood. At the person's `resume`
+there the node asks each `ours` room to `resume` and lets it go
+where it says its starts are allowed; one no link reaches then is
+asked as it next links. A `theirs` room is asked nothing by that
+stop or its resume, so a room the person resumed by name stays
+resumed when it links again, and one they stopped by name stays
+stopped; a word said by name once no stop stands there takes a
+room out of the rooms owed a resume. A stop a room's node took
+from the machine that made it goes no further: that machine asks
+each room itself. Each ending is said in the node's log, `starts
+of MACHINE stopped with HOME's, which the person stopped`, `starts
+of MACHINE resumed with HOME's, which stopped them`, and where a
+room isn't known stopped, `so agents there may start sessions
+still`, with how its ask ended. Known wrong: the `list` and the
+`stop` are two asks, so a room stopped by name between them is
+kept as stopped by the node; no answer names the rooms a stop
+has not reached, which the log alone says; and a stop that stood
+before a node took this build reaches its rooms only once it is
+said again.
 
 The node of the machine named does it only at the word of the
 machine that made it, which the end of its link with that machine
