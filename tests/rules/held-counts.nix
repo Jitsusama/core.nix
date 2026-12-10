@@ -171,6 +171,9 @@
 # only a machine built with them shows its guard takes them as the
 # module renders them, and only a real count beside them shows an
 # account that isn't root read which tree is past what each may hold,
+# then by 4 that day for the line an account lists first, the use that
+# leaves the disk healthy: only a machine built with the module's own
+# bands shows it read beside a real disk's size and use,
 # and duplicated lines lowered that day to the 10762 counted, below the
 # figure they were held at.
 # `held` is the most each may count, and `setOn` the day it was set, so a
@@ -189,7 +192,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47056;
+    vm-test-lines = 47060;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

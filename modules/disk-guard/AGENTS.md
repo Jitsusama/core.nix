@@ -1284,8 +1284,12 @@ or launchd, and [`home.nix`][2] the account's.
   their own, `shared_between_classes` and `uncounted`. Each is a size
   or a share of the disk's size, and one set to null is dropped as a
   class is. The most of the disk that may be in use is no setting of
-  the account's: it is the guard's own `budget`, the one line for it,
-  which the account reads beside these. `classes` takes the count's
+  the account's: the guard has two lines for it, which the account
+  reads beside these and lists first, each under its own name. One is
+  where the disk stops being healthy, the `filling` band, said as the
+  use that leaves that much free, so every machine with a config has
+  that row; the other is the guard's `budget`, where a machine sets
+  one. `classes` takes the count's
   own rows too, `swap files` and `in no class`: what lies under no
   class's root is counted, so `uncounted` never holds it. A budget on
   a class the account doesn't declare, or on each folder of one that

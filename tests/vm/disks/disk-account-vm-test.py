@@ -177,7 +177,12 @@ def test_an_account_says_what_is_within_its_budget_and_each_tree_past_what_one_m
     counted(laid_out)
     said = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))
     over = {(row["on"], row["item"]): row["over_bytes"] for row in said["budgets"]}
-    assert over == {("class", None): 0, ("item", "b"): MIB}, said
+    # The first is the guard's own line, the use that leaves the disk healthy.
+    assert over == {("healthy", None): 0, ("class", None): 0, ("item", "b"): MIB}, said
+    healthy = said["budgets"][0]
+    assert healthy["on"] == "healthy", said
+    assert healthy["bytes"] == said["used_bytes"], said
+    assert abs(healthy["budget_bytes"] - said["size_bytes"] * 3 // 4) <= 1, said
     words = as_account(laid_out, f"{GUARD} account /home")
     for line in ("HELD TO A BUDGET", "work trees: b", "One holds more than its machine says"):
         assert line in words, words

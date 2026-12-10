@@ -1,7 +1,8 @@
-//! What a disk's account is held to: the most its machine says the
-//! disk may have in use, which is the guard's own `budget`, and the
-//! most each class and each folder of a class may hold of its own, the
-//! classes may share, and no class may have counted.
+//! What a disk's account is held to: the most the disk may have in
+//! use, which is the guard's own two lines for it, where it stops
+//! being healthy and its `budget`, and the most its machine says each
+//! class and each folder of a class may hold of its own, the classes
+//! may share, and no class may have counted.
 //!
 //! Judged where the account is read, against the count kept and the
 //! disk as it is, so a budget changed holds from the next reading with
@@ -19,7 +20,11 @@ use serde_json::{Value, json};
 /// What a budget is on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum What {
-    /// All of the disk that's in use.
+    /// All of the disk that's in use, against the most that leaves it
+    /// healthy: past it the guard reclaims.
+    Healthy,
+    /// All of the disk that's in use, against the guard's budget: past
+    /// it the guard names what holds the disk.
     Used,
     /// What a class holds of its own.
     Class(String),
@@ -56,6 +61,7 @@ impl Held {
     #[must_use]
     pub fn json(&self) -> Value {
         let (on, class, item) = match &self.what {
+            What::Healthy => ("healthy", None, None),
             What::Used => ("used", None, None),
             What::Class(class) => ("class", Some(class), None),
             What::Largest(class) => ("largest", Some(class), None),
@@ -80,23 +86,36 @@ pub fn need_a_count(budgets: &Budgets) -> bool {
     budgets != &Budgets::default()
 }
 
+/// The guard's own lines for a disk's use, which the account reads
+/// beside its budgets.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Lines {
+    /// The free room under which the disk is no longer healthy.
+    pub healthy: Option<Size>,
+    /// The use past which the guard names what holds the disk.
+    pub budget: Option<Size>,
+}
+
 /// Everything `account` is held to, with what each holds: the disk's
-/// use against `used`, the guard's own budget, first; then, from
+/// use against each of the guard's own `lines` first; then, from
 /// `budgets` and on a disk that was counted, each class as the account
-/// lists them with
-/// each folder past what one may hold, the one holding most first, or
-/// the largest of its folders where none is; then what the classes
-/// share and what none has counted. The count's own rows, for swap
+/// lists them, with each folder past what one may hold, the one
+/// holding most first, or the largest of its folders where none is;
+/// then what the classes share and what none has counted. The count's own rows, for swap
 /// files and for what lies in no class, are held as classes are. A
 /// class with a budget that the count kept doesn't hold, declared
 /// since, is judged once it's counted, and one that counted no folder
 /// apart has none to hold to what each may.
 #[must_use]
-pub fn held(account: &Account, budgets: &Budgets, used: Option<&Size>) -> Vec<Held> {
+pub fn held(account: &Account, budgets: &Budgets, lines: Lines) -> Vec<Held> {
     let of = |size: &Size| size.of(account.size);
     let mut all = Vec::new();
     let mut hold = |what: What, holds: u64, may: u64| all.push(Held { what, holds, may });
-    if let Some(may) = used {
+    if let Some(free) = &lines.healthy {
+        let may = account.size.saturating_sub(of(free));
+        hold(What::Healthy, account.used(), may);
+    }
+    if let Some(may) = &lines.budget {
         hold(What::Used, account.used(), of(may));
     }
     if account.counted_at.is_none() {

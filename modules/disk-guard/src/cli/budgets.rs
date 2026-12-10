@@ -4,7 +4,7 @@
 
 use super::Env;
 use crate::accounting::Account;
-use crate::budgets::{Held, What, held, need_a_count};
+use crate::budgets::{Held, Lines, What, held, need_a_count};
 use crate::config::Config;
 use crate::units::shown as size;
 use serde_json::Value;
@@ -55,8 +55,12 @@ pub(super) fn of(env: &Env, account: &Account) -> Result<Judged, String> {
     let config =
         Config::parse(&text).map_err(|why| format!("{}: {why}", env.system_config.display()))?;
     let budgets = &config.account.budgets;
+    let lines = Lines {
+        healthy: Some(config.bands.filling),
+        budget: config.budget,
+    };
     Ok(Judged {
-        held: held(account, budgets, config.budget.as_ref()),
+        held: held(account, budgets, lines),
         uncounted: account.counted_at.is_none() && need_a_count(budgets),
     })
 }
@@ -77,7 +81,8 @@ pub(super) fn json(env: &Env, account: &Account, answer: &mut Value) {
 /// What one thing held is called in the table.
 fn named(what: &What) -> String {
     match what {
-        What::Used => "the disk, in use".to_owned(),
+        What::Healthy => "the disk, to stay healthy".to_owned(),
+        What::Used => "the disk, by the guard's budget".to_owned(),
         What::Class(class) => class.clone(),
         What::Largest(class) => format!("{class}: the largest"),
         What::Item { class, name } => format!("{class}: {name}"),
@@ -137,7 +142,7 @@ fn said(held: &[Held]) -> String {
         1 => "One holds more than its machine says it may.".to_owned(),
         over => format!("{over} hold more than their machine says they may."),
     };
-    if over().all(|one| one.what == What::Used) {
+    if over().all(|one| matches!(one.what, What::Healthy | What::Used)) {
         return said;
     }
     format!(
