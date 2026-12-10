@@ -4497,7 +4497,20 @@ Three seams shape a link:
   sender, of at most 64 senders a link. The sessions gone are read at
   a link's first need, and that reading stands a minute or until the
   link lets one of that worker's go, so one let go by another hand
-  is known within the minute. Any other whose
+  is known within the minute. One that names as its sender the
+  worker's own node, letter for letter as a node writes its name,
+  `mycelium@` and the worker's machine with each `-` an `_`, is
+  kept too where more than its hello names the worker: the key its
+  link came in by, this node's own dial of a line of its SSH file,
+  or the dial of a provider's program this node runs, which pins
+  the name the node booked the machine under, or the first said
+  over that way, and turns away any other. A node holds no
+  presence, and says under that name what it tells a session
+  elsewhere, as how a carry it took on ended. It is held to all
+  else a worker's line is, and the log names the first such line
+  of a link. From a worker only its hello names, under another
+  machine's node's name, or under another spelling of its own, it
+  is judged by its presences as any other. Any other whose
   sender holds no presence through it waits, up to two minutes, and
   is judged again, whole, as each of its presences comes and at each
   look: a worker's node can say a session ended and say it again a
