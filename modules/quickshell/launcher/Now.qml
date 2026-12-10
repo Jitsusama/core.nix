@@ -1426,11 +1426,15 @@ Provider {
         }
         if (!Sessions.wakeToGo(Sessions.parkedAs(cell.address), cell)) {
             // Agents' refusedGoing has opened the launcher to say why already; this
-            // opens it for a refusal said no other way.
-            const told = provider.launcher?.toldHere() === true;
+            // opens it for a refusal said no other way. Never for an act asked from
+            // outside (the launcher's walking), which is no press of his: opened,
+            // it would take the keys from whatever he types in.
+            const walked = provider.launcher?.walking === true;
+            const told = !walked && provider.launcher?.toldHere() === true;
+            const how = told ? "told here" : "told already, or the launcher in use";
             console.warn(`Now: look ${JSON.stringify(one.id)}'s session`
                 + ` ${JSON.stringify(cell.address ?? null)} couldn't be gone to,`
-                + ` ${told ? "told here" : "told already, or the launcher in use"}`);
+                + ` ${walked ? "asked from outside, so the launcher stays shut" : how}`);
             return false;
         }
         return true;
