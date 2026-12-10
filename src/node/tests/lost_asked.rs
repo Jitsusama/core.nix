@@ -580,6 +580,44 @@ async fn the_log_says_lanes_a_node_gave_no_answer_of_are_each_told_as_before() {
     );
 }
 
+// Our council on the page's words for a lane shut out (000278, 10
+// December 2026): where its machine's node gave no answer the log
+// said of every lane asked of that each is told as before it was
+// asked, and a lane shut out is told to nobody. The line counts
+// those apart.
+#[tokio::test]
+async fn the_log_counts_apart_the_lanes_shut_out_that_a_node_gave_no_answer_of() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "u1", &json!({}));
+    booked(dir.path(), "tern", "u2", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    gone_from_tern(&store, ("0u01", "LANE01"), "u1");
+    gone_from_tern(&store, ("0u02", "LANE02"), "u2");
+    names_skiff(&store, ("0u01", "LANE01"));
+
+    let (skiff, (mut lines, mut writing)) = skiff_linked(dir.path(), &store, &terns_end()).await;
+    let asked = heard(&mut lines).await;
+    let busy = json!({"ask": asked["ask"], "reply": {"Err": "tern is busy with 0u01"}});
+    said(&mut writing, &busy).await;
+    looks_until(&skiff, 1, || !told_lost(&store).is_empty()).await;
+    assert_eq!(
+        said_nothing_of("0u01"),
+        [
+            "tern's node said nothing of how the sessions of 2 lanes stand there, so each is \
+             told as before it was asked, saying so, but the 1 of them a presence that names \
+             this machine shuts out, told to nobody: tern is busy with 0u01"
+        ],
+        "the log says which are told and which are not"
+    );
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "one finding: {told:?}");
+    assert!(
+        told[0].contains("- LANE02 on ") && !told[0].contains("- LANE01 on "),
+        "of the lane no word of here shuts out alone: {told:?}"
+    );
+}
+
 // Our council on that mend (000269, 10 December 2026): a hush made
 // while the word of here stood outlived it. On main the file kept
 // the lane's machine from being asked at all, so once it went the
