@@ -329,17 +329,17 @@ group = "moving"
 # short of one. A line on and a screen on go past the cell's last
 # line as his editor's go past a buffer's end, to that line on the
 # view's first row with rows of nothing under it, which fill as the
-# cell goes on.
+# cell goes on. A count before a line on or back is that many lines.
 
 [[key]]
 chord = "Ctrl+E"
-does = "The view down a line"
+does = "The view down a line, or a count of them"
 act = "scroll-down"
 group = "scrolling"
 
 [[key]]
 chord = "Ctrl+Y"
-does = "The view up a line"
+does = "The view up a line, or a count of them"
 act = "scroll-up"
 group = "scrolling"
 
