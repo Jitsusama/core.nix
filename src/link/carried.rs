@@ -4017,6 +4017,35 @@ mod tests {
         );
     }
 
+    // A node started again is back by the asking after the one that
+    // found it gone, half a second on, where it starts fast: the
+    // link lost it for no asking, and says nothing of it, as the
+    // owner's seat asked (7c61ac7b).
+    #[tokio::test(start_paused = true)]
+    async fn a_link_says_nothing_of_a_node_back_by_its_next_asking() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("node.sock");
+        let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
+        let (_handing, handed) = watch::channel(None);
+        let (_asked, carrying, _taken) = from_node(
+            path,
+            ("tern", false),
+            (handed, watch::channel(Vec::new()).1),
+        );
+        let mut node = carrying.node();
+        carries_and_hangs_up(&listener).await;
+        carries_and_hangs_up(&listener).await;
+        let back = node.wait_for(|node| node.answered == 2).await;
+        assert_eq!(back.expect("the asking stands").answered, 2);
+
+        let said = crate::lines::said();
+        let of = |words: &str| said.iter().any(|line| line.contains(words));
+        assert!(
+            !of("its node went away") && !of("its node answers again"),
+            "a node back by the next asking is said to have gone: {said:?}"
+        );
+    }
+
     /// A node at `listener` that takes the next asking of a link,
     /// answers that the link carries, and hangs up.
     async fn carries_and_hangs_up(listener: &tokio::net::UnixListener) {
