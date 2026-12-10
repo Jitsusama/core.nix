@@ -181,7 +181,7 @@ if [[ -z ${git_own} ]]; then
 fi
 while IFS= read -r name; do
   [[ -n ${name} ]] || continue
-  [[ -z ${!name+set} ]] || git_named+=" ${name}"
+  [[ -z ${!name+set} || ${name} == GIT_NO_REPLACE_OBJECTS ]] || git_named+=" ${name}"
   unset "${name}"
 done <<< "${git_own}"$'\n'GIT_NAMESPACE
 export GIT_NO_REPLACE_OBJECTS=1
@@ -661,13 +661,19 @@ base=$(git merge-base refs/remotes/origin/main HEAD) || {
 echo "head ${H} base ${base} tip ${TIP} targets under ${K}" >> "${L}"
 # The head's age as this run began, by its last commit's own date: a
 # date a writer set by hand, or a clock that is wrong, says what it
-# says, and a date git can't read says nothing.
-if made=$(git log -1 --format=%ct "${H}" 2>> "${L}") && [[ ${made} =~ ^[0-9]+$ ]]; then
+# says, and a date git can't read says nothing. A date after the
+# run began is said and gives no `head-age`, which a count would
+# take for an age. A signature is not asked for: an account that
+# shows them would have git say one before the date.
+if made=$(git log -1 --no-show-signature --format=%ct "${H}" 2>> "${L}") &&
+  [[ ${made} =~ ^[0-9]+$ ]]; then
   aged=$((began_at - made))
-  dated=$(TZ=UTC0 git log -1 --date=format-local:%FT%TZ --format=%cd "${H}" 2>> "${L}")
+  dated=$(TZ=UTC0 git log -1 --no-show-signature --date=format-local:%FT%TZ --format=%cd "${H}" \
+    2>> "${L}")
   if ((aged < 0)); then
     echo "the head's last commit is dated ${dated}, $((-aged)) seconds after this run began:" \
       "its date or this machine's clock is wrong" >> "${L}"
+    aged=
   else
     echo "the head's last commit is dated ${dated}, ${aged} seconds before this run began" >> "${L}"
   fi
