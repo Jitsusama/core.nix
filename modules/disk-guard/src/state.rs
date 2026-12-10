@@ -303,16 +303,21 @@ pub fn private(state: &Path) -> io::Result<()> {
         let name = entry.file_name();
         let name = name.to_string_lossy();
         let shared = [crate::accounting::KEPT, crate::least::FILE];
-        if name.starts_with("journal.jsonl") || shared.contains(&&*name) {
+        if name.starts_with("journal.jsonl") {
             continue;
         }
         let kind = entry.file_type()?;
         let mode = if kind.is_dir() {
             0o700
-        } else if kind.is_file() {
-            0o600
-        } else {
+        } else if !kind.is_file() {
             continue;
+        } else if shared.contains(&&*name) {
+            // Made every account's again, not left as found: a guard
+            // from before the file was shared, run over this folder
+            // since, made it its owner's alone.
+            0o644
+        } else {
+            0o600
         };
         fs::set_permissions(entry.path(), fs::Permissions::from_mode(mode))?;
     }

@@ -1423,33 +1423,52 @@ or launchd, and [`home.nix`][2] the account's.
   wrote, and written at a day's first reading and then only 64 MiB
   under its least, so a disk being cleared writes a few times. It is
   written unflushed, as swap's most is: the heartbeat's thread never
-  waits on a disk that's filling, and a write that fails is tried
-  again at the next beat. Both guards keep it, each once it has a
-  status of its own, since the status names only the disks a guard's
-  own sources lie on and a home on a disk of its own is its
-  account's alone; the account reads both and takes the lesser of a
-  day both kept.
+  waits on a disk that's filling, and a write that fails is said once
+  for as long as it fails the same way and tried again at the next
+  beat. Both guards keep it, each once it has a status of its own,
+  since the status names only the disks a guard's own sources lie on
+  and a home on a disk of its own is its account's alone; the account
+  reads both and takes the lesser of a day both kept. The machine's
+  is every account's to read, made so again at each start; an
+  account's guard keeps its own to its account.
   Days are kept by the place watched, with the number its disk had.
   Off Btrfs that number is a device's, which a boot may hand to
   another disk, so a place's days are a disk's only while the place
   is on the disk they were kept of: the account reads none of a
-  place that is on another disk now, and the keeper starts its days
-  again. The days kept are the thirty newest up to today, by their
-  count and not the calendar, and the account reads none after
-  today: a clock set far ahead for a beat so costs one day, not
-  thirty, and the day it leaves isn't said. A file that won't read
-  is said and set aside as `least.json.unread`, and a reader passes
-  over what it doesn't know, so a later guard may keep more there.
+  place that is on another disk now. A place read on another disk
+  has its days set by, those of the three disks it was on last, and
+  takes them up again once it is back: a beat can meet a place
+  between its disk's unmounting and the guard's next look, when the
+  folder left is on the disk beneath. Sixteen places are kept. A new
+  one takes the room of one the guard no longer watches, the one
+  whose newest day is oldest, and with sixteen watched at once the
+  rest have no day kept, which is said once. The days kept are the
+  thirty newest up to today, by their count and not the calendar,
+  and the account reads none after today: a clock set far ahead for
+  a beat so costs one day, not thirty, and the day it leaves isn't
+  said until the clock reaches it, when it reads as that day's own.
+  A clock set behind leaves a day that reads as the oldest until
+  thirty newer are kept. Neither is told from a real day, which
+  would take a clock to trust above the one that was wrong. A key
+  that isn't written as a day is none. The file is read at a guard's
+  first beat with a disk. One that isn't what a guard keeps is said
+  and set aside as `least.json.unread`; one that can't be read for
+  another reason is left as it is, and nothing is kept or written
+  until a beat reads it, since a write would take its days. What a
+  later guard keeps there beside what this one knows is written back
+  as it was read, so going back a release loses none of it.
   Under the table the account says, of each of the disk's two lines
-  the use is past, the last day the disk was within it, or on how
-  many days kept it was past it and the oldest of them, and that
-  days are UTC's; the JSON's row has them as `last_within`, and as
-  `days_past` and `past_each_day_since`, null where they don't hold.
-  It doesn't say "since before": the oldest day was read from when
-  its guard started, and a day no guard ran has no reading, so the
-  count of days is what tells a standing debt from a guard new to
-  the disk. A day that dipped within a line by under 64 MiB below a
-  reading already kept may read as one that stayed past it.
+  the use is past, the last day kept that the disk was within it and
+  on how many days kept since it was past it, or, where no day kept
+  had it within, on how many it was past it and the oldest of them,
+  and that days are UTC's; the JSON's row has them as `last_within`
+  and `days_past`, with `oldest_day_kept` beside them, null where
+  they don't hold. It doesn't say "since before": the oldest day was
+  read from when its guard started, and a day no guard ran has no
+  reading, so the count of days is what tells a standing debt from a
+  guard new to the disk. A day that dipped within a line by under
+  64 MiB below a reading already kept may read as one that stayed
+  past it.
 - **Swap's most.** A swap file is real disk whether it's used or not, and
   what it needs to be is answered only by how much was in use at its
   most. The account's guard reads `/proc/meminfo` at each heartbeat and

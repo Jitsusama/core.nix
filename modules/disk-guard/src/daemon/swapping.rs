@@ -31,7 +31,10 @@ impl Guard {
     pub fn beats(&self) -> Box<dyn FnMut() + Send> {
         let mut beat = self.beating();
         let beaten = Arc::clone(&self.beaten);
-        let mut least = crate::least::Keeper::new(self.state().to_owned());
+        // The machine's is for every account to read; an account's
+        // guard keeps its own to its account, as it does swap's most.
+        let shared = self.config.scope == Scope::System;
+        let mut least = crate::least::Keeper::new(self.state().to_owned(), shared);
         let meminfo = self.processes.join("meminfo");
         let mut swap = (self.config.scope == Scope::User)
             .then(|| crate::swap::Keeper::new(self.state().to_owned(), meminfo));
@@ -39,7 +42,10 @@ impl Guard {
             beat();
             let now = wall_now();
             // The lock is let go before a disk is asked which it is. One
-            // that won't say, as one unmounted since, has no day to keep.
+            // that won't say has no day to keep. A place whose disk was
+            // unmounted since the status named it is a folder on the
+            // disk beneath, which says that disk's number: its reading
+            // is kept as that disk's, beside the days of its own.
             let disks = in_use(&beaten).into_iter().filter_map(|(path, used)| {
                 let disk = crate::pool::pool(&path).ok()?;
                 Some((path, disk, used))

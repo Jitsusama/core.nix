@@ -509,6 +509,7 @@ mod said {
                 .iter()
                 .map(|(day, least)| ((*day).to_owned(), *least))
                 .collect(),
+            ..Place::default()
         };
         let own = machine.root.to_str().unwrap().to_owned();
         let elsewhere = "/dev".to_owned();
@@ -525,6 +526,7 @@ mod said {
                 (elsewhere, place(disk, &within)),
             ]
             .into(),
+            ..Least::default()
         };
         serde_json::to_string(&kept).unwrap()
     }
@@ -537,13 +539,18 @@ mod said {
 
     /// The first two of the account's `budgets`, the disk's use against
     /// the guard's own lines, each as the last day it was within its
-    /// line, or the oldest day kept and how many were, each past it.
+    /// line, the oldest day kept and how many kept days it was past it.
     fn since(machine: &Machine) -> Vec<(Value, Value, Value)> {
         let out = account(machine, "--json ");
         let said: Value = serde_json::from_str(&out).unwrap();
         let rows = said["budgets"].as_array().unwrap();
         let since = |row: &Value| {
-            let each = (&row["past_each_day_since"], &row["days_past"]);
+            assert_eq!(
+                row.get("past_each_day_since"),
+                None,
+                "a name that claimed more"
+            );
+            let each = (&row["oldest_day_kept"], &row["days_past"]);
             (row["last_within"].clone(), each.0.clone(), each.1.clone())
         };
         for row in &rows[2..] {
@@ -568,16 +575,31 @@ mod said {
         assert!(!out.contains("The disk was past"), "{out}");
         assert!(!out.contains("UTC"), "{out}");
         kept_least(&machine, &[("2026-12-01", 1024), ("2026-12-02", u64::MAX)]);
-        let within = (Value::from("2026-12-01"), Value::Null, Value::Null);
+        let day = Value::from("2026-12-01");
+        let within = |after: u64| (day.clone(), day.clone(), Value::from(after));
         assert_eq!(
             since(&machine),
-            [none.clone(), within],
+            [none.clone(), within(1)],
             "healthy and so with no since, and past its budget since a day"
         );
         let out = account(&machine, "").replace('\n', " ");
-        let last = "The disk was last within the guard's budget on 2026-12-01. Days are UTC's.";
+        let last = "The disk was last within the guard's budget on 2026-12-01, and past it on \
+                    the one day kept since. Days are UTC's.";
         assert!(out.contains(last), "{out}");
         assert!(!out.contains("what leaves it healthy"), "{out}");
+        // A day no guard ran has no reading: the days kept since are
+        // counted, so a week's gap among them shows.
+        let gap = [
+            ("2026-12-01", 1024),
+            ("2026-12-02", u64::MAX),
+            ("2026-12-09", u64::MAX),
+        ];
+        kept_least(&machine, &gap);
+        assert_eq!(since(&machine), [none.clone(), within(2)], "two kept since");
+        let out = account(&machine, "").replace('\n', " ");
+        let last = "The disk was last within the guard's budget on 2026-12-01, and past it on \
+                    each of the 2 days kept since. Days are UTC's.";
+        assert!(out.contains(last), "{out}");
         kept_least(&machine, &[("2026-11-20", 1025), ("2026-12-02", u64::MAX)]);
         let each = (Value::Null, Value::from("2026-11-20"), Value::from(2));
         assert_eq!(since(&machine), [none.clone(), each], "never within it");
@@ -595,8 +617,14 @@ mod said {
         // A day after today, which a clock set ahead for a beat leaves,
         // isn't read: the day before it stands as the newest.
         kept_least(&machine, &[("2026-12-01", 1024), ("9999-01-01", 0)]);
-        let within = (Value::from("2026-12-01"), Value::Null, Value::Null);
-        assert_eq!(since(&machine), [none.clone(), within], "not the year 9999");
+        assert_eq!(
+            since(&machine),
+            [none.clone(), within(0)],
+            "not the year 9999"
+        );
+        let out = account(&machine, "").replace('\n', " ");
+        let last = "The disk was last within the guard's budget on 2026-12-01. Days are UTC's.";
+        assert!(out.contains(last), "{out}");
         // Within its budget, the same days say nothing of it.
         write_file(&machine.env.system_config, &config(budgets, r#""100%""#));
         assert_eq!(since(&machine), [none.clone(), none], "within both");
@@ -612,7 +640,8 @@ mod said {
         // alone, which keeps its days in the account's state folder.
         let file = machine.env.state.join(disk_guard::least::FILE);
         write_file(&file, &least_of(&machine, &[("2026-12-01", 1024)]));
-        let within = (Value::from("2026-12-01"), Value::Null, Value::Null);
+        let day = Value::from("2026-12-01");
+        let within = (day.clone(), day, Value::from(1));
         assert_eq!(since(&machine)[1], within, "the day its own guard kept");
     }
 
@@ -625,12 +654,14 @@ mod said {
         assert!(unhealthy.contains(never), "{unhealthy}");
         write_file(&machine.env.system_config, &unhealthy);
         kept_least(&machine, &[("2026-12-03", 0), ("2026-12-04", 4096)]);
-        let healthy = (Value::from("2026-12-03"), Value::Null, Value::Null);
-        let budget = (Value::from("2026-12-04"), Value::Null, Value::Null);
+        let oldest = Value::from("2026-12-03");
+        let healthy = (oldest.clone(), oldest.clone(), Value::from(1));
+        let budget = (Value::from("2026-12-04"), oldest, Value::from(0));
         assert_eq!(since(&machine), [healthy, budget], "each by its own line");
         let out = account(&machine, "").replace('\n', " ");
-        let both = "The disk was last within what leaves it healthy on 2026-12-03. The disk \
-                    was last within the guard's budget on 2026-12-04. Days are UTC's.";
+        let both = "The disk was last within what leaves it healthy on 2026-12-03, and past \
+                    it on the one day kept since. The disk was last within the guard's budget \
+                    on 2026-12-04. Days are UTC's.";
         assert!(out.contains(both), "{out}");
     }
 

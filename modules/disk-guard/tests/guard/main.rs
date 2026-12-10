@@ -56,6 +56,8 @@ mod host_deletes;
 mod journal;
 mod keeps;
 mod least;
+#[cfg(target_os = "linux")]
+mod least_beats;
 mod ledger;
 #[cfg(target_os = "linux")]
 mod linux;
