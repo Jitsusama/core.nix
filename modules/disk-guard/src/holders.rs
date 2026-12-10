@@ -349,7 +349,8 @@ pub fn measure(places: Vec<Place>, kept: &mut Sized, asking: &Asking) -> Option<
                 };
                 // Still there, for all a fault says: what was kept of
                 // it stands, and the measure that next opens it reads
-                // its stamp and its folder again before sparing it.
+                // its stamp again before sparing it, and which folder
+                // it is before resting it.
                 let path = place.path;
                 sized.extend(kept.places.get(&path).map(|keep| (path.clone(), *keep)));
                 walks.extend(
