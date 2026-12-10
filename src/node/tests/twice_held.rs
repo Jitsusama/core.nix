@@ -64,6 +64,14 @@ fn skiff_holding(dir: &Path) -> Shared<Memory> {
     shared
 }
 
+/// The machine the node's record says holds session `id`, if it
+/// holds one by that id.
+fn held_on(shared: &Shared<Memory>, id: &str) -> Option<String> {
+    (shared.lock().state.sessions().iter())
+        .find(|session| session.id == id)
+        .map(|session| session.machine.clone())
+}
+
 /// Each of `ids` held twice by the machines `machines` names.
 fn twice_by(ids: &[&str], machines: &[&str]) -> BTreeMap<String, Value> {
     (ids.iter())
@@ -204,11 +212,8 @@ async fn a_session_held_here_by_another_machines_word_alone_is_on_no_record() {
     let seven = twice_by(&["lane-7"], &["kestrel"]);
     let held = held_twice_comes_to(&shared, &seven, PATIENCE).await;
     assert_eq!(held, seven, "lane-7 alone, since lane-9 is wren's");
-    let nine = (shared.lock().state.sessions().iter())
-        .find(|session| session.id == "lane-9")
-        .map(|session| session.machine.clone());
     assert_eq!(
-        nine.as_deref(),
+        held_on(&shared, "lane-9").as_deref(),
         Some("wren"),
         "though skiff's record holds lane-9, as wren's"
     );
@@ -235,6 +240,11 @@ async fn a_session_held_twice_that_comes_to_be_another_machines_leaves_the_recor
     let none = BTreeMap::new();
     let held = held_twice_comes_to(&shared, &none, PATIENCE).await;
     assert_eq!(held, none, "lane-7 is wren's now, so held twice nowhere");
+    assert_eq!(
+        held_on(&shared, "lane-7").as_deref(),
+        Some("wren"),
+        "for the record still holds lane-7, and as wren's"
+    );
     assert_eq!(
         shared.asks.twice().remove("lane-7"),
         Some(vec!["kestrel".to_owned()]),
