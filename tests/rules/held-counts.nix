@@ -182,6 +182,8 @@
 # kernel says when a balance has moved a chunk, so the pause is sent
 # after one and arranged again where nothing was left pending, and only
 # a disk mounted read-only shows it counted with that said in its notes,
+# then by 5 that day for each disk's least use by day: only the machine's
+# own unit shows the file kept where an account that isn't root reads it,
 # and duplicated lines lowered that day to the 10762 counted, below the
 # figure they were held at.
 # `held` is the most each may count, and `setOn` the day it was set, so a
@@ -200,7 +202,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47142;
+    vm-test-lines = 47147;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

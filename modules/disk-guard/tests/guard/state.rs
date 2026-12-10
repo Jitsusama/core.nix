@@ -103,7 +103,7 @@ fn what_is_saved_is_the_owners_alone_and_what_is_shared_anyones() {
 
 // What an earlier guard saved under the umask, which a folder of root's
 // alone hid, is made its owner's alone before the folder opens: only the
-// journal stays readable.
+// journal and what every account reads of the disks stay readable.
 #[test]
 fn what_an_earlier_guard_left_readable_is_made_private_but_the_journal() {
     use std::os::unix::fs::PermissionsExt;
@@ -116,6 +116,7 @@ fn what_an_earlier_guard_left_readable_is_made_private_but_the_journal() {
         "journal.jsonl",
         "journal.jsonl.1",
         "account.json",
+        "least.json",
     ] {
         fs::write(dir.path().join(name), "{}").unwrap();
         open(&dir.path().join(name), 0o644);
@@ -149,6 +150,11 @@ fn what_an_earlier_guard_left_readable_is_made_private_but_the_journal() {
         mode("account.json"),
         0o644,
         "the disks' count, which every account reads, should too"
+    );
+    assert_eq!(
+        mode("least.json"),
+        0o644,
+        "and each disk's least use by day, which the account reads beside it"
     );
     assert_eq!(
         mode("journal.jsonl.1"),

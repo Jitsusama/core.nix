@@ -1356,6 +1356,24 @@ or launchd, and [`home.nix`][2] the account's.
   a machine with no config is held to nothing. Nothing is cleared for
   being past one: a budget says, and what to delete stays its owner's
   to judge.
+  How far past a line the disk is says nothing of how long, and a
+  standing debt reads as a day's spike does. So each guard keeps the
+  least each disk it watches had in use each day, thirty days of them
+  by the day in UTC, in its state folder's `least.json`
+  (`src/least.rs`): read at each heartbeat from the status it just
+  wrote, and written at a day's first reading and then only 64 MiB
+  under its least, so a disk being cleared writes a few times. Both
+  guards keep it, since the status names only the disks a guard's own
+  sources lie on and a home on a disk of its own is its account's
+  alone; the account reads both and takes the lesser of a day both
+  kept. Under the table it says, of each of the disk's two lines the
+  use is past, the last day the disk was within it, or that it has
+  been past it since before the oldest day kept, and the JSON's row
+  has them as `last_within` and `past_since_before`, null where they
+  don't hold. A day that dipped within a line by under 64 MiB below
+  a reading already kept may read as one that stayed past it, and a
+  day no guard ran has no reading: the last day within is the last
+  one known.
 - **Swap's most.** A swap file is real disk whether it's used or not, and
   what it needs to be is answered only by how much was in use at its
   most. The account's guard reads `/proc/meminfo` at each heartbeat and
@@ -1654,6 +1672,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
 | `src/ledger.rs`           | what held each disk over two days, and what grew         |
 | `src/swap.rs`             | each day's most swap in use and on the disk, kept 30 days |
+| `src/least.rs`            | each day's least use of each disk, kept 30 days          |
 | `src/clears.rs`           | the folders Joel asked cleared now                       |
 | `src/anchor.rs`           | removal that never leaves its root                       |
 | `src/footprint.rs`        | what files take on a compressed disk, read as root       |
@@ -1687,7 +1706,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
 | `src/daemon/survey_says.rs` | what a daemon's own survey says once it ends, in the journal and the log |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
-| `src/daemon/swapping.rs`  | what the heartbeat's thread does besides: swap's most    |
+| `src/daemon/swapping.rs`  | what the heartbeat's thread does besides: swap's most, disks' least |
 | `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |
 | `src/garbage.rs`, `generations.rs`, `dedupe.rs` | Nix's garbage, generations and linking |
