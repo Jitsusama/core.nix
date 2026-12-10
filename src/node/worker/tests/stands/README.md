@@ -88,9 +88,17 @@ helpers:
   led by another name. Of the sessions that list one address, the
   word of who leads it is read from one in reach over one out of
   reach, and from either over one that ended; a word that names
-  none, by its bytes or its white space, hides no other. The two
-  cases of a park a boot ago say that they were skipped where the
-  machine names no boot.
+  none, by its bytes or its white space, hides no other. The four
+  cases of a park a boot ago return early where the machine names
+  no boot, and say so only in output a passing run keeps to
+  itself; the rule they lean on is held whatever the machine
+  names by the cases beside `rouse/seat.rs`.
+- `rouse_left.rs`: which names a session out of reach has left
+  to that node's reading. One in reach that waits has left none,
+  whatever a session that ended later went by; and one out of
+  reach lends a name still where the end beside it is no later
+  by the time each presence says, read as a time, or where
+  either says none that reads.
 - `roused.rs`: what that node keeps toward it, and how far. What
   it settled, kept beside its holds for the node started after
   it, with a floor no line holds back for good; what a seat is

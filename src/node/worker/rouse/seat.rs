@@ -262,14 +262,89 @@ pub(super) fn read<'a>(
 mod tests {
     use std::sync::Arc;
 
-    use serde_json::json;
+    use serde_json::{Value, json};
 
-    use super::Seat;
+    use super::{Reach, Seat};
+    use crate::node::worker::tests::presence;
     use crate::store::Presence;
+
+    /// How surely session 0a11 still is what `said` says, to a
+    /// node of skiff that names `boot` where it names one: held
+    /// on `elsewhere` where that names a machine, and on skiff
+    /// with no process of its own left otherwise, its machine
+    /// out of reach where `far`.
+    fn reach(said: Value, elsewhere: Option<&str>, far: bool, boot: Option<&str>) -> Reach {
+        let held = Presence {
+            session: "0a11".to_owned(),
+            body: Arc::new(said),
+            elsewhere: elsewhere.map(str::to_owned),
+            lives: elsewhere.is_some(),
+            unreachable_since: far.then_some(1),
+        };
+        let session = crate::mesh::session(&held, "skiff").expect("a session");
+        Reach::of(&session, ("skiff", boot))
+    }
+
+    /// A presence of session 0a11 that says it parked, its owner
+    /// naming `boot` where that names one.
+    fn park(boot: Option<&str>) -> Value {
+        let mut said = presence("0a11", "7WRKR1");
+        said["state"] = json!("parked");
+        if let Some(boot) = boot {
+            said["owner"] = json!({"pid": 1, "bootId": boot});
+        }
+        said
+    }
+
+    // Our council on the change that read a park an earlier boot
+    // wrote as out of reach (000124, 10 December 2026): each case
+    // of such a park asks this machine its boot and returns early
+    // where it names none, so on such a machine nothing held the
+    // rule. It is given the boot its caller read, and reads a park
+    // as out of reach only where this machine wrote it and the
+    // machine and the park each name a boot, and not the same one.
+    #[test]
+    fn a_park_is_out_of_reach_only_where_this_machine_wrote_it_in_a_boot_before_the_one_it_names() {
+        let now = Some("this-boot");
+        let before = Some("an-earlier-boot");
+        assert!(
+            reach(park(before), None, false, now) == Reach::Out,
+            "a park this machine wrote a boot ago"
+        );
+        for (said, elsewhere, boot, why) in [
+            (park(now), None, now, "a park of this boot"),
+            (park(None), None, now, "a park that names no boot"),
+            (park(before), None, None, "a machine that names no boot"),
+            (park(before), Some("tern"), now, "another machine's park"),
+        ] {
+            assert!(reach(said, elsewhere, false, boot) == Reach::In, "{why}");
+        }
+    }
+
+    // The same council: a session out of reach is read as ended
+    // where its presence says so and as out of reach otherwise,
+    // parked before or not, and an `ended` that says nothing is no
+    // word of an end.
+    #[test]
+    fn a_session_out_of_reach_ended_only_where_its_presence_says_when() {
+        for parked in [false, true] {
+            let mut said = if parked {
+                park(None)
+            } else {
+                presence("0a11", "7WRKR1")
+            };
+            let far = |said: &Value| reach(said.clone(), Some("wren"), true, Some("this-boot"));
+            assert!(far(&said) == Reach::Out, "none said, parked: {parked}");
+            said["ended"] = Value::Null;
+            assert!(far(&said) == Reach::Out, "a null, parked: {parked}");
+            said["ended"] = json!("2026-11-24T07:05:00Z");
+            assert!(far(&said) == Reach::Ended, "a time, parked: {parked}");
+        }
+    }
 
     /// Session 05f6 of skiff as a seat, saying `leader` leads it.
     fn led_by(leader: &str) -> Seat {
-        let mut said = crate::node::worker::tests::presence("05f6", "3WRKR5");
+        let mut said = presence("05f6", "3WRKR5");
         said["orchestratedBy"] = json!(leader);
         let presence = Presence {
             session: "05f6".to_owned(),

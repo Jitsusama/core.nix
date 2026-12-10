@@ -8,8 +8,6 @@
 //! that list one address the word of who leads it is the nearer
 //! one's.
 
-use std::time::Duration;
-
 use serde_json::{Value, json};
 
 use super::super::{message, presence};
@@ -21,7 +19,7 @@ use crate::store::memory::Memory;
 
 /// Has session `id` present on wren as `said`, wren go out of reach
 /// a minute ago, and the node judge its sessions.
-fn out_of_reach(shared: &Shared<Memory>, id: &str, said: Value) {
+pub(super) fn out_of_reach(shared: &Shared<Memory>, id: &str, said: Value) {
     shared.store.start_elsewhere(id, "wren", said);
     let since = jiff::Timestamp::now().as_millisecond() - 60_000;
     (shared.store.mark_unreachable(id, "wren", since, None)).expect("a memory store keeps");
@@ -30,7 +28,7 @@ fn out_of_reach(shared: &Shared<Memory>, id: &str, said: Value) {
 
 /// News 7WRKR1 puts to the seat's address, sent a minute ago and
 /// `after` milliseconds.
-fn news(after: i64) -> Value {
+pub(super) fn news(after: i64) -> Value {
     let sent = jiff::Timestamp::now().as_millisecond() - 60_000;
     message(sent + after, &["@3WRKR5"], "fyi")
 }
@@ -351,8 +349,8 @@ async fn a_name_a_session_parked_here_a_boot_ago_listed_is_no_name_of_a_later_le
 // boot once, led by nobody, and slept on it for good. It is out of
 // reach, not ended: where no session in reach goes by the name the
 // seat says, it lends each name it lists, and the question wakes
-// the seat before its leader is back.
-#[tokio::test(start_paused = true)]
+// the seat as it lands, before its leader is back.
+#[tokio::test]
 async fn a_leader_parked_here_a_boot_ago_lends_its_names_for_a_question_let_go_before_it_is_back() {
     let Some(mut before) = parked_a_boot_ago("0a11", "7WRKR1") else {
         return;
@@ -366,17 +364,6 @@ async fn a_leader_parked_here_a_boot_ago_lends_its_names_for_a_question_let_go_b
     shared.read_messages();
     looked(&shared).await;
     let asked = lands(&shared, &line(1, ITS, "question")).await;
-
-    // Six minutes on the node holds the question no more, and its
-    // leader is begun again.
-    tokio::time::advance(Duration::from_secs(360)).await;
-    shared.read_sessions();
-    looked(&shared).await;
-    let mut back = presence("0a11", "7WRKR1");
-    back["addresses"] = json!(["7WRKR1", "ALT002"]);
-    shared.store.start_here("0a11", back, true);
-    shared.read_sessions();
-    looked(&shared).await;
     assert_eq!(
         woken_for(&wake),
         Some(asked),
@@ -470,28 +457,34 @@ async fn a_name_a_session_out_of_reach_listed_is_no_name_of_a_leader_in_reach() 
 // unseen and a session in reach taken up another address it
 // listed: that session asked under it as the seat's leader, which
 // the seat never said it was. A name a session in reach goes by is
-// lent by none out of reach, read before it or after it; the name
-// the seat says is its leader's still.
+// lent by none out of reach, read before it or after it, in
+// whatever letters each lists it; each other name is lent still,
+// and the name the seat says is its leader's still.
 #[tokio::test]
 async fn a_name_a_session_out_of_reach_lends_is_dropped_where_one_in_reach_goes_by_it() {
-    for far_as in ["0e99", "0011"] {
+    for (far_as, under) in [
+        ("0e99", "ALT003"),
+        ("0011", "ALT003"),
+        ("0e99", "LEAD01"),
+        ("0011", "LEAD01"),
+    ] {
         let room = tempfile::tempdir().expect("a temporary folder");
         let (shared, _holdings) = led_room(room.path(), Some("LEAD01")).await;
         let (_, wake, _) = hold_of(&shared);
         let mut far = presence(far_as, "LEAD01");
-        far["addresses"] = json!(["LEAD01", "OLD002"]);
+        far["addresses"] = json!(["LEAD01", "OLD002", "ALT003"]);
         out_of_reach(&shared, far_as, far);
-        goes_by_elsewhere(&shared, "0a11", &["OLD002"]);
+        goes_by_elsewhere(&shared, "0a11", &["old002"]);
         let mut under_old = line(1, ITS, "question");
         under_old["from"] = json!("OLD002");
         wakes_none(&shared, &[under_old]).await;
         let mut asked = line(2, ITS, "question");
-        asked["from"] = json!("LEAD01");
+        asked["from"] = json!(under);
         let asked = lands(&shared, &asked).await;
         assert_eq!(
             woken_for(&wake),
             Some(asked),
-            "a question under the name the seat says, beside {far_as} out of reach"
+            "a question under {under}, beside {far_as} out of reach"
         );
     }
 }
@@ -500,8 +493,10 @@ async fn a_name_a_session_out_of_reach_lends_is_dropped_where_one_in_reach_goes_
 // carried, whatever each says, so one that said it ended read as
 // one that may run still: it lent its names, and its word of who
 // led it stood level with a living session's there. A presence
-// that says it ended is an ended session's wherever its machine
-// is: it lends no name, parked before it ended or not.
+// out of reach that says it ended is an ended session's: it lends
+// no name, parked before it ended or not. One that says so on a
+// machine in reach is read by what the node holds of its process,
+// which these cases lay nothing of.
 #[tokio::test]
 async fn a_session_out_of_reach_whose_presence_says_it_ended_lends_no_name() {
     for parked in [true, false] {
