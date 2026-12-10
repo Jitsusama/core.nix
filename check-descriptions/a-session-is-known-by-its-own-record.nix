@@ -34,7 +34,8 @@
   any want does; and the window with the keys shows a session where it is that session's own,
   or a portal's whose file says it shows that session's cell now, the file found by the
   address the launcher opened the portal on or by the pid of a kitty of his own, its line
-  believed only whole and while the portal that wrote it runs, a portal that wrote none
-  showing the cell it was opened on, and never by the sessions' kitty's pid nor for a window
-  another program named as a portal's
+  believed only as a cell, a space, a pid and its end, and only while that pid is a program
+  named portal, a portal that wrote none showing none, and never by the sessions' kitty's
+  pid, nor for a window whose pid niri doesn't say, nor, once that kitty's pid is known, for
+  a window another program named as a portal's
 ''
