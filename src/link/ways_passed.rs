@@ -5,7 +5,11 @@
 //! machine's own word of its way, said over its own link, replaces
 //! what is held, but for the very way the machine that made this
 //! one said within three hours, which stays that maker's word
-//! ([`MAKERS_WORD_STANDS`]); a way passed on is kept only from the machine that
+//! ([`MAKERS_WORD_STANDS`]), and only where something held that
+//! end to its name before it said one: over a link nothing held,
+//! its word keeps alive the very way already held as its own or
+//! its maker's, and writes and changes no other
+//! ([`Passing::named_ahead`]). A way passed on is kept only from the machine that
 //! made this one or from one that has said its own, only where none
 //! is held for its name, and never for that maker's name from
 //! another, so no machine's way is written over by another's word.
@@ -568,6 +572,10 @@ impl Passing {
     /// word lapse for their maker's silence (the owner's order,
     /// 81ea86fd, 10 December 2026). A way held as heard from any
     /// other end is that end's word, and stands as it was heard.
+    /// The file is read here and written after, by a caller that
+    /// trusts it to stand still between the two: another link's
+    /// word that lands between them is written over, as any two
+    /// links' words of one name are, the later standing.
     fn stands_already(&self, way: &Way, now: Timestamp, maker: &Maker) -> bool {
         let Ok(Some(held)) = kept(&self.folder.join(&self.other), &self.other, now) else {
             return false;
