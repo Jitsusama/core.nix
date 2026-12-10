@@ -307,10 +307,9 @@ async fn a_node_no_machine_made_that_serves_no_record_eases_nobody() {
         Err("this node serves no quests' record, so 7WRKR1 isn't carried".to_owned()),
         "and its carry refuses before its seat is told"
     );
-    assert_eq!(
-        told_its_seat(dir.path()),
-        Vec::<Value>::new(),
-        "which is told nothing"
+    assert!(
+        nothing_told_or_kept(dir.path()),
+        "which is told nothing, and no carry is kept"
     );
 }
 
@@ -321,6 +320,20 @@ fn its_seat_to_tern() -> easing::Chosen {
         to: "tern".to_owned(),
         why: "skiff over at load 0.86 while tern has room".to_owned(),
     }
+}
+
+/// Whether a carry refused in `dir` left nothing behind: no steer in
+/// any session's inbox, and no record of carries. A folder of
+/// inboxes that isn't there holds none; one that can't be read is
+/// taken to hold some.
+fn nothing_told_or_kept(dir: &Path) -> bool {
+    let untold = match fs::read_dir(dir.join("steer")) {
+        Ok(inboxes) => inboxes
+            .flatten()
+            .all(|inbox| fs::read_dir(inbox.path()).is_ok_and(|mut told| told.next().is_none())),
+        Err(error) => error.kind() == io::ErrorKind::NotFound,
+    };
+    untold && !dir.join("carries.jsonl").exists()
 }
 
 /// What a look's line and a carry's refusal open with where a record
@@ -355,10 +368,9 @@ async fn a_maker_kept_on_an_ends_first_word_makes_no_room() {
             .is_some_and(|why| why.starts_with(SAID_FIRST) && why.ends_with("the node stopped"))),
         "and its carry refuses before its seat is told: {refused:?}"
     );
-    assert_eq!(
-        told_its_seat(dir.path()),
-        Vec::<Value>::new(),
-        "which is told nothing"
+    assert!(
+        nothing_told_or_kept(dir.path()),
+        "which is told nothing, and no carry is kept"
     );
 }
 
@@ -392,10 +404,9 @@ async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_room() {
         Err(format!("7WRKR1 isn't carried: {OWN_ACCOUNT}")),
         "and its carry refuses before its seat is told"
     );
-    assert_eq!(
-        told_its_seat(dir.path()),
-        Vec::<Value>::new(),
-        "which is told nothing"
+    assert!(
+        nothing_told_or_kept(dir.path()),
+        "which is told nothing, and no carry is kept"
     );
 }
 
@@ -417,6 +428,10 @@ async fn a_made_node_whose_machine_declares_no_workers_is_no_room() {
     said.costs_money = false;
     fs::write(&declared, serde_json::to_vec(&said).expect("it is JSON"))
         .expect("what it declares is written");
+    assert!(
+        crate::declared::read(&declared).is_some_and(|said| !said.is_worker()),
+        "what it declares still reads, and as no worker's"
+    );
     let line = last_look_beside(&room, &[], beside).await;
     assert_eq!(
         (
@@ -432,10 +447,9 @@ async fn a_made_node_whose_machine_declares_no_workers_is_no_room() {
         Err(format!("7WRKR1 isn't carried: {NO_WORKERS}")),
         "and its carry refuses before its seat is told"
     );
-    assert_eq!(
-        told_its_seat(dir.path()),
-        Vec::<Value>::new(),
-        "which is told nothing"
+    assert!(
+        nothing_told_or_kept(dir.path()),
+        "which is told nothing, and no carry is kept"
     );
 }
 
@@ -469,16 +483,11 @@ async fn a_rooms_carry_refuses_a_session_whose_hold_is_not_its_nodes_word() {
         ),
         "one in no hold its node started isn't carried by what it says"
     );
-    // Its steers would be kept under its own address, not the seat's.
-    let inbox = dir.path().join("steer").join("8WRKR2");
+    // Its steers would be kept under its own address, 8WRKR2: no
+    // inbox holds one, whoever's it is.
     assert!(
-        fs::read_dir(&inbox).map_or(true, |mut told| told.next().is_none()),
-        "and nothing is told it"
-    );
-    assert_eq!(
-        told_its_seat(dir.path()),
-        Vec::<Value>::new(),
-        "nor the seat"
+        nothing_told_or_kept(dir.path()),
+        "and nobody is told anything, nor any carry kept"
     );
 }
 
@@ -518,10 +527,9 @@ async fn a_rooms_carry_refuses_a_seat_that_says_no_plain_quest() {
         ),
         "a quest that is no plain name is taken on no seat's word"
     );
-    assert_eq!(
-        told_its_seat(dir.path()),
-        Vec::<Value>::new(),
-        "and its seat is told nothing"
+    assert!(
+        nothing_told_or_kept(dir.path()),
+        "and its seat is told nothing, nor any carry kept"
     );
 }
 
@@ -548,9 +556,8 @@ async fn a_rooms_carry_refuses_a_room_beside_that_is_full() {
         Err("tern holds the 1 sessions it holds at most, so 7WRKR1 isn't carried there".to_owned()),
         "a room its node can tell is full is refused before the seat is told"
     );
-    assert_eq!(
-        told_its_seat(dir.path()),
-        Vec::<Value>::new(),
-        "and its seat is told nothing"
+    assert!(
+        nothing_told_or_kept(dir.path()),
+        "and its seat is told nothing, nor any carry kept"
     );
 }
