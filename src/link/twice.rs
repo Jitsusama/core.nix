@@ -12,6 +12,19 @@
 //! there, and one another machine dialled says it on the line that
 //! carries its node's asks. Nothing acts on it; the node's record of
 //! each session names the machines that hold it twice.
+//!
+//! A home node's stub is counted as such a word, though it says its
+//! session lives on the machine it names: the machine a record names
+//! as holding the session twice may be one that only passed the stub
+//! on. Where two rooms that link only their home both hold a
+//! session, home keeps the word of the first to say it, and a stub
+//! of it that home passes the second is the one word of the double
+//! that reaches a room: the room whose word home kept hears none,
+//! and home's own record names no machine for a session it does not
+//! hold. So a stub is not left out until a record says the double
+//! another way. One that waits behind its machine's own word, of a
+//! session not held here, is counted too where it says its session
+//! lives, and the node's record leaves it out.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::Duration;
@@ -151,7 +164,8 @@ impl Refused {
 }
 
 /// Whether the word `unkept` holds says its session lives there: it is
-/// neither parked nor ended.
+/// neither parked nor ended. A stub isn't told apart, so one counts as
+/// its teller's own word.
 fn lives<T>((body, _): &(Value, T)) -> bool {
     let parked = body.get("state").and_then(Value::as_str) == Some("parked");
     let ended = body.get("ended").is_some_and(|ended| !ended.is_null());

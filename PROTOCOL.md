@@ -104,7 +104,17 @@ that carries its node's asks, and a node that refuses that line hears
 none.
 A machine's links are read as one, and what a link said goes with it.
 The node's record of the session names those machines, least first,
-as `twice`, and nothing acts on it.
+as `twice`, only where the session is held here, and nothing acts on
+it. A stub a home node passes on is counted as that node's own word,
+so a machine named may be one that only passed a stub on, where the
+stub says the session lives on the machine it names. Where two rooms
+that link only their home both hold a session, home keeps the word of
+the first to say it and may pass the second a stub of it: only where
+it does, and the first's word says the session lives there, does the
+second room's record name home, and neither the first room's record
+nor home's names any machine. A stub that waits behind its machine's
+own word, of a session not held here, is counted among a link's 64
+too where it says the session lives, though no record says it.
 
 The mesh's folder may be shared with another account, as a worker
 machine's is with the account its sessions run as, which can then put a
