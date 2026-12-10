@@ -4849,12 +4849,13 @@ async fn greet(
 /// far end writes a line of this node's log by the name it gives
 /// (our council on the count of the links a ways line proves,
 /// 000080: F35). Two ways are asked a name ahead of this and say
-/// the one given in the middle of what refuses it, its controls
-/// escaped: the dial held to the name this node was told
-/// ([`told_keeps_copies`]), and a link let in by a key whose line
-/// says its machine keeps copies ([`copies::its_own_way_alone`]),
-/// which cuts it and hands why to what keeps such a key's
-/// refusals. Why is kept under `pinned`, the name its way's
+/// the one given in what refuses it, its controls escaped: the
+/// dial held to the name this node was told
+/// ([`told_keeps_copies`]), in the middle of its line, and a link
+/// let in by a key whose line says its machine keeps copies
+/// ([`copies::its_own_way_alone`]), which cuts it, opens what it
+/// says to the far end with it, and hands why to what keeps such
+/// a key's refusals. Why is kept under `pinned`, the name its way's
 /// pin held before, as that pin's own refusal keeps it and for the
 /// names it keeps it for ([`pinned`]): health says it while no link
 /// reaches that machine.
@@ -68582,5 +68583,141 @@ mod tests {
             );
             assert!(why.contains(UNTOLD), "and why is kept whole: {why}");
         }
+    }
+
+    // Our councils on the line that says which link a ways line's
+    // place alone proves (000079: F3, F10; 000080: F32): the two
+    // functions that decide it were held by cases through the node's
+    // binary alone, which play neither a keyed link whose line is of
+    // the ways file nor a line that gives no address. This holds
+    // each by what is said of it, and where nothing is.
+    #[test]
+    fn a_ways_lines_place_is_said_only_of_a_far_end_it_alone_proves() {
+        let said = |by: &str| {
+            Some(format!(
+                "wren, which a line of the file written from the ways this node holds reached \
+                 at 192.0.2.10, is proved by no pinned key: what proves it is that line's \
+                 place{by}"
+            ))
+        };
+        let at = Some("192.0.2.10");
+        let written = [
+            dial::Lined::borne("wren".to_owned()),
+            dial::Lined::awaiting("wren".to_owned()),
+            dial::Lined::unnamed_of_ways(),
+        ];
+        for lined in &written {
+            let placed = ByAWaysLine::of(false, Some(lined), at);
+            assert_eq!(placed.says(Dialled::Line, "wren"), said(" alone"));
+            assert_eq!(
+                placed.says(Dialled::Named, "wren"),
+                said(", its name borne out by a way kept")
+            );
+            for proves_nothing in [Dialled::Unpinned, Dialled::Program, Dialled::Placed] {
+                assert_eq!(
+                    placed.says(proves_nothing, "wren"),
+                    None,
+                    "a dial that proves no sibling is said to prove none by its place"
+                );
+            }
+            assert_eq!(
+                ByAWaysLine::of(true, Some(lined), at).says(Dialled::Line, "wren"),
+                None,
+                "a pinned key proved it, so its line's place alone does not"
+            );
+        }
+        for hands in [dial::Lined::held("wren".to_owned()), dial::Lined::unnamed()] {
+            assert_eq!(
+                ByAWaysLine::of(false, Some(&hands), at).says(Dialled::Line, "wren"),
+                None,
+                "a hand's line is its writer's word, no way's"
+            );
+        }
+        assert_eq!(
+            ByAWaysLine::of(false, None, at).says(Dialled::Line, "wren"),
+            None,
+            "no line of this node's reached it"
+        );
+        let nowhere = ByAWaysLine::of(false, Some(&written[0]), None);
+        assert_eq!(
+            nowhere.says(Dialled::Line, "wren"),
+            Some(
+                "wren, which a line of the file written from the ways this node holds reached \
+                 at no address, is proved by no pinned key: what proves it is that line's place \
+                 alone"
+                    .to_owned()
+            ),
+            "a line that gives no address says so"
+        );
+    }
+
+    // The dial held to the one name this node was told asks that
+    // name ahead of whether a hello's name is a mesh name: its far
+    // end's hello under any other is refused in that dial's own
+    // words, kept under the told name, as the page says. Asking the
+    // shape first left every test passing (our council on the
+    // refusal of a hello under no mesh name, 000084: F30, F42).
+    #[tokio::test]
+    async fn the_dial_held_to_a_told_name_asks_it_ahead_of_a_hellos_names_shape() {
+        let skiff = Memory::default();
+        let held = |made: Connection| Connection {
+            worker: true,
+            keeps_copies: Some(dial::Held {
+                keys: PathBuf::from("/keys/known"),
+                name: "kestrel".to_owned(),
+            }),
+            ..made
+        };
+        let (skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), held, None);
+        says(
+            &mut far_writing,
+            &[Frame::Hello(realm("ter\nn\u{202e}").hello())],
+        )
+        .await;
+        let refused = tokio::time::timeout(PATIENCE, skiff_end)
+            .await
+            .expect("a hello under another name ends the held dial's link")
+            .expect("the link's end runs to its end")
+            .expect_err("a hello under another name than the one told is refused");
+        let why = refused.to_string();
+        assert!(
+            why.contains("this node is told that the machine that keeps copies"),
+            "the held dial refuses by the name it was told, ahead of the name's shape: {why}"
+        );
+        assert_eq!(
+            skiff.link_refused("kestrel"),
+            Some(why),
+            "and why is kept under the name this node was told"
+        );
+    }
+
+    // And a way whose pin held no name holds none after such a
+    // hello, so a far end that says a mesh name over that way next
+    // is not refused as another machine (the same council, 000083:
+    // F19).
+    #[tokio::test]
+    async fn a_hello_under_no_mesh_name_leaves_its_ways_empty_pin_empty() {
+        let pin = Arc::<OnceLock<String>>::default();
+        let named = Arc::clone(&pin);
+        let (skiff_end, _far_reading, mut far_writing) = skiff_over(
+            Memory::default(),
+            |connection| Connection {
+                named: Some(named),
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[Frame::Hello(realm("ter\nn\u{202e}").hello())],
+        )
+        .await;
+        let refused = tokio::time::timeout(PATIENCE, skiff_end)
+            .await
+            .expect("a hello under no mesh name ends its link")
+            .expect("the link's end runs to its end")
+            .expect_err("a hello under no mesh name is refused");
+        assert!(never_stood(&refused), "its link never stood: {refused}");
+        assert_eq!(pin.get(), None, "its way's pin holds no name");
     }
 }
