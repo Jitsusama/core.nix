@@ -25416,7 +25416,12 @@ command may carry the first words its session was given, so of it the
 line keeps only `--model`, `--models`, `--provider` and `--thinking`
 with the plain name after each, and the session's id is what begins
 it again, and those four are read within the script a shell runs as
-that shell reads its words. A hold nobody stands in keeps the line of
+that shell reads its words. A line is read back to 16384 bytes and
+none is written longer: why a session wasn't begun again is kept to
+its first 1024 bytes with how many more the log holds, and a line
+still longer is not written, which the log says once. A file named as
+a hold's line that can't be read back is left where it lies and said
+once in the log with why. A hold nobody stands in keeps the line of
 the one session its command resumes that stands in no hold, as a pi a
 shell runs does, whose process is not its hold's: read as a start
 relayed here reads a command, and only where no other hold nobody

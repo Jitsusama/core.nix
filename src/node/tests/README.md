@@ -670,7 +670,9 @@ areas sharing one would hide one from a reader:
   and a hold naming its session by its log's path keeps the id its
   presence says. A session a shell runs, which nothing seats, keeps
   the line of the one empty hold whose command resumes it, and the
-  command's word seats nobody where another could be meant.
+  command's word seats nobody where another could be meant. A line
+  is kept no longer than it is read back, and one that can't be read
+  back is said once with why.
 - `begins_again.rs`: the sessions a boot ended, begun again from
   those lines. Each line of an earlier boot makes one start, once,
   three a look and none while memory is short: pi's bare resume of
