@@ -27,21 +27,17 @@ function shaped(address) {
 // its own, hasn't, so one whose own is refused is passed over as one
 // naming none is, never read as a name it only lists after. Itself where
 // every one fits, so what's kept of it stays the same thing. Its list is
-// read by length and index, as movesRead reads one, since a list passed
-// through a QML signal isn't one Array.isArray takes for an array.
+// one only where it's an array, as the daemon takes it: the node's
+// records are parsed from its JSON (Daemon.qml), so a real list is one,
+// and anything else a session wrote in its place, an object with a
+// length of its own choosing among them, is walked by nobody.
 function going(presence) {
-    const named = typeof presence.addresses === "object" ? presence.addresses : null;
-    const count = named?.length ?? 0;
-    const fitting = [];
-    for (let at = 0; at < count; at += 1) {
-        if (shaped(named[at])) {
-            fitting.push(named[at]);
-        }
-    }
-    if (count > 0 && fitting.length === count) {
+    const named = Array.isArray(presence.addresses) ? presence.addresses : [];
+    const fitting = named.filter(shaped);
+    if (named.length > 0 && fitting.length === named.length) {
         return presence;
     }
-    return Object.assign({}, presence, { addresses: shaped(named?.[0]) ? fitting : [] });
+    return Object.assign({}, presence, { addresses: shaped(named[0]) ? fitting : [] });
 }
 
 // Where one of the node's records goes, as `sorted` says, and what it is

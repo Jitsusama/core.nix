@@ -134,7 +134,9 @@ QtObject {
         const named = { "session:s-fits": odd(["A012", "skiff7", "ABCDEFGHIJKL"]),
             "session:s-odd": odd(["SKI\nFF", "A013"]),
             "session:s-own": odd(["A014", "SKI\nFF", "\u017fKIFF", "A-B", "", 7,
-                "ABCDEFGHIJKLM", "A015"]) };
+                "ABCDEFGHIJKLM", "A015"]),
+            // No list at all names none, though it reads as one by index.
+            "session:s-obj": odd({ 0: "A016", length: 1 }), "session:s-str": odd("A017") };
         const going = Pi.sorted(named).live;
         const goes = JSON.stringify(going.map(one => one.presence.addresses));
         expect("a session goes by its addresses of an address's shape, none by a misshapen first",

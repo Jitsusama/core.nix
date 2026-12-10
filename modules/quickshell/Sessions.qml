@@ -5944,9 +5944,12 @@ Singleton {
         if (keptPlaces[id]?.slept === true)
             keepPlaces(Object.assign({}, keptPlaces, { [id]: Object.assign({}, keptPlaces[id],
                 { at: Date.now(), asked: true }) }));
-        if (!session?.address)
+        // One at a name out of an address's shape is no session to wake,
+        // as one with no address is: nothing is sent, and no row is told
+        // a wake was refused.
+        const upper = PiSource.capitals(session?.address);
+        if (upper === "")
             return;
-        const upper = PiSource.capitals(session.address);
         PiSource.steer(upper, { act: "wake" }, answer => {
             if (!reopensUnwoken(session, answer))
                 steered(upper, answer, "wake");

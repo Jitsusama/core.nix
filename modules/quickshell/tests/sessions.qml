@@ -468,6 +468,10 @@ ShellRoot {
         });
         expect("pi's source sends no steer by such a name, telling its caller at once",
             direct === null, JSON.stringify(direct));
+        // Nor is one parked at such a name woken; that the node was asked
+        // none of the three is read as the last stage ends (lost).
+        Sessions.wake({ address: "\u017foddly", presence: { session: "s-oddly",
+            addresses: ["\u017foddly"], state: "parked" } });
     }
     // What the refused steer's caller was told: not put, the node's
     // refusal, and sent, so a caller tells it from one never sent.
@@ -1860,6 +1864,10 @@ ShellRoot {
         expect("and the join the daemon didn't hear is said once it speaks, once",
             again === 1 && JSON.stringify(Sessions.joinsUnheard) === "{}",
             JSON.stringify([all, Sessions.joinsUnheard]));
+        const odd = steers.map(one => String(one.ask.address))
+            .filter(to => ["SARAWY", "SODDLY", ""].includes(to));
+        expect("and the node was asked no steer or wake by a name out of an address's shape",
+            odd.length === 0, JSON.stringify(odd));
         drawnAsked = true;
         drawn();
         console.log("a session is known by its own record");
