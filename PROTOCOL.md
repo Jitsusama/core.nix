@@ -10932,8 +10932,52 @@ another account than the join's, or as none the system says, as
 above, it says `TITLE is said to have moved to THERE by what runs as
 account N and not this one's (M), so this hold still joins MACHINE.`
 (`by what the system says no account of` where it says none) and
-watches no more where words were said. The id outlives the join,
-which ends each
+watches no more where words were said.
+
+While `WORDS` run, a window on its hold, the join keeps a `Watch` of
+this node open the same way (10 December 2026): none stood then
+before, so a session a carry took while a window stood open was
+followed only once that window had closed, and until then the window
+stayed on the machine the session had left. Once the node lists the
+session the join saw last on another machine, as above, the join
+names its hold the words that join it there first, then hangs up its
+own process group and waits for `WORDS` as it does when `joined`
+falls to 0, puts the terminal back, says `TITLE moved to THERE.` and
+exits 75: its holder runs those words in its place, and the window,
+still open, is joined where the session went. A hold that can't be
+named them says so as above and is watched no more, `WORDS` running
+on; where the node says no words, or another account's does, the
+lines above are said and the watch kept or let go as above. What
+the watch says of a session that ended or is listed no more is not
+acted on while `WORDS` run, which end by it themselves. A watch that
+ended, the node or the watch gone, is made again 30 seconds on and
+as many seconds more, none to 29, as the join's process number sets,
+mixed as below.
+
+The far program of a session a carry takes may end before this node
+lists the session where it went, and a join whose `WORDS` ended well
+then ended its hold and closed its window on a session that ran on.
+Where `WORDS` end otherwise than with 255 or with 130, a join that
+is its hold's own asks the node's daemon interface once for its
+`carry` records, given 5 seconds, before it ends or stays as above.
+Where the newest of the session it saw from `MACHINE` stands
+`ordered`, `carrying` or `arrived`, it puts the terminal back, says
+`TITLE is being carried from MACHINE. This window follows it once
+this machine's node lists it.` and watches the node, its window
+open. Once the session is listed on another machine it is followed
+as a join that waits follows it, above. Once the node says it
+`ended` and not parked, or lists it there with words the join may
+not follow, the join says so as above and ends with the code `WORDS`
+ended with. The records are asked again every ten minutes, and once
+they say no carry takes it the join says `TITLE is listed on MACHINE
+no more, so it is taken to have ended.` and ends the same; a node
+that says no records then is waited on. As its last window goes the
+join is handed back to its holder, to wait there as above, and its
+own terminal's hang-up ends it with 129. A node that says no records
+at the first ask, or a carry it has not heard of by then, leaves the
+join ending as it did.
+
+The id outlives the join, which ends each
 time the last window on its hold goes: it is kept beside the hold's
 record as `<id>.seat`, three words and a new line, the session's id,
 the machine and the hold it was seen in (for a join by host and
@@ -10941,8 +10985,10 @@ conversation the conversation's id, the host not kept), written
 whole under `.<id>.seat` first, and the join started in its place
 reads it as it begins to wait, so a session a carry took while a window was on the
 hold is followed once that window has closed (9 December 2026): the
-session the join knew as that window opened, since one the hold came
-to list after another was known is not learnt while the window stays.
+session the join knew as that window opened, or the one its watch
+said last while `WORDS` ran: that one is followed while they run,
+and is kept only by a try that begins after it is seen, after the
+wait below.
 A join keeps it as a wait ends in a window opening, where the session
 it saw is not the one kept already. A join that starts with a window
 on its hold, as one a carry leaves in a hold the person's window is
