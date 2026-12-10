@@ -456,7 +456,8 @@ async fn a_workers_line_for_a_session_long_out_of_reach_is_told() {
     let store = Memory::default();
     store.start_elsewhere("s-wren", "wren", answers_to("s-wren", "WREN01"));
     let long_ago = jiff::Timestamp::now().as_millisecond() - 11 * 60 * 1000;
-    (store.mark_unreachable("s-wren", "wren", long_ago, None)).expect("a memory store keeps");
+    (store.mark_unreachable("s-wren", "wren", long_ago, None, i64::MAX))
+        .expect("a memory store keeps");
     let _node = skiff(dir.path(), &store);
     started(dir.path(), &["skiff"]).await;
     out_of_reach(&store, "s-wren").await;
@@ -743,7 +744,7 @@ async fn a_line_a_far_end_has_is_never_told() {
     store.start_elsewhere("s-left", "kestrel", answers_to("s-left", "KES003"));
     let left = jiff::Timestamp::now().as_millisecond();
     store
-        .mark_unreachable("s-left", "kestrel", left, Some(left))
+        .mark_unreachable("s-left", "kestrel", left, Some(left), i64::MAX)
         .expect("it is marked out of reach");
 
     let sent_on = says(&store, "OWN001", &["@KES001"]);

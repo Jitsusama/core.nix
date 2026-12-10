@@ -22,7 +22,10 @@ use crate::store::memory::Memory;
 pub(super) fn out_of_reach(shared: &Shared<Memory>, id: &str, said: Value) {
     shared.store.start_elsewhere(id, "wren", said);
     let since = jiff::Timestamp::now().as_millisecond() - 60_000;
-    (shared.store.mark_unreachable(id, "wren", since, None)).expect("a memory store keeps");
+    (shared
+        .store
+        .mark_unreachable(id, "wren", since, None, i64::MAX))
+    .expect("a memory store keeps");
     shared.read_sessions();
 }
 

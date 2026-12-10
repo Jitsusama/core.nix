@@ -914,7 +914,7 @@ mod tests {
         use crate::store::Store as _;
         let store = crate::store::memory::Memory::default();
         store.put_machine(said).expect("kept");
-        crate::store::out_of_reach(&store, &said.name, 7, None);
+        crate::store::out_of_reach(&store, &said.name, 7, None, i64::MAX);
         let _ = crate::store::reached(&store, &said.name);
         (store.machines().into_iter())
             .find(|one| one.name == said.name)

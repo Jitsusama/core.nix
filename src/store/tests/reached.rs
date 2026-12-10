@@ -36,7 +36,7 @@ fn a_record_reached_again_says_no_word_of_its_nodes_until_said_again() {
         )),
         "one that stood ready is left as its node said it"
     );
-    out_of_reach(&store, "tern", 7, None);
+    out_of_reach(&store, "tern", 7, None, i64::MAX);
     let _ = reached(&store, "tern");
     // The whole record, so no other word of it goes by a slip (round
     // 000057, F5): what it declares is kept, without which no carry
@@ -90,7 +90,7 @@ fn a_record_reached_again_says_no_maker_until_its_node_says_it_again() {
     assert_eq!(made_by(&store), kestrel, "as its node said it");
     let _ = reached(&store, "tern");
     assert_eq!(made_by(&store), kestrel, "one that stood ready is left so");
-    out_of_reach(&store, "tern", 7, None);
+    out_of_reach(&store, "tern", 7, None, i64::MAX);
     let _ = reached(&store, "tern");
     assert_eq!(made_by(&store), None, "back in reach it says none");
     store.put_machine(&tern).expect("said again");
@@ -108,7 +108,7 @@ fn a_record_put_back_says_no_line_of_the_words_it_drops() {
     tern.attended = Attended::ByNone;
     tern.arrival_fence = ArrivalFence::AsDeclared;
     store.put_machine(&tern).expect("kept");
-    out_of_reach(&store, "tern", 7, None);
+    out_of_reach(&store, "tern", 7, None, i64::MAX);
     let _ = reached(&store, "tern");
     let said: Vec<String> = crate::lines::said()
         .into_iter()

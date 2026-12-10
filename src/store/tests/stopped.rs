@@ -119,7 +119,7 @@ fn a_stopped_machine_whose_link_drops_stays_stopped() {
         StopSaid::Reads(Readiness::Stopped)
     );
 
-    out_of_reach(&store, "tern", at.as_millisecond(), None);
+    out_of_reach(&store, "tern", at.as_millisecond(), None, i64::MAX);
     assert_eq!(tern(&store).state, Readiness::Stopped, "it stays stopped");
 
     let unsaid = memory::Memory::default();
