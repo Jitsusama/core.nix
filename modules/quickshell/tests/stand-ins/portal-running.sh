@@ -9,5 +9,6 @@
 #
 # usage: portal
 trap 'kill "$!" 2> /dev/null; exit' TERM
+# Ten minutes, past any run of the check, which ends it long before.
 sleep 600 &
 wait
