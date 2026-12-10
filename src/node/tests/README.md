@@ -649,7 +649,8 @@ areas sharing one would hide one from a reader:
   answered with, and on that yes alone brings the session back, at
   the look after a stop too; a no, or a yes of a start marked as
   another machine's, brings none back, and the carry waits before it
-  is asked after again.
+  is asked after again. Each ask goes by the link of the machine its
+  carry went to, and by no other machine's.
 - `secret.rs`: a secret's value handed to a node. A room takes one
   only from the end of its link with the machine its record says made
   it, refuses one past a bound in fixed words, and, having no place

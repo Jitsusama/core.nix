@@ -850,6 +850,44 @@ async fn a_look_asks_after_four_carries_and_after_the_rest_at_the_look_after() {
     );
 }
 
+// What a machine answers of an arrival is its own reading of its
+// own holds, so its yes is good of the carry that went to it alone:
+// handed the ask after a carry that went elsewhere, a machine that
+// never held that session would answer that none began, and the
+// session would run again where it left while it runs where it
+// went. So each ask after a carry is handed to the link of the
+// machine that carry went to and to no other's: of three machines'
+// ends, each is asked after its own carry's session.
+#[tokio::test]
+async fn an_ask_after_a_carry_is_handed_to_the_link_of_the_machine_it_went_to_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _) = failed_at_its_answer(dir.path(), "tern").await;
+    let mut ends = vec![end_of(&skiff, "tern").await];
+    let second = jiff::SignedDuration::from_secs(1);
+    for (machine, address) in [("heron", "HERON1"), ("kite", "KITE01")] {
+        also_failed(&skiff, (&format!("s-{machine}"), address), machine, second);
+        ends.push(end_of(&skiff, machine).await);
+    }
+    skiff.settle_carries();
+    let mut asked = Vec::new();
+    while let Some(pair) = asked_next(&skiff, &mut ends).await {
+        asked.push(pair);
+    }
+    asked.sort();
+    let went = [
+        ("heron", "s-heron"),
+        ("kite", "s-kite"),
+        ("tern", "s-harbour"),
+    ];
+    let went: Vec<(String, String)> = (went.iter())
+        .map(|(machine, session)| ((*machine).to_owned(), (*session).to_owned()))
+        .collect();
+    assert_eq!(
+        asked, went,
+        "each machine's link is asked after the carry that went to it"
+    );
+}
+
 // One of each machine at a look: two sessions whose carries to one
 // machine failed at their answer step are asked after at two looks,
 // so a machine that took many arrivals is asked of one at a time.
