@@ -16448,9 +16448,16 @@ or more than one; a seat it holds in another quest; a machine
 whose sessions run as its node's own account; a seat in no hold
 this node's own word names, or in one it doesn't say it started
 looser than strict; a seat told any carry from here, its own
-among them, that its record of carries keeps as ordered or
-carrying still, so a seat has one carry on its way whoever asks
-the next; and a `to` that the machine that
+among them, that its record of carries keeps as carrying still,
+or as ordered since this node began, so a seat has one carry on
+its way whoever asks the next (one ordered before this node
+began, its session never gone, holds no asking back: a carry is
+carried on from the memory of the node that told it, so the node
+carries that one on no more, and the next asking tells the
+session again; but a session gathering that carry still, or one a
+command told and waits on by itself, which outlives the node, may
+then be told a second carry while the first is gathered); and a
+`to` that the machine that
 made this one
 didn't say was given the quest (`siblings/<machine>/<quest>/given`),
 which that machine and this one never are; a quest a person took
@@ -21649,8 +21656,9 @@ seat is told and ends; where the node still carries on a carry that
 hold's seat asked before, or told that seat to carry itself within
 the minute, so a hold has one such carry at a time and one told a
 minute; where its record of carries keeps any carry of that seat
-from here as ordered or carrying still, one a program asked of it
-among them (The Socket, `"CarryAsked"`), or can't be read, which
+from here as carrying still, or as ordered since this node began,
+one a program asked of it among them (The Socket,
+`"CarryAsked"`), or can't be read, which
 is read at each judging, the one after the room's yes too; and
 wherever a session's carry of itself is refused on the
 node's own socket. Otherwise the node tells the seat to carry its
