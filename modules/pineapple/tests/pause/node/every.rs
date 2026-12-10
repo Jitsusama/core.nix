@@ -1,6 +1,7 @@
 //! Joel's own stop on everything on a machine its press didn't reach:
 //! given by the carrier, by an act of the machine's own node alone, as
-//! a heard stop is, and run nowhere.
+//! a heard stop is, and run nowhere by the carrier (`later.rs` holds
+//! the press's road, which runs it).
 
 use std::cell::Cell;
 use std::fs;
@@ -11,18 +12,18 @@ use pineapple::pause::{self, AT_ONCE};
 use serde_json::json;
 
 use super::super::ahead::Peeking;
-use super::super::carry::{gave, heard, keep};
+use super::super::carry::gave;
 use super::super::realms::LINK_DOWN;
 use super::super::{Machine, asked_with, json, machine, resumed, scratch};
 use super::sent::{Ticking, noted_at_first_put};
-use super::{NAME, look, naming, runs_on, sent_to};
+use super::{look, naming, runs_on, sent_to};
 
 /// The id Joel's stop on everything goes by in these cases.
-const ALL: &str = "stop-all-1";
+pub(super) const ALL: &str = "stop-all-1";
 
 /// How many times `machine`'s node was asked to keep a copy of the
 /// stop on everything.
-fn keeps_at(here: &Machine, machine: &str) -> usize {
+pub(super) fn keeps_at(here: &Machine, machine: &str) -> usize {
     asked_with(here, &format!("mycelium stops keep -- {machine} "))
         .iter()
         .filter(|asked| asked.contains(ALL))
@@ -139,42 +140,6 @@ fn a_room_given_a_stop_on_everything_by_the_carrier_is_given_its_resume_and_its_
 }
 
 #[test]
-fn a_machine_a_stop_on_everythings_act_isnt_for_is_asked_once_and_never_run() {
-    let state = scratch("node-every-unkept");
-    let mut here = machine();
-    pause::stop(&naming(&[]), &state, ALL, "here", 1, &mut here).expect("stops");
-    let named = naming(&["bare", "odd"]);
-    let mut carrier = Carrier::default();
-
-    let gives = look(&mut carrier, &named, &state, 1_000, &mut here);
-
-    assert_eq!(
-        (
-            gives,
-            keeps_at(&here, "bare"),
-            keeps_at(&here, "odd"),
-            runs_on(&here, "bare"),
-            runs_on(&here, "odd"),
-            state.join(format!("carried/{ALL}.json")).exists(),
-            unreached(&state, ALL),
-        ),
-        (vec![], 1, 1, 0, 0, false, Vec::<String>::new()),
-        "a machine whose node keeps no stops, and one that takes no word of this \
-         machine's, are each asked once and run nothing: the press's run is the \
-         press's own, so neither is noted, told of or named as lacking the stop"
-    );
-
-    let again = look(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
-
-    assert_eq!(
-        (again, keeps_at(&here, "bare"), keeps_at(&here, "odd")),
-        (vec![], 1, 1),
-        "and neither is asked again while this daemon runs"
-    );
-    let _ = fs::remove_dir_all(&state);
-}
-
-#[test]
 fn a_machine_the_press_asked_is_left_to_the_press_though_the_carrier_lists_it() {
     let state = scratch("node-every-pressed");
     let named = naming(&["room"]);
@@ -248,32 +213,6 @@ fn a_room_no_link_reached_at_the_press_is_given_the_stop_once_one_does() {
             vec![]
         ),
         "a minute on, with a link, the room's node keeps the stop and it lacks none"
-    );
-    let _ = fs::remove_dir_all(&state);
-}
-
-#[test]
-fn a_machine_known_to_take_a_run_is_asked_nothing_of_a_stop_on_everything() {
-    let state = scratch("node-every-taker");
-    keep(&state, NAME, &heard("slack:C1:1.000000"));
-    let named = naming(&["bare"]);
-    let mut here = machine();
-    let mut carrier = Carrier::default();
-    look(&mut carrier, &named, &state, 1_000, &mut here);
-    assert_eq!(
-        runs_on(&here, "bare"),
-        1,
-        "a heard stop is run on the machine whose node keeps no stops, which is \
-         then known to take a run"
-    );
-    pause::stop(&naming(&[]), &state, ALL, "here", 2_000, &mut here).expect("stops");
-
-    let gives = look(&mut carrier, &named, &state, 3_000, &mut here);
-
-    assert_eq!(
-        (gives, keeps_at(&here, "bare"), runs_on(&here, "bare")),
-        (vec![], 0, 1),
-        "its node isn't asked for the stop on everything, and nothing more is run"
     );
     let _ = fs::remove_dir_all(&state);
 }

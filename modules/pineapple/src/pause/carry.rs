@@ -142,7 +142,8 @@ pub(super) mod node;
 mod note;
 mod waits;
 
-use kept::{gone, kept_no_longer, live, stands};
+pub(super) use kept::stands;
+use kept::{gone, kept_no_longer, live};
 pub use look::Looking;
 use node::Act;
 pub use node::copy;
@@ -236,11 +237,19 @@ pub struct Carrier {
     takers: node::Takers,
     /// Each machine, beside the name of one of Joel's stops on
     /// everything kept here still, whose node was asked to keep that
-    /// stop and answered that the act isn't for it: it is asked
-    /// nothing more of the stop, which is run nowhere (`every.rs`).
+    /// stop and answered that the act isn't for it: its node is asked
+    /// nothing more of the stop, which its press's road asks of it
+    /// instead (`every.rs`).
     /// Kept in memory only, since a restart asking each once more
     /// costs an ask a machine.
     unasked: BTreeSet<(String, String)>,
+    /// Each machine, beside the name of one of Joel's stops on
+    /// everything kept here still, that its press's road was asked for
+    /// here and failed on where the stop may have landed: the press's
+    /// record holds it as asked, so only this has it asked again
+    /// (`every.rs`). Kept in memory only: after a restart it is the
+    /// press's, whose resume undoes whatever landed.
+    pressing: BTreeSet<(String, String)>,
 }
 
 /// Why a machine couldn't take what it was given: said plainly, whether
@@ -338,9 +347,12 @@ impl Carrier {
             .retain(|_, failed_at| at < failed_at.saturating_add(AGAIN_MS));
         self.unasked
             .retain(|(_, name)| stops.iter().any(|(kept, _)| kept == name));
+        self.pressing
+            .retain(|(_, name)| stops.iter().any(|(kept, _)| kept == name));
         let mut carried = Vec::new();
         for (name, record) in &stops {
             carried.extend(self.give_each(here, runs, name, record, &machines));
+            carried.extend(self.press_later(here, runs, name, &machines));
         }
         for name in &gone {
             carried.extend(self.take_away(here, runs, name));

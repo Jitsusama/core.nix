@@ -61,8 +61,8 @@ pub(super) fn asked(
     if let Some(why) = unkept {
         failed.push(format!(
             "couldn't note which machines it asks, so no other machine was asked to stop, \
-             and none but one whose own node keeps its stops is until a resume and a new \
-             stop: {why}"
+             and a later look asks each, one that takes the stop by a run only once it \
+             can be noted: {why}"
         ));
         return Vec::new();
     }

@@ -5,17 +5,21 @@
 //! for as long as it stands. The carrier gives such a one the stop as
 //! it gives a heard stop, standing and then resumed or ended, noted
 //! under `carried/` and tried again as a heard stop is, but by an act
-//! of the machine's own node alone and never by a run.
+//! of the machine's own node alone: the carrier itself runs it nowhere.
 //!
 //! A run of a stop on everything is the press's own: on one of Joel's
 //! machines it writes the record, refuses agents' starts and leaves
 //! the marks its resume reads (src/pause/stop.sh), which only the
 //! press's steps ask and undo. So a machine whose node says the act
 //! isn't for it, or that a mycelium from before the act stands
-//! before, is asked no run: it is noted as holding nothing and asked
-//! nothing more of that stop while this daemon runs. One of Joel's
-//! own that the press didn't reach is stopped by nothing here, as
-//! before, until a resume and a new stop.
+//! before, is noted as holding nothing of the carrier's, as is one
+//! known to take a run, and the press is had to ask it instead, by
+//! its own road and in its own record (src/pause/later.rs): one of
+//! Joel's own that was asleep at the press is stopped once it is
+//! listed, and resumed by the press's resume. Where that road fails
+//! it is tried again each minute while the stop stands; a machine it
+//! failed on where the stop may have landed is the press's by its
+//! record from then, and only the daemon that asked it asks it again.
 //!
 //! Each machine the press's record names as asked is left to the
 //! press, and to its resume (src/pause/undoing.rs), so no machine is
@@ -37,10 +41,10 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::super::reach::{self, Reached};
-use super::super::{AT_ONCE, PAUSED, Runs, unstarted};
+use super::super::{AT_ONCE, PAUSED, Runs, later, unstarted};
 use super::node::{self, Act, Answer};
 use super::note::Note;
-use super::{Carrier, Failed, Here};
+use super::{Carried, Carrier, Failed, Gift, Here, answered_at};
 
 /// How the ids Joel's stop on everything goes by begin
 /// (src/pause/mod.rs).
@@ -152,8 +156,8 @@ impl Carrier {
     /// Asks each machine `at` names for `act` on the stop kept under
     /// `name`, of its node and then by a run where the act isn't for
     /// it (`node.rs`), and answers whether each holds what was asked:
-    /// false only of Joel's stop on everything, which is run nowhere,
-    /// where the act isn't for the machine.
+    /// false only of Joel's stop on everything, which the carrier
+    /// runs nowhere, where the act isn't for the machine.
     pub(super) fn put(
         &mut self,
         here: Here<'_>,
@@ -171,10 +175,76 @@ impl Carrier {
         }
     }
 
+    /// Has the press of Joel's stop on everything kept under `name`
+    /// asked of each of `machines` that takes it by a run alone and
+    /// that the press doesn't hold as asked, by the press's own road
+    /// and in its record (src/pause/later.rs), which asks only while
+    /// the stop stands: one known to take a run, and one whose node
+    /// answered that the act isn't for it. One the road failed on
+    /// where the stop may have landed is asked again though the press
+    /// holds it by then. Each is asked as it is listed, in that realm,
+    /// one after another, since each is asked under the pause folder's
+    /// lock; one that fails waits the minute as after any failure.
+    /// Answers each it asked; none while the folder is held by
+    /// another, which the next look asks after. A heard stop has no
+    /// press, so nothing is asked for one.
+    pub(super) fn press_later(
+        &mut self,
+        here: Here<'_>,
+        runs: &mut dyn Runs,
+        name: &str,
+        machines: &[Reached],
+    ) -> Vec<Carried> {
+        if !is(name) {
+            return Vec::new();
+        }
+        let pressed = left_to_press(here.state, name);
+        let mut carried = Vec::new();
+        for one in machines {
+            let key = (one.machine.clone(), name.to_owned());
+            let run_alone = self.unasked.contains(&key)
+                || self.takers.iter().any(|(_, known)| *known == one.machine);
+            let owed =
+                self.pressing.contains(&key) || (run_alone && !pressed.contains(&one.machine));
+            if !owed || self.waits(&one.machine, here.at, Gift::Stop, name) {
+                continue;
+            }
+            let asked = later::asked(here.plan, here.state, name, one, runs);
+            let answered = answered_at(here, runs);
+            let failed = match asked {
+                Ok(None) => continue,
+                Ok(Some(took)) if took.failed.is_empty() => None,
+                Ok(Some(took)) => {
+                    if took.reached {
+                        self.pressing.insert(key.clone());
+                    }
+                    Some(took.failed.join("; "))
+                }
+                Err(error) => Some(format!(
+                    "couldn't hold the pause's folder to ask it to stop: {error}"
+                )),
+            };
+            if failed.is_some() {
+                self.held(&one.machine, answered);
+            } else {
+                self.pressing.remove(&key);
+                self.took(&one.machine, answered, Gift::Stop, name, None);
+            }
+            carried.push(Carried {
+                name: name.to_owned(),
+                machine: one.machine.clone(),
+                gift: Gift::Stop,
+                failed,
+            });
+        }
+        carried
+    }
+
     /// Leaves `machine` out of what is noted in `note` of Joel's stop
     /// on everything kept under `name`, and asks it nothing more of
-    /// it: its node answered that the act isn't for it, so it holds
-    /// nothing of the stop and takes none by a run.
+    /// it by its node: that answered that the act isn't for it, so it
+    /// holds nothing the carrier gave, and what it takes by a run is
+    /// the press's to ask ([`Carrier::press_later`]).
     pub(super) fn left_out(&mut self, note: &mut Note, machine: &str, name: &str) {
         note.machines
             .retain(|(reached, _)| reached.machine != machine);
