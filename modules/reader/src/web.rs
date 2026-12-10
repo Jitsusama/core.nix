@@ -237,6 +237,13 @@ pub mod tests {
             copied_into(&runtime.join("looks"), &dir.join("named")),
             "a runtime folder named by a link is read as where it leads"
         );
+        std::fs::create_dir_all(dir.join("elsewhere")).expect("a folder elsewhere");
+        let out = runtime.join("out");
+        std::os::unix::fs::symlink(dir.join("elsewhere"), &out).expect("a link out");
+        assert!(
+            copied_into(&out, &runtime),
+            "a folder named beneath the runtime folder is its copy wherever it leads"
+        );
         assert!(
             !copied_into(&dir, &runtime),
             "the folder the runtime folder is in holds none of its copies"
