@@ -19,6 +19,9 @@ pub const OTHER: &str = "other roots";
 /// The most kinds a machine may declare: a path's holders are a bit
 /// each, with these two kinds' beside them.
 pub const KINDS: usize = 62;
+/// Why a read ended where the count's stop was set, which the guard
+/// says by what set it.
+pub const STOOD_DOWN: &str = "it was stood down";
 
 /// What no root keeps, as the account names it beside the kinds.
 pub const NO_ROOT: &str = "no root";
@@ -580,22 +583,26 @@ fn sorted<'a>(store: &Store, roots: &'a [Root], kinds: &[Kind]) -> Sorted<'a> {
 /// What keeps `store`, given the roots Nix names and the kinds a
 /// machine declares, of which the first by its place that names a
 /// root's link has it. Past `KINDS` of them, the rest name nothing.
-/// None once `stop` says so, asked before each kind and each root no
-/// kind names: any account makes such roots, and each costs a walk of
-/// what it keeps.
+///
+/// # Errors
+///
+/// [`STOOD_DOWN`] once `stop` says so, asked before each kind and each
+/// root no kind names: any account makes such roots, and each costs a
+/// walk of what it keeps.
 pub fn held(
     store: &Store,
     roots: &[Root],
     kinds: &[Kind],
     stop: &dyn Fn() -> bool,
-) -> Option<Held> {
+) -> Result<Held, String> {
+    let stood_down = || STOOD_DOWN.to_owned();
     let kinds = &kinds[..kinds.len().min(KINDS)];
     let sorted = sorted(store, roots, kinds);
     // Which kinds keep each path, a bit a kind.
     let mut holders = vec![0u64; store.paths.len()];
     for (kind, from) in sorted.starts.iter().enumerate() {
         if stop() {
-            return None;
+            return Err(stood_down());
         }
         let bit = 1u64 << kind;
         reach(store, from, |place| {
@@ -608,7 +615,8 @@ pub fn held(
     let mut held = Held {
         paths,
         bytes,
-        others: others(store, &sorted.lone, &holders, kinds.len() + 1, stop)?,
+        others: others(store, &sorted.lone, &holders, kinds.len() + 1, stop)
+            .ok_or_else(stood_down)?,
         ..Held::default()
     };
     // What each kind keeps alone, and with another.
@@ -644,7 +652,7 @@ pub fn held(
         })
         .collect();
     largest_first(&mut held.kinds);
-    Some(held)
+    Ok(held)
 }
 
 /// Each of `lone`, the roots no kind names, as a holder of its own:

@@ -3,7 +3,7 @@
 
 use disk_guard::store_holders::{
     self, Declaration, Declared, Dump, Held, Holder, KINDS, Kind, Listing, NO_ROOT, OTHER, RUNNING,
-    Root, Store,
+    Root, STOOD_DOWN, Store,
 };
 use regex_lite::Regex;
 use std::cell::Cell;
@@ -396,14 +396,16 @@ fn the_sums_end_where_they_are_stood_down_and_roots_of_one_path_cost_one_walk() 
             asked.get() > most
         };
         let held = store_holders::held(&store, roots, &[], &stop);
-        (held.is_some(), asked.get())
+        (held.err(), asked.get())
     };
+    let stood_down = Some(STOOD_DOWN.to_owned());
     let two = [root("/a/result", "shell"), root("/b/result", "system")];
-    assert_eq!(asks(&two, 0), (false, 1), "stood down before any sum");
-    assert_eq!(asks(&two, 3), (false, 4), "and between two roots' walks");
-    assert_eq!(asks(&two, 4), (true, 4), "and not once the last is walked");
+    let stood = |most: usize| (stood_down.clone(), most + 1);
+    assert_eq!(asks(&two, 0), stood(0), "stood down before any sum");
+    assert_eq!(asks(&two, 3), stood(3), "and between two roots' walks");
+    assert_eq!(asks(&two, 4), (None, 4), "and not once the last is walked");
     let same = [root("/a/result", "shell"), root("/b/result", "shell")];
-    assert_eq!(asks(&same, 3), (true, 3), "two roots of one path, one walk");
+    assert_eq!(asks(&same, 3), (None, 3), "two roots of one path, one walk");
     assert_eq!(
         said(&held(&store, &same, &[]).others),
         [("/a/result", 1, 0, 42), ("/b/result", 1, 0, 42)],

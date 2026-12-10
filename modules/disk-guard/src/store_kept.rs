@@ -106,9 +106,7 @@ impl Kept {
     }
 }
 
-/// Why a read ended where the count's stop was set, which the guard
-/// says by what set it.
-pub const STOOD_DOWN: &str = "it was stood down";
+pub use crate::store_holders::STOOD_DOWN;
 
 /// One read of the store, as it is asked.
 struct Asking<'a> {
@@ -195,8 +193,7 @@ pub fn read(
     };
     let described = asking.described(keeps).or_else(again).map_err(stood_down)?;
     let roots = asking.roots(store).map_err(stood_down)?;
-    let held = held(&described, &roots, &declared.kinds(), &|| asking.stopped())
-        .ok_or_else(|| STOOD_DOWN.to_owned())?;
+    let held = held(&described, &roots, &declared.kinds(), &|| asking.stopped())?;
     if held.paths > 0 && held.unrooted_paths == held.paths {
         return Err(format!(
             "nix-store --gc --print-roots named no root in {}, so nothing would read as kept",
