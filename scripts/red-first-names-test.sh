@@ -663,11 +663,13 @@ if [[ ${counted} == 1 ]]; then
   wide=C.UTF-8
 fi
 # Both asked of BASE..BRANCH: that `holds` is red first, and that
-# the reader kept its place; then both again as `wide` has it.
+# the reader kept its place, where awk counts bytes whatever locale
+# this shell was given; then both again as `wide` has it.
 held_placed() {
   local base=$1 branch=$2 why=$3
-  expect 0 "${base}" "${branch}" "red: holds" "${why}"
-  unsaid "${base}" "${branch}" "no place kept" "${why}, by the reader, which kept its place"
+  LC_ALL=C expect 0 "${base}" "${branch}" "red: holds" "${why}"
+  LC_ALL=C unsaid "${base}" "${branch}" "no place kept" \
+    "${why}, by the reader, which kept its place"
   if [[ -n ${wide} ]]; then
     LC_ALL=${wide} expect 0 "${base}" "${branch}" "red: holds" "${why}, characters counted"
     LC_ALL=${wide} unsaid "${base}" "${branch}" "no place kept" \
@@ -898,6 +900,22 @@ commit 'fix(src): make it hold'
 expect 0 worded noted \
   "1 red first, 0 pins that passed before. Named by the plain reading alone: 0." \
   "a test the reader alone names is judged, and the plain reading alone names none"
+
+# The plain reading takes a comment's line between a test's
+# attribute and its function as no line at all, as the reading
+# before comments were read did: a test given a new name below
+# one, in a file the reader lost its place in, is named by the
+# plain reading and judged.
+git checkout -q -b parted worded
+printf '%s\n' '#!/*' '#[test]' '// said' 'fn stood() {}' '// */' > src/parted.rs
+commit 'test(src): stand'
+git checkout -q -b parted-held parted
+relaid src/parted.rs 'fn stood() {}' 'fn holds() {}'
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 parted parted-held "red: holds" \
+  "a test named anew below a comment's line, in a file the reader lost, is judged"
 
 # A reading that dies has named nothing: the run ends other than 0,
 # and no name of the other reading is said as the plain reading's
