@@ -52,8 +52,12 @@ const COUNT = /^[1-9]\d?$/u;
 const WITHIN = 6;
 
 // What rounds a word that isn't part of it, as a comma or a colon after "cell":
-// the words that matter are plain letters, read lower-cased.
+// the words that matter are plain letters, read lower-cased. And the longest
+// word rounded: none that matters is near so long with what rounds it, and
+// rounding a pasted run of marks a line long at every letter typed is the
+// read TalkAsks.js's LONGEST stops (a council, 2026-12-10).
 const ROUND = /^[^a-z0-9]+|[^a-z0-9]+$/gu;
+const LONGEST = 24;
 
 // What parts one word from the next.
 const BETWEEN = /\s+/u;
@@ -64,7 +68,8 @@ const BETWEEN = /\s+/u;
 // isn't how many or what kind (KINDS) is a cell or a session, among its first
 // WITHIN words.
 function thingIn(typed) {
-    const words = typed.slice(0, WITHIN).map(word => word.replace(ROUND, ""));
+    const words = typed.slice(0, WITHIN)
+        .map(word => word.length > LONGEST ? "" : word.replace(ROUND, ""));
     const from = POLITE.includes(words[0]) ? 1 : 0;
     const verb = VERBS.find(one => one.every((word, at) => words[from + at] === word));
     if (verb === undefined) {
@@ -83,6 +88,13 @@ function begins(text) {
     const typed = String(text ?? "").trim().toLowerCase().split(BETWEEN);
     const thing = thingIn(typed);
     return thing >= 0 && !Asks.asks(typed, thing);
+}
+
+// Whether `text` names a thing to start, asked as a question or not: a
+// start (begins) or a line the foot says goes to the void for asking
+// (TalkColon.js).
+function names(text) {
+    return thingIn(String(text ?? "").trim().toLowerCase().split(BETWEEN)) >= 0;
 }
 
 // Whether `folder` is `under` or inside it.
@@ -122,8 +134,13 @@ function placeOf(session, made, wheres) {
     return "";
 }
 
-// What may round a place's name in his words and is no part of it.
-const ROUND_PLACE = /^[("'`[<]+|[)\]>"'`.,;:!?]+$/gu;
+// What may round a place's name in his words and is no part of it: the
+// wide colon and the curly quotes' closings too, which set a task off as
+// his own colon does (TalkPuts.js's SETS_OFF), and their openings, which a
+// name pasted in them bears. Left on the name, "start a cell in
+// core.nix\uff1a mend it" named no repository and started where the
+// session works (councils, 2026-12-10).
+const ROUND_PLACE = /^[("'`[<\u2018\u201c]+|[)\]>"'`.,;:!?\uff1a\u2019\u201d]+$/gu;
 
 // The names of the zones among the node's `places`, as launcher/Wheres.js's
 // listable left them (`{ kind, name }`): what the node calls a zone and

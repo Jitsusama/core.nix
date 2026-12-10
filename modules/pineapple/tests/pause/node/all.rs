@@ -46,7 +46,7 @@ fn rooms(record: &Value) -> Vec<(String, bool)> {
 }
 
 /// How a client here that couldn't start says so.
-const UNSTARTED: &str = "mycelium can't run: Argument list too long (os error 7)";
+pub(super) const UNSTARTED: &str = "mycelium can't run: Argument list too long (os error 7)";
 
 #[test]
 fn a_stop_on_everything_is_kept_by_a_rooms_node_and_kept_as_resumed_at_its_resume() {
@@ -111,6 +111,12 @@ fn a_stop_on_everything_is_kept_by_a_rooms_node_and_kept_as_resumed_at_its_resum
          after the stop, so a keep of the stop put before it is refused whenever it \
          lands; nothing is dropped or run \
          there, the Mac runs its resume, and the stop is undone whole"
+    );
+    assert_eq!(
+        asked_with(&here, "mycelium stops keep -- mac ").len(),
+        2,
+        "and the Mac's node was asked first at the resume as at the stop: Joel's \
+         own stop knows no machine to take a run"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -215,18 +221,24 @@ fn a_room_that_kept_a_stop_on_everything_and_refuses_its_resume_is_asked_until_i
         ..machine()
     };
     pause::stop(&named, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    // The pause notes no moment its copies were sent, as one kept by a
+    // pineapple from before that note doesn't: only then does the
+    // clock alone say when a resume is sent.
+    let paused = state.join("paused/stop-all-1.json");
+    let mut unnoted = json(&paused);
+    unnoted["sent"] = Value::Null;
+    fs::write(&paused, unnoted.to_string()).expect("the note is lost");
 
     resumed(&state, 5);
     // The clock here has stepped back since, so each copy kept as resumed
-    // says it was sent before the one the room holds.
+    // says it was sent before the one the room holds, the second a
+    // moment after the first, which is noted.
     here.clock = Some(50);
-    let refused = [
-        "couldn't resume there: mycelium: refused: the record of that id there was sent \
-         at 100, later than this one's 50 (exit status: 65)"
-            .to_owned(),
-    ];
-    let paused = state.join("paused/stop-all-1.json");
-    for (at, keeps) in [(6, 2), (7, 3)] {
+    for (at, keeps, sent) in [(6, 2, 50), (7, 3, 51)] {
+        let refused = [format!(
+            "couldn't resume there: mycelium: refused: the record of that id there was \
+             sent at 100, later than this one's {sent} (exit status: 65)"
+        )];
         let undone = pause::settle(&named, &state, "here", at, &mut here).expect("settles");
         let record = json(&paused);
         assert_eq!(
@@ -380,11 +392,19 @@ fn each_machine_is_kept_as_asked_before_any_node_is_asked() {
     let peeked = first.map(|at| &here.held[at]);
     let noted = |one: &Value| one["asked"] == true;
     let asked = peeked.and_then(|record| record["machines"].as_array());
+    // Each record kept with the machines, at whatever was asked since.
+    let unstamped = |record: &&Value| record["machines"][0].is_object() && record["sent"] != 1;
     assert_eq!(
-        asked.map(|machines| machines.iter().map(noted).collect()),
-        Some(vec![true, true]),
+        (
+            asked.map(|machines| machines.iter().map(noted).collect()),
+            here.held.iter().filter(unstamped).count(),
+        ),
+        (Some(vec![true, true]), 0),
         "a stop cut off as it asks the first machine's node still owes each \
-         machine its resume, a room as the Mac: {peeked:?}"
+         machine its resume, a room as the Mac, and no record names the machines \
+         without when the stop's copies say they were sent, so its resume is sent \
+         after: {:?}",
+        here.held
     );
     let _ = fs::remove_dir_all(&state);
 }

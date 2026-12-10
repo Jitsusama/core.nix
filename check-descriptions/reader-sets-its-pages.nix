@@ -14,6 +14,7 @@
   width and on a line of its own block, kept marks waiting on the first screen for their block's
   height and written back as read, landed again from what was kept unless the file was edited,
   one kept without a height taking its block's, a set saying the file was edited only when its
-  words changed, the first width from the window kept, and the first screen setting the block
-  after a long one
+  words changed, the first width from the window kept, the first screen setting the block
+  after a long one, and a page in the runtime folder or beneath it, by name or by where a link
+  leads, asking for none of the pictures on the web it names where a page anywhere else asks
 ''

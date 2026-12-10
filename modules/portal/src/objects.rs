@@ -326,6 +326,26 @@ impl<'a, T> Place<'a, T> {
         true
     }
 
+    /// Vim's `ge`: back to the end of the word before the one it's
+    /// in, a line that holds nothing being one, or to the screen's
+    /// first square where none is before. Whether the screen held
+    /// anything before it.
+    fn goes_back_to_an_end(&mut self) -> bool {
+        let of = self.kind();
+        if self.steps_back() == Went::Nowhere {
+            return false;
+        }
+        if of != Kind::Blank && self.passes(of, true) {
+            return true;
+        }
+        while self.kind() == Kind::Blank && !self.on_an_empty_line() {
+            if self.steps_back() == Went::Nowhere {
+                break;
+            }
+        }
+        true
+    }
+
     /// Vim's `ge` as an object asks it: back to the end of the word
     /// before, or no further than the end of the line before.
     /// Whether the screen held anything before it.

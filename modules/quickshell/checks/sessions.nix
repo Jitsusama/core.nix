@@ -411,8 +411,13 @@ in
   # Reopen Them All opens only the viewer of a session pi's host brought
   # back, quietly where the last boot kept it
   # (modules/quickshell/tests/sessions-hosted-reopen.qml), with the node and
-  # niri stood in. Its last stages walk plain pis too, since only this case
-  # has a realm, a node and a niri that opens windows.
+  # niri stood in. Its last stages walk plain pis too, and begin them
+  # through the node, since only this case has a realm, a node and a niri
+  # that opens windows: what follows each answer of the node's, one that
+  # never comes and one for another session among them, a hold a
+  # viewer's command names, one of no plain id, one whose session comes
+  # back with no window, and the order those with no kept place are
+  # walked in. Its timers are fired by hand, their own spans out of reach.
   a-hosted-viewer-reopens-where-it-was =
     let
       inherit (reopenStandIns)

@@ -31,7 +31,11 @@
   # drawn already, by the counts, frames and word it says. The daemon is
   # told of the realm's map, so a session's Map act, a step inside it,
   # has a link, and a stand-in for xdg-open, which the sandbox has none
-  # of, writes what it was asked to open where the cases read it.
+  # of, writes what it was asked to open where the cases read it. The
+  # reader's provider, which the account's shell holds, is given a
+  # stand-in for its program, which writes what it was asked to read
+  # there too, marked as the reader's, so the markdown copy of a room's
+  # file is seen read by it.
   an-agents-return-does-its-harmless-act-on-niri = launcherOnNiri {
     name = "an-agents-return-does-its-harmless-act-on-niri";
     tests = ../tests/agents-on-niri-test.py;
@@ -44,7 +48,13 @@
     ];
     inputs = [
       (pkgs.writeShellScriptBin "xdg-open" ''printf '%s\n' "$@" >> "$XDG_RUNTIME_DIR/opened"'')
+      (pkgs.writeShellScriptBin "read-in-the-reader" ''
+        printf 'reader:%s\n' "$@" >> "$XDG_RUNTIME_DIR/opened"
+      '')
     ];
+    # Over the account's own (../../reader/home.nix), which would open a
+    # window no case looks for.
+    shell.launcher.providers.reader.reader = lib.mkForce "read-in-the-reader";
     given = [
       "MYCELIUM=${lib.getExe self.inputs.mycelium.packages.x86_64-linux.default}"
       "AGENTS=${lib.getExe (pkgs.callPackage ../../agents/package.nix { })}"
@@ -598,7 +608,8 @@
   # makes and tests/talk-thread.qml holds it to, and a line that begins a
   # start, which TalkStarts.js reads and tests/talk-starts.qml holds it to, its
   # seed's rows read by what launcher/Sprouting.js counts as never seen and its
-  # foot said in Agents' own words, copied beside it as words.json, and the
+  # foot said in Agents' own words, copied beside it as words.json, the word a
+  # colon after would start a line that asks by, which TalkColon.js tries, and the
   # session a line is said over where the agents daemon names none, which
   # TalkOver.js reads and tests/talk-over.qml holds it to, and where a start
   # that says no place begins, which TalkWhere.js asks him and
@@ -618,6 +629,7 @@
       ${copied [
         "SessionTalks.js"
         "TalkAsks.js"
+        "TalkColon.js"
         "TalkLine.js"
         "TalkOver.js"
         "TalkPuts.js"
@@ -627,6 +639,7 @@
         "launcher/Sprouting.js"
       ]}
       cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${../../../tests/lib/Beside.js} Beside.js
       cp ${(import ../launcher/words.nix).places.agents} words.json
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1

@@ -246,16 +246,42 @@ in
   # Deletes leave metadata chunks part empty too, and the room they hold
   # empty reads as used, so with enough of the disk in no chunk the same
   # script packs them and gives the emptied ones back. It runs at night,
-  # so a balance's reads and writes never land on a call:
-  # the timer fires at 03:00, and the script itself balances only from
+  # so a balance's reads and writes seldom land on someone's work, and
+  # where someone is at the machine it waits for them to go: it reads
+  # the mark an account's session keeps while its owner is there
+  # (`someone-at-the-machine` in the account's runtime folder), balances
+  # only with none, and ends a step under way within seconds of one
+  # appearing, to run it again once they have gone. A balance holds
+  # every write to the chunks it moves, which someone typing feels as
+  # the machine stopping. A night someone is there until 06:00 balances
+  # nothing, says so and ends well, and each wait is said as it begins
+  # and as it ends. The mark is narrower than what a
+  # followed switch waits on (an unlocked session too): hands off the
+  # keys two minutes reads as gone, which a balance may take since it
+  # ends at the next key, and a session left unlocked all night doesn't
+  # keep the disk from being mended.
+  # A step moves a few chunks, ten of data or four of metadata, and is
+  # gone over again while it moved that many and left more room, so one
+  # ended for someone loses little, and each says what it moved. Under
+  # a fifth of the room wanted in no chunk the disk can't wait for
+  # whoever is there: data chunks are then balanced with them there, a
+  # chunk at a time with ten seconds between, until that fifth is in no
+  # chunk, and the night says what was in no chunk before and after.
+  # Metadata chunks are packed only with nobody there.
+  # The timer fires at 03:00, and the script itself balances only from
   # 01:00 to 06:00, ending a step still running at 06:00, since a laptop
   # asleep at 03:00 fires it on waking and a switch can fire it at any
   # hour. Its own 06:00 bounds it; systemd's bound is the longest night,
   # six hours from 01:00 when the clocks go back, and the minute a step
-  # is given to die, so it never fails a night the script would end well. Stopping it cancels
-  # the balance, as the kernel does for a balance whose process is dying. The weights put
-  # it behind other work wherever io.cost or the processor's shares hold;
-  # an NVMe disk's own scheduler honours no I/O class.
+  # is given to die, so it never fails a night the script would end well.
+  # Stopping it cancels the balance, as the kernel does for a balance
+  # whose process is dying. The weights put it behind other work wherever
+  # io.cost or the processor's shares hold; an NVMe disk's own scheduler
+  # honours no I/O class. What a step says is kept in the unit's runtime
+  # folder, in memory, since a disk short of room may take no new file.
+  # The unit reads the accounts' runtime folders as root, so it sets
+  # nothing that hides them, maps root to another account or runs it
+  # as one: a folder it couldn't look in is taken for someone there.
   config.systemd.services.chunks-given-back = {
     description = "Give back the chunks Btrfs holds empty";
     restartIfChanged = false;
@@ -263,6 +289,7 @@ in
       Type = "oneshot";
       ExecStart = "${chunksGivenBack}/bin/chunks-given-back /";
       TimeoutStartSec = "6h 5min";
+      RuntimeDirectory = "chunks-given-back";
       Slice = "background.slice";
       CPUWeight = 1;
       IOWeight = 1;

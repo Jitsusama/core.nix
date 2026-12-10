@@ -1217,6 +1217,90 @@ onLinux {
       "Core's locked mycelium doesn't keep carry-guards.nix's guards, so every machine on core's lock would stop carrying: change the patterns there to the lines it has, or lock a mycelium with them. What the switch would say: ${missing self.inputs.mycelium}"
       (keepsTheLed self.inputs.mycelium);
 
+  # A Reopen reads three things of mycelium's as text
+  # (modules/quickshell/SessionStarts.js): the two phrases its node
+  # refuses a start in where the session stands already, each refusal
+  # led by the session as it was asked, and how many windows a hold says
+  # are joined to it. A lock moving to a mycelium that words or leads a
+  # refusal another way would have the shell take it for a node that
+  # began none, and begin a second pi on the session's log; one naming
+  # `joined` another way would have each Reopen open another window. So
+  # the lock's own source is held to the two phrases as it defines them,
+  # to the lines that make the refusals a Reopen meets, led by the
+  # session, and to the field; and the shell's to its reading. A source
+  # with neither file, and one with both reworded and the phrases only in
+  # comments, are each shown lacking every line. What it doesn't hold:
+  # the name `joined` is written under in a listing, should it be renamed
+  # as it is written, and the listing's `id` and `command`.
+  a-reopen-reads-its-lock-s-words =
+    let
+      lacking = lib.filter (one: !(lib.hasInfix one.holds one.text));
+      shell = builtins.readFile ../quickshell/SessionStarts.js;
+      said = map (one: one.said) (lacking (locked self.inputs.mycelium ++ read));
+      locked =
+        source:
+        let
+          read =
+            file: if builtins.pathExists "${source}/${file}" then builtins.readFile "${source}/${file}" else "";
+        in
+        [
+          {
+            said = "src/node/mod.rs has no \", so it isn't reopened\"";
+            text = read "src/node/mod.rs";
+            holds = "const NOT_REOPENED: &str = \", so it isn't reopened\";";
+          }
+          {
+            said = "src/node/mod.rs has no \" is being reopened on \"";
+            text = read "src/node/mod.rs";
+            holds = "const BEING_REOPENED: &str = \" is being reopened on \";";
+          }
+          {
+            said = "src/node/mod.rs no longer leads its held refusal with the session";
+            text = read "src/node/mod.rs";
+            holds = "format!(\"{shown} is held on {machine} already{NOT_REOPENED}\")";
+          }
+          {
+            said = "src/node/mod.rs no longer leads its still-live refusal with the session";
+            text = read "src/node/mod.rs";
+            holds = "\"{shown} is still live on {machine}{NOT_REOPENED}\"";
+          }
+          {
+            said = "src/node/mod.rs no longer leads its being-reopened refusal with the session";
+            text = read "src/node/mod.rs";
+            holds = "\"{}{BEING_REOPENED}{} already\",";
+          }
+          {
+            said = "src/node/mod.rs no longer says a refused session as it was asked";
+            text = read "src/node/mod.rs";
+            holds = "let shown = asked.escape_debug();";
+          }
+          {
+            said = "src/hold/mod.rs's hold has no `joined`";
+            text = read "src/hold/mod.rs";
+            holds = "pub joined: Option<u32>,";
+          }
+        ];
+      read = [
+        {
+          said = "SessionStarts.js no longer reads the two refusals as written here";
+          text = shell;
+          holds = "/, so it isn't reopened$| is being reopened on /u";
+        }
+        {
+          said = "SessionStarts.js no longer reads a hold's `joined`";
+          text = shell;
+          holds = "Number(held.joined) > 0";
+        }
+      ];
+    in
+    assert lib.assertMsg (lib.all (source: lib.length (lacking (locked source)) == 7) [
+      ./tests/stale-mycelium/without
+      ./tests/stale-mycelium/reworded-reopen
+    ]) "a-reopen-reads-its-lock-s-words: a source with none of the seven was read as holding one";
+    holds "a-reopen-reads-its-lock-s-words"
+      "A Reopen reads words core's locked mycelium no longer says, so it would begin a second pi on a session's log or open a window at each press: ${lib.concatStringsSep "; " said}. Change SessionStarts.js and this check to the lock's words together."
+      (said == [ ]);
+
   # A machine's node carries only from a mycelium that keeps the person's
   # and the leading sessions in place. Each stand-in lacking a guard says
   # which of its files lack one, and all but two lack one in one file
@@ -1543,6 +1627,128 @@ onLinux {
         && lib.any (line: builtins.match "[[:space:]]*recalls_with: Option<Words>,.*" line != null) (
           lockedLines "main.rs"
         )
+      );
+
+  # A lending machine told tokens to feed hands its home realm's node a
+  # store file of them beside its lend, and one feeding none hands no
+  # such file; a machine told a command for the secrets other machines'
+  # sessions ask hands its home realm's node the command's words as one
+  # JSON list, and one told none hands none. A further realm's node is
+  # handed neither. A command for secrets named by no absolute path is
+  # refused, as is a list of no words or a word a unit would rewrite, and
+  # a token's command of no words. It proves what the node is handed, not
+  # what the commands mint or answer.
+  mycelium-feeds-and-asks-where-told =
+    holds "mycelium-feeds-and-asks-where-told"
+      "A lending machine told tokens to feed doesn't hand its home realm's node a store file of them after --feeds, one feeding none hands one, a machine told a command for secrets doesn't hand its home realm's node its words as one JSON list after --secret-asks-with, one told none hands one, a further realm's node is handed either, a command for secrets named by no absolute path isn't refused, or a list of no words, a word a unit would rewrite or a token's command of no words is taken."
+      (
+        let
+          asker = [
+            "${builtins.storeDir}/a-node/bin/node"
+            "${builtins.storeDir}/a-harness/scripts/pi-room-ask.ts"
+            "file"
+          ];
+          feeds = {
+            forge.command = [
+              "${builtins.storeDir}/a-mint/bin/mint"
+              "token"
+            ];
+            gateway = {
+              command = [
+                "${builtins.storeDir}/a-dev/bin/dev"
+                "tokens"
+              ];
+              every_s = 1800;
+            };
+          };
+          told = both // {
+            lend = lending // {
+              inherit feeds;
+            };
+            secretAsksWith = asker;
+          };
+          units = (linux told).systemd.user.services;
+          words = node: lib.splitString " " (toString node.Service.ExecStart);
+          after =
+            flag: node:
+            let
+              said = words node;
+              at = lib.lists.findFirstIndex (word: word == flag) null said;
+            in
+            if at == null || at + 1 >= lib.length said then null else lib.elemAt said (at + 1);
+          fed = after "--feeds" units.mycelium;
+          hands = flag: node: lib.elem flag (words node);
+          refused =
+            home:
+            lib.any (
+              one: !one.assertion && lib.hasInfix "jitsusama.mycelium.secretAsksWith " one.message
+            ) home.assertions;
+          # The home realm's node told `said` for secrets, forced whole so
+          # words the option's type refuses fail here.
+          asksTold =
+            said:
+            let
+              line =
+                toString
+                  (linux (links // { secretAsksWith = said; })).systemd.user.services.mycelium.Service.ExecStart;
+            in
+            builtins.deepSeq line line;
+          feedsTold =
+            said:
+            let
+              line =
+                toString
+                  (linux (
+                    both
+                    // {
+                      lend = lending // {
+                        feeds = said;
+                      };
+                    }
+                  )).systemd.user.services.mycelium.Service.ExecStart;
+            in
+            builtins.deepSeq line line;
+          lendingAlone = (linux (both // { lend = lending; })).systemd.user.services;
+        in
+        fed != null
+        && lib.hasPrefix "${builtins.storeDir}/" fed
+        && lib.hasSuffix "-mycelium-feeds.json" fed
+        && hands "--lend" units.mycelium
+        && lib.hasInfix " --secret-asks-with ${lib.escapeShellArg (builtins.toJSON asker)} " (
+          toString units.mycelium.Service.ExecStart
+        )
+        && !(hands "--feeds" units.mycelium-other)
+        && !(hands "--secret-asks-with" units.mycelium-other)
+        && hands "--lend" lendingAlone.mycelium
+        && !(hands "--feeds" lendingAlone.mycelium)
+        && !(hands "--secret-asks-with" lendingAlone.mycelium)
+        && !refused (linux told)
+        && refused (
+          linux (
+            links
+            // {
+              secretAsksWith = [
+                "node"
+                "/a/file"
+              ];
+            }
+          )
+        )
+        && lib.all (wrong: !(builtins.tryEval (asksTold wrong)).success) [
+          [ ]
+          [ "/bin/an asker" ]
+          [
+            "/bin/asker"
+            "%h/file"
+          ]
+          [
+            "/bin/asker"
+            "a\"word"
+          ]
+        ]
+        && !(builtins.tryEval (feedsTold {
+          forge.command = [ ];
+        })).success
       );
 
   # A machine's nodes say whether the person is at it only from a file

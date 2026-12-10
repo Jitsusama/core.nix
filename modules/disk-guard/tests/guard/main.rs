@@ -22,6 +22,8 @@ mod counting;
 #[cfg(target_os = "linux")]
 mod counting_by_night;
 #[cfg(target_os = "linux")]
+mod counting_held;
+#[cfg(target_os = "linux")]
 mod counting_kinds;
 mod counting_said;
 mod counting_times;
@@ -135,6 +137,7 @@ mod words;
 mod workspaces;
 #[cfg(target_os = "linux")]
 mod writers;
+mod written;
 
 /// A config whose passes never rest, so a scenario never waits out a
 /// commit. How a pass rests is `pace.rs`'s to show, on a clock of its own.

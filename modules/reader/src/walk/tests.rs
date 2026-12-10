@@ -1,3 +1,4 @@
+use super::pictures::read_whole;
 use super::tables::is_figure;
 use super::{Costs, Pieces, picture_kind, program};
 use crate::world::PageWorld;
@@ -5,10 +6,16 @@ use crate::world::PageWorld;
 /// The Typst program a page called notes walks to, set for a whole
 /// window, with nothing of it set before.
 fn walked(world: &PageWorld, markdown: &str) -> String {
+    walked_in(world, markdown, None)
+}
+
+/// The same, for a page in the folder `base`, which its pictures' paths
+/// start from and which says whether it is a copy.
+fn walked_in(world: &PageWorld, markdown: &str, base: Option<&std::path::Path>) -> String {
     program(
         markdown,
         "notes",
-        None,
+        base,
         &Pieces::new(),
         world,
         crate::page::Width::whole(),
@@ -143,6 +150,114 @@ fn a_quote_and_an_alert_hold_only_their_words() {
     assert!(
         !typst.contains("#\" \""),
         "a blank line between blocks: {typst}"
+    );
+}
+
+/// What a copy's box says after what its picture shows.
+const UNSHOWN: &str = "not shown: this page is a copy of another machine's words";
+
+#[test]
+fn a_copy_reads_no_file_its_words_name_and_its_box_says_why() {
+    let world = PageWorld::new(&[], std::path::Path::new("/nowhere"));
+    let own = crate::test_folder::TestFolder::new("walk-plate");
+    let plate = own.join("plate.svg");
+    std::fs::write(&plate, "<svg xmlns=\"http://www.w3.org/2000/svg\"/>").expect("a plate");
+    let walk = |markdown: &str, base: &std::path::Path| walked_in(&world, markdown, Some(base));
+    let by_path = format!("![A plate]({})\n", plate.display());
+    for named in ["![A plate](plate.svg)\n", by_path.as_str()] {
+        let his = walk(named, &own);
+        assert!(
+            his.contains("#pic(\"/pictures/0.svg\", \"A plate\""),
+            "a page of his own shows the file {named} names: {his}"
+        );
+    }
+    let runtime = crate::web::tests::runtime();
+    let copied = walk(&by_path, &runtime);
+    assert!(
+        copied.contains(&format!("#picture(\"A plate ({UNSHOWN})\")")),
+        "a copy's picture in a file is a box saying what it shows and why it isn't: {copied}"
+    );
+    assert!(
+        !copied.contains("#pic("),
+        "a copy had the file its words name read: {copied}"
+    );
+    let unsaid = walk(&format!("![]({})\n", plate.display()), &runtime);
+    assert!(
+        unsaid.contains(&format!("#picture(\"A picture, {UNSHOWN}\")")),
+        "a copy's picture that says nothing of itself still says why it isn't shown: {unsaid}"
+    );
+    let missing = walk("![A plate](missing.svg)\n", &own);
+    assert!(
+        missing.contains("#picture(\"A plate\")"),
+        "a page of his own says only what a missing picture shows: {missing}"
+    );
+}
+
+#[test]
+fn a_pictures_file_is_read_only_where_it_is_a_file_of_a_pictures_weight() {
+    let own = crate::test_folder::TestFolder::new("walk-weight");
+    let plate = own.join("plate.svg");
+    std::fs::write(&plate, "<svg/>").expect("a plate");
+    assert_eq!(
+        read_whole(&plate).as_deref(),
+        Some(b"<svg/>".as_slice()),
+        "a file of a picture's weight is read whole"
+    );
+    let heavy = own.join("heavy.svg");
+    std::fs::File::create(&heavy)
+        .and_then(|file| file.set_len(crate::web::AT_MOST + 1))
+        .expect("a file one byte over a picture's weight");
+    assert_eq!(
+        read_whole(&heavy).map(|bytes| bytes.len()),
+        None,
+        "a file one byte over a picture's weight was read"
+    );
+    let most = own.join("most.svg");
+    std::fs::File::create(&most)
+        .and_then(|file| file.set_len(crate::web::AT_MOST))
+        .expect("a file of just a picture's weight");
+    assert_eq!(
+        read_whole(&most).map(|bytes| u64::try_from(bytes.len()).ok()),
+        Some(Some(crate::web::AT_MOST)),
+        "a file of just a picture's weight wasn't read whole"
+    );
+    for none in [
+        own.to_path_buf(),
+        own.join("missing.svg"),
+        "/dev/zero".into(),
+    ] {
+        assert_eq!(
+            read_whole(&none).map(|bytes| bytes.len()),
+            None,
+            "{} was read as a picture's file",
+            none.display()
+        );
+    }
+}
+
+#[test]
+fn a_copy_in_the_runtime_folder_asks_for_none_of_the_pictures_it_names() {
+    let world = PageWorld::new(&[], std::path::Path::new("/nowhere"));
+    let own = crate::test_folder::TestFolder::new("walk-own");
+    let walk = |markdown: &str, base: &std::path::Path| walked_in(&world, markdown, Some(base));
+    let copied = "https://reader.invalid/named-by-a-copy.png";
+    let boxed = walk(
+        &format!("![What it shows]({copied})\n"),
+        &crate::web::tests::runtime(),
+    );
+    assert!(
+        boxed.contains(&format!("#picture(\"What it shows ({UNSHOWN})\")")),
+        "a copy's picture on the web is a box saying what it shows and why it isn't: {boxed}"
+    );
+    assert!(
+        !crate::web::asked(copied),
+        "a copy in the runtime folder had {copied} asked for"
+    );
+    let his = "https://reader.invalid/named-by-his-own.png";
+    walk(&format!("![What it shows]({his})\n"), &own);
+    assert!(
+        crate::web::asked(his),
+        "a page in a folder of his own never had {his} asked for"
     );
 }
 

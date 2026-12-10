@@ -530,7 +530,7 @@ fn the_journal_says_how_many_places_a_measure_rested_and_each_costly_walk() {
 pub(super) mod on_a_machine {
     use super::{COSTLY, HOUR};
     use crate::cli::Machine;
-    use crate::counting_by_night::until;
+    use crate::counting_by_night::{until, until_or};
     use crate::daemon::{Home, walks, wall};
     use std::fs;
     use std::path::Path;
@@ -668,16 +668,27 @@ pub(super) mod on_a_machine {
         until(&mut guard, began + HOUR, &cleared);
         // Whichever measure comes after the clear, one the disk's own
         // movement began before it or not, the holder says no day once
-        // one walked the place.
-        until(&mut guard, began + 7.0 * HOUR, &|| {
-            scratch(&home)["as_of"].is_null()
-        });
-        let walked = walks(&home, "holders");
-        assert_eq!(
-            walked.last().map(|walk| &walk["rested"]),
-            Some(&serde_json::json!(0)),
-            "a place a clear took from rested all the same: {walked:?}"
-        );
+        // one walked the place, and that measure's line says none
+        // rested. The status can say the size a step before the line
+        // is journalled, while the measure's thread has ended and the
+        // guard has yet to take it up (`measure_holders`), so the wait
+        // is for the two together. A guard that rested the place all
+        // the same shows neither, and fails here saying which.
+        let none_rested = || {
+            let walked = walks(&home, "holders");
+            walked.last().is_some_and(|walk| walk["rested"] == 0)
+        };
+        let sized_anew = || scratch(&home)["as_of"].is_null() && none_rested();
+        let unmet = || {
+            let (holder, walked) = (scratch(&home), walks(&home, "holders"));
+            let which = match (holder["as_of"].is_null(), none_rested()) {
+                (false, false) => "the holder still says a day and the last measure rested it",
+                (false, true) => "the holder still says the day its size is of",
+                (true, _) => "the last measure's line doesn't say none rested",
+            };
+            format!("a place a clear took from wasn't sized anew: {which}: {holder} {walked:?}")
+        };
+        until_or(&mut guard, began + 7.0 * HOUR, &sized_anew, &unmet);
         let sized = scratch(&home);
         assert!(
             matches!(sized["bytes"].as_u64(), Some(bytes) if bytes < 1 << 20),

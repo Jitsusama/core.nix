@@ -1,6 +1,8 @@
 //! What a guard's own thread does at each beat: its status's heartbeat,
 //! and besides it the least of each disk it watches that was in use
-//! each day (`crate::least`) and, for the account's guard, the read of
+//! each day (`crate::least`), for the machine's guard what each disk
+//! was written each day (`crate::written`) and, for the account's
+//! guard, the read of
 //! swap that keeps each day's most (`crate::swap`). One keeper of swap
 //! is enough for a machine, and the account's guard is the one whose
 //! state its own account can read; a disk's least is kept by each guard
@@ -25,16 +27,21 @@ fn watched(beaten: &Mutex<Option<Status>>) -> Vec<PathBuf> {
     disks.map(|disk| disk.path.clone()).collect()
 }
 
+/// What the status `beaten` holds of each disk, its wear among it:
+/// nothing until this guard has a status of its own.
+fn disks(beaten: &Mutex<Option<Status>>) -> Vec<crate::disks::DiskStatus> {
+    let beaten = beaten.lock().unwrap_or_else(PoisonError::into_inner);
+    beaten
+        .as_ref()
+        .map_or_else(Vec::new, |status| status.disks.clone())
+}
+
 /// The disk the place `path` is on and what it has in use, read of one
-/// disk: the disk is asked before the measure and after, and where the
-/// two differ, as when a mount lands between them, neither is kept,
-/// since the bytes of one disk would be kept as a day of the other.
-/// None where either won't say.
+/// disk (`least::of_one_disk`). None where either won't say.
 fn read(path: &Path) -> Option<(u64, u64)> {
-    let disk = crate::pool::pool(path).ok()?;
-    let space = crate::sys::space(path).ok()?;
-    let still = crate::pool::pool(path).ok()? == disk;
-    still.then(|| (disk, space.total.saturating_sub(space.free)))
+    let disk = || crate::pool::pool(path).ok();
+    let space = || crate::sys::space(path).ok();
+    crate::least::of_one_disk(disk, || space().map(|space| (space.total, space.free)))
 }
 
 impl Guard {
@@ -49,6 +56,13 @@ impl Guard {
         let meminfo = self.processes.join("meminfo");
         let mut swap = (self.config.scope == Scope::User)
             .then(|| crate::swap::Keeper::new(self.state().to_owned(), meminfo));
+        // The machine's guard is the one that asks the disks' health,
+        // which only root may. The disks are the kernel's, in the `sys`
+        // beside its `proc`.
+        let mut written = shared.then(|| {
+            let block = self.processes.with_file_name("sys").join("block");
+            crate::written::Keeper::new(self.state().to_owned(), self.processes.clone(), block)
+        });
         Box::new(move || {
             beat();
             let now = wall_now();
@@ -58,11 +72,14 @@ impl Guard {
             // named it is a folder on the disk beneath, which says that
             // disk's number: its reading is kept as that disk's, beside
             // the days of its own.
-            let disks = watched(&beaten).into_iter().map(|path| {
+            let places = watched(&beaten).into_iter().map(|path| {
                 let read = read(&path);
                 (path, read)
             });
-            least.beat(now, disks);
+            least.beat(now, places);
+            if let Some(written) = written.as_mut() {
+                written.beat(now, &disks(&beaten));
+            }
             if let Some(swap) = swap.as_mut() {
                 swap.beat(now);
             }

@@ -52,12 +52,18 @@
   # Data chunks are balanced only while too little of the disk is in no
   # chunk, a step fuller each time, stopping as soon as enough is free,
   # and metadata chunks are packed only with enough in no chunk and while
-  # they hold empty more than half of what's in them.
+  # they hold empty more than half of what's in them. A step moves a
+  # few chunks and is gone over again while it gives more. Neither is
+  # balanced while someone is at the machine: a step under way is ended
+  # as they come, and run again once they have gone. Only data chunks
+  # with under a fifth of the room wanted in no chunk don't wait: they
+  # are balanced a chunk at a time with someone there, up to that fifth.
   chunks-are-given-back-only-while-short =
     pkgs.runCommandLocal "chunks-are-given-back-only-while-short" { }
       ''
         PATH=${pkgs.gawk}/bin:$PATH ${pkgs.bash}/bin/bash \
-          ${./chunks-given-back-check.sh} ${./chunks-given-back.sh}
+          ${./chunks-given-back-check.sh} ${./chunks-given-back.sh} \
+          ${./chunks-given-back-stand-ins.sh}
         touch $out
       '';
 
@@ -103,7 +109,8 @@
     );
 
   # The root's empty chunks are given back each night, from a bounded unit
-  # that waits behind other work.
+  # that waits behind other work, keeps what a step says in memory and can
+  # read the mark each account keeps while someone is at the machine.
   chunks-are-given-back-each-night =
     let
       machine = bareNixos [
@@ -118,9 +125,31 @@
       service = machine.config.systemd.services.chunks-given-back.serviceConfig;
       timer = machine.config.systemd.timers.chunks-given-back;
       inherit (timer) timerConfig;
+      # What would keep the unit from seeing an account's mark: a setting
+      # that hides the accounts' runtime folders or puts others in their
+      # place, and one that runs it as an account that may not look in
+      # them. One set to false hides nothing.
+      hides =
+        name:
+        (service.${name} or false) != false
+        && (service.${name} or false) != "no"
+        && (service.${name} or false) != "off";
+      unseen = lib.filter hides [
+        "PrivateUsers"
+        "ProtectHome"
+        "DynamicUser"
+        "User"
+        "InaccessiblePaths"
+        "TemporaryFileSystem"
+        "RootDirectory"
+        "RootImage"
+      ];
     in
     holds "chunks-are-given-back-each-night"
-      "The root's empty data chunks aren't given back by night, bounded and behind other work."
+      (
+        "The root's empty chunks aren't given back each night by a bounded unit behind other"
+        + " work, which keeps a step's words in its runtime folder and can see each account's mark."
+      )
       (
         lib.hasSuffix "/bin/chunks-given-back /" service.ExecStart
         && service.Type == "oneshot"
@@ -131,6 +160,8 @@
         && service.TimeoutStartSec == "6h 5min"
         && service.IOWeight == 1
         && service.CPUWeight == 1
+        && (service.RuntimeDirectory or "") == "chunks-given-back"
+        && unseen == [ ]
       );
 }
 # What follows builds Linux's disk unlocking, which a Mac has none of.

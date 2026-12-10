@@ -1931,12 +1931,18 @@ Scope {
     // one he didn't open himself; over a launcher in use it says nothing (inUse). goToCell's,
     // and a look's Go in Now, which runs once the launcher has shut, while he may be typing
     // into the terminal he expected, and a session's own Go To made before it was heard.
+    // As an act asked from outside runs, its walk is told why and nothing opens: the word
+    // waits for no opening then (tellOnOpen), so the launcher came up saying nothing.
     // Whether it said so.
     function toldGone(moved) {
         if (inUse())
             return false;
         const gone = goneSaid(moved);
         toldThat(gone.gone, gone.why);
+        if (walking) {
+            walkRefused(gone.why);
+            return true;
+        }
         intoAgentsToTell();
         prompt.linked();
         return true;
@@ -2268,7 +2274,9 @@ Scope {
     // the launcher to be gone (runOnceGone) runs once its walk has answered
     // done, and runs as walked all the same (ranWalkedLater), so what it
     // tells as it runs waits for no opening either: the journal alone says
-    // it refused. `walkAsked` is the act as the journal names it where the
+    // so, that it was refused where it told the walk why (walkRefused) and
+    // how many words were dropped where it told the foot (walkDropped).
+    // `walkAsked` is the act as the journal names it where the
     // walk was asked (ActsSaid.pathShown), so a line about what it told
     // names the same act, never the words.
     property var walkTold: null
@@ -2294,9 +2302,10 @@ Scope {
         }
     }
     // Runs an act a walk from outside left for the launcher to be gone,
-    // as walked: its walk answered done before it ran, so what it was
-    // refused for is said in the journal alone, by how many whys and for
-    // which act, never the words, which a session may have written.
+    // as walked, whichever road asked it, the catalogue's run or a
+    // terminal's do: its walk answered done before it ran, so that it was
+    // refused is said in the journal alone, for which act, never the words,
+    // which a session may have written.
     function ranWalkedLater(act, asked) {
         laterWalked += 1;
         const why = walkedRun(() => act.run(), asked);
@@ -2661,7 +2670,7 @@ Scope {
         if (act.now)
             return ran(now);
         if (act.later) {
-            runOnceGone(act, shown);
+            runOnceGone(act, shown, asked);
             return ran("");
         }
         return ran(walkedRun(() => act.run(), asked));

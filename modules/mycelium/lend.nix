@@ -251,5 +251,47 @@ lib.types.submodule {
       );
       description = "The budgets a machine may be lent through, by name.";
     };
+    feeds = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            command = lib.mkOption {
+              # Each a word that holds no line break, so the file the node
+              # reads says the command as it is said here.
+              type = lib.types.nonEmptyListOf (lib.types.strMatching "[^\n]+");
+              example = [
+                "/run/current-system/sw/bin/mint"
+                "token"
+              ];
+              description = ''
+                The command that mints the token here, its program first and
+                by its absolute path, as the node runs it whole.
+              '';
+            };
+            every_s = lib.mkOption {
+              type = lib.types.nullOr lib.types.ints.positive;
+              default = null;
+              description = ''
+                How many seconds a token minted stands for, for a command
+                whose token says no expiry of its own; null for one whose
+                token says its own.
+              '';
+            };
+          };
+        }
+      );
+      default = { };
+      example = lib.literalExpression ''
+        {
+          forge.command = [ "/run/current-system/sw/bin/mint" "token" ];
+        }
+      '';
+      description = ''
+        The tokens the node feeds the machines it lends to, beside their
+        lend, each by the name a worker writes it as, with the command
+        that mints it here. The node is told them in a store file of their
+        own, as it is told the lend; none, as by default, feeds none.
+      '';
+    };
   };
 }

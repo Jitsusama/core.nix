@@ -46,7 +46,8 @@
       sessions = singleton "Sessions.qml" ''
         readonly property string machine: "anchor"
         readonly property string realm: "personal"
-        function startOn(on, quest, folder, realm) {}
+        property var startedOn: null
+        function startOn(on, quest, folder, realm) { startedOn = [on, quest, folder, realm]; }
       '';
     in
     # Kept in Nix because each line copies a file Nix gives it beside the

@@ -177,7 +177,7 @@ does = "Right a square"
 act = "right"
 group = "moving"
 
-# The six that go by words are a group of their own inside Moving: the
+# The eight that go by words are a group of their own inside Moving: the
 # launcher lists no more than thirteen rows at a level, and with the two
 # that go by paragraphs Moving's own would be fourteen.
 [[key]]
@@ -213,6 +213,18 @@ group = "moving/words"
 [[key]]
 chord = "E"
 does = "To an end before a blank"
+group = "moving/words"
+
+# Back to the end of the word before, as his editor's two go after g:
+# a line that holds nothing is a stop, as it is for w and b.
+[[key]]
+chord = "g e"
+does = "Back to the end of the word before"
+group = "moving/words"
+
+[[key]]
+chord = "g E"
+does = "Back to an end before a blank"
 group = "moving/words"
 
 # To a letter of the cursor's line, as his editor's go to one: the key
@@ -258,18 +270,41 @@ group = "moving/letters"
 chord = "0"
 does = "To the line's start"
 act = "line-start"
-group = "moving"
+group = "moving/lines"
 
 [[key]]
 chord = "^"
 does = "To the line's first letter"
-group = "moving"
+group = "moving/lines"
+
+# To the first letter of another line, as his editor's go: a count
+# before + or - is that many lines down or up, and one before _ is one
+# fewer lines down, so _ alone goes where ^ does. A line the screen
+# wrapped and a closed fold are one line each, no fold is opened, and
+# where no line is that way the cursor stays.
+[[key]]
+chord = "+"
+does = "Down to the next line's first letter"
+group = "moving/lines"
 
 [[key]]
+chord = "-"
+does = "Up to the first letter of the line before"
+group = "moving/lines"
+
+[[key]]
+chord = "_"
+does = "To the first letter; after a count, one fewer lines down"
+group = "moving/lines"
+
+# A count before it is of lines, as his editor's: 3 $ is the end of
+# the line two below, a line the screen wrapped and a closed fold one
+# each. After it j and k keep to each line's end.
+[[key]]
 chord = "$"
-does = "To the line's end"
+does = "To the line's end; after a count, to that many lines' end"
 act = "line-end"
-group = "moving"
+group = "moving/lines"
 
 # By paragraphs, as his editor's } and { go: to the next line that holds
 # nothing or the one before, over a closed fold the cursor is on, and to
@@ -326,53 +361,56 @@ group = "moving"
 # short of one. A line on and a screen on go past the cell's last
 # line as his editor's go past a buffer's end, to that line on the
 # view's first row with rows of nothing under it, which fill as the
-# cell goes on.
+# cell goes on. A count before a line on or back is that many lines,
+# and one before a screen that many screens. One before half a screen
+# is the lines half a screen is from then on, as Vim's `scroll` is,
+# until the cell has other rows.
 
 [[key]]
 chord = "Ctrl+E"
-does = "The view down a line"
+does = "The view down a line, or a count of them"
 act = "scroll-down"
 group = "scrolling"
 
 [[key]]
 chord = "Ctrl+Y"
-does = "The view up a line"
+does = "The view up a line, or a count of them"
 act = "scroll-up"
 group = "scrolling"
 
 [[key]]
 chord = "Ctrl+D"
-does = "Down half a screen"
+does = "Down half a screen, or a count of lines"
 act = "half-down"
 group = "scrolling"
 
 [[key]]
 chord = "Ctrl+U"
-does = "Up half a screen"
+does = "Up half a screen, or a count of lines"
 act = "half-up"
 group = "scrolling"
 
 [[key]]
 chord = "Ctrl+F"
-does = "Down a screen"
+does = "Down a screen, or a count of them"
 act = "screen-down"
 group = "scrolling"
 
 [[key]]
 chord = "Page_Down"
-does = "Down a screen"
+does = "Down a screen, or a count of them"
 act = "screen-down"
 group = "scrolling"
 
 [[key]]
 chord = "Ctrl+B"
-does = "Up a screen"
+does = "Up a screen, or a count of them"
 act = "screen-up"
 group = "scrolling"
 
 [[key]]
 chord = "Page_Up"
-does = "Up a screen"
+does = "Up a screen, or a count of them"
 act = "screen-up"
 group = "scrolling"
 
@@ -397,24 +435,26 @@ group = "scrolling"
 # its row as the screen's oldest line lets it be. A line near the
 # newest is put first or in the middle all the same, with rows of
 # nothing under the cell's last line as his editor shows them past a
-# buffer's end.
+# buffer's end. After a count it's the line of that number that is
+# put, the cursor taken to it first, and the last line where the
+# count is past it.
 # The three are a group of their own inside scrolling, which would
 # otherwise list more rows than a level of Shortcuts may.
 [[key]]
 chord = "z t"
-does = "The cursor's line first in view"
+does = "The cursor's line, or a count's, first in view"
 act = "place-top"
 group = "scrolling/placing"
 
 [[key]]
 chord = "z z"
-does = "The cursor's line in the middle of the view"
+does = "The cursor's line, or a count's, in the middle of the view"
 act = "place-middle"
 group = "scrolling/placing"
 
 [[key]]
 chord = "z b"
-does = "The cursor's line last in view"
+does = "The cursor's line, or a count's, last in view"
 act = "place-bottom"
 group = "scrolling/placing"
 
@@ -539,6 +579,19 @@ group = "searching"
 chord = "#"
 does = "To the match before, of the word under the cursor"
 act = "search-word-backward"
+group = "searching"
+
+# The same word sought wherever it is, as his editor's two seek it
+# after g: `gate` is found in `gates` and in `agate` too.
+
+[[key]]
+chord = "g *"
+does = "To the next match of that word, inside longer words too"
+group = "searching"
+
+[[key]]
+chord = "g #"
+does = "To the match before of that word, inside longer words too"
 group = "searching"
 
 # Selecting on the cell's screen, as Vim's visual mode selects in a
@@ -893,8 +946,11 @@ group = "copying"
 # A count is that many of the motion. Y is `y $`, as his editor maps
 # it. `y ^` takes to the line's first letter from either side of it.
 # `y G` and `y g g` take whole lines to the last line and the first,
-# and after `y g g` the cursor rests on the first; neither takes a
-# count yet, which names a line. A search isn't here yet.
+# and after `y g g` the cursor rests on the first; after a count
+# either takes them to the line it names, the one the cursor's own
+# `G` goes to after that count. `y g e` and `y g E` take from the end
+# of the word before to the cursor's square, that square too. A search
+# isn't here yet.
 [[key]]
 chord = "y w"
 does = "Copy to the next word's start"
@@ -923,6 +979,16 @@ group = "copying/words"
 [[key]]
 chord = "y B"
 does = "Copy back to the blank before"
+group = "copying/words"
+
+[[key]]
+chord = "y g e"
+does = "Copy back to the end of the word before"
+group = "copying/words"
+
+[[key]]
+chord = "y g E"
+does = "Copy back to the end before the blank before"
 group = "copying/words"
 
 [[key]]
@@ -974,6 +1040,25 @@ group = "copying/motions"
 chord = "y k"
 does = "Copy the cursor's line and the one above"
 group = "copying/motions"
+
+# By his editor's + and - the same lines are copied as by j and k, and
+# after - the cursor rests on the first letter of the first of them.
+# By _ a count is of lines as y y's is, but on the screen's last line
+# a count of more than one copies nothing.
+[[key]]
+chord = "y +"
+does = "Copy the cursor's line and the next, as y j does"
+group = "copying/lines"
+
+[[key]]
+chord = "y -"
+does = "Copy the line before and the cursor's, the cursor to its first letter"
+group = "copying/lines"
+
+[[key]]
+chord = "y _"
+does = "Copy the cursor's line; a count is of lines, as y y's"
+group = "copying/lines"
 
 [[key]]
 chord = "y }"
@@ -1302,7 +1387,8 @@ act = "out"
 group = "finder/list"
 
 # Rows are copied as his editor copies whole lines: y y takes the chosen
-# row, or as many as the count before it says, and V selects from the
+# row, or as many as the count before it says, Y the same, since a row
+# has no letters for it to stop short of, and V selects from the
 # chosen row, the keys that move the choice then taking the selection's
 # end with it, until y or Ctrl+C copies what's selected. A row has no letters to
 # choose among, so v is V, and either ends what either began; g v
@@ -1316,6 +1402,12 @@ chord = "y y"
 does = "Copy the row chosen"
 when = "in the finder's list"
 act = "copy"
+group = "finder/rows"
+
+[[key]]
+chord = "Y"
+does = "Copy the row chosen"
+when = "in the finder's list"
 group = "finder/rows"
 
 [[key]]

@@ -645,6 +645,7 @@ gather {
     ./modules/firmware-notice/checks.nix
     ./modules/firmware-settings/checks.nix
     ./modules/fonts/checks.nix
+    ./modules/fwupd/checks.nix
     ./modules/gcloud-broker/checks.nix
     ./modules/gimp/checks.nix
     ./modules/git/checks.nix
@@ -763,6 +764,7 @@ gather {
     ./modules/spotify/checks.nix
     ./modules/ssh-tpm-agent/checks.nix
     ./modules/subject-hubs/checks.nix
+    ./modules/subvolumes/checks.nix
     ./modules/sun/checks.nix
     ./modules/swayidle/checks.nix
     ./modules/swayimg/checks.nix

@@ -2,7 +2,9 @@
 # a README. Typst sets it as one tall page with his type on one pitch, its
 # tables laid out from the words in them, its code in the theme's colours,
 # its diagrams and equations drawn in place and its pictures beside it or
-# on the web, fetched once without cookies and kept. The GPU scrolls it, so
+# on the web, fetched once without cookies and kept, though never for a
+# page in the runtime folder, which is a copy of words from another machine
+# (src/web.rs). The GPU scrolls it, so
 # a frame never waits on setting or drawing. It reads and never writes,
 # sets the page again as the file is saved, keeping the same words where
 # they were, and opens a file where it was last closed, marks and all.
