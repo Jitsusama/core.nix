@@ -569,3 +569,34 @@ async fn a_named_folder_that_is_not_its_accounts_alone_is_neither_read_nor_writt
         "once it is its account's alone the line is kept there"
     );
 }
+
+// A line is written whole under another name first. A link laid
+// under that name had the node write through it, over whatever file
+// of its account's the link named (a security reader's row of 10
+// December 2026).
+#[tokio::test]
+async fn a_link_under_a_lines_other_name_is_removed_and_never_written_through() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    let folder = dir.path().join("comes-back");
+    fs::create_dir(&folder).expect("the folder of lines");
+    let own = dir.path().join("its-own");
+    fs::write(&own, "a file of the node's own").expect("a file of its own");
+    std::os::unix::fs::symlink(&own, folder.join(".k1.new")).expect("a link under the other name");
+    holds(dir.path(), "k1", &json!({}));
+    stands_in(&store, dir.path(), ("0e51", "LANE01"), "k1", &json!({}));
+    looks(&skiff);
+
+    assert_eq!(
+        fs::read_to_string(&own).expect("its own file"),
+        "a file of the node's own",
+        "nothing of the node's is written over"
+    );
+    let kept = fs::symlink_metadata(folder.join("k1.json")).expect("its line is kept");
+    assert!(kept.is_file(), "as a file of its own and no link");
+    assert_eq!(
+        line(dir.path(), "k1").expect("a line reads")["session"],
+        json!("0e51")
+    );
+}
