@@ -141,11 +141,25 @@ if ! grep -qF "echo \"${why}, since " "${gate%/*}/red-first.sh"; then
   echo "FAIL red-first.sh beside the run opens its word of why as the run reads it: ${why}" >&2
   failed=1
 fi
+# So are the two lines the run keeps beside: the words a name the
+# plain reading alone has is said in, and those a file the reader
+# lost its place in is said in, are red-first's own.
+alone_said=' is named by the plain reading alone"'
+lost_said='" is read here with no place kept in it: '
+for words in "${alone_said}" "${lost_said}"; do
+  if ! grep -qF "${words}" "${gate%/*}/red-first.sh"; then
+    echo "FAIL red-first.sh beside the run says a line the run keeps as the run reads it: ${words}" >&2
+    failed=1
+  fi
+done
 cat > scripts/red-first.sh << EOF
 echo "a hook says: ${why}, since a hook said so."
 [[ -e \${STUB}/calm ]] || echo "${why}, since this stands in; it is judged." >&2
 echo "main named by \${RED_FIRST_MAIN-nothing}, cargo by \${RED_FIRST_CARGO-nothing}"
-echo "0 red first, 0 pins that passed before."
+echo "src/tests.rs: draft is named by the plain reading alone"
+echo "a hook says: draft is named by the plain reading alone, it says"
+echo "red-first: src/ahead.rs is read here with no place kept in it: it stands in." >&2
+echo "0 red first, 0 pins that passed before. Named by the plain reading alone: 1."
 EOF
 printf '%s\n' '[package]' 'name = "fixture"' > Cargo.toml
 echo 'pub fn lent() {}' > src/lib.rs
@@ -280,7 +294,13 @@ check 0 lacks "${asked}" "mycelium/${plain}" "nothing is built at the head where
 check 0 has "${log}" "at-tip-rc=0" "the tip's checks say how they ended"
 check 0 has "${log}" "at the tip: Cannot build said 0 times" "and how often nix could not build"
 check 0 has "${log}" "tests: programs 4 of 4 listed, passed 10, failed 0" "the tests are counted"
-check 0 has "${log}" "0 red first, 0 pins that passed before." "red-first's last line is kept"
+check 0 has "${log}" "0 red first, 0 pins that passed before. Named by the plain reading alone: 1." \
+  "red-first's last line is kept, its count of names the plain reading alone has with it"
+check 0 has "${log}" $'\n'"src/tests.rs: draft is named by the plain reading alone"$'\n' \
+  "and each line that says such a name"
+check 0 has "${log}" $'\n'"red-first: src/ahead.rs is read here with no place kept in it: it stands in."$'\n' \
+  "and each that says a file red-first's reader lost its place in"
+check 0 lacks "${log}" "it says" "and no line that holds those words and ends otherwise"
 check 0 has "${log}" $'\n'"${why}, since this stands in; it is judged."$'\n' \
   "and its word of why a head isn't read as a taking back, a line of its own"
 check 0 lacks "${log}" "a hook said so" "and no line that holds those words further along"

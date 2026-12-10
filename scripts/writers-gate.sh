@@ -501,10 +501,19 @@ wait "${op}" || bad=1
 # one that only takes main back comes before its last line, and is
 # kept here with it: the log is what a writer and a reader are sent.
 # It is the line that opens with red-first's own words, whatever a
-# shell's hook said of them before it.
+# shell's hook said of them before it. So are the lines that say a
+# name the plain reading alone has, which red-first doesn't judge,
+# and a file its reader lost its place in, the first forty of each:
+# until the change after 10 December 2026's fifth nothing said a
+# test hidden from red-first, and here they are what a writer and a
+# reader weigh before a land.
 {
   grep -m 1 "^red-first: HEAD isn't read as one that only takes main back" "${out}/red-first.out" |
     cut -c1-400
+  grep ' is named by the plain reading alone$' "${out}/red-first.out" |
+    cut -c1-300 | sed -n '1,40p'
+  grep '^red-first: .* is read here with no place kept in it' "${out}/red-first.out" |
+    cut -c1-300 | sed -n '1,40p'
   grep -v '^warning\|Compiling\|Finished\|Running\|^$' "${out}/red-first.out" |
     tail -n 1 | cut -c1-300
   grep -hE ' \.\.\. FAILED$|panicked at' "${out}/lib.out" "${out}/rest.out" "${out}/doc.out" |

@@ -227,7 +227,8 @@ echo 'plain weak calm still spare holds' > src/lib.rs
 commit 'fix(src): make it hold'
 laid_over over 'fn calm() {}' 'fn holds() {}'
 expect 0 main over "red: holds" "a test laid over a cut one's line is named and judged"
-expect 0 main over "1 red first, 0 pins that passed before." "and counted"
+expect 0 main over "1 red first, 0 pins that passed before. Named by the plain reading alone: 0." \
+  "and counted, with what the plain reading alone names, which is nothing"
 
 git checkout -q -b over-weak main
 relaid src/tests.rs 'fn calm() {}' 'fn spare() {}'
@@ -401,6 +402,8 @@ git checkout -q -b pin-alone main
 relaid src/tests.rs 'fn calm() {}' 'fn spare() {}'
 commit 'test(src): pin that it is spare'
 expect 0 main pin-alone "Nothing judged" "a pin alone, laid over a cut test's line, isn't built"
+expect 0 main pin-alone "a second time. Named by the plain reading alone: 0." \
+  "and what the plain reading alone names is counted there too"
 
 git checkout -q -b pin-barred main
 relaid src/tests.rs 'fn still() {' 'fn spare() {'
@@ -576,6 +579,24 @@ commit 'test(src): draft it'
 echo 'plain weak calm still spare more' > src/lib.rs
 commit 'fix(src): more'
 expect 0 worded whole-held "adds no test" "a test added whole inside a comment is no test added"
+expect 0 worded whole-held "src/tests.rs: draft is named by the plain reading alone" \
+  "and is said, as the plain reading alone names it"
+expect 0 worded whole-held "nothing to judge. Named by the plain reading alone: 1." \
+  "and counted in the line the run ends on"
+
+# A name is weighed in its own file, and as often as each reading
+# has it there: one the reader has in another file, or once where
+# the plain reading has it twice, stands for none it lacks.
+git checkout -q -b twice worded
+printf '%s\n' '/*' '#[test]' 'fn holds() {}' '*/' > src/early.rs
+printf '%s\n' '#[test]' 'fn holds() {}' '/*' '#[test]' 'fn holds() {}' '*/' > src/late.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded twice "src/early.rs: holds is named by the plain reading alone" \
+  "a name the reader has in another file alone is said for the file that lacks it"
+expect 0 worded twice "1 red first, 0 pins that passed before. Named by the plain reading alone: 2." \
+  "and one it has once where the plain reading has it twice is counted beside"
 
 # A comment whose lines changed is read on each side by that side's
 # own lines: the test under it, its line changed and its name kept,
@@ -606,18 +627,320 @@ echo 'plain weak calm still spare more' > src/lib.rs
 commit 'fix(src): more'
 expect 0 opened shut-signed "adds no test" \
   "a test whose line changed, in a file after one BASE ended inside a comment, is no test added"
+expect 0 opened shut-signed "src/ahead.rs is read here with no place kept in it" \
+  "and the file BASE ended inside a comment is said as one the reader lost its place in"
 
 # A letter straight after a string's close is that string's suffix,
 # as a macro may be handed one, and opens no raw string: the plain
 # string after it ends where Rust ends it, and a test below is named.
+# So is a string plain with no `r` before its quote or with one a
+# number ends in, and raw where an `r` opens its line.
 git checkout -q -b suffixed worded
 printf '%s\n' 'const A: &str = stringify!("a"r"\"/*");' \
-  'const B: &str = stringify!(r#"a"#br"\"/*");' '#[test]' 'fn holds() {}' >> src/tests.rs
+  'const B: &str = stringify!(r#"a"#br"\"/*");' 'const P: &str = "\"/*";' \
+  'const Q: &str = stringify!(' 'r"\", "/*"' ');' 'const R: &str = stringify!(1r"\"/*");' \
+  '#[test]' 'fn holds() {}' >> src/tests.rs
 commit 'test(src): hold it'
 echo 'plain weak calm still spare holds' > src/lib.rs
 commit 'fix(src): make it hold'
 expect 0 worded suffixed "red: holds" \
   "a test added below a string that follows another's suffix of r is named"
+unsaid worded suffixed "no place kept" "and by the reader, which kept its place"
+
+# Each line below is Rust that rustc 1.99.1 builds, and the test
+# under it runs; each was read, the day the reader of comments
+# landed, as leaving a comment open, and hid that test with nothing
+# said. The file's end would catch each, so each case asks that the
+# reader kept its place too. Those that turn on a character outside
+# ASCII are asked a second time where this awk counts characters in
+# a locale of UTF-8, as `wide` names one; where it counts bytes in
+# every locale there is no second way to ask. A letter outside ASCII
+# before the `r` is a suffix's or a name's: the string after is
+# plain.
+wide=""
+counted=$(LC_ALL=C.UTF-8 awk 'BEGIN { print length("\303\251") }' 2> /dev/null) || true
+if [[ ${counted} == 1 ]]; then
+  wide=C.UTF-8
+fi
+# Both asked of BASE..BRANCH: that `holds` is red first, and that
+# the reader kept its place, where awk counts bytes whatever locale
+# this shell was given; then both again as `wide` has it.
+held_placed() {
+  local base=$1 branch=$2 why=$3
+  LC_ALL=C expect 0 "${base}" "${branch}" "red: holds" "${why}"
+  LC_ALL=C unsaid "${base}" "${branch}" "no place kept" \
+    "${why}, by the reader, which kept its place"
+  if [[ -n ${wide} ]]; then
+    LC_ALL=${wide} expect 0 "${base}" "${branch}" "red: holds" "${why}, characters counted"
+    LC_ALL=${wide} unsaid "${base}" "${branch}" "no place kept" \
+      "${why}, characters counted, by the reader, which kept its place"
+  fi
+}
+git checkout -q -b outside-suffixed worded
+printf '%s\n' $'const C: &str = stringify!("a"\303\251r"\\"/*");' '#[test]' 'fn holds() {}' \
+  >> src/tests.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+held_placed worded outside-suffixed \
+  "a test below a string whose suffix ends a letter outside ASCII and r is named"
+
+# A raw name, `r#r` or `r#br`, is a name, and the string after it
+# plain; an `r` straight after a string's close, or a character's,
+# is its suffix, and the `#r` after that opens a raw string all the
+# same.
+git checkout -q -b raw-named worded
+printf '%s\n' 'const D: &str = stringify!(r#r"\"/*");' 'const E: &str = stringify!(r#br"\"/*");' \
+  'const H: &str = stringify!("a"r#r"\", "/*");' \
+  "const I: &str = stringify!('a'r#r\"\\\", \"/*\");" \
+  "const J: &str = stringify!('\\n'r#r\"\\\", \"/*\");" \
+  "const K: &str = stringify!(b'a'r#br\"\\\", \"/*\");" \
+  '#[test]' 'fn holds() {}' >> src/tests.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded raw-named "red: holds" "a test below a raw name of r before a string is named"
+unsaid worded raw-named "no place kept" "and by the reader, which kept its place"
+
+# A `'`, a letter outside ASCII, a space outside ASCII and a `'` are
+# a lifetime and the opening of a character, not one character; a
+# `'`, a letter outside ASCII and a `'` are one, and the `'` that
+# closes it opens none.
+git checkout -q -b lifetimed worded
+printf '%s\n' $'const F: &str = stringify!(\'\303\251\302\205\'"\', "/*");' \
+  $'const U: &str = stringify!(\'\303\251\'"\'", "/*");' '#[test]' 'fn holds() {}' >> src/tests.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+held_placed worded lifetimed \
+  "a test below a lifetime outside ASCII, a space outside ASCII and a character is named"
+
+# Each of Rust's spaces parts an `r` from what came before, the
+# five outside ASCII and the form feed, the vertical tab and a
+# carriage return inside a line as any other: the string after it
+# is raw.
+git checkout -q -b wide-spaced worded
+for space in $'\302\205' $'\342\200\216' $'\342\200\217' $'\342\200\250' $'\342\200\251' \
+  $'\f' $'\v' $'\r'; do
+  printf '%s\n' "const G: &str = stringify!(${space}r\"\\\", \"/*\");" >> src/tests.rs
+done
+printf '%s\n' '#[test]' 'fn holds() {}' >> src/tests.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+held_placed worded wide-spaced "a test below raw strings that each follow one of Rust's spaces is named"
+
+# A file's first line that opens `#!` is none of Rust's unless an
+# attribute's `[` is what comes first after it: Rust drops it, so a
+# comment it seems to open is none, with the mark of bytes' order
+# before it or without. One that is an attribute is read as code,
+# and the comment it opens holds what stands inside.
+git checkout -q -b banged worded
+printf '%s\n' '#!/bin/true /*' '#[test]' 'fn holds() {}' > src/banged.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded banged "red: holds" \
+  "a test below a first line Rust drops, a comment's opening in it, is named"
+unsaid worded banged "no place kept" "and by the reader, which kept its place"
+
+# BASE's first line is read so too: a test whose line changed below
+# one, its name kept, is the one cut and no test added.
+git checkout -q -b banged-signed banged
+relaid src/banged.rs 'fn holds() {}' 'async fn holds() {}'
+commit 'test(src): await in it'
+echo 'plain weak calm still spare holds more' > src/lib.rs
+commit 'fix(src): more'
+expect 0 banged banged-signed "adds no test" \
+  "a test whose line changed below a first line Rust drops is no test added"
+unsaid banged banged-signed "no place kept" "and the reader kept its place on each side"
+
+git checkout -q -b marked worded
+printf '\357\273\277' > src/marked.rs
+printf '%s\n' '#!/bin/true /*' '#[test]' 'fn holds() {}' >> src/marked.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+held_placed worded marked \
+  "a test below such a first line that the mark of bytes' order stands before is named"
+
+git checkout -q -b attributed worded
+printf '%s\n' '#![allow(unused)] /*' '#[test]' 'fn draft() {}' '*/' '#[test]' 'fn holds() {}' \
+  > src/attributed.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded attributed "1 red first, 0 pins that passed before. Named by the plain reading alone: 1." \
+  "a test inside the comment a first line's attribute opens is none, and is said"
+unsaid worded attributed "no place kept" "and the reader kept its place"
+
+# A block comment that documents is a thing to Rust and no comment
+# there, so with one before the `[` the line is dropped: `/**` and
+# `/*!`, the first of them at the line's end too. `/**/` and `/***`
+# document nothing, and the `[` after one makes the line code, the
+# comment it then opens holding what stands inside.
+git checkout -q -b documented worded
+printf '%s\n' '#!/** */ [ /*' '#[test]' 'fn holds() {}' > src/outer.rs
+printf '%s\n' '#!/*! */ [ /*' '#[test]' 'fn holds() {}' > src/inner.rs
+printf '%s\n' '#! /* */ /**' '#[test]' 'fn holds() {}' > src/ending.rs
+printf '%s\n' '#!/**/ [allow(unused)] /*' '#[test]' 'fn draft() {}' '*/' > src/empty.rs
+printf '%s\n' '#!/*** */ [allow(unused)] /*' '#[test]' 'fn draft() {}' '*/' > src/starry.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded documented \
+  "1 red first, 0 pins that passed before. Named by the plain reading alone: 2." \
+  "a test below a first line dropped for the comment that documents in it is named"
+unsaid worded documented "no place kept" "and by the reader, which kept its place"
+
+# Only a file's first line is read so: a line that opens `#!`
+# further down, as a string of many lines may hold one, is read as
+# any line, and the string it closes is closed.
+git checkout -q -b banged-below worded
+printf '%s\n' 'const S: &str = r#"' '#!/bin/sh "#;' '#[test]' 'fn holds() {}' > src/below.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded banged-below "red: holds" \
+  "a test below a string that a line opening #! closes, further down a file, is named"
+unsaid worded banged-below "no place kept" "and by the reader, which kept its place"
+
+# A path may hold what opens a comment, as a folder named `*`
+# does: the lines that name a file open nothing for its own.
+git checkout -q -b starred worded
+mkdir 'src/*'
+printf '%s\n' '#[test]' 'fn holds() {}' > 'src/*/starred.rs'
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded starred "red: holds" "a test in a file under a folder named * is named"
+unsaid worded starred "no place kept" "and by the reader, which kept its place"
+
+git checkout -q -b starred-signed starred
+relaid 'src/*/starred.rs' 'fn holds() {}' 'async fn holds() {}'
+commit 'test(src): await in it'
+echo 'plain weak calm still spare holds more' > src/lib.rs
+commit 'fix(src): more'
+expect 0 starred starred-signed "adds no test" \
+  "a test whose line changed in such a file is the one cut and no test added"
+unsaid starred starred-signed "no place kept" "and the reader kept its place on each side"
+
+# Where the reader can't have kept its place in a file, the tests
+# the plain reading names there are named as well, and the file is
+# said: one that ends inside a comment, or inside a string, and one
+# whose first line opens `#!` into a comment with nothing outside
+# it, which Rust reads by what lies below. None of them counts as
+# named by the plain reading alone, being judged.
+git checkout -q -b trailing worded
+printf '%s\n' '/* never closed' '#[test]' 'fn holds() {}' > src/trailing.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded trailing "red: holds" \
+  "a test in a file that ends inside a comment is named, as the plain reading names it"
+expect 0 worded trailing "src/trailing.rs is read here with no place kept in it" \
+  "and the file is said"
+expect 0 worded trailing "1 red first, 0 pins that passed before. Named by the plain reading alone: 0." \
+  "and it is judged, so not counted as named by the plain reading alone"
+
+git checkout -q -b string-ended worded
+printf '%s\n' '#[test]' 'fn holds() {}' 'const S: &str = "never closed' > src/stringed.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded string-ended "src/stringed.rs is read here with no place kept in it" \
+  "a file that ends inside a string is said as one the reader lost its place in"
+
+git checkout -q -b open-banged worded
+printf '%s\n' '#!/*' '#[test]' 'fn holds() {}' '// */' > src/opened.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded open-banged "red: holds" \
+  "a test below a first line that opens #! into a comment and no more is named"
+expect 0 worded open-banged "src/opened.rs is read here with no place kept in it" \
+  "and the file is said"
+
+# Each file is said for itself: one the patch holds no line of, its
+# mode alone changed, and one read whole after a file the reader
+# lost its place in, are not said to have ended as that one did,
+# and a test inside a comment there is still the plain reading's
+# alone, judged no more than in any file read whole.
+git checkout -q -b after-lost worded
+printf '%s\n' '#!/*' '// */' > src/yonder.rs
+printf '%s\n' '/* never closed' > src/yonder_too.rs
+chmod +x src/zed.rs
+printf '%s\n' '#[test]' 'fn holds() {}' '/*' '#[test]' 'fn draft() {}' '*/' > src/zee.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded after-lost "src/yonder.rs is read here with no place kept in it" \
+  "a file whose first line left the reader no place is said"
+expect 0 worded after-lost "src/yonder_too.rs is read here with no place kept in it" \
+  "and one that ends inside a comment"
+unsaid worded after-lost "src/zed.rs is read here" "and not a file after them that holds no line"
+unsaid worded after-lost "src/zee.rs is read here" "nor one after them read whole"
+expect 0 worded after-lost \
+  "1 red first, 0 pins that passed before. Named by the plain reading alone: 1." \
+  "and the test inside a comment in that one is counted, not judged"
+lost_said=$(bash "${check}" worded after-lost 2>&1 | grep -c 'src/yonder.rs is read here') || true
+if [[ ${lost_said} != 1 ]]; then
+  echo "FAIL a file the reader lost its place in is said once a run: said ${lost_said} times" >&2
+  failed=1
+fi
+
+# A test the reader alone names, its attribute standing after a
+# comment on its line, leaves the plain reading with none, which is
+# no name of its own.
+git checkout -q -b noted worded
+printf '%s\n' '/* said */ #[test]' 'fn holds() {}' > src/noted.rs
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 worded noted \
+  "1 red first, 0 pins that passed before. Named by the plain reading alone: 0." \
+  "a test the reader alone names is judged, and the plain reading alone names none"
+
+# The plain reading takes a comment's line between a test's
+# attribute and its function as no line at all, as the reading
+# before comments were read did: a test given a new name below
+# one, in a file the reader lost its place in, is named by the
+# plain reading and judged.
+git checkout -q -b parted worded
+printf '%s\n' '#!/*' '#[test]' '// said' 'fn stood() {}' '// */' > src/parted.rs
+commit 'test(src): stand'
+git checkout -q -b parted-held parted
+relaid src/parted.rs 'fn stood() {}' 'fn holds() {}'
+commit 'test(src): hold it'
+echo 'plain weak calm still spare holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 parted parted-held "red: holds" \
+  "a test named anew below a comment's line, in a file the reader lost, is judged"
+
+# A reading that dies has named nothing: the run ends other than 0,
+# and no name of the other reading is said as the plain reading's
+# alone or judged as all there is. The awk here dies where it is
+# asked for the one reading and is the shell's own for the rest.
+mkdir "${work}/dying"
+awk_own=$(command -v awk)
+cat > "${work}/dying/awk" << DYING
+#!/bin/sh
+for said in "\$@"; do
+  [ "\${said}" = "plain=\${DIES}" ] && exit 1
+done
+exec ${awk_own} "\$@"
+DYING
+chmod +x "${work}/dying/awk"
+for reading in "" plain; do
+  got=0
+  said=$(DIES=${reading} PATH="${work}/dying:${PATH}" bash "${check}" worded whole-held 2>&1) ||
+    got=$?
+  if ((got == 0)) || [[ ${said} == *"plain reading alone"* ]]; then
+    echo "FAIL a reading that dies, asked as '${reading}', stops the run:" \
+      "it exited ${got}, saying: ${said}" >&2
+    failed=1
+  fi
+done
 
 # A comment of either kind may stand between a test attribute and
 # its function: a test laid over a cut one's line there is named,
