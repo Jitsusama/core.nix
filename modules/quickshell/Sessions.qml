@@ -1107,13 +1107,14 @@ Singleton {
         return { boot: String(reopenKind.held["restoring:agents"]?.restoring?.boot ?? "") };
     }
 
-    // The last boot's sessions not back here. After a boot they wait for
-    // Joel: Reopen Them All, or :reopen, brings them back in one act, each
-    // where the shell kept it, and nothing reopens them before he asks.
-    // The shell once reopened them by itself as it first saw niri, which
-    // he never wanted (Joel, 2026-11-07 20:2x: "no, i never wanted them
-    // automatic, you decided that by yourself"); on 11-01 he had chosen
-    // to reopen them by hand.
+    // The last boot's sessions not back here. Reopen Them All, or :reopen,
+    // brings them back in one act, each where the shell kept it, and the
+    // shell's first start in a boot does the same by itself, once
+    // (bootBrings). The shell once reopened them by itself as it first
+    // saw niri, which he never wanted (Joel, 2026-11-07 20:2x: "no, i
+    // never wanted them automatic, you decided that by yourself"); on
+    // 11-01 he had chosen to reopen them by hand. After the restart of
+    // 2026-12-10 he asked for it (bootBrings has his words).
     readonly property var lastBoot: offered.filter(one => one.way === "boot")
         .map(one => root.wayCame(one))
 
@@ -1135,6 +1136,65 @@ Singleton {
 
     // Every session there is to reopen: the last boot's, then those apart.
     readonly property var toReopen: lastBoot.concat(apart)
+
+    // After a restart the windows he had come back without a press (Joel,
+    // 2026-12-10 23:22Z: "I thought the reboot was supposed to auto-restart
+    // sessions? i had to do the reopen all shit."). As the shell first
+    // starts in a boot, once, it runs Reopen Them All's own walk over the
+    // sessions the boot before ended: one that had a window gets it back
+    // on its workspace and one that had none comes back with none
+    // (Reopening.broughtBack), each opened unfocused, so none takes the
+    // keys from what he types in (SessionStarts.bootsOwn). Those apart,
+    // carried here or given back by a host, still wait for him, as does
+    // one whose folder is gone.
+    // The boot it last started in is kept in a file, and it runs only where
+    // that names another boot than this: a shell started again in the same
+    // boot, as each switch starts it, opens nothing, and neither does the
+    // first shell to hold this, which finds no boot noted.
+    FileView {
+        id: bootNoted
+        path: Quickshell.statePath("started-in-boot")
+        preload: false
+        blockLoading: true
+        blockWrites: true
+        printErrors: false
+        Component.onCompleted: root.noteBoot()
+    }
+    // The boot the shell noted as it last started, "" while none was.
+    property string bootBefore: ""
+    // Held in an object never assigned again, so marking it is no
+    // binding's write: `brought`, the sessions this boot's start reopened,
+    // by id, none where they were said to wait, and null until either.
+    readonly property var bootOnce: ({ brought: null })
+    property int bootOnceRevision: 0
+    function noteBoot() {
+        bootBefore = bootNoted.text().trim();
+        if (bootId !== "" && bootBefore !== bootId)
+            bootNoted.setText(`${bootId}\n`);
+    }
+    readonly property var bootsOwn: {
+        void bootOnceRevision;
+        return SessionStarts.bootsOwn({ before: bootBefore, boot: bootId,
+            done: bootOnce.brought !== null, lost: lastBoot, counted: reopenPlace.lastBoot,
+            rows: reopenRows, restoring: restoring.boot,
+            kept: arrangement[restoring.boot] });
+    }
+    onBootsOwnChanged: Qt.callLater(bootBrings)
+    function bootBrings() {
+        const own = bootsOwn;
+        if (own.go.length === 0 && own.waits === "")
+            return;
+        bootOnce.brought = own.go.map(one => one.id);
+        bootOnceRevision += 1;
+        if (own.waits !== "") {
+            console.info(`sessions: ${own.waits}, so the ${lastBoot.length} sessions it ended `
+                + "wait for Reopen Them All");
+            return;
+        }
+        console.info(`sessions: the shell's first start this boot reopens the ${own.go.length} `
+            + "sessions the boot before ended, as Reopen Them All does, each unfocused");
+        reopenThemAll(own.go);
+    }
 
     // Joel forgets one of them, which the daemon keeps, since restore.json
     // is the harness's to write.

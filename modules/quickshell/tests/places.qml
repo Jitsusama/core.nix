@@ -2236,6 +2236,38 @@ QtObject {
                 SessionStarts.resuming("pi", "s-2", true, "m-1:high")],
             ["'/a b/pi' --session s-1", "pi --session-id s-2 --model m-1:high"]);
 
+        // Which of the last boot's sessions the shell's start brings back
+        // by itself (Sessions.qml's bootBrings): all of them once, opened
+        // unfocused, as it first starts in a boot, and none otherwise.
+        const ended = [{ id: "s-sat", way: "boot" }, { id: "s-adrift", way: "boot" },
+            { id: "s-held", way: "boot" }];
+        const booted = fields => SessionStarts.bootsOwn(Object.assign({ before: "b-1",
+            boot: "b-2", done: false, lost: ended, counted: 3,
+            rows: { "s-adrift": { gone: true } }, restoring: "b-1",
+            kept: { "s-sat": { workspace: 1 } } }, fields));
+        const none = { go: [], waits: "" };
+        expect("a first start in a boot brings back what the boot before ended, each "
+            + "unfocused, but one whose folder is gone", booted({}),
+            { go: [{ id: "s-sat", way: "boot", quiet: true },
+                { id: "s-held", way: "boot", quiet: true }], waits: "" });
+        expect("and leaves each as it was listed", ended[0], { id: "s-sat", way: "boot" });
+        expect("a shell started again in the same boot brings none",
+            booted({ before: "b-2" }), none);
+        expect("nor the first shell to note a boot, which found none noted",
+            booted({ before: "" }), none);
+        expect("nor one that can't say which boot this is", booted({ boot: "" }), none);
+        expect("nor one that brought them already", booted({ done: true }), none);
+        expect("while the daemon's list is still arriving, short or uncounted, none is brought",
+            [booted({ counted: 4 }), booted({ counted: undefined }),
+                booted({ lost: ended.slice(0, 2) })], [none, none, none]);
+        expect("nor with none ended, whatever was kept",
+            [booted({ lost: [], counted: 0 }), booted({ lost: [], counted: 0, kept: {} })],
+            [none, none]);
+        const unkept = { go: [], waits: "the boot before this one kept no places" };
+        expect("where the boot before kept no places they wait for his press, which is said",
+            [booted({ kept: {} }), booted({ kept: undefined }), booted({ restoring: "" }),
+                booted({ restoring: "b-2" })], [unkept, unkept, unkept, unkept]);
+
         // What the node is asked where a session is begun again through
         // it, and how its answers and its holds are read (Sessions.qml's
         // begunAgain).

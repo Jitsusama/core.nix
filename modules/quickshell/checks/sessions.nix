@@ -67,7 +67,7 @@ let
       cp ${reopenStandIns.notices} Notices.qml
       export PATH=${lib.makeBinPath [ pkgs.bash ]}:$PATH
       export XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
-      mkdir -m 700 $XDG_RUNTIME_DIR $XDG_RUNTIME_DIR/mycelium
+      mkdir -m 700 $XDG_RUNTIME_DIR $XDG_RUNTIME_DIR/mycelium $XDG_RUNTIME_DIR/daemons
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       timeout 60 ${qs} -p shell.qml
@@ -647,4 +647,10 @@ in
   # (modules/quickshell/tests/sessions-reopen-gives-back.qml), with niri stood
   # in.
   a-reopen-gives-back-only-the-focus-it-took = screensCase "a-reopen-gives-back-only-the-focus-it-took" ../tests/sessions-reopen-gives-back.qml;
+
+  # As the shell first starts in a boot, the sessions the boot before ended
+  # come back with no press, by Reopen Them All's own walk
+  # (modules/quickshell/tests/sessions-boot-reopens.qml), with niri and the
+  # agents daemon stood in.
+  a-boot-brings-his-windows-back = screensCase "a-boot-brings-his-windows-back" ../tests/sessions-boot-reopens.qml;
 }
