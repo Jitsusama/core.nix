@@ -1735,7 +1735,8 @@ or launchd, and [`home.nix`][2] the account's.
   kernel's count at every step, and over the last hour awake, once ten
   minutes are watched; and for an NVMe disk its health log, which only
   root may ask for, once an hour awake, with the share of its rated wear
-  used and what it wrote in its life. From those, once a percent is worn
+  used, what it wrote in its life and its hours powered on. From the
+  first two, once a percent is worn
   and the boot is an hour old, it says when the disk reaches its rating
   at the boot's pace, a quarter either way at 2%, since the disk says
   its wear in whole percents, and past its rating says so instead. Each
@@ -1750,6 +1751,31 @@ or launchd, and [`home.nix`][2] the account's.
   its rating at that pace, and nothing said so. The counts move every
   step, so they're written with the status each half minute rather than
   being news; a disk coming or going, or its health read, is.
+- **Written each day.** The kernel counts a disk's writes only since
+  boot, so no day's figure outlasts one: on 10 December a laptop's disk
+  had taken 19 TB in the ten days of a boot with 11% of its rated life
+  used, and nothing kept a day to hold a change against. The machine's
+  guard's heartbeat keeps, in its state folder's `written.json`, thirty
+  days by the day in UTC: what each disk was written and told to
+  discard, the part of the machine's writes that was memory swapped out
+  (`pswpout` in `/proc/vmstat`), and what the disk last said in its
+  health log, its share of rated life used, what it wrote in its life
+  and its hours powered on. A day's figure is the sum of what the
+  kernel's count rose by from beat to beat, read from `/sys/block` at
+  the beat: the status's count is a step old, and a step can run an
+  hour. The count as last read is kept with the boot's id. A guard
+  restarted in that boot goes on from it; one started in another boot
+  takes that boot's count as the day's where the boot began that day,
+  and starts from the count as it is where it began before, or where no
+  guard kept a count yet. A disk that comes mid-boot brings its whole
+  count. The file is written at a day's first beat and then at most
+  every ten minutes, unflushed, so a reboot loses the day ten minutes
+  at the most; nothing is asked of the disk for it. Every account may
+  read it, and `disk-guard account` says, of each disk, the newest day
+  kept, the mean and the most of the days before it, and its wear, with
+  what of that day's writes was swapped out; its JSON holds every day
+  as `written`. `src/written.rs` holds it, and `src/cli/written.rs`
+  its words.
   `src/disks.rs` holds it.
 - **The ledger.** Each measurement of the holders goes in the state
   folder's `ledger.json`, kept two days. A holder's `grew` is how much it
@@ -1939,6 +1965,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/ledger.rs`           | what held each disk over two days, and what grew         |
 | `src/swap.rs`             | each day's most swap in use and on the disk, kept 30 days |
 | `src/least.rs`            | each day's least use of each disk, kept 30 days          |
+| `src/written.rs`          | what each disk was written each day, and its wear, kept 30 days |
 | `src/clears.rs`           | the folders Joel asked cleared now                       |
 | `src/anchor.rs`           | removal that never leaves its root                       |
 | `src/footprint.rs`        | what files take on a compressed disk, read as root       |

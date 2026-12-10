@@ -21,6 +21,7 @@ mod daemons;
 mod entries;
 mod keeps;
 mod reads;
+mod written;
 
 use crate::band::Band;
 use crate::config::{Config, Scope};
