@@ -178,15 +178,16 @@ pub fn first<T>(screen: &Term<T>) -> Option<Point> {
 }
 
 /// Where his editor leaves the cursor once it has copied a selection:
-/// on its first square, or for one by lines on its first line, in the
-/// column the cursor stands in.
+/// on its first square. One by lines leaves it where it stands while
+/// its line is before the one the selection began on, as Vim's does,
+/// a line the screen wrapped being one.
 pub fn start<T>(screen: &Term<T>) -> Option<Point> {
     let selection = screen.selection.as_ref()?;
     let first = selection.to_range(screen)?.start;
-    if selection.ty == SelectionType::Lines {
-        return Some(Point::new(first.line, screen.vi_mode_cursor.point.column));
-    }
-    Some(first)
+    let (began, stands) = between(screen)?;
+    let before = (stands.line.0..began.line.0).any(|row| !words::wraps(screen, Line(row)));
+    let stays = selection.ty == SelectionType::Lines && before;
+    Some(if stays { stands } else { first })
 }
 
 /// How much the screen's selection holds, while it holds one: the
@@ -387,10 +388,32 @@ mod tests {
         assert_eq!(picked(&screen), Some(Picked::Characters(5)));
         assert!(held(&screen), "it holds one");
         assert_eq!(start(&screen), Some(Point::new(Line(2), Column(0))));
-        // By lines its start is its first line, in the cursor's column.
+        // By lines the cursor stays where it stands while its line is
+        // before the one the selection began on.
         begin(&mut screen, Span::Lines);
-        stand(&mut screen, 0, 7);
-        assert_eq!(start(&screen), Some(Point::new(Line(0), Column(7))));
+        for (line, column) in [(0, 7), (1, 3)] {
+            stand(&mut screen, line, column);
+            let stays = Some(Point::new(Line(line), Column(column)));
+            assert_eq!(start(&screen), stays);
+        }
+        // On that line or after it, it goes to the first line's start.
+        stand(&mut screen, 2, 10);
+        assert_eq!(start(&screen), Some(Point::new(Line(2), Column(0))));
+        screen.selection = None;
+        stand(&mut screen, 0, 2);
+        begin(&mut screen, Span::Lines);
+        for (line, column) in [(0, 2), (0, 1), (1, 3), (2, 4)] {
+            stand(&mut screen, line, column);
+            let first = Some(Point::new(Line(0), Column(0)));
+            assert_eq!(start(&screen), first, "{line} {column}");
+        }
+        // Begun on the second row of the line the screen wrapped, a
+        // cursor on its first row is on that line still.
+        screen.selection = None;
+        stand(&mut screen, 1, 3);
+        begin(&mut screen, Span::Lines);
+        stand(&mut screen, 0, 1);
+        assert_eq!(start(&screen), Some(Point::new(Line(0), Column(0))));
         screen.selection = None;
         assert_eq!((held(&screen), start(&screen)), (false, None));
     }

@@ -29,9 +29,10 @@ use std::time::{Duration, Instant};
 use daemon_serve::watch::Held;
 use serde_json::{Map, Value, json};
 
+use crate::address::capitals;
 use crate::file;
 use crate::served::PLACE;
-use crate::session::{Lives, Session, capitals};
+use crate::session::{Lives, Session};
 use crate::windows::UNTOLD;
 
 /// The kind it's served as.

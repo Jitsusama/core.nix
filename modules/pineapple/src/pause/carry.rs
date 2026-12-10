@@ -131,7 +131,7 @@ use super::{Plan, Runs, quoted};
 
 mod kept;
 mod look;
-mod node;
+pub(super) mod node;
 mod waits;
 
 use kept::{gone, kept_no_longer, live, stands};
@@ -228,11 +228,22 @@ pub struct Carrier {
 /// is this stop's alone and not its machine's: it couldn't even start
 /// here, so nothing was sent, or the machine's node refused the record,
 /// which is said apart, since a node that refused did answer.
-struct Failed {
-    why: String,
-    never_ran: bool,
+pub(super) struct Failed {
+    pub(super) why: String,
+    pub(super) never_ran: bool,
     alone: bool,
     refused: bool,
+}
+
+impl Failed {
+    /// Whether what was asked may have landed there all the same, so
+    /// that its undoing is owed: not where mycelium never ran it or put
+    /// it to no node, nor where the failure is the stop's alone, each
+    /// cause of which leaves nothing there. A cause named the stop's
+    /// alone that may leave something there is to be told apart here.
+    pub(super) fn may_have_landed(&self) -> bool {
+        !(self.never_ran || self.alone)
+    }
 }
 
 /// Where a look of the carrier stands: the plan, the state folder, this

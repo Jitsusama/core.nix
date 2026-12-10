@@ -50,8 +50,8 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Copies what `y` takes from Normal's cursor, `times` over, as
-    /// his editor's operator copies lines or an object with nothing
-    /// selected first: it's lit a moment as a selection copied is,
+    /// his editor's operator copies lines, an object or what a motion
+    /// crosses with nothing selected first: it's lit as one copied is,
     /// and the cursor goes to its start. Where the screen holds
     /// nothing of it, it copies nothing and says so.
     ///

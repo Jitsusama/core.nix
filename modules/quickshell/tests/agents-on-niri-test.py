@@ -5187,6 +5187,8 @@ def test_super_s_line_shows_a_reply_the_void_wrote_once_in_its_thread_and_not_as
 # the shell its service manager started alone (places.rs), which the sandbox's isn't.
 STARTS_UNLISTED = "starts nothing: the repositories to start in aren't listed"
 UNLISTED = "the repositories to start in weren't listed: only the launcher lists places here"
+# What it says of an :in naming a place that's none listed, as none is here.
+UNPICKED = "starts nothing: nowhere names no one repository or zone listed"
 
 
 def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_it_went(
@@ -5259,6 +5261,22 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
     assert led["talks"], led
     assert not led["footCut"], led
     assert 0 < led["footEnds"] <= led["footKeysAt"], led
+    # Over a start the : line offers in, which says where it begins, as Return asks him
+    # where one that says no place does; a place that's none listed starts nothing, says so
+    # on the foot and leaves his words typed, the keys back in normal, where his : began.
+    shell.send_key("esc")
+    shell.send_chars(":")
+    shell.launcher_until(lambda shown: shown["line"]["menu"][:1] == ["in"])
+    shell.send_chars("in nowhere")
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: shown["line"]["refused"] == UNPICKED and not shown["line"]["commanding"]
+    )
+    unplaced = shell.showing()["line"]
+    assert unplaced["typed"] == words, f"an :in that named no place took his words: {unplaced}"
+    assert unplaced["mode"] == "normal", f"an :in left the line in {unplaced['mode']}"
+    shell.send_chars("A")
+    shell.launcher_until(lambda shown: shown["line"]["mode"] == "insert")
     shell.send_key("ctrl-u")
     shell.launcher_until(lambda shown: shown["line"]["typed"] == "")
     shell.as_account(line)

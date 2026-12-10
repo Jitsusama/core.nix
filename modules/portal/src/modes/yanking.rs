@@ -2,8 +2,11 @@
 //! key: it waits for what to copy, and copies it with no selection
 //! made first. `yy` copies the cursor's line, and `i` or `a` and
 //! the key that names an object copies that object, a word, what
-//! brackets or quotes hold, or a paragraph (selecting.rs). A count
-//! before the `y` and one after it are multiplied, as his editor
+//! brackets or quotes hold, or a paragraph (selecting.rs). A key
+//! that moves Normal's cursor copies what it would cross, as `yw`
+//! and `y$` do, one to a letter of the line once its letter is
+//! typed; and `Y` is `y$`, as his editor maps it. A count before
+//! the `y` and one after it are multiplied, as his editor
 //! multiplies them, and the keys waiting are said where a count is,
 //! as its `showcmd` says them. Any other key is spent with those
 //! waiting and said not to be here, Escape aside. What was copied
@@ -13,7 +16,7 @@ use std::time::Instant;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::{Does, Modes, Object, Of, named};
+use super::{Does, MOVES, Modes, Motion, Object, Of, named};
 use crate::language;
 
 /// What `y` takes from Normal.
@@ -23,10 +26,13 @@ pub enum Taken {
     Lines,
     /// One of Vim's objects: `yiw`.
     Of(Object),
+    /// What a motion crosses from the cursor: `yw`.
+    By(Motion),
 }
 
-/// A `y` that waits: the count typed before it, and the `i` or `a`
-/// typed after it once one was.
+/// A `y` that waits: the count typed before it, and the key typed
+/// after it that waits for one more, once one was: `i` or `a` for
+/// an object's, or a key to a letter of the line for the letter.
 pub(super) type Waiting = (Option<u32>, Option<char>);
 
 impl Modes {
@@ -48,10 +54,17 @@ impl Modes {
                 self.waits_to_yank((count, None), None, now);
                 return Some(vec![]);
             }
+            // His editor's own map of it, to the line's end.
+            (None, KeyCode::Char('Y')) if plain => {
+                self.flash = Some(now + language::yank_flash());
+                let to = Taken::By(Motion::LineEnd);
+                return Some(vec![Does::Yanks(to, count.unwrap_or(1))]);
+            }
             (Some('y'), _) => self.yank,
             _ => return None,
         };
         let times = before.unwrap_or(1).saturating_mul(count.unwrap_or(1));
+        let counted = before.or(count).is_some();
         let taken = match (way, key.code) {
             // Escape lets the keys waiting go, and says nothing.
             (_, KeyCode::Esc) => return Some(vec![]),
@@ -62,15 +75,33 @@ impl Modes {
                 self.waits_to_yank((before, None), self.count, now);
                 return Some(vec![]);
             }
-            (None, KeyCode::Char(way @ ('i' | 'a'))) if plain => {
+            (None, KeyCode::Char(way @ ('i' | 'a' | 'f' | 'F' | 't' | 'T'))) if plain => {
                 self.waits_to_yank((before, Some(way)), count, now);
                 return Some(vec![]);
             }
             (None, KeyCode::Char('y')) if plain => Some(Taken::Lines),
-            (Some(way), KeyCode::Char(names)) if plain => Of::named(names).map(|of| {
-                let around = way == 'a';
-                Taken::Of(Object { around, of })
-            }),
+            (None, KeyCode::Char(again @ (';' | ','))) if plain => {
+                // With no letter gone to yet there's none to go to
+                // again, and his editor says nothing of it.
+                let Some(to) = self.letter_again(again) else {
+                    return Some(vec![]);
+                };
+                Some(Taken::By(Motion::Letter(to)))
+            }
+            // After a count his editor's % goes to that percent of
+            // the lines, which nothing copies here.
+            (None, KeyCode::Char(moves)) if plain && MOVES.contains(moves) => {
+                (moves != '%' || !counted).then(|| Taken::By(Motion::of(moves)))
+            }
+            (Some(way @ ('i' | 'a')), KeyCode::Char(names)) if plain => {
+                Of::named(names).map(|of| {
+                    let around = way == 'a';
+                    Taken::Of(Object { around, of })
+                })
+            }
+            (Some(way), KeyCode::Char(letter)) if plain => {
+                Some(Taken::By(Motion::Letter(self.letter_after(way, letter))))
+            }
             _ => None,
         };
         let Some(taken) = taken else {
@@ -86,7 +117,7 @@ impl Modes {
 
     /// Has a `y` wait for its next key, said as his editor says the
     /// keys of a command half typed: the count before it, the `y`,
-    /// the count after it and the `i` or `a`.
+    /// the count after it and the key that waits for one more.
     fn waits_to_yank(&mut self, (before, way): Waiting, count: Option<u32>, now: Instant) {
         let said = |count: Option<u32>| count.map_or_else(String::new, |count| count.to_string());
         let after = way.map_or_else(String::new, String::from);
@@ -101,8 +132,8 @@ impl Modes {
 mod tests {
     use crossterm::event::Event;
 
-    use super::super::tests::{letter, normal, noted};
-    use super::super::{Mode, Span};
+    use super::super::tests::{GOES, letter, normal, noted};
+    use super::super::{Letter, Mode, Span};
     use super::*;
     use crate::pressed::{ALT, NONE, key, pressed};
     use crate::words::Word;
@@ -196,9 +227,123 @@ mod tests {
             pressed(&mut modes, &typed("yy")),
             [Does::Yanks(Taken::Lines, 1)]
         );
-        // A 0 with no count before it is no figure of one.
-        assert_eq!(pressed(&mut modes, &typed("y0")), []);
-        assert_eq!(noted(&modes)[0], "y 0 not here");
+        // A 0 with no count typed after the y is no figure of one
+        // but the key to the line's start, whatever went before.
+        assert_eq!(
+            pressed(&mut modes, &typed("2y0")),
+            [Does::Yanks(Taken::By(Motion::LineStart), 2)]
+        );
+    }
+
+    #[test]
+    fn y_then_a_key_that_moves_the_cursor_copies_what_it_would_cross() {
+        for (key, motion) in GOES {
+            let mut modes = normal();
+            assert_eq!(
+                pressed(&mut modes, &typed(&format!("y{key}"))),
+                [Does::Yanks(Taken::By(motion), 1)],
+                "y{key}"
+            );
+            assert_eq!(noted(&modes), [""; 0], "y{key} still said");
+            assert!(modes.flashes(), "what y{key} copied isn't lit");
+            assert_eq!(modes.selects(), None, "y{key} began a selection");
+        }
+        // Counts go with one as with an object, before it or after.
+        let mut modes = normal();
+        assert_eq!(
+            pressed(&mut modes, &typed("2y3w")),
+            [Does::Yanks(Taken::By(Motion::WordOn), 6)]
+        );
+        // After a count his editor's % is no bracket's other end.
+        for keys in ["y2%", "2y%"] {
+            assert_eq!(pressed(&mut modes, &typed(keys)), [], "{keys}");
+            assert_eq!(noted(&modes)[0], "y % not here", "{keys}");
+            assert!(!modes.flashes(), "{keys} lit something");
+        }
+    }
+
+    #[test]
+    fn capital_y_copies_to_the_line_s_end_as_his_editor_maps_it() {
+        let mut modes = normal();
+        let to_the_end = Taken::By(Motion::LineEnd);
+        assert_eq!(
+            pressed(&mut modes, &typed("Y")),
+            [Does::Yanks(to_the_end, 1)]
+        );
+        assert!(modes.flashes(), "what Y copied isn't lit");
+        assert_eq!(noted(&modes), [""; 0], "Y said something");
+        // A count before it is that many lines' ends down, and spent.
+        assert_eq!(
+            pressed(&mut modes, &typed("3Y")),
+            [Does::Yanks(to_the_end, 3)]
+        );
+        assert_eq!(
+            pressed(&mut modes, &typed("Y")),
+            [Does::Yanks(to_the_end, 1)]
+        );
+        // After a y it's no key of the y's.
+        assert_eq!(pressed(&mut modes, &typed("yY")), []);
+        assert_eq!(noted(&modes)[0], "y Y not here");
+    }
+
+    #[test]
+    fn y_then_a_key_to_a_letter_waits_for_the_letter_and_copies_to_it() {
+        let yanks = |to, times| [Does::Yanks(Taken::By(Motion::Letter(to)), times)];
+        for way in ['f', 'F', 't', 'T'] {
+            let mut modes = normal();
+            assert_eq!(pressed(&mut modes, &typed(&format!("2y3{way}"))), []);
+            assert_eq!(noted(&modes), [format!("2y3{way}")], "{way} waiting");
+            let again = Letter {
+                letter: 'i',
+                back: way.is_uppercase(),
+                till: way.eq_ignore_ascii_case(&'t'),
+                again: true,
+            };
+            let first = Letter {
+                again: false,
+                ..again
+            };
+            // The letter is any he can type, a key of the y's too.
+            assert_eq!(pressed(&mut modes, &typed("i")), yanks(first, 6), "y{way}i");
+            assert!(modes.flashes(), "what y{way}i copied isn't lit");
+            // It's kept, for y to go to again either way and for ;.
+            assert_eq!(pressed(&mut modes, &typed("y;")), yanks(again, 1), "y;");
+            let other = Letter {
+                back: !again.back,
+                ..again
+            };
+            assert_eq!(pressed(&mut modes, &typed("3y,")), yanks(other, 3), "3y,");
+            assert_eq!(
+                pressed(&mut modes, &typed(";")),
+                [Does::Go(Motion::Letter(again), 1)],
+                "; after y{way}i"
+            );
+        }
+    }
+
+    #[test]
+    fn y_to_a_letter_again_with_none_gone_to_yet_copies_nothing_and_says_nothing() {
+        let mut modes = normal();
+        for keys in ["y;", "y,"] {
+            assert_eq!(pressed(&mut modes, &typed(keys)), [], "{keys}");
+            assert_eq!(noted(&modes), [""; 0], "{keys} said something");
+            assert!(!modes.flashes(), "{keys} lit something");
+            // The y is spent with it.
+            assert_eq!(
+                pressed(&mut modes, &typed("j")),
+                [Does::Go(Motion::Down, 1)],
+                "{keys} then j"
+            );
+        }
+        // Escape lets a y that waits for a letter go, and a key that
+        // types no letter is spent with it.
+        pressed(&mut modes, &typed("yf"));
+        assert_eq!(pressed(&mut modes, &[key(KeyCode::Esc, NONE)]), []);
+        assert_eq!(noted(&modes), [""; 0], "Escape after yf said something");
+        pressed(&mut modes, &typed("yt"));
+        assert_eq!(pressed(&mut modes, &[key(KeyCode::Enter, NONE)]), []);
+        assert_eq!(noted(&modes)[0], "y t that key not here");
+        assert!(!modes.flashes(), "a letter untyped lit something");
     }
 
     #[test]

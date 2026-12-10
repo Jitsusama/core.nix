@@ -10,7 +10,8 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 
-use crate::session::{is_set, shaped};
+use crate::address::shaped;
+use crate::session::is_set;
 
 /// Who has something Joel can do now, by every name a session's presence
 /// might give them: a quest, or a session's own address (Waiting.standing).

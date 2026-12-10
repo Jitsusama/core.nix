@@ -3013,27 +3013,30 @@ mod tests {
         assert_eq!(modes.mode, Mode::Normal, "Escape left normal");
     }
 
+    /// Each letter that moves Normal's cursor, with where Vim's own
+    /// key goes.
+    pub(super) const GOES: [(char, Motion); 15] = [
+        ('h', Motion::Left),
+        ('j', Motion::Down),
+        ('k', Motion::Up),
+        ('l', Motion::Right),
+        ('w', Motion::WordOn),
+        ('b', Motion::WordBack),
+        ('e', Motion::WordEnd),
+        ('W', Motion::BigWordOn),
+        ('B', Motion::BigWordBack),
+        ('E', Motion::BigWordEnd),
+        ('0', Motion::LineStart),
+        ('$', Motion::LineEnd),
+        ('}', Motion::ParagraphOn),
+        ('{', Motion::ParagraphBack),
+        ('%', Motion::Match),
+    ];
+
     #[test]
     fn the_keys_that_move_in_his_editor_move_over_the_cell_and_say_nothing() {
         let mut modes = normal();
-        let goes = [
-            ('h', Motion::Left),
-            ('j', Motion::Down),
-            ('k', Motion::Up),
-            ('l', Motion::Right),
-            ('w', Motion::WordOn),
-            ('b', Motion::WordBack),
-            ('e', Motion::WordEnd),
-            ('W', Motion::BigWordOn),
-            ('B', Motion::BigWordBack),
-            ('E', Motion::BigWordEnd),
-            ('0', Motion::LineStart),
-            ('$', Motion::LineEnd),
-            ('}', Motion::ParagraphOn),
-            ('{', Motion::ParagraphBack),
-            ('%', Motion::Match),
-        ];
-        for (typed, motion) in goes {
+        for (typed, motion) in GOES {
             assert_eq!(
                 pressed(&mut modes, &[letter(typed)]),
                 [Does::Go(motion, 1)],

@@ -4,7 +4,8 @@
 //! same key again or Escape ending it, the other changing its kind,
 //! `o` taking the cursor to its other end, which the keys then move,
 //! and `y` copying what it holds to his clipboard, lit a moment longer
-//! as his editor lights what it yanked. A selection is Normal's: it's
+//! as his editor lights what it yanked, `Y` the lines it holds, whole,
+//! whatever its kind. A selection is Normal's: it's
 //! gone once the keys go anywhere else, a search of the screen aside,
 //! which takes its end to what's found as Vim's does. `*` and `#` end
 //! it and seek what it held, as his editor's two do there. And `iw`
@@ -160,6 +161,11 @@ impl Modes {
             }
             KeyCode::Char('y') if plain => self.yanks(now),
             KeyCode::Char('c') if control => self.yanks(now),
+            // His editor's Y copies the lines it selects, whole.
+            KeyCode::Char('Y') if plain => {
+                let lines = Does::Select(Span::Lines);
+                [vec![lines], self.yanks(now)].concat()
+            }
             // Vim's own takes no count either: one typed is spent.
             KeyCode::Char('o') if plain => vec![Does::OtherEnd],
             // What's selected is sought and no word, and the
@@ -298,6 +304,21 @@ mod tests {
                 "{did:?}"
             );
             assert_eq!(modes.selects(), Some(Span::Letters), "{ends:?}");
+        }
+    }
+
+    #[test]
+    fn capital_y_copies_the_lines_selected_whole_whatever_the_selection_s_kind() {
+        for begins in ['v', 'V'] {
+            let mut modes = normal();
+            pressed(&mut modes, &[letter(begins), letter('l')]);
+            assert_eq!(
+                pressed(&mut modes, &[letter('Y')]),
+                [Does::Select(Span::Lines), Does::Yank],
+                "Y after {begins}"
+            );
+            assert_eq!(modes.selects(), None, "the selection outlived its copy");
+            assert!(modes.flashes(), "what Y copied isn't lit");
         }
     }
 

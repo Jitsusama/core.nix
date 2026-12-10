@@ -36,8 +36,10 @@
 //! past the bound all the same is never cut down to another stop: by
 //! the act's owners' word on 10 Dec the client here won't ask it of a
 //! node and says so, and the run is asked, which carries the record
-//! whole and is told with what the client said where it fails. The
-//! copy's id is the name the
+//! whole and is told with what the client said where it fails. A
+//! copy too long for this machine to start the client with is asked
+//! of nothing, the run's script being longer still: its stop is held
+//! back alone (src/pause/carry.rs). The copy's id is the name the
 //! stop is kept under here, which the node names its file by: two
 //! records of one message, kept apart here by name, stay apart there.
 //! What this machine notes the other holds is the record whole, so a
@@ -187,7 +189,7 @@ pub(super) const CUT: &str = " ...";
 
 /// What a machine is asked of the stop kept here under a name.
 #[derive(Clone, Copy)]
-pub(super) enum Act<'a> {
+pub(in crate::pause) enum Act<'a> {
     /// To keep this record as it is here, standing or resumed.
     Keep(&'a Value),
     /// To drop the copy it was given, its record kept here no longer.
@@ -195,15 +197,16 @@ pub(super) enum Act<'a> {
 }
 
 /// How a node answered the act.
-enum Answer {
+pub(in crate::pause) enum Answer {
     /// It kept or dropped the copy.
     Done,
     /// The act isn't for this machine, so the run is asked of it: with
     /// what was said of why, by its node of no folder, by whichever
     /// was from before the act, or by the client here where it read
-    /// no act, as a failed run is told with it. A machine that takes no
-    /// word of this one's as its maker's leaves nothing to tell: each
-    /// of Joel's own answers so, as it was made, at every ask.
+    /// no act or didn't ask, as a failed run is told with it. A machine
+    /// that takes no word of this one's as its maker's leaves nothing
+    /// to tell: each of Joel's own answers so, as it was made, at every
+    /// ask.
     Unkept(Option<String>),
     /// It didn't, or didn't say.
     Failed(Failed),
@@ -237,7 +240,12 @@ pub fn copy(name: &str, record: &Value, sent: u64) -> Value {
 /// and what follows it come after a `--`, so neither is read as an
 /// option whatever it opens with: a stop's name here may open with a
 /// dash.
-fn asked(act: Act<'_>, name: &str, target: &Reached, sent: u64) -> (Vec<String>, &'static str) {
+pub(in crate::pause) fn asked(
+    act: Act<'_>,
+    name: &str,
+    target: &Reached,
+    sent: u64,
+) -> (Vec<String>, &'static str) {
     let kept = match act {
         Act::Keep(record) => Some(copy(name, record, sent).to_string()),
         Act::Drop => None,
@@ -260,7 +268,11 @@ fn asked(act: Act<'_>, name: &str, target: &Reached, sent: u64) -> (Vec<String>,
 /// the act done, since a copy taken as kept when it wasn't leaves agents
 /// running through a stop untold; a failure is read by how the client
 /// ended, and one that ended any way unnamed here failed.
-fn read(answer: Result<String, String>, done: &str, unstarted: &str) -> Answer {
+pub(in crate::pause) fn read(
+    answer: Result<String, String>,
+    done: &str,
+    unstarted: &str,
+) -> Answer {
     let why = match answer {
         Ok(text) if text.split_whitespace().next() == Some(done) => return Answer::Done,
         Ok(text) if text.trim().is_empty() => {
@@ -315,7 +327,7 @@ fn ended(why: &str) -> Option<i32> {
 /// the same there; answers each in the order named. A run that fails
 /// is told with what was said of the act before it, where a node said
 /// it kept no folder, something on the way was from before the act, or
-/// the client here read no act: a
+/// the client here read no act or didn't ask: a
 /// machine made for agents fails every run, and what was said of the
 /// act is then what there is to mend.
 pub(super) fn give(

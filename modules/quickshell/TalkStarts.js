@@ -151,7 +151,8 @@ function zonesNamed(places) {
 // whatever its shape, so one mistyped is said and never started somewhere
 // else; a repository of `wheres` names it there after "in" alone, since a
 // plain word is a place's name only by that list; and further on, only a
-// zone that's listed, right after "in" or "inside" (putLater). The node starts
+// zone that's listed, after "in" or "inside" with whose it is or what he
+// calls it between or not (putLater). The node starts
 // only at a place it lists (KP0L6A [9aba57d9]), a zone never checked out
 // here among them, so a //path that is none of `wheres` nor of `zones`, the
 // node's own names for them (zonesNamed), is no place, unless it's the
@@ -176,19 +177,19 @@ function placeSaid(text, wheres, cut, zones) {
     const known = starts.filter(one => one.startsWith("//"))
         .concat(Array.isArray(zones) ? zones : []);
     const repos = starts.filter(one => !one.startsWith("//")).map(one => one.toLowerCase());
-    const ends = Puts.endsAt(typed, thing);
-    const put = Puts.putAfter(words, thing, ends, repos);
+    const line = { typed, words };
+    const put = Puts.putAfter(line, thing, Puts.endsAt(typed, thing), { repos, known });
     const zone = Puts.zoneIn(put.word);
     if (zone !== "") {
         if (known.includes(zone) || (cut === true && Puts.shaped(zone))) {
             return { place: zone, named: zone, near: "" };
         }
-        return { place: "", named: Puts.told(zone), near: Puts.told(Puts.nearOf(zone, known)) };
+        return { place: "", named: Puts.told(zone), near: Puts.nearOf(zone, known) };
     }
     const said = put.by === "in" ? put.word.toLowerCase() : "";
     const repo = starts.find(one => said !== "" && !one.startsWith("//")
         && one.toLowerCase() === said);
-    const later = repo ?? Puts.putLater(words, thing + 2, known, ends);
+    const later = repo ?? Puts.putLater(line, thing + 2, known);
     return { place: later, named: later, near: "" };
 }
 

@@ -1,7 +1,8 @@
 //! A stop given to a machine whose own node keeps its stops: asked of the
 //! node first, as a keep of the record as it is, standing or resumed,
 //! and a drop once it is kept here no longer, and run there only where
-//! the node says the act isn't for its machine.
+//! the node says the act isn't for its machine. Joel's own stop on
+//! everything takes the same road to each machine it reaches.
 
 use std::fs;
 use std::path::Path;
@@ -15,10 +16,17 @@ use super::carry::{gave, heard, keep};
 use super::realms::LINK_DOWN;
 use super::{Machine, asked_with, json, machine, plan, scratch};
 
+mod all;
 mod refused;
 
 /// The name the stop of these cases is kept under here.
 const NAME: &str = "slack-C1-1.000000";
+
+/// What a mycelium here from before the act says of it, as the one
+/// core locks says it of a word it doesn't know: ending as its table
+/// of ends has a wrong ask, not as clap does.
+const OLDER_HERE: &str = "\u{2715} unrecognized subcommand 'stops' tip: a similar subcommand \
+                          exists: 'starts'\n  try  mycelium --help (exit status: 64)";
 
 /// The name a stop heard after it is kept under, given after it.
 const LATER: &str = "slack-C2-2.000000";
@@ -373,12 +381,7 @@ fn a_mycelium_here_from_before_the_act_gives_every_machine_its_stop_by_a_run() {
     let named = naming(&["bare"]);
     let mut here = Machine {
         refusing: Some("mycelium stops "),
-        // As the mycelium core locks says it of a word it doesn't know,
-        // ending as its table of ends has a wrong ask, not as clap does.
-        refusal: Some(
-            "\u{2715} unrecognized subcommand 'stops' tip: a similar subcommand exists: \
-             'starts'\n  try  mycelium --help (exit status: 64)",
-        ),
+        refusal: Some(OLDER_HERE),
         ..machine()
     };
 

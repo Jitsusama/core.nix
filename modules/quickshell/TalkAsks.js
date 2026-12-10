@@ -13,15 +13,6 @@ const ENDS = /[^a-z0-9]+$/u;
 // The marks that ask, his keyboard's and the wide one a pasted line may bear.
 const MARKS = ["?", "\uff1f"];
 
-// A mark standing alone that is the word before's: one that asks, with what
-// stresses it, or a colon. A dash, an arrow, an ampersand, a face and a word
-// in another script are each a word of their own.
-const LONE = /^[?!:\uff1f]+$/u;
-
-// A word of marks alone that no word before took (LONE): a face, a dash, an
-// arrow. Its colon sets no task off, so ":)" is no colon typed after a word.
-const MARKS_ALONE = /^[!-/:-@[-`{-~]+$/u;
-
 // How many words after the thing a line starts may still be only how it
 // begins, as "now" and "or not yet": a mark on one of them asks, and a colon
 // on one of them sets what follows off as the task.
@@ -43,16 +34,19 @@ function asking(typed) {
     return MARKS.some(mark => endsBy(typed, mark));
 }
 
-// His words `typed` with each mark standing alone (LONE) joined to the word
-// before it, so "start a cell or not yet ?" asks as "yet?" does and "start
-// a cell : mend it" sets its task off. Joined by having no plain letter,
+// His words `typed` with each mark standing alone that is the word before's
+// (TalkPuts.js's lone: one that asks, with what stresses it, or a colon)
+// joined to it, so "start a cell or not yet ?" asks as "yet?" does and
+// "start a cell : mend it" sets its task off. A dash, an arrow, an
+// ampersand, a face and a word in another script are each a word of their
+// own. Joined by having no plain letter,
 // "&", a dash, a face and a word in another script each lost its place among
 // the words counted, and ":)" became a colon on the word before it (a
 // council, 2026-12-10).
 function joined(typed) {
     const said = [];
     for (const word of typed) {
-        if (said.length > 0 && LONE.test(word)) {
+        if (said.length > 0 && Puts.lone(word)) {
             said[said.length - 1] += word;
         } else {
             said.push(word);
@@ -71,7 +65,8 @@ function joined(typed) {
 // What a colon sets off is the task, and a task that asks is still a start:
 // a colon on the thing, or in a line of more than SHORT words on one of the
 // AFTER words after it, where no mark past it is read. A colon in a word of
-// marks alone sets nothing off. In a shorter line only the thing's colon
+// marks alone sets nothing off (TalkPuts.js's setsOff, the one rule a
+// start's place is read by too). In a shorter line only the thing's colon
 // counts: read on any word from the thing on, "start a cell now: gate red?"
 // started a paid cell where it had asked (a council, 2026-12-10).
 function asks(typed, at) {
@@ -79,7 +74,7 @@ function asks(typed, at) {
     if (said.slice(0, at + 1).some(asking)) {
         return true;
     }
-    const ends = Puts.endsAt(said.map(word => (MARKS_ALONE.test(word) ? "" : word)), at);
+    const ends = Puts.endsAt(said, at);
     if (ends === at) {
         return false;
     }

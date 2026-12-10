@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::session::{capitals, shaped};
+use crate::address::asked_by;
 
 /// The acts that steer a session by their own name, as the node takes
 /// them; Wake only wakes one parked, putting nothing in its inbox.
@@ -52,14 +52,10 @@ pub fn steer_of(said: &Value, now_ms: u128) -> Option<Result<Value, String>> {
     };
     // Only an address of an address's shape is sent the node: the shell
     // reads a presence itself, so what it asks by is a session's own word.
-    let Some(address) = said["address"].as_str().filter(|address| shaped(address)) else {
-        return Some(Err(format!(
-            "{ask} names the session it's for by its address"
-        )));
-    };
-    Some(Ok(
-        json!({"ask": "steer", "address": capitals(address), "steer": steer}),
-    ))
+    Some(
+        asked_by(ask, said["address"].as_str())
+            .map(|address| json!({"ask": "steer", "address": address, "steer": steer})),
+    )
 }
 
 /// The answer to an act: the node's own, `steered` with the machine it

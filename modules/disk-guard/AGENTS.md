@@ -1166,17 +1166,18 @@ or launchd, and [`home.nix`][2] the account's.
   home what an account working with agents fills it with: its work
   trees, its quests' scratch and its checkouts, each where the account's
   guard reclaims, its caches by program, the agents' packages by the
-  host each was fetched from and the stores beside them, the package
-  stores of go, npm and pnpm, its containers, the call transcriber's
-  models, and the file behind cargo's own filesystem where the machine
-  gives it one (`nixos.nix`). The first five are counted `each` only on
-  a machine of one ordinary account, so the names of its checkouts,
-  trees, quests and caches are its own to read; with more accounts each
-  class is whole, over every home. The folders are where core's modules
-  keep them, so a machine that moves one, or has declared one as a class
-  of its own, replaces core's class by its name or sets it to null: of
-  two classes on one root one counts nothing, and a root that isn't
-  there marks nothing. A machine adds its own classes beside them.
+  host each was fetched from and the stores beside them, pi's
+  session logs whole, the package stores of go, npm and pnpm, its
+  containers, the call transcriber's models, and the file behind cargo's
+  own filesystem where the machine gives it one (`nixos.nix`). The first
+  five are counted `each` only on a machine of one ordinary account, so
+  the names of its checkouts, trees, quests and caches are its own to
+  read; with more accounts each class is whole, over every home. The
+  folders are where core's modules keep them, so a machine that moves
+  one, or has declared one as a class of its own, replaces core's class
+  by its name or sets it to null: of two classes on one root one counts
+  nothing, and a root that isn't there marks nothing. A machine adds its
+  own classes beside them.
   Changing any, or a root a program removes and makes again, as clearing
   a package store does, rereads every subvolume a root lies in once. Swap
   files are a class though none declares them, since the kernel lists
@@ -1438,10 +1439,26 @@ or launchd, and [`home.nix`][2] the account's.
   keeps each day's most in its state folder's `swap.json`, thirty days of
   them by the day in UTC: swap in use (`SwapTotal` less `SwapFree`) and
   the part written to the disk (that less `Zswapped`, which zswap still
-  holds compressed in memory). A day keeps its first reading and then
-  only one 64 MiB past its most, so a slow climb writes a few times.
-  `disk-guard account` says the most of each over the days kept, and its
-  JSON holds every day as `swap_peaks`. `src/swap.rs` holds it.
+  holds compressed in memory). Beside them it keeps the day's most of
+  programs' memory, since a hibernation has the file hold all of it:
+  what is in RAM (`Active(anon)` and `Inactive(anon)`, tmpfs's pages
+  among them) and swap in use, less `SwapCached`, whose pages are in
+  both, from one reading, so each page counts once. Every such page is
+  swapped for the hibernation or kept in its image, and the image is
+  written to the file. The image keeps other pages too, the page cache
+  and the kernel's own: the kernel frees down to `/sys/power/image_size`
+  where it can, two fifths of memory unless set, and never keeps more
+  than half. So a file is large enough when it holds the most of
+  programs' memory and two fifths of the machine's memory beside, with
+  room for what a day's most leaves out: it is read every 30 seconds and
+  kept by steps of 64 MiB. A day keeps its first reading and then only
+  one 64 MiB past its most, so a slow climb writes a few times.
+  `disk-guard account` says the most of each over the days kept, and
+  by how many days where not every day holds programs' memory; its JSON
+  holds every day as `swap_peaks`, a day from before it was read holding
+  none (`programs_bytes` null). A guard from before it was read keeps
+  no such figure, so going back to one drops every day's at its next
+  write. `src/swap.rs` holds it.
 - **Status.** Each daemon keeps a status file, the account's in its
   runtime directory and the system's in `/run/disk-guard`, which the
   desktop and `disk-guard status` read. A thread of its own writes it

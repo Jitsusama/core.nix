@@ -12,13 +12,18 @@
   by starting a cell or a session, with only how many and what kind between, is his own
   start, begun at the place his words put right after the thing they start, a zone's path
   or after in a listed repository, past whose it is, what he calls it or the listed
-  repository that leads to its zone, one called as he calls any among them, or further on
-  a listed zone after in, past the same words, never one that only stands in the task or
-  follows a colon typed after the thing, the place or the word that puts one, and nowhere
+  repository that leads to its zone, one called as he calls any among them with another
+  such word after it or not, a listed zone one word on past a word that's no repository,
+  a mark after a repository or a bracket on the next word ending the place there, or
+  further on a listed zone after in, past the same words, never one that only stands in
+  the task or follows a colon typed after the thing, the place, the word that puts one or
+  what he calls it, the line's first colon or a later one and whatever marks stand after
+  it, and nowhere
   where they put one that isn't listed, by In the Cloud's rows or the node's own names for
   its zones, unless it's the shape of a zone's path and the node's list was cut short, the
   foot then saying so, the end of a long one kept, with the one listed zone of plain
-  letters that ends as his does first, the two fitting the void's one line, else begun
+  letters and said whole that ends as his does first, the two fitting the void's one
+  line, else begun
   where the
   session it's said over works or where he last started work, asked
   for at the place named as he pressed where one was, waiting on the cloud's offers alone,
@@ -54,5 +59,11 @@
   letter dropped, cut never through a pair of halves nor between a letter and its marks, as
   whom the daemon names is, only where the address the daemon gives is the shape of one,
   the shell's reading standing in and read again where it isn't, and a reading that names
-  it the same kept as it was
+  it the same kept as it was; and a start that says no place, with nothing else to say one
+  and more than one listed, asks him where rather than starting, the places listed each
+  once, repositories first, narrowed by what he types to those that start so or whose last
+  step does ahead of those that only hold it, begun where the one he writes or the only one
+  that goes by it is and never at one of several, which the next such start goes by while
+  it's listed, the only place listed begun at unasked, and his pick for the words typed
+  standing over what they name
 ''
