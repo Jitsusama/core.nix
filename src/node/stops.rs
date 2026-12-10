@@ -213,13 +213,30 @@ fn acted(folder: &Path, act: &Act, maker: &str, here: &str) -> (Ended, Option<St
     let _writing = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
     let mut made_room = None;
     let done = match act {
-        Act::Keep(record) => {
-            keep(folder, record, maker, here, &mut made_room).map(|()| Ended::Kept)
-        }
-        Act::Drop(id) => drop_kept(folder, id).map(|()| Ended::Dropped),
+        Act::Keep(record) => keep(folder, record, maker, here, &mut made_room),
+        Act::Drop(id) => drop_kept(folder, id),
     };
     let ended = done.unwrap_or_else(|why| Ended::Refused { why });
     (ended, made_room)
+}
+
+/// What a keep whose record is in place says where its folder
+/// couldn't be synced after; why follows, after `: `.
+pub(super) const KEPT_UNSYNCED: &str = "its record was put in place and its folder couldn't be                                         synced, so it may not stand after a power cut";
+
+/// What a drop whose record is taken away says where its folder
+/// couldn't be synced after; why follows, after `: `.
+pub(super) const DROPPED_UNSYNCED: &str = "its record was taken away and its folder couldn't                                            be synced, so it may stand again after a power cut";
+
+/// How an act that changed its folder ended: `done` where the folder
+/// was `synced` after it, and otherwise as `unsynced` says.
+pub(super) fn settled(synced: rustix::io::Result<()>, done: Ended, unsynced: &str) -> Ended {
+    match synced {
+        Ok(()) => done,
+        Err(error) => Ended::Refused {
+            why: format!("{unsynced}: {error}"),
+        },
+    }
 }
 
 /// The folder at `path`, opened so each name asked of it after is
@@ -397,7 +414,7 @@ fn keep(
     maker: &str,
     here: &str,
     made_room: &mut Option<String>,
-) -> Result<(), String> {
+) -> Result<Ended, String> {
     let folder = opened(path)?;
     let name = format!("{}.json", record.id);
     if rustix::fs::statat(&folder, name.as_str(), AtFlags::SYMLINK_NOFOLLOW).is_ok() {
@@ -433,12 +450,8 @@ fn keep(
         let _ = rustix::fs::unlinkat(&folder, staged.as_str(), AtFlags::empty());
         return Err(format!("its record couldn't be written: {error}"));
     }
-    rustix::fs::fsync(&folder).map_err(|error| {
-        format!(
-            "its record was put in place and its folder couldn't be synced, so it may not \
-             stand after a power cut: {error}"
-        )
-    })
+    let synced = rustix::fs::fsync(&folder);
+    Ok(settled(synced, Ended::Kept, KEPT_UNSYNCED))
 }
 
 /// Drops the record `id` names from the folder at `path`, and syncs
@@ -456,7 +469,7 @@ fn keep(
 ///
 /// Why it isn't dropped: the folder can't be opened or written, or
 /// what stands under that name is no file, as a folder is.
-fn drop_kept(path: &Path, id: &str) -> Result<(), String> {
+fn drop_kept(path: &Path, id: &str) -> Result<Ended, String> {
     let folder = opened(path)?;
     let name = format!("{id}.json");
     match rustix::fs::unlinkat(&folder, name.as_str(), AtFlags::empty()) {
@@ -467,10 +480,6 @@ fn drop_kept(path: &Path, id: &str) -> Result<(), String> {
             ));
         }
     }
-    rustix::fs::fsync(&folder).map_err(|error| {
-        format!(
-            "its record was taken away and its folder couldn't be synced, so it may stand \
-             again after a power cut: {error}"
-        )
-    })
+    let synced = rustix::fs::fsync(&folder);
+    Ok(settled(synced, Ended::Dropped, DROPPED_UNSYNCED))
 }

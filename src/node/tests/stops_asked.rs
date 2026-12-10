@@ -201,6 +201,31 @@ async fn a_stop_put_to_a_link_that_drops_before_it_answers_is_unknown() {
     );
 }
 
+// What the room's machine answers that is no ending of the ask says
+// nothing of its record, which may be kept by then: said `refused`,
+// whoever asked would read it as a record left as it was.
+#[tokio::test]
+async fn a_stop_answered_by_what_is_no_ending_of_it_is_unknown_and_never_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = home(dir.path(), By::Person);
+    let newer = json!({"Carry": {"machine": "wren", "reopens": true, "stops": true}});
+    let (mut lines, mut writing) = carried(&shared, &newer).await;
+    let asked = json!({"Stops": {"machine": "wren", "act": {"keep": {"id": "stop-1"}}}});
+    let mut asking = std::pin::pin!(asks_to_carry(&shared, &asked));
+    let _ = handed(&mut lines, &mut asking).await;
+    said(&mut writing, &json!({"ask": 0, "reply": {"Ok": "Present"}})).await;
+    assert_eq!(
+        tokio::time::timeout(PATIENCE, asking).await,
+        Ok(
+            json!({"Ok": {"Stops": {"machine": "wren", "ended": {"unknown": {"why":
+                "wren answered something other than how a stop's record ended, so its \
+                 record may be kept or dropped or as it was"
+            }}}}})
+        ),
+        "whoever asked asks again, and owes the room its resume until it is answered"
+    );
+}
+
 // Whatever else is asked of a machine at rest dials it first and
 // waits for its link. A stop does neither: a machine at rest has
 // nothing on it for a stop to hold, a stop said for every room would

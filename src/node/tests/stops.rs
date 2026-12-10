@@ -736,3 +736,46 @@ async fn a_full_folder_makes_room_by_the_resumed_record_sent_longest_ago() {
         "{lines:?}"
     );
 }
+
+// A question from the cell of the tool that hears the person's
+// stops, 10 December 2026: it reads `refused` as nothing of a keep
+// in place, so a room that answered so is owed no resume. But a
+// record renamed into place whose folder then couldn't be synced
+// was said `refused`, while every session there read it.
+#[test]
+fn an_act_done_whose_folder_couldnt_be_synced_is_unknown_and_never_refused() {
+    use crate::node::stops::{DROPPED_UNSYNCED, KEPT_UNSYNCED, settled};
+    use crate::stop_kept::Ended;
+    use rustix::io::Errno;
+
+    assert_eq!(settled(Ok(()), Ended::Kept, KEPT_UNSYNCED), Ended::Kept);
+    assert_eq!(
+        settled(Ok(()), Ended::Dropped, DROPPED_UNSYNCED),
+        Ended::Dropped
+    );
+    for (done, unsynced, opens) in [
+        (
+            Ended::Kept,
+            KEPT_UNSYNCED,
+            "its record was put in place and ",
+        ),
+        (
+            Ended::Dropped,
+            DROPPED_UNSYNCED,
+            "its record was taken away and ",
+        ),
+    ] {
+        assert!(
+            unsynced.starts_with(opens),
+            "what was done first: {unsynced}"
+        );
+        assert_eq!(
+            settled(Err(Errno::IO), done, unsynced),
+            Ended::Unknown {
+                why: format!("{unsynced}: {}", Errno::IO),
+            },
+            "done, and maybe not for good: asked again, where a refusal says the record \
+             is as it was"
+        );
+    }
+}
