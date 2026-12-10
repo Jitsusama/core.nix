@@ -1467,6 +1467,7 @@ impl Asks {
             command: "mycelium".to_owned(),
             named: None,
             held: None,
+            lined: None,
         };
         Arc::new(move |machine: &str, words: &[String]| ssh.joins(machine, words))
     }

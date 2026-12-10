@@ -6,7 +6,7 @@
 //! Long because its tests, nearly half of it, stand in for each way a links
 //! file is written, rewritten and refused while the node reads it.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -280,6 +280,7 @@ impl Reading {
                 command: command.clone(),
                 named: Some(Arc::default()),
                 held: None,
+                lined: None,
             })),
         }
     }
@@ -388,7 +389,8 @@ fn passed_on(files: &mut [Followed], from: usize, gone: String, naming: Naming) 
 struct Followed {
     /// The file.
     file: PathBuf,
-    /// Each line of it said on the log as one that can't be dialled.
+    /// Each line of it said on the log as one that can't be dialled,
+    /// and each it gives more than one name ([`Self::lined`]).
     misread: HashSet<String>,
     /// Why it couldn't be read at the last read, where it couldn't.
     unreadable: Option<String>,
@@ -465,9 +467,11 @@ impl Followed {
     /// How each line `taken` names is dialled, one that can't be said
     /// on the log the once.
     fn dials(&mut self, taken: Taken, reading: &Reading) -> Vec<Way> {
+        let Taken { said, lines } = taken;
         let mut dials = Vec::new();
-        for line in taken.lines {
+        for line in lines {
             match reading.dial(&line) {
+                Ok(Way::Ssh(ssh)) => dials.push(Way::Ssh(self.lined(ssh, &said))),
                 Ok(dial) => dials.push(dial),
                 Err(why) => {
                     if self.misread.insert(line) {
@@ -478,6 +482,55 @@ impl Followed {
         }
         dials
     }
+
+    /// `ssh`, the dial of a line of this file, with the name the
+    /// file, which said `said` at this read, gives the machine that
+    /// line reaches ([`named_in`]): the word of whoever wrote the
+    /// line, which holds its far end to that name before it says one
+    /// ([`Ssh::lined`]). Two names for one line are no word of
+    /// which machine it reaches, so it is held to neither, as a
+    /// line its file names nothing for, which the log says the once.
+    fn lined(&mut self, ssh: Ssh, said: &str) -> Ssh {
+        let names = named_in(said, &ssh.destination);
+        if names.len() > 1 {
+            if self
+                .misread
+                .insert(format!("# {} is named", ssh.destination))
+            {
+                let names: Vec<String> = names.into_iter().collect();
+                said!(
+                    "the links file {} gives the machine {} reaches more than one name, {}: \
+                     its line is held to none of them, as one it names nothing for",
+                    self.file.display(),
+                    ssh.destination,
+                    names.join(", ")
+                );
+            }
+            return ssh;
+        }
+        Ssh {
+            lined: names.into_iter().next(),
+            ..ssh
+        }
+    }
+}
+
+/// The names `said`, what a file of SSH links says, gives the machine
+/// its line `destination` reaches, each on a line of its own that
+/// opens with `#`, which a node that reads no such line passes over
+/// as a comment: `# DESTINATION is named NAME`, those four words and
+/// no more, the destination letter for letter as its own line has it.
+fn named_in(said: &str, destination: &str) -> BTreeSet<String> {
+    said.lines()
+        .filter_map(|line| line.trim().strip_prefix('#'))
+        .filter_map(|words| {
+            let words: Vec<&str> = words.split_whitespace().collect();
+            let [at, "is", "named", name] = words.as_slice() else {
+                return None;
+            };
+            (*at == destination).then(|| (*name).to_owned())
+        })
+        .collect()
 }
 
 /// What names each machine a links file named, read after read.
