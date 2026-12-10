@@ -23,7 +23,8 @@
 # commit that won't revert cleanly, a tree that doesn't compile, a test
 # ignored or never named, or results of one name that disagree. A HEAD
 # that only takes main back, each commit git's own taking back of a
-# merge on BASE's line, adds no test of its own and is judged of none.
+# merge on main's own line, adds no test of its own and is judged of
+# none.
 #
 #   red-first.sh --reads COMMIT
 #
@@ -176,7 +177,9 @@
 # It reads the repository from its top, wherever it is asked from: git
 # reads a path given it as from the folder it is run in.
 #
-# RED_FIRST_CARGO names the cargo to run, and RED_FIRST_FLOCK the flock,
+# RED_FIRST_MAIN names main where it isn't `refs/remotes/origin/main`,
+# asked of only for a head that takes main back. RED_FIRST_CARGO names
+# the cargo to run, and RED_FIRST_FLOCK the flock,
 # for this script's own tests. RED_FIRST_THREADS says how many threads
 # the compiler checks the crate on, where the build's jobs shouldn't.
 set -euo pipefail
@@ -274,13 +277,23 @@ fi
 
 # A head that only takes main back owes this nothing: each commit of
 # it has one parent, says `This reverts commit` and a whole sha, that
-# sha a merge on BASE's own line that brought no taking back itself,
-# and holds the tree git makes taking that merge back to its first
-# parent over the commit's parent. It adds no test of its own: what
-# it lays down again stood on main and was judged where it landed.
-# The taking back of a merge that brought a taking back lays a change
-# down again, and that is a change, judged as any is. From 10 December 2026, when a test laid
-# over a cut one was first named, until the change after, the taking
+# sha a merge on main's own line, under BASE, that brought no taking
+# back itself, and holds the tree git makes taking that merge back to
+# its first parent over the commit's parent. It adds no test of its
+# own: what it lays down again stood on main and was judged where it
+# landed. Main's line is the first parents of RED_FIRST_MAIN, or of
+# `refs/remotes/origin/main`, which the writers' gate fetches, and
+# not BASE's: a head cut on a commit that reached main inside
+# another's branch has for its first parents that branch's own, and
+# until the change after 10 December 2026's second the taking back
+# of a merge of main into that branch, which lays down again tests
+# main had since cut, was passed here. Where neither names a commit
+# the head is judged as any is, and so is one in a repository cut
+# short of its history, where what a merge brought can't all be
+# read. The taking back of a merge that brought a taking back lays a
+# change down again, and that is a change, judged as any is. From 10
+# December 2026, when a test laid over a cut one was first named,
+# until the change after, the taking
 # back of a merge of that shape named the test it laid down again and
 # ended 2, as the taking back of a merge that cut a test whole always
 # had: the way back from a break waited on a check of tests it
@@ -290,32 +303,57 @@ fi
 # It leaves `taking` set where the head is such a one, and empty at
 # the first thing that isn't so; a commit read alone is its own base
 # and takes nothing back.
+# `short_of` holds what the head fell short by, said below to a head
+# with a commit that says it reverts, so a way back that isn't read
+# as one is told why before it is told of tests.
 taking=""
+short_of=""
 only_takes_back() {
-  local line revs rev said taken brought made tree
+  local line revs rev said taken brought made tree short main
   revs=$(git rev-list --parents "${base}..${head}") || return 0
   [[ -n ${revs} ]] || return 0
-  line=$(git rev-list --first-parent --parents "${base}") || return 0
+  short_of="the repository is cut short of its history, or git can't say whether it is"
+  short=$(git rev-parse --is-shallow-repository) || return 0
+  [[ ${short} == false ]] || return 0
+  short_of="neither RED_FIRST_MAIN nor refs/remotes/origin/main names a commit as main"
+  main=$(git rev-parse --verify --quiet \
+    "${RED_FIRST_MAIN:-refs/remotes/origin/main}^{commit}") || return 0
+  line=$(git rev-list --first-parent --parents "${main}") || return 0
   while read -r rev said; do
+    short_of="${rev:0:12} has more than one parent"
     [[ ${said} =~ ^[0-9a-f]+$ ]] || return 0
-    said=$(git log -1 --format=%B "${rev}") || return 0
+    short_of="${rev:0:12} doesn't say \`This reverts commit\` and a whole sha"
+    said=$(git log -1 --no-show-signature --format=%B "${rev}") || return 0
     [[ ${said} =~ This\ reverts\ commit\ ([0-9a-f]{40})([^0-9a-f]|$) ]] || return 0
     taken=${BASH_REMATCH[1]}
+    short_of="${taken:0:12}, which ${rev:0:12} says it reverts, is no merge on main's own line"
     grep -qE "^${taken} [0-9a-f]+ [0-9a-f]+\$" <<< "${line}" || return 0
+    short_of="${taken:0:12}, which ${rev:0:12} says it reverts, isn't under BASE"
+    git merge-base --is-ancestor "${taken}" "${base}" || return 0
+    short_of="the merge ${taken:0:12} brought a commit that says it reverts, or git can't say"
     brought=$(git rev-list -E --grep='This reverts commit [0-9a-f]{4}' \
       "${taken}^1..${taken}^2") || return 0
     [[ -z ${brought} ]] || return 0
+    short_of="${rev:0:12} doesn't hold the tree git makes taking ${taken:0:12} back"
     made=$(git merge-tree --write-tree --no-messages --merge-base="${taken}" \
       "${rev}^" "${taken}^1" 2> /dev/null) || return 0
     tree=$(git rev-parse --verify "${rev}^{tree}") || return 0
     [[ ${made} == "${tree}" ]] || return 0
   done <<< "${revs}"
+  short_of=""
   taking=1
 }
 only_takes_back
+if [[ -n ${short_of} ]]; then
+  says=$(git rev-list -E --grep='This reverts commit [0-9a-f]{4}' "${base}..${head}") || says=""
+  if [[ -n ${says} ]]; then
+    echo "red-first: HEAD isn't read as one that only takes main back, since ${short_of};" \
+      "it is judged as any change is." >&2
+  fi
+fi
 if [[ -n ${taking} ]]; then
   echo "HEAD only takes back what main held: each of its commits is git's own taking back" \
-    "of a merge on BASE's line that brought no taking back, so it adds no test of its own" \
+    "of a merge on main's line that brought no taking back, so it adds no test of its own" \
     "and there's nothing to judge."
   exit 0
 fi
@@ -331,17 +369,25 @@ fi
 # name as new. Until 10 December 2026 such a test was named by
 # nothing and judged by nobody: 61 tests in 43 of main's last 500
 # merges, one of seven in a change of that day. A name the file's
-# patch cuts anywhere is a test that stood, its line laid over a
-# neighbour's, and is no test added. A test given a new name under
+# patch cuts from under a test attribute, one that stands or is cut
+# with it, is a test that stood, its line laid over a neighbour's,
+# and is no test added; a function of the name cut from anywhere
+# else is no test, and until the change after that day's it kept a
+# new test of its name unnamed. A test given a new name under
 # its attribute is added by that name, since results are read by
 # name. Between the attribute and its function stand only what was
 # cut, more attributes, each over as many lines as it takes, lines
 # of comment and empty ones: any other line ends the wait, as the
 # end of a file's patch does, so a line of a string that reads as a
 # test attribute names no function further down. These are said
-# once a file's patch ends, after the rest.
+# once a file's patch ends, after the rest. Asked as `named barred`
+# it says of these only the ones whose own attributes, those that
+# stand straight over the function with the test attribute among
+# them, hold an `#[ignore` or a `#[cfg` other than `#[cfg(test)]`:
+# under one that stood such a test may never run, and no added line
+# says so.
 named() {
-  awk '
+  awk -v only="${1:-}" '
   function of(line) {
     line = substr(line, 2)
     sub(/^[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
@@ -349,16 +395,27 @@ named() {
     return line
   }
   function told(  at) {
-    for (at = 1; at <= laid; at++) if (!(over[at] in cut)) print over[at]
+    for (at = 1; at <= laid; at++)
+      if (!(over[at] in cut) && (only == "" || at in barred)) print over[at]
     laid = 0
     split("", cut)
+    split("", barred)
   }
   function spans(line,  opened) {
     opened = gsub(/\[/, "", line)
     return opened - gsub(/\]/, "", line)
   }
+  /^[+ ]/ {
+    bars = guard
+    if (within > 0 || $0 ~ /^.[[:space:]]*#/) {
+      line = $0
+      gsub(/#\[cfg\(test\)\]/, "", line)
+      if (line ~ /#!?\[[[:space:]]*(ignore|cfg)/) guard = 1
+      within += spans($0)
+    } else if ($0 !~ /^.[[:space:]]*(\/\/.*)?$/) guard = 0
+  }
   /^\+[[:space:]]*#\[(tokio::)?test([](]|$)/ {
-    if (armed) print "?"
+    if (armed && only == "") print "?"
     armed = 1
     next
   }
@@ -366,17 +423,34 @@ named() {
     line = $0
     sub(/^\+[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
     sub(/[^A-Za-z0-9_].*$/, "", line)
-    print line
+    if (only == "") print line
     armed = 0
     next
   }
   armed && /^\+/ { next }
-  armed { print "?"; armed = 0 }
+  armed {
+    if (only == "") print "?"
+    armed = 0
+  }
   /^diff / {
     told()
     held = 0
+    stood = 0
+    guard = 0
+    within = 0
   }
-  /^-[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ { cut[of($0)] = 1 }
+  stood && /^-[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
+    cut[of($0)] = 1
+    stood = 0
+  }
+  stood && /^[ -]/ {
+    if (was > 0 || $0 ~ /^.[[:space:]]*#/) was += spans($0)
+    else if ($0 !~ /^.[[:space:]]*(\/\/.*)?$/) stood = 0
+  }
+  /^[ -][[:space:]]*#\[(tokio::)?test([](]|$)/ {
+    stood = 1
+    was = spans($0)
+  }
   /^ [[:space:]]*#\[(tokio::)?test([](]|$)/ {
     held = 1
     deep = spans($0)
@@ -384,6 +458,7 @@ named() {
   }
   held && /^\+[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
     over[++laid] = of($0)
+    if (bars) barred[laid] = 1
     held = 0
     next
   }
@@ -392,7 +467,7 @@ named() {
     else if ($0 !~ /^.[[:space:]]*(\/\/.*)?$/) held = 0
   }
   END {
-    if (armed) print "?"
+    if (armed && only == "") print "?"
     told()
   }
 '
@@ -1302,8 +1377,12 @@ done <<< "${pins}"
 # said of a change passed here: that a pin fails, which the suite at
 # HEAD alone says and its writer owes before the change merges; that
 # a pin in a file the build already left out, or under an attribute
-# that stood before, never ran; and that tests of its name elsewhere
-# disagree.
+# that stood before over more than the pin itself, never ran; and
+# that tests of its name elsewhere disagree. A pin laid over a cut
+# test's line under an `#[ignore` or a `#[cfg` of that test's own,
+# which stood, is built: until the change after 10 December 2026
+# it was named, its attributes all unchanged, and passed here as a
+# pin that ran nowhere.
 if ((reverted == 0)) && [[ -n ${pins} && ${pins} == "${names}" ]]; then
   whole=$(git rev-parse --verify "${head}^{tree}")
   builds=""
@@ -1325,6 +1404,16 @@ if ((reverted == 0)) && [[ -n ${pins} && ${pins} == "${names}" ]]; then
       unlisted "${base}" "${head}"
     if grep -qE '^\+.*#!?\[[[:space:]]*(ignore|cfg)' <<< "${shown//'#[cfg(test)]'/}"; then
       builds="the change adds an \`#[ignore\` or a \`#[cfg\`, under which a pin may never run"
+    fi
+  fi
+  if [[ -z ${builds} ]]; then
+    shown=$(git diff "${names_patch[@]}" "${base}" "${head}" -- '*.rs') ||
+      unlisted "${base}" "${head}"
+    under=$(named barred <<< "${shown}")
+    under=${under%%$'\n'*}
+    if [[ -n ${under} ]]; then
+      builds="${under} is laid under an \`#[ignore\` or a \`#[cfg\` that stood, under which a pin"
+      builds+=" may never run"
     fi
   fi
   if [[ -z ${builds} ]]; then

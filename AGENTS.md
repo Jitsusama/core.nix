@@ -318,6 +318,11 @@ How this repository keeps Joel's repository standard:
   names that suite run's rc and the minute it ended at the head, so
   the one check such a pin has before the merge is seen by whoever
   reads the line.
+  A head that only takes main back, each of its commits git's own
+  `git revert -m 1` of one merge on main's own line that brought no
+  taking back itself, and nothing else in it, adds no test and is
+  judged of none: the script ends 0 on a line that opens `HEAD only
+  takes back`, which its landing line quotes.
   Of what a writer runs before it merges, the lints come first: the
   format check and `cargo clippy --all-targets -- -D warnings`, before
   `scripts/red-first.sh` and the tests, or beside them in a build
