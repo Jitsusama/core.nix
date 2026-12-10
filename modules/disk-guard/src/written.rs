@@ -22,7 +22,14 @@
 //! a day before, or no guard kept a count before this one, it starts
 //! from the count as it is, since a count over days is no one day's.
 //! A disk that comes in a boot, as a stick does, brings a count begun
-//! as it came, which is the day's whole.
+//! as it came, which is the day's whole. One a read leaves out keeps
+//! its count until the boot ends, so a disk only unread for a beat
+//! goes on from it, and a stick put back, counting from nothing, is
+//! one whose count went back.
+//! Days are kept by count and not by the calendar, as the disks' least
+//! are (`crate::least`): a clock far ahead for a beat lets go of one
+//! day and not thirty, and the day it leaves is none the account says
+//! until the calendar reaches it.
 //! What is written between the last write of the file and a reboot is
 //! lost to the day, ten minutes of it at the most, though not to the
 //! disk's own count of its life.
@@ -37,6 +44,7 @@ use crate::state;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
+use std::ops::Bound;
 use std::path::{Path, PathBuf};
 
 /// The file, in the machine's guard's state folder.
@@ -147,14 +155,35 @@ fn risen(last: Option<u64>, count: u64, fresh: bool) -> u64 {
     }
 }
 
+/// Lets go, as a day begins on `today`, of the days past the newest
+/// thirty up to it, and of the days after it past as many, which a
+/// clock that ran ahead left and may leave again.
+fn let_go(days: &mut BTreeMap<String, Day>, today: &str) {
+    let kept = usize::try_from(KEPT).unwrap_or(usize::MAX);
+    let day = |(day, _): (&String, &Day)| day.clone();
+    let up_to = (Bound::Unbounded, Bound::Included(today));
+    let past: Vec<String> = days.range::<str, _>(up_to).map(day).collect();
+    for day in past.iter().rev().skip(kept) {
+        days.remove(day);
+    }
+    let after = (Bound::Excluded(today), Bound::Unbounded);
+    let ahead: Vec<String> = days.range::<str, _>(after).map(day).collect();
+    for day in ahead.iter().skip(kept) {
+        days.remove(day);
+    }
+}
+
 /// Keeps `reading`, taken at `now`: adds what each count rose by to its
-/// day, keeps what each disk last said of itself, and lets go of days
-/// past the thirty kept. Says whether a day began, which is written at
-/// once; what else moved waits its ten minutes.
+/// day, keeps what each disk last said of itself, and as a day begins
+/// lets go of days past the thirty kept. Says whether a day began,
+/// which is written at once; what else moved waits its ten minutes.
 pub fn note(kept: &mut Written, now: f64, reading: &Reading) -> bool {
     let today = crate::swap::day(now);
-    let oldest = crate::swap::day(now - crate::units::float(KEPT - 1) * 86_400.0);
-    kept.days.retain(|day, _| *day >= oldest);
+    let began = !kept.days.contains_key(&today);
+    if began {
+        kept.days.insert(today.clone(), Day::default());
+        let_go(&mut kept.days, &today);
+    }
     // A boot's count is the day's only where a guard kept a count
     // before it and the boot began on the day: else it is days', and
     // the day goes on from the count as it is. A disk first seen in a
@@ -169,7 +198,6 @@ pub fn note(kept: &mut Written, now: f64, reading: &Reading) -> bool {
     }
     let fresh = known && reading.began_today == Some(true);
     let came = same || fresh;
-    let began = !kept.days.contains_key(&today);
     let day = kept.days.entry(today).or_default();
     for (name, &count) in reading.counts {
         let last = kept.counts.insert(name.clone(), count);
@@ -187,9 +215,6 @@ pub fn note(kept: &mut Written, now: f64, reading: &Reading) -> bool {
             disk.hours_on = said.hours_on.or(disk.hours_on);
         }
     }
-    // A disk no longer there keeps no count to go on from.
-    kept.counts
-        .retain(|name, _| reading.counts.contains_key(name));
     if let Some(swapped) = reading.swapped_out {
         let more = risen(kept.swapped_out.replace(swapped), swapped, fresh);
         day.swapped_out = day.swapped_out.saturating_add(more);
@@ -262,9 +287,9 @@ impl Keeper {
     /// Keeps what each disk was written by `now`, with what `said`,
     /// the guard's status's disks, hold of its wear.
     pub fn beat(&mut self, now: f64, said: &[DiskStatus]) {
+        let boot = self.processes.join("sys/kernel/random/boot_id");
         // A Mac has no such file, nor disks read here, and there no day
         // is kept.
-        let boot = self.processes.join("sys/kernel/random/boot_id");
         let Ok(boot) = fs::read_to_string(boot) else {
             return;
         };
@@ -281,6 +306,7 @@ impl Keeper {
         // Either file unread leaves its part out: a day is kept of the
         // disks all the same.
         let uptime = fs::read_to_string(self.processes.join("uptime")).ok();
+        // Unread, no swap is added to the day, which its disks still are.
         let vmstat = fs::read_to_string(self.processes.join("vmstat")).ok();
         let reading = Reading {
             boot: boot.trim(),

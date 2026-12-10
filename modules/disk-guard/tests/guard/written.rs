@@ -164,6 +164,15 @@ fn swap_first_read_within_a_boot_is_the_days_only_where_the_boot_began_that_day(
 
 #[test]
 fn a_count_that_went_back_or_a_disk_that_came_brings_its_whole_count() {
+    fn reading(counts: &BTreeMap<String, Count>) -> Reading<'_> {
+        Reading {
+            boot: "one",
+            began_today: Some(false),
+            counts,
+            said: &[],
+            swapped_out: None,
+        }
+    }
     let mut kept = Written::default();
     let noon = DECEMBER_9 + DAY / 2.0;
     beat(&mut kept, noon, ("one", Some(false)), 100 * GB, 0);
@@ -174,35 +183,35 @@ fn a_count_that_went_back_or_a_disk_that_came_brings_its_whole_count() {
         "another disk under the name wrote all it counts: {kept:?}"
     );
     // A stick put in mid-boot counts from when it came.
-    let both = BTreeMap::from([
-        ("nvme0n1".to_owned(), kept.counts["nvme0n1"]),
-        (
-            "sda".to_owned(),
-            Count {
-                written: 2 * GB,
-                discarded: None,
-            },
-        ),
-    ]);
-    let reading = |counts| Reading {
-        boot: "one",
-        began_today: Some(false),
-        counts,
-        said: &[],
-        swapped_out: None,
+    let main = kept.counts["nvme0n1"];
+    let with_stick = |written| {
+        let discarded = None;
+        let stick = Count { written, discarded };
+        BTreeMap::from([("nvme0n1".to_owned(), main), ("sda".to_owned(), stick)])
     };
-    note(&mut kept, noon + 60.0, &reading(&both));
+    note(&mut kept, noon + 60.0, &reading(&with_stick(2 * GB)));
     let stick = kept.days["2026-12-09"].disks["sda"];
     assert_eq!(
         (stick.written, stick.discarded),
         (2 * GB, None),
         "all a disk that came wrote, and no discards from a disk that counts none: {kept:?}"
     );
-    // Taken out, it leaves no count to go on from; its day stands.
+    // Left out of a read, its day stands and its count is kept for the
+    // boot: a disk only unread goes on from it, and a stick put back,
+    // counting from nothing, brings its whole count.
     let one = counts("nvme0n1", 3 * GB);
+    let stick = |kept: &Written| kept.days["2026-12-09"].disks["sda"].written;
     note(&mut kept, noon + 90.0, &reading(&one));
-    assert!(!kept.counts.contains_key("sda"), "no count kept: {kept:?}");
-    assert_eq!(kept.days["2026-12-09"].disks["sda"].written, 2 * GB);
+    assert_eq!(stick(&kept), 2 * GB, "its day stands: {kept:?}");
+    note(&mut kept, noon + 120.0, &reading(&with_stick(3 * GB)));
+    assert_eq!(
+        stick(&kept),
+        3 * GB,
+        "a disk a read left out goes on from its count, not from nothing: {kept:?}"
+    );
+    note(&mut kept, noon + 150.0, &reading(&one));
+    note(&mut kept, noon + 180.0, &reading(&with_stick(GB)));
+    assert_eq!(stick(&kept), 4 * GB, "a stick put back: {kept:?}");
     assert_eq!(
         kept.days["2026-12-09"].swapped_out, 0,
         "a kernel that says nothing of swap leaves the day's as it was"
@@ -223,7 +232,6 @@ fn each_day_is_its_own_and_thirty_are_kept() {
         said: &[],
         swapped_out: Some(0),
     };
-    let same = kept.clone();
     assert!(
         note(&mut kept, late + 30.0, &reading),
         "a day's first beat is written at once"
@@ -232,29 +240,61 @@ fn each_day_is_its_own_and_thirty_are_kept() {
         !note(&mut kept, late + 60.0, &reading),
         "a beat within a day waits its ten minutes"
     );
-    assert_ne!(kept, same, "though the first changed what is kept");
     assert_eq!(on(&kept, "2026-12-09").0, 10 * GB, "{kept:?}");
     assert_eq!(
         on(&kept, "2026-12-10").0,
         15 * GB,
         "what rose across midnight is the day's it was read on: {kept:?}"
     );
-    // The thirtieth day, 7 January, still holds the first; the next
-    // lets it go.
+    // Thirty days are kept, by count: the thirtieth, 7 January, still
+    // holds the first, and the next lets it go.
     assert_eq!(KEPT, 30, "the days kept");
-    let thirtieth = late + 30.0 + 28.0 * DAY;
-    note(&mut kept, thirtieth, &reading);
-    let days = |kept: &Written| kept.days.keys().cloned().collect::<Vec<_>>();
+    let next = late + 30.0;
+    for day in 1..=28 {
+        note(&mut kept, next + f64::from(day) * DAY, &reading);
+    }
+    let ends = |kept: &Written| {
+        let days: Vec<&String> = kept.days.keys().collect();
+        (days.len(), days[0].clone(), days[days.len() - 1].clone())
+    };
+    let held = |days: usize, first: &str, last: &str| (days, first.to_owned(), last.to_owned());
     assert_eq!(
-        days(&kept),
-        ["2026-12-09", "2026-12-10", "2027-01-07"],
+        ends(&kept),
+        held(30, "2026-12-09", "2027-01-07"),
         "thirty days, the newest among them"
     );
-    note(&mut kept, thirtieth + DAY, &reading);
+    note(&mut kept, next + 29.0 * DAY, &reading);
     assert_eq!(
-        days(&kept),
-        ["2026-12-10", "2027-01-07", "2027-01-08"],
+        ends(&kept),
+        held(30, "2026-12-10", "2027-01-08"),
         "a day past the thirty is let go"
+    );
+    // By count and not by the calendar: a clock a year ahead for a
+    // beat lets go of one day, and one at 1970 of none, until more
+    // than thirty are ahead of it.
+    note(&mut kept, next + 395.0 * DAY, &reading);
+    assert_eq!(
+        ends(&kept),
+        held(30, "2026-12-11", "2028-01-09"),
+        "a clock far ahead for a beat lets go of one day, not thirty"
+    );
+    note(&mut kept, 1.5 * DAY, &reading);
+    assert_eq!(
+        ends(&kept),
+        held(31, "1970-01-02", "2028-01-09"),
+        "a clock far behind for a beat lets go of none"
+    );
+    note(&mut kept, DAY / 2.0, &reading);
+    assert_eq!(
+        ends(&kept),
+        held(31, "1970-01-01", "2027-01-08"),
+        "of thirty-one days ahead, the furthest is let go"
+    );
+    note(&mut kept, next + 30.0 * DAY, &reading);
+    assert_eq!(
+        ends(&kept),
+        held(30, "2026-12-11", "2027-01-09"),
+        "the next day lets go of those a clock left behind, and keeps thirty up to it"
     );
 }
 
@@ -361,6 +401,7 @@ fn a_file_that_wont_read_or_isnt_there_is_no_days() {
 #[cfg(target_os = "linux")]
 mod beats {
     use super::{FILE, GB, load};
+    use crate::least_beats::today;
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
     use std::path::Path;
@@ -376,7 +417,7 @@ mod beats {
         let proc = root.join("proc");
         fs::create_dir_all(proc.join("sys/kernel/random")).unwrap();
         fs::write(proc.join("sys/kernel/random/boot_id"), format!("{boot}\n")).unwrap();
-        fs::write(proc.join("uptime"), "60.00 400.00\n").unwrap();
+        fs::write(proc.join("uptime"), "0.00 400.00\n").unwrap();
         fs::write(proc.join("vmstat"), "pswpin 3\npswpout 1000\n").unwrap();
         let disk = root.join("sys/block/nvme0n1");
         fs::create_dir_all(&disk).unwrap();
@@ -384,14 +425,6 @@ mod beats {
         if disk.join("device").symlink_metadata().is_err() {
             std::os::unix::fs::symlink("../../nvme0", disk.join("device")).unwrap();
         }
-    }
-
-    /// The day it is in UTC, as the guard's clock reads it.
-    fn today() -> String {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap();
-        disk_guard::swap::day(now.as_secs_f64())
     }
 
     #[test]
@@ -590,6 +623,9 @@ mod said {
     use std::collections::BTreeMap;
 
     const TIB: u64 = 1 << 40;
+    /// Midnight in UTC as 9 November 2026 began: the account says no
+    /// day after today, and no clock these run by is before these.
+    const NOVEMBER_9: f64 = DECEMBER_9 - 30.0 * DAY;
     const GIB: u64 = 1 << 30;
 
     /// A machine whose guard kept `days` days of one disk, written
@@ -626,9 +662,9 @@ mod said {
             };
             note(&mut kept, now, &reading);
         };
-        at(DECEMBER_9, 0, 0);
+        at(NOVEMBER_9, 0, 0);
         for day in 0..days {
-            let noon = DECEMBER_9 + f64::from(day) * DAY + DAY / 2.0;
+            let noon = NOVEMBER_9 + f64::from(day) * DAY + DAY / 2.0;
             if day + 1 == days {
                 at(noon, 512 * GIB, 64 * GIB);
             } else {
@@ -658,23 +694,23 @@ mod said {
     fn an_account_says_what_each_disk_was_written_by_day_and_its_wear() {
         let machine = kept(4, true);
         let said = account(&machine);
-        let disk = "nvme0n1 was written 512.0 GiB and told to discard 1.0 TiB on 2026-12-12, \
+        let disk = "nvme0n1 was written 512.0 GiB and told to discard 1.0 TiB on 2026-11-12, \
                     the newest day kept. Over the 3 days kept before it, it was written 2.0 \
-                    TiB a day, and 3.0 TiB at the most (2026-12-11). It says 11% of its rated \
+                    TiB a day, and 3.0 TiB at the most (2026-11-11). It says 11% of its rated \
                     life is used, after 161.8 TiB written in 1161 hours powered on.";
         assert!(said.contains(disk), "{said}");
-        let swapped = "Of what the machine's disks were written on 2026-12-12, 64.0 GiB was \
+        let swapped = "Of what the machine's disks were written on 2026-11-12, 64.0 GiB was \
                        memory swapped out.";
         assert!(said.contains(swapped), "{said}");
         let (_, out, _) = machine.run(&format!("account --json {}", machine.root.display()));
         let answer: Value = serde_json::from_str(&out).unwrap();
         let days = answer["written"].as_array().unwrap();
         assert_eq!(days.len(), 4, "{out}");
-        assert_eq!(days[0]["day"], "2026-12-09", "oldest first: {out}");
+        assert_eq!(days[0]["day"], "2026-11-09", "oldest first: {out}");
         assert_eq!(
             days[3],
             serde_json::json!({
-                "day": "2026-12-12", "swapped_out_bytes": 64 * GIB,
+                "day": "2026-11-12", "swapped_out_bytes": 64 * GIB,
                 "disks": [{
                     "name": "nvme0n1", "written_bytes": 512 * GIB,
                     "discarded_bytes": 1024 * GIB, "used_percent": 11,
@@ -704,9 +740,15 @@ mod said {
         };
         let mut kept = Written::default();
         let days = &mut kept.days;
-        days.insert("2026-12-09".to_owned(), day(Some(worn(10, 1_100)), GIB));
-        days.insert("2026-12-10".to_owned(), day(Some(worn(11, 1_161)), 0));
+        days.insert("2026-11-09".to_owned(), day(Some(worn(10, 1_100)), GIB));
+        days.insert("2026-11-10".to_owned(), day(Some(worn(11, 1_161)), 0));
+        // A day after today, as a clock that ran ahead leaves.
+        days.insert("2999-01-01".to_owned(), day(Some(worn(99, 9)), GIB));
         let said = account(&keeping(&kept));
+        assert!(
+            !said.contains("2999"),
+            "a day after today isn't said: {said}"
+        );
         let wear = "It says 11% of its rated life is used, after 1.0 TiB written in 1161 hours \
                     powered on.";
         assert!(said.contains(wear), "the newest day's wear: {said}");
@@ -719,19 +761,23 @@ mod said {
             "a newest day that swapped nothing out says nothing of swap: {said}"
         );
         // A newest day with swap and no disk: nothing it was written to.
-        kept.days.insert("2026-12-11".to_owned(), day(None, GIB));
+        kept.days.insert("2026-11-11".to_owned(), day(None, GIB));
         let said = account(&keeping(&kept));
         assert!(
             !said.contains("swapped out") && !said.contains("was written"),
             "swap is said beside the disks it was written to, and none are: {said}"
         );
+        // One day up to today, and one after it.
+        kept.days.retain(|on, _| !on.starts_with("2026-11-1"));
+        let said = account(&keeping(&kept));
+        assert!(said.contains("the one day kept"), "{said}");
     }
 
     #[test]
     fn an_account_of_few_days_or_none_says_only_what_was_kept() {
         let said = account(&kept(2, false));
-        let disk = "nvme0n1 was written 512.0 GiB and told to discard 1.0 TiB on 2026-12-10, \
-                    the newest day kept. On the day before it kept, 2026-12-09, it was \
+        let disk = "nvme0n1 was written 512.0 GiB and told to discard 1.0 TiB on 2026-11-10, \
+                    the newest day kept. On the day before it kept, 2026-11-09, it was \
                     written 1.0 TiB.";
         assert!(said.contains(disk), "{said}");
         assert!(
@@ -739,7 +785,7 @@ mod said {
             "it said nothing of wear: {said}"
         );
         let said = account(&kept(1, false));
-        let disk = "nvme0n1 was written 512.0 GiB and told to discard 1.0 TiB on 2026-12-09, \
+        let disk = "nvme0n1 was written 512.0 GiB and told to discard 1.0 TiB on 2026-11-09, \
                     the one day kept. Of what";
         assert!(said.contains(disk), "{said}");
         // A machine whose guard kept none, as where none runs.

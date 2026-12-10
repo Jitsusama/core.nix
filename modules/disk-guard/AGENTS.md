@@ -1751,12 +1751,16 @@ or launchd, and [`home.nix`][2] the account's.
   its rating at that pace, and nothing said so. The counts move every
   step, so they're written with the status each half minute rather than
   being news; a disk coming or going, or its health read, is.
+  `src/disks.rs` holds it.
 - **Written each day.** The kernel counts a disk's writes only since
   boot, so no day's figure outlasts one: on 10 December a laptop's disk
   had taken 19 TB in the ten days of a boot with 11% of its rated life
   used, and nothing kept a day to hold a change against. The machine's
-  guard's heartbeat keeps, in its state folder's `written.json`, thirty
-  days by the day in UTC: what each disk was written and told to
+  guard's heartbeat keeps, in its state folder's `written.json`, the
+  newest thirty days it kept up to today, by the day in UTC and by
+  count rather than the calendar, so a machine off for a month keeps
+  its thirty, and a day a clock that ran ahead left pushes out none of
+  them: what each disk was written and told to
   discard, the part of the machine's writes that was memory swapped out
   (`pswpout` in `/proc/vmstat`), and what the disk last said in its
   health log, its share of rated life used, what it wrote in its life
@@ -1768,15 +1772,16 @@ or launchd, and [`home.nix`][2] the account's.
   takes that boot's count as the day's where the boot began that day,
   and starts from the count as it is where it began before, or where no
   guard kept a count yet. A disk that comes mid-boot brings its whole
-  count. The file is written at a day's first beat and then at most
+  count, and one a read leaves out keeps its count for the boot, so a
+  read that fails once doesn't bring the boot's whole count into the
+  day. The file is written at a day's first beat and then at most
   every ten minutes, unflushed, so a reboot loses the day ten minutes
   at the most; nothing is asked of the disk for it. Every account may
   read it, and `disk-guard account` says, of each disk, the newest day
   kept, the mean and the most of the days before it, and its wear, with
-  what of that day's writes was swapped out; its JSON holds every day
-  as `written`. `src/written.rs` holds it, and `src/cli/written.rs`
-  its words.
-  `src/disks.rs` holds it.
+  what of that day's writes was swapped out, saying no day after today;
+  its JSON holds every day as `written`. `src/written.rs` holds it, and
+  `src/cli/written.rs` its words.
 - **The ledger.** Each measurement of the holders goes in the state
   folder's `ledger.json`, kept two days. A holder's `grew` is how much it
   grew since the earliest measurement within the last day that's at least

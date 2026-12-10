@@ -5,6 +5,7 @@
 use crate::units::shown as size;
 use crate::written::{Day, Disk, Written};
 use serde_json::{Value, json};
+use std::ops::Bound;
 use terminal_kit::{Context, layout};
 
 /// Each day kept, oldest first, as the answer's `written` holds them.
@@ -25,19 +26,27 @@ pub(super) fn json(written: &Written) -> Vec<Value> {
     written.days.iter().map(day).collect()
 }
 
+/// The days kept up to `day`, oldest first.
+fn up_to<'a>(
+    written: &'a Written,
+    day: &str,
+) -> impl DoubleEndedIterator<Item = (&'a String, &'a Day)> {
+    let up_to = (Bound::Unbounded, Bound::Included(day));
+    written.days.range::<str, _>(up_to)
+}
+
 /// What the disk `name` was written on the newest day kept, `on`, and
-/// over the days before it, and what it last said of its wear.
+/// over the days before it, and what it last said of its wear by then.
 fn disk_said(written: &Written, on: &str, name: &str, newest: &Disk) -> String {
     let before: Vec<(&String, u64)> = written
         .days
-        .iter()
-        .filter(|(day, _)| day.as_str() != on)
+        .range::<str, _>((Bound::Unbounded, Bound::Excluded(on)))
         .filter_map(|(day, kept)| Some((day, kept.disks.get(name)?.written)))
         .collect();
     let discarded = newest.discarded.map_or_else(String::new, |bytes| {
         format!(" and told to discard {}", size(bytes))
     });
-    let kept = if written.days.len() == 1 {
+    let kept = if up_to(written, on).count() == 1 {
         "the one day kept"
     } else {
         "the newest day kept"
@@ -66,7 +75,7 @@ fn disk_said(written: &Written, on: &str, name: &str, newest: &Disk) -> String {
         said = format!("{said} {over}");
     }
     // What it last said of itself, on the newest day that holds it.
-    let worn = written.days.values().rev().find_map(|kept| {
+    let worn = up_to(written, on).rev().find_map(|(_, kept)| {
         let disk = kept.disks.get(name)?;
         Some((disk.used_percent?, disk.written_in_life?, disk.hours_on?))
     });
@@ -83,14 +92,17 @@ fn disk_said(written: &Written, on: &str, name: &str, newest: &Disk) -> String {
 /// What `written` holds, as the account's paragraphs.
 pub(super) fn blocks(written: &Written, context: &Context) -> Vec<Vec<String>> {
     let paragraph = |said: String| layout::paragraph(&said, 0, context.room.for_prose());
-    words(written).into_iter().map(paragraph).collect()
+    let today = crate::swap::day(super::wall());
+    words(written, &today).into_iter().map(paragraph).collect()
 }
 
-/// A paragraph for each disk the newest day kept holds, and one for
-/// what of that day's writes was memory swapped out; none where the
-/// machine's guard kept no day, as where none runs.
-fn words(written: &Written) -> Vec<String> {
-    let Some((on, newest)) = written.days.iter().next_back() else {
+/// A paragraph for each disk the newest day kept up to `today` holds,
+/// and one for what of that day's writes was memory swapped out; none
+/// where the machine's guard kept no day, as where none runs. A day
+/// after today is one a clock that ran ahead left, and is said only
+/// once the calendar reaches it.
+fn words(written: &Written, today: &str) -> Vec<String> {
+    let Some((on, newest)) = up_to(written, today).next_back() else {
         return Vec::new();
     };
     let mut said: Vec<String> = newest
