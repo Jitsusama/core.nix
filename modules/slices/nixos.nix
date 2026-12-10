@@ -1214,9 +1214,10 @@ in
             "pi-conversation-"
             "--slots"
             "%t/pi-host"
-            # When the kernel's reclaim thread gives up, agents' work gives a
-            # gibibyte back, which brings it back; otherwise every program
-            # reclaims for itself until the OOM killer ends one.
+            # When the kernel's reclaim thread gives up, agents' work gives
+            # back what the node is short of, then a gibibyte if that
+            # doesn't bring it back; otherwise every program reclaims for
+            # itself until the OOM killer ends one.
             "--revive"
             "jobs.slice"
             # A Nix evaluation or build agents start runs at once while a
