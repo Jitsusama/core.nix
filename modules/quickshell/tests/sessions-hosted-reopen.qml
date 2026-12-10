@@ -1167,6 +1167,11 @@ ShellRoot {
     // late starts was begun, and whether its second is asked yet.
     property int firstAt: 0
     property bool second: false
+    // How many listings fail as they're asked, as an ask the shell can't
+    // make would; and how many asks the node had been given once the
+    // tick one failed in was over.
+    property int breaks: 0
+    property int afterBreak: 0
     // The process each unanswered ask is handed, as the shell's own gives
     // one, which the ask's patience ends.
     property var hung: []
@@ -1184,6 +1189,10 @@ ShellRoot {
         root.nodeAsks = root.nodeAsks.concat([command.join(" ")]);
         root.askedEver = root.askedEver.concat([command.join(" ")]);
         root.nodeWords = root.nodeWords.concat([command]);
+        if (root.breaks > 0 && !command.includes("start")) {
+            root.breaks -= 1;
+            throw new Error("the node's program couldn't be made");
+        }
         if (root.slow && !command.includes("start")) {
             root.slowed = root.slowed.concat([then]);
             return { running: true };
@@ -1740,6 +1749,39 @@ ShellRoot {
                 && spawned[1].endsWith(ownHolder("s-younger"))
                 && Sessions.lateStarts.length === 0 && !Sessions.lateTimer.running,
                 `${root.firstAt} ${root.nodeAsks.length}: ${spawned.join("\n")}`);
+            return true;
+        }
+    }, {
+        // Two late starts whose looks fall together, the first's listing
+        // failing as it is asked at one of them: the second is listed at
+        // that look all the same, and the first goes on once the ask it
+        // left standing is ended.
+        asks() {
+            root.silentStarts = true;
+            root.afterBreak = 0;
+            root.classed = Sessions.reopened({ id: "s-thrown" }, "/tmp", "", null);
+            Sessions.reopened({ id: "s-beside" }, "/tmp", "", null);
+        },
+        holds(spawned) {
+            if (root.afterBreak === 0 && root.nodeAsks.length === 10) {
+                root.breaks = 1;
+                root.relistFires();
+                root.afterBreak = root.nodeAsks.length;
+                Expect.expect("a listing that fails as it's asked leaves the one due beside "
+                    + "it still listed at that look",
+                    root.afterBreak === 12 && root.breaks === 0,
+                    `${root.afterBreak} ${root.breaks}: ${root.nodeAsks.slice(10).join("; ")}`);
+                return false;
+            }
+            if (spawned.length < 2)
+                return root.looksOn();
+            root.silentStarts = false;
+            root.unanswered = [];
+            Expect.expect("and both are begun, the one that failed once its ask was ended",
+                spawned.filter(one => one.endsWith(ownHolder("s-thrown"))).length === 1
+                && spawned.filter(one => one.endsWith(ownHolder("s-beside"))).length === 1
+                && Sessions.lateStarts.length === 0 && !Sessions.lateTimer.running,
+                `${root.nodeAsks.length}: ${spawned.join("\n")}`);
             return true;
         }
     }, {
