@@ -7,8 +7,9 @@ use serde_json::Value;
 use std::fmt::Write as _;
 
 /// How long the walk `entry` took, `seconds`, how many places it spared
-/// and how many it rested where it says, and that a hold cut it short
-/// where one did.
+/// and how many it rested where it says, how many a fault left short
+/// or with no size where any, and that a hold cut it short where one
+/// did.
 fn walked_for(entry: &Value, seconds: f64) -> String {
     let counted = |key: &str| {
         entry[key]
@@ -18,7 +19,10 @@ fn walked_for(entry: &Value, seconds: f64) -> String {
     let cut = entry["cut_short"].as_bool() == Some(true);
     let cut = if cut { ", cut short by a hold" } else { "" };
     let (spared, rested) = (counted("spared"), counted("rested"));
-    format!("in {}{spared}{rested}{cut}", span(seconds))
+    let short = entry["short"]
+        .as_u64()
+        .map_or_else(String::new, |count| format!(", {count} not sized whole"));
+    format!("in {}{spared}{rested}{short}{cut}", span(seconds))
 }
 
 /// What one of a measure's costliest walks says. One place a measure
