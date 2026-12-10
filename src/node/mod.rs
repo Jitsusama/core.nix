@@ -26006,7 +26006,10 @@ impl<S: Store> Shared<S> {
     /// was told as one nobody known asks and refused the room it had
     /// waited for. It is counted, and lent a carry's bookings, as
     /// `by` says, read before those waits
-    /// ([`Self::counts_arriving`], [`Self::carried_as`]).
+    /// ([`Self::counts_arriving`], [`Self::carried_as`]). A start by
+    /// which this node brings a session back is started here or
+    /// answered `nowhere`: no stopped machine is started again for
+    /// it, none is made, and no provider is asked what it offers.
     async fn placed_as_it_stands(
         &self,
         (asked, at, by): (Start, i64, WeighedBy),
@@ -26065,7 +26068,12 @@ impl<S: Store> Shared<S> {
         if let Some(starts) = &self.carry_starts {
             starts.placed_nowhere();
         }
-        if reopens {
+        // A session this node brings back names this machine alone,
+        // as a reopening names its own: no machine a provider offers
+        // would take it, so none is asked what it offers. Until 10
+        // December 2026 each ask of a return this machine didn't
+        // take ran every provider's program for its offers.
+        if reopens || self.brings_back.is_some() {
             return Err(nowhere);
         }
         // A machine kept stopped is started again before another is made.

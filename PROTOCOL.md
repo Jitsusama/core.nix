@@ -26160,6 +26160,14 @@ boot takes the pace up from the line. Where a waiting line can't be
 written the node paces it from its own memory for as long as it
 runs, so a disk that refuses one write costs no session its return.
 
+A return names this machine alone, so it begins here or nowhere.
+Where this machine doesn't take it, the node starts no stopped
+machine again for it, makes none, and asks no provider what it
+offers: no machine a provider offers would take it. So an ask that
+is refused runs nothing but this node's own placement. The start
+that brings a session back after its carry failed is asked the
+same way.
+
 A session that ran in a fence is begun as an agent's start, which
 the person's stop of agents' starts refuses. While that stop
 stands, or whether it does can't be read, the node asks nothing of
