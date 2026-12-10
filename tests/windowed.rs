@@ -699,7 +699,9 @@ struct Node {
     /// How many times its carries were asked for.
     asked: Arc<AtomicUsize>,
     /// What it lists as each watch begins, every session at once as
-    /// a node does: the session [`listed`] says, at first.
+    /// a node does: the session [`listed`] says, at first. Where it
+    /// is empty a watch is answered and no more, and a case says the
+    /// listing after, in a write of its own as a node's is.
     lists: Arc<Mutex<String>>,
     /// Every watch asked of it that it has not hung up.
     watches: Arc<Mutex<Vec<UnixStream>>>,
@@ -787,7 +789,12 @@ fn node_saying(socket: &Path) -> Node {
             }
             assert!(ask.contains("Watch"), "the node is asked to watch: {ask}");
             let answer = serde_json::json!({"Ok": "Watching"});
-            let _ = (&client).write_all(format!("{answer}\n{listed}\n").as_bytes());
+            let first = if listed.is_empty() {
+                format!("{answer}\n")
+            } else {
+                format!("{answer}\n{listed}\n")
+            };
+            let _ = (&client).write_all(first.as_bytes());
             open.lock().expect("no thread panicked").push(client);
             let _ = watched.send(());
         }
@@ -3566,6 +3573,57 @@ fn a_join_writes_the_session_it_saw_again_over_an_older_seat_once_it_can() {
     fs::remove_dir(&writing).expect("the folder goes");
     until(
         "the join writes the session it saw over the older seat",
+        || {
+            let kept = fs::read_to_string(&seat).ok();
+            (kept.as_deref() == Some("0e50 skiff 5e55\n")).then_some(())
+        },
+    );
+}
+
+// A node answers a watch and then lists its sessions, two writes
+// with its own work between (KP0L6A's row of 10 December 2026), so
+// a window can open on a join that has its node's answer and no
+// listing yet. That join goes on knowing no session, and where an
+// older session's seat was kept beside the hold it went by that
+// one: the watch its try made heard the hold's session listed and
+// kept it in hand alone, so the seat beside the hold named the
+// older session while the window stayed, and a join started in this
+// one's place followed that. Here the node answers each watch and
+// no more, an older seat stands, and the listing comes in a write
+// of its own once the window is open: the seat comes to say the
+// session listed.
+#[test]
+fn a_window_opened_before_its_node_listed_keeps_the_session_listed_over_an_older_seat() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let all = std::mem::take(&mut *node.lists.lock().expect("no thread panicked"));
+    let _holder = holder_told(
+        home.path(),
+        "apart1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let waits = |what: &str| {
+        let waited = node.watching.recv_timeout(PATIENCE);
+        assert!(waited.is_ok(), "never: {what}");
+    };
+    waits("the join watches the node");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let seat = held.join("apart1.seat");
+    fs::write(&seat, "0e4f skiff 5e55\n").expect("an older seat is kept");
+    let mut first = window(&held, "apart1");
+    sees(&mut first, "far joined");
+    waits("the join, its window open, watches the node as its words run");
+    assert_eq!(
+        fs::read_to_string(&seat).ok().as_deref(),
+        Some("0e4f skiff 5e55\n"),
+        "the older seat stands while the node has listed nothing"
+    );
+
+    node.says.send(all).expect("the node lists its sessions");
+    until(
+        "the join keeps the session its node listed over the older seat",
         || {
             let kept = fs::read_to_string(&seat).ok();
             (kept.as_deref() == Some("0e50 skiff 5e55\n")).then_some(())
