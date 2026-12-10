@@ -23923,11 +23923,18 @@ its login's own, the node's own folder being what went unasked. It
 holds the key's name as `from`, no `asked`, and as `why` all the
 key was told and then `(asked at SOCKET)`. A link refused is
 dialled again within seconds, so no line is kept where an earlier
-one of that key and that socket, whatever the key asked, lies in
-the file's last 64 kilobytes dated within the hour before and not
-ahead of now; a cause that changes at one socket in that hour is
-kept no second time, and two asks refused at one moment may each
-keep one.
+one under that key's name, of that socket and that cause, whatever
+the key asked, lies in the file's last 64 kilobytes dated within
+the hour before and not ahead of now. The cause is what was judged
+of what answered, the sentence above that says which account it
+runs as or why the system says none, by its first 256 characters;
+the words a refusal says around it aren't compared. So an account
+that changes at one socket in that hour is kept at once, one that
+answers there again within the hour of a line of it is kept no
+second time, and two asks refused at one moment may each keep
+one. A name is compared as the line holds it, its first 200
+characters, so two names alike that far keep one line between
+them.
 
 Asked as a plain command with `--through-here` after them, ROOM
 runs those same words of its node's, made ready the same way, and

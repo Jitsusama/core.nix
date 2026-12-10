@@ -5644,8 +5644,8 @@ fn unserved(error: &io::Error) -> bool {
 /// to say where it keeps its folders ([`kept_by_node`]), then, for what
 /// is left of that, to settle its realm. It asks that only of what
 /// runs as `account`, its own. What it asks of its node after comes
-/// by connections of their own, which nothing judges but the
-/// socket's path.
+/// by connections of their own, which nothing judges: neither the
+/// account that answers nor the socket's folder is looked at again.
 fn run_link(
     mut here: Here,
     realm: String,
@@ -5843,37 +5843,58 @@ fn dated_lately(kept: &serde_json::Value, now: jiff::Timestamp) -> bool {
 /// machine's person is the one who can end it. The line holds the
 /// key's name, nothing it asked, and all it was told with the socket
 /// after. No more than one is kept in [`REFUSED_NAME_AGAIN`] for a
-/// key and a socket, whatever the key asked and was told
-/// ([`told_lately`]): a link refused is dialled again within
-/// seconds, and a line a dial would grow the file without bound.
+/// key's name, a socket and what was judged of what answered there
+/// ([`cause_of`]), by its first [`REFUSED_CAUSE_MOST`] characters,
+/// whatever the key asked ([`told_lately`]): a link refused is
+/// dialled again within seconds, and a line a dial would grow the
+/// file without bound. A refusal that says no cause is paced by its
+/// name and socket alone.
 fn keep_anothers(state: &Path, from: &str, socket: &Path, refused: &io::Error) {
     let asked_at = format!(" (asked at {})", socket.display());
-    if !told_lately(state, from, &asked_at, jiff::Timestamp::now()) {
+    let cause: String = (cause_of(refused).unwrap_or_default().chars())
+        .take(REFUSED_CAUSE_MOST)
+        .collect();
+    if !told_lately(state, from, (&cause, &asked_at), jiff::Timestamp::now()) {
         keep_refused(state, from, None, &format!("{refused}{asked_at}"));
     }
 }
 
 /// Whether `state`'s `refused-keys.jsonl` holds, in its last
-/// [`REFUSED_TAIL`] bytes, a line saying `from`'s key, quoting
-/// nothing it asked, was told something that ends `asked_at`, the
-/// socket asked at as [`keep_anothers`] ends why with it, less than
+/// [`REFUSED_TAIL`] bytes, a line under the name `from`, quoting
+/// nothing its key asked, whose why holds `cause`, what was judged
+/// of what answered ([`cause_of`]), and ends `asked_at`, the socket
+/// asked at as [`keep_anothers`] ends why with it, dated less than
 /// [`REFUSED_NAME_AGAIN`] before `now`, and not after it, as a
-/// refused name is paced ([`refused_lately`]). What it was told
-/// before that isn't compared: until 10 December 2026 it was, and it
-/// holds the road the key asked by and, for a session, the machine
-/// it asked one on, a word of the key's own choosing, so each name
-/// it asked kept a line of the one thing this machine's person can
-/// end (our council 000111 of that day, F4 and F22). A cause that
-/// changes at one socket within the hour is so kept no second time.
-/// The name is held to what a line keeps of it ([`keep_refused`]);
-/// a why cut in its middle ([`both_ends`]) keeps its end, longer
-/// than any path a socket can have.
-fn told_lately(state: &Path, from: &str, asked_at: &str, now: jiff::Timestamp) -> bool {
+/// refused name is paced ([`refused_lately`]). The rest of what the
+/// key was told isn't compared. Until 10 December 2026 it was: it
+/// holds the road the key asked by, so a link's refusal and a
+/// session's each kept a line of one cause, and, for the key of the
+/// machine that made this one where what answers changed inside one
+/// ask, the machine it asked a session on, a word of its own
+/// choosing (our council 000111 of that day, F4 and F22). For some
+/// minutes of that day the socket alone was compared, and an
+/// account that changed there within the hour kept no line; the
+/// cause holds no word of a key, so it is compared (our council
+/// 000113, F11 and F14, and the owner's order on it). So an account
+/// that changes there is kept at once, and one that answers again
+/// within the hour of a line of it is kept no second time. The
+/// name is held to what a line keeps of it ([`keep_refused`]), so
+/// two names alike that far hush each other. A why cut in its
+/// middle ([`both_ends`]) keeps its end, where the socket stands,
+/// and its opening, where as much of the cause as is compared
+/// stands ([`REFUSED_CAUSE_MOST`]).
+fn told_lately(
+    state: &Path,
+    from: &str,
+    (cause, asked_at): (&str, &str),
+    now: jiff::Timestamp,
+) -> bool {
     let from: String = from.chars().take(REFUSED_FROM_MOST).collect();
     refused_tail(state).iter().any(|kept| {
+        let judged_so = |why: &str| why.ends_with(asked_at) && why.contains(cause);
         kept["from"].as_str() == Some(from.as_str())
             && kept["asked"].is_null()
-            && (kept["why"].as_str()).is_some_and(|why| why.ends_with(asked_at))
+            && kept["why"].as_str().is_some_and(judged_so)
             && dated_lately(kept, now)
     })
 }
@@ -6214,9 +6235,15 @@ fn run_as_asked(
                 // is to a key that attaches: no key asked what it may
                 // not.
                 Err(Unopened::Missed(why)) => Err(not_found(why)),
-                Err(Unopened::Anothers(why)) => {
-                    Err(io::Error::new(io::ErrorKind::NotFound, Anothers(why)))
-                }
+                // No test reaches this arm: what answers would have
+                // to change account between two connections of one
+                // ask, and no seam is cut for that (the owner's
+                // ruling of 10 December 2026). What it is handed is
+                // held where it is made ([`through_here`]).
+                Err(Unopened::Anothers { said, cause }) => Err(io::Error::new(
+                    io::ErrorKind::NotFound,
+                    Anothers { said, cause },
+                )),
                 Err(Unopened::Refused { said, kept }) => {
                     // Beside the record just read, where its node said
                     // that is: this login's own state folder needn't
@@ -6281,7 +6308,12 @@ enum Unopened {
     /// account than the key's command, or as none the system says.
     /// It is told as [`Self::Missed`] is, and kept on this machine
     /// too ([`keep_anothers`]).
-    Anothers(String),
+    Anothers {
+        /// What it is told.
+        said: String,
+        /// What was judged of what answered ([`cause_of`]).
+        cause: String,
+    },
 }
 
 /// The words that join, from this machine, the session held as `id` on
@@ -6315,10 +6347,12 @@ fn through_here(
             "this machine's node didn't say {what} ({why}), so no session on {machine} is \
              opened through it now"
         );
-        if anothers(&why) {
-            Unopened::Anothers(said)
-        } else {
-            Unopened::Missed(said)
+        match cause_of(&why) {
+            Some(cause) => Unopened::Anothers {
+                said,
+                cause: cause.to_owned(),
+            },
+            None => Unopened::Missed(said),
         }
     })?;
     opened_through(maker, from, Some(&stands), (realm, machine, id))
@@ -6731,6 +6765,13 @@ impl Raw {
 const REFUSED_ASK_MOST: usize = 512;
 const REFUSED_WHY_MOST: usize = 2048;
 const REFUSED_FROM_MOST: usize = 200;
+/// How many characters of what was judged of what answered at a
+/// node's socket a kept refusal is paced by ([`keep_anothers`]):
+/// more than the words either judgement says before what the system
+/// gave it, and few enough that a why cut in its middle
+/// ([`both_ends`]) still holds them after whatever a refusal says
+/// first.
+const REFUSED_CAUSE_MOST: usize = 256;
 
 /// What stands between the two ends kept of words cut in their
 /// middle ([`both_ends`]).
@@ -9595,9 +9636,10 @@ fn judged(by: io::Result<u32>, account: u32) -> io::Result<()> {
              asked"
         ),
     };
+    let cause = said.clone();
     Err(io::Error::new(
         io::ErrorKind::PermissionDenied,
-        Anothers(said),
+        Anothers { said, cause },
     ))
 }
 
@@ -9606,11 +9648,18 @@ fn judged(by: io::Result<u32>, account: u32) -> io::Result<()> {
 /// it after ([`said_of`]): told apart from every other refusal, so
 /// a key's ask can keep it on this machine ([`keep_anothers`]).
 #[derive(Debug)]
-struct Anothers(String);
+struct Anothers {
+    /// All the refusal says.
+    said: String,
+    /// What [`judged`] said, whatever a caller says around it: which
+    /// account answered, or that the system says none, in words no
+    /// key chooses.
+    cause: String,
+}
 
 impl std::fmt::Display for Anothers {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&self.0)
+        formatter.write_str(&self.said)
     }
 }
 
@@ -9619,16 +9668,27 @@ impl std::error::Error for Anothers {}
 /// Whether `error` refuses for the account of what answered at a
 /// node's socket ([`Anothers`]).
 fn anothers(error: &io::Error) -> bool {
-    (error.get_ref()).is_some_and(<dyn std::error::Error + Send + Sync>::is::<Anothers>)
+    cause_of(error).is_some()
+}
+
+/// What was judged of what answered at a node's socket, as
+/// [`judged`] said it, where `error` refuses for that ([`Anothers`]):
+/// what a refusal kept on this machine is paced by
+/// ([`told_lately`]).
+fn cause_of(error: &io::Error) -> Option<&str> {
+    let anothers = error.get_ref()?.downcast_ref::<Anothers>()?;
+    Some(&anothers.cause)
 }
 
 /// `said` as an error of `kind`, still a refusal for the account of
 /// what answered where `of`, which it says again, is one.
 fn said_of(of: &io::Error, kind: io::ErrorKind, said: String) -> io::Error {
-    if anothers(of) {
-        io::Error::new(kind, Anothers(said))
-    } else {
-        io::Error::new(kind, said)
+    match cause_of(of) {
+        Some(cause) => {
+            let cause = cause.to_owned();
+            io::Error::new(kind, Anothers { said, cause })
+        }
+        None => io::Error::new(kind, said),
     }
 }
 
@@ -15188,7 +15248,7 @@ mod tests {
         use super::super::{
             Keyed, KeysAsk, REFUSED_TAIL, Unopened, answer_asked, attach_named, attach_next,
             attach_through, dated_lately, hold_off, judged, keep_anothers, maker_kept, run_link,
-            through_here,
+            said_of, through_here,
         };
         use super::dialled;
 
@@ -15342,10 +15402,11 @@ mod tests {
             )
             .expect_err("no words are said to run");
 
-            let Unopened::Anothers(said) = unopened else {
+            let Unopened::Anothers { said, cause } = unopened else {
                 panic!("its maker is missed a session for the account alone: {unopened:?}");
             };
             said_as_anothers(&said, &socket, &heard);
+            assert_eq!(cause, anothers_said(), "with what was judged, bare");
         }
 
         // The same finding and ruling: before those words are read, a
@@ -15517,9 +15578,11 @@ mod tests {
         // dialled again within seconds, and a line a dial would grow
         // the file without bound. Our council 000111 of 10 December
         // 2026 (F4, F22): it was paced by all the key was told, which
-        // holds the road it asked by and, for a session, the machine
-        // it asked one on, a word of its own choosing, so each name it
-        // asked kept a line. What answers at one socket is one thing
+        // holds the road it asked by, so a link's refusal and a
+        // session's kept a line each, and, for the key of the machine
+        // that made this one where what answers changed inside one
+        // ask, the machine it asked a session on, a word of its own
+        // choosing. One account answering at one socket is one thing
         // for this machine's person to end, whatever a key asked.
         #[test]
         fn a_key_refused_again_at_one_socket_is_kept_once_whatever_it_asked() {
@@ -15678,12 +15741,253 @@ mod tests {
             assert_eq!(ours.count(), 2, "kept again past the end read");
         }
 
-        // And the hour's edge, which that change held at sixty-one
-        // minutes alone: a line dated the hour before to the second
-        // hushes none, nor one a second ahead, nor one that says no
-        // time.
+        // Our council 000113 of 10 December 2026 (F7): the case above
+        // fills the end by the constant it reads, so it holds whatever
+        // the constant says. The page says 64 kilobytes: a line sixty
+        // thousand bytes from the file's end still hushes, and one
+        // sixty-six thousand from it hushes none.
         #[test]
-        fn a_line_dated_an_hour_before_to_the_second_hushes_none() {
+        fn a_refusal_is_looked_for_in_the_files_last_64_kilobytes() {
+            let others = json!({ "from": "osprey", "asked": LINK, "why": "w".repeat(1000) });
+            let theirs = format!("{others}\n");
+
+            for (after, ours_kept) in [(60_000, 1), (66_000, 2)] {
+                let dir = tempfile::tempdir().expect("a temporary folder");
+                let (socket, _heard) = hearing(dir.path());
+                key_refused(dir.path(), &socket, LINK);
+                let file = dir.path().join("refused-keys.jsonl");
+                let ours = std::fs::read_to_string(&file).expect("the line kept");
+                let filled = theirs.repeat(after / theirs.len() + 1);
+                std::fs::write(&file, ours + &filled).expect("other refusals after it");
+
+                key_refused(dir.path(), &socket, LINK);
+
+                let kept = refusals_kept(dir.path());
+                let ours = kept.iter().filter(|line| line["from"] == "kestrel");
+                assert_eq!(ours.count(), ours_kept, "{after} bytes from the end");
+            }
+        }
+
+        // A mutant laid by hand on that change that lived: the socket
+        // is looked for at why's end, where this machine writes it. A
+        // line whose why says more after it is no line this machine
+        // kept of that socket, so it hushes none.
+        #[test]
+        fn a_line_whose_why_says_more_after_the_socket_hushes_none() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, _heard) = hearing(dir.path());
+            key_refused(dir.path(), &socket, LINK);
+            let mut line = refusals_kept(dir.path()).remove(0);
+            let why = line["why"].as_str().expect("why").to_owned();
+            line["why"] = json!(format!("{why}, and more"));
+            let file = dir.path().join("refused-keys.jsonl");
+            std::fs::write(&file, format!("{line}\n")).expect("the line says more");
+
+            key_refused(dir.path(), &socket, LINK);
+
+            let kept = refusals_kept(dir.path());
+            assert_eq!(kept.len(), 2, "kept beside it: {kept:?}");
+        }
+
+        // A keeper's gap on that change: the case that asks twice asks
+        // for a link first. A session refused first hushes a link after
+        // it the same, and what is kept is what the session was told.
+        #[test]
+        fn a_session_refused_first_at_one_socket_hushes_a_link_after_it() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, _heard) = hearing(dir.path());
+
+            let told = key_refused(dir.path(), &socket, THROUGH).to_string();
+            key_refused(dir.path(), &socket, LINK);
+
+            let kept = refusals_kept(dir.path());
+            let whys: Vec<_> = kept.iter().map(|line| line["why"].clone()).collect();
+            let why = format!("{told} (asked at {})", socket.display());
+            assert_eq!(whys, [json!(why)], "the session's alone: {kept:?}");
+        }
+
+        // Another: a line keeps a name's first 200 characters, so two
+        // keys whose names agree that far are one name to the file,
+        // and a line of one hushes the other. A name is what a hand's
+        // line gives its key, never a word of the key's own.
+        #[test]
+        fn two_keys_whose_names_agree_as_far_as_a_line_keeps_hush_each_other() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, _heard) = hearing(dir.path());
+            let alike = "k".repeat(200);
+
+            for ends in ["a", "b"] {
+                refused_as(dir.path(), &socket, &format!("{alike}{ends}"), LINK);
+            }
+
+            let kept = refusals_kept(dir.path());
+            let froms: Vec<_> = kept.iter().map(|line| line["from"].clone()).collect();
+            assert_eq!(froms, [json!(alike)], "one line for the two: {kept:?}");
+        }
+
+        // Another: where the system's own error is long, what a key is
+        // told is past what a line keeps and is cut in its middle,
+        // and the socket's path is as long as Linux lets one be. The
+        // line still ends on the socket whole, so a second is hushed.
+        #[test]
+        fn a_refusal_cut_in_its_middle_at_the_longest_socket_is_kept_once() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = PathBuf::from(format!("/{}", "s".repeat(107)));
+
+            for _ in 0..2 {
+                let unsaid = std::io::Error::other("e".repeat(3000));
+                let refused = judged(Err(unsaid), 7).expect_err("no account is said");
+                keep_anothers(dir.path(), "kestrel", &socket, &refused);
+            }
+
+            let kept = refusals_kept(dir.path());
+            assert_eq!(kept.len(), 1, "the second hushed: {kept:?}");
+            let why = kept[0]["why"].as_str().expect("why");
+            let asked_at = format!(" (asked at {})", socket.display());
+            assert!(why.ends_with(&asked_at), "a why cut ends on it: {why}");
+            assert_eq!(why.chars().count(), 2048, "cut to what a line keeps");
+        }
+
+        // What answers there is one thing to end however a refusal
+        // says it: bare to a link, and to a session after where the
+        // record of its maker is kept, or around the machine it asked
+        // one on, a word of its own choosing.
+        #[test]
+        fn one_account_refused_in_other_words_around_it_is_kept_once() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = dir.path().join("node.sock");
+            let another = || judged(Ok(7001), 7000).expect_err("another account's");
+            let around = [
+                another().to_string(),
+                format!(
+                    "its node didn't say where it keeps the record: {}",
+                    another()
+                ),
+                format!(
+                    "its node didn't say ({}), so none on tern is opened",
+                    another()
+                ),
+                format!(
+                    "its node didn't say ({}), so none on wren is opened",
+                    another()
+                ),
+            ];
+
+            for said in around {
+                let refused = said_of(&another(), std::io::ErrorKind::Other, said);
+                keep_anothers(dir.path(), "kestrel", &socket, &refused);
+            }
+
+            let kept = refusals_kept(dir.path());
+            let whys: Vec<_> = kept.iter().map(|line| line["why"].clone()).collect();
+            let first = format!("{} (asked at {})", another(), socket.display());
+            assert_eq!(whys, [json!(first)], "the first alone: {kept:?}");
+        }
+
+        // The owner's order of 10 December 2026 on our council 000113
+        // (F11, F14): paced by the socket alone, a line kept of one
+        // account hushed every other for the hour. This machine's
+        // person ends what answered as one account, another answers
+        // there inside the hour, and nothing kept it: the one thing
+        // they could end had changed, unsaid. What was judged of what
+        // answers is paced beside the socket, so a change is kept at
+        // once, and each account once.
+        #[test]
+        fn an_account_that_changes_at_one_socket_within_the_hour_is_kept_at_once() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = dir.path().join("node.sock");
+            let answers = |by: u32| judged(Ok(by), 7000).expect_err("another account's");
+
+            for by in [7001, 7002, 7001, 7002] {
+                keep_anothers(dir.path(), "kestrel", &socket, &answers(by));
+            }
+
+            let kept = refusals_kept(dir.path());
+            let whys: Vec<_> = kept.iter().map(|line| line["why"].clone()).collect();
+            let kept_of = |by| json!(format!("{} (asked at {})", answers(by), socket.display()));
+            assert_eq!(whys, [kept_of(7001), kept_of(7002)], "one an account");
+        }
+
+        // The same order: an account is told from one whose number
+        // opens or ends its own, in whichever order they answer.
+        #[test]
+        fn an_account_whose_number_opens_anothers_is_kept_beside_it() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = dir.path().join("node.sock");
+            let answers = |by: u32| judged(Ok(by), 7000).expect_err("another account's");
+
+            for by in [700, 7001, 70, 1700, 700, 7001] {
+                keep_anothers(dir.path(), "kestrel", &socket, &answers(by));
+            }
+
+            let kept = refusals_kept(dir.path());
+            let whys: Vec<_> = kept.iter().map(|line| line["why"].clone()).collect();
+            let kept_of = |by| json!(format!("{} (asked at {})", answers(by), socket.display()));
+            assert_eq!(whys, [700, 7001, 70, 1700].map(kept_of), "one an account");
+        }
+
+        // And an end the system says no account of is another thing to
+        // end than an account's, and than one it says none of for
+        // another reason: each is kept at once, and once.
+        #[test]
+        fn an_end_of_no_account_is_kept_beside_an_accounts_and_once_a_reason() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = dir.path().join("node.sock");
+            let shut = "the socket is shut";
+            let unsaid = [
+                None,
+                Some("no credentials here"),
+                Some(shut),
+                Some(shut),
+                None,
+            ];
+
+            for unsaid in unsaid {
+                let by = unsaid.map_or(Ok(7001), |why| Err(std::io::Error::other(why)));
+                let refused = judged(by, 7000).expect_err("it isn't this account's");
+                keep_anothers(dir.path(), "kestrel", &socket, &refused);
+            }
+
+            let kept = refusals_kept(dir.path());
+            let whys: Vec<_> = (kept.iter())
+                .map(|line| line["why"].as_str().expect("why").to_owned())
+                .collect();
+            let told = [
+                "what answers there runs as account 7001 and not this one's (7000), so it isn't \
+                 asked",
+                "what answers there runs as no account the system says (no credentials here), so \
+                 it isn't asked",
+                "what answers there runs as no account the system says (the socket is shut), so \
+                 it isn't asked",
+            ];
+            let asked_at = format!(" (asked at {})", socket.display());
+            assert_eq!(whys, told.map(|told| format!("{told}{asked_at}")));
+        }
+
+        // Where what was judged is past what a line keeps, its opening
+        // is what is paced: a long reason that changes there is kept at
+        // once too.
+        #[test]
+        fn a_reason_cut_in_its_middle_that_changes_in_its_opening_is_kept_at_once() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = dir.path().join("node.sock");
+
+            for opens in ["e", "f", "e", "f"] {
+                let unsaid = std::io::Error::other(opens.repeat(3000));
+                let refused = judged(Err(unsaid), 7).expect_err("no account is said");
+                keep_anothers(dir.path(), "kestrel", &socket, &refused);
+            }
+
+            let kept = refusals_kept(dir.path());
+            assert_eq!(kept.len(), 2, "one a reason: {kept:?}");
+        }
+
+        // And the hour's edge, which that change held at sixty-one
+        // minutes alone: a line is dated lately from a second inside
+        // the hour before until now, and not the hour before to the
+        // second, nor a second ahead, nor where it says no time.
+        #[test]
+        fn a_line_is_dated_lately_inside_the_hour_before_and_never_ahead() {
             let now: jiff::Timestamp = "2026-12-10T04:00:00Z".parse().expect("a time");
             let lately = |at: jiff::Timestamp| dated_lately(&json!({ "at": at.to_string() }), now);
             let hour = jiff::SignedDuration::from_hours(1);
