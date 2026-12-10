@@ -400,6 +400,28 @@ impl Log {
             }
         }
     }
+
+    /// Every line `node` said to its log, once it is ended: read
+    /// until its log closes, so none it said is yet to come. What
+    /// a node started that outlives it would hold its log open, so
+    /// this is for a node whose far ends' asks start nothing that
+    /// stands.
+    fn once_ended(self, node: Running) -> Vec<String> {
+        drop(node);
+        let until = Instant::now() + PATIENCE;
+        let mut said = Vec::new();
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            match self.0.recv_timeout(left) {
+                Ok(line) => said.push(line),
+                Err(mpsc::RecvTimeoutError::Disconnected) => return said,
+                Err(error) => panic!(
+                    "the node's log never closed ({error}), as where something it started \
+                     holds it open: {said:?}"
+                ),
+            }
+        }
+    }
 }
 
 // A room dials each line of its SSH file and took the machine at its
@@ -2125,6 +2147,141 @@ fn a_room_keeps_a_way_passed_on_over_a_hands_line_by_a_first_word_makers_word() 
             passed.starts_with("# heard from wren at ") && passed.contains("osprey 192.0.2.30 "),
             "a way passed on over a hand's line, named: {names}, its own held as heard from a \
              first-word maker: {passed:?}"
+        );
+    }
+}
+
+/// What the log says as this node's dial of a line of the file
+/// written from the ways it holds comes to prove wren, before it
+/// says by what.
+const PLACED: &str = "wren, which a line of the file written from the ways this node holds \
+                      reached at 192.0.2.10, is proved by no pinned key: what proves it is that \
+                      line's place";
+
+// The far end of this node's own dial of a line is proved by the
+// line: a start, a build, a lend or a quest it asks as a room
+// beside this one is let in by it. A line of the file written from
+// the ways dials a place a way kept gave, the word of whichever
+// machine said that way, and nothing told such a link from one a
+// hand's line proved: how many links a way's word alone proves was
+// read from no log, so nothing could say what holding them
+// otherwise would stop (the owner's seat, 0b4164cc; the security
+// desk, d8e4024a; our council on the dial of a ways line, 000072:
+// F20). It is said as the link opens, with whether a way kept bore
+// the line's name out.
+#[test]
+fn a_room_says_as_a_link_opens_that_the_place_of_a_line_of_its_ways_file_proves_it() {
+    for (laid, by) in [
+        (false, " alone"),
+        (true, ", its name borne out by a way kept"),
+    ] {
+        let home = tempfile::tempdir().expect("the node's home");
+        let home = home.path();
+        let there = [("192.0.2.10", "wren")];
+        furnished(home, &[("wren", "192.0.2.10")], &there);
+        if laid {
+            made_by(home, "tern");
+            named(home, &there);
+        } else {
+            made_on_a_first_word(home);
+        }
+        let (_node, log) = Log::writing_ways(home, &home.join("told"));
+
+        log.says(&format!("{PLACED}{by}"));
+    }
+}
+
+// And one the ways kept spoke against as its link opened is proved
+// by nothing until none does: it is said then, and not before.
+#[test]
+fn a_room_says_a_ways_lines_place_proves_its_far_end_once_no_way_speaks_against_it() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(
+        home,
+        &[("tern", "192.0.2.7"), ("wren", "192.0.2.8")],
+        &there,
+    );
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+    let ways = home.join("s").join("mycelium").join("ways");
+
+    let first = answered(home, "192.0.2.10");
+    assert!(
+        first.contains("a worker no pinned key proved to it"),
+        "a line whose far end's way is kept at another address is a sibling proven: {first}"
+    );
+    fs::remove_file(ways.join("wren")).expect("the wrong way lapses");
+    let unheld = log.through("is taken as that machine from now");
+    assert!(
+        !unheld.iter().any(|line| line.contains(PLACED)),
+        "a line its ways spoke against was said to be proved by its place: {unheld:?}"
+    );
+    log.says(&format!("{PLACED} alone"));
+}
+
+// And one whose name a way kept bears out while its link stands is
+// said again then: a room started while its ways were a day unsaid
+// dials every such line named by nothing, and its maker says each
+// way again as it links, so a log that said each only as it opened
+// would count as proved by a place alone the links a kept way now
+// names (our council on this line, 000079: F21).
+#[test]
+fn a_room_says_a_ways_lines_name_is_borne_out_once_a_way_kept_bears_it_out() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[], &there);
+    made_by(home, "skiff");
+    named(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+    let ways = home.join("s").join("mycelium").join("ways");
+
+    log.says(&format!("{PLACED} alone"));
+    // Its link stands by the time its start is answered.
+    let _ = answered(home, "192.0.2.10");
+    kept_anew(&ways, "wren", "192.0.2.10");
+
+    log.says(&format!("{PLACED}, its name borne out by a way kept"));
+}
+
+// What the line must not be said of: a line of a file that lies
+// apart from the ways is a hand's, at a place whoever wrote it
+// chose, named or not, and its far end is proved by that hand's
+// word. Said of every line, the count the line is for would be
+// the count of all a room dials. The whole log is read, which the
+// line it says of the file its ways are written to shows.
+#[test]
+fn a_room_says_of_no_hands_line_that_its_place_alone_proves_its_far_end() {
+    for names in [true, false] {
+        let home = tempfile::tempdir().expect("the node's home");
+        let home = home.path();
+        let there = [("192.0.2.10", "wren")];
+        furnished(home, &[("wren", "192.0.2.10")], &there);
+        made_on_a_first_word(home);
+        if names {
+            named(home, &there);
+        }
+        saying_its_own(home, &there);
+        let apart = home.join("apart");
+        fs::create_dir(&apart).expect("a folder apart");
+        let (node, log) = Log::writing_ways(home, &apart.join("told"));
+
+        let proven = told(home, "192.0.2.10");
+        assert!(
+            !proven.contains("a worker no pinned key proved to it"),
+            "the far end of a hand's line, named: {names}, is no sibling proven: {proven}"
+        );
+        let said = log.once_ended(node);
+        let read = "none is taken as written from the ways this node holds";
+        assert!(
+            said.iter().any(|line| line.contains(read)),
+            "the log read, named: {names}, is not the node's from its start: {said:?}"
+        );
+        assert!(
+            !said.iter().any(|line| line.contains(PLACED)),
+            "a hand's line, named: {names}, was said to be proved by a ways line's place: \
+             {said:?}"
         );
     }
 }
