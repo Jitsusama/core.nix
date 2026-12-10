@@ -12,9 +12,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use jiff::Timestamp;
 use tokio::sync::{mpsc, watch};
 
 use super::dial::{Dial, Program, Ssh, Way};
+use super::ways::{self, Unkept};
+use crate::share::exchange::Places;
+use crate::store::folders::safe;
 
 /// Tells a node of each machine to link with.
 pub trait Discovery: Send + 'static {
@@ -212,10 +216,62 @@ pub struct SshFile {
     pub command: String,
 }
 
-impl Discovery for Filed {
-    type Dial = Way;
+/// What tells the file of SSH links written from the ways a node
+/// holds from its others, and what the names that file gives are
+/// weighed by. A room's node is given two such files: one written
+/// from its maker's list, each line of it the maker's word, and one
+/// written from the ways the node holds, among them ways a room
+/// beside it passed on. The second lies in the folder of the file
+/// the node writes those ways to, and is told apart by that alone.
+/// A name it gives a line holds that line's far end only where, as
+/// the line is first dialled, a way is kept under the name as heard
+/// from the machine that made this one, by a record laid as this
+/// machine was made, or from the named machine itself: a name
+/// written beneath a way a sibling passed on is that sibling's
+/// word, and would have the far end taken as the machine named on
+/// it (the owner's bar on images whose script names a sibling's
+/// way, 10 December 2026). A file that lies elsewhere names as its
+/// writer says.
+#[derive(Debug, Clone)]
+pub struct FromWays {
+    /// The file the node writes the ways it holds to.
+    pub written: PathBuf,
+    /// Where this machine keeps the record of which machine made it.
+    pub places: Places,
+}
 
-    fn found(self) -> mpsc::UnboundedReceiver<Found<Way>> {
+/// [`Filed`], with the names its file of SSH links written from the
+/// ways the node holds gives weighed by those ways ([`FromWays`]),
+/// where the node writes them anywhere.
+#[derive(Debug, Clone)]
+pub struct Weighed {
+    /// The machines to keep linked with.
+    pub filed: Filed,
+    /// What its names are weighed by, where the node writes its ways.
+    pub from_ways: Option<FromWays>,
+}
+
+impl Filed {
+    /// These, weighed: a file of SSH links in the folder of
+    /// `written`, the file the node writes the ways it holds to, has
+    /// each name it gives held to the ways kept, by the record
+    /// `places` keeps of which machine made this one. A node that
+    /// writes its ways nowhere has no such file.
+    #[must_use]
+    pub fn weighed_by(self, written: Option<&Path>, places: &Places) -> Weighed {
+        let from_ways = written.map(|written| FromWays {
+            written: written.to_owned(),
+            places: places.clone(),
+        });
+        Weighed {
+            filed: self,
+            from_ways,
+        }
+    }
+
+    /// Each machine as it is found, a name the file written from
+    /// the ways gives weighed by `from_ways` where there is one.
+    fn found_weighed(self, from_ways: Option<FromWays>) -> mpsc::UnboundedReceiver<Found<Way>> {
         let (sender, found) = mpsc::unbounded_channel();
         let mut dialled: HashSet<String> = HashSet::new();
         for dial in self.listed {
@@ -233,10 +289,31 @@ impl Discovery for Filed {
             let reading = Reading::Ssh {
                 options: ssh.options,
                 command: ssh.command,
+                from_ways,
             };
             follow(ssh.files, reading, self.every, dialled, sender);
         }
         found
+    }
+}
+
+impl Discovery for Weighed {
+    type Dial = Way;
+
+    fn found(self) -> mpsc::UnboundedReceiver<Found<Way>> {
+        self.filed.found_weighed(self.from_ways)
+    }
+
+    fn files(&self) -> Vec<PathBuf> {
+        self.filed.files()
+    }
+}
+
+impl Discovery for Filed {
+    type Dial = Way;
+
+    fn found(self) -> mpsc::UnboundedReceiver<Found<Way>> {
+        self.found_weighed(None)
     }
 
     fn files(&self) -> Vec<PathBuf> {
@@ -257,6 +334,9 @@ enum Reading {
         options: Vec<String>,
         /// The `mycelium` command there.
         command: String,
+        /// What tells the file written from the ways the node
+        /// holds, and what its names are weighed by.
+        from_ways: Option<FromWays>,
     },
 }
 
@@ -274,7 +354,9 @@ impl Reading {
             // Pinned to the name its link first says, so that when its
             // line is taken out, its machine leaves the realm as a vias
             // line's does, rather than reading ready with nothing linked.
-            Self::Ssh { options, command } => Ok(Way::Ssh(Ssh {
+            Self::Ssh {
+                options, command, ..
+            } => Ok(Way::Ssh(Ssh {
                 destination: line.to_owned(),
                 options: options.clone(),
                 command: command.clone(),
@@ -283,6 +365,21 @@ impl Reading {
                 lined: None,
             })),
         }
+    }
+
+    /// The record of which machine made this one that the names
+    /// `file` gives are weighed by, where `file` is the one written
+    /// from the ways the node holds: a file of SSH links in the
+    /// folder of the file it writes them to ([`FromWays`]).
+    fn weighs(&self, file: &Path) -> Option<Places> {
+        let Self::Ssh {
+            from_ways: Some(from),
+            ..
+        } = self
+        else {
+            return None;
+        };
+        (file.parent() == from.written.parent()).then(|| from.places.clone())
     }
 
     /// How `line` is known: as the way it dials describes it, where it is
@@ -312,6 +409,9 @@ fn follow(
 ) {
     tokio::spawn(async move {
         let mut files: Vec<Followed> = files.into_iter().map(Followed::new).collect();
+        for file in &mut files {
+            file.from_ways = reading.weighs(&file.file);
+        }
         let mut each = tokio::time::interval(every);
         loop {
             tokio::select! {
@@ -351,7 +451,10 @@ fn follow(
                     // read as its line is first dialled, so nothing
                     // is said of one dialled already.
                     let dial = match dial {
-                        Way::Ssh(ssh) => Way::Ssh(file.lined(ssh, &text)),
+                        Way::Ssh(ssh) => {
+                            let ssh = file.lined(ssh, &text);
+                            Way::Ssh(file.weighed(ssh).await)
+                        }
                         dial @ Way::Program(_) => dial,
                     };
                     let from = file.file.display();
@@ -409,6 +512,10 @@ struct Followed {
     named: HashSet<String>,
     /// What names each machine dialled from it.
     filed: Filing,
+    /// The record of which machine made this one, where this is
+    /// the file written from the ways the node holds, whose names
+    /// are weighed by them ([`Self::weighed`]).
+    from_ways: Option<Places>,
 }
 
 /// What a read of a links file took from it: its text, and the lines
@@ -430,6 +537,7 @@ impl Followed {
             lines: Lines::default(),
             named: HashSet::new(),
             filed: Filing::default(),
+            from_ways: None,
         }
     }
 
@@ -549,6 +657,77 @@ impl Followed {
             ..ssh
         }
     }
+
+    /// `ssh`, the dial of a line of this file as [`Self::lined`]
+    /// names it, held to no name where this is the file written
+    /// from the ways the node holds and no way kept bears the name
+    /// out ([`unvouched`]), which the log says, each time such a
+    /// line is dialled, with why. The ways are read as the line is
+    /// first dialled and at no read after, as its name is: a line
+    /// dialled with no name stays so though the way kept changes,
+    /// until it is taken out of its files and put back. Read on a
+    /// thread of its own, as the file is.
+    async fn weighed(&mut self, ssh: Ssh) -> Ssh {
+        let (Some(places), Some(name)) = (self.from_ways.clone(), ssh.lined.clone()) else {
+            return ssh;
+        };
+        let named = name.clone();
+        let why = tokio::task::spawn_blocking(move || unvouched(&places, &named, ways::now()))
+            .await
+            .unwrap_or_else(|error| Some(format!("the ways kept couldn't be read ({error})")));
+        let Some(why) = why else {
+            return ssh;
+        };
+        said!(
+            "the links file {}, written from the ways this node holds, names the machine {} \
+             reaches {name}, and {why}: its line is dialled held to no name, as one it names \
+             nothing for, until it is taken out of its files for two reads and put back, or \
+             the node starts again",
+            self.file.display(),
+            ssh.destination
+        );
+        Ssh { lined: None, ..ssh }
+    }
+}
+
+/// Why no way this process keeps bears out `name`, the name a file
+/// written from the ways the node holds gives a line, as of `now`;
+/// or none where one does: a way is kept under the name as heard
+/// from the very machine it names, or from the one `places` keeps
+/// as having made this machine, by a record laid as the machine
+/// was made. One kept on the first word of an end that said it
+/// made this machine names no maker for this, as it names none
+/// for whose word of a sibling is believed. A way heard from any
+/// other machine is that machine's word of the name, and no way
+/// kept is no word at all.
+fn unvouched(places: &Places, name: &str, now: Timestamp) -> Option<String> {
+    let Some(folder) = ways::KEPT_IN.get() else {
+        return Some("this node keeps no ways".to_owned());
+    };
+    if safe(name).is_err() {
+        return Some("no way is kept under such a name".to_owned());
+    }
+    let heard = match ways::kept(&folder.join(name), name, now) {
+        Ok(Some(heard)) => heard,
+        Ok(None) | Err(Unkept::None | Unkept::Empty | Unkept::NoWay(_) | Unkept::Lapsed(_)) => {
+            return Some("no way is kept under that name".to_owned());
+        }
+        Err(Unkept::Refused(why)) => {
+            return Some(format!("the way kept under that name isn't taken ({why})"));
+        }
+    };
+    if heard.from == name {
+        return None;
+    }
+    let laid = matches!(places.maker_said_first(), Ok(false));
+    let maker = places.maker().ok().flatten().filter(|_| laid);
+    (maker.as_deref() != Some(heard.from.as_str())).then(|| {
+        format!(
+            "the way kept under that name was heard from {}, which is neither that machine \
+             nor the one kept as having made this one",
+            heard.from
+        )
+    })
 }
 
 /// The names `said`, what a file of SSH links says, gives the machine

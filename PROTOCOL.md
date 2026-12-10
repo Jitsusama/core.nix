@@ -4507,9 +4507,19 @@ Three seams shape a link:
   Any file of links a node is given may name. One written from
   the ways a node keeps names a line only where its way was heard
   from the machine that made this one, since a way another
-  machine passed on is no word of which machine a line reaches:
-  that is its writer's to keep, and nothing a node holds a file
-  to yet. Or a provider's program
+  machine passed on is no word of which machine a line reaches.
+  A node holds such a file to that. A file of SSH links lying in
+  the folder of the file the node writes its ways to (`--ways`)
+  is the one written from them, and a name it gives a line holds
+  only where, as the line is first dialled, a way is kept under
+  that name as heard from the named machine itself, or from the
+  machine kept as having made this one by a record laid as it
+  was made, not one kept on an end's first word. Any other name
+  there is dialled held to no name, as an unended one is, and
+  the log says so each time such a line is dialled, with why.
+  The ways are read then and at no read after, as the name is.
+  A file lying elsewhere names as its writer says. Or a
+  provider's program
   (`--via PROGRAM:PLACE`, or a line of `--vias-file PATH`, which the
   node reads again every 30 seconds and dials each line it hasn't
   dialled yet, so a machine added there links without the node

@@ -342,9 +342,22 @@ impl Log {
     /// what it says to its log, read as it is said so the node never
     /// waits to say it.
     fn of(home: &Path) -> (Running, Self) {
+        Self::of_node(node(home))
+    }
+
+    /// Kestrel's node started in `home` as [`Self::of`] starts it,
+    /// told besides to write the ways it holds to `told`: a file of
+    /// SSH links in that file's folder is the one written from them.
+    fn writing_ways(home: &Path, told: &Path) -> (Running, Self) {
+        let mut node = node(home);
+        node.arg("--ways").arg(told);
+        Self::of_node(node)
+    }
+
+    /// `node` started, with what it says to its log.
+    fn of_node(mut node: Command) -> (Running, Self) {
         let mut node = Running(
-            node(home)
-                .stderr(Stdio::piped())
+            node.stderr(Stdio::piped())
                 .spawn()
                 .expect("the node starts"),
         );
@@ -1107,6 +1120,132 @@ fn a_room_holds_to_no_name_a_line_its_files_unended_last_line_names_and_says_so(
         "gives the machine mycelium@192.0.2.10 reaches a name on a last line no newline ends: \
          its line is dialled held to no name, as one it names nothing for, until it is taken \
          out of its files for two reads and put back, or the node starts again",
+    );
+}
+
+/// Lays in `home` the record of which machine made kestrel, as it is
+/// laid when a machine is made: before its node first starts.
+fn made_by(home: &Path, maker: &str) {
+    let state = home.join("s").join("mycelium");
+    fs::create_dir_all(&state).expect("its state folder is made");
+    fs::write(state.join("made-by"), format!("{maker}\n")).expect("the record is laid");
+}
+
+/// What a room's log says of a line its file names as its far end
+/// says, as the link opens.
+const HELD_AHEAD: &str = "wren is reached by a line of this node's SSH file that its file names \
+                          so: it is held to that name before its hello";
+
+// A room is given two files of SSH links: one written from its
+// maker's list, and one written from the ways it holds, which lies
+// in the folder of the file its node writes those ways to. A name
+// the second gives a line is its maker's word where the way it was
+// written from was heard from the maker, and holds the line's far
+// end as any name does.
+#[test]
+fn a_room_holds_to_its_name_a_line_its_ways_file_names_by_its_makers_word() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[("wren", "192.0.2.10")], &there);
+    made_by(home, "tern");
+    named(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+
+    log.says(HELD_AHEAD);
+}
+
+// And where the way was heard from the very machine the name is,
+// over a link something held to that name.
+#[test]
+fn a_room_holds_to_its_name_a_line_its_ways_file_names_by_that_machines_own_word() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[], &there);
+    made_by(home, "skiff");
+    kept_anew(
+        &home.join("s").join("mycelium").join("ways"),
+        "wren",
+        "192.0.2.10",
+    );
+    named(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+
+    log.says(HELD_AHEAD);
+}
+
+// The file written from its maker's list lies elsewhere, and names
+// as it did whatever the ways kept say of whom a way was heard
+// from: each line of it is the maker's word.
+#[test]
+fn a_room_holds_to_its_name_a_line_named_by_a_file_that_lies_apart_from_its_ways() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[("wren", "192.0.2.10")], &there);
+    made_by(home, "skiff");
+    named(home, &there);
+    let apart = home.join("apart");
+    fs::create_dir(&apart).expect("a folder apart");
+    let (_node, log) = Log::writing_ways(home, &apart.join("told"));
+
+    log.says(HELD_AHEAD);
+}
+
+// What reads a room's ways wrote a naming line beneath every line
+// it wrote, whoever the way was heard from, and the node held the
+// far end to that name before its hello: a room beside this one
+// that passed a way on under another's name had the far end of
+// that line taken as that machine's own, its word of its way kept
+// as its own and its take read as that machine's (the security
+// desk's row, and the owner's bar on images whose script names a
+// sibling's way, 10 December 2026). A name the file written from
+// the ways gives holds only where, as its line is first dialled, a
+// way is kept under it as heard from the machine that made this
+// one or from the machine itself.
+#[test]
+fn a_room_holds_to_no_name_a_line_its_ways_file_names_by_a_siblings_word() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[("wren", "192.0.2.10")], &there);
+    made_by(home, "skiff");
+    named(home, &there);
+    saying_its_own(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+    let ways = home.join("s").join("mycelium").join("ways");
+
+    log.says(
+        "names the machine mycelium@192.0.2.10 reaches wren, and the way kept under that name \
+         was heard from tern, which is neither that machine nor the one kept as having made \
+         this one: its line is dialled held to no name",
+    );
+    told(home, "192.0.2.10");
+    let stands = fs::read_to_string(ways.join("wren")).expect("the way kept is read");
+    assert!(
+        stands.starts_with("# heard from tern at "),
+        "the far end of a line a sibling's word named had its own word of its way kept: \
+         {stands:?}"
+    );
+}
+
+// Nor where no way is kept under the name by then: the file is
+// written from the ways held, so a name with none is no word of
+// any machine this node heard.
+#[test]
+fn a_room_holds_to_no_name_a_line_its_ways_file_names_with_no_way_kept() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[], &there);
+    made_by(home, "skiff");
+    named(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+
+    log.says(
+        "names the machine mycelium@192.0.2.10 reaches wren, and no way is kept under that \
+         name: its line is dialled held to no name",
     );
 }
 
