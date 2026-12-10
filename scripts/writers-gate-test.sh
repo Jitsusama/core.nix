@@ -804,6 +804,29 @@ GIT_SSH="${work}/far/ssh" \
 check 1 has "${log}" $'\n'"kestrel.invalid: a word of ssh's own" \
   "what ssh says of a bracketed host is kept, without who stood before the brackets"
 check 1 lacks "${log}" "a=k" "so no part of a key before them is in the log"
+# Only who stands before an @ with a bracket after it is left out
+# so: a bracket after plain letters takes no letter out of ssh's
+# words, and a key with a bracket in it before such an @ goes whole.
+orders
+GIT_SSH="${work}/far/ssh" WRITERS_GATE_FROM="ssh://o[1]@osprey.invalid/main" \
+  ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" \
+  "names an address not said: a bracket stands before an @ in its host: main is" \
+  "an ssh address with a bracket after plain letters before its @ is not said"
+check 1 has "${log}" $'\n'"osprey.invalid: a word of ssh's own" \
+  "and ssh's words keep every letter that stood before that bracket"
+orders
+GIT_SSH="${work}/far/ssh" WRITERS_GATE_FROM="o[1]@osprey.invalid:main" \
+  ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" $'\n'"osprey.invalid: a word of ssh's own" \
+  "as do ssh's words of a short form with one"
+orders
+GIT_SSH="${work}/far/ssh" \
+  WRITERS_GATE_FROM="ssh://a=k[x@[kestrel.invalid]@osprey.invalid/main" \
+  ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" $'\n'"kestrel.invalid: a word of ssh's own" \
+  "a key with a bracket in it before a bracketed host is left out whole"
+check 1 lacks "${log}" "[x@" "so no tail of it is in the log"
 orders
 GIT_SSH="${work}/far/ssh" WRITERS_GATE_FROM="who@[2001:db8::1]:main" \
   ran "${work}/origin" "${plain}" "${tip}"
