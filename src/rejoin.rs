@@ -1789,15 +1789,36 @@ fn came<T>(waited: Wait<T>, code: i32) -> Result<T, Option<i32>> {
     }
 }
 
-/// The modes the terminal this process reads had before it was set
-/// to hand each key over as typed ([`keys_come_as_typed`]), kept
-/// until they are put back.
-static BY_THE_LINE: std::sync::Mutex<Option<rustix::termios::Termios>> =
-    std::sync::Mutex::new(None);
+/// The modes the terminal this process reads had as the command
+/// began ([`rejoin`]), kept for as long as it runs: what the
+/// terminal is set from to hand each key over as typed
+/// ([`keys_come_as_typed`]) and what it is put back to
+/// ([`terminal_put_back`]). They were once read as keys were first
+/// heard after each put-back: after an SSH that died putting
+/// nothing back, as one that is killed does, they were that SSH's
+/// own, and those were kept and faithfully put back (our council
+/// 000135 of 10 December 2026). None where what is read is no
+/// terminal.
+static AS_BEGUN: std::sync::Mutex<Option<rustix::termios::Termios>> = std::sync::Mutex::new(None);
 
-/// Puts the terminal this process reads back as it was before it
-/// was set to hand each key over as typed, dropping what was typed
-/// and not read; nothing where it was not so set. Left so, the SSH
+/// Whether the terminal this process reads was set to hand each
+/// key over as typed and is yet to be put back.
+static AS_TYPED: AtomicBool = AtomicBool::new(false);
+
+/// Keeps the modes the terminal this process reads has now as those
+/// it had as the command began; none where what is read is no
+/// terminal.
+fn terminal_kept() {
+    let found = rustix::termios::tcgetattr(rustix::stdio::stdin()).ok();
+    if let Ok(mut begun) = AS_BEGUN.lock() {
+        *begun = found;
+    }
+}
+
+/// Puts the terminal this process reads back as it was as the
+/// command began, dropping what was typed and not read; nothing
+/// where it was not set to hand each key over as typed since it
+/// was last put back. Left so, the SSH
 /// run next started on a terminal that takes no key for a signal's:
 /// a Ctrl+C typed between its tries was kept and handed to it, and
 /// so reached the far session, and the far terminal began with the
@@ -1809,13 +1830,21 @@ static BY_THE_LINE: std::sync::Mutex<Option<rustix::termios::Termios>> =
 /// council 000133). A join that is killed puts nothing back, and on
 /// Linux its holder sets the terminal's modes before each start. What
 /// was typed is dropped as the modes are set, in the one act, so no
-/// key typed between the two is kept.
+/// key typed between the two is kept. That act can wait and be cut
+/// short: the terminal counts as put back only once it answered
+/// that it was, so one it refused is put back again as the next
+/// try begins or as the command ends (our council 000135).
 fn terminal_put_back() {
     use rustix::termios::{OptionalActions, tcsetattr};
-    let Some(was) = BY_THE_LINE.lock().ok().and_then(|mut was| was.take()) else {
+    if !AS_TYPED.load(Ordering::SeqCst) {
+        return;
+    }
+    let Some(was) = AS_BEGUN.lock().ok().and_then(|begun| begun.clone()) else {
         return;
     };
-    let _ = tcsetattr(rustix::stdio::stdin(), OptionalActions::Flush, &was);
+    if tcsetattr(rustix::stdio::stdin(), OptionalActions::Flush, &was).is_ok() {
+        AS_TYPED.store(false, Ordering::SeqCst);
+    }
 }
 
 /// Has the terminal this process reads hand each key over as it is
@@ -1824,18 +1853,19 @@ fn terminal_put_back() {
 /// has put that terminal back reading by the line and taking Ctrl+C
 /// as its signal's key: typed at a window that said Ctrl+C closes
 /// it, it reached nothing (our council 000131 of 10 December 2026).
-/// The modes it had are kept, to be put back before anything else
-/// reads it ([`terminal_put_back`]). Nothing is done where what is
-/// read is no terminal.
+/// It is set from the modes it had as the command began, whatever
+/// the SSH that ended left, and is put back to those before
+/// anything else reads it ([`terminal_put_back`]). Nothing is done
+/// where what was read then was no terminal.
 fn keys_come_as_typed() {
-    use rustix::termios::{LocalModes, OptionalActions, SpecialCodeIndex, tcgetattr, tcsetattr};
+    use rustix::termios::{LocalModes, OptionalActions, SpecialCodeIndex, tcsetattr};
     let terminal = rustix::stdio::stdin();
-    let Ok(mut modes) = tcgetattr(terminal) else {
+    let Some(mut modes) = AS_BEGUN.lock().ok().and_then(|begun| begun.clone()) else {
         return;
     };
-    if let Ok(mut was) = BY_THE_LINE.lock() {
-        was.get_or_insert_with(|| modes.clone());
-    }
+    // Said before the set: one the terminal took in part is put
+    // back all the same.
+    AS_TYPED.store(true, Ordering::SeqCst);
     modes
         .local_modes
         .remove(LocalModes::ICANON | LocalModes::ISIG | LocalModes::ECHO);
@@ -3085,14 +3115,16 @@ async fn ends_with(
 /// is said a try, so no faster than the least wait.
 /// Ctrl+C, as `interrupted` resolves, ends it with [`INTERRUPTED`].
 /// By whichever of those ends it comes to, a terminal set to hand
-/// keys over as typed is put back as it was ([`terminal_put_back`]);
-/// a join that is killed puts nothing back.
+/// keys over as typed is put back as it was as the command began
+/// ([`terminal_put_back`]), its modes read here before the first
+/// try; a join that is killed puts nothing back.
 pub async fn rejoin(
     on: &str,
     joining: &mut impl Joining,
     waits: Waits,
     interrupted: impl Future<Output = ()>,
 ) -> io::Result<u8> {
+    terminal_kept();
     let ended = tries(on, joining, waits, interrupted).await;
     terminal_put_back();
     ended
