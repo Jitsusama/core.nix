@@ -237,7 +237,7 @@ pub struct Carrier {
 /// which is said apart, since a node that refused did answer.
 pub(super) struct Failed {
     pub(super) why: String,
-    pub(super) never_ran: bool,
+    never_ran: bool,
     alone: bool,
     refused: bool,
 }

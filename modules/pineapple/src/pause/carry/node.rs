@@ -459,8 +459,10 @@ fn taker(one: &Reached) -> (Option<String>, String) {
 }
 
 /// How a run that failed saying `why` failed, told with what was
-/// `said` of the act before it, where anything was.
-fn run_failed(why: &str, said: Option<String>, unstarted: &str) -> Failed {
+/// `said` of the act before it, where anything was. A stop on
+/// everything reads its own runs by this too, so that one reading
+/// says of each road whether a run may have landed.
+pub(in crate::pause) fn run_failed(why: &str, said: Option<String>, unstarted: &str) -> Failed {
     let run = reach::without_begun(why);
     Failed {
         alone: why.starts_with(unstarted),

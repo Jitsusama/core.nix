@@ -248,9 +248,10 @@ pub(super) fn elsewhere(
                 None => run,
             };
             // A run the client here couldn't start sent nothing, as
-            // one mycelium never ran there did nothing.
-            let unsent = reach::didnt_run(&why) || why.starts_with(&unstarted(mycelium));
-            took(vec![told], !unsent)
+            // one mycelium never ran there did nothing: the carrier's
+            // reading of a failed run, which a heard stop goes by too.
+            let failed = node::run_failed(&why, None, &unstarted(mycelium));
+            took(vec![told], failed.may_have_landed())
         }
     }
 }
