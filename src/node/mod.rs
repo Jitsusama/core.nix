@@ -72277,7 +72277,7 @@ exec sleep 30 >/dev/null 2>&1
     fn a_fork_is_fenced_no_looser_than_its_source() {
         use crate::declared::Kind;
         let session = |fence: Option<&str>| Session {
-            presence: Arc::new(json!({"fence": fence})),
+            presence: Arc::new(json!({"session": "s-here", "fence": fence})),
             ..on_quest("s-here", "HERE01", "skiff", "idle", "QEST-1")
         };
         for (said, seen, kind) in [
