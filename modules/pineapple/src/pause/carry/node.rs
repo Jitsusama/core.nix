@@ -170,6 +170,10 @@ const DROPPED: &str = "dropped";
 /// with (src/pause/system.rs).
 const ENDED: &str = "(exit status: ";
 
+/// What opens the signal a program was ended by, where what a failed
+/// run said ends with one in a status's place (src/pause/system.rs).
+const SIGNALLED: &str = " (signal: ";
+
 /// The fields of a record a machine's copy holds: what the guard there
 /// reads of a stop, and nothing pineapple keeps for itself.
 const COPIED: [&str; 7] = [
@@ -377,13 +381,14 @@ pub(in crate::pause) fn read(
 }
 
 /// Whether `why` is the client here saying it couldn't start, so
-/// nothing was sent: it opens as `unstarted` does and names no status
-/// the client ended with. One that started and ended by itself names
-/// one last, so what a machine's run printed can't be read as nothing
-/// sent; one killed at its limit or by a signal names none, and is
+/// nothing was sent: it opens as `unstarted` does and names neither a
+/// status the client ended with nor a signal that ended it. One that
+/// started and was read names one of the two after what it printed,
+/// so what a machine's run printed can't be read as nothing sent; one
+/// killed at its limit, or whose words were still held open then, is
 /// told in this machine's own words, which open otherwise.
 fn unsent(why: &str, unstarted: &str) -> bool {
-    why.starts_with(unstarted) && ended(why).is_none()
+    why.starts_with(unstarted) && ended(why).is_none() && !why.contains(SIGNALLED)
 }
 
 /// The status the program whose run failed saying `why` ended with, or
@@ -714,20 +719,24 @@ mod tests {
             ("failed", false, "unsent", unsent.to_owned()),
             "an act that couldn't start here sent nothing, so it too failed alone"
         );
-        let printed = "mycelium can't run: so it printed (exit status: 1)";
-        assert_eq!(
-            (
-                reads(Err(printed), KEPT),
-                run_failed(printed, None, "mycelium can't run: ").alone,
-                run_failed(unsent, None, "mycelium can't run: ").alone
-            ),
-            (
-                ("failed", false, "machine", printed.to_owned()),
-                false,
-                true
-            ),
-            "a client that started ended with a status, so what it or a machine's run \
-             printed, opening as one that couldn't start does, is no act or run unsent"
+        for printed in [
+            "mycelium can't run: so it printed (exit status: 1)",
+            "mycelium can't run: so it printed (signal: 9 (SIGKILL))",
+        ] {
+            assert_eq!(
+                (
+                    reads(Err(printed), KEPT),
+                    run_failed(printed, None, "mycelium can't run: ").alone,
+                ),
+                (("failed", false, "machine", printed.to_owned()), false),
+                "a client that started ended with a status or by a signal, so what it \
+                 or a machine's run printed, opening as one that couldn't start does, \
+                 is no act or run unsent"
+            );
+        }
+        assert!(
+            run_failed(unsent, None, "mycelium can't run: ").alone,
+            "and a run that couldn't start here is one unsent, as an act"
         );
     }
 
