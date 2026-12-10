@@ -180,14 +180,26 @@ impl Unheld {
 /// over this node's dial of the line, where no way kept bore it out
 /// as the line was first dialled ([`Lined::awaiting`]). It is
 /// weighed again as the link opens and as the ways kept change, by
-/// the rule it was first weighed by ([`unvouched`]), and only ever
-/// upward: once a way kept bears it out the far end is held to it,
-/// and nothing weighs it after.
+/// the rule it was first weighed by ([`unvouched`]) and, as any far
+/// end of such a line is at its link's opening, by whether the ways
+/// kept leave it the address its line reached ([`kept_in`]): a way
+/// kept under the name at another address bears nothing out for the
+/// machine at this one, whoever it was heard from (our council on
+/// the weighing again, 000050: F1, F17, F20). It is only ever
+/// weighed upward: once a way kept bears it out the far end is held
+/// to it for as long as the link stands, and nothing weighs it
+/// after. Why it waits still is told the log as that changes.
 pub(super) struct Awaited {
     /// The name.
     name: String,
+    /// The address dialled, where the dial has one.
+    reached: Option<String>,
     /// Where this machine keeps the record of which machine made it.
     places: Places,
+    /// Why no way kept bore it out, as the log was last told.
+    why: String,
+    /// How many times the log was told why.
+    told: usize,
     /// When the folder of ways had last changed, as it was last
     /// weighed.
     changed: Option<SystemTime>,
@@ -203,34 +215,46 @@ pub(super) struct Awaited {
 impl Awaited {
     /// The name `lined` carries, where it waits for a way kept to
     /// bear it out and is the name `said`, the one the far end said
-    /// it is; none where it holds already, where the far end said
-    /// another, which no way kept can bear out, or where this
-    /// machine's node shares nothing, which keeps no record of
-    /// which machine made it at `places`.
-    pub(super) fn of(lined: Option<&Lined>, said: &str, places: Option<&Places>) -> Option<Self> {
+    /// it is, over this node's dial of `reached`; none where it
+    /// holds already, where the far end said another, which no way
+    /// kept can bear out, or where this machine's node shares
+    /// nothing, which keeps no record of which machine made it at
+    /// `places`.
+    pub(super) fn of(
+        lined: Option<&Lined>,
+        said: &str,
+        reached: Option<&str>,
+        places: Option<&Places>,
+    ) -> Option<Self> {
         let name = lined.and_then(Lined::awaits).filter(|name| *name == said)?;
         Some(Self {
             name: name.to_owned(),
+            reached: reached.map(str::to_owned),
             places: places?.clone(),
+            why: String::new(),
+            told: 0,
             changed: None,
             unsettled: false,
             weighed: tokio::time::Instant::now(),
         })
     }
 
-    /// Whether a way kept now bears the name out, read again only
-    /// where `due`, where the folder of ways changed since it was
-    /// last weighed or had changed that very moment, or where
-    /// [`JUDGED_AGAIN`] went by: a way's time, and the record of
-    /// which machine made this one, change nothing in that folder.
-    /// Read on a thread of its own, as the ways are wherever they
-    /// are read; one that can't be read bears nothing out.
+    /// Whether a way kept now bears the name out for the machine
+    /// at the address dialled, read again only where `due`, where
+    /// the folder of ways changed since it was last weighed or had
+    /// changed that very moment, or where [`JUDGED_AGAIN`] went by:
+    /// a way's time, and the record of which machine made this one,
+    /// change nothing in that folder. Read on a thread of its own,
+    /// as the ways are wherever they are read; one that can't be
+    /// read bears nothing out. The log is told why it waits still
+    /// where that is no longer what it was last told ([`Self::tell`]).
     pub(super) async fn holds_now(&mut self, due: bool) -> bool {
         let Some(folder) = ways::KEPT_IN.get() else {
             return false;
         };
         let due = due || self.unsettled || self.weighed.elapsed() >= JUDGED_AGAIN;
-        let (name, places, last) = (self.name.clone(), self.places.clone(), self.changed);
+        let (name, at, places) = (self.name.clone(), self.reached.clone(), self.places.clone());
+        let last = self.changed;
         let now = ways::now();
         let read = tokio::task::spawn_blocking(move || {
             // Before the ways are read, so a change as they are read
@@ -238,7 +262,11 @@ impl Awaited {
             let changed = fs::metadata(folder)
                 .and_then(|folder| folder.modified())
                 .ok();
-            let borne = (due || changed != last).then(|| unvouched(&places, &name, now).is_none());
+            let borne = (due || changed != last).then(|| {
+                unvouched(&places, &name, now)
+                    .or_else(|| kept_in(folder, &name, at.as_deref(), now))
+                    .map_or(Ok(()), Err)
+            });
             (changed, borne)
         });
         let Ok((changed, Some(borne))) = read.await else {
@@ -248,7 +276,41 @@ impl Awaited {
         self.unsettled = changed
             .is_some_and(|changed| !(changed.elapsed()).is_ok_and(|since| since >= SETTLES_IN));
         self.weighed = tokio::time::Instant::now();
-        borne
+        let Err(why) = borne else {
+            return true;
+        };
+        self.tell(why);
+        false
+    }
+
+    /// Tells the log `why` the name waits still, where that is no
+    /// longer what it was last told, [`MOST_TOLD`] times over one
+    /// link and then once more, which says so: a room's log said why
+    /// only as the line was first dialled, and kept that reason
+    /// however the ways changed after (our council on the weighing
+    /// again, 000050: F21, F22).
+    fn tell(&mut self, why: String) {
+        if why == self.why {
+            return;
+        }
+        let at = self.reached.as_deref().unwrap_or("no address");
+        if self.told < MOST_TOLD {
+            said!(
+                "{}, which a line of the SSH file reached at {at}, is held to no name still, \
+                 though the file written from the ways this node holds names it so: {why}",
+                self.name
+            );
+        } else if self.told == MOST_TOLD {
+            said!(
+                "{}, which a line of the SSH file reached at {at}, is held to no name still, \
+                 though the file written from the ways this node holds names it so: {why}; \
+                 why it waits has changed more than {MOST_TOLD} times, and is said no more \
+                 over this link",
+                self.name
+            );
+        }
+        self.told = self.told.saturating_add(1);
+        self.why = why;
     }
 }
 

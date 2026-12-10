@@ -213,8 +213,9 @@ pub struct Ssh {
 /// from those ways gives holds only once a way kept bears it out,
 /// and where none did as its line was first dialled it waits for
 /// one: each link over the line weighs it again as it opens and as
-/// the ways kept change, upward only, so a name that holds is never
-/// let go. It reads as the name it carries.
+/// the ways kept change, upward only, so a name a link holds its
+/// far end to is never let go while that link stands. It reads as
+/// the name it carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Lined {
     /// The name.
