@@ -406,7 +406,7 @@ pub trait World: Sync {
     /// Whether another build of the net is installed, so this one hands
     /// over to it once its round ends.
     fn superseded(&self) -> bool;
-    /// The tests with a run at `commit` counted from another machine,
+    /// The tests with a pass at `commit` counted from another machine,
     /// each with the machine (`elsewhere.rs`).
     fn elsewhere(&self, commit: &str) -> Vec<(String, String)>;
 }
@@ -2942,7 +2942,7 @@ mod tests {
         held: Option<String>,
         /// Whether another build of the net is installed.
         superseded: AtomicBool,
-        /// Each commit and test with a run counted from another machine,
+        /// Each commit and test with a pass counted from another machine,
         /// and the machine.
         elsewhere: Vec<(String, String, String)>,
         /// A pause that came since the stand-in was made.
@@ -6105,7 +6105,7 @@ mod tests {
         let log = said(&state);
         assert!(
             log.contains(
-                "behind it: vm-long; a run of these was counted from another machine: vm-a on \
+                "behind it: vm-long; a pass of these was counted from another machine: vm-a on \
                  one, vm-long on two"
             ),
             "the round's line doesn't name the machines its runs were counted from, or names \

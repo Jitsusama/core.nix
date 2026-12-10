@@ -1475,7 +1475,7 @@ impl World for Real {
         let picked = subtests::subtests_of(check);
         if picked.is_empty() {
             match self.built_elsewhere(commit, check, log, &dropped) {
-                Sent::Back(code) => return Some(code),
+                Sent::Passed => return Some(0),
                 Sent::Dropped => return None,
                 Sent::Here => {}
             }
@@ -1627,7 +1627,7 @@ static PLAN_UNREAD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBoo
 
 /// A file's SHA-256 in hex, as `sha256sum` says it: none where it
 /// can't be run or the file doesn't read.
-fn sha256_of(file: &Path) -> Option<String> {
+pub fn sha256_of(file: &Path) -> Option<String> {
     let said = run(Command::new("sha256sum").arg(file)).ok()?;
     said.split_whitespace().next().map(str::to_owned)
 }
@@ -1635,9 +1635,9 @@ fn sha256_of(file: &Path) -> Option<String> {
 impl Real {
     /// Build the whole of `check` at `commit` on another machine, where
     /// the state folder's plan sends it (`elsewhere.rs`), its log kept in
-    /// `log`: how it ended there, or that nothing needs it now, or that
-    /// it is built here, since it isn't sent or what came back isn't
-    /// counted.
+    /// `log`: that it passed there, or that nothing needs it now, or that
+    /// it is built here, since it isn't sent or what came back isn't a
+    /// pass that is counted.
     fn built_elsewhere(
         &self,
         commit: &str,

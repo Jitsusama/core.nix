@@ -122,7 +122,7 @@ pub fn hand(
 }
 
 /// What a round that passed at `head` says, naming each test that goes
-/// on behind it, and each of `elsewhere`, its tests with a run counted
+/// on behind it, and each of `elsewhere`, its tests with a pass counted
 /// from another machine, with the machine (`elsewhere.rs`).
 pub fn said(head: &str, behind: &[String], elsewhere: &[(String, String)]) -> String {
     let passed = format!("{} passed every check it changed", short(head));

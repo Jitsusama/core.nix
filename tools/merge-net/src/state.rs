@@ -59,7 +59,8 @@
 //!   what was wrong with the count its environment said, for `status`.
 //! - `elsewhere.json`: the tests whose runs go to another machine, and
 //!   how, written by the machine's keeper; and `elsewhere/`, a note for
-//!   each commit and test one run of which went (`elsewhere.rs`).
+//!   each commit and test whose first run was asked of one, and `late`,
+//!   when a run last wasn't back in time (`elsewhere.rs`).
 //!
 //! Long because what keeps a log, a head held, a job, a finding or an
 //! excused run, is read from those same files, so the budget that ages

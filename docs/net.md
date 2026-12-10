@@ -710,24 +710,27 @@ known to have built nothing, leaving out any that took under a third of the
 longest of its newest fifty. A round begins its tests longest first by the same
 figure.
 
-A test named in `elsewhere.json`, in the net's state folder, has one run at
-each commit built on another machine, where the net's machine keeps folders
-that runs are asked through. The net lays a `run.sh` there, pinned to a
-machine the file names, and counts what comes back only where the run says
-the commit, the check, the machine, its exit, its log's hash and the
-derivation it evaluated, and each agrees with what the net asked and
-evaluated itself. A run not back within twice the quiet seconds the file
-gives its test, or one that says less, is built on the net's own machine as
-before. So is every other run of the test at that commit, so a failure that
-came back is confirmed where the net runs. The net's log says each of these,
-and a round's line names the machine each such run was counted from. With no
-file, nothing is sent.
-
 Up to four such tests run at once, over the count a round runs at, and a round
 leaves no more than have a place there, the longest first of those new to it.
 A test with a run already behind a round keeps its place, and a further long
 test runs in its round, which says so: it is judged sooner there than it would
 be waiting for a place.
+
+A test named in `elsewhere.json`, in the net's state folder, has its first
+run at each commit asked of another machine, where the net's machine keeps
+folders that runs are asked through. The net lays a `run.sh` there, pinned to
+a machine the file names, and counts only a pass, and only where the run says
+the commit, the check, the machine, its exit, its log's hash and the
+derivation it built: the commit, the check and the derivation as the net
+asked and evaluated them itself, a machine whose name ends with the one it
+was pinned to, the exit written at its end, and the hash of the log as
+carried. A run that failed there, one that says less, and one not back within
+twice the quiet seconds the file gives its test are built on the net's own
+machine as before, and so is every later run of the test at that commit: a
+test fails, is held flaky or is listed only by runs the net made itself.
+After a run that wasn't back in time nothing is sent for an hour. The net's
+log says each of these, and a round's line names the machine each such pass
+was counted from. With no file, nothing is sent.
 
 A search with no room asks there, not in the round, whether main's
 newest head fixed its test. A switch leaves the net running, since stopping

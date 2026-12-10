@@ -1,4 +1,5 @@
 use std::cell::{Cell, RefCell};
+use std::process::Command;
 
 use serde_json::json;
 
@@ -6,9 +7,13 @@ use super::*;
 use crate::state::Scratch;
 
 const COMMIT: &str = "87913b900ef466a5c189a534aecc854587c48d5d";
+const OTHER: &str = "5a6aeab210e67ffe495c01ee9e54c2e81bb54bbd";
 const CHECK: &str = "vm-desktop-keeps-pace";
 const DRV: &str = "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-vm-test-run-keeps-pace.drv";
 const HASH: &str = "2a965cec9ca424d71e30";
+const NOW: u64 = 1_796_858_000;
+const PASSED: &str = "rc=0 END 2026-12-09T23:20:42Z began 2026-12-09T23:08:49Z\nout: carried\n";
+const FAILED: &str = "rc=1 END 2026-12-09T23:20:42Z began 2026-12-09T23:08:49Z\n";
 
 fn asked() -> Asked<'static> {
     Asked {
@@ -48,7 +53,7 @@ fn said_with(change: Option<(&str, &str)>) -> String {
     [
         ("commit", COMMIT),
         ("check", CHECK),
-        ("machine", "one"),
+        ("machine", "machine-one"),
         ("drv", DRV),
         ("log", HASH),
         ("code", "0"),
@@ -61,15 +66,20 @@ fn said_with(change: Option<(&str, &str)>) -> String {
     .collect()
 }
 
-/// Lay what the carrier brings back of the newest run in `plan`'s inbox:
-/// its log, what it said and its end.
-fn carry_back(plan: &Plan, said: &str, log: &str, ended: &str) {
-    let tag = fs::read_dir(&plan.inbox)
+/// The name of the newest run laid in `plan`'s inbox.
+fn laid(plan: &Plan) -> std::ffi::OsString {
+    fs::read_dir(&plan.inbox)
         .expect("the inbox")
         .filter_map(Result::ok)
         .map(|laid| laid.file_name())
         .max()
-        .expect("a run laid in the inbox");
+        .expect("a run laid in the inbox")
+}
+
+/// Lay what comes back of the newest run in `plan`'s inbox: its log,
+/// what it said and its end.
+fn carry_back(plan: &Plan, said: &str, log: &str, ended: &str) {
+    let tag = laid(plan);
     let out = plan.carried.join(&tag).join("out");
     fs::create_dir_all(&out).expect("the carried folder");
     fs::write(out.join("said"), said).expect("what the run said");
@@ -77,13 +87,14 @@ fn carry_back(plan: &Plan, said: &str, log: &str, ended: &str) {
     fs::write(plan.ended.join(&tag), ended).expect("the run's end");
 }
 
-/// A send of `asked()` under `state`, whose carrier brings `back` after
-/// the first wait, where it brings anything: how it ended, and what was
-/// said.
-fn sent_in(
+/// A send of `asked` under `state` at the second `now`, where `back`
+/// comes back after the first wait, if anything does: how it ended, and
+/// what was said.
+fn sent_for(
     state: &Scratch,
     plan: &Plan,
     counts: &Counts,
+    (asked, now): (&Asked, u64),
     back: Option<(&str, &str, &str)>,
 ) -> (Sent, Vec<String>) {
     let lines = RefCell::new(Vec::new());
@@ -92,7 +103,7 @@ fn sent_in(
         plan,
         &state.root,
         600,
-        &asked(),
+        asked,
         &state.root.join("log"),
         &With {
             dropped: &|| false,
@@ -106,11 +117,26 @@ fn sent_in(
             },
             hash: &|_| Some(HASH.to_owned()),
             say: &|line| lines.borrow_mut().push(line.to_owned()),
-            now: 1_796_858_000,
+            now,
             counts,
         },
     );
     (sent, lines.into_inner())
+}
+
+/// A send of `asked()` under `state`, as `sent_for`.
+fn sent_in(
+    state: &Scratch,
+    plan: &Plan,
+    counts: &Counts,
+    back: Option<(&str, &str, &str)>,
+) -> (Sent, Vec<String>) {
+    sent_for(state, plan, counts, (&asked(), NOW), back)
+}
+
+/// Whether a line of `lines` holds `words`.
+fn says(lines: &[String], words: &str) -> bool {
+    lines.iter().any(|line| line.contains(words))
 }
 
 #[test]
@@ -157,6 +183,7 @@ fn a_plan_that_could_run_something_else_is_refused() {
             json!("# room"),
             "a pin with no place for the machine",
         ),
+        ("pin", json!("rm -r {}"), "a pin that is no comment"),
         (
             "machines",
             json!(["one; rm"]),
@@ -189,9 +216,9 @@ fn no_plan_file_sends_nothing_and_one_that_cant_read_says_so() {
 }
 
 #[test]
-fn a_folders_name_is_one_a_carrier_takes_or_none() {
+fn a_folders_name_is_one_that_is_taken_or_none() {
     assert_eq!(
-        tag(COMMIT, CHECK, 1_796_858_000, 3).as_deref(),
+        tag(COMMIT, CHECK, NOW, 3).as_deref(),
         Some("net-1796858000-3-87913b900ef4-vm-desktop-keeps-pace"),
         "the name of a run's folder"
     );
@@ -213,7 +240,7 @@ fn a_folders_name_is_one_a_carrier_takes_or_none() {
 }
 
 #[test]
-fn the_script_builds_the_check_asked_and_says_what_it_built() {
+fn the_script_builds_the_derivation_it_evaluated_and_says_it() {
     let state = Scratch::named("elsewhere-script");
     let plan = plan_under(&state, 24);
     let script = script(&plan, Some("two"), &asked()).expect("a script");
@@ -226,16 +253,15 @@ fn the_script_builds_the_check_asked_and_says_what_it_built() {
             "# asker SOMEONE",
             "# room two"
         ],
-        "the lines a carrier reads"
+        "the lines read by what takes the folder"
     );
     let attribute = format!("'{}#checks.x86_64-linux.{CHECK}", asked().flake);
     for wanted in [
         format!("said commit '{COMMIT}'"),
         format!("said check '{CHECK}'"),
         format!("nix eval --raw {attribute}.drvPath'"),
-        format!("nix build --no-link -L {attribute}'"),
-        r#"said drv "$drv""#.to_owned(),
-        r#"said code "$code""#.to_owned(),
+        format!(r#"[ "$drv" = '{DRV}' ] || exit 71"#),
+        r#"nix build --no-link -L "$drv^*""#.to_owned(),
     ] {
         assert!(
             script.contains(&wanted),
@@ -246,6 +272,72 @@ fn the_script_builds_the_check_asked_and_says_what_it_built() {
     assert!(
         !unpinned.contains("# room"),
         "a run with no machine was pinned"
+    );
+}
+
+/// Run `script` in a folder of its own under `state`, where `nix`
+/// evaluates to `drv` and builds with the exit `code`: its exit, what
+/// it said of itself and its log's hash.
+fn run_of(state: &Scratch, script: &str, drv: &str, code: i32) -> (Option<i32>, String, String) {
+    let folder = state.root.join(format!("run-{code}-{}", drv.len()));
+    fs::create_dir_all(&folder).expect("the run's folder");
+    fs::write(folder.join("run.sh"), script).expect("the run's script");
+    let stubs = r#"nix() { case "$1" in
+  eval) printf '%s' "$STUB_DRV" ;;
+  build) echo "building $4"; return "$STUB_CODE" ;;
+esac; }
+hostname() { echo machine-one; }
+. ./run.sh"#;
+    let ran = Command::new("bash")
+        .args(["-c", stubs])
+        .current_dir(&folder)
+        .env("STUB_DRV", drv)
+        .env("STUB_CODE", code.to_string())
+        .status()
+        .expect("bash, to run the script");
+    let said = fs::read_to_string(folder.join("out/said")).expect("what the run said");
+    let hash = crate::world::sha256_of(&folder.join("out/log")).expect("the log's hash");
+    (ran.code(), said, hash)
+}
+
+#[test]
+fn the_script_as_run_says_what_the_net_counts() {
+    let state = Scratch::named("elsewhere-ran");
+    let plan = plan_under(&state, 24);
+    let script = script(&plan, Some("one"), &asked()).expect("a script");
+    let pinned = Some("one");
+
+    let (exit, said, hash) = run_of(&state, &script, DRV, 0);
+    assert_eq!(exit, Some(0), "a build that passed left another exit");
+    assert_eq!(
+        counted(PASSED, &said, Some(&hash), &asked(), pinned),
+        Ok("machine-one".to_owned()),
+        "a pass as the script says it wasn't counted: {said}"
+    );
+
+    let (exit, said, hash) = run_of(&state, &script, DRV, 1);
+    assert_eq!(exit, Some(1), "a build that failed left another exit");
+    let why = counted(FAILED, &said, Some(&hash), &asked(), pinned)
+        .expect_err("a failure as the script says it was counted");
+    assert!(
+        why.contains("it failed there, with exit 1"),
+        "a failing build wasn't said as one: {why}"
+    );
+    assert!(
+        counted(PASSED, &said, Some(&hash), &asked(), pinned).is_err(),
+        "a failing build was counted where its end says it passed"
+    );
+
+    let other = "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-other.drv";
+    let (exit, said, _) = run_of(&state, &script, other, 0);
+    assert_eq!(
+        exit,
+        Some(71),
+        "a derivation other than the net's was built"
+    );
+    assert!(
+        !said.contains("code ") && said.contains(&format!("drv {other}")),
+        "what a run that built nothing said: {said}"
     );
 }
 
@@ -277,6 +369,13 @@ fn a_word_that_isnt_plain_makes_no_script() {
         ),
         (
             Asked {
+                drv: "/nix/store/a' ] || rm -r . #",
+                ..asked()
+            },
+            "a derivation that ends its quotes",
+        ),
+        (
+            Asked {
                 system: "",
                 ..asked()
             },
@@ -288,47 +387,46 @@ fn a_word_that_isnt_plain_makes_no_script() {
 }
 
 #[test]
-fn a_run_is_counted_only_where_it_is_the_run_asked() {
-    let ended = "rc=0 END 2026-12-09T23:20:42Z began 2026-12-09T23:08:49Z\nout: carried\n";
+fn only_a_pass_of_the_run_asked_is_counted() {
+    let pinned = Some("one");
     assert_eq!(
-        counted(ended, &said_with(None), Some(HASH), &asked()),
-        Ok(Back {
-            machine: "one".to_owned(),
-            code: 0
-        }),
-        "a run that says everything asked"
+        counted(PASSED, &said_with(None), Some(HASH), &asked(), pinned),
+        Ok("machine-one".to_owned()),
+        "a pass that says everything asked"
     );
-    let failed = "rc=1 END 2026-12-09T23:20:42Z began 2026-12-09T23:08:49Z\n";
     assert_eq!(
-        counted(
-            failed,
-            &said_with(Some(("code", "1"))),
-            Some(HASH),
-            &asked()
-        ),
-        Ok(Back {
-            machine: "one".to_owned(),
-            code: 1
-        }),
-        "a failure that says everything asked"
+        counted(PASSED, &said_with(None), Some(HASH), &asked(), None),
+        Ok("machine-one".to_owned()),
+        "a pass of a run pinned nowhere"
+    );
+    let failure = counted(
+        FAILED,
+        &said_with(Some(("code", "1"))),
+        Some(HASH),
+        &asked(),
+        pinned,
+    );
+    assert!(
+        failure
+            .as_ref()
+            .is_err_and(|why| why.contains("a failure counts only as made here")),
+        "a failure that says everything asked: {failure:?}"
     );
     for (key, to, why) in [
-        (
-            "commit",
-            "5a6aeab210e67ffe495c01ee9e54c2e81bb54bbd",
-            "another commit",
-        ),
+        ("commit", OTHER, "another commit"),
         ("check", "vm-desktop-looks", "another check"),
         ("drv", "/nix/store/bbbb-other.drv", "another derivation"),
         ("drv", "", "no derivation"),
         ("machine", "", "no machine"),
+        ("machine", "machine-two", "a machine it wasn't pinned to"),
+        ("machine", "one; passed", "a machine that is no plain name"),
         ("code", "1", "an exit its end doesn't say"),
         ("code", "", "no exit"),
         ("log", "ffff", "a log other than the one carried"),
     ] {
         let said = said_with(Some((key, to)));
         assert!(
-            counted(ended, &said, Some(HASH), &asked()).is_err(),
+            counted(PASSED, &said, Some(HASH), &asked(), pinned).is_err(),
             "a run of {why} was counted"
         );
     }
@@ -337,13 +435,14 @@ fn a_run_is_counted_only_where_it_is_the_run_asked() {
             "END 2026-12-09T23:20:42Z\n",
             &said_with(None),
             Some(HASH),
-            &asked()
+            &asked(),
+            pinned
         )
         .is_err(),
         "an end with no exit was counted"
     );
     assert!(
-        counted(ended, &said_with(None), None, &asked()).is_err(),
+        counted(PASSED, &said_with(None), None, &asked(), pinned).is_err(),
         "a run whose carried log doesn't read was counted"
     );
 }
@@ -353,134 +452,94 @@ fn a_pass_that_comes_back_is_counted_and_its_machine_kept() {
     let state = Scratch::named("elsewhere-back");
     let plan = plan_under(&state, 24);
     let log = "building '/nix/store/cccc-vm-test-run.drv'...\n4 passed in 633.05s\n";
-    let back = Some((said_with(None), log, "rc=0 END now began then\n"));
-    let back = back
-        .as_ref()
-        .map(|(said, log, ended)| (said.as_str(), *log, *ended));
+    let said = said_with(None);
+    let back = Some((said.as_str(), log, PASSED));
     let (sent, lines) = sent_in(&state, &plan, &Counts::new(), back);
-    assert_eq!(sent, Sent::Back(0), "the pass wasn't counted: {lines:?}");
+    assert_eq!(sent, Sent::Passed, "the pass wasn't counted: {lines:?}");
     let kept = fs::read_to_string(state.root.join("log")).expect("the run's log, kept");
     assert!(
-        kept.starts_with("merge-net: run on one as net-") && kept.ends_with(log),
+        kept.starts_with("merge-net: run on machine-one as net-") && kept.ends_with(log),
         "the log kept isn't the run's under the net's line: {kept}"
     );
     assert_eq!(
         ran_at(&state.root, COMMIT),
-        [(CHECK.to_owned(), "one".to_owned())],
+        [(CHECK.to_owned(), "machine-one".to_owned())],
         "the machine the round's line names"
     );
     assert!(
-        lines.iter().any(|line| line.contains("pinned to one")) && lines.len() == 2,
+        says(&lines, "pinned to one") && lines.len() == 2,
         "what was said of the send and its return: {lines:?}"
     );
     assert!(
-        ran_at(&state.root, "5a6aeab210e67ffe495c01ee9e54c2e81bb54bbd").is_empty(),
+        ran_at(&state.root, OTHER).is_empty(),
         "a run was named at a commit it didn't run at"
+    );
+    assert!(
+        !plan.carried.join(laid(&plan)).exists(),
+        "what was carried of a run counted was left behind"
     );
 }
 
 #[test]
-fn only_one_run_of_a_test_at_a_commit_goes_elsewhere() {
+fn a_failure_that_comes_back_is_not_counted_and_runs_here() {
+    let state = Scratch::named("elsewhere-failed");
+    let plan = plan_under(&state, 24);
+    let said = said_with(Some(("code", "1")));
+    let back = Some((said.as_str(), "1 failed in 600s\n", FAILED));
+    let (sent, lines) = sent_in(&state, &plan, &Counts::new(), back);
+    assert_eq!(
+        sent,
+        Sent::Here,
+        "a failure made on another machine was counted"
+    );
+    assert!(
+        says(&lines, "isn't counted, since it failed there, with exit 1"),
+        "why the failure isn't counted wasn't said: {lines:?}"
+    );
+    assert!(
+        ran_at(&state.root, COMMIT).is_empty(),
+        "a run that failed there names a machine a pass came from"
+    );
+    assert!(
+        !state.root.join("log").exists(),
+        "an uncounted failure's log was kept as the test's"
+    );
+    assert!(
+        plan.carried.join(laid(&plan)).join("out/log").is_file(),
+        "the log of a failure not counted was taken away, where someone may want it"
+    );
+}
+
+#[test]
+fn only_the_first_run_of_a_test_at_a_commit_may_go() {
     let state = Scratch::named("elsewhere-once");
     let plan = plan_under(&state, 24);
     let counts = Counts::new();
-    let said = said_with(Some(("code", "1")));
-    let back = Some((
-        said.as_str(),
-        "1 failed in 600s\n",
-        "rc=1 END now began then\n",
-    ));
+    let said = said_with(None);
+    let back = Some((said.as_str(), "4 passed\n", PASSED));
     let (first, _) = sent_in(&state, &plan, &counts, back);
-    assert_eq!(
-        first,
-        Sent::Back(1),
-        "the failure that came back wasn't counted"
-    );
+    assert_eq!(first, Sent::Passed, "the first run's pass wasn't counted");
     let (second, lines) = sent_in(&state, &plan, &counts, back);
-    assert_eq!(second, Sent::Here, "its confirming run went elsewhere too");
+    assert_eq!(second, Sent::Here, "a second run of it went too");
     assert!(
-        lines
-            .iter()
-            .any(|line| line.contains("one run of it there went already")),
+        says(
+            &lines,
+            "a run of it at this commit was asked of one already"
+        ),
         "why the second runs here wasn't said: {lines:?}"
     );
 }
 
 #[test]
-fn a_run_not_back_in_twice_its_quiet_time_runs_here() {
-    let state = Scratch::named("elsewhere-late");
-    let plan = plan_under(&state, 24);
-    let (sent, lines) = sent_in(&state, &plan, &Counts::new(), None);
-    assert_eq!(sent, Sent::Here, "a run never back was counted");
-    assert!(
-        lines
-            .iter()
-            .any(|line| line.contains("wasn't back in 1200 s; it runs here")),
-        "the bound wasn't said: {lines:?}"
-    );
-    let withdrawn = fs::read_dir(&plan.inbox)
-        .expect("the inbox")
-        .filter_map(Result::ok)
-        .all(|laid| laid.path().join(".withdraw").is_file());
-    assert!(withdrawn, "a run nothing waits for was left to be started");
-    assert!(
-        ran_at(&state.root, COMMIT).is_empty(),
-        "a run never back named a machine"
-    );
-}
-
-#[test]
-fn a_run_that_says_less_than_asked_runs_here() {
-    let state = Scratch::named("elsewhere-less");
-    let plan = plan_under(&state, 24);
-    let said = said_with(Some(("drv", "/nix/store/bbbb-other.drv")));
-    let back = Some((said.as_str(), "4 passed\n", "rc=0 END now began then\n"));
-    let (sent, lines) = sent_in(&state, &plan, &Counts::new(), back);
-    assert_eq!(sent, Sent::Here, "a pass of another derivation was counted");
-    assert!(
-        lines
-            .iter()
-            .any(|line| line.contains("isn't counted, since its drv is")),
-        "why it isn't counted wasn't said: {lines:?}"
-    );
-    assert!(
-        !state.root.join("log").exists(),
-        "an uncounted run's log was kept as the test's"
-    );
-}
-
-#[test]
-fn a_run_whose_machine_fetched_nothing_is_no_failure() {
-    let state = Scratch::named("elsewhere-unfetched");
-    let plan = plan_under(&state, 24);
-    let said = said_with(Some(("code", "1")));
-    let log =
-        format!("error: it failed while fetching the input 'github:someone/core.nix/{COMMIT}'\n");
-    assert!(
-        crate::world::unfetched([log.as_str()], COMMIT),
-        "the log doesn't read as a commit not fetched, so the case proves nothing"
-    );
-    let back = Some((said.as_str(), log.as_str(), "rc=1 END now began then\n"));
-    let (sent, _) = sent_in(&state, &plan, &Counts::new(), back);
-    assert_eq!(
-        sent,
-        Sent::Here,
-        "a run that fetched nothing was counted as a failure"
-    );
-}
-
-#[test]
-fn no_more_runs_are_out_at_once_than_the_plan_says() {
-    let state = Scratch::named("elsewhere-at-once");
+fn a_first_run_kept_here_leaves_the_next_here_too() {
+    let state = Scratch::named("elsewhere-first-here");
     let plan = plan_under(&state, 1);
     let counts = Counts::new();
     counts.out.store(1, Ordering::Relaxed);
-    let (sent, lines) = sent_in(&state, &plan, &counts, None);
-    assert_eq!(sent, Sent::Here, "a run went out past the count");
+    let (first, lines) = sent_in(&state, &plan, &counts, None);
+    assert_eq!(first, Sent::Here, "a run went out past the count");
     assert!(
-        lines
-            .iter()
-            .any(|line| line.contains("1 runs are out already")),
+        says(&lines, "1 runs are out already"),
         "the count wasn't said: {lines:?}"
     );
     assert_eq!(
@@ -494,6 +553,139 @@ fn no_more_runs_are_out_at_once_than_the_plan_says() {
             .next()
             .is_none(),
         "a run was laid past the count"
+    );
+    counts.out.store(0, Ordering::Relaxed);
+    let said = said_with(None);
+    let back = Some((said.as_str(), "4 passed\n", PASSED));
+    let (second, lines) = sent_in(&state, &plan, &counts, back);
+    assert_eq!(
+        second,
+        Sent::Here,
+        "the run after one made here went, so a pass there could answer a failure here: \
+         {lines:?}"
+    );
+}
+
+#[test]
+fn a_run_not_back_in_twice_its_quiet_time_runs_here_and_sending_rests() {
+    let state = Scratch::named("elsewhere-late");
+    let plan = plan_under(&state, 24);
+    let counts = Counts::new();
+    let (sent, lines) = sent_in(&state, &plan, &counts, None);
+    assert_eq!(sent, Sent::Here, "a run never back was counted");
+    assert!(
+        says(
+            &lines,
+            "wasn't back in 1200 s; it runs here, and nothing is sent for 3600 s"
+        ),
+        "the bound wasn't said: {lines:?}"
+    );
+    assert!(
+        plan.inbox.join(laid(&plan)).join(".withdraw").is_file(),
+        "a run nothing waits for was left to be started"
+    );
+    assert!(
+        ran_at(&state.root, COMMIT).is_empty(),
+        "a run never back named a machine"
+    );
+
+    let other = Asked {
+        commit: OTHER,
+        ..asked()
+    };
+    let said = said_with(Some(("commit", OTHER)));
+    let back = Some((said.as_str(), "4 passed\n", PASSED));
+    let soon = NOW + 1200 + 600;
+    let (rested, lines) = sent_for(&state, &plan, &counts, (&other, soon), back);
+    assert_eq!(rested, Sent::Here, "a run was sent inside the hour's rest");
+    assert!(
+        says(&lines, "nothing is sent for 3000 s more"),
+        "the rest wasn't said: {lines:?}"
+    );
+    assert_eq!(
+        resting(&state.root, NOW + 1200 + 3600),
+        None,
+        "the rest outlasts its hour"
+    );
+}
+
+#[test]
+fn a_run_that_says_less_than_asked_runs_here() {
+    let state = Scratch::named("elsewhere-less");
+    let plan = plan_under(&state, 24);
+    let said = said_with(Some(("drv", "/nix/store/bbbb-other.drv")));
+    let back = Some((said.as_str(), "4 passed\n", PASSED));
+    let (sent, lines) = sent_in(&state, &plan, &Counts::new(), back);
+    assert_eq!(sent, Sent::Here, "a pass of another derivation was counted");
+    assert!(
+        says(&lines, "isn't counted, since its drv is"),
+        "why it isn't counted wasn't said: {lines:?}"
+    );
+    assert!(
+        !state.root.join("log").exists(),
+        "an uncounted run's log was kept as the test's"
+    );
+}
+
+#[test]
+fn an_end_seen_before_its_line_is_written_is_waited_on() {
+    let state = Scratch::named("elsewhere-half-ended");
+    let plan = plan_under(&state, 24);
+    let lines = RefCell::new(Vec::new());
+    let waits = Cell::new(0_u64);
+    let said = said_with(None);
+    let sent = send(
+        &plan,
+        &state.root,
+        600,
+        &asked(),
+        &state.root.join("log"),
+        &With {
+            dropped: &|| false,
+            wait: &|seconds| {
+                let end = if waits.get() == 0 { "" } else { PASSED };
+                carry_back(&plan, &said, "4 passed\n", end);
+                waits.set(waits.get() + seconds);
+            },
+            hash: &|_| Some(HASH.to_owned()),
+            say: &|line| lines.borrow_mut().push(line.to_owned()),
+            now: NOW,
+            counts: &Counts::new(),
+        },
+    );
+    assert_eq!(
+        sent,
+        Sent::Passed,
+        "a run whose end was seen half written wasn't counted: {:?}",
+        lines.borrow()
+    );
+    assert_eq!(
+        waits.get(),
+        2 * LOOKS_EVERY,
+        "the end with no line yet wasn't waited on"
+    );
+}
+
+#[test]
+fn a_run_that_cant_be_laid_runs_here() {
+    let state = Scratch::named("elsewhere-unlaid");
+    let plan = plan_under(&state, 24);
+    let name = tag(COMMIT, CHECK, NOW, 0).expect("the run's name");
+    fs::create_dir_all(plan.staging.join(&name)).expect("a folder standing under the name");
+    fs::write(plan.staging.join(&name).join("run.sh"), "echo theirs\n").expect("their script");
+    let (sent, lines) = sent_in(&state, &plan, &Counts::new(), None);
+    assert_eq!(
+        sent,
+        Sent::Here,
+        "a folder someone else made was taken as the run's"
+    );
+    assert!(
+        says(&lines, "isn't sent to another machine, since making"),
+        "why it wasn't laid wasn't said: {lines:?}"
+    );
+    assert!(
+        !plan.inbox.join(&name).exists(),
+        "someone else's folder was moved in to be run"
     );
 }
 
@@ -517,6 +709,10 @@ fn a_run_nothing_needs_is_withdrawn_and_no_outcome() {
         },
     );
     assert_eq!(sent, Sent::Dropped, "a dropped run came to something");
+    assert!(
+        plan.inbox.join(laid(&plan)).join(".withdraw").is_file(),
+        "a run nothing needs was left to be started"
+    );
 }
 
 #[test]
@@ -528,7 +724,7 @@ fn a_rounds_line_names_each_machine_or_says_nothing() {
     );
     assert_eq!(
         said(&[(CHECK.to_owned(), "one".to_owned())]),
-        "; a run of these was counted from another machine: vm-desktop-keeps-pace on one",
-        "the round's words for a run counted from elsewhere"
+        "; a pass of these was counted from another machine: vm-desktop-keeps-pace on one",
+        "the round's words for a pass counted from elsewhere"
     );
 }
