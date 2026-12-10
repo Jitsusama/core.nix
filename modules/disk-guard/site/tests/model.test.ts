@@ -5,10 +5,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { accountsOf, foldersPast, judged, overOf } from "../model.ts";
-import { GIB, holding, read, since, theDay, told } from "./day.ts";
-
-/** A path, as an older daemon might tell one where the record now has none. */
-const STRAY = "/home/someone/secret";
+import { GIB, holding, laced, read, STRAY, since, theDay, told } from "./day.ts";
 
 /** A size in MiB, for an amount too small for the page's tenths of a GiB to say. */
 const MIB = 2 ** 20;
@@ -197,26 +194,8 @@ it("the day is in the shape the daemon tells: no path, and no name of a folder o
 });
 
 it("a path or a folder's name an older daemon tells is read into no account", () => {
-  const day = theDay();
-  const laced = {
-    ...day,
-    path: STRAY,
-    swap_files: [{ path: STRAY, bytes: 1, used_bytes: 1 }],
-    classes: (day["classes"] as { items: object[] }[]).map((each) => ({
-      ...each,
-      roots: [STRAY],
-      items: each.items.map((item) => ({ ...item, name: STRAY })),
-    })),
-    count_notes: [`${STRAY} is reached through a link, so nothing is counted as it`],
-    budgets: (day["budgets"] as object[]).map((held) => ({ ...held, item: STRAY })),
-    budgets_unread: `${STRAY}: expected a size at line 3`,
-    store: {
-      ...(day["store"] as object),
-      store: STRAY,
-      other_roots: [{ name: STRAY, roots: 1, alone_bytes: 1, shared_bytes: 1 }],
-    },
-  };
-  for (const record of [laced, { ...laced, budgets: null }]) {
+  const stray = told(laced());
+  for (const record of [stray, { ...stray, budgets: null }]) {
     const { accounts, unread } = accountsOf(holding([record]));
     assert.equal(accounts.length, 1, "the laced record should still read as an account");
     assert.ok(

@@ -75,6 +75,36 @@ function since(more: number): { readonly [field: string]: unknown } {
   };
 }
 
+/** A path, as an older daemon might tell one where the record now has none. */
+const STRAY = "/home/someone/secret";
+
+/**
+ * What an older daemon told of places, over the day's fields: the path asked of, each
+ * swap file's, each class's roots and folders' names, the count's notes and why budgets
+ * went unread as the command's sentences, which open on a path, the folder each budget
+ * is on, and the store's path and its roots' links. The daemon's record has none.
+ */
+function laced(): { readonly [field: string]: unknown } {
+  const day = theDay();
+  return {
+    path: STRAY,
+    swap_files: [{ path: STRAY, bytes: 1, used_bytes: 1 }],
+    classes: (day["classes"] as { items: object[] }[]).map((each) => ({
+      ...each,
+      roots: [STRAY],
+      items: each.items.map((item) => ({ ...item, name: STRAY })),
+    })),
+    count_notes: [`${STRAY} is reached through a link, so nothing is counted as it`],
+    budgets: (day["budgets"] as object[]).map((held) => ({ ...held, item: STRAY })),
+    budgets_unread: `${STRAY}: expected a size at line 3`,
+    store: {
+      ...(day["store"] as object),
+      store: STRAY,
+      other_roots: [{ name: STRAY, roots: 1, alone_bytes: 1, shared_bytes: 1 }],
+    },
+  };
+}
+
 /** The day's record with `more` over its fields. */
 function told(more: { readonly [field: string]: unknown } = {}): Told {
   return { ...theDay(), ...more };
@@ -102,4 +132,4 @@ function at(stamp: string): number {
 }
 
 export type { Told };
-export { at, GIB, holding, read, since, theDay, told };
+export { at, GIB, holding, laced, read, STRAY, since, theDay, told };

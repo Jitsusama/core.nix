@@ -9,7 +9,7 @@ import { caveatOf, linesOf, logOf, notesOf, rowOf, storesOf, sumOf } from "../dr
 import { holdOf } from "../hold.ts";
 import type { Account } from "../model.ts";
 import { headline, lede, stamps } from "../words.ts";
-import { GIB, read, theDay, told } from "./day.ts";
+import { GIB, laced, read, theDay, told } from "./day.ts";
 import { NOW, row, withDrive, written } from "./drawn.ts";
 
 /** Markup a record's hostile words would make, were they drawn as markup. */
@@ -17,9 +17,6 @@ const MARKUP = /<b>|<img|onmouseover='x'/u;
 
 /** Words that are markup, and a quote that would break out of an attribute. */
 const HOSTILE = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>";
-
-/** A path, as an older daemon might tell one where the record now has none. */
-const STRAY = "/home/someone/secret";
 
 /** Everything the page draws of `account`, every fold's words among it. */
 function everything(account: Account): string {
@@ -37,28 +34,6 @@ function everything(account: Account): string {
     lede(account, NOW),
     stamps(account, NOW),
   ].join("\n");
-}
-
-/** The day's record laced with what an older daemon told and this one leaves out. */
-function laced(): { readonly [field: string]: unknown } {
-  const day = theDay();
-  return {
-    path: STRAY,
-    swap_files: [{ path: STRAY, bytes: 1, used_bytes: 1 }],
-    classes: (day["classes"] as { items: object[] }[]).map((each) => ({
-      ...each,
-      roots: [STRAY],
-      items: each.items.map((item) => ({ ...item, name: STRAY })),
-    })),
-    count_notes: [`${STRAY} is reached through a link, so nothing is counted as it`],
-    budgets: (day["budgets"] as object[]).map((held) => ({ ...held, item: STRAY })),
-    budgets_unread: `${STRAY}: expected a size at line 3`,
-    store: {
-      ...(day["store"] as object),
-      store: STRAY,
-      other_roots: [{ name: STRAY, roots: 1, alone_bytes: 1, shared_bytes: 1 }],
-    },
-  };
 }
 
 it("every word a record gave is drawn as words, never as markup", () => {
