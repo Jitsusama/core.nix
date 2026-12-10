@@ -705,11 +705,18 @@ fi
 #   clashes with what main gained has no such tree;
 # - both lay the same heads in the same order;
 # - every check a merge waits for is kept as passed at the tip it was,
-#   in a record no older than fifteen minutes. The keeper's record
+#   in a record no older than thirty minutes. The keeper's record
 #   holds no time, so its file's last change stands in for the pass,
 #   which is when the last check kept there was; a later build there
 #   changes it again, so the tip's own date, which no pass comes
-#   before, is held to the fifteen minutes too.
+#   before, is held to the thirty minutes too. Fifteen until the
+#   change after 10 December 2026: a tip is eleven minutes old as
+#   its gate ends, and from that day the landing type-checks the tip
+#   made again, up to five minutes where no build is kept, so two
+#   heads lost their pass to main moving under that check within a
+#   quarter hour of its landing. Thirty bounds a landing that lays
+#   again and again as main moves; what main gains under the pass
+#   meanwhile is type-checked at each laying.
 #
 # What that leaves unbuilt is the join of those heads with what main
 # gained since: nothing compiled or read it, so a main landed this way
@@ -815,7 +822,7 @@ line_unread() {
 # second parent of its merge on the tip's line, or at the tip itself,
 # or at the tip it was where it is one made again. Not at the tip
 # alone: the tests took 16 minutes that night on a shared room, a
-# pass carries for a tip made within fifteen, and main moved every
+# pass carried then for a tip made within fifteen, and main moved every
 # two to five, so a tip would be older than its pass may be as its
 # build ended and be built again without end. A head never changes,
 # so a pass at it is never stale; what that leaves unproved is the
@@ -1645,7 +1652,7 @@ owes_tests() {
 # made again that is the tip that passed, if its pass of the checks
 # still carries by then, which is held to the tip's own date as to
 # its record's: tests started at the head before the tip
-# was made end within the fifteen minutes a pass carries for, and
+# was made end within the thirty minutes a pass carries for, and
 # until that third change the gate said flatly that no pass would
 # carry by then and sent every such writer to build the checks once
 # more. Where the tip made again is no line of merges it names no
@@ -1712,7 +1719,7 @@ say_untested() {
   if [[ -n ${passed_at} ]]; then
     echo "merge-gate: once they pass there, land ${passed_at} again: it lands where" \
       "it was made, and its pass of the checks last written, no more than" \
-      "fifteen minutes before. Where either is older by then, make the train" \
+      "thirty minutes before. Where either is older by then, make the train" \
       "again, build the checks at its tip and land that." >&2
   else
     echo "merge-gate: once they pass there, land ${sha} again. Where main has moved" \
@@ -1814,9 +1821,9 @@ if [[ -n ${passed_at} ]]; then
       "at ${sha:0:12}." >&2
     end_as 3
   fi
-  if ((age > 900)); then
+  if ((age > 1800)); then
     echo "merge-gate: what is kept as passed at ${passed_at:0:12} was last written" \
-      "${age} seconds ago, more than the fifteen minutes a pass carries for: build" \
+      "${age} seconds ago, more than the thirty minutes a pass carries for: build" \
       "the checks at ${sha:0:12}." >&2
     end_as 3
   fi
@@ -1824,9 +1831,9 @@ if [[ -n ${passed_at} ]]; then
   # own date bounds the pass too: none is older than the tip it is of.
   made=$(git log -1 --no-show-signature --format=%ct "${passed_at}")
   since=$((now - made))
-  if ((since < 0 || since > 900)); then
+  if ((since < 0 || since > 1800)); then
     echo "merge-gate: ${passed_at:0:12} is dated ${since} seconds ago, not within the" \
-      "fifteen minutes a pass carries for, whenever its record was last" \
+      "thirty minutes a pass carries for, whenever its record was last" \
       "written: build the checks at ${sha:0:12}." >&2
     end_as 3
   fi

@@ -488,7 +488,7 @@ gate_flag=--after expect merges "${inner}" "${inner:0:12} is on main's line" \
 # A tip main moved under after its checks passed isn't sent back to build
 # them again: made again on the newest main, of the same heads in the
 # same order, each merge the tree git itself makes of it, it merges on
-# the pass kept at the tip it was, where that is no older than fifteen
+# the pass kept at the tip it was, where that is no older than thirty
 # minutes. On 7 December 2026 a main every three minutes sent one
 # writer's passed tip back three times running.
 # The merge of head `$2` onto `$1` as git makes it, said as its commit.
@@ -562,14 +562,14 @@ remade refuses "${old}" "${old}" "doesn't hold main as it is now" \
   "a tip named as itself made again still has to hold main"
 ended 1 "a tip that doesn't hold main ends as any refusal does, no build at it being asked for"
 # The pass carries only while it is fresh, as the keeper's record is dated.
-touch -d '16 minutes ago' "${MERGE_GATE_PASSED}/${old}"
-remade refuses "${old}" "${new}" "more than the fifteen minutes a pass carries for" \
-  "a pass older than fifteen minutes doesn't carry"
+touch -d '31 minutes ago' "${MERGE_GATE_PASSED}/${old}"
+remade refuses "${old}" "${new}" "more than the thirty minutes a pass carries for" \
+  "a pass older than thirty minutes doesn't carry"
 # A refusal that says only that the pass doesn't carry ends 3, apart
 # from every other: checks built at the tip made again would answer it,
 # and whatever lands a train reads that end rather than the words.
 ended 3 "a pass too old to carry is one a build at the tip made again would answer"
-touch -d '14 minutes ago' "${MERGE_GATE_PASSED}/${old}"
+touch -d '29 minutes ago' "${MERGE_GATE_PASSED}/${old}"
 remade merges "${old}" "${new}" "passed at ${old:0:12}, by what ${kept_said} kept " \
   "one a little younger does, and its yes names the folder that pass was read from"
 touch -d '5 minutes' "${MERGE_GATE_PASSED}/${old}"
@@ -663,20 +663,20 @@ remade merges "${single}" "${lone}" "the same 1 head in" \
 remade refuses "${single}" "${three}" "${three:0:12} ${onto_main}" \
   "a tip made again with a third parent is refused"
 # A record is written again by any later build at its tip, so the tip's
-# own date, which no pass comes before, is held to the fifteen minutes.
+# own date, which no pass comes before, is held to the thirty minutes.
 now=$(date +%s)
-aged=$(GIT_COMMITTER_DATE="$((now - 960)) +0000" laid "${was}" "${carried}")
+aged=$(GIT_COMMITTER_DATE="$((now - 1860)) +0000" laid "${was}" "${carried}")
 pass "${aged}"
-remade refuses "${aged}" "${lone}" "not within the fifteen minutes a pass carries for" \
-  "a tip made over fifteen minutes ago carries no pass, however lately its record was written"
+remade refuses "${aged}" "${lone}" "not within the thirty minutes a pass carries for" \
+  "a tip made over thirty minutes ago carries no pass, however lately its record was written"
 ended 3 "a tip too old for its pass to carry is one a build would answer"
-young=$(GIT_COMMITTER_DATE="$((now - 840)) +0000" laid "${was}" "${carried}")
+young=$(GIT_COMMITTER_DATE="$((now - 1740)) +0000" laid "${was}" "${carried}")
 pass "${young}"
 remade merges "${young}" "${lone}" "made again there: the same 1 head in" \
-  "one made a little under fifteen minutes ago does"
+  "one made a little under thirty minutes ago does"
 ahead=$(GIT_COMMITTER_DATE="$((now + 600)) +0000" laid "${was}" "${carried}")
 pass "${ahead}"
-remade refuses "${ahead}" "${lone}" "not within the fifteen minutes a pass carries for" \
+remade refuses "${ahead}" "${lone}" "not within the thirty minutes a pass carries for" \
   "nor does a tip dated ahead of the clock"
 pass "${was}"
 remade refuses "${was}" "${onward}" "lays no head" \
@@ -745,7 +745,7 @@ fi
 # answer the pass and not the count, and until the change after 7
 # December 2026 the gate read the pass first and ended 3, so the
 # writer built checks that ended refused.
-touch -d '16 minutes ago' "${MERGE_GATE_PASSED}/${listed_at}"
+touch -d '31 minutes ago' "${MERGE_GATE_PASSED}/${listed_at}"
 remade refuses "${listed_at}" "${listed_again}" \
   "with main's own reader: fix the code the line names rather than listing it" \
   "a tip made again raising a count under main's own reader, its pass too old too, is refused for the count"

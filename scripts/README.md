@@ -61,8 +61,11 @@ Programs run beside the repository rather than built into the command:
   tips are lines of merges each holding the tree git itself makes,
   laying the same heads in the same order, `PASSED` onto a main of
   main's own line, and `PASSED` was made, and its pass kept, no more
-  than fifteen minutes ago, as the tip and the keeper's record are
-  dated. Nothing built the join of those heads with what main gained,
+  than thirty minutes ago, as the tip and the keeper's record are
+  dated: fifteen until the change after 10 December 2026, which the
+  landing's own type-check of the tip made again, up to five minutes
+  where no build is kept, ran two heads past as main moved under it.
+  Nothing built the join of those heads with what main gained,
   so it names every check to build at main, and `--after` refuses
   that main until each passed there. Asked so, the gate ends 3 where
   all it refuses is that the pass carries, which checks built at `SHA`

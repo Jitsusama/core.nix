@@ -69,7 +69,7 @@
 # in their order, onto main as it is, and asks the gate whether the pass
 # kept at TIP carries to the tip made again (merge-gate.sh --remade): it
 # does where each head still merges cleanly and the pass is no older
-# than fifteen minutes. The pass says nothing of what main gained
+# than thirty minutes. The pass says nothing of what main gained
 # since, so land then type-checks the tip made again itself: its
 # whole tree, every target, for the machine it runs on, by the dev
 # shell's own cargo

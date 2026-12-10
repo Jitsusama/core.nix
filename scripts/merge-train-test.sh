@@ -579,8 +579,8 @@ late=$(made)
 pass "${late}"
 west=$(gains "${tip}" gained)
 # An old pass doesn't carry: the tip made again waits for its own.
-touch -d '16 minutes ago' "${MERGE_GATE_PASSED}/${late}"
-rode refuses "more than the fifteen minutes a pass carries for" \
+touch -d '31 minutes ago' "${MERGE_GATE_PASSED}/${late}"
+rode refuses "more than the thirty minutes a pass carries for" \
   "a train main moved past doesn't land on a pass grown old" land "${late}"
 points refs/heads/main "${west}" "and main stays where it was"
 named=$(sed -n 's/.*pushed as train\/\([0-9a-f]\{12\}\): build the checks there, then land that.*/\1/p' \
@@ -871,7 +871,7 @@ if [[ ${said} != *"would change that. Do what the gate says above."* ]]; then
 fi
 # The same where its pass is too old to carry by now: the tests are
 # said, and nothing sends it to build the checks at a tip.
-touch -d '16 minutes ago' "${MERGE_GATE_PASSED}/${shared}"
+touch -d '31 minutes ago' "${MERGE_GATE_PASSED}/${shared}"
 rode refuses "and no build of its checks would change that" \
   "a tip made again that owes the tests, its pass too old, is refused outright" \
   land "${shared}"
@@ -1058,9 +1058,9 @@ aging=$(adds "${landed}" aging)
 rode goes "riding ${aging:0:12}" "a train whose pass will be old" make "${aging}"
 aged=$(made)
 pass "${aged}"
-touch -d '16 minutes ago' "${MERGE_GATE_PASSED}/${aged}"
+touch -d '31 minutes ago' "${MERGE_GATE_PASSED}/${aged}"
 moves "${landed}" > /dev/null
-rode refuses "more than the fifteen minutes a pass carries for" \
+rode refuses "more than the thirty minutes a pass carries for" \
   "a tip laid once more is refused as the gate refuses it" land "${aged}"
 if [[ ${said} != *"main moved again under"*"build the checks there, then land that"* ]]; then
   echo "FAIL laid once more and refused for its pass, it is told to build: ${said}" >&2
@@ -1072,7 +1072,7 @@ landed=$(git rev-parse refs/remotes/origin/main)
 # tip named to build at is one laid onto the main that moved, since a
 # tip that no longer holds main would be built for nothing.
 pass "${aged}"
-touch -d '16 minutes ago' "${MERGE_GATE_PASSED}/${aged}"
+touch -d '31 minutes ago' "${MERGE_GATE_PASSED}/${aged}"
 MOVES_AFTER="${work}/moved-after-no" rode refuses "build the checks there, then land that" \
   "a tip refused for its pass while main moves on is laid once more before it is named" \
   land "${aged}"

@@ -124,8 +124,9 @@ How this repository keeps Joel's repository standard:
   checks.x86_64-linux.mycelium-tests-pass-in-dev` with the head's full
   sha, about 16 minutes on a shared room. Start it at the head as it
   is pushed, and make the tip once the tests have passed: a pass of
-  the checks at a tip carries for fifteen minutes, which the tests
-  outlast, and `merge-train.sh make` asks the gate first and makes
+  the checks at a tip carries for thirty minutes from the tip's
+  date, most of which the tests would take, and `merge-train.sh
+  make` asks the gate first and makes
   no train whose head owes them, saying that command, so no check
   is built at a tip that would wait on them. The gate says what a
   tip owes of them before the checks it lacks as it lands, too. A
@@ -221,7 +222,7 @@ How this repository keeps Joel's repository standard:
   passed, `land TIP` lays its heads again onto main as it is and lands
   that on the pass kept at the tip, with no second run: each head must
   still merge cleanly, and the tip be made, and its pass kept, no more
-  than fifteen minutes before. A head that clashes with what main
+  than thirty minutes before. A head that clashes with what main
   gained, or an older tip or pass, leaves the tip made again to build
   the checks at. Where main moves once more as it lands, or under a
   tip that held it when asked, `land` lays the heads again, three
