@@ -10933,11 +10933,16 @@ that kept nothing, as one whose window closed before the node listed
 its session, or whose node serves no watch, leaves the join after it
 to follow nothing that left the hold before it began. A session
 that ended while no watch stood is never said to have left, and its
-join waits until a window opens. A join that waits ends, saying
-nothing, with 129 once its own terminal has hung up, as a hold's has
-once its holder is gone, a holder killed outright ending nothing it
-started: it is told by the terminal's hang-up alone and reads nothing
-there. Off Linux it is not told, and waits on. The watch a waiting
+join waits until a window opens. A join ends, saying nothing, with
+129 once its own terminal has hung up, as a hold's has once its
+holder is gone, a holder killed outright ending nothing it started:
+one that waits for a window; one whose words run, which it ends
+first, with all they started in its group where it leads one as a
+hold's program does, as an SSH ends for no terminal's hang-up and
+would leave the far seat joined; and one that waits to try again,
+which tries no more. It is told by the terminal's hang-up alone and
+reads nothing there. Off Linux it is not told, and waits or runs
+on. The watch a waiting
 join keeps,
 once it ends, is asked again after 30 seconds, and a node that
 answers that ask otherwise is asked no more. The holder
