@@ -1626,3 +1626,43 @@ fn a_node_told_the_machine_that_dials_it_refuses_the_name_in_other_letters_by_an
         );
     }
 }
+
+// The filter on what crosses the link of the machine that dials a
+// node (10 December 2026): what that machine asks of the node is
+// answered by no frame and done by nobody, and the link says so.
+#[test]
+fn a_node_told_the_machine_that_dials_it_answers_nothing_that_machine_asks() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel_serving(home, &["--copies-link-in", "tern"]);
+    let words = ["ssh", "--from", "tern", "--keeps-copies"];
+    let (mut end, told, mut hears) = linked_as(home, &words, "tern");
+    let ask = json!({"Hypha": {"ask": 7, "quest": QUEST, "document": null, "by": "tern"}});
+    writeln!(hears, "{ask}").expect("tern asks kestrel a quest");
+    drop(hears);
+    let mut kinds = Vec::new();
+    loop {
+        match told.recv_timeout(PATIENCE) {
+            Ok(line) => {
+                let said: Value = serde_json::from_str(&line).unwrap_or_default();
+                let kind = said
+                    .as_object()
+                    .and_then(|fields| fields.keys().next().cloned());
+                kinds.push(kind.unwrap_or(line));
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            Err(mpsc::RecvTimeoutError::Timeout) => panic!("the link never ended"),
+        }
+    }
+    let _ = end.0.wait();
+    let said = ended(&mut end);
+    assert!(
+        kinds.iter().all(|kind| kind == "Machine"),
+        "tern is said nothing after the hello but kestrel's machine, no answer among \
+         it: {kinds:?}"
+    );
+    assert!(
+        said.contains("said a frame of the kind Hypha, which is let go unanswered"),
+        "and the link says what it let go: {said}"
+    );
+}

@@ -257,10 +257,11 @@ pub struct Counted<W> {
     /// tally names the [`QUESTS_NAMED`] most was shared of. A link
     /// names only the quests its end shares, so this holds as many.
     shared: BTreeMap<String, Shared>,
-    /// Whether the far end is the machine that keeps copies of the
-    /// quests this machine shares, which is said no frame but of
-    /// the kinds that cross its link ([`copies::crosses`]).
-    copies: bool,
+    /// Which end of a link with the machine that keeps copies this
+    /// writes for, where the far end is that machine: it is said no
+    /// frame but of the kinds this end says over that link
+    /// ([`copies::crosses`]).
+    copies: Option<copies::Side>,
 }
 
 impl<W> Counted<W> {
@@ -274,16 +275,16 @@ impl<W> Counted<W> {
             worker: None,
             between: BTreeSet::new(),
             shared: BTreeMap::new(),
-            copies: false,
+            copies: None,
         }
     }
 
-    /// Tells the writer its far end is the machine that keeps copies
-    /// of the quests this machine shares: from here on every frame
-    /// that doesn't cross its link is held back
+    /// Tells the writer its far end is the machine that keeps
+    /// copies, and which end of that link this is: from here on
+    /// every frame this end doesn't say over it is held back
     /// ([`Self::holds_back`]).
-    pub const fn reaches_copies(&mut self) {
-        self.copies = true;
+    pub const fn reaches_copies(&mut self, side: copies::Side) {
+        self.copies = Some(side);
     }
 
     /// Whether `frame` is held back from the far end, never written
@@ -294,7 +295,10 @@ impl<W> Counted<W> {
     /// say a frame need know which machine it says it to.
     #[must_use]
     pub const fn holds_back(&self, frame: &Frame) -> bool {
-        self.copies && !copies::crosses(frame)
+        match self.copies {
+            Some(side) => !copies::crosses(frame, side, copies::Way::Said),
+            None => false,
+        }
     }
 
     /// Tells the tally its far end is `machine`, a worker of this

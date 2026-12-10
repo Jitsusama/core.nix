@@ -16,12 +16,23 @@
 //! with its kind and the rest are counted by kind, and the count is
 //! said as the link ends ([`Untaken`]): its node says such frames as
 //! any node does, so a line each would be most of a log.
+//!
+//! A node may be told instead that the machine dials it, and lets
+//! it in by a key whose line says so ([`dials_in_as`]). Less still
+//! crosses that link ([`Side::DialledIn`]): this end says its
+//! hello, what its machine is and a quest's open view it asks of
+//! that machine, and takes that machine's hello, what it says of
+//! its machine and its answer to such an ask. Nothing is said of
+//! a quest either way: what that machine holds is asked of it, a
+//! view at a time, and whatever else this machine's node asks of
+//! it is answered at this end ([`asked_its_view_alone`]).
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use super::Frame;
+use super::{Frame, Hello};
 use crate::store::Store;
+use crate::wire::{Reply, Response};
 
 /// What keeps a refusal of the name of the machine that keeps
 /// copies, given the name the far end said and why it was refused.
@@ -204,18 +215,148 @@ pub(super) fn kept_out_said(name: &str) -> String {
         "{name} is linked as the machine this node is told keeps copies of the quests \
          shared with this machine, let in by a key whose line says so: no record of it \
          is kept, so no work is placed on it and no session is carried to it, and \
-         all else crosses its link as any machine's"
+         nothing crosses its link but each end's hello, what each says of its machine, \
+         a quest's open view asked of it and its answer"
     )
 }
 
+/// The other end's hello as taken over the link of the machine
+/// this node is told keeps copies and dials it (`record` left
+/// out). That link came in by a key a hand pinned to its name, the
+/// one pin whose word that its way in releases this machine would
+/// stand, and that machine made nobody: so its `releases` reads as
+/// unsaid to all that reads the hello after, whatever this
+/// machine's record of its maker names, and the log says so. It
+/// is the one word of its hello that would change what this end
+/// keeps or tells; what else it says it carries opens only asks
+/// this end does not send it and frames this end lets go.
+pub(super) fn made_nobody(other: Hello, record: Record) -> Hello {
+    if !(record == Record::LeftOut && other.releases) {
+        return other;
+    }
+    said!(
+        "{} says its way in releases this machine, over the link that lets it in as the \
+         machine this node is told keeps copies of the quests shared with this machine: \
+         that word is taken as unsaid, so it made nobody here and is told of no handover",
+        other.machine
+    );
+    Hello {
+        releases: false,
+        ..other
+    }
+}
+
+/// Why `other`, the machine this node is told keeps copies and
+/// dials it, is not asked what this machine's node asks of it,
+/// which is anything but a quest's open view: the words are fixed
+/// but for its name, and end in `asked_none`, the words by which
+/// this machine's node knows that machine was asked nothing and
+/// counts it as not asked, no failure of it or of this machine.
+pub(super) fn asked_its_view_alone(other: &str, asked_none: &str) -> String {
+    format!(
+        "{other} is the machine this node is told keeps copies of the quests shared with \
+         this machine, and is asked a quest's open view and nothing else: its link \
+         carries each end's hello, what each says of its machine, that ask and its \
+         answer, and no more, {asked_none}"
+    )
+}
+
+/// Whether `reply` is what an ask for a quest's open view is
+/// answered: the quest's record, or why none is given. Which
+/// quest and which view it answers, its asker judges.
+pub(super) const fn answers_a_view(reply: &Reply) -> bool {
+    matches!(reply, Ok(Response::Hypha(_)) | Err(_))
+}
+
+/// What the asker of a quest's open view is told where `other`,
+/// the machine this node is told keeps copies and dials it,
+/// answered its ask with something of another shape, which is let
+/// go.
+pub(super) fn no_view_answered(other: &str) -> String {
+    format!(
+        "{other} answered a quest's open view asked of it as no quest is answered, which \
+         is let go: it is the machine this node is told keeps copies of the quests \
+         shared with this machine, and nothing it says is taken but its hello, what it \
+         says of its machine and its answer to such an ask"
+    )
+}
+
+/// Which end of a link with the machine that keeps copies this is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    /// The end that dialled that machine, by the dial held to a
+    /// file of keys: it keeps copies of the quests this machine
+    /// shares, so what each end says of a quest crosses.
+    Dialled,
+    /// The end that machine dialled, let in by a key whose line
+    /// says so at a node told its name ([`dials_in_as`]): it keeps
+    /// copies of the quests shared with this machine, and is asked
+    /// a quest's open view.
+    DialledIn,
+}
+
+impl Side {
+    /// The end `dialled` by the held dial, the end whose `record`
+    /// is left out, or neither: a link of any other machine.
+    pub(super) const fn of(dialled: bool, record: Record) -> Option<Self> {
+        match (dialled, record) {
+            (true, _) => Some(Self::Dialled),
+            (false, Record::LeftOut) => Some(Self::DialledIn),
+            (false, Record::Kept) => None,
+        }
+    }
+
+    /// What the log calls the machine at the other end.
+    const fn whose(self) -> &'static str {
+        match self {
+            Self::Dialled => "the machine that keeps copies of the quests this machine shares",
+            Self::DialledIn => {
+                "the machine this node is told keeps copies of the quests shared with this \
+                 machine"
+            }
+        }
+    }
+
+    /// What the log says is taken of what that machine says.
+    const fn taken(self) -> &'static str {
+        match self {
+            Self::Dialled => "its hello, what it says of its machine and what it says of a quest",
+            Self::DialledIn => {
+                "its hello, what it says of its machine and its answer to a quest's open \
+                 view this end asked of it"
+            }
+        }
+    }
+}
+
+/// Which way a frame goes over a link, as an end sees it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Way {
+    /// This end says it.
+    Said,
+    /// The other end said it.
+    Heard,
+}
+
 /// Whether `frame` is of a kind that crosses a link with the machine
-/// that keeps copies, either way: a hello, what an end says of its
-/// machine, and what it says of a quest. What is said of a quest is
+/// that keeps copies, at the end `side` of it and going `way`. The
+/// arms that answer anything but no are the whole of what crosses,
+/// and every kind is named, so one added later crosses nowhere
+/// until it is laid in an arm here. Either way and at either end:
+/// a hello and what an end says of its machine. At the end that
+/// dialled that machine, either way: what is said of a quest,
 /// held to what an open view reads where it is said
-/// ([`crate::share::exchange`]).
-pub(super) const fn crosses(frame: &Frame) -> bool {
+/// ([`crate::share::exchange`]). At the end that machine dialled:
+/// this end says a quest asked of it, which is held to an open
+/// view where it is asked, and takes its answer, which is held
+/// to an ask this end sent and to a quest's record or a refusal
+/// where it is heard.
+pub(super) const fn crosses(frame: &Frame, side: Side, way: Way) -> bool {
     match frame {
-        Frame::Hello(_) | Frame::Machine(_) | Frame::Share(_) => true,
+        Frame::Hello(_) | Frame::Machine(_) => true,
+        Frame::Share(_) => matches!(side, Side::Dialled),
+        Frame::Hypha { .. } => matches!((side, way), (Side::DialledIn, Way::Said)),
+        Frame::Started { .. } => matches!((side, way), (Side::DialledIn, Way::Heard)),
         Frame::Have { .. }
         | Frame::Message { .. }
         | Frame::Presence { .. }
@@ -240,9 +381,7 @@ pub(super) const fn crosses(frame: &Frame) -> bool {
         | Frame::Lend { .. }
         | Frame::Lent { .. }
         | Frame::Unlend { .. }
-        | Frame::Hypha { .. }
         | Frame::Senses(_)
-        | Frame::Started { .. }
         | Frame::HandedOver
         | Frame::Carries { .. }
         | Frame::Hands(_)
@@ -257,6 +396,9 @@ pub(super) struct Untaken {
     /// That machine, as its link names it, once a frame of its was
     /// let go.
     other: String,
+    /// What the log calls that machine, by the end this is
+    /// ([`Side`]).
+    whose: &'static str,
     /// How many of each kind were let go and unsaid, past the first
     /// frame of all, which was said.
     counted: BTreeMap<&'static str, u64>,
@@ -265,14 +407,16 @@ pub(super) struct Untaken {
 impl Untaken {
     /// Lets go a frame of `kind` that `other` said: the first on its
     /// link is said in the log, and each after it is counted.
-    pub(super) fn heard(&mut self, other: &str, kind: &'static str) {
+    pub(super) fn heard(&mut self, other: &str, side: Side, kind: &'static str) {
         if self.other.is_empty() {
             other.clone_into(&mut self.other);
+            self.whose = side.whose();
             said!(
-                "{other}, the machine that keeps copies of the quests this machine shares, \
-                 said a frame of the kind {kind}, which is let go unanswered: nothing it says \
-                 is taken but its hello, what it says of its machine and what it says of a \
-                 quest, and those let go after this one are counted as the link ends"
+                "{other}, {}, said a frame of the kind {kind}, which is let go unanswered: \
+                 nothing it says is taken but {}, and those let go after this one are \
+                 counted as the link ends",
+                self.whose,
+                side.taken()
             );
             return;
         }
@@ -291,9 +435,10 @@ impl Drop for Untaken {
             .map(|(kind, count)| format!("{count} of the kind {kind}"))
             .collect();
         said!(
-            "{}'s link, that of the machine that keeps copies of the quests this machine \
-             shares, ended with more frames it said let go unanswered after the first: {}",
+            "{}'s link, that of {}, ended with more frames it said let go unanswered after \
+             the first: {}",
             self.other,
+            self.whose,
             kinds.join(", ")
         );
     }
