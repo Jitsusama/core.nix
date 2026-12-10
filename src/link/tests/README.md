@@ -21,6 +21,9 @@ grow no further:
 - `node_away.rs`: a start asked while this machine's node is away, as
   it is while a take restarts it. It is held until the node is back,
   no longer than its asker waits, eight at once, and handed on once.
+- `nodes_own.rs`: what a worker's own node says under its machine's
+  name, as how a carry it took on ended. It is kept as it comes where
+  more than a hello names the worker, and under no other node's name.
 - `other_words_paced.rs`: a worker that says other words under many ids
   kept here as another's. The first few in a while are said whole,
   each with its id, and those past them are counted.
