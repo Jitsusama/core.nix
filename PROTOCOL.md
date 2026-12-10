@@ -9275,7 +9275,18 @@ time, of a link that took over from one that dropped the first
 unanswered, and that was refused then: the link that dropped had
 taken the first and may have handed it on, so it is told as an
 ask that went and has no answer, with the refusal's words in it,
-and never as that refusal, whatever those words are. A harness
+and never as that refusal, whatever those words are. A name an
+ask went out by unanswered stays so: the node keeps in its record
+of carries that a start under it went to a link and was never
+answered (`unanswered`), so a start a later carrying asks under
+that name counts as gone to a link for a week from then, by a node
+started since too, whatever it is answered and wherever it is
+refused. Where that record can't be read, a carry's start counts
+so as well. Until 10 December 2026 only the node's memory held the
+name, for an hour and while it ran, so a later carry this node
+refused or placed nowhere read as never sent, though the first ask
+may run where it went. A node stopped while its first ask is out
+keeps no such line. A harness
 that doesn't know the step
 refuses the session's log as carried away, so the node starts such a
 session only where its carry's line keeps `start-unsent` among
@@ -10775,7 +10786,9 @@ back: the node keeps beside the carry's line that its session is
 owed that start (`held`), and the first look once the stop is let
 go, by that node or one started since, brings the session back and
 asks it to go on, for as long as the carry is looked for, a week
-from when it was ordered. One whose carry failed at its start is
+from when it was ordered. A bring-back the limits pace is not
+held: it is told as not brought back, and nothing asks it again.
+One whose carry failed at its start is
 brought back so too
 where every start the carry asked began nowhere and its harness
 knows that step (`start-unsent`, Carrying a Quest): so it is where
@@ -10785,7 +10798,11 @@ in the words of a start it doesn't take now. So it is too where
 this machine's own node refused the start as it admitted it, before
 it placed it anywhere: for the person's stop of agents' starts
 here, made once the carry was kept, or where whether that stop
-stands can't be told, or by the limits pacing agents. Until 10
+stands can't be told, or by the limits pacing agents. Not so one
+asked again under a name an earlier ask went out by unanswered, or
+under one the record of carries keeps as left unanswered: the
+first ask may have begun it there, so this node's refusal of a
+later one proves nothing. Until 10
 December 2026 such a start was counted among no starts that began
 nowhere, so a stop made while a session left closed it for good. A
 whole carry asks a
@@ -15089,7 +15106,11 @@ far machine answered nothing after it was asked may still land there,
 so for an hour an ask again under its name goes back to that machine,
 not placed afresh; its line says `"again": true` and counts nothing,
 the first having counted, though the person's stop still holds it. A
-far machine that answers it didn't start lets the name go. A carry
+far machine that answers it didn't start lets the name go. One
+this node refuses before it asks it there again keeps the name
+held for asking there again, the hour counted from that refusal;
+until 10 December 2026 such a refusal let the name go, so the ask
+after it was placed afresh. A carry
 names each session's start from the quest, the machine and the
 session's last start from here, so one taken again after a start went
 unanswered joins it, and one carried since starts it again. A node
