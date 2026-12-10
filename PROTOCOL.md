@@ -16143,9 +16143,9 @@ line tells the person what to run; of one longer than 64
 characters it shows the first 64 and says how many bytes more
 there were. With `-o json` it prints the answer as the node said
 it, `address` among its keys where one was said. The worker socket's
-`Sprouted` says one for a lane on a room beside its asker's, and
-none for a lane begun on its asker's own machine
-([The Worker Socket](#the-worker-socket)).
+`Sprouted` says one for a lane on a room beside its asker's, where
+one session alone says its hold, and none for a lane begun on its
+asker's own machine ([The Worker Socket](#the-worker-socket)).
 
 `"Places"` lists where work can begin on this machine, judged on the
 disk as the asker sees it, as a sprout is, and refused for an agent
@@ -21324,7 +21324,11 @@ sessions this node lists show one alone in that hold, busy or idle.
 Where they show more it says none, the word left out, as a person's
 sprout is answered none there, and the node's log says how many it
 shows: a session's hold is its own presence's word, so which of two
-is the lane's own can't be told. A lane no session of which is present by
+is the lane's own can't be told. By the same word one that says the
+lane's hold alone, before the lane's own is present, is answered as
+the lane's: nothing here tells it from the lane's own, so a cell
+weighs what its first words to that address carry. A lane no
+session of which is present by
 then is ended by nothing here: this node sees that room's sessions
 only as its link tells them, so one it can't see may live. The room
 itself, as any machine a sprout is relayed to, watches each lane a
