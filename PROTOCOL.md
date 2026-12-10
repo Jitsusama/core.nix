@@ -26216,7 +26216,15 @@ modes before every start as they were when it opened it: the ones
 a terminal's own settings hold (`termios`), as whether keys are
 echoed, read by the line and taken for signals. In those a start
 is a fresh terminal, so a program that set some of its own, on
-purpose or not, finds none of them where it is started again.
+purpose or not, finds none of them where it is started again,
+but one: where the last run left the echo off it stays off. A
+program that draws each key itself takes a while, started again,
+to turn the echo off again, and a terminal set echoing meanwhile
+showed each key typed in that while in the person's window, as
+stray words nothing draws over (10 December 2026). So a program
+that reads by the line and sets no modes of its own, started
+after one that left the echo off, reads each line and shows none
+of it.
 They are set once, as a start begins, and the holder ends nothing
 the last run left: anything that run started that outlives it
 reads the same terminal still, and may set modes of its own under
@@ -26232,9 +26240,9 @@ while it hears keys, left the program started after it a terminal
 that echoed nothing and read no line (10 December 2026). Setting
 them drops nothing typed and not yet read, since a person types
 on while a program starts again; from then the terminal takes
-keys as it does at a first start, so a Ctrl+C typed before the
-program has set modes of its own is taken for a signal and not
-read. A Mac's holder opens the child end anew at each start and
+keys as it does at a first start, but for that echo, so a Ctrl+C
+typed before the program has set modes of its own is taken for a
+signal and not read. A Mac's holder opens the child end anew at each start and
 sets no modes on it: what was typed between two starts may be
 dropped there, and whether a start there finds the modes a killed
 program left has not been run. One such quit with three others in
