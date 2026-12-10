@@ -123,7 +123,12 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
 
 impl<S: Store> Shared<S> {
     /// The wait of `reader`, told already, on the tray of the cell at
-    /// `cell`, as [`Self::sensed_within`] holds one.
+    /// `cell`, as [`Self::sensed_within`] holds one. It ends on a
+    /// record its reader is shown, never on one it is kept from, and
+    /// where none moves it reads once more as it ends: so it never
+    /// answers none where a read would show a record, whatever lost
+    /// its wake, and a reader proved only by name is told then of
+    /// what it was kept from ([`Tray::answered`]).
     pub(super) async fn waited(&self, reader: &Reader, cell: &str, after: u64, wait: u32) -> Reply {
         let tray = &self.sensing.tray;
         let _waiting = tray.wait(reader)?;
@@ -131,18 +136,21 @@ impl<S: Store> Shared<S> {
         let within = Duration::from_secs(u64::from(wait.min(LONGEST_WAIT)));
         let until = tokio::time::Instant::now() + within;
         loop {
-            let records = tray.read(reader, cell, after);
+            let records = tray.records(reader, cell, after);
             if !records.is_empty() {
-                return Ok(Response::Sensed(records));
+                return Ok(Response::Sensed(
+                    tray.answered(reader, cell, after, records),
+                ));
             }
             tokio::select! {
                 moved = told.changed() => {
                     if moved.is_err() {
-                        return Ok(Response::Sensed(Vec::new()));
+                        break;
                     }
                 }
-                () = tokio::time::sleep_until(until) => return Ok(Response::Sensed(Vec::new())),
+                () = tokio::time::sleep_until(until) => break,
             }
         }
+        Ok(Response::Sensed(tray.read(reader, cell, after)))
     }
 }

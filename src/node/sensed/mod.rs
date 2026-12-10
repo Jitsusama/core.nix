@@ -78,7 +78,6 @@ use self::source::Reads;
 use super::asker::{self, Proof};
 use super::sensing::{Cell, standing_here};
 use super::{Shared, store};
-use crate::declared::Kind;
 use crate::sense::changes::{self, Fields};
 use crate::sense::{Event, Open, Sense, Unit};
 use crate::store::Store;
@@ -245,6 +244,9 @@ pub(super) struct Tray {
     failing: AtomicBool,
     /// The refusals of what a room senses the log said this run.
     refusals: rooms::Refusals,
+    /// When the log last said, by the cell, that a read of it was
+    /// kept from records of its own ([`Self::answered`]).
+    said_held: Mutex<BTreeMap<String, i64>>,
 }
 
 impl Tray {
@@ -267,6 +269,7 @@ impl Tray {
             waiting: Mutex::default(),
             failing: AtomicBool::new(false),
             refusals: rooms::Refusals::default(),
+            said_held: Mutex::default(),
         };
         (tray, why)
     }
@@ -540,11 +543,7 @@ impl Tray {
     /// of a sense refused, why as any cell may read it, which names no
     /// row of the table shut to a stricter cell than the one refused.
     pub(super) fn of(&self, session: &str, cell: &str, after: u64, proof: Proof) -> Vec<Value> {
-        let any_may = |record: &Record| match (&record.stands, self.open.get()) {
-            (Stands::Taken(sense), Some(open)) => open.opens(sense.unit(), Kind::Strict),
-            (Stands::Taken(_), None) => false,
-            (Stands::Refused(_), _) => true,
-        };
+        let any_may = |record: &Record| self.every_cell_may(record);
         // Its session's own records sit together, so a read costs what
         // one cell holds and nothing of how many cells there are.
         let first = (session.to_owned(), String::new());
@@ -588,18 +587,6 @@ impl Tray {
             .filter(|(_, record)| record.cell == cell && record.seq > after)
             .map(|((_, want), record)| record.shown(want, Proof::Alone))
             .collect()
-    }
-
-    /// What `reader` reads of the cell at `cell` after the count
-    /// `after`: a session its own records ([`Self::of`]), the person
-    /// every record of that address ([`Self::of_address`]); each unit
-    /// told marked where lanes say into the tray ([`lanes::marked`]).
-    fn read(&self, reader: &Reader, cell: &str, after: u64) -> Vec<Value> {
-        let records = match reader {
-            Reader::Session(session, proof) => self.of(session, cell, after, *proof),
-            Reader::Person(_) => self.of_address(cell, after),
-        };
-        lanes::marked(records, self.lock().lanes)
     }
 
     /// Whether what is held is yet to be put to rest.
@@ -787,6 +774,7 @@ fn holds(standing: &[store::Presence], machine: &str, session: Option<&str>, cel
 }
 
 mod again;
+mod answer;
 mod aside;
 mod lanes;
 mod record;
