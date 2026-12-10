@@ -4616,6 +4616,12 @@ mod tests {
         assert!(row.contains("node back 1 min  NEARBY"), "{row:?}");
         runs(&mut opened, "b 3");
         notes(&opened, &["no cell: lanes Are Woven", "node back 1 min"]);
+        // Return on its row says the same, and asks the node nothing.
+        opened.type_in("G");
+        let _looked = opened.asked();
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        notes(&opened, &["no cell: lanes Are Woven", "node back 1 min"]);
+        assert_eq!(opened.asked(), [""; 0], "a cell not held was asked for");
         // Once it has been back as long as its links take to form,
         // the cell is gone as it was.
         opened.window.clock = || NOW + 2 * 3600 + 300;

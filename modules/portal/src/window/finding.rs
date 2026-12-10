@@ -334,7 +334,10 @@ impl<Out: Write> Window<Out> {
             // and has nothing to join: the node is asked nothing.
             Some(Found::Cell(cell)) if cells::at(&self.held, &cell.address).is_none() => {
                 let gone = cut(&cell.address, NAMED);
-                self.modes.note = Some(vec![format!("nothing to open: {gone} is gone")]);
+                let gone = vec![format!("nothing to open: {gone} is gone")];
+                // By what it was called, where that's remembered.
+                let was = self.no_cell(&cell.address).map(Vec::from);
+                self.modes.note = Some(was.unwrap_or(gone));
                 return;
             }
             Some(Found::Cell(cell)) => cell,

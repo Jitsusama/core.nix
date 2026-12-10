@@ -348,12 +348,19 @@ impl<Out: Write> Window<Out> {
             self.turns_to(cell);
             return;
         }
-        let was = self.buffers.was(&address);
-        let name = was.map(|was| cut(&was.name, NAMED));
-        match (name.filter(|name| !name.is_empty()), self.unheld(&address)) {
-            (Some(name), Some(why)) => self.opens_none(&[&format!("no cell: {name}"), &why]),
-            _ => self.opens_none(&[&format!("gone: {address}")]),
+        match self.no_cell(&address) {
+            Some([none, why]) => self.opens_none(&[&none, &why]),
+            None => self.opens_none(&[&format!("gone: {address}")]),
         }
+    }
+
+    /// What the line says of a buffer the node holds no cell for,
+    /// asked for by any key: what it was called, and why there is
+    /// no cell. None where nothing is known of it but its address.
+    pub(in crate::window) fn no_cell(&self, address: &str) -> Option<[String; 2]> {
+        let name = cut(&self.buffers.was(address)?.name, NAMED);
+        let named = !name.is_empty();
+        named.then_some([format!("no cell: {name}"), self.unheld(address)?])
     }
 
     /// Opens the buffer a command named: the one of the number said,
