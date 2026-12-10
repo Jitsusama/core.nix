@@ -24937,6 +24937,36 @@ program nudged to draw itself whole, and the holder says so on its log,
 so a window never shows a gap. Leaving is closing the connection;
 the holder closes it once the program has ended.
 
+A hold's record, its socket and its holder are in the machine's
+runtime folder and its memory, so a boot ends every one. The node
+keeps word of them where a boot can't take it: at each look, a line
+for each hold here that one session of this machine stands in, a file
+`<id>.json` in the folder `comes-back` of its own state, beside its
+record of carries, made for its account alone and written whole under
+another name first. The line is `{"id", "boot", "since", "folder",
+"session", "address"}`, with `"cwd"` where the session says the folder
+it runs in, `"quest"` where it says one, `"parked": true` while the
+hold is parked, `"ran"` the strictest fence the session said, was seen
+in or was started in, which only tightens while the same session
+stands there, `"flags"` and `"ended"`. It holds no command: a hold's
+command may carry the first words its session was given, so of it the
+line keeps only `--model`, `--models`, `--provider` and `--thinking`
+with the plain name after each, and the session's id is what begins
+it again. A hold no session stands in, one two sessions claim and a
+session a host runs have no line; a host brings its own back.
+
+A line is taken away, which the log says, at the look that finds its
+hold ended as asked or its session carried from here, and as its
+session is seen standing in a newer hold. Any other end keeps the
+line, with `"ended"` saying when, until the first look two minutes
+or more after it: a machine going down ends every program on it, and
+a node that lived a moment longer would take each for a session that
+ended by itself (RETRIES.md §12). A line of an earlier boot is left
+as it stands: it says what the machine held as it went down. Nothing
+is begun from these lines yet; `"again"`, `{"boot", "at", "why"}`,
+is where what begins a session again will keep that it asked, and in
+which boot, so one is asked once a boot and no more.
+
 ## Coming Next
 
 Each lands behind a seam above, or as a seam of its own:
