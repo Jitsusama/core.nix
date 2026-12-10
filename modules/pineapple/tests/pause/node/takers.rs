@@ -1,13 +1,35 @@
-//! A machine whose run did an act its node left to it is known to take
-//! the run: asked it at once from then on, beside its lot's acts, until
-//! a run there fails. One whose run failed is never known so.
+//! A machine whose run did an act it said itself wasn't for it is
+//! known to take the run: asked it at once from then on, beside its
+//! lot's acts, until a run there fails. One whose run failed is never
+//! known so, nor one the act was left to the run for by anything but
+//! the machine's own answer.
 
+use std::fs;
+
+use pineapple::pause::Plan;
 use pineapple::pause::carry::{AGAIN_MS, Carrier};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::super::carry::{heard, keep};
 use super::super::{Machine, asked_with, machine, scratch};
-use super::{NAME, look, naming, runs_on};
+use super::all::UNSTARTED;
+use super::{LATER, NAME, OLDER_HERE, look, naming, runs_on};
+
+/// Keeps `record` under `name` with what it reaches changed to
+/// `reaches`, so the next look gives it again.
+fn changed(state: &std::path::Path, name: &str, record: &Value, reaches: &str) {
+    let mut record = record.clone();
+    record["reaches"] = json!([reaches]);
+    keep(state, name, &record);
+}
+
+/// What a case's fake refuses, and what it says as it does.
+type Refused = Option<(&'static str, &'static str)>;
+
+/// How many times `machine` was asked to keep a copy by its node.
+fn acts_of(here: &Machine, machine: &str) -> usize {
+    asked_with(here, &format!("mycelium stops keep -- {machine} ")).len()
+}
 
 #[test]
 fn a_machine_whose_run_did_an_act_is_asked_its_run_at_once_until_a_run_there_fails() {
@@ -18,12 +40,8 @@ fn a_machine_whose_run_did_an_act_is_asked_its_run_at_once_until_a_run_there_fai
     let mut here = machine();
     let mut carrier = Carrier::default();
     // The stop as it stands at each look, changed so each gives it again.
-    let changed = |reaches: &str| {
-        let mut record = record.clone();
-        record["reaches"] = json!([reaches]);
-        keep(&state, NAME, &record);
-    };
-    let acts_of_mac = |here: &Machine| asked_with(here, "mycelium stops keep -- mac ").len();
+    let changed = |reaches: &str| changed(&state, NAME, &record, reaches);
+    let acts_of_mac = |here: &Machine| acts_of(here, "mac");
 
     look(&mut carrier, &named, &state, 0, &mut here);
     assert_eq!(
@@ -74,6 +92,172 @@ fn a_machine_whose_run_did_an_act_is_asked_its_run_at_once_until_a_run_there_fai
         (vec![1, 1], 2, 4),
         "and it is known to take a run no longer: a minute on, its node is asked \
          first again"
+    );
+
+    fs::remove_file(state.join(format!("stops/{NAME}.json"))).expect("forgotten here");
+    look(&mut carrier, &named, &state, 15_000 + AGAIN_MS, &mut here);
+    assert_eq!(
+        (
+            here.batches[6..].to_vec(),
+            asked_with(&here, "mycelium stops drop -- mac").len(),
+            runs_on(&here, "mac")
+        ),
+        (vec![2], 0, 5),
+        "known again by that run, it is asked the stop's end by a run too, beside \
+         the room's act and with none of its own"
+    );
+    assert_eq!(
+        (acts_of(&here, "room"), runs_on(&here, "room")),
+        (3, 0),
+        "and the room was asked its node at each give of the stop, and no run at \
+         any: {:?}",
+        here.asked
+    );
+}
+
+#[test]
+fn only_what_a_machine_says_of_itself_makes_it_known_to_take_a_run() {
+    let older = "mycelium: too-old: this machine's node is from before the ask (exit status: 76)";
+    // The machine named, what the fake refuses and how, and how many
+    // acts two gives ask of it.
+    let cases: [(&str, &str, Refused, usize); 3] = [
+        ("node-takers-no-folder", "bare", None, 1),
+        (
+            "node-takers-older-way",
+            "old",
+            Some(("mycelium stops keep -- old ", older)),
+            2,
+        ),
+        (
+            "node-takers-older-here",
+            "bare",
+            Some(("mycelium stops ", OLDER_HERE)),
+            2,
+        ),
+    ];
+    for (folder, name, refused, acts) in cases {
+        let state = scratch(folder);
+        let record = heard("slack:C1:1.000000");
+        keep(&state, NAME, &record);
+        let named = naming(&[name]);
+        let mut here = Machine {
+            refusing: refused.map(|(asked, _)| asked),
+            refusal: refused.map(|(_, said)| said),
+            ..machine()
+        };
+        let mut carrier = Carrier::default();
+
+        look(&mut carrier, &named, &state, 0, &mut here);
+        changed(&state, NAME, &record, "pr:owner/name#13");
+        look(&mut carrier, &named, &state, 5_000, &mut here);
+
+        assert_eq!(
+            (acts_of(&here, name), runs_on(&here, name)),
+            (acts, 2),
+            "a machine told no folder is asked its run at once the second time; one \
+             the act never reached, something on the way or the client here being \
+             from before it, has said nothing of itself, and its node is asked \
+             again ({folder}): {:?}",
+            here.asked
+        );
+    }
+}
+
+#[test]
+fn a_run_that_couldnt_start_here_leaves_its_machine_known_to_take_a_run() {
+    let state = scratch("node-takers-unstarted");
+    let record = heard("slack:C1:1.000000");
+    keep(&state, NAME, &record);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &naming(&[]), &state, 0, &mut here);
+
+    here.refusing = Some("run --need machine=mac");
+    here.refusal = Some(UNSTARTED);
+    changed(&state, NAME, &record, "pr:owner/name#13");
+    let unsent = look(&mut carrier, &naming(&[]), &state, 5_000, &mut here);
+    here.refusing = None;
+    look(
+        &mut carrier,
+        &naming(&[]),
+        &state,
+        5_000 + AGAIN_MS,
+        &mut here,
+    );
+
+    assert_eq!(
+        (
+            unsent[0].failed.as_deref(),
+            acts_of(&here, "mac"),
+            runs_on(&here, "mac")
+        ),
+        (Some(UNSTARTED), 1, 3),
+        "nothing was sent, so nothing was learnt of the machine: once the stop's \
+         minute is out it is asked its run at once, and no act"
+    );
+}
+
+#[test]
+fn a_machine_is_known_in_the_realm_it_was_asked_in_and_forgotten_in_every_realm() {
+    let state = scratch("node-takers-realms");
+    let (first, second) = (heard("slack:C1:1.000000"), heard("slack:C2:2.000000"));
+    let joining = |realms: &[&str]| Plan {
+        realms: realms.iter().map(|one| (*one).to_owned()).collect(),
+        ..naming(&[])
+    };
+    let acts_in = |here: &Machine, realm: &str| {
+        asked_with(
+            here,
+            &format!("mycelium stops keep --realm {realm} -- mac "),
+        )
+        .len()
+    };
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+
+    keep(&state, NAME, &first);
+    look(&mut carrier, &joining(&["work"]), &state, 0, &mut here);
+    keep(&state, LATER, &second);
+    look(
+        &mut carrier,
+        &joining(&["other", "work"]),
+        &state,
+        5_000,
+        &mut here,
+    );
+    assert_eq!(
+        (acts_in(&here, "work"), acts_in(&here, "other")),
+        (1, 1),
+        "known to take a run in one realm, a machine of that name reached in \
+         another is asked its node first: {:?}",
+        here.asked
+    );
+
+    here.refusing = Some("--need machine=mac");
+    changed(&state, LATER, &second, "pr:owner/name#13");
+    look(
+        &mut carrier,
+        &joining(&["other", "work"]),
+        &state,
+        10_000,
+        &mut here,
+    );
+    here.refusing = None;
+    changed(&state, NAME, &first, "pr:owner/name#14");
+    let later = 10_000 + AGAIN_MS;
+    look(
+        &mut carrier,
+        &joining(&["other", "work"]),
+        &state,
+        later,
+        &mut here,
+    );
+    assert_eq!(
+        (acts_in(&here, "work"), acts_in(&here, "other")),
+        (2, 2),
+        "a run that failed there in one realm has its node asked first again in \
+         each, the realm it was first known in too: {:?}",
+        here.asked
     );
 }
 
