@@ -197,9 +197,9 @@ const COPIED: [&str; 7] = [
 const ENDER: &str = "pineapple, which keeps it no longer on ";
 
 /// The field of a copy that says when it was sent, in milliseconds:
-/// as this machine's clock reads, or one past the last copy of its
-/// stop that a give before its own sent, whichever is later. A node
-/// orders the keeps of one id by it.
+/// as this machine's clock reads, one past the last copy of its stop
+/// that a give before its own sent, or as the lot before it in its
+/// give says, whichever is latest. A node orders one id's keeps by it.
 const SENT: &str = "sent";
 
 /// The most characters of a stop's words a copy holds as they were
@@ -435,7 +435,7 @@ fn ended(why: &str) -> Option<i32> {
 /// them no longer, in any realm. The first lot's copies say they
 /// were sent at `sent`, which whoever asks noted before, and each
 /// lot's after it as the clock reads then and no sooner; `sent` is
-/// left as when the last lot's say they were.
+/// left as the last lot was stamped.
 pub(super) fn give(
     here: Here<'_>,
     runs: &mut dyn Runs,

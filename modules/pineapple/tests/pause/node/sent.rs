@@ -479,7 +479,7 @@ fn a_lot_that_follows_the_first_is_sent_no_sooner_than_it_though_the_clock_reads
 }
 
 #[test]
-fn a_note_kept_before_copies_said_when_they_were_sent_still_names_who_holds_the_stop() {
+fn a_note_kept_before_it_said_when_copies_were_sent_still_names_who_holds_the_stop() {
     let state = scratch("node-sent-older-note");
     let record = heard("slack:C1:1.000000");
     keep(&state, NAME, &resumed(&record));
