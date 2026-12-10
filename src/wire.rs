@@ -2618,15 +2618,18 @@ pub enum DialTurn {
 pub struct KeptHold {
     /// The session, by its own id.
     pub session: String,
-    /// The address it goes by.
+    /// The address it goes by. Left out where it is `unkept` and
+    /// stands in no hold, so none is known.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub address: String,
     /// The quest it said it is on, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quest: Option<String>,
     /// The hold it is in now, by the id `holds ID attach` takes: its
-    /// line's own where it `stands`, and where it was `asked` the
-    /// hold here whose command resumes it. Left out where none lies
-    /// here.
+    /// line's own where it `stands`, the hold that holds it where it
+    /// is `unkept`, and where it was `asked` the one hold here that
+    /// names it and is no view. Left out where none lies here, or
+    /// more than one names it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hold: Option<String>,
     /// The hold a boot before this one ended it in. Left out where
@@ -2638,17 +2641,18 @@ pub struct KeptHold {
     /// Whether its hold was parked. Left out where it wasn't.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub parked: bool,
-    /// The boot its line was kept in.
-    pub boot: String,
+    /// The boot its line was kept in. Left out where it is `unkept`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boot: Option<String>,
     /// What its line keeps of the node's last ask to begin it again,
     /// whole and as the line says it, with why it began nothing where
     /// it didn't. Left out where it was never asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub again: Option<serde_json::Value>,
-    /// How it stands, in one of four words: [`Self::STANDS`],
-    /// [`Self::ASKED`], [`Self::WAITS`] or [`Self::FAILED`]. A reader
-    /// leaves alone one that says any other word, as a later build
-    /// may.
+    /// How it stands, in one of five words: [`Self::STANDS`],
+    /// [`Self::ASKED`], [`Self::WAITS`], [`Self::FAILED`] or
+    /// [`Self::UNKEPT`]. A reader leaves alone one that says any
+    /// other word, as a later build may.
     pub state: String,
 }
 
@@ -2665,6 +2669,9 @@ impl KeptHold {
     /// boot, so nothing begins it again before the machine next
     /// boots.
     pub const FAILED: &'static str = "failed";
+    /// A hold here holds it and the node keeps no line of that hold,
+    /// so a boot would end it and nothing would begin it again.
+    pub const UNKEPT: &'static str = "unkept";
 }
 
 /// Which of the machines a node links itself it would let its link

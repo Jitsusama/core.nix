@@ -1,4 +1,5 @@
-//! What a node tells of the sessions it keeps a line of
+//! What a node tells of the sessions it keeps a line of, and of
+//! those it holds and keeps none of
 //! ([`crate::wire::Request::HoldsKept`]).
 //!
 //! The lines a node keeps of its holds ([`super::comes_back`]) say
@@ -6,25 +7,44 @@
 //! not back yet. Until 10 December 2026 they were read by nothing
 //! but the node: on a room their folder is its account's alone, so a
 //! hand about to put a boot to the person could not say which
-//! sessions would come back by themselves. So the node says each,
-//! with how it stands in one of four words a shell acts on
-//! ([`KeptHold`]), and asking begins, keeps and takes away nothing.
+//! sessions would come back by themselves, nor which would not. So
+//! the node says each, with how it stands in one of five words a
+//! shell acts on ([`KeptHold`]), and asking begins, keeps and takes
+//! away nothing.
 
-use super::Shared;
+use std::collections::HashSet;
+
 use super::comes_back::{Again, Line};
+use super::{Shared, stands, views};
+use crate::carry::easing;
 use crate::hold;
+use crate::record::Session;
 use crate::store::Store;
 use crate::wire::KeptHold;
+
+/// The hold among `lying` that `session` was begun again in: said
+/// only where exactly one names it, by the very word
+/// ([`hold::turn::names`]), and is no view of a host's session.
+///
+/// What it gives: a hand that joins the hold said joins the program
+/// that runs this session, never one another session chose that
+/// only names it loosely, and never one of two.
+fn begun_in(session: &str, lying: &[hold::Held]) -> Option<String> {
+    let mut naming =
+        (lying.iter()).filter(|one| !views(one) && hold::turn::names(&one.command, session));
+    let one = naming.next().filter(|_| naming.next().is_none())?;
+    Some(one.id.clone())
+}
 
 /// What `line` tells one that asks which holds this node keeps
 /// ([`Shared::holds_kept_told`]), in `boot`, with `lying` the holds
 /// that lie here: none for a line of this boot whose hold lies here
 /// no more, which a look takes away or marks as ended. A line an
 /// earlier boot left is told by what it keeps of this boot's ask:
-/// begun where that ask says no why, with the hold here whose
-/// command resumes its session; refused for good where it says a
-/// why and counts no wait; and waiting where it was not asked in
-/// this boot or its refusal may pass.
+/// begun where that ask says no why, with the hold it was begun in
+/// ([`begun_in`]); refused for good where it says a why and counts
+/// no wait; and waiting where it was not asked in this boot or its
+/// refusal may pass.
 fn told(line: Line, boot: &str, lying: &[hold::Held]) -> Option<KeptHold> {
     let again = (line.again.as_ref()).and_then(|again| serde_json::to_value(again).ok());
     let (state, hold, was) = if line.boot == boot {
@@ -33,12 +53,8 @@ fn told(line: Line, boot: &str, lying: &[hold::Held]) -> Option<KeptHold> {
         }
         (KeptHold::STANDS, Some(line.id.clone()), None)
     } else {
-        let resumes = |one: &&hold::Held| hold::turn::resumes(&one.command, &line.session);
         let (state, hold) = match line.again.as_ref().filter(|again| again.boot == boot) {
-            Some(Again { why: None, .. }) => {
-                let begun = lying.iter().find(resumes).map(|one| one.id.clone());
-                (KeptHold::ASKED, begun)
-            }
+            Some(Again { why: None, .. }) => (KeptHold::ASKED, begun_in(&line.session, lying)),
             Some(Again { waits: 0, .. }) => (KeptHold::FAILED, None),
             _ => (KeptHold::WAITS, None),
         };
@@ -52,25 +68,46 @@ fn told(line: Line, boot: &str, lying: &[hold::Held]) -> Option<KeptHold> {
         was,
         folder: line.folder,
         parked: line.parked,
-        boot: line.boot,
+        boot: Some(line.boot),
         again,
         state: state.to_owned(),
     })
 }
 
+/// What is told of `hold`, which this node keeps no line of, for the
+/// session `session` it holds, standing there as `seat` where one
+/// stands there.
+fn unkept(hold: &hold::Held, session: String, seat: Option<&Session>) -> KeptHold {
+    KeptHold {
+        session,
+        address: seat.map(|one| one.address.clone()).unwrap_or_default(),
+        quest: seat.and_then(|one| one.quest.clone()),
+        hold: Some(hold.id.clone()),
+        was: None,
+        folder: hold.folder.clone(),
+        parked: hold.parked,
+        boot: None,
+        again: None,
+        state: KeptHold::UNKEPT.to_owned(),
+    }
+}
+
 impl<S: Store> Shared<S> {
     /// Each session this node keeps a line of and how it stands now
-    /// ([`KeptHold`]), in the order their holds began. Asking it
-    /// begins, keeps and takes away nothing.
+    /// ([`KeptHold`]), in the order their holds began, and after
+    /// them each session a hold here holds with no line
+    /// ([`Self::holds_unkept_told`]). Asking it begins, keeps and
+    /// takes away nothing.
     ///
     /// What it gives: a hand, or a shell, reads what a boot would
-    /// bring back, and what the boot before this one ended that is
-    /// not back yet, without reading the folder, which on a room is
-    /// the node's account's alone.
+    /// bring back and what it would not, and what the boot before
+    /// this one ended that is not back yet, without reading the
+    /// folder, which on a room is the node's account's alone.
     ///
     /// # Errors
     ///
-    /// In words, where this boot's id or the lines can't be read, so
+    /// In words, where this boot's id or the lines can't be read, or
+    /// the folder this node was told to keep them in isn't there, so
     /// that no empty answer is read as nothing being kept.
     pub(super) fn holds_kept_told(&self) -> Result<Vec<KeptHold>, String> {
         let folder = self.kept_holds();
@@ -79,12 +116,67 @@ impl<S: Store> Shared<S> {
              an earlier boot left"
                 .to_owned()
         })?;
-        let (mut lines, _) = (folder.read()).map_err(|error| {
-            format!("the lines kept in {} can't be read: {error}", folder.name())
-        })?;
+        let unread = |error| format!("the lines kept in {} can't be read: {error}", folder.name());
+        if folder.unmade().map_err(unread)? {
+            return Err(format!(
+                "the folder {} this node was told to keep the lines of its holds in isn't \
+                 there, so it keeps none and no session here comes back after a boot",
+                folder.name()
+            ));
+        }
+        let (mut lines, _) = folder.read().map_err(unread)?;
         lines.sort_by(|one, other| (&one.since, &one.id).cmp(&(&other.since, &other.id)));
         let lying = hold::held(&self.held);
+        let kept: HashSet<String> = (lines.iter())
+            .filter(|line| line.boot == boot)
+            .map(|line| line.id.clone())
+            .collect();
         let tells = |line| told(line, &boot, &lying);
-        Ok(lines.into_iter().filter_map(tells).collect())
+        let mut said: Vec<KeptHold> = lines.into_iter().filter_map(tells).collect();
+        let unkept = self.holds_unkept_told(&lying, &kept, &said);
+        said.extend(unkept);
+        Ok(said)
+    }
+
+    /// What is told of each hold among `lying` that `kept` holds no
+    /// line of this boot for and that holds a session `said` tells
+    /// nothing of: each session of this machine that stands in it,
+    /// or, where none does, the one its command resumes
+    /// ([`hold::turn::resumed`]). A hold that holds no session is
+    /// told by nothing. A hold begun within the minute is told so
+    /// until the next look keeps its line.
+    ///
+    /// What it gives: the sessions a boot would NOT bring back are
+    /// said by the node, where a hand listed them by reading every
+    /// hold against every line.
+    fn holds_unkept_told(
+        &self,
+        lying: &[hold::Held],
+        kept: &HashSet<String>,
+        said: &[KeptHold],
+    ) -> Vec<KeptHold> {
+        let sessions = self.lock().state.sessions();
+        let mut told: Vec<KeptHold> = Vec::new();
+        for hold in lying.iter().filter(|hold| !kept.contains(&hold.id)) {
+            let seats: Vec<&Session> = (sessions.iter())
+                .filter(|one| one.machine == self.machine && stands(one))
+                .filter(|one| one.held.as_deref() == Some(hold.id.as_str()))
+                .collect();
+            let held: Vec<(String, Option<&Session>)> = if seats.is_empty() {
+                let resumed = hold::turn::resumed(&hold.command);
+                resumed.into_iter().map(|session| (session, None)).collect()
+            } else {
+                (seats.iter())
+                    .map(|one| (easing::id(one).to_owned(), Some(*one)))
+                    .collect()
+            };
+            for (session, seat) in held {
+                let tells = |one: &KeptHold| one.session == session;
+                if !said.iter().any(tells) && !told.iter().any(tells) {
+                    told.push(unkept(hold, session, seat));
+                }
+            }
+        }
+        told
     }
 }

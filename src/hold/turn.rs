@@ -79,6 +79,30 @@ pub fn resumes(command: &[String], session: &str) -> bool {
     })
 }
 
+/// Whether `command` names `session` and no other: by the very word
+/// after `--session` or `--session-id`, or by a log's path, a word
+/// ending `.jsonl` whose name is the session or ends in it after its
+/// last `_`, as `.../<time>Z_<session>.jsonl` does. Where
+/// [`resumes`] errs toward a match, since a match there only holds a
+/// start back, this errs toward none, for one that acts on the
+/// match: so `x_a` names `x_a` and never `a`.
+///
+/// What it gives: a line kept of a hold, and a hold said for a
+/// session begun again, is that session's own and never one whose
+/// command only ends in its id.
+#[must_use]
+pub fn names(command: &[String], session: &str) -> bool {
+    named(command).into_iter().any(|word| {
+        let path = Path::new(&word);
+        let stem = path.file_stem().and_then(|stem| stem.to_str());
+        word == session
+            || path.extension().is_some_and(|kind| kind == "jsonl")
+                && stem.is_some_and(|stem| {
+                    stem == session || stem.rsplit_once('_').is_some_and(|(_, id)| id == session)
+                })
+    })
+}
+
 /// Every session `command` names by `--session` or `--session-id`, under
 /// any program or in a shell's `-c` script with its positional
 /// parameters filled in: each such word, first to last, and each id that
