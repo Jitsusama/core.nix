@@ -66,7 +66,7 @@ impl<S: Store> Shared<S> {
         let about = format!("the machines {} made ", self.machine);
         let names = "the answer to the person's stop of agents' starts names";
         let Some(out) = Out::begun(&self.rooms.reading) else {
-            self.said_once(format!(
+            self.said_once(&format!(
                 "{about}are read from its book still, by a read begun at an earlier \
                  answer, so {names} none of them that no link reaches, and begins no \
                  read beside it"
@@ -79,7 +79,7 @@ impl<S: Store> Shared<S> {
             book.standing()
         });
         let Ok(read) = tokio::time::timeout(READ_WITHIN, read).await else {
-            self.said_once(format!(
+            self.said_once(&format!(
                 "{about}weren't read from its book within {} seconds, so {names} none of \
                  them that no link reaches; the read is left to end",
                 READ_WITHIN.as_secs()
@@ -92,7 +92,7 @@ impl<S: Store> Shared<S> {
         match read {
             Ok(standing) => {
                 let short = if standing.unread > 0 {
-                    self.said_once(format!(
+                    self.said_once(&format!(
                         "{about}are read from a book with lines that couldn't be read, {} \
                          of them, so {names} each make it could read, and maybe fewer than \
                          {} made",
@@ -110,7 +110,7 @@ impl<S: Store> Shared<S> {
                 (made, short)
             }
             Err(why) => {
-                self.said_once(format!(
+                self.said_once(&format!(
                     "{about}couldn't be read from its book, so {names} none of them that \
                      no link reaches: {why}"
                 ));
@@ -121,8 +121,8 @@ impl<S: Store> Shared<S> {
 
     /// Says `line` of the book in the log, where it wasn't said
     /// since the book last read whole.
-    fn said_once(&self, line: String) {
-        if self.unreadable.first(&line) {
+    fn said_once(&self, line: &str) {
+        if self.unreadable.first(line) {
             said!("{line}");
         }
     }
