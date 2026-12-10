@@ -1,0 +1,308 @@
+//! The sessions the harness parked, read from the markers they left, and
+//! what each still holds: its quest's scratch, its quest's trees and the
+//! trees cut for it.
+
+use crate::clock::Awake;
+use crate::config::{Config, Source};
+use crate::workspaces::QUEST_ID;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fs;
+use std::io::Read;
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
+
+/// How long a park holds what its session worked on, in seconds awake:
+/// a session parked and never woken ages out, and its quest's scratch
+/// with it. Awake, as every window of the guard's is: a machine asleep
+/// through the week wakes with its sessions as parked as it left them.
+const HOLDS: f64 = 7.0 * 86_400.0;
+
+/// How far ahead of the clock a marker may be dated and still tell all
+/// it should. One dated further never ages, so it's counted among those
+/// that told less; it still holds, since a clock set back dates every
+/// marker ahead.
+const AHEAD: f64 = 3600.0;
+
+/// The most of a marker that's read. The harness writes a few hundred
+/// bytes; a larger one is nothing it wrote, and holds by its name alone.
+const READ: u64 = 64 * 1024;
+
+/// How long what a marker held is held past the first reading that
+/// finds the marker gone, in seconds: a session woken clears its own
+/// marker as it starts, and its record names its new process only a
+/// moment later, so between the two nothing else says it goes on.
+/// Counted from the reading that missed it and not from the last that
+/// held it, since a survey may walk for an hour between the two, and a
+/// step reads the markers for its look and again for each survey.
+const LINGERS: f64 = 300.0;
+
+/// The sessions parked now and the quests they had loaded, as the
+/// harness's markers say.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Parks {
+    pub sessions: HashSet<String>,
+    /// The quests they named by an id, with a README or not: one there
+    /// was none of as the markers were read may have one by the time its
+    /// scratch is walked, and a name with none holds nothing.
+    pub quests: HashSet<String>,
+    /// The markers that told less than one should: those that couldn't be
+    /// read as a JSON object or were too large to be, the folder of them
+    /// where that can't be, those naming a quest by no id or one there's
+    /// no README of, and those dated over an hour ahead. Each keeps no
+    /// less than a guard that read no marker kept, and a survey's line
+    /// counts them and names the first.
+    pub untold: Vec<PathBuf>,
+}
+
+/// What the markers in `parked` say is parked now, each a JSON file
+/// named for its session. On 10 December a guard took 2,511 entries a
+/// quest had left beside its `tmp/` while its session was parked: a
+/// parked session runs no process, and no host's roster need hold it, so
+/// its quest read as nobody's. A marker holds from the boot it was
+/// written in, as the harness reads one, since what would wake its
+/// session goes with the machine; and for a week awake from its writing,
+/// by `awake`, so a session parked and forgotten still ages out. A Mac's
+/// boot is its clock's zero, so there the week alone ends one, as for
+/// the harness, which a Mac tells of no boot either. A link is no
+/// marker. The session is the one the file is named for, whatever it
+/// holds, and the quest the one it says in `quest`, read whatever else
+/// it says. `quests` is where each quest's README is; `booted` and `now`
+/// are wall seconds.
+pub fn read(parked: &Path, quests: &Path, (booted, now): (f64, f64), awake: &Awake) -> Parks {
+    let mut found = Parks::default();
+    let entries = match fs::read_dir(parked) {
+        Ok(entries) => entries,
+        // No folder holds no marker, as on a machine whose sessions never
+        // park.
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return found,
+        Err(_) => {
+            found.untold.push(parked.to_path_buf());
+            return found;
+        }
+    };
+    for entry in entries {
+        // A listing that fails part way told of fewer markers than there
+        // are, which the folder is counted for.
+        let Ok(entry) = entry else {
+            found.untold.push(parked.to_path_buf());
+            break;
+        };
+        let path = entry.path();
+        if path.extension().is_none_or(|extension| extension != "json") {
+            continue;
+        }
+        let metadata = match fs::symlink_metadata(&path) {
+            Ok(metadata) => metadata,
+            // One gone since it was listed is a session woken, which
+            // what the readings before held says for five minutes more.
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            // One listed that can't be looked at still holds the session
+            // it is named for, since whether it's a file of this boot
+            // and this week went unread, and is counted.
+            Err(_) => {
+                if let Some(session) = path.file_stem().and_then(|name| name.to_str()) {
+                    found.sessions.insert(session.to_owned());
+                }
+                found.untold.push(path);
+                continue;
+            }
+        };
+        let written = metadata
+            .modified()
+            .ok()
+            .and_then(|at| at.duration_since(UNIX_EPOCH).ok())
+            .map(|since| since.as_secs_f64());
+        let holds =
+            written.is_some_and(|at| at >= booted && awake.since(at.min(now), now) <= HOLDS);
+        if !metadata.is_file() || !holds {
+            continue;
+        }
+        let mut told = written.is_some_and(|at| at - now <= AHEAD);
+        match path.file_stem().and_then(|name| name.to_str()) {
+            Some(session) => {
+                found.sessions.insert(session.to_owned());
+            }
+            None => told = false,
+        }
+        // A marker that can't be read as an object names no quest, so
+        // keeps of its quest's what a guard that read none kept, and is
+        // counted.
+        let said = says(&path);
+        let quest = said
+            .as_ref()
+            .and_then(serde_json::Value::as_object)
+            .map(|said| said.get("quest"));
+        match quest {
+            // A session parks with no quest loaded too.
+            Some(None | Some(serde_json::Value::Null)) => {}
+            // Held with a README or not, as before the README was asked
+            // for: it's asked for here as the survey begins and read
+            // again when the quest's scratch is walked, minutes on.
+            Some(Some(serde_json::Value::String(quest))) if QUEST_ID.is_match(quest) => {
+                told &= quests.join(quest).join("README.md").is_file();
+                found.quests.insert(quest.clone());
+            }
+            _ => told = false,
+        }
+        if !told {
+            found.untold.push(path);
+        }
+    }
+    found.untold.sort();
+    found
+}
+
+/// What the marker at `path` says, where it's a file of no more than
+/// `READ` bytes holding JSON: opened once, never through a link and
+/// never waited on, and read no further than that, so one swapped for a
+/// link or a pipe, or grown, since it was listed is read as neither.
+fn says(path: &Path) -> Option<serde_json::Value> {
+    // One that can't be opened or read says nothing, which its caller
+    // counts: it holds by its name alone.
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .ok()?;
+    if !file.metadata().ok()?.is_file() {
+        return None;
+    }
+    let mut text = Vec::new();
+    file.take(READ + 1).read_to_end(&mut text).ok()?;
+    if u64::try_from(text.len()).is_ok_and(|read| read > READ) {
+        return None;
+    }
+    serde_json::from_slice(&text).ok()
+}
+
+/// What each workspaces source of `config` that names markers reads of
+/// them, by the source's name: read once, as a survey or a look at the
+/// trees begins, so the scratch and the trees are judged by one reading
+/// taken beside the one of the processes. A session woken as a survey
+/// walked was otherwise read as neither parked nor running.
+pub fn read_each(config: &Config, clock: (f64, f64), awake: &Awake) -> BTreeMap<String, Parks> {
+    config
+        .sources
+        .iter()
+        .filter_map(|(name, source)| match source {
+            Source::Workspaces {
+                quests,
+                parked: Some(parked),
+                ..
+            } => Some((name.clone(), read(parked, quests, clock, awake))),
+            _ => None,
+        })
+        .collect()
+}
+
+/// When a reading first found a name's marker gone, in monotonic
+/// seconds, and nothing while a marker holds it.
+type Missed = Option<f64>;
+
+/// What markers held lately, by its source and its name, against when a
+/// reading first missed it.
+#[derive(Debug, Default)]
+pub struct Lingering {
+    sessions: HashMap<(String, String), Missed>,
+    quests: HashMap<(String, String), Missed>,
+}
+
+impl Lingering {
+    /// Notes what `read` holds at `now`, in monotonic seconds, and adds
+    /// to it what a marker held until a reading within the last five
+    /// minutes first found it gone: a daemon reads the markers each
+    /// minute, so what one held stays held until its session's record
+    /// can say it runs. The five minutes count from the first reading
+    /// that missed the marker, however long after the last that held
+    /// it: a survey may walk for an hour, and the readings of the step
+    /// after it, its look and each of its surveys, are the first that
+    /// could miss a session woken under it. One at an earlier second
+    /// than that first holds too, since a clock set back says nothing of
+    /// five minutes gone. A marker whose week ended lingers as one gone
+    /// does. Kept in memory alone: a guard that starts reads what the
+    /// markers say then.
+    pub fn hold(&mut self, read: &mut BTreeMap<String, Parks>, now: f64) {
+        for (source, parks) in read.iter() {
+            for session in &parks.sessions {
+                let name = (source.clone(), session.clone());
+                self.sessions.insert(name, None);
+            }
+            for quest in &parks.quests {
+                let name = (source.clone(), quest.clone());
+                self.quests.insert(name, None);
+            }
+        }
+        let read_now = |source: &str| read.get(source);
+        self.sessions.retain(|(source, session), missed| {
+            let held = read_now(source).is_some_and(|parks| parks.sessions.contains(session));
+            held || now - *missed.get_or_insert(now) <= LINGERS
+        });
+        self.quests.retain(|(source, quest), missed| {
+            let held = read_now(source).is_some_and(|parks| parks.quests.contains(quest));
+            held || now - *missed.get_or_insert(now) <= LINGERS
+        });
+        for (source, session) in self.sessions.keys() {
+            if let Some(parks) = read.get_mut(source) {
+                parks.sessions.insert(session.clone());
+            }
+        }
+        for (source, quest) in self.quests.keys() {
+            if let Some(parks) = read.get_mut(source) {
+                parks.quests.insert(quest.clone());
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::says;
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+    use std::time::Duration;
+
+    // `read` passes over a link and a pipe before it opens one, so what
+    // `says` refuses is one swapped in between the two: a link to a whole
+    // marker says nothing, and a pipe nobody writes to says nothing at
+    // once, where an open that waited would hold the guard's step for
+    // good. The pipe is read on a thread of its own, which a writer lets
+    // go where it did wait.
+    #[test]
+    fn a_marker_swapped_for_a_link_or_a_pipe_says_nothing_and_is_never_waited_on() {
+        let home = tempfile::tempdir().unwrap();
+        let whole = home.path().join("whole.json");
+        std::fs::write(&whole, r#"{"quest":"QEST-20200101-HELDAA"}"#).unwrap();
+        assert!(
+            says(&whole).is_some_and(|said| said["quest"] == "QEST-20200101-HELDAA"),
+            "a whole marker said nothing"
+        );
+        let link = home.path().join("link.json");
+        std::os::unix::fs::symlink(&whole, &link).unwrap();
+        assert_eq!(says(&link), None, "a marker was read through a link");
+        let pipe = home.path().join("pipe.json");
+        let name = CString::new(pipe.as_os_str().as_bytes()).unwrap();
+        assert_eq!(
+            unsafe { libc::mkfifo(name.as_ptr(), 0o600) },
+            0,
+            "no pipe could be made"
+        );
+        let (said, heard) = std::sync::mpsc::channel();
+        let read = pipe.clone();
+        let reader = std::thread::spawn(move || said.send(says(&read)));
+        let idle = Duration::from_secs(5);
+        let timed = test_pace::Timed::start();
+        let told = heard.recv_timeout(timed.allowed(idle));
+        if told.is_err() {
+            // Opened to write, which ends the reader's wait.
+            drop(std::fs::OpenOptions::new().write(true).open(&pipe));
+        }
+        reader.join().unwrap().unwrap();
+        assert_eq!(
+            told,
+            Ok(None),
+            "a pipe named as a marker was waited on or read: {}",
+            timed.said(idle)
+        );
+    }
+}

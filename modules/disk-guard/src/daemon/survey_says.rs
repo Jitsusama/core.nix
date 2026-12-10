@@ -15,7 +15,7 @@ pub(super) fn line(world: &mut World, at: f64) -> Line {
         spared: world.spared,
         reads: std::mem::take(&mut world.reads),
         unread: std::mem::take(&mut world.unread),
-        parked: world.parked,
+        parked: std::mem::take(&mut world.parked),
     }
 }
 
@@ -24,13 +24,20 @@ impl Guard {
     /// walked, the folders it spared and what it read of what. Only a
     /// daemon's own survey for its passes says so; a plan's, an
     /// explanation's and a status's say nothing. One that walked no root
-    /// and read nothing it can tell of has nothing to say.
+    /// and read nothing it can tell of has nothing to say, unless a
+    /// marker of a parked session told less than it should: that is said
+    /// whatever was walked, since nothing else says it.
     pub(super) fn say_survey(&mut self) {
         let Some(said) = self.survey_said.take() else {
             return;
         };
-        if let Line::Survey { walked, reads, .. } = &said
-            && (*walked > 0 || !reads.none())
+        if let Line::Survey {
+            walked,
+            reads,
+            parked,
+            ..
+        } = &said
+            && (*walked > 0 || !reads.none() || !parked.1.is_empty())
             && let Err(error) = self.journal.write(&said)
         {
             say!("disk-guard: journalling a survey: {error}");

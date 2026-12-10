@@ -231,9 +231,10 @@ pub enum Source {
     /// one JSON file per host listing the conversations it holds: a quest
     /// one of them names is worked on even while its host is down.
     /// `parked`, when given, is the harness's markers of the sessions it
-    /// parked, one JSON file per session naming its `session` and the
+    /// parked, one JSON file named for each session and naming the
     /// `quest` it had loaded: a session one of this boot and the last
-    /// week names goes on, and so does its quest.
+    /// week awake is named for goes on, and so does its quest
+    /// (`parks::read`).
     /// `shared` is the folders of mycelium's ledgers, one for each realm
     /// the machine joins, each holding a JSON file per shared quest naming
     /// the folders of its scratch it shares: none of those is offered, nor

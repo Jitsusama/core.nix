@@ -301,20 +301,38 @@ or launchd, and [`home.nix`][2] the account's.
   one that started then, told by its start ticks on Linux and by the
   second it noted on a Mac, or while a pi host's roster holds it, or
   while it is parked: an idle session ends its process, leaving a
-  marker that names it and its quest, until a message or a key wakes
-  it. On 10 December a guard took 2,511 entries a quest
+  marker named for it that names its quest, until a message or a key
+  wakes it. On 10 December a guard took 2,511 entries a quest
   had left beside its `tmp/` while its session was parked and no roster
   held it. A marker holds from the boot it was written in, as the
   harness reads one, since what would wake its session goes with the
-  machine, and for a week from its writing, so a session parked and
-  forgotten still ages out; a Mac says of no boot, to the guard as to
-  the harness, so there the week alone ends one. What a marker holds
-  is its quest's scratch, the trees its quest lists and the trees cut
-  for its session. A marker
-  that can't be read, the folder of them where that can't be, and one
-  naming a quest there's no README of keep no less than a guard that
-  read none kept, the last still holding the quest it names, and a
-  survey's line in the journal counts them. Known and left: a session
+  machine, and for a week awake from its writing, so a session parked
+  and forgotten still ages out, and a machine asleep through the week
+  wakes with its sessions as parked as it left them; a Mac says of no
+  boot, to the guard as to the harness, so there the week alone ends
+  one. What a marker holds is its quest's scratch, the trees its quest
+  lists and the trees cut for its session, and it stays held five
+  minutes past the first reading that finds the marker gone or its
+  week ended, however long after the last that held it, since a survey
+  may walk for an hour between the two and a step reads the markers
+  for its look and again for each survey: a session woken clears its
+  marker a moment before its record names its new process. The markers
+  are read
+  once for each survey and each look at who holds the trees, beside
+  the processes, so the scratch and the trees are judged by one
+  reading. A marker that can't be read as a JSON object or is past the
+  64 KiB that are read, the folder of them where that can't be, one
+  naming a quest by no id or one there's no README of and one dated
+  over an hour ahead keep no less than a guard that read none kept,
+  nor does one listed that can't be looked at, or a listing that fails
+  part way:
+  each still holds the session it is named for, and with it the quest
+  that session's record names, the record being the one named for the
+  session or saying it, and a quest named by an id is held with a
+  README or not, since one may be there by the time its scratch is
+  walked; a survey's line in the journal counts such markers and names
+  the first three. `src/parks.rs`
+  holds the reading. Known and left: a session
   ended outright leaves no marker, so its quest's scratch goes by the
   windows of a quest nobody works on, whichever machine's sessions
   might yet take the quest up; `disk-guard keeps` spares a folder
@@ -611,8 +629,9 @@ or launchd, and [`home.nix`][2] the account's.
   (`walk_read`) and what each source read beside them, by name
   (`reads`), a source that read nothing left out, and how many quests
   the markers of parked sessions held as worked on (`parked`) and how
-  many markers told less than one should (`parked_untold`), each left
-  out at none. On 8 December a
+  many markers told less than one should (`parked_untold`), with the
+  first three of them (`parked_untold_first`), each left out at none.
+  On 8 December a
   survey read 10 GB and no line said of what. A producer whose news its survey
   offered nothing, its folder gone, no folder, kept or holding a keep,
   keeps what it heard but is heard again only an hour on, as after a
@@ -2065,6 +2084,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |
 | `src/disks.rs`            | how hard each disk is written, and how worn              |
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
+| `src/parks.rs`            | the sessions the harness parked, and what each still holds |
 | `src/ledger.rs`           | what held each disk over two days, and what grew         |
 | `src/swap.rs`             | each day's most swap in use and on the disk, kept 30 days |
 | `src/least.rs`            | each day's least use of each disk, kept 30 days          |

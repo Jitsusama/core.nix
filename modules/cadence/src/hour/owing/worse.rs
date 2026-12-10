@@ -25,8 +25,9 @@ pub(super) fn kept(m: &Measure) -> Option<f64> {
 
 /// What the owner of `one`'s open ask is told at `now`, in the hour run on
 /// `date`, where `m` reads past the most they were told of it: this hour's
-/// figure against that one, with what the measure names, and how the ask
-/// closes, since it is the same ask. The ask takes the new figure and
+/// figure against that one, with what the measure names, quoted and
+/// counted as its first ask says it, and how the ask closes, since it is
+/// the same ask. The ask takes the new figure and
 /// words and is marked told this hour, so the question's id is kept with
 /// it and a reply naming its fix is heard; its time stays as it was given,
 /// so an owner not on it still goes late. An ask kept before the hour held
@@ -54,11 +55,7 @@ pub(super) fn told(
         || "no hour's figure was kept for it before".to_owned(),
         |most| format!("the most you were told of it before was {}", figure(most)),
     );
-    let names = if m.behind.is_empty() {
-        String::new()
-    } else {
-        format!(" This hour: {}.", m.behind.join("; "))
-    };
+    let names = super::behind(m).map_or_else(String::new, |named| format!(" This hour: {named}."));
     ask.most_told = Some(figured);
     ask.words.clone_from(&one.says);
     date.clone_into(&mut ask.last);
@@ -85,7 +82,9 @@ mod tests {
     /// Joel slowed in `minutes` of an hour, each wait named.
     fn slowed(minutes: f64) -> Measure {
         let mut m = measure(load::SLOWED, Class::Apps, minutes, Some(0.0));
-        m.behind = vec!["his apps over 2%: some min".to_owned()];
+        m.behind = ["his apps over 2%: some `min`", "two", "three", "four"]
+            .map(str::to_owned)
+            .to_vec();
         m
     }
 
@@ -110,10 +109,13 @@ mod tests {
         assert!(
             owner == "OWNER"
                 && text.contains(against)
-                && text.contains(" This hour: his apps over 2%: some min. ")
+                && text.contains(
+                    " This hour: \"his apps over 2%: some 'min'\"; \"two\"; \"three\"; and 1 \
+                     more. "
+                )
                 && text.contains("`cadence owe --done 'hour:joel-slowed' 'FIX'`"),
-            "the owner wasn't told this hour's figure against the last, what it names, or \
-             how the ask closes: {text}"
+            "the owner wasn't told this hour's figure against the last, what it names, \
+             quoted and counted as its first ask does, or how the ask closes: {text}"
         );
         mark_asked(&mut ledger, "OWNER", NOW + HOUR, "the-second-question");
         let [ask] = ledger.as_slice() else {

@@ -255,7 +255,13 @@ in
   # fifth is in no chunk, and the night says what was in no chunk before
   # and after. Metadata chunks are packed only with nobody there, and
   # a wait of theirs gives way to the data chunks once the room falls
-  # under the fifth.
+  # under the fifth. A night that ends with under that fifth in no chunk
+  # says the room it last read and the fifth at error priority, and
+  # keeps them with when it ended in the folder it is named until a night
+  # ends with the fifth or more: the disk is then short of room in no
+  # chunk, which df doesn't show. It ends as it otherwise would, since
+  # a unit left failed fails every switch that ends while it is, and
+  # its failed mark is gone at its next start with the disk as short.
   # The timer fires at 03:00, and the script itself balances only from
   # 01:00 to 06:00, ending a step still running at 06:00, since a laptop
   # asleep at 03:00 fires it on waking and a switch can fire it at any
@@ -270,10 +276,14 @@ in
   # The unit reads the accounts' runtime folders as root, so it sets
   # nothing that hides them, maps root to another account or runs it
   # as one: a folder it couldn't look in is taken for someone there,
-  # and the night ends failed for it.
+  # and the night ends failed for it. It names the folder the word of a
+  # night that ended short is kept in, which the night makes: asked of
+  # systemd as a state folder, one it couldn't make on a disk with no
+  # room for it would fail the unit before it balanced anything.
   config.systemd.services.chunks-given-back = {
     description = "Give back the chunks Btrfs holds empty";
     restartIfChanged = false;
+    environment.CHUNKS_GIVEN_BACK_STATE = "/var/lib/chunks-given-back";
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${chunksGivenBack}/bin/chunks-given-back /";

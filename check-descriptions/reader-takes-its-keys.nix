@@ -18,6 +18,9 @@
   :marks and the jumps on :ju, going to one on Return, a chosen row too long for them reading
   on in place, shows the command line's menu on :, narrowed
   by what's typed and chosen from with Tab, Shift+Tab, the arrows, Ctrl+N, Ctrl+P, Ctrl+E and
-  Ctrl+Y, the files after :e, runs the last line again on @: and an earlier one from :his, and
-  closes on :q; markdown files open in it
+  Ctrl+Y, the files after :e, runs the last line again on @: and an earlier one from :his,
+  fetches no picture a page others write names until :pic asks, and then those it names and
+  none added after, a page its link leads to waiting to be asked too, one named in words not
+  shown yet fetched only at an ask once they show, the ask before saying it asked for none,
+  and closes on :q; markdown files open in it
 ''

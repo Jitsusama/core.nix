@@ -342,6 +342,78 @@ does = "To the bracket's other end; after a count, to that percent of the lines"
 act = "bracket"
 group = "moving/blocks"
 
+# The places the cursor jumped from, kept as his editor keeps its jump
+# list: a search that found something, an end or a line a count names,
+# a row of the view, a paragraph, a bracket's other end, a part of the
+# screen and a row of the outline each leave the place they went from.
+# Back through them and forward again, a count that many places; or
+# back to where the last jump was made from, which is a jump itself,
+# so twice it's there and back. A place is found again by its line's
+# count and what the line reads, however much the cell has said since.
+# With no such place the cursor stays and the line says why. A mark of
+# his own names the cursor's place by a small letter, in place of any
+# the letter named, and going to one is a jump: by ' it's to the
+# line's first letter and by a backtick to the square, and where the
+# letter names none the line says so. After m either of those two keys
+# keeps where the cursor is as the place the last jump was made from.
+# A mark by a capital, a figure or a stop isn't here.
+[[key]]
+chord = "Ctrl+O"
+does = "Back through the places jumped from"
+act = "jump-back"
+group = "moving/jumps"
+
+[[key]]
+chord = "Ctrl+I"
+does = "Forward through the places jumped from"
+act = "jump-forward"
+group = "moving/jumps"
+
+[[key]]
+chord = "Tab"
+does = "Forward through the places jumped from"
+group = "moving/jumps"
+
+[[key]]
+chord = "' '"
+does = "Back to the line the last jump was made from"
+act = "last-jump"
+group = "moving/jumps"
+
+[[key]]
+chord = "` `"
+does = "Back to the place the last jump was made from"
+act = "last-jump"
+group = "moving/jumps"
+
+[[key]]
+chord = "m"
+does = "Name the cursor's place by the small letter typed after it"
+act = "set-mark"
+group = "moving/jumps"
+
+[[key]]
+chord = "'"
+does = "To the line of the place named by the letter typed after it"
+act = "go-to-mark"
+group = "moving/jumps"
+
+[[key]]
+chord = "`"
+does = "To the place named by the letter typed after it"
+act = "go-to-mark"
+group = "moving/jumps"
+
+[[key]]
+chord = "m '"
+does = "Keep the cursor's place as the one the last jump was made from"
+group = "moving/jumps"
+
+[[key]]
+chord = "m `"
+does = "Keep the cursor's place as the one the last jump was made from"
+group = "moving/jumps"
+
 # To a row of the view, which stays where it is, as his editor's H, M
 # and L go: with its margin of four lines the first stops four rows
 # under the view's first and the last four over its last, but at an end

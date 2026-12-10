@@ -9022,6 +9022,8 @@ onLinux {
                       "        let kept = match fs::read_to_string(self.carry_from(from, id).join(TAKEN_BACK)) {"
                       "            let since = self.carry_from(&name, id).join(GIVEN_SINCE);"
                       "        let pair = self.carry_from(worker, id);"
+                      "        let kept = fs::read_to_string(self.carry_from(worker, id).join(ABOVE));"
+                      "        let pair = self.carry_from(worker, id);"
                       "        let noted = || fs::read(self.carry_from(worker, id).join(CARRYS_GIFT));"
                       "        let pair = self.carry_from(worker, id);"
                       "        let mark = skiff.places.carry_from(\"tern\", QUEST).join(CARRY_HOME);"
@@ -9068,6 +9070,8 @@ onLinux {
                     says = "\"siblings\"";
                     lines = [
                       "        self.state.join(\"siblings\").join(machine).join(id)"
+                      "        let workers = match fs::read_dir(self.state.join(\"siblings\")) {"
+                      "        let pairs = match fs::read_dir(self.state.join(\"siblings\").join(worker)) {"
                       "        let siblings = self.state.join(\"siblings\");"
                       "        let quests = match fs::read_dir(self.state.join(\"siblings\").join(machine)) {"
                       "        let siblings = self.state.join(\"siblings\");"
@@ -14703,12 +14707,25 @@ onLinux {
     # Whether `text` holds `mark`, by splitting at it, since lib.hasInfix's
     # regex over a whole source file overflows Nix's stack.
     marked = mark: text: builtins.length (builtins.split (lib.escapeRegex mark) text) > 1;
-    unmarked = lib.concatMap (
+    # What each of `rows` lacks: the file it names, or a mark in it. A file
+    # that is gone is said, not read, since reading it stops the evaluation
+    # of every check here with nix's words in place of these.
+    lacking = lib.concatMap (
       call:
-      map (mark: "${named call.file} holds no ${mark}") (
-        lib.filter (mark: !marked mark (builtins.readFile call.file)) call.marks
-      )
-    ) calls;
+      if !builtins.pathExists call.file then
+        [ "${named call.file} is gone" ]
+      else
+        map (mark: "${named call.file} holds no ${mark}") (
+          lib.filter (mark: !marked mark (builtins.readFile call.file)) call.marks
+        )
+    );
+    unmarked = lacking calls;
+    # What is said where a mark is gone from the file its row names.
+    moved =
+      "Calls to mycelium are no longer as modules/mycelium/callers.nix holds them: "
+      + lib.concatStringsSep "; " unmarked
+      + ". Change each call's row to the call as it is now, "
+      + "and the call too if the lock refuses it.";
     # A table for each caller's file, a line a call, as the script reads it.
     tables = lib.mapAttrs (
       _file: own:
@@ -14785,19 +14802,59 @@ onLinux {
         + "modules/mycelium/sources.nix names ${lib.concatStringsSep " " sources} and the states "
         + "mycelium takes are ${lib.concatStringsSep " " states}"
       );
-      assert lib.assertMsg (unmarked == [ ]) (
-        "Calls to mycelium are no longer as modules/mycelium/callers.nix holds them: "
-        + lib.concatStringsSep "; " unmarked
-        + ". Change each call's row to the call as it is now, "
-        + "and the call too if the lock refuses it."
-      );
       pkgs.runCommandLocal "mycelium-takes-its-callers-words" { } ''
+        ${lib.optionalString (unmarked != [ ]) ''
+          echo ${lib.escapeShellArg moved}
+          exit 1
+        ''}
         failed=
         ${asks}
         bash ${./takes-each-receptor-s-say.sh} ${mycelium} ${sayings} || failed=1
         [ -z "$failed" ]
         touch $out
       '';
+
+    # Each call's marks are in the file its row in callers.nix names, asked
+    # apart from the locked program. The check above says the same first,
+    # but builds mycelium, so it waits for a gate or the net; this one reads
+    # the tree's text alone, so `merge-net ready` builds it at what a head
+    # lands as (tools/merge-net/at-the-merge.txt), which is where a row and
+    # the file it marks meet when two changes moved them apart. On 10
+    # December a lock added two rows marking pineapple's calls, a change cut
+    # before it rewrote those calls, each passed its own gate, and main's
+    # check of its callers' words stopped evaluating at the second merge.
+    every-call-to-mycelium-is-where-its-row-says =
+      holds "every-call-to-mycelium-is-where-its-row-says" moved
+        (unmarked == [ ]);
+
+    # What reads the rows is held on two planted ones: a mark this file
+    # holds beside one it lacks, and a file that isn't there. A reading
+    # that found every mark, or none, or threw on the file, fails here.
+    a-call-s-row-names-what-its-file-lacks =
+      let
+        absent = "a mark no line of " + "callers.nix holds";
+        said = lacking [
+          {
+            file = ./callers.nix;
+            marks = [
+              "holds = file: marks: command: words: {"
+              absent
+            ];
+          }
+          {
+            file = ./no-such-callers.nix;
+            marks = [ "anything" ];
+          }
+        ];
+        meant = [
+          "modules/mycelium/callers.nix holds no ${absent}"
+          "modules/mycelium/no-such-callers.nix is gone"
+        ];
+      in
+      holds "a-call-s-row-names-what-its-file-lacks" (
+        "Two planted rows were read as lacking ${builtins.toJSON said}, "
+        + "where they lack ${builtins.toJSON meant}."
+      ) (said == meant);
 
     # The script that runs each saying is held too
     # (tests/takes-each-receptor-s-say.sh): on a stand-in mycelium that

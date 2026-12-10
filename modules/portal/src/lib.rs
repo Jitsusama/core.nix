@@ -50,6 +50,7 @@ pub mod folds;
 pub mod frame;
 mod handed;
 pub mod help;
+mod jumps;
 pub mod keys;
 pub mod language;
 pub mod last;

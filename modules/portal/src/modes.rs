@@ -40,6 +40,7 @@ use crate::verbs;
 
 mod command;
 mod ending;
+mod jumping;
 mod lettered;
 mod registered;
 mod rows;
@@ -47,6 +48,7 @@ mod selecting;
 mod wheel;
 mod yanking;
 
+pub use jumping::Jump;
 pub use selecting::{Object, Of, Span};
 pub use yanking::Taken;
 
@@ -386,6 +388,13 @@ pub enum Does {
         back: bool,
         times: u32,
     },
+    /// Normal's cursor goes through the places it jumped from, or
+    /// back to the last of them.
+    Jump(Jump),
+    /// The square Normal's cursor is on is named by a small letter,
+    /// as a mark of his own, or with none is kept as the place a
+    /// jump was made from.
+    Mark(Option<char>),
     /// The finder's list goes out a level, to the list that names
     /// each thing it lists.
     Out,
