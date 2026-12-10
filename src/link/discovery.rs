@@ -226,7 +226,9 @@ pub struct SshFile {
 /// way is kept under the name as heard from the machine that made
 /// this one, by a record laid as this machine was made, or from
 /// the named machine itself, weighed as the line is first dialled
-/// and, where none is by then, by each link over it after: a name
+/// and by each link over it as it opens, whether or not one bore
+/// it out by then, and so too where the line passed to this file
+/// from another: a name
 /// written beneath a way a sibling passed on is that sibling's
 /// word, and would have the far end taken as the machine named on
 /// it (the owner's bar on images whose script names a sibling's
@@ -432,7 +434,9 @@ impl Reading {
 /// node stops. A line two files name is dialled for the first of them
 /// to be read naming it, so at one read for the one given first. Once
 /// that file names it no longer, the line is the first other file's
-/// that names it at that read, its link going on; where none does, or
+/// that names it at that read, its link going on, held from its next
+/// link as that file names the machine it reaches
+/// ([`Followed::takes`]); where none does, or
 /// the one that did can't be read, its link ends, and should a file
 /// come to name it, the next read dials it afresh, never the same
 /// read, so the link that ends is over before its machine is dialled
@@ -485,13 +489,16 @@ fn follow(
                     if ended.contains(&described) || !dialled.insert(described.clone()) {
                         continue;
                     }
-                    // Named here and at no read after: a name is
-                    // read as its line is first dialled, so nothing
-                    // is said of one dialled already.
+                    // Named here, and after only as its line passes
+                    // to another file: a name is read as a file takes
+                    // its line, so nothing is said of one dialled
+                    // already.
                     let dial = match dial {
                         Way::Ssh(ssh) => {
                             let ssh = file.lined(ssh, &text);
-                            Way::Ssh(file.weighed(ssh).await)
+                            let ssh = file.weighed(ssh).await;
+                            file.keeps(&described, &ssh);
+                            Way::Ssh(ssh)
                         }
                         dial @ Way::Program(_) => dial,
                     };
@@ -511,11 +518,14 @@ fn follow(
 /// Passes the line `gone`, which the file at `from` of `files` names
 /// no longer, to the first other of them that was read this time and
 /// names it, with what names its machine, `naming`, so its link goes
-/// on as that file's. One that can't be read takes none, since nothing
-/// could take the line out of it after. Where no other names it, its
-/// machine is named no longer, its link ends, and the line comes back.
+/// on as that file's, held from its next link as that file names the
+/// machine it reaches ([`Followed::takes`]). One that can't be read
+/// takes none, since nothing could take the line out of it after.
+/// Where no other names it, its machine is named no longer, its link
+/// ends, and the line comes back.
 fn passed_on(files: &mut [Followed], from: usize, gone: String, naming: Naming) -> Option<String> {
     let left = files[from].file.display().to_string();
+    let lined = files[from].records.remove(&gone);
     let other = files
         .iter_mut()
         .enumerate()
@@ -530,6 +540,9 @@ fn passed_on(files: &mut [Followed], from: usize, gone: String, naming: Naming) 
         "the links file {left} no longer names {gone}, which {} names, so its link goes on",
         other.file.display()
     );
+    if let Some((destination, lined)) = lined {
+        other.takes(&gone, destination, lined);
+    }
     other.filed.takes(gone, naming);
     None
 }
@@ -548,8 +561,16 @@ struct Followed {
     lines: Lines,
     /// What the last read that took it named, each as it is known.
     named: HashSet<String>,
+    /// What it said at the last read that took it.
+    said: String,
     /// What names each machine dialled from it.
     filed: Filing,
+    /// The name of the machine each SSH line that is this file's
+    /// reaches, dialled from it or passed to it, by how the line is
+    /// known, with the destination it dials: the record its dial
+    /// reads, told what another file gives as the line passes to it
+    /// ([`Self::takes`]).
+    records: HashMap<String, (String, Lined)>,
     /// The record of which machine made this one, where this is
     /// the file written from the ways the node holds, whose names
     /// are weighed by them ([`Self::weighed`]).
@@ -574,7 +595,9 @@ impl Followed {
             unreadable: None,
             lines: Lines::default(),
             named: HashSet::new(),
+            said: String::new(),
             filed: Filing::default(),
+            records: HashMap::new(),
             from_ways: None,
         }
     }
@@ -611,6 +634,7 @@ impl Followed {
         let still = taken.lines.iter().map(String::as_str);
         let still = still.chain(self.lines.unended());
         self.named = still.filter_map(|line| reading.described(line)).collect();
+        self.said.clone_from(&taken.said);
     }
 
     /// Each line dialled from the file that `taken`, the read just
@@ -651,14 +675,59 @@ impl Followed {
     /// a write caught part-way, with the name cut short or one that
     /// was to be taken out, and the log says that the once too,
     /// each with what has the name read anew. No read after judges
-    /// the line again, whatever its file says by then: it stays
-    /// held as it was dialled, and nothing is said of it
-    /// (our council 000038: F1, F9, F14 and F18).
+    /// the line again while it is this file's, whatever the file
+    /// says by then: it stays held as it was dialled, and nothing
+    /// is said of it (our council 000038: F1, F9, F14 and F18). It
+    /// is judged anew only as it passes to another file
+    /// ([`Self::takes`]).
     fn lined(&mut self, ssh: Ssh, said: &str) -> Ssh {
-        if names_unended(said, &ssh.destination) {
+        Ssh {
+            lined: Some(self.gives(&ssh.destination, said)),
+            ..ssh
+        }
+    }
+
+    /// Keeps the record that names the machine `ssh` reaches, the
+    /// dial of the line known as `described` as this file names it,
+    /// for the file the line may pass to ([`Self::takes`]).
+    fn keeps(&mut self, described: &str, ssh: &Ssh) {
+        if let Some(lined) = &ssh.lined {
+            let kept = (ssh.destination.clone(), lined.clone());
+            self.records.insert(described.to_owned(), kept);
+        }
+    }
+
+    /// Takes the line known as `gone`, which dials `destination`,
+    /// as the file it was the line of lets it go: `lined`, the
+    /// record its dial reads, is told what this file gives the
+    /// machine it reaches by what it said at this read, so the next
+    /// link over the line is held as this file has it, and the one
+    /// that stands is held as it opened ([`Lined::passes`]). A name
+    /// this file gives where it is the one written from the ways
+    /// the node holds waits for a way kept to bear it out, as the
+    /// link that opens weighs it ([`Lined::awaiting`]): nothing
+    /// weighs it here, since no link is held by it until one opens.
+    fn takes(&mut self, gone: &str, destination: String, lined: Lined) {
+        let said = self.said.clone();
+        let mut gives = self.gives(&destination, &said);
+        if self.from_ways.is_some()
+            && let Some(name) = gives.holds().map(str::to_owned)
+        {
+            gives = Lined::awaiting(name);
+        }
+        lined.passes(&gives, self.file.display().to_string());
+        self.records.insert(gone.to_owned(), (destination, lined));
+    }
+
+    /// What the file, which said `said` at this read, gives the
+    /// machine its line to `destination` reaches: the one name it
+    /// gives, as its writer's word, or none, by the rules of
+    /// [`Self::lined`], with what the log is told the once.
+    fn gives(&mut self, destination: &str, said: &str) -> Lined {
+        if names_unended(said, destination) {
             if self
                 .misread
-                .insert(format!("# {} is named, unended", ssh.destination))
+                .insert(format!("# {destination} is named, unended"))
             {
                 said!(
                     "the links file {} gives the machine {} reaches a name on a last line no \
@@ -666,17 +735,14 @@ impl Followed {
                      nothing for, until it is taken out of its files for two reads and put \
                      back, or the node starts again",
                     self.file.display(),
-                    ssh.destination
+                    destination
                 );
             }
-            return ssh;
+            return Lined::unnamed();
         }
-        let names = named_in(said, &ssh.destination);
+        let names = named_in(said, destination);
         if names.len() > 1 {
-            if self
-                .misread
-                .insert(format!("# {} is named", ssh.destination))
-            {
+            if self.misread.insert(format!("# {destination} is named")) {
                 let names: Vec<String> = names.into_iter().collect();
                 said!(
                     "the links file {} gives the machine {} reaches more than one name, {}: \
@@ -684,16 +750,16 @@ impl Followed {
                      until it is taken out of its files for two reads and put back, or the \
                      node starts again",
                     self.file.display(),
-                    ssh.destination,
+                    destination,
                     names.join(", ")
                 );
             }
-            return ssh;
+            return Lined::unnamed();
         }
-        Ssh {
-            lined: names.into_iter().next().map(Lined::held),
-            ..ssh
-        }
+        names
+            .into_iter()
+            .next()
+            .map_or_else(Lined::unnamed, Lined::held)
     }
 
     /// `ssh`, the dial of a line of this file as [`Self::lined`]
