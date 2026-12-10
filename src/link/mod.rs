@@ -1869,11 +1869,13 @@ async fn run_paced(
     // A name the file written from the ways gives, which no way kept
     // bore out as its line was first dialled, is weighed again here
     // and as the ways kept change after ([`End::bear_out`]): where
-    // one bears it out by now the far end is held to it before its
-    // hello, as one whose name held from the first.
+    // one bears it out by now, at the address this line reached, the
+    // far end is held to it before its hello, as one whose name held
+    // from the first.
     let mut awaited = None;
     if once_held == Dialled::Line {
-        awaited = reached::Awaited::of(lined.as_ref(), &other.machine, shares.as_ref());
+        let at = reached.as_deref();
+        awaited = reached::Awaited::of(lined.as_ref(), &other.machine, at, shares.as_ref());
     }
     if let Some(waits) = awaited.as_mut()
         && waits.holds_now(true).await
@@ -11476,8 +11478,9 @@ impl<S: Store> End<S> {
     /// Weighs again the name the file written from the ways this
     /// node holds gives the line that reached the other end, where
     /// no way kept bore it out as the line was first dialled or as
-    /// the link opened ([`reached::Awaited`]). Once one does, the
-    /// far end is held to that name as if from the first, which the
+    /// the link opened ([`reached::Awaited`]). Once one does, at the
+    /// address the line reached, the far end is held to that name
+    /// for as long as this link stands, as if from the first, which the
     /// log says where no way kept speaks against it, and else once
     /// none does ([`Self::judge_again`]). A room started while its
     /// ways were a day unsaid held such a line to no name until its

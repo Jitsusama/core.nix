@@ -4462,12 +4462,17 @@ Three seams shape a link:
   dialled, the line is dialled held to no name, as an unended
   one is, and the log says so each time such a line is dialled,
   with why. Such a name waits: each link over the line weighs
-  it again as it opens and as the ways kept change, and holds
-  its far end to the name from the moment a way kept bears it
-  out, said in the log as a name that holds as a link opens is.
-  It is only ever weighed upward: a name that holds is never let
-  go while its line stays dialled. A file lying elsewhere names
-  as its writer says. Or a
+  it again as it opens, as the ways kept change and each minute
+  after, and holds its far end to the name from the moment a
+  way kept bears it out and is at the address the line reached,
+  said in the log as a name that holds as a link opens is. A
+  way kept under the name at another address bears nothing out
+  for the machine at this one, whoever it was heard from, and
+  the log says why a name waits still as that changes. It is
+  only ever weighed upward: a name that held as its line was
+  first dialled holds while the line stays dialled, and one a
+  link bears out holds while that link stands. A file lying
+  elsewhere names as its writer says. Or a
   provider's program
   (`--via PROGRAM:PLACE`, or a line of `--vias-file PATH`, which the
   node reads again every 30 seconds and dials each line it hasn't
