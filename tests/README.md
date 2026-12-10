@@ -99,7 +99,9 @@ reader.
   folder and none above it for its account alone and saying so as it
   starts; a name not whole from the root said and left out; one
   whose disk isn't there made nowhere, the node starting all the
-  same; and the flag's folder kept over the one its unit said
+  same; the flag's folder kept over the one its unit said; and
+  `holds kept` printing a line a session kept, and ending by a code
+  of its own where no node answers
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
 - `hours.rs`: `balance --hours` saying, from the readings `--follow`

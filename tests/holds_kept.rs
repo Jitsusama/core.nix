@@ -226,3 +226,38 @@ fn holds_kept_prints_a_line_for_each_session_the_node_keeps() {
     }
     drop(node);
 }
+
+// A hand, a unit or an agent that asks which holds a node keeps must
+// tell a machine where no node answers from a node that refused. On
+// 10 December 2026 a hand on a room, run with no runtime folder,
+// looked for its node in the temporary folder, found none, and ended
+// 1, as every refusal did and as a build from before the word did
+// for a hold named «kept»: nothing told the three apart. A node that
+// isn't there now ends as what is needed isn't answering (69), with
+// the socket it was looked for at on stderr and nothing on stdout.
+#[test]
+fn holds_kept_where_no_node_answers_ends_by_a_code_of_its_own_and_names_the_socket() {
+    let home = home();
+    let home = home.path();
+
+    let told = mycelium(home, &["holds", "kept"])
+        .env_remove("MYCELIUM_HELD")
+        .env_remove("MYCELIUM_REALM")
+        .output()
+        .expect("holds kept runs");
+    let (out, err) = (
+        String::from_utf8_lossy(&told.stdout),
+        String::from_utf8_lossy(&told.stderr),
+    );
+    assert_eq!(
+        told.status.code(),
+        Some(69),
+        "it ends as its node not answering, not as a refusal: {err}"
+    );
+    let socket = home.join("r").join("mycelium").join("work.sock");
+    assert!(
+        err.contains(&format!("no node answers at {}", socket.display())),
+        "and names the socket it looked at: {err}"
+    );
+    assert!(out.is_empty(), "and prints no line: {out}");
+}
