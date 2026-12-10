@@ -110,6 +110,21 @@ async fn stopped_with_ours(
     asked_and_answers(link, (first + 1, "stop"), "stopped").await;
 }
 
+/// The next ask the link is handed, which must be ask `ask`, to
+/// list wren's starts; wren's link answers something other than how
+/// they stand, so the node can't tell whether they are stopped.
+async fn asked_and_tells_nothing(
+    (lines, writing): &mut (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf),
+    ask: u64,
+) {
+    assert_eq!(
+        heard(lines).await,
+        json!({"ask": ask, "asked": {"StartsOf": "list"}}),
+        "the link that reaches wren is handed it"
+    );
+    said(writing, &json!({"ask": ask, "reply": stand(false)})).await;
+}
+
 /// Holds that the next thing the link is handed is ask `ask` and is
 /// what the person asks of wren by name now, a stop's record
 /// dropped: so the node asked wren nothing of its starts meanwhile.
@@ -251,6 +266,40 @@ async fn a_stop_said_twice_asks_a_room_once() {
     stopped_with_ours(&mut link, 0).await;
     assert_eq!(starts(&person, "stop").await, stand(true));
     asked_nothing_before(&shared, &mut link, 2).await;
+}
+
+#[tokio::test]
+async fn a_room_whose_answer_told_nothing_is_asked_once_however_many_others_link() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut link = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    asked_and_tells_nothing(&mut link, 0).await;
+    // Another machine's link takes its asks while the stop stands:
+    // that machine is asked, and wren, whose link is the one it was
+    // asked through already, is asked nothing more.
+    let finch =
+        json!({"Carry": {"machine": "finch", "reopens": true, "starts_of": true, "stops": true}});
+    let (mut others, _writing) = carried(&shared, &finch).await;
+    assert_eq!(
+        heard(&mut others).await,
+        json!({"ask": 0, "asked": {"StartsOf": "list"}}),
+        "the link that reaches finch is handed it"
+    );
+    asked_nothing_before(&shared, &mut link, 1).await;
+}
+
+#[tokio::test]
+async fn a_room_whose_answer_told_nothing_is_asked_again_at_the_persons_next_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut link = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    asked_and_tells_nothing(&mut link, 0).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    stopped_with_ours(&mut link, 1).await;
 }
 
 #[tokio::test]
