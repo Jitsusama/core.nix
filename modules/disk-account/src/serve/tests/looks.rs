@@ -231,3 +231,59 @@ fn a_whole_read_stands_until_a_file_or_a_tenth_of_a_gib_moves() {
          isn't the one read again"
     );
 }
+
+// A guard keeps its files whenever it likes, and a whole read takes a
+// while. What the read is held against is a look taken before it began,
+// so a file kept while it ran shows as moved at the next look, whether
+// or not the read took it in; a look taken after would hide it until
+// the guard wrote again.
+#[test]
+fn a_file_kept_while_the_disks_are_read_is_seen_at_the_next_look() {
+    let served = Served::disks(&[]);
+    served.set(|set| set.writes = Some(served.env.state.join("swap.json")));
+    served.listed();
+    assert_eq!(
+        served.reads(),
+        1,
+        "the list read the case's disk whole once"
+    );
+    assert!(
+        served.looked(160.0),
+        "a file kept while the disk was read whole wasn't seen at the next look"
+    );
+    assert!(
+        !served.looked(220.0),
+        "a look after the read that followed it read the disk whole again"
+    );
+}
+
+// A page opens and closes watches as its views come and go, and each
+// wakes the loop. The look stays due when it was: were each wake to put
+// it a pace on, a page busier than the pace would never be looked for.
+#[test]
+fn a_look_stays_due_while_watches_begin_and_end() {
+    let served = Served::disks(&[]);
+    let mut watching = served.client();
+    watching.ask(&json!({"id": 7, "ask": "watch", "kind": "disk-account"}));
+    let (holder, socket) = (Arc::clone(&served.holder), served.socket.clone());
+    let Served {
+        root: _root, wakes, ..
+    } = served;
+    // The loop goes on looking past the case's end, as its channel does.
+    std::thread::spawn(move || looking(&holder, &wakes, Duration::from_millis(300)));
+    let mut busy = Client::connect(&socket);
+    let ends = Instant::now() + Duration::from_secs(10);
+    let looked = loop {
+        busy.ask(&json!({"id": 8, "ask": "watch", "kind": "disk-account"}));
+        busy.ask(&json!({"id": 8, "ask": "unwatch"}));
+        let health = busy.ask(&json!({"id": 9, "ask": "health"}));
+        if !health["looked_at"].is_null() || Instant::now() > ends {
+            break health["looked_at"].clone();
+        }
+    };
+    assert_eq!(
+        looked,
+        json!(100.0),
+        "no look came while watches began and ended more often than its pace"
+    );
+}

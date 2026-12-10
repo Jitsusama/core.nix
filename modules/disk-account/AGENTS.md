@@ -71,8 +71,9 @@ held for them.
   a disk is read, the account itself. None waits on the wall but the one
   proving the loop looks by itself.
 - The guard's own suite holds that each of the seven files moves a field
-  of the account (`tests/guard/account_kept_files.rs` there): add a
-  file the account reads to `cli::account_kept_files`, and to that case.
+  of the account
+  (`modules/disk-guard/tests/guard/account_kept_files.rs`): add a file
+  the account reads to `cli::account_kept_files`, and to that case.
 
 [accounting]: ../disk-guard/src/cli/accounting.rs
 [daemons]: ../../docs/daemons.md

@@ -49,6 +49,8 @@ struct Set {
     answer: Option<Value>,
     /// Whether a whole read fails.
     fails: bool,
+    /// A kept file the next whole read finds written as it reads.
+    writes: Option<PathBuf>,
     /// How many disks were read whole.
     reads: usize,
 }
@@ -74,6 +76,9 @@ fn reads(set: &Arc<Mutex<Set>>) -> Reads {
                 set.reads += 1;
                 if set.fails {
                     return Err(io::Error::other("the case has it fail"));
+                }
+                if let Some(kept) = set.writes.take() {
+                    std::fs::write(kept, PEAKS)?;
                 }
                 set.answer.clone()
             };
@@ -112,6 +117,7 @@ impl Served {
             used: Some(HELD),
             answer: None,
             fails: false,
+            writes: None,
             reads: 0,
         }));
         let (shared, holder, wakes) = serving(env.clone(), disks, reads(&set));
