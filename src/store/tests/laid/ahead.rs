@@ -147,3 +147,59 @@ fn the_fake_gives_a_seen_two_days_ahead_way_at_the_sweep_after_it() {
         "its seen is the one this sweep was handed"
     );
 }
+
+// The read that was not moved: a past mark with a seen is a killed
+// run's as much as a hand's, and its time down counts as seen.
+#[test]
+fn a_past_mark_with_a_seen_stands_as_laid_at_a_starts_sweep() {
+    let (_dir, store, file) = laid_with(&json!({
+        "unreachableSince": now() - 2 * HOUR,
+        "unreachableSeen": now() - HOUR,
+        "unreachableSeenFor": 5,
+    }));
+    let laid = fs::read(&file).expect("as laid");
+
+    out_of_reach_of_unclaimed(&store, now()).expect("swept as a node's start sweeps");
+
+    assert_eq!(fs::read(&file).expect("still there"), laid, "byte for byte");
+}
+
+// A link stamps each drop a millisecond past the one before, so a
+// burst of them stamps ahead of the clock the sweep reads.
+#[test]
+fn a_mark_half_a_minute_ahead_of_the_clock_stands_as_laid_at_a_starts_sweep() {
+    let ahead = now() + MINUTE / 2;
+    let (_dir, store, file) = laid_with(&json!({
+        "unreachableSince": ahead,
+        "unreachableSeen": ahead,
+    }));
+    let laid = fs::read(&file).expect("as laid");
+
+    out_of_reach_of_unclaimed(&store, now()).expect("swept as a node's start sweeps");
+
+    assert_eq!(fs::read(&file).expect("still there"), laid, "byte for byte");
+}
+
+// A stop's sweep is handed when its run began, which a mark made in
+// the run is later than: read against that, it would be made anew.
+#[test]
+fn a_mark_made_in_the_run_keeps_its_since_at_the_stops_sweep() {
+    let left = now() - 10 * MINUTE;
+    let (_dir, store, _file) = laid_with(&json!({
+        "unreachableSince": left,
+        "unreachableSeen": left,
+    }));
+
+    let at = now();
+    crate::store::stop_seeing_out_of_reach(&store, at - HOUR, at)
+        .expect("swept as a node's stop sweeps");
+
+    let said = body(&store);
+    assert_eq!(said["unreachableSince"], json!(left), "its since stands");
+    assert_eq!(said.get("unreachableSeen"), None, "its seen is put away");
+    assert_eq!(
+        said["unreachableSeenFor"],
+        json!(at - left),
+        "as the ten minutes this run saw it gone"
+    );
+}
