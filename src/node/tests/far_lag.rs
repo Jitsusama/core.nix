@@ -235,3 +235,39 @@ async fn a_lane_elsewhere_with_no_mark_of_a_turn_is_idle_from_when_its_word_was_
         "the one whose word reads past the half hour, and not the other"
     );
 }
+
+/// How each session of `skiff`'s records says it stands, by its id:
+/// none where its record says no standing.
+fn shown_standing(skiff: &Shared<Memory>) -> BTreeMap<String, Option<String>> {
+    use crate::daemon::Holds as _;
+    (skiff.records("session").unwrap_or_default().into_values())
+        .filter_map(|record| {
+            let said = record.value();
+            let standing = said.get("standing").and_then(Value::as_str);
+            Some((
+                said.get("id")?.as_str()?.to_owned(),
+                standing.map(str::to_owned),
+            ))
+        })
+        .collect()
+}
+
+// A session another machine says runs is shown as running only
+// where its word was written since this machine booted: one whose
+// word is from before the boot has a record that says no standing,
+// though its machine may say it runs still and only its time is
+// behind.
+#[tokio::test]
+async fn a_session_elsewhere_whose_word_is_from_before_this_boot_is_shown_no_standing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    word_elsewhere(&store, "0e51", "kestrel", "2025-01-01T00:00:00Z");
+    word_elsewhere(&store, "0e52", "kestrel", &back(0));
+    let skiff = started(dir.path(), &store);
+    let shown = shown_standing(&skiff);
+    assert_eq!(
+        (shown.get("0e51"), shown.get("0e52")),
+        (Some(&None), Some(&Some("running".to_owned()))),
+        "each has a record, and the one written since the boot alone says it runs"
+    );
+}
