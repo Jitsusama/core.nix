@@ -32496,6 +32496,30 @@ mod tests {
         );
     }
 
+    // The lead's term (10 December 2026): the dial of the machine
+    // that keeps copies itself goes on as it did. It is one of the
+    // node's own, which names no machine, said or kept, so nothing
+    // the loop does by a way's name after a dial reaches it: held
+    // here before the change that quiets the ways that do name it.
+    #[tokio::test(start_paused = true)]
+    async fn a_way_that_names_no_machine_moves_nothing_under_the_name_for_copies() {
+        let (dialled, dials) = mpsc::unbounded_channel();
+        let store = told_wren_keeps_copies(Readiness::Stopped);
+        let turned =
+            refused::Said::TurnedAway("someone@wren: Permission denied (publickey).".to_owned());
+        let way = Saying {
+            said: turned,
+            ..Saying::gone(dialled, false)
+        };
+        let said = ["turned this machine away"];
+        let (wren, claims) = after_a_dial_of(way, &store, dials, &said).await;
+        assert_eq!(
+            (wren.state, wren.stopped.map(|stopped| stopped.by), claims),
+            (Readiness::Stopped, Some("wren is TERMINATED".to_owned()), 0),
+            "its record reads stopped as it did, and no claim of the name is tried"
+        );
+    }
+
     #[tokio::test]
     async fn a_given_machine_no_longer_named_has_its_link_ended() {
         let dir = tempfile::tempdir().expect("a temporary folder");
