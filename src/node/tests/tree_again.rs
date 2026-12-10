@@ -7,7 +7,7 @@
 //! lines are laid as JSON, as a node of any build keeps them, and
 //! the holder is a stand-in that says what it was given.
 
-use super::begins_again::{asked, begun, booted, left_by_a_boot, looks_and_begins_none};
+use super::begins_again::{asked, begun, booted, left_by_a_boot, line, looks_and_begins_none};
 use super::*;
 
 /// A name a start here gives a tree it has cut, and a zone.
@@ -249,8 +249,9 @@ async fn a_session_begun_again_in_a_tree_and_not_here_ten_minutes_on_is_said_onc
     let said = crate::lines::said()[before..].join("\n");
     let told = format!(
         "s-long, begun again at {long} in the tree {NAME} cut for {ZONE}, isn't here ten \
-         minutes on: its command runs only once that tree is entered, so where it couldn't \
-         be cut nothing ran. It isn't asked again before this machine next boots"
+         minutes on, and no presence of it here says whether it ran since: its command \
+         runs only once that tree is entered, so where it couldn't be cut nothing ran. It \
+         isn't asked again before this machine next boots"
     );
     assert_eq!(said.matches(&told).count(), 1, "said once: {said}");
     assert!(
@@ -300,5 +301,175 @@ async fn a_tree_that_cant_be_kept_starts_its_hold_all_the_same_and_the_log_says_
     assert!(
         !held.exists() && kept == 0,
         "and no tree is laid anywhere in its place"
+    );
+}
+
+/// Has the line `dir` keeps of the hold `id` say its session was
+/// last asked `minutes` before now.
+fn asked_ago(dir: &Path, id: &str, minutes: i64) {
+    let mut kept = line(dir, id).expect("its line");
+    let at = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(minutes);
+    kept["again"]["at"] = json!(at.to_string());
+    let file = dir.join("comes-back").join(format!("{id}.json"));
+    fs::write(file, kept.to_string()).expect("its line, aged");
+}
+
+/// Has skiff's store hold `session` as one that runs here no more,
+/// its presence last written `minutes` before now and saying `more`
+/// besides.
+fn written_ago(skiff: &Shared<Memory>, session: &str, minutes: i64, more: &Value) {
+    let at = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(minutes);
+    let mut said = json!({"session": session, "addresses": ["ROWS01"], "groups": [],
+                          "busy": false, "at": at.to_string()});
+    for (key, value) in more.as_object().into_iter().flatten() {
+        said[key] = value.clone();
+    }
+    skiff.store.start_here(session, said, false);
+    skiff.read_sessions();
+}
+
+/// One look of skiff's node at its holds and the lines kept of them.
+fn looks_at_holds(skiff: &Shared<Memory>) {
+    let sessions = skiff.lock().state.sessions();
+    skiff.keep_holds(&sessions, jiff::Timestamp::now());
+}
+
+// A start is answered as started once its holder holds, and words
+// that can cut no tree run no command and end their hold: the line
+// read as begun, and nothing asked it again that boot. The session's
+// presence tells the two apart. One the boot left, written before
+// the begin and not since, says its command never ran: once no hold
+// here resumes it, the line is marked as waiting with why, and the
+// look that finds its wait over asks it again. While a hold here
+// still resumes it, its cut may yet run, so it is left as begun.
+#[tokio::test]
+async fn a_session_whose_tree_wasnt_entered_is_asked_again_once_no_hold_here_resumes_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted_apart(dir.path());
+    cuts_trees(&skiff, dir.path());
+    let rows = json!({"ran": "fence", "tree": {"name": NAME, "zone": ZONE}});
+    left_by_a_boot(&skiff, dir.path(), "t1", ("s-rows", "ROWS01"), &rows);
+    written_ago(&skiff, "s-rows", 30, &json!({}));
+    let before = crate::lines::said().len();
+
+    skiff.settle_carries();
+    let (first, let_go) = begun(dir.path(), 1).await;
+    assert!(
+        asked(dir.path(), "t1").await["why"].is_null(),
+        "it reads as begun"
+    );
+    // Its words could cut no tree, so they ran no command and ended
+    // their hold.
+    drop(let_go);
+    let held = dir.path().join("held");
+    for ending in ["json", "sock"] {
+        let file = format!("{}.{ending}", given_after(&first[0], "--id"));
+        fs::remove_file(held.join(file)).expect("its hold is over");
+    }
+    asked_ago(dir.path(), "t1", 11);
+    let resumes = json!({"id": "r9", "command": ["pi", "--session", "s-rows"],
+                         "folder": dir.path().join("harbour"),
+                         "holder": std::process::id(), "pid": 4242,
+                         "since": jiff::Timestamp::now().to_string()});
+    fs::write(held.join("r9.json"), resumes.to_string()).expect("its record");
+    fs::write(held.join("r9.sock"), "").expect("its socket");
+    looks_at_holds(&skiff);
+    let waits = line(dir.path(), "t1").expect("its line");
+    assert!(
+        waits["again"]["why"].is_null() && waits["uncut"].is_null(),
+        "left as begun while a hold here resumes it: {waits}"
+    );
+
+    fs::remove_file(held.join("r9.json")).expect("the hold is over");
+    fs::remove_file(held.join("r9.sock")).expect("the hold is over");
+    looks_at_holds(&skiff);
+    looks_at_holds(&skiff);
+    let marked = line(dir.path(), "t1").expect("its line");
+    let why = marked["again"]["why"].as_str().unwrap_or_default();
+    assert!(
+        why.contains(NAME) && why.contains("so its command never ran"),
+        "marked with why once no hold resumes it: {marked}"
+    );
+    assert_eq!(
+        (marked["again"]["waits"].as_u64(), marked["uncut"].as_u64()),
+        (Some(1), Some(1)),
+        "as waiting, its first time: {marked}"
+    );
+    let rows = skiff.holds_kept_told().expect("it tells what it keeps");
+    let row = rows.iter().find(|one| one.session == "s-rows");
+    let row = row.expect("it tells the line");
+    assert_eq!(
+        (
+            row.state.as_str(),
+            row.again.as_ref().map(|again| &again["why"])
+        ),
+        ("waits", Some(&json!(why))),
+        "and told as waiting, with why"
+    );
+    let said = crate::lines::said()[before..].join("\n");
+    let told = format!(
+        "s-rows, which the boot before this one ended in the hold t1, isn't begun again \
+         yet, and is asked again while this boot lasts: {why}"
+    );
+    assert_eq!(said.matches(&told).count(), 1, "said once: {said}");
+
+    // Its wait over, the next look asks its start again. Here that
+    // is seconds after the first, which the book of starts still
+    // holds as coming back; on a machine eleven minutes lie between.
+    asked_ago(dir.path(), "t1", 2);
+    skiff.settle_carries();
+    let again = tokio::time::timeout(PATIENCE, async {
+        loop {
+            let again = line(dir.path(), "t1").expect("its line")["again"].clone();
+            if again["waits"] == 2 {
+                break again;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("it is asked again");
+    let why = again["why"].as_str().unwrap_or_default();
+    assert!(
+        why.contains("s-rows is coming back already"),
+        "by a start of it the node asked itself: {again}"
+    );
+}
+
+// A session that came back, ran and was ended, by its person or by
+// itself, isn't here ten minutes on either, and no hold resumes it.
+// Its presence says it ran: its harness writes one as its last
+// word, after the begin. A look marks nothing of it and says
+// nothing, so nothing begins a session its person ended; until this
+// the log said of it that nothing ran.
+#[tokio::test]
+async fn a_session_that_ran_since_it_was_begun_again_is_neither_marked_nor_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted_apart(dir.path());
+    fs::create_dir_all(dir.path().join("held")).expect("the held folder");
+    let before = crate::lines::said().len();
+    let boot = store::folders::boot_id().expect("this boot's id");
+    let long = (jiff::Timestamp::now() - jiff::SignedDuration::from_mins(11)).to_string();
+    let line_of = json!({"ran": "fence", "tree": {"name": NAME, "zone": ZONE},
+                         "again": {"boot": boot, "at": long, "waits": 0}});
+    left_by_a_boot(&skiff, dir.path(), "z1", ("s-quit", "ROWS01"), &line_of);
+    let at = (jiff::Timestamp::now() - jiff::SignedDuration::from_mins(3)).to_string();
+    written_ago(&skiff, "s-quit", 3, &json!({"state": "ended", "ended": at}));
+
+    looks_at_holds(&skiff);
+    looks_at_holds(&skiff);
+    let kept = line(dir.path(), "z1").expect("its line");
+    assert!(
+        kept["again"]["why"].is_null() && kept["again"]["waits"] == 0 && kept["uncut"].is_null(),
+        "its line stays as begun: {kept}"
+    );
+    let said = crate::lines::said()[before..].join("\n");
+    assert!(
+        !said.contains("s-quit"),
+        "and nothing is said of it: {said}"
+    );
+    assert!(
+        looks_and_begins_none(&skiff, dir.path()).await,
+        "so nothing begins it again"
     );
 }
