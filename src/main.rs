@@ -842,8 +842,11 @@ enum Action {
     /// each this machine made that no link reaches, and agents may
     /// start sessions still on one that reads `untold` or `asking`
     /// there, or `by-name` where the word said of it by name was a
-    /// resume. Only the person may list, stop or resume, and their
-    /// own starts are never stopped.
+    /// resume. Where `rooms_short` is beside them, this machine may
+    /// have made more rooms than those named: its book of makes was
+    /// `book-unread`, `book-slow` or `book-torn`. Only the person
+    /// may list, stop or resume, and their own starts are never
+    /// stopped.
     ///
     /// With a room made here named after it, the room's node is
     /// asked instead, over the link that reaches it now. It prints
