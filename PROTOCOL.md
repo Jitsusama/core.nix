@@ -20956,16 +20956,22 @@ that answers it; `proven` and `made` are that end's words of `from`,
 as of a start it relays, each left out where it does not hold. The
 request proves nothing of who asks, so a node answers it only where
 it keeps which machine made it and would take a start the same
-asker relayed in those words as that maker's. Every other is
-refused in one line,
+asker relayed in those words as that maker's, and where it reads
+for itself, whether a person works there or none, that `from` made
+it: its record of its maker names `from`, that record was laid as
+the machine was made and not kept on the first word of an end that
+said so, and what the machine declares was read as a worker's.
+Every other is refused in one line,
 `only the machine that made this one is answered what its sessions wrote`,
 before any reader is run: a room beside it, a link no key proved, a
-session's process that says a link's words, and each asker on a
-machine that keeps no maker, as one that declares itself no worker
-keeps none whatever its record names. The person's own machine is
-such a one, so no room is answered what the sessions of the machine
-that made it wrote. It is answered `{"Recalled": {"recalled", "unread",
-"unread_why"}}` by this machine's reader alone, in the shape and
+session's process that says a link's words, a machine the node
+doesn't read so as its maker whatever its link's end says of it, and
+each asker on a machine that keeps no maker, as one that declares
+itself no worker keeps none whatever its record names. The person's
+own machine is such a one, so no room is answered what the sessions
+of the machine that made it wrote. It is answered
+`{"Recalled": {"recalled", "unread", "unread_why"}}` by this machine's
+reader alone, in the shape and
 within the mebibyte of a `recall`'s answer: a session the record
 shows on another machine is `unread` there, and the node asks no
 machine on. A node reads four such recalls at once and refuses a
@@ -20973,7 +20979,9 @@ fifth at once, as
 `four recalls asked over links are being read here already`,
 holding none to wait. Its log says once while it runs that the
 machine named was answered and once that an asker was refused, with
-no word asked for, session named or line found. No frame of a link
+no word asked for, session named or line found; and of a machine it
+doesn't read as its maker it says once what it read, the name its
+record holds among it. No frame of a link
 bears a recall yet, so no end asks this of its node: a session on
 another machine is `unread` still.
 
