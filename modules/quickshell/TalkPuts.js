@@ -41,18 +41,32 @@ const PLAIN_PATH = /^\/\/[\x21-\x7e]+$/u;
 const UNPLAIN = /[^\x21-\x7e]/gu;
 const MOST_SAID = 60;
 
-// A colon he typed after a word, whatever stands after it that's no plain
-// letter or figure: it sets what follows off as the task. Held to the
+// A colon he typed after a word, his keyboard's or the wide one a pasted
+// line may bear, whatever plain marks stand after it, a curly quote's
+// closing among them: it sets what follows off as the task. Held to the
 // marks that close round one, "cell:**" pasted from a note set nothing
-// off, and the file its task opened with was put as the place (a council,
-// 2026-12-10).
-const SETS_OFF = /:[^A-Za-z0-9]*$/u;
+// off, and the file its task opened with was put as the place; let run to
+// anything but a plain letter or figure, "re:\u00e9" and a colon before an
+// ellipsis set a task off too (councils, 2026-12-10).
+const SETS_OFF = /[:\uff1a][!-/:-@[-`{-~\u2019\u201d]*$/u;
+
+// How much of a word's end is read for what rounds it: a colon or a mark
+// further in than this, behind a run of marks, is none typed after a word.
+// Read over the whole word, a pasted run of colons a line long was read
+// again from each of them, at every letter typed (a council, 2026-12-10).
+const TAIL = 12;
+
+// A face typed against a word, "cell:)" or "cell:-(": its colon is the
+// face's eyes and sets nothing off, as a face standing alone sets none
+// (MARKS_ALONE). Read as a colon after the thing, "start a cell:) or not?"
+// started a paid cell (a council, 2026-12-10).
+const FACED = /^:-?[)(|\\/]/u;
 
 // A mark standing alone that is the word before's: one that asks, with what
 // stresses it, or a colon. And a word of marks alone that's none of those:
 // a face, a dash, an arrow, whose colon sets no task off, so ":)" is no
 // colon typed after a word.
-const LONE = /^[?!:\uff1f]+$/u;
+const LONE = /^[?!:\uff1f\uff1a]+$/u;
 const MARKS_ALONE = /^[!-/:-@[-`{-~]+$/u;
 
 // What ends a place's name where he typed it after one: a comma, a full
@@ -96,12 +110,20 @@ function lone(word) {
     return LONE.test(String(word ?? ""));
 }
 
+// Whether `word`, as typed, is marks alone and no word (MARKS_ALONE): a
+// dash, an arrow, a face, a mark that asks standing by itself.
+function wordless(word) {
+    return MARKS_ALONE.test(String(word ?? ""));
+}
+
 // Whether `word`, as typed, bears a colon that sets what follows off as the
 // task (SETS_OFF): one after a word, or standing alone as the word before's,
-// never one in a word of other marks alone (MARKS_ALONE).
+// never one in a word of other marks alone (MARKS_ALONE), nor a face's
+// (FACED).
 function setsOff(word) {
     const typed = String(word ?? "");
-    return SETS_OFF.test(typed) && (lone(typed) || !MARKS_ALONE.test(typed));
+    const off = typed.slice(-TAIL).match(SETS_OFF);
+    return off !== null && !FACED.test(off[0]) && (lone(typed) || !wordless(typed));
 }
 
 // Where the place his words put right after the thing at `thing` of `typed`
@@ -143,7 +165,8 @@ function repoIn(word, repos) {
 function ledTo(line, at, most) {
     const next = pastLeads(line.words, at + 1, most);
     const on = next < most ? String(line.words[next]) : "";
-    const parted = ENDED.test(String(line.typed[at])) || ASIDE.test(String(line.typed[next]));
+    const parted = ENDED.test(String(line.typed[at]).slice(-TAIL))
+        || ASIDE.test(String(line.typed[next]));
     return zoneIn(on) === "" || parted ? "" : on;
 }
 

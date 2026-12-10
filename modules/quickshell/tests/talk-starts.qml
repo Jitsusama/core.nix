@@ -37,8 +37,8 @@ QtObject {
             "start 3 cells", "start 12 cells", "start me another cell",
             "start a cell: is the gate red?", "start a cell to ask: why is the gate red?",
             // A task that asks is still a task where a colon sets it off: on the thing
-            // however short the line, standing alone after it, or in a line of more than
-            // six words on one of the three words after the thing.
+            // however short the line, standing alone after it, or on one of the three
+            // words after the thing where more than three follow it.
             "start a cell: gate red?", "start 10 cells", "start a cell : gate red ?",
             "start a cell for this: is it red?", "start a cell now: is it red?",
             "please start a cell : is the gate red ?",
@@ -48,11 +48,21 @@ QtObject {
             // A colon on the thing sets the task off whatever marks stand after it:
             // held to the marks that close round a word, a line pasted in bold asked.
             "**start a cell:** why is the gate red?", "start a cell:- is it red?",
-            // A mark past the third word after the thing, with more said after it, is
-            // its task's, and a mark that is no question mark asks nothing.
-            "start a cell to review this change? then merge it",
-            "start a cell to mend the gate! it is red", "start a cell & a session for it",
-            "start a cell - then say how it went"];
+            // The wide colon a pasted line may bear sets a task off as his own does.
+            "start a cell\uff1a is the gate red?", "start a cell \uff1a gate red?",
+            // So does one with plain marks or a curly quote's closing after it, as far
+            // in as its word's last twelve characters.
+            "start a cell:\u201d is the gate red?", "start a cell:\u2019 is the gate red?",
+            "start a cell:*********** is it red?",
+            // A mark that is no question mark asks nothing, nor does one against a letter
+            // after it, which is its word's own as in a link.
+            "start a cell to mend the gate! it is red",
+            "start a cell to read https://example.com/?q=1 for me",
+            // A dash, an ampersand and a face are none of the three words a colon may
+            // stand on: counted, each of these asked.
+            "start a cell - to review this: is it right?",
+            "start a cell & then mend this: is it red?",
+            "start a cell :) to review this: is it right?"];
         Expect.same("a line that begins by starting a cell or a session begins a start",
             begun.filter(line => !Starts.begins(line)), []);
         // Any other line goes to the void as it always did: one that only mentions a cell,
@@ -88,36 +98,95 @@ QtObject {
             "please spin up a cloud cell or not yet?", "please start a cell to review this?",
             "start up a new cloud cell for the gate?",
             // A mark standing alone further on is its word's, and a mark with more said
-            // after it still asks, as far as the third word after the thing.
+            // after it still asks.
             "start a cell or not yet ?", "please start a new cell for this ?",
             "start a cell now? or wait for the gate", "start a session or not? I can't tell",
             "please start a cell or wait ?! the gate is still red",
             "start a cell or not yet? I can't tell which",
             "start a cell or not yet ? I can't tell which",
             "start a cell or not yet ?! I can't tell which",
-            // A line that ends by asking asks, however far its end is from the thing:
-            // read no further than the third word, each of these began a paid cell, a
-            // task typed as a question among them (a council, 2026-12-10).
+            // A mark asks however far it stands from the thing, at the line's end or in
+            // a word of its task: read no further than the third word, each of these
+            // began a paid cell, a task typed as a question among them (a council,
+            // 2026-12-10). So a task that asks is the void's unless a colon sets it off.
             "start a cell or wait for the gate?", "start a cell or not just yet?",
             "start a cell in the world repo?", "start a cell for this, or not yet?",
             "please start a cell or is it too early?", "start a cell to review this change?",
             "please spin up a cloud cell to see why it is red?",
             "please start a new cell to review this change?",
             "start a cell to add \"?\" to the unwraps", "start a cell or wait\uff1f",
-            // A colon on a word after the thing sets no task off in a line of six words
-            // or fewer, nor further on than the third word after the thing in a longer
-            // one, and the word that bears it asks where it bears a mark: read on any
-            // word, the first of these began a paid cell where it had asked (a
+            // A colon on a word after the thing sets no task off where three words or
+            // fewer follow the thing, nor further on than the third of them, and the
+            // word that bears it asks where it bears a mark, as one before it does: read
+            // on any word, the first of these began a paid cell where it had asked (a
             // council, 2026-12-10).
             "start a cell now: gate red?", "start a session re: the gate?",
             "start a cell :) or not?", "start a cell or wait a bit: thoughts?",
             "start a cell :) or is it not the time yet?",
             "start a cell or should I wait?",
             "start a cell to ask?: why is the gate red",
+            "start a cell now? then: tell me how it went", "start a cell?: mend the gate",
+            // A mark on any word asks where no colon before it sets the task off, whatever
+            // is said after it: a remark, a sign-off, a face, a dash. Read on the last word
+            // alone past the third, each of these began a paid cell (a council, 2026-12-10).
+            "start a cell to review this change? then merge it",
+            "start a cell or should I wait? not sure", "start a cell or wait for the gate? :)",
+            "start a cell or wait for the gate? thanks", "start a cell or not? -",
+            "start a cell - or not yet? I can't tell which",
+            // Nor is a dash or a face one of the words that must follow the thing, or one
+            // of the three a colon may stand on.
+            "start a cell now: gate red? -", "start a cell now: gate red? :)",
+            "start a cell - to review this now: is it right?",
+            // A face typed against a word is no colon after it.
+            "start a cell right now:-) or wait?",
+            // Nor is one before an ellipsis or a letter of another script, nor one
+            // further in than a word's last twelve characters.
+            "start a cell right now:\u2026 or wait?", "start a cell for caf:\u00e9 or wait?",
+            "start a cell:************ or not?",
+            // A colon sets no task off after a word that turns the line into a choice, nor
+            // where it only spells its word, however long the line.
+            "start a cell or wait: what do you think?", "start a cell or not: what do you think?",
+            "start a cell or just wait: thoughts?", "start a session re: the red gate?",
+            "start a session re: the gate being red?",
+            "start a cell now or later: what do you think?",
+            "start a cell (or wait): what do you think?",
+            // What leads the thing shortens no line: counted from its first word, a colon
+            // set a task off in each of these (a council, 2026-12-10).
+            "please spin up a cloud cell now: gate red?", "start a new cloud cell now: gate red?",
+            // A mark asks inside a word too, against what is no letter, and so do the
+            // marks a pasted line may bear, joined to a word or alone.
+            "start a cell or wait?(y/n)", "start a cell or wait\u2753",
             // A mark before the thing asks as one on it does.
             "start? a cell", "start a? cell to mend the gate", "please? start a cell now"];
         Expect.same("a line that asks as it begins is the void's, however led or marked",
             queried.filter(line => Starts.begins(line)), []);
+        // Each asks by its marks and nothing else: one that named no thing to start would
+        // be the void's whatever the rule, and held nothing of it.
+        const marks = /[?\uff1f\u2753]/gu;
+        Expect.same("and each of those lines begins a start once its marks are gone",
+            queried.filter(line => !Starts.begins(line.replace(marks, ""))), []);
+        const pasted = ["\uff1f", "\ufe56", "\ufe16", "\u2047", "\u2048", "\u2049", "\u2753",
+            "\u2754", "\u061f"];
+        Expect.same("each mark a pasted line may bear asks, on a word or standing alone",
+            pasted.filter(mark => Starts.begins(`start a cell or wait${mark}`)
+                || Starts.begins(`start a cell or wait ${mark}`)), []);
+        const faces = [":)", ":(", ":-)", ":-(", ":/", ":|", ":\\"];
+        Expect.same("a face typed against the thing is no colon after it",
+            faces.filter(face => Starts.begins(`start a cell${face} or not?`)), []);
+        // How far a colon after the thing reaches, a pair at a time, each pair apart by
+        // the one thing named: how many words follow the thing, which word bears the
+        // colon, a word that turns the line, and what leads the thing, which changes
+        // nothing.
+        const reach = [["start a cell now: gate red?", false],
+            ["start a cell now: is it red?", true],
+            ["start a cell to review this: is it right?", true],
+            ["start a cell to review this change: is it right?", false],
+            ["start a cell for this: what do you think?", true],
+            ["start a cell or this: what do you think?", false],
+            ["please spin up a cloud cell now: gate red?", false],
+            ["please spin up a cloud cell now: is it red?", true]];
+        Expect.same("a colon after the thing sets a task off only as near and as led as it says",
+            reach.map(([line]) => Starts.begins(line)), reach.map(([, begins]) => begins));
         Expect.same("a line that doesn't begin by starting one is the void's",
             voids.filter(line => Starts.begins(line)), []);
         Expect.same("nothing typed, or no words at all, begins nothing",
@@ -284,6 +353,13 @@ QtObject {
             Array(10).fill(["core.nix", "core.nix"])
                 .concat([["//system/reef", "//system/reef"], ["//system/reef", "//system/reef"],
                     ["", "//system/reef/main.rs"], ["", "//areas/reef/BUILD"]]));
+        // What rounds a word is read over its last twelve characters, so a line-long
+        // run of marks pasted in is never read from each of them: a mark further in
+        // than that ends nothing.
+        Expect.same("a mark ends the place within its word's last twelve characters alone",
+            [saidIn(`start a cell in core.nix,${"'".repeat(11)} //system/reef`),
+                saidIn(`start a cell in core.nix,${"'".repeat(12)} //system/reef`)]
+                .map(one => one.place), ["core.nix", "//system/reef"]);
         // A repository may be called what he calls any: it's still named, with
         // another such word after it or not, and only after "in".
         const called = text => Starts.placeSaid(text, [{ start: "checkout" },

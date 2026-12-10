@@ -261,6 +261,11 @@ act = "line-start"
 group = "moving"
 
 [[key]]
+chord = "^"
+does = "To the line's first letter"
+group = "moving"
+
+[[key]]
 chord = "$"
 does = "To the line's end"
 act = "line-end"
@@ -886,7 +891,10 @@ group = "copying"
 # ends before a line's first square takes to the end of the line
 # before, and whole lines where only blanks stand before its start.
 # A count is that many of the motion. Y is `y $`, as his editor maps
-# it. `y G`, `y g g` and a search aren't here yet.
+# it. `y ^` takes to the line's first letter from either side of it.
+# `y G` and `y g g` take whole lines to the last line and the first,
+# and after `y g g` the cursor rests on the first; neither takes a
+# count yet, which names a line. A search isn't here yet.
 [[key]]
 chord = "y w"
 does = "Copy to the next word's start"
@@ -930,6 +938,21 @@ group = "copying/motions"
 [[key]]
 chord = "y 0"
 does = "Copy from the line's start to the cursor"
+group = "copying/motions"
+
+[[key]]
+chord = "y ^"
+does = "Copy between the cursor and the line's first letter"
+group = "copying/motions"
+
+[[key]]
+chord = "y G"
+does = "Copy the cursor's line and every line below"
+group = "copying/motions"
+
+[[key]]
+chord = "y g g"
+does = "Copy the cursor's line and every line above"
 group = "copying/motions"
 
 [[key]]

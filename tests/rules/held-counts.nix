@@ -185,7 +185,7 @@
 # then by 10 that day for each disk's least use by day: only the machine's
 # own unit shows the file kept where an account that isn't root reads it,
 # and the account is asked again once it is, so its answer is of days kept,
-# then by 35 that day for what a second review of the count found: only a
+# then by 34 that day for what a second review of the count found: only a
 # real mount shows a read-only view of a writable disk counted with no
 # note of it, only a real lease shows a file its writer holds counted all
 # the same, and only a file mounted from another disk shows it refused,
@@ -195,6 +195,16 @@
 # the launcher with no key of his and walks the same act again,
 # then by 1 that day, since only a real kernel's own lines show the day's
 # most of programs' memory, which a hibernation must hold, read from them,
+# then by 59 that day for what a third review of the count found: only a
+# disk that is Btrfs shows a root never made, under a link aimed off it,
+# lying where it was declared, so the night says it counted nothing; only
+# a real pipe shows it refused as neither a file nor a folder; and the
+# read-only mount, the file from another disk and the read-only disk are
+# a subtest each, so a red names the one that failed,
+# then by 89 that day for a swap file cut down where it stands: only the
+# kernel says whether a file whose header was written for less and whose
+# end was cut off is one it swaps to, and only a real Btrfs gives back
+# the room cut off and makes the file a start grows,
 # and duplicated lines lowered that day to the 10762 counted, below the
 # figure they were held at.
 # `held` is the most each may count, and `setOn` the day it was set, so a
@@ -213,7 +223,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47202;
+    vm-test-lines = 47350;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

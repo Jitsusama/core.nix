@@ -26,6 +26,7 @@ ShellRoot {
         property bool open: false
         property bool wanting: false
         property bool cataloguing: false
+        property bool walking: false
         property var held: []
         readonly property var sources: []
         property int placed: 0

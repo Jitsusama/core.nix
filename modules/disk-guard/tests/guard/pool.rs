@@ -297,6 +297,42 @@ fn linked() -> (tempfile::TempDir, std::path::PathBuf) {
 
 #[test]
 #[cfg(target_os = "linux")]
+fn a_root_is_placed_by_one_look_that_follows_no_link() {
+    use disk_guard::linux::placed;
+    let (_made, at) = linked();
+    let below = at.join("real/below");
+    assert_eq!(
+        placed(&below).unwrap(),
+        Some(pool(&below).unwrap()),
+        "a folder reached through no link is on its own disk"
+    );
+    assert_eq!(placed(&at.join("link")).unwrap(), None, "a link");
+    let through = at.join("link/below");
+    assert_eq!(placed(&through).unwrap(), None, "a path through one");
+    assert!(placed(&at.join("never made")).is_err(), "a path not there");
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_root_that_isnt_there_lies_where_the_nearest_folder_above_it_does_and_no_link_leads() {
+    use disk_guard::linux::lies_on_btrfs;
+    let (_made, at) = linked();
+    // Whatever disk the case runs on: only a VM's is sure to be Btrfs.
+    let here = on_btrfs(&at);
+    let never = at.join("real/never/made");
+    assert_eq!(lies_on_btrfs(&never), here, "by the folder above it");
+    // A link above it aimed at a disk no count reads isn't followed:
+    // the root lies where the link does.
+    std::os::unix::fs::symlink("/proc", at.join("aimed")).unwrap();
+    let aimed = at.join("aimed/never/made");
+    assert_eq!(lies_on_btrfs(&aimed), here, "not where a link leads");
+    assert_eq!(lies_on_btrfs(&at.join("aimed")), here, "nor a link itself");
+    let nowhere = Path::new("/proc/never/made");
+    assert!(!lies_on_btrfs(nowhere), "/proc is no Btrfs disk");
+}
+
+#[test]
+#[cfg(target_os = "linux")]
 fn a_root_that_is_a_link_is_said_to_be_one() {
     use disk_guard::linux::{Rooted, rooted};
     let (_made, at) = linked();

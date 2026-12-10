@@ -5,7 +5,9 @@
 //! brackets or quotes hold, or a paragraph (selecting.rs). A key
 //! that moves Normal's cursor copies what it would cross, as `yw`
 //! and `y$` do, one to a letter of the line once its letter is
-//! typed; and `Y` is `y$`, as his editor maps it. A count before
+//! typed; and `Y` is `y$`, as his editor maps it. `yG` copies the
+//! lines to the screen's last and `ygg` those to its first, neither
+//! with a count yet, which names a line. A count before
 //! the `y` and one after it are multiplied, as his editor
 //! multiplies them, and the keys waiting are said where a count is,
 //! as its `showcmd` says them. Any other key is spent with those
@@ -28,11 +30,15 @@ pub enum Taken {
     Of(Object),
     /// What a motion crosses from the cursor: `yw`.
     By(Motion),
+    /// Whole lines from the cursor's to the screen's last, or to
+    /// its first when `back`: `yG` and `ygg`.
+    End { back: bool },
 }
 
 /// A `y` that waits: the count typed before it, and the key typed
 /// after it that waits for one more, once one was: `i` or `a` for
-/// an object's, or a key to a letter of the line for the letter.
+/// an object's, a key to a letter of the line for the letter, or
+/// `g` for its second.
 pub(super) type Waiting = (Option<u32>, Option<char>);
 
 impl Modes {
@@ -75,11 +81,18 @@ impl Modes {
                 self.waits_to_yank((before, None), self.count, now);
                 return Some(vec![]);
             }
-            (None, KeyCode::Char(way @ ('i' | 'a' | 'f' | 'F' | 't' | 'T'))) if plain => {
+            (None, KeyCode::Char(way @ ('i' | 'a' | 'f' | 'F' | 't' | 'T' | 'g'))) if plain => {
                 self.waits_to_yank((before, Some(way)), count, now);
                 return Some(vec![]);
             }
             (None, KeyCode::Char('y')) if plain => Some(Taken::Lines),
+            // After a count his editor's G and gg go to the line it
+            // names, which nothing copies to here yet.
+            (None, KeyCode::Char('G')) if plain => (!counted).then_some(Taken::End { back: false }),
+            (Some('g'), KeyCode::Char('g')) if plain => {
+                (!counted).then_some(Taken::End { back: true })
+            }
+            (Some('g'), _) => None,
             (None, KeyCode::Char(again @ (';' | ','))) if plain => {
                 // With no letter gone to yet there's none to go to
                 // again, and his editor says nothing of it.
@@ -284,6 +297,51 @@ mod tests {
         // After a y it's no key of the y's.
         assert_eq!(pressed(&mut modes, &typed("yY")), []);
         assert_eq!(noted(&modes)[0], "y Y not here");
+    }
+
+    #[test]
+    fn y_then_capital_g_or_gg_copies_the_lines_to_an_end_of_the_screen_s() {
+        let mut modes = normal();
+        let to = |back| [Does::Yanks(Taken::End { back }, 1)];
+        assert_eq!(pressed(&mut modes, &typed("yG")), to(false));
+        assert!(modes.flashes(), "what yG copied isn't lit");
+        // The g waits for its second, said as his editor says it.
+        let mut modes = normal();
+        assert_eq!(pressed(&mut modes, &typed("yg")), [], "y and one g");
+        assert_eq!(noted(&modes), ["yg"]);
+        assert!(!modes.flashes(), "a g that waits lit something");
+        assert_eq!(pressed(&mut modes, &typed("g")), to(true));
+        assert_eq!(noted(&modes), [""; 0], "ygg still said");
+        assert!(modes.flashes(), "what ygg copied isn't lit");
+        // Any other key after the g is spent with both, a capital
+        // G too, and nothing then waits.
+        for (keys, said) in [("ygx", "y g x not here"), ("ygG", "y g G not here")] {
+            assert_eq!(pressed(&mut modes, &typed(keys)), [], "{keys}");
+            assert_eq!(noted(&modes)[0], said, "{keys}");
+            assert_eq!(pressed(&mut modes, &typed("yG")), to(false), "{keys}, yG");
+        }
+        // Held with Alt neither is a key of the y's.
+        for (first, held) in [("y", 'G'), ("yg", 'g')] {
+            let mut modes = normal();
+            pressed(&mut modes, &typed(first));
+            let held = key(KeyCode::Char(held), ALT);
+            assert_eq!(pressed(&mut modes, &[held]), [], "after {first}");
+            assert!(!modes.flashes(), "Alt after {first} lit something");
+        }
+        // After a count each goes to the line it names in his
+        // editor, which nothing copies to here yet.
+        let counted = [
+            ("y2G", "y G not here"),
+            ("2yG", "y G not here"),
+            ("y2gg", "y g g not here"),
+            ("2ygg", "y g g not here"),
+        ];
+        for (keys, said) in counted {
+            let mut modes = normal();
+            assert_eq!(pressed(&mut modes, &typed(keys)), [], "{keys}");
+            assert_eq!(noted(&modes)[0], said, "{keys}");
+            assert!(!modes.flashes(), "{keys} lit something");
+        }
     }
 
     #[test]

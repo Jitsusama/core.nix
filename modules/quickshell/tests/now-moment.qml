@@ -270,6 +270,8 @@ ShellRoot {
         // Whether it's walked from outside (Launcher.qml's cataloguing),
         // and what a walk was told it couldn't do (its walkRefused).
         property bool cataloguing: false
+        // No act asked from outside runs (Launcher.qml's walking).
+        property bool walking: false
         property var walkTold: []
 
         function walkRefused(why) {

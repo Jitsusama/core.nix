@@ -126,19 +126,20 @@ fn peaks_in_words(peaks: &Peaks) -> Option<String> {
 }
 
 /// What a count of the disk `path` is on, asked by hand, says of the
-/// `error` it ended with. A disk of another kind is told by what the
-/// count says of it and not by the kind of error, which a call the
-/// kernel doesn't offer beneath a real count gives too: that one is a
-/// count that failed, as the guard's own by night says it.
+/// `error` it ended with. A disk of another kind, and a count already
+/// under way, are told by what the count says and not by the kind of
+/// error, which a call beneath a real count gives too, as where the
+/// kernel doesn't offer it or a file's lease refuses its open: that one
+/// is a count that failed, as the guard's own by night says it.
 #[must_use]
 pub fn uncounted(error: &std::io::Error, path: &Path) -> Failure {
-    if crate::counting::said::is_another_kind(error) {
-        return Failure::new(Exit::Unavailable, error.to_string());
+    use crate::counting::said::Answer;
+    match crate::counting::said::answer(error) {
+        Some(Answer::AnotherKind) => return Failure::new(Exit::Unavailable, error.to_string()),
+        Some(Answer::UnderWay) => return Failure::new(Exit::TryAgain, error.to_string()),
+        Some(Answer::NoRoot) | None => {}
     }
     match error.kind() {
-        std::io::ErrorKind::WouldBlock => {
-            Failure::new(Exit::TryAgain, "a count of this disk is already under way")
-        }
         std::io::ErrorKind::ResourceBusy => Failure::new(
             Exit::TryAgain,
             "this disk can't be counted until it's left still",

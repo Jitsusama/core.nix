@@ -2514,11 +2514,16 @@ def told_shut(shell: Shell) -> None:
     """Reopen a session to reopen from outside, the launcher shut, its folder gone since listed.
 
     Agents says the folder is gone the next time the launcher opens, a word told while shut:
-    one more than waited before, so a word an earlier case left isn't taken for it.
+    one more than waited before, so a word an earlier case left isn't taken for it. The
+    reopen waits for the launcher to be gone, its walk over by then, and runs as walked all
+    the same, once: what it starts reads that it was none of his Return's.
     """
-    before = shell.showing()["toldWaiting"]
+    stood = shell.showing()
+    before = stood["toldWaiting"]
     ebb_reopened_gone(shell)
     shell.launcher_until(lambda shown: not shown["open"] and shown["toldWaiting"] == before + 1)
+    ran = shell.showing()["laterWalked"] - stood["laterWalked"]
+    assert ran == 1, f"a reopen walked from outside ran as walked {ran} times, not once"
 
 
 # What the foot says of a look a link names before For You has heard its looks (on:waiting).
