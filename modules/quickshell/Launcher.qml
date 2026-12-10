@@ -1961,13 +1961,39 @@ Scope {
             return false;
         const gone = goneSaid(moved);
         toldThat(gone.gone, gone.why);
+        heardNothing(gone.why);
+        return true;
+    }
+
+    // Decides who hears that an act did nothing, and says which. Its word
+    // is told by its caller first (toldThat or tellOnOpen), which says it
+    // on the foot where the launcher is open and keeps it for the next
+    // opening where it isn't; this says nothing itself. In this order,
+    // since a walk is asked before what is up: an act asked from outside
+    // has its walk told `why`, whatever is up, and nothing stays or opens
+    // ("walk"; "late" where its walk answered before it ran, so only the
+    // journal hears); a launcher up or still opening stays, its foot
+    // saying it ("stayed", stayUp); over his talk line alone nothing opens
+    // and the word waits for his next opening ("waits"); shut, it opens on
+    // Agents to say it, his first keys held back ("opened"). One rule for
+    // a look's Go To that found no session, one that couldn't go, and a
+    // copy that couldn't be written (Now.qml): kept apart there, a walk
+    // over his talk line was answered done for a look that opened nothing
+    // (#9452's round; Y2YBTS's ruling, 2026-12-10 [1c1cdd1f]).
+    function heardNothing(why) {
         if (walking) {
-            walkRefused(gone.why);
-            return true;
+            walkRefused(why);
+            return walkedLate ? "late" : "walk";
         }
+        if (open || opening) {
+            stayUp();
+            return "stayed";
+        }
+        if (talkLine.up)
+            return "waits";
         intoAgentsToTell();
         prompt.linked();
-        return true;
+        return "opened";
     }
 
     // Whether Joel has the launcher or the void's line up, which a mycelium: link, asking
@@ -2308,6 +2334,9 @@ Scope {
     // none of Joel's (launcher/Sprouting.js's fromJoel) where the walk
     // itself is over, as `cataloguing` says only while it's walked.
     readonly property bool walking: walkTold !== null
+    // Whether the act running as walked runs once its walk has answered
+    // (ranWalkedLater), so what it tells its walk reaches the journal alone.
+    property bool walkedLate: false
     function walkRefused(why) {
         if (walkTold !== null)
             walkTold = walkTold.concat([why]);
@@ -2330,7 +2359,13 @@ Scope {
     // which a session may have written.
     function ranWalkedLater(act, asked) {
         laterWalked += 1;
-        const why = walkedRun(() => act.run(), asked);
+        walkedLate = true;
+        let why = "";
+        try {
+            why = walkedRun(() => act.run(), asked);
+        } finally {
+            walkedLate = false;
+        }
         if (why !== "")
             console.info(`launcher: ${asked}, asked from outside and run once the launcher `
                 + "was gone, was refused as it ran, its walk answered already");
