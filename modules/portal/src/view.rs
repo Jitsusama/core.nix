@@ -1319,6 +1319,36 @@ mod tests {
         });
     }
 
+    /// What the same Neovim's window of ten rows does over the thirty
+    /// lines at Ctrl+E and Ctrl+Y after a count of 2, 3, 5, 12 and
+    /// 40, from each first line and each line its cursor holds
+    /// there: the key, the count, the first line shown and the
+    /// cursor's before, and the two after, lines from 1.
+    const SCROLLED_BY: &str = include_str!("view.neovim.txt");
+
+    #[test]
+    fn a_view_moved_a_count_of_lines_shows_and_keeps_its_cursor_where_neovim_s_does() {
+        let asks: Vec<&str> = SCROLLED_BY.split_whitespace().collect();
+        let differs = |ask: &str| {
+            let said: Vec<&str> = ask.split(',').collect();
+            let number = |at: usize| said[at].parse::<i32>().expect("a number");
+            let by = if said[0] == "y" {
+                number(1)
+            } else {
+                -number(1)
+            };
+            let (mut screen, bare) = (long(10), Bare::default());
+            from(&mut screen, &bare, number(2) - 1);
+            stand(&mut screen, number(3) - 1);
+            lines(&mut screen, &Hidden::default(), &bare, by);
+            let (first, stands) = first_and_cursor(&screen, &bare);
+            (first + 1, stands + 1) != (number(4), number(5))
+        };
+        let differ: Vec<&str> = (asks.iter().copied()).filter(|ask| differs(ask)).collect();
+        assert!(differ.is_empty(), "Neovim's went elsewhere: {differ:?}");
+        assert_eq!(asks.len(), 650, "asks are missing");
+    }
+
     /// The line the same Neovim leaves its cursor on of twenty-four,
     /// after H, M and L, bare and counted, in a window of so many
     /// rows from each first line in turn it can show from: lines from
