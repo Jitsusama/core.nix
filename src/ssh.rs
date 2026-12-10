@@ -349,6 +349,7 @@ mod tests {
             "Stood",
             "Stays",
             "Stops",
+            "StartsOf",
             "Unbegun",
             "Weigh",
             "Stands",

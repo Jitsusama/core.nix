@@ -181,6 +181,7 @@ enum Carried {
         sessions: Vec<String>,
     },
     Stops(crate::stop_kept::Act),
+    StartsOf(crate::wire::StartsAct),
     Carry {
         quest: String,
         to: String,
@@ -240,6 +241,7 @@ impl Carried {
             Asked::Weigh { start } => Self::Weigh { start },
             Asked::Stands { sessions } => Self::Stands { sessions },
             Asked::Stops(act) => Self::Stops(act),
+            Asked::StartsOf(act) => Self::StartsOf(act),
             Asked::Carry {
                 quest,
                 to,
@@ -307,6 +309,7 @@ impl Carried {
             Self::Weigh { start } => Asked::Weigh { start },
             Self::Stands { sessions } => Asked::Stands { sessions },
             Self::Stops(act) => Asked::Stops(act),
+            Self::StartsOf(act) => Asked::StartsOf(act),
             Self::Carry {
                 quest,
                 to,
@@ -421,6 +424,8 @@ pub enum Newer {
     Stands,
     /// An ask that a stop's record be kept or dropped.
     Stops,
+    /// An ask that a room's starts be stopped, resumed or listed.
+    StartsOf,
 }
 
 /// What a link said it carries as it connected. A link runs apart from
@@ -463,6 +468,7 @@ impl Carries {
             weighs,
             stands,
             stops,
+            starts_of,
         } = request
         else {
             return None;
@@ -483,6 +489,7 @@ impl Carries {
             (Newer::Weighs, *weighs),
             (Newer::Stands, *stands),
             (Newer::Stops, *stops),
+            (Newer::StartsOf, *starts_of),
         ]);
         Some((machine, said))
     }
@@ -516,6 +523,7 @@ impl Carries {
             Carried::Weigh { .. } => (Newer::Weighs, "an arrival to weigh"),
             Carried::Stands { .. } => (Newer::Stands, super::stands::AN_OLDER_LINK_CARRIES_NO),
             Carried::Stops(_) => (Newer::Stops, crate::stop_kept::AN_OLDER_LINK_CARRIES_NO),
+            Carried::StartsOf(_) => (Newer::StartsOf, crate::starts_of::AN_OLDER_LINK_CARRIES_NO),
             // Each named, so a kind added later says here whether a
             // link older than it is handed one.
             Carried::Start(_)
@@ -1069,6 +1077,7 @@ fn carries(machine: &str, copies: bool) -> Request {
         weighs: true,
         stands: true,
         stops: true,
+        starts_of: true,
     }
 }
 
@@ -2068,6 +2077,7 @@ mod tests {
             weighs: true,
             stands: true,
             stops: true,
+            starts_of: true,
         })
         .expect("a carry is said")
         .replace(",\"reopens\":true", "");
@@ -2967,6 +2977,7 @@ mod tests {
             weighs: true,
             stands: true,
             stops: true,
+            starts_of: true,
         })
         .expect("a carry is said");
         assert!(
@@ -3455,6 +3466,7 @@ mod tests {
             weighs: true,
             stands: true,
             stops: true,
+            starts_of: true,
         })
         .expect("a carry is said");
         assert!(

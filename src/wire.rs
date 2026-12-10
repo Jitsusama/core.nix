@@ -467,6 +467,17 @@ pub enum Request {
     /// told of as it started, never one the ask names. A request of
     /// its own, so a node too old to know it refuses it.
     Stops(crate::stop_kept::Asked),
+    /// Stop, resume or list agents' starts on `machine`, a room this
+    /// machine made ([`crate::starts_of::Asked`]), answered by how
+    /// that ended ([`Response::StartsOf`]). The node asked of another
+    /// machine takes it only from an asker it judges the person, a
+    /// list too, and puts it to the link that reaches that machine
+    /// now, dialling none. A room takes it only from the machine
+    /// that made it, over a link its key proved, as it takes a
+    /// stop's record ([`Self::Stops`]). A request of its own and no
+    /// field on [`Self::Starts`]: a node too old to know a field
+    /// would stop its own starts for an ask that named another's.
+    StartsOf(crate::starts_of::Asked),
     /// Carry the one seat of a quest that stands on this machine to a
     /// room beside it, as a program on the machine that made this
     /// one asks ([`CarryAsked`]). A machine takes this only from the
@@ -721,6 +732,11 @@ pub enum Request {
         /// none.
         #[serde(default)]
         stops: bool,
+        /// Whether the link carries a node's ask of a room's starts
+        /// ([`Request::StartsOf`]), which one older than that can't
+        /// read; a link that doesn't say is handed none.
+        #[serde(default)]
+        starts_of: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -2406,6 +2422,10 @@ pub enum Response {
     /// How a stop's record asked kept or dropped on a room ended
     /// ([`Request::Stops`]): done, or which of the ways it wasn't.
     Stops(crate::stop_kept::Answered),
+    /// How an ask of a room's starts ended ([`Request::StartsOf`]):
+    /// how they stand there after it, or which of the ways it wasn't
+    /// answered.
+    StartsOf(crate::starts_of::Answered),
     /// How the take asked for ended, as the machine's `taken` fact says
     /// it ([`crate::take::Taken`]): its `kind`, its `path`, and `ended`
     /// as `took`, or `pointed back` or `unproved` with `why`; or

@@ -43,17 +43,19 @@ pub(super) fn request_said(line: String) -> Result<Request, String> {
 impl<S: Store> Shared<S> {
     /// Answers what the end of a link hands this node for the machine
     /// it links: an ask after an arrival ([`Self::unbegun`]), a
-    /// secret's value ([`Self::secret`]) or a stop's record to keep
-    /// or drop ([`Self::stop_kept`]), which the person asks of this
-    /// node too, of another machine.
+    /// secret's value ([`Self::secret`]), a stop's record to keep or
+    /// drop ([`Self::stop_kept`]) or its starts to stop, resume or
+    /// list ([`Self::starts_of`]); the last two the person asks of
+    /// this node too, of another machine.
     pub(super) async fn of_an_end(&self, handed: Request) -> Reply {
         match handed {
             Request::Unbegun(asked) => self.unbegun(asked).await,
             Request::Secret(given) => self.secret(given).await,
             Request::Stops(asked) => self.stop_kept(asked).await,
+            Request::StartsOf(asked) => self.starts_of(asked).await,
             _ => Err(
-                "only an arrival's ask, a secret's value and a stop's record are \
-                      answered so"
+                "only an arrival's ask, a secret's value, a stop's record and a room's \
+                 starts are answered so"
                     .to_owned(),
             ),
         }
