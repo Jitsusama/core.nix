@@ -1242,6 +1242,10 @@ Provider {
         provider.refusedSaid = said;
         if (provider.refusalQuiet)
             return;
+        // One refused as an act asked from outside runs is the walk's to
+        // hear, so it answers why rather than done (Launcher.qml's
+        // walkRefused, which takes it only while a walk runs).
+        provider.launcher?.walkRefused?.(provider.refusedWhy);
         provider.launcher?.tellOnOpen([[name, said, Theme.alert]]);
         provider.openedForPress(told);
     }
@@ -1254,8 +1258,10 @@ Provider {
     // The Go To an act asked from outside stamped, by when (Launcher.qml's
     // walking, read as Sessions stamps each): a program's walk, or the run
     // it left for the launcher to be gone, is no press of Joel's, so a
-    // refusal of it waits in the foot and never opens the launcher over
-    // what he types in (SessionRow.refusalTold).
+    // refusal of it never opens the launcher over what he types in
+    // (SessionRow.refusalTold): one told as the act runs goes to the walk
+    // and is dropped from the foot as a walked act's telling is, and one
+    // that comes later waits in the foot for his next opening.
     property real goneWalked: 0
     // Opens the launcher on what the foot was just told, where `told` says a
     // Go To Joel pressed moments ago asked for it, once for that press.
