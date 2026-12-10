@@ -68583,4 +68583,70 @@ mod tests {
             assert!(why.contains(UNTOLD), "and why is kept whole: {why}");
         }
     }
+
+    // Our councils on the line that says which link a ways line's
+    // place alone proves (000079: F3, F10; 000080: F32): the two
+    // functions that decide it were held by cases through the node's
+    // binary alone, which play neither a keyed link whose line is of
+    // the ways file nor a line that gives no address. This holds
+    // each by what is said of it, and where nothing is.
+    #[test]
+    fn a_ways_lines_place_is_said_only_of_a_far_end_it_alone_proves() {
+        let said = |by: &str| {
+            Some(format!(
+                "wren, which a line of the file written from the ways this node holds reached \
+                 at 192.0.2.10, is proved by no pinned key: what proves it is that line's \
+                 place{by}"
+            ))
+        };
+        let at = Some("192.0.2.10");
+        let written = [
+            dial::Lined::borne("wren".to_owned()),
+            dial::Lined::awaiting("wren".to_owned()),
+            dial::Lined::unnamed_of_ways(),
+        ];
+        for lined in &written {
+            let placed = ByAWaysLine::of(false, Some(lined), at);
+            assert_eq!(placed.says(Dialled::Line, "wren"), said(" alone"));
+            assert_eq!(
+                placed.says(Dialled::Named, "wren"),
+                said(", its name borne out by a way kept")
+            );
+            for proves_nothing in [Dialled::Unpinned, Dialled::Program, Dialled::Placed] {
+                assert_eq!(
+                    placed.says(proves_nothing, "wren"),
+                    None,
+                    "a dial that proves no sibling is said to prove none by its place"
+                );
+            }
+            assert_eq!(
+                ByAWaysLine::of(true, Some(lined), at).says(Dialled::Line, "wren"),
+                None,
+                "a pinned key proved it, so its line's place alone does not"
+            );
+        }
+        for hands in [dial::Lined::held("wren".to_owned()), dial::Lined::unnamed()] {
+            assert_eq!(
+                ByAWaysLine::of(false, Some(&hands), at).says(Dialled::Line, "wren"),
+                None,
+                "a hand's line is its writer's word, no way's"
+            );
+        }
+        assert_eq!(
+            ByAWaysLine::of(false, None, at).says(Dialled::Line, "wren"),
+            None,
+            "no line of this node's reached it"
+        );
+        let nowhere = ByAWaysLine::of(false, Some(&written[0]), None);
+        assert_eq!(
+            nowhere.says(Dialled::Line, "wren"),
+            Some(
+                "wren, which a line of the file written from the ways this node holds reached \
+                 at no address, is proved by no pinned key: what proves it is that line's place \
+                 alone"
+                    .to_owned()
+            ),
+            "a line that gives no address says so"
+        );
+    }
 }
