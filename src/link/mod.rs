@@ -18305,6 +18305,33 @@ mod tests {
         }
     }
 
+    // An end says a session whole once and what moved of it after,
+    // and both are heard ahead of facts. Until this only the whole
+    // word left word of the facts it passed, so what moved of a
+    // session was weighed by the links heard before them.
+    #[tokio::test]
+    async fn a_pull_leaves_word_of_the_facts_what_moved_of_a_session_passed() {
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        let moved = Frame::Patch {
+            session: "tern01".to_owned(),
+            set: serde_json::Map::from_iter([("title".to_owned(), json!("Rows the lane"))]),
+            unset: Vec::new(),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        let facts = linking(&kestrel, &["tern"]);
+        let said = vec![facts.clone(), moved.clone()];
+
+        let pulled = pulled_with_what_each_passed(said).await;
+
+        assert_eq!(
+            pulled,
+            [(moved, Some(owned(&["tern"]))), (facts, None)],
+            "what moved passed the facts as a whole word does"
+        );
+    }
+
     // On 2026-11-26 starts asked of a cloud machine ran there, but their
     // answers waited behind hundreds of shares, each an act on a loaded
     // disk, until the asker gave up on them.
