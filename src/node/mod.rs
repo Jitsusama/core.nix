@@ -61775,7 +61775,9 @@ esac
     // said as lines of text, so one line that was no text ended its
     // session while its connection still stood. Megabytes are said,
     // far past what a socket holds unread, so the write ends only once
-    // the node has read through that first line.
+    // the node has read through that first line. They are said twice,
+    // and the session looked at after each, so it stands while the node
+    // goes on reading; and once its connection closes it ends.
     #[tokio::test]
     async fn a_present_process_saying_bytes_of_no_text_stays_present() {
         use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _};
@@ -61813,29 +61815,49 @@ esac
             said.resize(said.len() + 1023, 0xff);
             said.push(b'\n');
         }
-        present
-            .write_all(&said)
-            .await
-            .expect("the node reads all a present process says");
-        let socket_again = socket.clone();
-        let stands = tokio::task::spawn_blocking(move || {
-            let mut asking = Client::connect(&socket_again).expect("a client connects");
-            let Ok(Ok(Response::Sessions(all))) = asking.ask(&Request::Sessions) else {
-                panic!("the node lists its sessions");
-            };
-            all.into_iter()
-                .find(|one| one.id == "01a1")
-                .map(|one| one.state)
-        })
-        .await
-        .expect("the client asks");
-        assert_eq!(
-            stands,
-            Some(record::State::Idle),
-            "it runs while its connection stands"
-        );
+        let stands = |socket: PathBuf| {
+            tokio::task::spawn_blocking(move || {
+                let mut asking = Client::connect(&socket).expect("a client connects");
+                let Ok(Ok(Response::Sessions(all))) = asking.ask(&Request::Sessions) else {
+                    panic!("the node lists its sessions");
+                };
+                all.into_iter()
+                    .find(|one| one.id == "01a1")
+                    .map(|one| one.state)
+            })
+        };
+        for time in ["first", "second"] {
+            present
+                .write_all(&said)
+                .await
+                .expect("the node reads past what a socket holds unread");
+            assert_eq!(
+                stands(socket.clone()).await.expect("the client asks"),
+                Some(record::State::Idle),
+                "it runs while its connection stands, said to the {time} time"
+            );
+        }
 
         drop(present);
+        // Nothing tells a client when the node has heard the hang-up,
+        // so it asks again every few milliseconds until it has.
+        let ended = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let now = stands(socket.clone()).await.expect("the client asks");
+                if now != Some(record::State::Idle) {
+                    break now;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the node hears the hang-up in time");
+        assert_eq!(
+            ended,
+            Some(record::State::Ended),
+            "it ends once its connection closes"
+        );
+
         drop(stop);
         let stopped = node.await.expect("the node runs to its end");
         assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
