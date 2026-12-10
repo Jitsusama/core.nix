@@ -178,3 +178,178 @@ async fn a_mark_said_again_unchanged_moves_only_when_it_was_heard() {
          the record links are joined with those said, as for any word that says no more"
     );
 }
+
+/// Whether `frame` is a machine that says the person is `there`.
+fn says_the_person(frame: &Frame, there: facts::Here) -> bool {
+    matches!(frame, Frame::Machine(machine)
+        if machine.here_mark.as_ref().map(|mark| mark.mark) == Some(there))
+}
+
+/// Writes `word` at `file` whole, as a desktop does that writes it
+/// beside and moves it over: no read meets it empty.
+fn marks(file: &std::path::Path, word: &str) {
+    let beside = file.with_extension("new");
+    std::fs::write(&beside, word).expect("the desktop writes its word");
+    std::fs::rename(&beside, file).expect("the word is moved over the file");
+}
+
+/// A link of skiff's that its node keeps in its own process, the
+/// node watching `file` for whether the person is here, and the far
+/// end, tern, saying hello with `facts` as whether it takes them:
+/// how many times the link measured its machine, what is told each
+/// wake of the node's links, and what tern reads.
+async fn kept_link_watching(
+    dir: &std::path::Path,
+    file: &std::path::Path,
+    facts: bool,
+) -> (
+    Arc<AtomicU64>,
+    mpsc::Receiver<()>,
+    tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+) {
+    let count = Arc::new(AtomicU64::new(0));
+    let measure: starts::Measure = Arc::new({
+        let (file, count) = (file.to_owned(), Arc::clone(&count));
+        move || {
+            count.fetch_add(1, Ordering::SeqCst);
+            let mut machine = facts::measure("skiff", &facts::Sources::nowhere());
+            machine.here_mark = facts::HereMark::read(&file);
+            machine
+        }
+    });
+    let asks = starts::Asks::default();
+    let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+    let starting = Starting {
+        asking: Some(Asking::Kept(asks.clone(), there)),
+        measure: Some(measure),
+        ..starting_in(&dir.join("node"))
+    };
+    // Heard as a link hears it, and told on as each wake comes.
+    let mut heard = starts::moves_of(Some(&starting));
+    let (wakes, woken) = mpsc::channel(8);
+    tokio::spawn(async move {
+        loop {
+            starts::moved(&mut heard).await;
+            if wakes.send(()).await.is_err() {
+                return;
+            }
+        }
+    });
+    tokio::spawn(here_watch::keep(file.to_owned(), asks));
+    let (near, far) = tokio::io::duplex(1 << 16);
+    let (reading, writing) = tokio::io::split(near);
+    tokio::spawn(async move {
+        let made = connection(reading, writing);
+        run(
+            Memory::default(),
+            &realm("skiff"),
+            made,
+            None,
+            Some(starting),
+        )
+        .await
+    });
+    let (far_reading, mut far_writing) = tokio::io::split(far);
+    let hello = Hello {
+        facts,
+        ..realm("tern").hello()
+    };
+    let have = Frame::Have {
+        messages: Vec::new(),
+        living: Some(Vec::new()),
+    };
+    says(&mut far_writing, &[Frame::Hello(hello), have]).await;
+    // The far end's writing half is let go: it says no more.
+    (count, woken, BufReader::new(far_reading).lines())
+}
+
+/// Writes the word `file` holds, here, again until the node has
+/// woken its links `times` for it. The first shows the watch is
+/// made, whenever that was; each after comes a second on, by which
+/// a link has taken the one before.
+async fn woken_by_the_word_again(
+    file: &std::path::Path,
+    woken: &mut mpsc::Receiver<()>,
+    times: usize,
+) {
+    let rewritten = within_patience(async {
+        let mut wakes = 0;
+        while wakes < times {
+            marks(file, "here\n");
+            let wake = tokio::time::timeout(Duration::from_millis(200), woken.recv());
+            if matches!(wake.await, Ok(Some(()))) {
+                wakes += 1;
+            }
+        }
+    })
+    .await;
+    assert!(
+        rewritten.is_some(),
+        "the node wakes its links as the file is written"
+    );
+}
+
+// Our council on the watch (000010, F1, F18, F28), 10 December 2026:
+// a woken link measured its whole machine to learn the word and
+// compared it only then, so a file written again with the word it
+// held cost each link a measure at each wake and said nothing: a
+// desktop that writes its word each second cost a measure a link a
+// second for ever. The node reads the file once a wake, for every
+// link, and a link that said that word last measures nothing.
+#[tokio::test]
+async fn a_file_written_again_with_the_word_it_held_costs_a_link_no_measure() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let desk = dir.path().join("desk");
+    std::fs::create_dir_all(&desk).expect("the folder the desktop writes in");
+    let file = desk.join("here-or-away");
+    marks(&file, "here\n");
+    let (count, mut woken, mut lines) = kept_link_watching(dir.path(), &file, true).await;
+    heard_until(&mut lines, |frame| {
+        says_the_person(frame, facts::Here::Here)
+    })
+    .await;
+    let before = count.load(Ordering::SeqCst);
+
+    // Twice, so the link has taken the first wake of the word it
+    // said before the word moves: it measured then, or it did not.
+    woken_by_the_word_again(&file, &mut woken, 2).await;
+    marks(&file, "away\n");
+    let heard = heard_until(&mut lines, |frame| {
+        says_the_person(frame, facts::Here::Away)
+    })
+    .await;
+    let machines = heard
+        .iter()
+        .filter(|frame| matches!(frame, Frame::Machine(_)))
+        .count();
+    let since = count.load(Ordering::SeqCst) - before;
+    assert_eq!(
+        usize::try_from(since).expect("a count"),
+        machines,
+        "each measure since is of a machine said: the word written again woke the link \
+         and cost it no measure"
+    );
+}
+
+// Our council on that change (000011, F3, F9, F15), the same day: an
+// end said no machine where its far end takes no facts, so it never
+// held a word it said, and each wake cost it a measure whatever the
+// file held: the far end's own hello chose that. It holds the word
+// it would have said, and a wake with that word costs it nothing.
+#[tokio::test]
+async fn a_far_end_that_takes_no_facts_costs_a_link_no_measure_at_a_wake() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let desk = dir.path().join("desk");
+    std::fs::create_dir_all(&desk).expect("the folder the desktop writes in");
+    let file = desk.join("here-or-away");
+    marks(&file, "here\n");
+    let (count, mut woken, mut lines) = kept_link_watching(dir.path(), &file, false).await;
+    // The link stands: skiff's end has said what it has in answer.
+    heard_until(&mut lines, |frame| matches!(frame, Frame::Have { .. })).await;
+
+    woken_by_the_word_again(&file, &mut woken, 3).await;
+    assert!(
+        count.load(Ordering::SeqCst) <= 1,
+        "the machine is measured as the link begins and at no wake of the word it holds"
+    );
+}

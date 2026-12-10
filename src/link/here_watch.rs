@@ -14,6 +14,14 @@
 //! as it does when the machine's health moves. The keep stays
 //! beneath as the floor, for a machine whose watch can't be made.
 //!
+//! The file is read here once a wake, for every link: each is
+//! woken with the word it holds, and one that said that word last
+//! measures nothing. Until the change after 10 December 2026 each
+//! link measured the whole machine to learn the word, so a file
+//! written again each second with the word it held cost a measure
+//! a link a second and said nothing (our council on the watch,
+//! 000010).
+//!
 //! A file that flaps wakes the links no oftener than once in
 //! [`WAKES_APART`], and the last word it holds is always said: a
 //! change heard inside that second waits for its end and is said
@@ -33,6 +41,7 @@ use notify::RecursiveMode;
 use tokio::sync::mpsc;
 
 use super::starts::Asks;
+use crate::facts::HereMark;
 
 /// How far apart two wakes of the node's links are at the least,
 /// however often the file changes.
@@ -54,7 +63,7 @@ pub async fn keep(file: PathBuf, asks: Asks) {
     };
     let (folder, name) = (folder.to_owned(), name.to_owned());
     // One change waiting is all there is to keep: the file is read
-    // as each link says its machine, never here.
+    // as the links are woken, for what it holds then.
     let (wakes, mut changes) = mpsc::channel::<()>(1);
     let hears = move |event: notify::Result<notify::Event>| {
         // A change that can't be read may be the file's.
@@ -90,7 +99,13 @@ pub async fn keep(file: PathBuf, asks: Asks) {
         return;
     };
     while changes.recv().await.is_some() {
-        asks.machine_moved();
+        // Read away from the node's own work: a file met empty as
+        // it is written is read once more, a moment later. And read
+        // only once the change is taken: one that comes after the
+        // read waits as another, so no word is left unsaid.
+        let read = file.clone();
+        let here = tokio::task::spawn_blocking(move || HereMark::read(&read)).await;
+        asks.machine_moved(here.ok().flatten().map(|mark| mark.mark));
         tokio::time::sleep(WAKES_APART).await;
     }
 }
