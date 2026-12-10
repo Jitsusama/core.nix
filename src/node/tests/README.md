@@ -185,8 +185,10 @@ areas sharing one would hide one from a reader:
   realm are named, another realm's is not. A book that can't be
   read, holds a torn line or stalls has the answer say its rooms
   may be too few, held no longer than its time and with one read
-  out at a time; the log says it once a cause, while the stop
-  stands, and the book is not read where none does.
+  out at a time; one not read now names what its last read named,
+  a read that ended late among them; the log says it once a cause,
+  whatever a torn book's count, while the stop stands, and the book
+  is not read where none does.
 - `said_held.rs`: what a session says of the hold it is in, which
   proves nothing of it. One that only says it is joined in a hold
   is not the session a lost lane is told by, though a hold only

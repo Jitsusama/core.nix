@@ -16755,8 +16755,8 @@ before it drops it unread. It is one of three words today:
 
 | `rooms_short` | What it says |
 |---------------|--------------|
-| `book-unread` | the book couldn't be read, so no machine made there that no link reaches is named |
-| `book-slow` | the book wasn't read in the two seconds the answer is held for it, or a read begun at an earlier answer is out still, so no machine made there that no link reaches is named |
+| `book-slow` | the book wasn't read in the two seconds the answer is held for it, or a read begun at an earlier answer is out still: of the machines made there that no link reaches, those the last read that read the book named are named |
+| `book-unread` | the book couldn't be read: the same are named |
 | `book-torn` | a line of the book was passed over, as one cut short by a crash, so a make it kept may be hidden: each make the book could say is named |
 
 The answer is never held longer than those two seconds for the
@@ -16764,11 +16764,16 @@ book: the person's stop is done before the book is read, and a
 read past its time is left to end by itself. One read is out at a
 time, so while one is out each answer says `book-slow` at once
 and begins none beside it. Nothing reads the book again by time,
-only at the person's next ask. Where more than one would hold,
-the first in the table's order is said, so one word may stand for
-more than one cause: a book not read in time may be unreadable or
-torn too. The why stays in the node's log, said once a cause and
-again once the book has read whole between. A later node may say
+only at the person's next ask. A read that hasn't ended is said
+ahead of what it would have found, so `book-slow` may stand for a
+book that is unreadable or torn too; a read that ended found the
+book unread or torn, never both. The node keeps, in memory alone,
+the machines its last read that read the book named, a read that
+ended past its time among them, and names those where the book
+isn't read as the answer is made: none where it has read none
+since it started, one released since among them still, and one
+made since not. The why stays in the node's log, said once a cause
+and again once the book has read whole between. A later node may say
 another word: a reader shows it as it was given and fails no
 answer for one. A make kept before makes named their realm is
 named with the realm's own.
@@ -16777,8 +16782,9 @@ Known wrong: the `list` and the `stop` are two asks, so a room
 stopped by name between them is kept as stopped by the node; a
 room the machine made that no link has reached since the stop was
 said is named nowhere where `rooms_short` says `book-unread` or
-`book-slow`, and may be hidden where it says `book-torn`: the
-word says the names may be too few, and names no room; a room
+`book-slow` and no read since the node started named it, and may
+be hidden where it says `book-torn`: the word says the names may
+be too few, and names no room; a room
 released while it is kept stays in the record, and
 so in `rooms`, with no link to ask it through; nothing but
 `mycelium starts` reads `rooms` yet, so whatever shows the person

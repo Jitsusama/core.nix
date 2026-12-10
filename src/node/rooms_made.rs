@@ -15,9 +15,17 @@
 //! word ([`Short`]), which the log says once a cause. A make that
 //! names no realm, kept before makes named one, is named with the
 //! realm's own: it may be a room all the same.
+//!
+//! Where the book isn't read as the person asks, the answer names
+//! what the last read that read it named ([`Reads`]), so a disk
+//! that stalls hides no room the node already knew. A read left
+//! out on a disk that never answers holds one of the node's
+//! blocking threads and no end of the node: the command that runs
+//! a node leaves its runtime undropped as it stops, so nothing
+//! waits on that thread.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use super::Shared;
@@ -32,6 +40,27 @@ use crate::store::Store;
 /// while they look. It bounds the wait and nothing else: the read is
 /// left to end by itself, and nothing is asked again by time.
 pub(super) const READ_WITHIN: Duration = Duration::from_secs(2);
+
+/// What the node keeps of its reads of the book between the
+/// person's asks, in memory alone: a node started again has read
+/// none.
+#[derive(Debug, Default)]
+pub(super) struct Reads {
+    /// Whether a read begun for the person's answer is out.
+    out: Arc<AtomicBool>,
+    /// The machines the last read that read the book named; none
+    /// until one has.
+    last: Arc<Mutex<Vec<String>>>,
+}
+
+impl Reads {
+    /// The machines the last read that read the book named.
+    fn last(&self) -> Vec<String> {
+        (self.last.lock())
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+}
 
 /// A read of the book that is out, from when it is begun until it
 /// ends, however it ends: one that never runs lets go as it is
@@ -51,12 +80,16 @@ impl Drop for Out {
     }
 }
 
+/// What the answer names where the book isn't read as it is made.
+const LAST: &str = "of those no link reaches, the ones the last read that read it named";
+
 impl<S: Store> Shared<S> {
     /// The machines this node made that its book holds standing,
     /// ended or not, those of its realm and those that name none;
     /// and why they may be fewer than it made, where they may
     /// ([`Short`]), said to the log once a cause, and again once
-    /// the book has read whole between.
+    /// the book has read whole between. Where the book isn't read
+    /// now they are the ones the last read that read it named.
     ///
     /// One read is out at a time: while one begun at an earlier
     /// answer hasn't ended, as on a disk that stalls, this begins
@@ -65,64 +98,82 @@ impl<S: Store> Shared<S> {
     pub(super) async fn made_standing(&self) -> (Vec<String>, Option<Short>) {
         let about = format!("the machines {} made ", self.machine);
         let names = "the answer to the person's stop of agents' starts names";
-        let Some(out) = Out::begun(&self.rooms.reading) else {
-            self.said_once(&format!(
-                "{about}are read from its book still, by a read begun at an earlier \
-                 answer, so {names} none of them that no link reaches, and begins no \
-                 read beside it"
-            ));
-            return (Vec::new(), Some(Short::BookSlow));
+        let reads = &self.rooms.reads;
+        let Some(out) = Out::begun(&reads.out) else {
+            self.said_once(
+                &format!("{about}are read from its book still"),
+                &format!(
+                    ", by a read begun at an earlier answer, so {names}, {LAST}, and begins \
+                     no read beside it"
+                ),
+            );
+            return (reads.last(), Some(Short::BookSlow));
         };
-        let book = self.book.clone();
+        let unread = |why: &str| {
+            self.said_once(
+                &format!("{about}couldn't be read from its book"),
+                &format!(", so {names}, {LAST}: {why}"),
+            );
+            (reads.last(), Some(Short::BookUnread))
+        };
+        let (book, last) = (self.book.clone(), Arc::clone(&reads.last));
+        // The read keeps what it names as the last read's, whoever
+        // still waits on it: one that ends past the time its answer
+        // was held names them for the next.
         let read = tokio::task::spawn_blocking(move || {
             let _out = out;
-            book.standing()
+            book.standing().map(|standing| {
+                let made: Vec<String> = (standing.made.into_iter())
+                    .chain(standing.unnamed)
+                    .map(|made| made.machine)
+                    .collect();
+                (last.lock())
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clone_from(&made);
+                (made, standing.unread)
+            })
         });
         let Ok(read) = tokio::time::timeout(READ_WITHIN, read).await else {
-            self.said_once(&format!(
-                "{about}weren't read from its book within {} seconds, so {names} none of \
-                 them that no link reaches; the read is left to end",
-                READ_WITHIN.as_secs()
-            ));
-            return (Vec::new(), Some(Short::BookSlow));
+            self.said_once(
+                &format!("{about}weren't read from its book within"),
+                &format!(
+                    " {} seconds, so {names}, {LAST}; the read is left to end",
+                    READ_WITHIN.as_secs()
+                ),
+            );
+            return (reads.last(), Some(Short::BookSlow));
         };
         let read = read
             .map_err(|error| error.to_string())
             .and_then(|read| read.map_err(|error| error.to_string()));
         match read {
-            Ok(standing) => {
-                let short = if standing.unread > 0 {
-                    self.said_once(&format!(
-                        "{about}are read from a book with lines that couldn't be read, {} \
-                         of them, so {names} each make it could read, and maybe fewer than \
-                         {} made",
-                        standing.unread, self.machine
-                    ));
-                    Some(Short::BookTorn)
-                } else {
-                    self.unreadable.read_again(&about);
-                    None
-                };
-                let made = (standing.made.into_iter())
-                    .chain(standing.unnamed)
-                    .map(|made| made.machine)
-                    .collect();
-                (made, short)
+            Ok((made, 0)) => {
+                self.unreadable.read_again(&about);
+                (made, None)
             }
-            Err(why) => {
-                self.said_once(&format!(
-                    "{about}couldn't be read from its book, so {names} none of them that \
-                     no link reaches: {why}"
-                ));
-                (Vec::new(), Some(Short::BookUnread))
+            Ok((made, torn)) => {
+                self.said_once(
+                    &format!("{about}are read from a book with lines that couldn't be read"),
+                    &format!(
+                        ", {torn} of them, so {names} each make it could read, and maybe \
+                         fewer than {} made",
+                        self.machine
+                    ),
+                );
+                (made, Some(Short::BookTorn))
             }
+            Err(why) => unread(&why),
         }
     }
 
-    /// Says `line` of the book in the log, where it wasn't said
-    /// since the book last read whole.
-    fn said_once(&self, line: &str) {
-        if self.unreadable.first(line) {
+    /// Says of the book in the log the line that opens with `cause`
+    /// and goes on with `rest`, where nothing was said of that
+    /// cause since the book last read whole: once a cause, though
+    /// what goes on after it differ from one answer to the next, as
+    /// a count of torn lines may.
+    fn said_once(&self, cause: &str, rest: &str) {
+        let line = format!("{cause}{rest}");
+        if self.unreadable.first_of(cause, &line) {
             said!("{line}");
         }
     }
