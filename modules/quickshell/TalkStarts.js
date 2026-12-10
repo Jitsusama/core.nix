@@ -13,6 +13,7 @@
 // tests/talk-starts.qml holds it to its cases in Qt's own engine.
 .pragma library
 .import "launcher/Sprouting.js" as Sprouting
+.import "TalkPuts.js" as Puts
 
 // The act a start typed on the line is asked as, among Start New Work's, so how it
 // stands is said under a key no row of the launcher's has.
@@ -96,23 +97,31 @@ function asks(typed, at) {
         || (!endsBy(typed[at], ":") && brief && asking(typed[typed.length - 1]));
 }
 
-// Whether `text` begins a start: its first word, or its second after a polite
-// one, is a verb that starts, and the first word after it that isn't how many
-// or what kind (KINDS) is a cell or a session, among its first WITHIN words and
-// not asked as a question ("start a cell? or wait", `asks`). Only how it begins
-// is read, never what it goes on to say.
-function begins(text) {
-    const typed = String(text ?? "").trim().toLowerCase().split(BETWEEN);
+// Where the thing a line starts stands among its words `typed`, lower-cased
+// as typed, or -1 for a line that starts none: its first word, or its second
+// after a polite one, is a verb that starts, and the first word after it that
+// isn't how many or what kind (KINDS) is a cell or a session, among its first
+// WITHIN words.
+function thingIn(typed) {
     const words = typed.slice(0, WITHIN).map(word => word.replace(ROUND, ""));
     const from = POLITE.includes(words[0]) ? 1 : 0;
     const verb = VERBS.find(one => one.every((word, at) => words[from + at] === word));
     if (verb === undefined) {
-        return false;
+        return -1;
     }
     const after = from + verb.length;
     const thing = words.findIndex((word, at) => at >= after && !KINDS.includes(word)
         && !COUNT.test(word));
-    return thing >= 0 && THINGS.includes(words[thing]) && !asks(typed, thing);
+    return thing >= 0 && THINGS.includes(words[thing]) ? thing : -1;
+}
+
+// Whether `text` begins a start: it names a thing to start (thingIn) and
+// isn't asked as a question ("start a cell? or wait", `asks`). Only how it
+// begins is read, never what it goes on to say.
+function begins(text) {
+    const typed = String(text ?? "").trim().toLowerCase().split(BETWEEN);
+    const thing = thingIn(typed);
+    return thing >= 0 && !asks(typed, thing);
 }
 
 // Whether `folder` is `under` or inside it.
@@ -155,14 +164,15 @@ function placeOf(session, made, wheres) {
 // What may round a place's name in his words and is no part of it.
 const ROUND_PLACE = /^[("'`[<]+|[)\]>"'`.,;:!?]+$/gu;
 
-// A zone's //path as he may type one: its steps plain and two or more, so a
-// comment's "//TODO" in his words names none.
-const ZONE_SAID = /^\/\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)+$/u;
-
-// The word a repository's name would be, after the "in" at `at` of `words`.
-function inWhat(words, at) {
-    const next = String(words[at + 1] ?? "");
-    return next.toLowerCase() === "the" ? String(words[at + 2] ?? "") : next;
+// The names of the zones among the node's `places`, as launcher/Wheres.js's
+// listable left them (`{ kind, name }`): what the node calls a zone and
+// names by a //path, which another machine finds by that name alone. In the
+// Cloud's rows leave out a zone two checkouts here share, which its folder
+// names there (Wheres.js's wheres), so his words are held to these as well.
+function zonesNamed(places) {
+    return (Array.isArray(places) ? places : [])
+        .filter(one => one?.kind === "zone" && Puts.zoneIn(one.name) === one.name)
+        .map(one => one.name);
 }
 
 // The most places the shell lists (launcher/Wheres.js's MOST_PLACES): a list
@@ -170,46 +180,46 @@ function inWhat(words, at) {
 // say whether it's one.
 const MOST_LISTED = 2000;
 
-// A zone's //path's last step, which the node also takes for its name.
-function lastStep(zone) {
-    return String(zone).split("/").pop();
-}
-
 // What his words name as the place a start begins at, `{ place, named, near
 // }`: `named` what they said, "" for nothing; `place` the one of `wheres`
 // (Cloud.js's wheres, each `{ start }`) that is, "" where none is; and
 // `near`, where none is, the one zone listed that ends as his does, "" for
-// none or several. His words name the first of them that is a zone's
-// //path, wherever it stands, else a repository of `wheres` right after
-// "in", since a plain word is a place's name only by that list. The node
-// starts only at a place it lists (KP0L6A [9aba57d9]), a zone never checked
-// out here among them, so a //path not among `wheres` is no place, unless
-// they are as many as are ever `listed` and may be cut short of it. Said
-// over Slack, a start whose words named its zone's //path outright was told
-// to say which repository (Joel's, 2026-12-09 22:58Z).
-function placeSaid(text, wheres, listed) {
-    const words = String(text ?? "").trim().split(BETWEEN)
-        .map(word => word.replace(ROUND_PLACE, ""));
+// none or several. They name one only where they put it as the place, never
+// by a path or a name that only stands in the task: read wherever it stood,
+// a file's path or a link in the task stopped a start that had a place, and
+// a repository's name after any "in" moved one ("in the world", a council,
+// 2026-12-10). So a //path names it right after the thing they start, a word
+// that puts a place and a "the" between or not (TalkPuts.js's putAfter), whatever its
+// shape, so one mistyped is said and never started somewhere else; a
+// repository of `wheres` names it there after "in" alone, since a plain
+// word is a place's name only by that list; and further on, only a zone
+// that's listed, right after "in" or "inside" (putLater). The node starts
+// only at a place it lists (KP0L6A [9aba57d9]), a zone never checked out
+// here among them, so a //path that is none of `wheres` nor of `zones`, the
+// node's own names for them (zonesNamed), is no place, unless it's the
+// shape of one and they are as many as are ever `listed` and may be cut
+// short of it. Said over Slack, a start whose words named its zone's //path
+// outright was told to say which repository (Joel's, 2026-12-09 22:58Z).
+function placeSaid(text, wheres, listed, zones) {
+    const typed = String(text ?? "").trim().split(BETWEEN);
+    const words = typed.map(word => word.replace(ROUND_PLACE, ""));
     const starts = (Array.isArray(wheres) ? wheres : []).map(row => String(row.start));
-    const zone = words.find(word => word.startsWith("//")
-        && (ZONE_SAID.test(word) || starts.includes(word)));
-    if (zone !== undefined) {
-        if (starts.includes(zone) || listed >= MOST_LISTED) {
+    const known = starts.filter(one => one.startsWith("//"))
+        .concat(Array.isArray(zones) ? zones : []);
+    const thing = thingIn(typed.map(word => word.toLowerCase()));
+    const put = thing < 0 ? { word: "", by: "" } : Puts.putAfter(words, thing);
+    const zone = Puts.zoneIn(put.word);
+    if (zone !== "") {
+        if (known.includes(zone) || (listed >= MOST_LISTED && Puts.shaped(zone))) {
             return { place: zone, named: zone, near: "" };
         }
-        const alike = starts.filter(one => one.startsWith("//")
-            && lastStep(one) === lastStep(zone));
-        return { place: "", named: zone, near: alike.length === 1 ? alike[0] : "" };
+        return { place: "", named: zone, near: Puts.nearOf(zone, known) };
     }
-    const repos = starts.filter(one => !one.startsWith("//"));
-    for (let at = 0; at < words.length; at += 1) {
-        const said = words[at].toLowerCase() === "in" ? inWhat(words, at).toLowerCase() : "";
-        const repo = repos.find(one => said !== "" && one.toLowerCase() === said);
-        if (repo !== undefined) {
-            return { place: repo, named: repo, near: "" };
-        }
-    }
-    return { place: "", named: "", near: "" };
+    const said = put.by === "in" ? put.word.toLowerCase() : "";
+    const repo = starts.find(one => said !== "" && !one.startsWith("//")
+        && one.toLowerCase() === said);
+    const later = repo ?? Puts.putLater(words, thing + 2, known);
+    return { place: later, named: later, near: "" };
 }
 
 // The place a start begins at, as placeSaid gives one: the one his words
@@ -217,8 +227,8 @@ function placeSaid(text, wheres, listed) {
 // works out from the `session` it's said over and the starts he `made`; and
 // where they name one that's no place listed, none, never somewhere else he
 // didn't say.
-function placeBy({ text, session, made }, wheres, listed) {
-    const said = placeSaid(text, wheres, listed);
+function placeBy({ text, session, made }, wheres, listed, zones) {
+    const said = placeSaid(text, wheres, listed, zones);
     return said.named !== "" ? said
         : { place: placeOf(session, made, wheres), named: "", near: "" };
 }
@@ -332,12 +342,17 @@ function saidAhead(place, { coming, listed, over, none, named, near }, words) {
     return String((over ? words?.startsUnread : words?.startsNowhere) ?? "");
 }
 
+// Where the words that say a place is none listed take its name and the
+// zone near it.
+const SLOTS = /\{place\}|\{near\}/gu;
+
 // That the place his words `named` is none listed, in `plain`, or in
-// `offering` where a listed zone is `near` it.
+// `offering` where a listed zone is `near` it: each filled in one pass, so a
+// name he typed that holds the other's mark is said as he typed it.
 function unlistedSaid(plain, offering, { named, near }) {
     const close = String(near ?? "");
     return String((close === "" ? plain : offering) ?? "")
-        .replace("{place}", () => String(named)).replace("{near}", () => close);
+        .replace(SLOTS, slot => slot === "{place}" ? String(named) : close);
 }
 
 // Why a start with no place to begin at didn't start, as the void is told it,
