@@ -11,7 +11,10 @@
 # far above its function it stands, over more attributes, comments
 # and empty lines, and waits for no function past any other line or
 # its file's end; and only the target that holds such a test is
-# built.
+# built. A head that only takes back merges on main's own line, a
+# merge of this shape among them, owes nothing; one that does
+# anything more or says anything less, and one that lays down again
+# a change main took back, is judged as any change is.
 #
 #   red-first-names-test.sh RED_FIRST
 set -euo pipefail
@@ -145,13 +148,26 @@ expect() {
   fi
 }
 
+# Whether the check, run over BASE..BRANCH, judges it as any change:
+# it ends other than 0 and says nothing of a head that only takes
+# back.
+judged() {
+  local base=$1 branch=$2 why=$3 said got=0
+  said=$(bash "${check}" "${base}" "${branch}" 2>&1) || got=$?
+  if ((got == 0)) || [[ ${said} == *"only takes back"* ]]; then
+    echo "FAIL ${why}: it exited ${got}, saying: ${said}" >&2
+    failed=1
+  fi
+}
+
 # Whether git lays the change BASE..BRANCH as these cases need it: the
 # line `was` cut and `now` added, under a test attribute that stands.
 # A git that laid it otherwise would have the cases below pass or
-# fail for another reason than the one each names.
+# fail for another reason than the one each names. BASE is main where
+# none is named.
 laid_over() {
-  local branch=$1 was=$2 now=$3 shown
-  shown=$(git diff --no-color --unified=1 main "${branch}" -- '*.rs')
+  local branch=$1 was=$2 now=$3 base=${4:-main} shown
+  shown=$(git diff --no-color --unified=1 "${base}" "${branch}" -- '*.rs')
   if [[ ${shown} != *$'\n'" #[test]"$'\n'"-${was}"$'\n'"+${now}"$'\n'* ]]; then
     echo "FAIL git lays ${now} over ${was} under a test attribute that stands: ${shown}" >&2
     failed=1
@@ -339,6 +355,119 @@ if [[ $(< "${work}/built-for") != "--test outside" ]]; then
   echo "FAIL only the program holding the test is built: $(< "${work}/built-for")" >&2
   failed=1
 fi
+
+# The way back from a break owes this nothing. A line of main's own
+# holds the change above as a merge, and a head that is git's taking
+# back of that merge lays the cut test's line over the new one's,
+# under the attribute that stands: from 10 December 2026 until the
+# change after, that named the test laid down again, which the code
+# taken back no longer held, and the way back ended 2.
+git checkout -q -b lined main
+git merge -q --no-ff -m 'Merge over on the merge train' over
+taken=$(git rev-parse HEAD)
+before=$(git rev-parse main)
+says="This reverts commit ${taken}, reversing changes made to ${before}."
+git checkout -q -b back lined
+git revert -m 1 --no-edit "${taken}" > /dev/null
+laid_over back 'fn holds() {}' 'fn calm() {}' lined
+expect 0 "${taken}" back "HEAD only takes back what main held" \
+  "a head that only takes back a merge that laid a test over a cut one owes nothing"
+
+# So with a merge that cut a test whole, whose taking back adds the
+# test under an added attribute, and with two merges taken back, one
+# in each commit.
+git checkout -q -b cut lined
+printf '%s\n' '// outside' '// end' > tests/outside.rs
+commit 'refactor(src): cut a test'
+git checkout -q lined
+git merge -q --no-ff -m 'Merge cut on the merge train' cut
+whole=$(git rev-parse HEAD)
+git checkout -q -b back-whole lined
+git revert -m 1 --no-edit "${whole}" > /dev/null
+expect 0 "${whole}" back-whole "HEAD only takes back what main held" \
+  "a head that only takes back a merge that cut a test whole owes nothing"
+git revert -m 1 --no-edit "${taken}" > /dev/null
+expect 0 "${whole}" back-whole "HEAD only takes back what main held" \
+  "a head that takes back two merges, one in each commit, owes nothing"
+
+# Anything more in the head, after the taking back or before it, is
+# judged with it.
+git checkout -q -b back-then back
+echo 'other' > src/other.rs
+commit 'fix(src): change something else'
+judged "${taken}" back-then "a taking back with a commit after it is judged"
+git checkout -q -b then-back "${taken}"
+echo 'other' > src/other.rs
+commit 'fix(src): change something else'
+git revert -m 1 --no-edit "${taken}" > /dev/null
+judged "${taken}" then-back "a taking back with a commit before it is judged"
+
+# So is a taking back worded by hand, one that names its merge by a
+# sha cut short, and one that holds more than git made of it.
+git checkout -q -b back-hand "${taken}"
+git revert -m 1 --no-commit "${taken}" > /dev/null
+git commit -q -m 'fix(src): take it back'
+judged "${taken}" back-hand "a taking back that doesn't say what it reverts is judged"
+git checkout -q -b back-short "${taken}"
+git revert -m 1 --no-commit "${taken}" > /dev/null
+git commit -q -m 'Revert "Merge over on the merge train"' \
+  -m "This reverts commit ${taken:0:12}, reversing changes made to ${before:0:12}."
+judged "${taken}" back-short "a taking back that names its merge by a sha cut short is judged"
+git checkout -q -b back-more "${taken}"
+git revert -m 1 --no-commit "${taken}" > /dev/null
+echo 'other' > src/other.rs
+git add src/other.rs
+git commit -q -m 'Revert "Merge over on the merge train"' -m "${says}"
+judged "${taken}" back-more "a taking back that holds more than git made of it is judged"
+
+# And one of a commit that is no merge on the line asked of: a commit
+# of one parent, where the line holds the change with no merge, and a
+# merge that came in under another.
+git checkout -q -b back-flat over
+git revert --no-edit HEAD > /dev/null
+git revert --no-edit over~1 > /dev/null
+laid_over back-flat 'fn holds() {}' 'fn calm() {}' over
+judged over back-flat "a taking back of commits that are no merges is judged"
+git checkout -q -b side main
+git merge -q --no-ff -m 'Merge over beside the line' over
+under=$(git rev-parse HEAD)
+git checkout -q -b lined-over main
+git merge -q --no-ff -m 'Merge side on the merge train' side
+git checkout -q -b back-under lined-over
+git revert -m 1 --no-edit "${under}" > /dev/null
+judged lined-over back-under "a taking back of a merge that isn't on the line's own first parents is judged"
+
+# A head that takes back the merge of a taking back lays a change
+# down again, and that is a change: its tests are judged as any are.
+git checkout -q -b lined-back "${taken}"
+git merge -q --no-ff -m 'Merge back on the merge train' back
+gone=$(git rev-parse HEAD)
+git checkout -q -b again lined-back
+git revert -m 1 --no-edit "${gone}" > /dev/null
+laid_over again 'fn calm() {}' 'fn holds() {}' lined-back
+judged lined-back again "a change laid down again by taking back its taking back is judged"
+
+# A taking back that clashed and was mended by hand is no tree git
+# made, and a merge in the head is judged as one always was, though
+# it says what git says and holds what git made.
+git checkout -q -b lined-on "${taken}"
+relaid src/tests.rs 'fn holds() {}' 'fn holds() { let _ = 2; }'
+commit 'refactor(src): say it otherwise'
+git checkout -q -b back-mended lined-on
+git revert -m 1 --no-commit "${taken}" > /dev/null 2>&1 || true
+git checkout -q main -- src/tests.rs src/lib.rs
+git commit -q -m 'Revert "Merge over on the merge train"' -m "${says}"
+judged lined-on back-mended "a taking back that clashed and was mended by hand is judged"
+git checkout -q -b back-joined "${taken}"
+git revert -m 1 --no-commit "${taken}" > /dev/null
+made=$(git write-tree)
+joined=$(git commit-tree -p "${taken}" -p back \
+  -m 'Revert "Merge over on the merge train"' -m "${says}" "${made}")
+git reset -q --hard "${joined}"
+judged "${taken}" back-joined "a merge in the head is judged, whatever it says and holds"
+
+# And a head that is its base adds no test, as it always did.
+expect 0 main main "HEAD adds no test over BASE" "a head that is its base takes nothing back"
 
 if ((failed)); then
   exit 1

@@ -140,6 +140,10 @@ Programs run beside the repository rather than built into the command:
   cut beside it, unless the file's patch cuts a function of its
   name. So a test given a new name is a test added, and where it
   passes on main's code it goes in a commit that says it pins.
+  A head that only takes main back owes it nothing and ends 0: each
+  of its commits git's own `git revert -m 1` of one merge on main's
+  line, named by its full sha, that merge no taking back itself, and
+  nothing else in the head. A change laid down again is judged.
   Tests added by a `test` commit whose subject says it pins
   (`test(scope): pin that ...`) and which touches tests alone are
   pins: each is run on main's code with the rest and must pass there,
