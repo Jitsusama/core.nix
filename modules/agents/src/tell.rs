@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use serde_json::{Value, json};
 
 use crate::acts;
-use crate::session::{Lives, Session};
+use crate::session::{Lives, Session, capitals, shaped};
 use crate::windows;
 
 /// How far up its quest's parents a line looks for one to hear it, past
@@ -119,7 +119,7 @@ impl Routes {
                 .filter(|one| matches!(one.lives(), Lives::Running | Lives::Parked))
                 .filter(|one| one.reachable() && !one.address().is_empty())
                 .map(|one| Hears {
-                    addresses: one.addresses().map(str::to_ascii_uppercase).collect(),
+                    addresses: one.addresses().map(capitals).collect(),
                     quest: one.quest().to_owned(),
                     name: one.named().0,
                     top: one.at_top().is_some(),
@@ -132,9 +132,9 @@ impl Routes {
                 .filter_map(|quest| {
                     let id = quest["id"].as_str()?.to_owned();
                     let quest = Quest {
-                        address: text(&quest["address"]).to_uppercase(),
+                        address: capitals(&text(&quest["address"])),
                         parent: text(&quest["parent"]),
-                        orchestrator: text(&quest["orchestrator"]).to_uppercase(),
+                        orchestrator: capitals(&text(&quest["orchestrator"])),
                     };
                     Some((id, quest))
                 })
@@ -175,7 +175,11 @@ impl Routes {
 
 impl Map {
     fn by_address(&self, address: &str, why: &'static str) -> Option<Heard> {
-        let address = address.to_uppercase();
+        // What's asked for is a session's own word too, as the shell reads
+        // a presence itself, so one out of an address's shape reaches none.
+        let address = Some(address)
+            .filter(|address| shaped(address))
+            .map(capitals)?;
         let one = self
             .sessions
             .iter()
@@ -204,9 +208,7 @@ impl Map {
         let mut id = self
             .quests
             .iter()
-            .find(|(id, quest)| {
-                id.eq_ignore_ascii_case(named) || quest.address == named.to_uppercase()
-            })
+            .find(|(id, quest)| id.eq_ignore_ascii_case(named) || quest.address == capitals(named))
             .map_or_else(|| named.to_owned(), |(id, _)| id.clone());
         // A quest the node doesn't list is named by its address, which is
         // the address of the session working on it.
@@ -214,7 +216,7 @@ impl Map {
             let address = self
                 .quests
                 .get(id)
-                .map_or_else(|| named.to_uppercase(), |quest| quest.address.clone());
+                .map_or_else(|| capitals(named), |quest| quest.address.clone());
             let one = self
                 .sessions
                 .iter()
@@ -489,26 +491,27 @@ mod tests {
             one["presence"]["standsAtTop"] = json!({"name": "Odd"});
             one
         };
-        let none = routes(
-            &[odd(&["SKI\nFF", "\u{17f}KIFF"], "QEST-1-SKIFF")],
+        let routes = routes(
+            &[
+                odd(&["BU\nOY", "Buoy"], "QEST-1-BUOY"),
+                session(&["DORY", "\u{17f}KIFF"], "QEST-1-DORY", "running"),
+                session(&["SKIFF"], "QEST-1-SKIFF", "running"),
+            ],
             &[],
             &[],
         );
         assert_eq!(
-            none.heard(""),
+            routes.heard(""),
             None,
-            "one going by no address of the shape hears nothing, though it stands at the top"
+            "one whose own address has no shape hears nothing, though it stands at the top and \
+             lists one that has"
         );
+        let to = |asked: &str| routes.by_address(asked).map(|heard| heard.to);
         assert_eq!(
-            none.by_address("skiff"),
-            None,
-            "nor is it reached by what its capitals would read as"
-        );
-        let second = routes(&[odd(&["BU\nOY", "Buoy"], "QEST-1-BUOY")], &[], &[]);
-        assert_eq!(
-            second.heard("").map(|heard| heard.to),
-            Some("BUOY".to_owned()),
-            "it's answered to the first of the shape, never the one before it"
+            (to("dory"), to("\u{17f}kiff"), to("buoy")),
+            (Some("DORY".to_owned()), None, None),
+            "one is reached by its own, never by a long s read as SKIFF's S, nor by a name \
+             listed after one refused"
         );
     }
 }
