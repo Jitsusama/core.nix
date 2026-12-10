@@ -23458,6 +23458,29 @@ words asked of ROOM as a plain command, under a key that isn't
 pinned or through a provider's program, are `attach --on` as ever:
 ROOM dials MACHINE by its name, and nothing here holds of it.
 
+What answers at ROOM's node's socket chooses the record ROOM's
+maker is read from, by the folders it says it keeps, and then the
+words ROOM becomes. So under a key it is judged each time it is
+connected to, before it is asked anything, as a window's join
+judges it ([The Socket](#the-socket)): the system says which
+account the far end runs as, and one that isn't the account the
+key's command runs as, or that the system says no account of, is
+asked nothing.
+The socket's folder is still looked at first and must be that
+account's alone, but a folder judged by its path says nothing of
+what is connected to after. Where the folders are so refused the
+ask ends, told to any key alike: `this machine opens no session on
+another now, as its node didn't say where it keeps the record of
+which machine made it: what answers there runs as account N and
+not this one's (M), so it isn't asked`. Where the words are so
+refused its maker's key alone is told, and nothing is kept: `this
+machine's node didn't say its sessions (what answers there runs as
+account N and not this one's (M), so it isn't asked), so no session
+on MACHINE is opened through it now`. On a room a key's command
+runs as its node's own account, so nothing a room served is
+refused by this. A link, and a hold laid on one, read where their
+node keeps its folders by the folder's rule alone.
+
 Asked as a plain command with `--through-here` after them, ROOM
 runs those same words of its node's, made ready the same way, and
 ends as they do: so a ROOM its maker reaches by a provider's
