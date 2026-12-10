@@ -11,6 +11,10 @@
 //! on once; from 10 December only a start that names itself
 //! (bfa76e77). The numbers are spelt here as they are ruled, so
 //! these tests name nothing that came with the hold.
+//!
+//! Long because its cases all stand on the one node and the one
+//! dialled link the helpers below make, and split they would each
+//! make them again; a case of what comes next goes in a file beside.
 
 use super::*;
 
@@ -64,6 +68,7 @@ fn node_that(
                             held: "asked".to_owned(),
                             folder: PathBuf::new(),
                             attach: Vec::new(),
+                            address: None,
                         }))
                     }
                     Ok(crate::wire::Request::Carry { .. }) if carries => Ok(Response::Carrying),

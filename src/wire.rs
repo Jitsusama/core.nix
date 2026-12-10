@@ -1802,6 +1802,11 @@ pub struct Started {
     pub folder: PathBuf,
     /// The words that join it, run from a terminal on this machine.
     pub attach: Vec<String>,
+    /// The address a session of it was present as when the node that
+    /// answers proved one present, as a sprout's answer does; left
+    /// out where none was proved, as a node from before it leaves it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
 }
 
 /// One quest, and one document of it where one was asked for, as the

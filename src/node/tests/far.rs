@@ -16,6 +16,7 @@ fn began_on_tern(dir: &Path, held: &str) -> Started {
         held: held.to_owned(),
         folder: dir.to_owned(),
         attach: Vec::new(),
+        address: None,
     }
 }
 

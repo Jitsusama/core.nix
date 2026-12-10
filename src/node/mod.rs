@@ -28388,6 +28388,7 @@ impl<S: Store> Shared<S> {
             attach: start::attach_here(&self.realm, &held),
             machine,
             held,
+            address: None,
         }))
     }
 
@@ -41770,6 +41771,7 @@ esac
             held: "5e55".to_owned(),
             folder: dir.to_owned(),
             attach: Vec::new(),
+            address: None,
         };
         let answers = vec![Ok(Response::Started(began))];
         let carries = |one: &facts::Machine| {
@@ -70114,6 +70116,7 @@ exec sleep 30 >/dev/null 2>&1
             held: "5e55".to_owned(),
             folder: folder.to_owned(),
             attach: Vec::new(),
+            address: None,
         };
         let tern = reaching_basin("tern", false, true);
         let heron = reaching_basin("heron", false, true);
@@ -70670,6 +70673,7 @@ exec sleep 30 >/dev/null 2>&1
             held: "h-reopened".to_owned(),
             folder: dir.path().to_owned(),
             attach: vec!["mycelium".to_owned(), "attach".to_owned()],
+            address: None,
         };
         lead.ends(now, &Ok(landed.clone()));
         let again = Start {
@@ -75172,6 +75176,7 @@ esac
             held: "388f9b98".to_owned(),
             folder: "/home/kestrel".into(),
             attach: Vec::new(),
+            address: None,
         })));
         assert_eq!(
             passed_over_for(&started, fair, ("wren", &[])),
@@ -75358,6 +75363,7 @@ esac
             held: "5e55".to_owned(),
             folder: folder.to_owned(),
             attach: Vec::new(),
+            address: None,
         }));
         let silent = Err("tern didn't answer within 90s".to_owned());
         let saturated = Err("tern doesn't take it now: it's saturated".to_owned());
