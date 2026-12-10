@@ -11,7 +11,7 @@
 //!
 //! ```text
 //! disk-account                       this help
-//! disk-account serve [PATH ...]      each path's disk held ready (serve.rs)
+//! disk-account serve [MOUNT ...]     each mount's disk held ready (serve.rs)
 //! ```
 //!
 //! It takes the shape every command of ours does (docs/commands.md),
@@ -89,19 +89,19 @@ mod tests {
     // the kit has to leave both to its body, or the daemon never starts.
     #[test]
     fn the_lines_it_is_started_with_reach_its_body() {
+        let plain = Environment::of([false; 3], &[]);
         for line in ["serve", "serve --socket /run/user/1000/x.sock / /srv"] {
-            let words: Vec<String> = line.split(' ').map(str::to_owned).collect();
-            let mut seen = None;
-            let environment = Environment::of([false; 3], &[]);
-            let ending = terminal_kit::run(&help(), "0", &environment, words.clone(), |context| {
-                seen = Some(context.args.clone());
+            let typed: Vec<String> = line.split(' ').map(str::to_owned).collect();
+            let mut body = None;
+            let handed = |context: &terminal_kit::Context| {
+                body = Some(context.args.clone());
                 Ok(())
-            });
+            };
+            let ending = terminal_kit::run(&help(), "0", &plain, typed.clone(), handed);
             assert_eq!(
-                (ending.exit, seen),
-                (Exit::Done, Some(words)),
-                "{line:?} didn't reach the body as typed: {}",
-                ending.stderr
+                (ending.exit, body, ending.stderr.as_str()),
+                (Exit::Done, Some(typed), ""),
+                "{line:?} didn't reach the body as typed"
             );
         }
     }

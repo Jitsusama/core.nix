@@ -21,6 +21,6 @@ serde_json = "1"
 terminal-kit = { path = "../terminal-kit" }
 
 [dev-dependencies]
+# The client every daemon's tests ask theirs with (../daemon-client).
+daemon-client = { path = "../daemon-client" }
 tempfile = "3"
-# How long a timed step may take on a machine as busy as the one testing.
-test-pace = { path = "../test-pace" }

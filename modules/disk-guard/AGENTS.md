@@ -1208,6 +1208,10 @@ or launchd, and [`home.nix`][2] the account's.
   bytes only it holds and those it shares, and what no class has counted
   as a line of its own, never left out. Anyone may ask, and asking walks
   nothing: the classes are as the machine's guard last counted them.
+  `--json` answers one function's value (`cli::account_answer`), which
+  the [disk-account daemon][5] holds ready on a socket for a page that
+  watches, so the command and the page never say a disk differently;
+  neither guard serves it.
 - **The count.** A file's size says what it holds once read, and on a
   compressed disk that copies by reference it's several times what the
   file takes. What a thing takes is the runs of the disk its files name,
@@ -2230,3 +2234,4 @@ else.
 [2]: home.nix
 [3]: darwin.nix
 [4]: system.nix
+[5]: ../disk-account/AGENTS.md
