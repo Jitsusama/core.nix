@@ -1283,6 +1283,43 @@ fn a_room_holds_to_its_name_a_line_its_ways_file_names_once_a_way_kept_bears_it_
     );
 }
 
+// The room the weighing again is for: one started while the ways it
+// kept were a day unsaid, whose maker says each again as it links.
+// The maker's word, by a record laid as the room was made, bears a
+// waiting name out as the machine's own does (our council on the
+// weighing again, 000050: F23).
+#[test]
+fn a_room_holds_to_its_name_a_line_its_ways_file_names_once_its_maker_says_that_way() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[], &there);
+    made_by(home, "skiff");
+    named(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+    let ways = home.join("s").join("mycelium").join("ways");
+
+    log.says(
+        "names the machine mycelium@192.0.2.10 reaches wren, and no way is kept under that \
+         name: its line is dialled held to no name",
+    );
+    // Its link stands by the time its start is answered.
+    let _ = answered(home, "192.0.2.10");
+    let said = format!(
+        "# heard from skiff at {}\n{}\n",
+        now(),
+        way("wren", "192.0.2.10")
+    );
+    let staged = ways.join(".wren.staged");
+    fs::write(&staged, said).expect("a way");
+    fs::rename(&staged, ways.join("wren")).expect("the way is put in its place");
+
+    log.says(
+        "wren is reached by a line of this node's SSH file that its file names so: it is held \
+         to that name from now",
+    );
+}
+
 // A record of which machine made this one that was kept on an end's
 // own first word names no maker for this, and the log said of a way
 // heard from the machine it names that it «is neither that machine
