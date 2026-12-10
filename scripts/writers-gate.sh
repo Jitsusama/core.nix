@@ -27,11 +27,19 @@
 # tests/ways.rs held 31 tests passed them, landed as main's 1218th,
 # and broke a test main had gained at its 1202nd, which nothing ran
 # against it until the set at main did. The tip is laid, detached, in
-# a checkout of its own kept beside the target folders, `gate/tip`
-# under CARGO_TARGET_DIR, which reads the run's checkout for what git
-# holds. Git moves it from one run's tip to the next's, so a file the
+# a checkout of its own kept beside the target folders, under `gate`
+# in CARGO_TARGET_DIR, named `tip-` and a short sum of where the
+# run's own checkout lies, which it reads for what git holds: two
+# runs in two checkouts told to keep their targets in one folder each
+# have a tip's checkout of their own, and cargo, which keys a crate
+# by where it lies, builds each its own programs. Git moves it from one run's tip to the next's, so a file the
 # two share keeps its date and cargo builds only what differs, and
-# what a run left there, changed or untracked, is removed first. The
+# what a run left there, changed or untracked, is removed first. One
+# run at a time holds that checkout, by a lock on a file beside it
+# of the same name with `.held`, kept until the run ends: a second
+# run in the same checkout, which already shares the head's tree
+# with the first, would move the tip from under the first one's
+# tests, so it ends `no-tip` and is laid again. The
 # tip must hold the head. A tip that doesn't ends the run 1, and one
 # that can't be had or laid ends it `no-tip`, before a lint or a test
 # is run for the one and before a test for the other. With no tip the
@@ -491,10 +499,20 @@ tip_moved() {
   git -C "${at}" clean -q -f -d -x
 }
 # The tip laid for the tests, in the checkout kept for it or, where
-# that can't be moved to it, in one made anew.
+# that can't be moved to it, in one made anew. The checkout is held
+# first, by a lock on a file beside it that this program keeps open
+# until it ends: a run that finds it held moves nothing.
+tip_held=
 lay_tip() {
-  local at objects left stands
-  at=$(cd "${K}" && pwd -P)/tip || return 1
+  local at objects left stands named
+  named=$(printf '%s' "${work}" | sha256sum) || return 1
+  at=$(cd "${K}" && pwd -P)/tip-${named:0:12} || return 1
+  exec {tip_held}> "${at}.held" || return 1
+  flock -n "${tip_held}" 2>> "${L}" || {
+    echo "the tip's checkout ${at} is held by another run, whose tests it would be moved" \
+      "from under, or this room has no flock to hold it with: lay this run again" >> "${L}"
+    return 1
+  }
   objects=$(git rev-parse --path-format=absolute --git-path objects 2>> "${L}") || return 1
   if ! tip_moved "${at}" "${objects}" >> "${L}" 2>&1; then
     rm -rf "${at}" >> "${L}" 2>&1

@@ -358,7 +358,9 @@ Programs run beside the repository rather than built into the command:
   tip the tests and that count are run in the tip's tree, the head
   as it lands on main, laid in a checkout of its own kept under
   `CARGO_TARGET_DIR`, so a test main gained since the head was cut
-  is run against it. The tip must hold the head: one that doesn't,
+  is run against it. That checkout is named for the run's own, and
+  one run at a time holds it: a second in the same checkout moves
+  nothing and ends `no-tip`. The tip must hold the head: one that doesn't,
   or that can't be had or laid, ends the run with no test run. With
   no tip the tests are the head's own, the log says what that leaves
   unrun, and such a run lands nothing. Where
