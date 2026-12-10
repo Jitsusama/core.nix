@@ -1540,24 +1540,29 @@ onLinux {
       );
 
   # A machine's nodes say whether the person is at it only from a file
-  # (here.nix), and only where the machine names it: the file is then
+  # (here.nix): by default the one the harness keeps in its own state,
   # handed to the home realm's node and to each further realm's, since
   # the word is of the machine, on Linux and on a Mac. A machine that
-  # names none hands none, and a node built from a source without the
-  # flag is handed none and the switch warns of it. A name that is no
-  # whole path of plain words is refused, one a unit would rewrite among
-  # them. It proves what a node is handed, not who writes the file nor
-  # what a node reads of it.
-  mycelium-says-here-only-where-told =
-    holds "mycelium-says-here-only-where-told"
-      "A machine that names the file saying whether the person is at it doesn't hand each of its nodes --here-mark with it; or one that names none, or a node built from a source without the flag, is handed one; or a name that is no whole path of plain words is taken."
+  # names another file is handed that one, and one told to say none is
+  # handed none; a node built from a source without the flag is handed
+  # none, and the switch warns only where the machine named a file. A
+  # name that is no whole path of plain words is refused, one a unit
+  # would rewrite among them. It proves what a node is handed, not who
+  # writes the file nor what a node reads of it.
+  mycelium-says-here-by-the-harness-s-file =
+    holds "mycelium-says-here-by-the-harness-s-file"
+      "A machine doesn't hand each of its nodes --here-mark with the harness's own file, or with the file it names in its place; or one told to say none, or a node built from a source without the flag, is handed one; or a name that is no whole path of plain words is taken."
       (
         let
           hands = lib.hasInfix " --here-mark ";
           file = "/a/state/here";
-          # Whether a node's words hand it the file, wherever among them.
-          handed = words: lib.hasInfix " --here-mark ${file} " "${words} ";
+          # Whether a node's words hand it `file`, wherever among them.
+          handedThe = file: words: lib.hasInfix " --here-mark ${file} " " ${words} ";
+          handed = handedThe file;
+          # The harness's file in an account's own state folder.
+          harness = home: "${home.xdg.stateHome}/pi/agentic-harness.pi/away-workflow/here-mark";
           start = home: unit: toString home.systemd.user.services.${unit}.Service.ExecStart;
+          unsaid = linux (both // { hereMark = null; });
           named = both // {
             hereMark = file;
           };
@@ -1574,12 +1579,16 @@ onLinux {
         in
         handed (start namedOn "mycelium")
         && handed (start namedOn "mycelium-other")
-        && handed " ${namedMac}"
+        && handed namedMac
         && warned namedOn == [ ]
-        && !(hands (start bothOn "mycelium"))
-        && !(hands otherNode)
-        && !(lib.elem "--here-mark" macNode)
+        && lib.hasSuffix "/.local/state/pi/agentic-harness.pi/away-workflow/here-mark" (harness bothOn)
+        && handedThe (harness bothOn) (start bothOn "mycelium")
+        && handedThe (harness bothOn) otherNode
+        && handedThe (harness (mac links)) (toString macNode)
+        && !(hands (start unsaid "mycelium"))
+        && !(hands (start unsaid "mycelium-other"))
         && !(hands (start without "mycelium"))
+        && !(hands (start (withoutAs both) "mycelium"))
         && map (lib.hasInfix "(stand-in-without)") (warned without) == [ true ]
         && warned (withoutAs both) == [ ]
         && lib.elem "    here_mark: Option<PathBuf>," (lockedLines "main.rs")
@@ -2377,10 +2386,6 @@ onLinux {
           )
           # The node of a machine told to pack, which reads its loop's file.
           (toString (linux (both // { packs = true; })).systemd.user.services.mycelium.Service.ExecStart)
-          # The node of a machine told the file that says the person is here.
-          (toString
-            (linux (links // { hereMark = "/a/state/here"; })).systemd.user.services.mycelium.Service.ExecStart
-          )
           # The node of a machine told a reader of what its sessions wrote.
           (toString
             (linux (links // { recallsWith = [ "/bin/reader" ]; }))
@@ -11634,8 +11639,8 @@ onLinux {
         # pass it, and no check holds it. That was so
         # at that lock and at each since, as their
         # records say; core hands it from here.nix on,
-        # only where a machine names the file, held
-        # by mycelium-says-here-only-where-told.
+        # with the harness's own file by default, held
+        # by mycelium-says-here-by-the-harness-s-file.
         # An end keeps it
         # only of the machine that made its own, as the
         # record of who a link lends to says of

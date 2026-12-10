@@ -356,9 +356,9 @@ let
       "--health-socket"
       cfg.healthSocket
     ]
-    # Every realm's node says whether the person is at the machine, where
-    # the machine names the file that holds the word (here.nix): the
-    # word is of the machine.
+    # Every realm's node says whether the person is at the machine, from
+    # the file that holds the word (here.nix): the word is of the
+    # machine.
     ++ here.args
     # Every realm's node paces what it shares (pace.nix).
     ++ pace.args;
