@@ -15188,7 +15188,7 @@ mod tests {
         use super::super::{
             Keyed, KeysAsk, REFUSED_TAIL, Unopened, answer_asked, attach_named, attach_next,
             attach_through, dated_lately, hold_off, judged, keep_anothers, maker_kept, run_link,
-            through_here,
+            said_of, through_here,
         };
         use super::dialled;
 
@@ -15678,12 +15678,155 @@ mod tests {
             assert_eq!(ours.count(), 2, "kept again past the end read");
         }
 
-        // And the hour's edge, which that change held at sixty-one
-        // minutes alone: a line dated the hour before to the second
-        // hushes none, nor one a second ahead, nor one that says no
-        // time.
+        // Our council 000113 of 10 December 2026 (F7): the case above
+        // fills the end by the constant it reads, so it holds whatever
+        // the constant says. The page says 64 kilobytes: a line sixty
+        // thousand bytes from the file's end still hushes, and one
+        // sixty-six thousand from it hushes none.
         #[test]
-        fn a_line_dated_an_hour_before_to_the_second_hushes_none() {
+        fn a_refusal_is_looked_for_in_the_files_last_64_kilobytes() {
+            let others = json!({ "from": "osprey", "asked": LINK, "why": "w".repeat(1000) });
+            let theirs = format!("{others}\n");
+
+            for (after, ours_kept) in [(60_000, 1), (66_000, 2)] {
+                let dir = tempfile::tempdir().expect("a temporary folder");
+                let (socket, _heard) = hearing(dir.path());
+                key_refused(dir.path(), &socket, LINK);
+                let file = dir.path().join("refused-keys.jsonl");
+                let ours = std::fs::read_to_string(&file).expect("the line kept");
+                let filled = theirs.repeat(after / theirs.len() + 1);
+                std::fs::write(&file, ours + &filled).expect("other refusals after it");
+
+                key_refused(dir.path(), &socket, LINK);
+
+                let kept = refusals_kept(dir.path());
+                let ours = kept.iter().filter(|line| line["from"] == "kestrel");
+                assert_eq!(ours.count(), ours_kept, "{after} bytes from the end");
+            }
+        }
+
+        // A mutant laid by hand on that change that lived: the socket
+        // is looked for at why's end, where this machine writes it. A
+        // line whose why says more after it is no line this machine
+        // kept of that socket, so it hushes none.
+        #[test]
+        fn a_line_whose_why_says_more_after_the_socket_hushes_none() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, _heard) = hearing(dir.path());
+            key_refused(dir.path(), &socket, LINK);
+            let mut line = refusals_kept(dir.path()).remove(0);
+            let why = line["why"].as_str().expect("why").to_owned();
+            line["why"] = json!(format!("{why}, and more"));
+            let file = dir.path().join("refused-keys.jsonl");
+            std::fs::write(&file, format!("{line}\n")).expect("the line says more");
+
+            key_refused(dir.path(), &socket, LINK);
+
+            let kept = refusals_kept(dir.path());
+            assert_eq!(kept.len(), 2, "kept beside it: {kept:?}");
+        }
+
+        // A keeper's gap on that change: the case that asks twice asks
+        // for a link first. A session refused first hushes a link after
+        // it the same, and what is kept is what the session was told.
+        #[test]
+        fn a_session_refused_first_at_one_socket_hushes_a_link_after_it() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, _heard) = hearing(dir.path());
+
+            let told = key_refused(dir.path(), &socket, THROUGH).to_string();
+            key_refused(dir.path(), &socket, LINK);
+
+            let kept = refusals_kept(dir.path());
+            let whys: Vec<_> = kept.iter().map(|line| line["why"].clone()).collect();
+            let why = format!("{told} (asked at {})", socket.display());
+            assert_eq!(whys, [json!(why)], "the session's alone: {kept:?}");
+        }
+
+        // Another: a line keeps a name's first 200 characters, so two
+        // keys whose names agree that far are one name to the file,
+        // and a line of one hushes the other. A name is what a hand's
+        // line gives its key, never a word of the key's own.
+        #[test]
+        fn two_keys_whose_names_agree_as_far_as_a_line_keeps_hush_each_other() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, _heard) = hearing(dir.path());
+            let alike = "k".repeat(200);
+
+            for ends in ["a", "b"] {
+                refused_as(dir.path(), &socket, &format!("{alike}{ends}"), LINK);
+            }
+
+            let kept = refusals_kept(dir.path());
+            let froms: Vec<_> = kept.iter().map(|line| line["from"].clone()).collect();
+            assert_eq!(froms, [json!(alike)], "one line for the two: {kept:?}");
+        }
+
+        // Another: where the system's own error is long, what a key is
+        // told is past what a line keeps and is cut in its middle,
+        // and the socket's path is as long as Linux lets one be. The
+        // line still ends on the socket whole, so a second is hushed.
+        #[test]
+        fn a_refusal_cut_in_its_middle_at_the_longest_socket_is_kept_once() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = PathBuf::from(format!("/{}", "s".repeat(107)));
+
+            for _ in 0..2 {
+                let unsaid = std::io::Error::other("e".repeat(3000));
+                let refused = judged(Err(unsaid), 7).expect_err("no account is said");
+                keep_anothers(dir.path(), "kestrel", &socket, &refused);
+            }
+
+            let kept = refusals_kept(dir.path());
+            assert_eq!(kept.len(), 1, "the second hushed: {kept:?}");
+            let why = kept[0]["why"].as_str().expect("why");
+            let asked_at = format!(" (asked at {})", socket.display());
+            assert!(why.ends_with(&asked_at), "a why cut ends on it: {why}");
+            assert_eq!(why.chars().count(), 2048, "cut to what a line keeps");
+        }
+
+        // What answers there is one thing to end however a refusal
+        // says it: bare to a link, and to a session after where the
+        // record of its maker is kept, or around the machine it asked
+        // one on, a word of its own choosing.
+        #[test]
+        fn one_account_refused_in_other_words_around_it_is_kept_once() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = dir.path().join("node.sock");
+            let another = || judged(Ok(7001), 7000).expect_err("another account's");
+            let around = [
+                another().to_string(),
+                format!(
+                    "its node didn't say where it keeps the record: {}",
+                    another()
+                ),
+                format!(
+                    "its node didn't say ({}), so none on tern is opened",
+                    another()
+                ),
+                format!(
+                    "its node didn't say ({}), so none on wren is opened",
+                    another()
+                ),
+            ];
+
+            for said in around {
+                let refused = said_of(&another(), std::io::ErrorKind::Other, said);
+                keep_anothers(dir.path(), "kestrel", &socket, &refused);
+            }
+
+            let kept = refusals_kept(dir.path());
+            let whys: Vec<_> = kept.iter().map(|line| line["why"].clone()).collect();
+            let first = format!("{} (asked at {})", another(), socket.display());
+            assert_eq!(whys, [json!(first)], "the first alone: {kept:?}");
+        }
+
+        // And the hour's edge, which that change held at sixty-one
+        // minutes alone: a line is dated lately from a second inside
+        // the hour before until now, and not the hour before to the
+        // second, nor a second ahead, nor where it says no time.
+        #[test]
+        fn a_line_is_dated_lately_inside_the_hour_before_and_never_ahead() {
             let now: jiff::Timestamp = "2026-12-10T04:00:00Z".parse().expect("a time");
             let lately = |at: jiff::Timestamp| dated_lately(&json!({ "at": at.to_string() }), now);
             let hour = jiff::SignedDuration::from_hours(1);
