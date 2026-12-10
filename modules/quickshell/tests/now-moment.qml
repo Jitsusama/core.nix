@@ -339,7 +339,7 @@ ShellRoot {
         }
         // Whether a talk line is up, whether an act walked from outside runs
         // once its walk has answered, and who heard that an act did nothing,
-        // by the rule Launcher.qml's heardNothing reads too (Reached.heard,
+        // by the rule Launcher.qml's hearsNothing reads too (Reached.heard,
         // which picks the word a walk is told as well), each time it was
         // asked: a walk told its word; a launcher up or opening asked to
         // stay; over a talk line alone, nobody; and shut, opened to say it
@@ -4879,7 +4879,7 @@ ShellRoot {
         // Go on a terminal look whose session is gone opens nothing, settles
         // nothing and says so in the launcher's words for a session gone
         // (goneSaid, told as toldThat tells). Who hears it is the launcher's
-        // one rule (heardNothing): each state it may stand in is run below,
+        // one rule (its toldGone): each state it may stand in is run below,
         // a look's Open run late finding it shut and a want's finding it up.
         const wasUp = theLauncher.open;
         const textsGone = now.lookTexts;
@@ -5046,11 +5046,16 @@ ShellRoot {
         expect("and one Agents told then is told once more, by Agents alone",
             toldBoth === did([], ["earlier", "as Agents said"], 0, 0, []), toldBoth);
         // One run once its walk had answered: where Agents told nothing the
-        // walk's list still takes Now's why, for the journal.
+        // walk's list still takes Now's why, for the journal, and where
+        // Agents told it Now asks nobody more.
         Sessions.refuses = null;
         const farLate = openedOver(farLook, ["walked", "late"]);
         expect("a walked act run late that Agents told nothing is told Now's why, said late",
             farLate === did([], [notGone], 0, 0, ["late"]), farLate);
+        Sessions.refuses = () => theLauncher.walkRefused("as Agents said");
+        const farLateTold = openedOver(farLook, ["walked", "late"]);
+        expect("and one Agents told then is told once, by Agents alone",
+            farLateTold === did([], ["as Agents said"], 0, 0, []), farLateTold);
         Sessions.refuses = null;
         Sessions.goes = true;
         Sessions.wentTo = null;

@@ -25,7 +25,7 @@ function refused(told) {
 
 // Who hears that an act did nothing, as the launcher `stands`, in its
 // one order, since a walk is asked before what is up (Launcher.qml's
-// heardNothing; Y2YBTS, 2026-12-10 [1c1cdd1f]): an act asked from
+// hearsNothing; Y2YBTS, 2026-12-10 [1c1cdd1f]): an act asked from
 // outside (`walking`) has its walk told, whatever is up ("walk"), which
 // only the journal hears where its walk answered before it ran (`late`)
 // and nobody where there is no word to tell it ("unworded"), since a

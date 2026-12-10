@@ -144,6 +144,17 @@ Scope {
     // Whether an act run at once asked, as it ran, to keep the launcher
     // (stayUp): read by the Return that ran it, and by nothing after.
     property bool stayedUp: false
+    // Whether an act is running at once in the launcher up (ranNow): his
+    // answer to that launcher, by a key or a click, whoever opened it.
+    property bool actsNow: false
+    function ranNow(choice) {
+        actsNow = true;
+        try {
+            choice.run();
+        } finally {
+            actsNow = false;
+        }
+    }
     // Keeps the launcher for an act run at once that did nothing and told
     // the foot why, as a look whose copy couldn't be written (Now.qml's
     // copyUnwritten). Shut a frame on, as that Return shuts it for an act
@@ -152,7 +163,7 @@ Scope {
     // quarter hour lapsed (#9430's round). Only while it's up, so asked by
     // an act run once it had shut it keeps nothing for a later Return. An
     // act run late over a launcher he has opened again sets it with no
-    // Return to read it (heardNothing, for a Go To made before its
+    // Return to read it (heardBy, for a Go To made before its
     // session was heard): safe only because the next Return clears it
     // before its act runs (run), which no case holds. One
     // still opening counts, as his keys are the launcher's before its first
@@ -1956,7 +1967,7 @@ Scope {
     }
 
     // Says a Go To's session is no longer here, in a notice's Go To's own words, and gives
-    // who heard it, by the one rule for an act that did nothing (heardNothing): shut, the
+    // who heard it, by the one rule for an act that did nothing (toldNothing): shut, the
     // launcher opens on Agents to say it with Joel's first keys held back (Prompt.qml's
     // linked), as one he didn't open himself. goToCell's and carryTo's, which a link asks
     // and which answer a launcher in use before they reach here (inUse), and a session's
@@ -1975,10 +1986,10 @@ Scope {
     // stands; told first, it took the place of what the foot said of the link (the same
     // owner's ruling, 2026-12-10 [fe2dd214]). A look's Go To asks this too, and a look
     // whose copy couldn't be written the rule beneath it (toldNothing), each run late as
-    // this is (the same owner's ruling, 2026-12-10 [0410d3a1]). No check runs a late
-    // press: it waits on the launcher's closed frame and a motion's length, nothing a
-    // test can lay, so the rule's rows and these functions' source rows hold it
-    // (tests/mycelium-links-open-in-the-launcher.sh).
+    // this is (the same owner's ruling, 2026-12-10 [0410d3a1]). A late press is run on
+    // niri with the rows that wait for the launcher to be gone held (holdGone), each way
+    // its word can go (tests/agents-on-niri-test.py); the rule's rows and these
+    // functions' source rows hold the rest (tests/mycelium-links-open-in-the-launcher.sh).
     function toldGone(moved) {
         const gone = goneSaid(moved);
         return toldNothing({ told: failedWords(gone.gone, gone.why), loose: true,
@@ -1988,9 +1999,13 @@ Scope {
     // Tells the word of an act that did nothing, `tell` (its `told`, whether `loose`
     // and what it's `about`, as tellOnOpen takes them, `failed` where it says a
     // failure), to whoever hears it and nobody else, and gives who heard: who hears is
-    // asked first, `why` it did nothing or `what` it was the word a walk is told.
+    // asked first, `why` it did nothing or `what` it was the word a walk is told. An
+    // act run at once in the launcher up is his answer to it, so that launcher is his
+    // whoever opened it: a click takes no key, and judged a link's still, a look's Open
+    // clicked there shut the launcher on a press that showed and said nothing (#9498's
+    // round).
     function toldNothing(tell, why, what) {
-        const hears = hearsNothing(why, what, prompt.returnWaits);
+        const hears = hearsNothing(why, what, prompt.returnWaits && !actsNow);
         wordTold(Reached.saidAt(hears.by), tell);
         return heardBy(hears);
     }
@@ -2021,11 +2036,16 @@ Scope {
     // (hisToTell), to lapse as any tell does.
     property var toldForHim: []
     // Takes what waits for an opening of his own in with what waits for any, as his
-    // chord asks the launcher open from shut: toggle's and a place's chord's, the two
-    // his keys make. One that finds the launcher up leaves it kept.
+    // chord asks the launcher open from shut: toggle's and a place's, the two his keys
+    // make, down the socket launcher-say writes and by the IPC words it falls back to.
+    // Asked by the IPC words alone at first, no chord of his reached it and the word
+    // was never said (#9498's round). One that finds the launcher up leaves it kept,
+    // and once taken in it waits as any word does: an opening of his shut unread
+    // leaves it for whichever opening comes next.
     function hisToTell() {
         if (open || opening || toldForHim.length === 0)
             return;
+        console.info(`launcher: ${toldForHim.length} kept for an opening of his own taken in`);
         toldOnOpen = ToldShut.joined(toldOnOpen, toldForHim);
         toldForHim = [];
     }
@@ -4393,7 +4413,6 @@ Scope {
     // waited for its fill cleared every other the card said (#8006's round).
     function untell(shown) {
         toldOnOpen = ToldShut.without(toldOnOpen, shown);
-        toldForHim = ToldShut.without(toldForHim, shown);
         const left = ToldShut.untold(toldSaid, saying, shown, (open || opening) && sayingNow);
         toldSaid = left.state;
         if (left.foot === null)
@@ -9958,7 +9977,7 @@ Scope {
         // the launcher let go (clipboard/src/main.rs).
         if (choice.now) {
             stayedUp = false;
-            choice.run();
+            ranNow(choice);
             // One that did nothing and said why keeps the launcher, its
             // foot saying so, and is never learned as what was meant. The
             // list is as it was, so what waits on it to settle ends here:
@@ -10228,6 +10247,8 @@ Scope {
                     }
                     if (root.waitedOut(chord))
                         return;
+                    if (said[0] === "toggle" || said[0] === "collection")
+                        root.hisToTell();
                     root.askedToOpen();
                     root.chordHeard(chord);
                     const words = said;
@@ -11921,6 +11942,8 @@ Scope {
             // their words, and how a look link waits: "waiting" on the
             // looks, "heard" while its opening still draws, else "".
             toldWaiting: root.toldOnOpen.length,
+            // How many more wait for an opening a key of his makes (toldForHim).
+            toldKept: root.toldForHim.length,
             // How many acts a walk left for the launcher to be gone ran as
             // walked (ranWalkedLater).
             laterWalked: root.laterWalked,

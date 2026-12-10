@@ -215,10 +215,9 @@ only_calls 'carryless(unlisted)' "$agents" "Agents' carryless" "$told_by"
 # before it asked, and so wrote a program's late Go To on his foot, and
 # his own over a launcher a link had opened (Y2YBTS's rulings,
 # 2026-12-10 [fd69d5aa], [fe2dd214]). Held by the calls it makes alone,
-# the same check put back as three reads passed (#9482's round). No
-# check runs that press: it waits on the launcher's closed frame and a
-# motion's length, nothing a test lays, so a case of it would judge a
-# time.
+# the same check put back as three reads passed (#9482's round). The
+# press itself is run on niri, the rows that wait for the launcher to be
+# gone held while a case lays what stands (tests/agents-on-niri-test.py).
 # Whether what stands from the line "$1" to the line "$4" at the same
 # indent, in the file "$2", reads as what's given on its input, each
 # line's indent and its comments apart; says "$3" and how the two differ
@@ -253,7 +252,7 @@ untold="$untold that says and gives who heard, so a program's word may be writte
 untold="$untold foot, or his own over a launcher a link opened"
 stands_as 'function toldNothing(tell, why, what) {' "$launcher" "$untold" '}' << 'WANTED'
 function toldNothing(tell, why, what) {
-const hears = hearsNothing(why, what, prompt.returnWaits);
+const hears = hearsNothing(why, what, prompt.returnWaits && !actsNow);
 wordTold(Reached.saidAt(hears.by), tell);
 return heardBy(hears);
 }
@@ -278,8 +277,22 @@ stands_as 'function hisToTell() {' "$launcher" "$spent" '}' << 'WANTED'
 function hisToTell() {
 if (open || opening || toldForHim.length === 0)
 return;
+console.info(`launcher: ${toldForHim.length} kept for an opening of his own taken in`);
 toldOnOpen = ToldShut.joined(toldOnOpen, toldForHim);
 toldForHim = [];
+}
+WANTED
+atonce="the launcher's ranNow no longer marks an act as run at once only while it runs, so"
+atonce="$atonce a click in a launcher a link opened may shut it saying nothing, or a late"
+atonce="$atonce press be taken for one"
+stands_as 'function ranNow(choice) {' "$launcher" "$atonce" '}' << 'WANTED'
+function ranNow(choice) {
+actsNow = true;
+try {
+choice.run();
+} finally {
+actsNow = false;
+}
 }
 WANTED
 unread="the launcher's hearsNothing no longer gives the rule every fact of how it stands"
@@ -306,14 +319,63 @@ prompt.linked();
 return hears.by;
 }
 WANTED
-# His two chords alone take in what waits for an opening of his own, each
-# before it asks the launcher open.
-chords=$(grep -c '^            root\.hisToTell();$' "$launcher") || true
-asked=$(grep -B 1 -A 1 '^            root\.hisToTell();$' "$launcher" | tr -s ' \n' ' ') || true
-his=' function toggle(): void { root.hisToTell(); root.askedToOpen(); --'
-his="$his function collection(name: string): void { root.hisToTell(); root.askedToOpen(); "
-if [ "$chords" != 2 ] || [ "$asked" != "$his" ]; then
-  echo "what waits for Joel's own opening is taken in by other than his two chords: $asked"
+# Every line of the launcher that names what waits for an opening of his
+# own, its taking in or the mark of an act run at once stands as listed,
+# comments apart, so nothing else spends, keeps or forgets the word, or
+# sets the mark, unseen. And it is taken in where his chord asks the
+# launcher open and nowhere else: toggle's and a place's as the socket
+# launcher-say writes hears them, which is the road niri's binds take,
+# and as the IPC words it falls back to do. Held to the IPC words alone,
+# the row was green while no key of his took the word in (#9498's round).
+named="what waits for Joel's own opening, or the mark of an act run at once, is named"
+named="$named somewhere new in the launcher, wanted (<) and as it stands (>)"
+names=$(grep -v '^ *//' "$launcher" | grep -w -e toldForHim -e hisToTell -e actsNow -e ranNow \
+  | sed 's/^ *//') || true
+printf '%s\n' "$names" > names
+found=$(diff - names << 'WANTED') || true
+property bool actsNow: false
+function ranNow(choice) {
+actsNow = true;
+actsNow = false;
+const hears = hearsNothing(why, what, prompt.returnWaits && !actsNow);
+toldForHim = ToldShut.toldShut(toldForHim,
+property var toldForHim: []
+function hisToTell() {
+if (open || opening || toldForHim.length === 0)
+console.info(`launcher: ${toldForHim.length} kept for an opening of his own taken in`);
+toldOnOpen = ToldShut.joined(toldOnOpen, toldForHim);
+toldForHim = [];
+const forgotten = ToldShut.said(toldOnOpen.concat(toldForHim)).length + saying.length;
+toldForHim = [];
+ranNow(choice);
+root.hisToTell();
+root.hisToTell();
+root.hisToTell();
+toldKept: root.toldForHim.length,
+WANTED
+if [ -n "$found" ]; then
+  printf '%s:\n%s\n' "$named" "$found"
+  failed=1
+fi
+chords="what waits for Joel's own opening is taken in other than as his chord asks the"
+chords="$chords launcher open, wanted (<) and as it stands (>)"
+takers=$(grep -B 1 -A 1 'root\.hisToTell();$' "$launcher" | sed 's/^ *//') || true
+printf '%s\n' "$takers" > takers
+found=$(diff - takers << 'WANTED') || true
+if (said[0] === "toggle" || said[0] === "collection")
+root.hisToTell();
+root.askedToOpen();
+--
+function toggle(): void {
+root.hisToTell();
+root.askedToOpen();
+--
+function collection(name: string): void {
+root.hisToTell();
+root.askedToOpen();
+WANTED
+if [ -n "$found" ]; then
+  printf '%s:\n%s\n' "$chords" "$found"
   failed=1
 fi
 # Agents' Go To for a session not heard yet asks toldGone and journals who
