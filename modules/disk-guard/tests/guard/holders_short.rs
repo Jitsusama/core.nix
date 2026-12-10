@@ -2,7 +2,6 @@
 //! measure, the place is left out of the sizes and the ledger and said
 //! so, and the measure's `walk` line counts it.
 
-use super::daemon::{CALM, Home, tick_at, walks};
 use super::holders::home;
 use super::holders_rest::{HOUR, THEN};
 use disk_guard::anchor::{Counted, Dir, NoSize};
@@ -10,8 +9,6 @@ use disk_guard::holders::{self, Asking, Clears, Measured, Place, Sized, Unkept, 
 use disk_guard::ledger;
 use std::cell::Cell;
 use std::fs;
-use std::path::Path;
-use std::time::{Duration, Instant};
 
 /// A measure of `places` at `now` whose first walk fails with the
 /// error number `answered`, where it names one, and how many walks it
@@ -135,51 +132,54 @@ fn a_place_a_fault_left_with_no_size_isnt_said_to_have_grown_once_it_is_sized() 
     );
 }
 
-/// The `walk` line of the one measure the guard of `home` makes, its
-/// trash source naming what `trash` made there.
-fn measure_line(trash: impl Fn(&Path)) -> serde_json::Value {
-    let home = Home::new();
-    home.cold_scratch("build");
-    trash(&home.root.join("Trash"));
-    let mut guard = home.guard(home.config("100%", "100%"));
-    let deadline = Instant::now() + Duration::from_secs(10);
-    let mut at = 0.0;
-    while walks(&home, "holders").is_empty() && Instant::now() < deadline {
-        guard.step(&tick_at(at), &CALM).unwrap();
-        at += 5.0;
-        // Its thread is joined at the next step that finds it done.
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    let walked = walks(&home, "holders");
-    assert_eq!(
-        walked.len(),
-        1,
-        "the measure wasn't journaled once: {walked:?}"
-    );
-    walked[0].clone()
-}
+/// What a guard on a machine journals of such a measure: its steps
+/// run where a guard does.
+#[cfg(target_os = "linux")]
+mod on_a_machine {
+    use crate::counting_by_night::until;
+    use crate::daemon::{Home, walks, wall};
+    use std::fs;
+    use std::path::Path;
 
-// The guard's log says a place a fault left with no size, and what is
-// read from a machine is its journal: the measure's line counts them.
-// A place gone is no fault, and most that won't open are gone.
-#[test]
-fn a_measures_walk_line_counts_the_places_a_fault_left_short_and_none_that_are_gone() {
-    // A file where a source names a folder: its open answers that it
-    // is no folder, which is neither gone nor refused.
-    let line = measure_line(|trash| fs::write(trash, b"").unwrap());
-    assert_eq!(
-        (line["short"].as_u64(), line["cut_short"].as_bool()),
-        (Some(1), None),
-        "a place that wouldn't open isn't counted on the measure's line: {line}"
-    );
-    let line = measure_line(|_| ());
-    assert!(
-        line.get("short").is_none() && line["spared"].as_u64() == Some(0),
-        "a place that is gone is counted as a fault: {line}"
-    );
-    let line = measure_line(|trash| fs::create_dir_all(trash).unwrap());
-    assert!(
-        line.get("short").is_none(),
-        "a measure that sized each place whole says one was short: {line}"
-    );
+    /// The `walk` line of the one measure the guard of `home` makes, its
+    /// trash source naming what `trash` made there.
+    fn measure_line(trash: impl Fn(&Path)) -> serde_json::Value {
+        let home = Home::new();
+        home.cold_scratch("build");
+        trash(&home.root.join("Trash"));
+        let mut guard = home.guard(home.config("100%", "100%"));
+        until(&mut guard, wall(), &|| !walks(&home, "holders").is_empty());
+        let walked = walks(&home, "holders");
+        assert_eq!(
+            walked.len(),
+            1,
+            "the measure wasn't journaled once: {walked:?}"
+        );
+        walked[0].clone()
+    }
+
+    // The guard's log says a place a fault left with no size, and what is
+    // read from a machine is its journal: the measure's line counts them.
+    // A place gone is no fault, and most that won't open are gone.
+    #[test]
+    fn a_measures_walk_line_counts_the_places_a_fault_left_short_and_none_that_are_gone() {
+        // A file where a source names a folder: its open answers that it
+        // is no folder, which is neither gone nor refused.
+        let line = measure_line(|trash| fs::write(trash, b"").unwrap());
+        assert_eq!(
+            (line["short"].as_u64(), line["cut_short"].as_bool()),
+            (Some(1), None),
+            "a place that wouldn't open isn't counted on the measure's line: {line}"
+        );
+        let line = measure_line(|_| ());
+        assert!(
+            line.get("short").is_none() && line["spared"].as_u64() == Some(0),
+            "a place that is gone is counted as a fault: {line}"
+        );
+        let line = measure_line(|trash| fs::create_dir_all(trash).unwrap());
+        assert!(
+            line.get("short").is_none(),
+            "a measure that sized each place whole says one was short: {line}"
+        );
+    }
 }
