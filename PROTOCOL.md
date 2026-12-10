@@ -4358,7 +4358,10 @@ Three seams shape a link:
   character, line or paragraph separator and format character
   in it escaped as a refusal says it, so one may run past its
   most by its escapes, and each length is of the words as
-  they came. The
+  they came. A line kept by a build that did not yet escape
+  them holds such characters as they came, as does any line
+  such a build keeps after; no line once kept is written
+  again, so the file may hold them whichever build runs now. The
   folder is made where it is not there yet, its account's
   alone to read.
   A node that such a machine dials may be told its name, alone, in
@@ -4657,8 +4660,9 @@ Three seams shape a link:
   kept in an hour for a name and a key so pinned, while the
   earlier line lies in the file's last 64 kilobytes and is not
   dated ahead of now; two links that refuse at one moment may
-  each keep one, and a line a build before this one kept may
-  hold either name as it came, so a name with such a character
+  each keep one, and a line kept by a build that did not yet
+  escape both may hold either name as it came, so a name with
+  such a character
   in it may be kept once more in that line's hour. Beside a
   node of
   a build before this one, which says no name there, such a
@@ -26031,9 +26035,9 @@ second time, and two asks refused at one moment may each keep
 one. A name is compared as the line holds it, its first 200
 characters and then escaped, so two names alike that far keep
 one line between them, and the socket and the cause are compared
-escaped too. A line a build before this one kept holds each as
-it came, so a name, a socket or a cause with such a character in
-it is kept once more in that line's hour.
+escaped too. A line kept by a build that did not yet escape them
+holds each unescaped, so a name, a socket or a cause with such a
+character in it is kept once more in that line's hour.
 
 Asked as a plain command with `--through-here` after them, ROOM
 runs those same words of its node's, made ready the same way, and
