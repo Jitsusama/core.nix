@@ -29,7 +29,8 @@
 //! machine that couldn't take what it was given is tried again after a
 //! minute, never sooner, for every stop at once.
 //!
-//! A resume or an end it couldn't take because the run never ran there
+//! A resume or an end it couldn't take because the run never ran there,
+//! or the act asked of its node never reached it (`node.rs`),
 //! waits twice as long each time it fails so again, up to an hour, until
 //! the machine takes something: so a machine out of reach costs a run an
 //! hour, however many resumes and ends it is owed, not a run a minute
@@ -57,8 +58,12 @@
 //! end sooner than it would have been before. A run that couldn't start
 //! here holds only that stop back from each machine, for the minute,
 //! since nothing was sent and nothing can land: a stop whose record is
-//! too long to pass to `sh -c` fails so for every machine, and holding
-//! the machines would keep every later stop from them too. What a give
+//! too long to pass to `sh -c` fails so for every machine that takes
+//! the run, and holding the machines would keep every later stop from
+//! them too. A record a machine's node refused is held back the same
+//! way, alone: the node answered, of that record, and a refusal may
+//! last, as of a copy sent before the one it holds while the clock
+//! here is behind it. What a give
 //! that landed couldn't note, as on a full disk, is kept in memory in
 //! the note's place and written at each look until it can be, so no
 //! machine that took a stop is given it again. Joel's row reads the
@@ -80,6 +85,8 @@
 //! connect error, its `run_once`, is returned as an error, not a code, in
 //! mycelium's src/main.rs at 9401d6adc), so an outage of this machine's
 //! own mycelium doesn't hold every machine back for an hour once it ends.
+//! An act asked of a node is built to end 1 there too, by its owners'
+//! word on 10 Dec, never the 69 of one that reached no machine.
 //! This machine cut off from the others while its node runs is another
 //! matter: its node says each is nowhere, as it says of a room gone, so
 //! their resumes back off as if each were.
@@ -191,8 +198,9 @@ pub struct Carrier {
     /// isn't written again at each look.
     on_disk: BTreeMap<String, Waiting>,
     /// When each stop, by machine and name, last couldn't start here for
-    /// that machine, in milliseconds: it alone is held back from that
-    /// machine for the minute after. Kept in memory only, since a restart
+    /// that machine or was refused by its node, in milliseconds: it
+    /// alone is held back from that machine for the minute after. Kept
+    /// in memory only, since a restart
     /// trying each once more costs a run a machine.
     alone: BTreeMap<(String, String), u64>,
     /// What each machine holds of each stop whose note couldn't be
@@ -208,13 +216,15 @@ pub struct Carrier {
 }
 
 /// Why a machine couldn't take what it was given: said plainly, whether
-/// mycelium never ran it there at all, as on a machine out of reach,
-/// rather than failing here or once it began, and whether it couldn't
-/// even start here, so nothing was sent.
+/// mycelium never ran it there at all, or never put the act to its
+/// node, as on a machine out of reach,
+/// rather than failing here or once it began, and whether the failure
+/// is this stop's alone and not its machine's: it couldn't even start
+/// here, so nothing was sent, or the machine's node refused the record.
 pub(super) struct Failed {
     pub(super) why: String,
     pub(super) never_ran: bool,
-    unsent: bool,
+    alone: bool,
 }
 
 /// Where a look of the carrier stands: the plan, the state folder, this
@@ -293,7 +303,8 @@ impl Carrier {
     /// minute after it last failed anything for a standing stop, or for a
     /// resume or an end it has never failed there, and for one it has
     /// failed that minute or the shared wait, whichever ends later, and
-    /// at least a minute after the stop last couldn't start here for it;
+    /// at least a minute after the stop last couldn't start here for it
+    /// or was refused by its node;
     /// none once it has taken one, or before it ever failed.
     #[must_use]
     pub fn again_at(&self, machine: &str, gift: Gift, name: &str) -> Option<u64> {
@@ -325,7 +336,8 @@ impl Carrier {
     }
 
     /// When the stop kept under `name` last couldn't start here for
-    /// `machine`, in milliseconds; none where it never did.
+    /// `machine`, or was refused by its node, in milliseconds; none
+    /// where it never was.
     fn unstarted_at(&self, machine: &str, name: &str) -> Option<u64> {
         self.alone
             .get(&(machine.to_owned(), name.to_owned()))
@@ -399,13 +411,15 @@ impl Carrier {
     /// the give it was in answering at `at`. One that didn't waits a
     /// minute for a stop. For a resume or an end the machine's resumes and
     /// ends wait a minute too, from `at`, or, where the run never ran
-    /// there, twice as long as they waited last when this one had failed
-    /// before, and as long as they did when it hadn't, up to an hour; a
-    /// stop it couldn't take leaves the wait as it was, since a stop is
-    /// tried each minute and would double it sixty times an hour. One
+    /// there or the act never reached it, twice as long as they waited
+    /// last when this one had failed before, and as long as they did
+    /// when it hadn't, up to an hour; a stop it couldn't take leaves the
+    /// wait as it was, since a stop is tried each minute and would
+    /// double it sixty times an hour. One
     /// that took anything is in reach, so it waits on nothing, and one
-    /// that couldn't start here holds back only this stop from it, for
-    /// the minute. `at` is never earlier than the look began, and
+    /// that couldn't start here, or that the machine's node refused,
+    /// holds back only this stop from it, for the minute. `at` is never
+    /// earlier than the look began, and
     /// [`Carrier::read_as_now`] leaves no stamp from an earlier look later
     /// than that, while a machine that failed earlier in this look waits
     /// out the minute from then, so it isn't tried again before the next
@@ -417,7 +431,7 @@ impl Carrier {
             self.again.remove(machine);
             return;
         };
-        if failed.unsent {
+        if failed.alone {
             self.hold_alone(machine, name, at);
             return;
         }

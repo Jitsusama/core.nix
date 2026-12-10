@@ -157,7 +157,8 @@ fn refuse(
 /// can't write its stops; and where the answer says the act isn't for
 /// the machine, as a run there, which writes the record and refuses
 /// agents' starts or lets them go. A run that fails is told with what
-/// the node said of the act, where a node said it. A machine whose node
+/// the node said of the act, or the client here that read no act in
+/// what it was asked, where either said it. A machine whose node
 /// kept the copy parks each session that reads it, and one started
 /// there after reads it as it starts; its starts aren't refused by
 /// this, as a run's are.
@@ -214,9 +215,10 @@ pub(super) fn elsewhere(
         Err(why) => {
             let run = couldnt(&there, &reach::without_begun(&why));
             // On the one line a failure here is told on, the run's cause
-            // and then what the node said of the act, where it said it.
+            // and then what was said of the act, where it was said,
+            // opened by who said it.
             let told = match node {
-                Some(node) => both(&run, &format!("; {}", node::NODE_SAID), &node),
+                Some(node) => both(&run, "; ", &node),
                 None => run,
             };
             took(vec![told], !reach::didnt_run(&why))

@@ -19,6 +19,9 @@ use super::{Machine, asked_with, json, machine, plan, resumed, scratch};
 /// The name the stop of these cases is kept under here.
 const NAME: &str = "slack-C1-1.000000";
 
+/// The name a stop heard after it is kept under, given after it.
+const LATER: &str = "slack-C2-2.000000";
+
 /// A plan naming each of `machines`, beside the Mac its sessions name.
 fn naming(machines: &[&str]) -> Plan {
     Plan {
@@ -213,29 +216,36 @@ fn a_resume_goes_to_a_room_as_a_keep_of_the_stop_resumed_and_never_as_a_drop() {
 }
 
 #[test]
-fn a_keep_sent_before_the_copy_a_node_holds_is_refused_and_asked_again_a_minute_on() {
+fn a_keep_sent_before_the_copy_a_node_holds_is_refused_alone_and_asked_again_each_minute() {
     let state = scratch("node-clock");
     let record = heard("slack:C1:1.000000");
     keep(&state, NAME, &record);
     let named = naming(&["room"]);
     let mut here = machine();
     let mut carrier = Carrier::default();
-    look(&mut carrier, &named, &state, 10_000, &mut here);
+    let ahead = 5 * AGAIN_MS;
+    look(&mut carrier, &named, &state, ahead, &mut here);
     let mut widened = record.clone();
     widened["reaches"] = json!(["everything"]);
     keep(&state, NAME, &widened);
+    keep(&state, LATER, &heard("slack:C2:2.000000"));
+    let refused = |sent: u64| {
+        let failed = format!(
+            "mycelium: refused: the record of that id there was sent at {ahead}, later \
+             than this one's {sent} (exit status: 65)"
+        );
+        Carried {
+            failed: Some(failed),
+            ..gave(NAME, "room", Gift::Stop)
+        }
+    };
 
     // The clock here stepped back between the looks.
     let gives = look(&mut carrier, &named, &state, 5_000, &mut here);
 
-    let refused = "mycelium: refused: the record of that id there was sent at 10000, later \
-                   than this one's 5000 (exit status: 65)";
     assert_eq!(
         gives[0],
-        Carried {
-            failed: Some(refused.to_owned()),
-            ..gave(NAME, "room", Gift::Stop)
-        },
+        refused(5_000),
         "the node holds a copy sent later, so it refuses this one, and that is told"
     );
     assert_eq!(
@@ -243,12 +253,26 @@ fn a_keep_sent_before_the_copy_a_node_holds_is_refused_and_asked_again_a_minute_
         Some(record["reaches"].clone()),
         "and the copy it holds is left as it was"
     );
-    look(&mut carrier, &named, &state, 5_000 + AGAIN_MS, &mut here);
+    let later = ("room".to_owned(), LATER.to_owned());
+    assert_eq!(
+        here.kept.get(&later).map(|kept| kept["sent"].clone()),
+        Some(json!(5_000)),
+        "the refusal is that record's alone: a stop heard since, given after it in the \
+         same look, is kept by the room all the same"
+    );
+    let again = look(&mut carrier, &named, &state, 5_000 + AGAIN_MS, &mut here);
+    assert_eq!(
+        (again.as_slice(), carrier.again_in("room", Gift::Stop, NAME)),
+        (&[refused(5_000 + AGAIN_MS)][..], Some(AGAIN_MS)),
+        "a minute on, the clock still short of what the node holds, it is asked again, \
+         refused again and due in a minute more"
+    );
+    look(&mut carrier, &named, &state, ahead + AGAIN_MS, &mut here);
     assert_eq!(
         kept_on(&here, "room").map(|kept| (kept["reaches"].clone(), kept["sent"].clone())),
-        Some((json!(["everything"]), json!(5_000 + AGAIN_MS))),
-        "asked again a minute on, the clock past what the node held, the stop is kept \
-         as it now stands"
+        Some((json!(["everything"]), json!(ahead + AGAIN_MS))),
+        "asked once the clock is past what the node held, the stop is kept as it now \
+         stands"
     );
 }
 
@@ -465,10 +489,10 @@ fn a_run_that_fails_after_the_act_is_told_with_what_the_node_said_of_the_act() {
 }
 
 #[test]
-fn a_resume_no_link_carries_to_a_room_backs_off_and_one_its_node_refuses_waits_the_minute() {
+fn a_resume_no_link_carries_to_a_room_backs_off_and_one_that_may_have_landed_waits_a_minute() {
     let state = scratch("node-backoff");
     keep(&state, NAME, &heard("slack:C1:1.000000"));
-    let named = naming(&["room", "full"]);
+    let named = naming(&["room", "full", "slow"]);
     let mut here = machine();
     let mut carrier = Carrier::default();
     look(&mut carrier, &named, &state, 0, &mut here);
@@ -484,15 +508,16 @@ fn a_resume_no_link_carries_to_a_room_backs_off_and_one_its_node_refuses_waits_t
                 .again_at(machine, Gift::Resume, NAME)
                 .expect("it waits to be tried again")
         };
-        waits.push((due("room") - at, due("full") - at));
+        waits.push((due("room") - at, due("full") - at, due("slow") - at));
         at = due("room");
     }
 
     assert_eq!(
         waits,
-        [1, 2, 4].map(|times| (times * AGAIN_MS, AGAIN_MS)),
+        [1, 2, 4].map(|times| (times * AGAIN_MS, AGAIN_MS, AGAIN_MS)),
         "a resume no link carried never reached the room, so its wait doubles as a run's \
-         that never ran; one a node refused was answered, so it is asked again each minute"
+         that never ran; one a node refused was answered, and one put and not answered \
+         may have landed, so each of those is asked again a minute on"
     );
     let standing = |here: &Machine| kept_on(here, "room").map(|kept| kept["resumed"].is_null());
     assert_eq!(
