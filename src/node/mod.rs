@@ -41454,10 +41454,10 @@ esac
     /// chooses a carry: tern and each of `beside` say they have room
     /// each minute, as [`tern_with_room`] has tern and `dress` then
     /// makes each. Each is the one room made that minute, under its
-    /// own name: a room made apart is measured apart, on the disk of
-    /// whatever runs the test, and a look takes the roomier of two
-    /// rooms before it reads their names, so a byte written between
-    /// two measures chose between rooms a test meant alike.
+    /// own name: rooms made apart were once measured apart, on the
+    /// disk of whatever ran the test, and a look takes the roomier of
+    /// two rooms before it reads their names, so a byte written
+    /// between two measures chose between rooms a test meant alike.
     async fn last_look_beside(
         shared: &Shared<Memory>,
         beside: &[&str],
