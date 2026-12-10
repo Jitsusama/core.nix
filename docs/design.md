@@ -2372,8 +2372,10 @@ works the same way everywhere.
   makes one other sound, softly, and it means something needs him now: when a
   pi session first stands stopped on his keys, a question or a yes
   (`sounds.wants`), never for a run that ended blocked while he was away
-  or an item For You lists, and never while notices are held. Nor does it
-  sound from his word that he's leaving until his word that he's back,
+  or an item For You lists, and never while notices are held. One he's
+  looking at as it stops sounds nothing, in its session's own window or
+  in a portal showing its cell, a room's session as one of this machine.
+  Nor does it sound from his word that he's leaving until his word that he's back,
   as the machine's node says its mark; what gathered is listed in For
   You, and none of it rings as he sits down. Those two silences are all
   (his words, 2026-12-10: "otherwise, let the bell ring"). Its notice

@@ -5878,14 +5878,25 @@ Singleton {
         return String(rang(session)?.known ?? "");
     }
     onStoppedChanged: {
+        // What the window with the keys shows, read once a pass and only
+        // for a want that is new: a file's read, so never in a binding.
+        let cell = null;
         for (const session of stopped) {
             const known = key(session);
             if (told[known])
                 continue;
             told[known] = true;
             const since = Date.parse(rang(session).since ?? "");
-            const window = session.window ? String(session.window.id) : "";
-            if (window === String(Niri.current) || (since < began))
+            if (since < began)
+                continue;
+            // He's looking at it: in its own window, or in a portal that
+            // shows its cell, which a session of a room has no other way
+            // to be looked at here (Joel, 2026-12-10: "cloud machines and
+            // non cloud machines need to be treated the same"). Asked
+            // of the window alone, a room's want rang while its words
+            // stood before him, where a session's of this machine did not.
+            cell = cell ?? focusCell();
+            if (focusShows(session, cell))
                 continue;
             rung = known;
             // Never while notices are held, and Arrivals holds its card; nor while his

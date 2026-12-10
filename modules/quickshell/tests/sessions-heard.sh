@@ -44,7 +44,9 @@ heard "a hand-over's word to open none left, for the one above and no other" 1 \
   "was handed over to open no window, but"
 heard "the want bell held each time his desktop marks him away" 2 \
   "sessions: held the want bell for LIVE01 (a want), since his desktop marks him away"
-heard "the want bell rung, as first heard and each time he's marked here again" 3 \
+# Three as first heard and as he's marked here again, and four where the
+# window with the keys shows another cell, no running portal's, or none.
+heard "the want bell rung, as first heard, marked here again and not looked at" 7 \
   "sessions: rang the want bell for LIVE01 (a want)"
 heard "the want bell rung for a call held until he's back, him marked here, its kind said" 2 \
   "sessions: rang the want bell for LIVE01 (approval)"
