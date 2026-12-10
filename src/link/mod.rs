@@ -18038,6 +18038,44 @@ mod tests {
         );
     }
 
+    // A room's word of a session on the room beside it is one of what
+    // an end says of its sessions, so it goes ahead of the facts said
+    // before it, though those are what name that room as one the end
+    // links. With a share, such facts, the word and a steer waiting,
+    // the word and the steer are heard first, in the order they were
+    // said, and neither waits out the share.
+    #[tokio::test]
+    async fn a_stub_and_a_steer_said_after_facts_behind_a_share_are_heard_ahead_of_both() {
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        let said = [
+            want_of("QEST-20261126-SKIFF1", "README.md"),
+            linking(&kestrel, &["tern"]),
+            stub_of_terns("tern01"),
+            steer_to(7),
+        ];
+        for frame in said.clone() {
+            sender.send(Ok(frame)).expect("sent");
+        }
+        let mut queued = Waiting::default();
+        let mut heard = Vec::new();
+        for _ in 0..said.len() {
+            heard.push(
+                pull(&mut queued, &mut frames, false)
+                    .await
+                    .expect("a frame")
+                    .expect("read"),
+            );
+        }
+        let [share, facts, stub, steer] = said;
+        assert_eq!(
+            heard,
+            [stub, steer, share, facts],
+            "what is said of a session and what is asked go ahead of the share and the \
+             facts, each in its order"
+        );
+    }
+
     // On 2026-11-26 starts asked of a cloud machine ran there, but their
     // answers waited behind hundreds of shares, each an act on a loaded
     // disk, until the asker gave up on them.
