@@ -83,7 +83,8 @@ async fn the_list_names_a_room_released_while_the_stop_held_it_as_stopped_still(
 /// can't be read as the person's answer is made, as it opens.
 const BOOK_UNREAD: &str = "the machines skiff made couldn't be read from its book, so the answer \
                            to the person's stop of agents' starts names, of those no link \
-                           reaches, the ones the last read that read it named: ";
+                           reaches, the ones the last read that read it named, none where \
+                           none has read it since this node started: ";
 
 /// Each line this thread's log holds of skiff's book unread.
 fn said_book_unread() -> Vec<String> {
@@ -305,10 +306,10 @@ impl Stalled {
     /// waits on it as that one did.
     fn fed(&self, lines: &[u8]) {
         use std::io::Write as _;
-        // Opened to read and to write, which waits on nothing; the
-        // read that waits finds the lines, and their end once this
-        // is closed.
-        let mut pipe = (fs::OpenOptions::new().read(true).write(true))
+        // Opened to write alone, which waits until a read has the
+        // pipe open: the lines go to that read and to no other, and
+        // it finds their end once this is closed.
+        let mut pipe = (fs::OpenOptions::new().write(true))
             .open(&self.0)
             .expect("the pipe is opened");
         pipe.write_all(lines).expect("the lines are written");
@@ -600,4 +601,129 @@ async fn a_book_that_stalls_again_after_it_read_whole_is_said_slow_again() {
     let _again = Stalled::laid(dir.path());
     assert_eq!(short(&person, "list").await, json!("book-slow"));
     assert_eq!(said_with(within).len(), 2, "a new outage is said again");
+    for _ in 0..2 {
+        assert_eq!(short(&person, "list").await, json!("book-slow"));
+    }
+    assert_eq!(said_with(still).len(), 2, "and its read out is said once");
+}
+
+// A node that has read its book at no time since it started names
+// no room from it, and its log must not say that it names what a
+// read named: the one sentence said holds for both.
+#[tokio::test]
+async fn a_book_no_read_has_read_since_the_node_started_is_said_to_name_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let _stalled = Stalled::laid(dir.path());
+    assert_eq!(short(&person, "stop").await, json!("book-slow"));
+    let said = said_with("weren't read from its book within 2 seconds");
+    assert_eq!(said.len(), 1, "said as the stop is answered: {said:?}");
+    assert!(
+        said[0].contains("none where none has read it since this node started"),
+        "the line holds for a node that has read none: {said:?}"
+    );
+}
+
+/// Takes skiff's book in `dir` away to a file beside it, which is
+/// named, and lays a pipe where it was.
+fn set_aside(dir: &Path) -> (PathBuf, Stalled) {
+    let aside = dir.join("aside.jsonl");
+    fs::rename(dir.join("made.jsonl"), &aside).expect("the book is set aside");
+    (aside, Stalled::laid(dir))
+}
+
+// What is named where the book isn't read is as old as the last
+// read: a room made since is not among them until a read reads the
+// book, which then names it.
+#[tokio::test]
+async fn a_room_made_since_the_last_read_is_named_only_once_the_book_is_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    made_here(&shared, "wren");
+    assert_eq!(
+        rooms(&person, "stop").await,
+        wren_ended("untold", "unreached")
+    );
+    let (aside, stalled) = set_aside(dir.path());
+    (Book::at(aside.clone()).made(&made_by("/nowhere/lend", "finch", a_day_out())))
+        .expect("the make is booked");
+    let answer = answered(&person, "list").await;
+    assert_eq!(answer["Ok"]["Starts"]["rooms_short"], json!("book-slow"));
+    assert_eq!(
+        answer["Ok"]["Starts"]["rooms"],
+        wren_ended("untold", "unreached")
+    );
+    // The pipe is let through and the book put back where it was.
+    drop(stalled);
+    fs::rename(&aside, dir.path().join("made.jsonl")).expect("the book is put back");
+    let until = tokio::time::Instant::now() + PATIENCE;
+    while short(&person, "list").await != Value::Null {
+        assert!(
+            tokio::time::Instant::now() < until,
+            "the book is read anew once the read that was out ends"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(
+        rooms(&person, "list").await,
+        json!([
+            {"machine": "finch", "stands": "untold", "ended": "unreached"},
+            {"machine": "wren", "stands": "untold", "ended": "unreached"},
+        ]),
+    );
+}
+
+// The last read's names are kept in memory alone: a node started
+// again where the stop stands has read none, and names none from a
+// book it can't read in time, though the node before it read them.
+#[tokio::test]
+async fn a_node_started_again_names_no_room_from_a_book_it_hasnt_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    made_here(&shared, "wren");
+    assert_eq!(
+        rooms(&persons(&shared), "stop").await,
+        wren_ended("untold", "unreached")
+    );
+    let _stalled = set_aside(dir.path());
+    let again = works_here(dir.path());
+    let answer = answered(&persons(&again), "list").await;
+    assert_eq!(answer["Ok"]["Starts"]["stopped"], json!(true));
+    assert_eq!(answer["Ok"]["Starts"]["rooms_short"], json!("book-slow"));
+    assert_eq!(answer["Ok"]["Starts"]["rooms"], Value::Null);
+}
+
+// A read that ends past its time and passed over a torn line keeps
+// what it could read, as one that read in time does.
+#[tokio::test]
+async fn a_read_that_ends_late_and_torn_keeps_what_it_could_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let stalled = Stalled::laid(dir.path());
+    assert_eq!(short(&person, "stop").await, json!("book-slow"));
+    let apart = tempfile::tempdir().expect("a temporary folder");
+    (Book::at(apart.path().join("made.jsonl")).made(&made_by(
+        "/nowhere/lend",
+        "wren",
+        a_day_out(),
+    )))
+    .expect("the make is booked");
+    torn(apart.path());
+    stalled.fed(&fs::read(apart.path().join("made.jsonl")).expect("the book is read"));
+    let until = tokio::time::Instant::now() + PATIENCE;
+    loop {
+        let answer = answered(&person, "list").await;
+        assert_eq!(answer["Ok"]["Starts"]["rooms_short"], json!("book-slow"));
+        if answer["Ok"]["Starts"]["rooms"] == wren_ended("untold", "unreached") {
+            break;
+        }
+        assert!(
+            tokio::time::Instant::now() < until,
+            "what the late read could read is named: {answer}"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
 }
