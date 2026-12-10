@@ -8228,6 +8228,7 @@ impl Judgements {
             joins.place(&mut session, here);
             // Held twice only where it is held here: a session held
             // by another machine's word isn't, whatever a link says.
+            // Placing it moves only its window, never its machine.
             session.twice = (session.machine == here)
                 .then(|| twice.get(&session.id).cloned())
                 .flatten()
