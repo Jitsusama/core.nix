@@ -603,7 +603,7 @@ impl<Out: Write> Window<Out> {
                         Does::Select(span) => self.selects(span, selecting),
                         Does::Yank => self.yanks()?,
                         Does::OtherEnd => self.joined.other_end(),
-                        Does::Object(object, times) => self.joined.object(object, times),
+                        Does::Object(object, times) => self.takes(object, times),
                         Does::Pick => self.picks(),
                         Does::Repick => self.picks_again(),
                         Does::Copy(count) => self.copies(count)?,
@@ -7932,6 +7932,44 @@ mod tests {
         let line = opened.rows().swap_remove(7);
         assert_eq!(at_left(&line), " VIS", "it ended");
         assert!(line.contains("i p not here"), "{line}");
+    }
+
+    #[test]
+    fn vi_bracket_selects_what_the_brackets_hold_and_one_not_there_leaves_it_be() {
+        let mut opened = opened("printf 'run (a \"b\" c) now\\nend'; sleep 30");
+        opened.until("end");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        // From the b, what the round brackets hold, and then with
+        // them; the bracket is typed to no cell.
+        opened.type_in("k0fbvi(");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "7 characters"));
+        assert_eq!(
+            lit(&opened),
+            (5..12).map(|column| (column, 0)).collect::<Vec<_>>()
+        );
+        opened.type_in("ab");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "9 characters"));
+        assert_eq!(
+            opened.window.modes.mode,
+            Mode::Normal,
+            "the cell has the keys"
+        );
+        // A quote's are of its line, and take the quotes with a.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("0fbva\"");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "4 characters"));
+        assert_eq!(
+            lit(&opened),
+            (7..11).map(|column| (column, 0)).collect::<Vec<_>>()
+        );
+        // A selection by lines stays by lines where the screen holds
+        // no such bracket, and is by letters once it took one.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        opened.type_in("i[");
+        assert_eq!(sides(&opened.rows()[7]), (" V-L", "1 line"));
+        opened.type_in("i)");
+        assert_eq!(sides(&opened.rows()[7]), (" VIS", "7 characters"));
     }
 
     #[test]

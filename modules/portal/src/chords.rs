@@ -132,7 +132,7 @@ mod tests {
 
     use super::*;
     use crate::modes::{
-        Does, Fold, Letter, Mode, Modes, Motion, Move, Object, Put, Seek, Span, Step,
+        Does, Fold, Letter, Mode, Modes, Motion, Move, Object, Of, Put, Seek, Span, Step,
     };
     use crate::pressed::{ALT, CONTROL, NONE, SHIFT, key, pressed};
     use crate::words::Word;
@@ -628,14 +628,17 @@ mod tests {
 
     /// What an act to a letter of the line comes to, for the letter
     /// the tests type after its key or the one Normal went to before,
-    /// the act to a bracket's other end, or one that takes a word
-    /// into a selection; none for any other act.
+    /// the act to a bracket's other end, or one that takes a word or
+    /// the code between backticks into a selection; none for any
+    /// other act.
     fn meant_on_the_line(act: &str) -> Option<Outcome> {
-        let word = Word::Small;
-        let took = |around| Does::Object(Object { around, word }, 1);
+        let took = |around, of| Does::Object(Object { around, of }, 1);
+        let (word, code) = (Of::Word(Word::Small), Of::Quote('`'));
         let went = match act {
-            "in-word" => took(false),
-            "a-word" => took(true),
+            "in-word" => took(false, word),
+            "a-word" => took(true, word),
+            "in-code" => took(false, code),
+            "a-code" => took(true, code),
             "to-letter" => to_the_letter(false, false),
             "to-letter-backward" => to_the_letter(true, false),
             "letter-again" => to_the_letter(false, true),

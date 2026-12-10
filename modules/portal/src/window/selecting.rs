@@ -8,7 +8,7 @@ use crossterm::clipboard::CopyToClipboard;
 use crossterm::queue;
 
 use super::Window;
-use crate::modes::Span;
+use crate::modes::{Object, Span};
 use crate::select::Picked;
 
 impl<Out: Write> Window<Out> {
@@ -21,6 +21,17 @@ impl<Out: Write> Window<Out> {
             self.joined.unselect();
         }
         self.joined.select(span);
+    }
+
+    /// Takes one of Vim's objects into the selection, `times` over,
+    /// which is by letters from then on, as his editor's is. One the
+    /// screen holds nothing of, as brackets with none round the
+    /// cursor or after it, leaves the selection as it stood and the
+    /// kind it was, as his editor leaves its own.
+    pub(super) fn takes(&mut self, object: Object, times: u32) {
+        if self.joined.object(object, times) {
+            self.modes.took_an_object();
+        }
     }
 
     /// Copies what's selected to his clipboard through the window's

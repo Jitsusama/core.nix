@@ -10396,8 +10396,9 @@ onLinux {
         env -u SSH_ORIGINAL_COMMAND HOME="$PWD/home" XDG_STATE_HOME="$PWD/state" \
           timeout -k 10 60 ${mycelium} "$@" < /dev/null > said 2> told \
           || ended=$?
-        # mycelium's errors end 1, its refusal among them, and clap's refusal
-        # of the words 2; the record kept below says which error it was.
+        # mycelium's errors end 1, its refusal among them, and words it
+        # can't read end 64 (its `asked_wrongly`), not clap's own 2; the
+        # record kept below says which error it was.
         case $ended in
           1) ;;
           0) echo "mycelium took a login on $from's link key words"; cat said told; exit 1 ;;
