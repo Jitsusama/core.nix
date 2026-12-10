@@ -145,7 +145,7 @@ def test_the_machines_guard_counts_a_btrfs_disk_by_itself(laid_out: BaseMachine)
     laid_out.wait_until_succeeds(f"jq -e '{read} | .cut_short != true' {JOURNAL}", timeout=SOON)
     store = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))["store"]
     system = next(kind for kind in store["kinds"] if kind["name"].startswith("the system running"))
-    assert system["roots"] >= 1 and system["alone_bytes"] + system["shared_bytes"] > 0, store
+    assert min(system["roots"], system["alone_bytes"] + system["shared_bytes"]) >= 1, store
     assert store["unrooted_paths"] < store["paths"], store
 
 
