@@ -1818,6 +1818,7 @@ mod tests {
             Maker::Unknown,
             Maker::TheOther,
             Maker::Another("heron".to_owned()),
+            Maker::OnItsWord("heron".to_owned()),
             Maker::Unread("it names no machine".to_owned()),
         ];
         for maker in makers {
@@ -1889,6 +1890,48 @@ mod tests {
                 "the very way held as heard from {from} at {at}"
             );
         }
+    }
+
+    // A maker kept on an end's own first word is no laid one. The
+    // very way held as heard from it stays its word, name and time,
+    // on the word of an end nothing held, however long ago it said
+    // it, where a laid maker's past three hours becomes the
+    // machine's own. The way held as the machine's own is kept
+    // alive as ever, and an end held to its name ahead takes the
+    // record as its own. No test beside the code built such a
+    // maker (our council on the first-word maker, 000052: F3, F6,
+    // F15, F22).
+    #[test]
+    fn an_unheld_ends_own_word_takes_no_way_heard_from_a_first_word_maker() {
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let maker = Maker::OnItsWord("heron".to_owned());
+        let lately = now - SignedDuration::from_hours(1);
+        let long_ago = now - SignedDuration::from_hours(4);
+        let stands = [
+            ("osprey", lately, ("osprey", now)),
+            ("heron", long_ago, ("heron", long_ago)),
+            ("heron", lately, ("heron", lately)),
+        ];
+        for (from, at, (then_from, then_at)) in stands {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            holds(dir.path(), "osprey", from, at);
+            let mut passing = with_osprey_unheld(dir.path());
+            passing.hear(vec![says("osprey", now)], now, &maker);
+            assert_eq!(
+                record(dir.path(), now),
+                Some((then_from.to_owned(), way("osprey"), then_at)),
+                "the very way held as heard from {from} at {at}"
+            );
+        }
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        holds(dir.path(), "osprey", "heron", long_ago);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says("osprey", now)], now, &maker);
+        assert_eq!(
+            record(dir.path(), now),
+            Some(("osprey".to_owned(), way("osprey"), now)),
+            "an end held to its name ahead takes the record as its own"
+        );
     }
 
     // A way held as heard from any other end is that end's word:
