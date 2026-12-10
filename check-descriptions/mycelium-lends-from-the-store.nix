@@ -54,7 +54,9 @@
   holder one of them keeps it in for carries back made in one run, named in the lines of
   that file's code this check reads and in no code of another file of the link's, each read
   by the line, its word said in ten lines and read in three, the three runs that weigh it and
-  the five of the holder's they lean on each read whole, what the second asks of the disk
+  the five of the holder's they lean on each read whole, the third of those runs named in
+  four lines of that file's code above its tests and in no other file of the link's, what
+  the second asks of the disk
   where no ask in hand lists a session read whole too, the runs of three files of the share's
   that weigh a mark and a listing kept there, with the two hours they weigh by and each line
   that opens a run of one of their names, the line that holds the link's hour to the disk's

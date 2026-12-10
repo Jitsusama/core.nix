@@ -6771,13 +6771,22 @@ onLinux {
           # word makes that so, or this node's own dial at a
           # place that is the name or of a line its file names.
           # The run lets no start and reaches no lender. Its
-          # three calls were read at that lock and are held by
-          # no line: `said_by_its_node`, which takes a worker's
+          # three calls were read at that lock where they stand:
+          # `said_by_its_node`, which takes a worker's
           # line signed with its own node's name as that
           # node's, ahead of its presences, and the two that
-          # tell what passes ways on whether the far end's word
-          # of its own way is kept (`named_ahead`). So a lock
-          # that gives the run a caller more passes here.
+          # hand its answer to what passes ways on
+          # (`named_ahead` of src/link/ways_passed.rs, which
+          # keeps it, read in its own lines; the two lines of
+          # that file that weigh it were not read with their
+          # runs). Each line of code of src/link/mod.rs above
+          # its tests that says the run's name is held since,
+          # and that no other file of src/link says it, the
+          # run being that module's own: so a lock that gives
+          # the run a caller more fails here, naming the first
+          # line this check has not read, or the count where a
+          # line it reads is said once more. What each caller
+          # does with its answer is held by no line.
           # `its_maker_passed_its_way_on`, which it leans on
           # over a proved link alone, was read in its own lines
           # and is held by none. So a lock that
@@ -7868,6 +7877,130 @@ onLinux {
           # `--ssh-keeps-copies` or `--copies-link-in`,
           # which the text search of core finds in
           # this file alone.
+          # At 346ed52c, the lock core took after
+          # 20a538cd, src/link/hands.rs,
+          # src/link/at_rest.rs, src/node/rested.rs and
+          # every file of src/store are unchanged, and
+          # `dialled`, `keep_linked`, `keep_up`,
+          # `rest_marked` and `linking` of
+          # src/node/mod.rs, `pinned`, `lends_to`,
+          # `lend_here`, `lend_beside`, `lent`,
+          # `let_in`, `told_keeps_copies`,
+          # `earlier_record_taken_away` and `greet` of
+          # src/link/mod.rs and `held`, `given`,
+          # `copies`, `open_node`, `kept_by_node` and
+          # `keep_refused` of src/main.rs are the same
+          # line for line. Two files of src/lend
+          # change above their tests,
+          # src/lend/lender/mod.rs and
+          # src/lend/lender/spend.rs, read in the lines
+          # they change: what a model's request may
+          # cost is bounded and charged in more ways,
+          # and no line is of who is lent to.
+          # src/link/dial.rs changes, read in the lines
+          # it changes: a way carries the name its file
+          # of SSH links gives the machine a line of it
+          # reaches (`lined`), and `dials` of
+          # src/main.rs hands none. `run_paced`
+          # changes, each line read. A far end its
+          # line's file names as it said is held to
+          # that name before its hello
+          # (`named_by_its_line`, read; `Awaited` of
+          # src/link/reached.rs, by which such a name
+          # waits for a way kept to bear it out, was
+          # not read). The text search of core finds
+          # `--ssh-file` in this file alone, and a
+          # node given none reads no such file:
+          # `discovery` of src/main.rs hands one to be
+          # read only where the word is given, and
+          # src/link/discovery.rs reads a line as an
+          # SSH link only of a file handed so
+          # (`Reading::Ssh`), a line of a `--vias-file`
+          # being a program's (`Reading::Programs`);
+          # read in those lines. The three places that
+          # make `Dialled::Named` (`named_by_its_line`,
+          # `run_paced` where a name that waited holds,
+          # and `bear_out`) each make it of a dial
+          # that was `Dialled::Line` alone, which by
+          # its comment is a line of that file, read;
+          # the lines that take
+          # `Dialled` apart without saying `Named`
+          # were not searched. The other lines `run_paced`
+          # changes are of the machine that keeps
+          # copies where it dials this node: its
+          # hello's word that its way in releases this
+          # machine is taken as unsaid (`made_nobody`),
+          # the sessions an earlier link kept here as
+          # its are let go (`sessions_left_let_go`), and
+          # its end carries no quest. None sets `lent`
+          # or `name_pinned`.
+          # src/link/copies.rs was read whole.
+          # `its_own_way_alone` refuses the name to a
+          # key pinned to no name too. At 20a538cd it
+          # let such a key in, read again in that
+          # lock's own lines (`another` was nothing for
+          # it and the run answered yes), so what is
+          # said above of that lock, that the key was
+          # pinned to the name, said more than its
+          # code held; at this lock the code holds it.
+          # `crosses` is asked by the end and by the
+          # way a frame goes. At the end that machine
+          # dialled, what is said of a quest as the
+          # other end has it (`Share`) crosses neither
+          # way; this end's ask of a quest's open view
+          # (`Hypha`) and that machine's answer to it
+          # (`Started`) cross; its hello and what it
+          # says of its machine cross as before; and
+          # every other frame it says is let go
+          # unanswered and counted (`Untaken`). So of
+          # what a machine let in so says, unread at
+          # the lock before, `crosses` takes no ask.
+          # That rests on `crosses` being asked of
+          # each frame heard, which the comment over
+          # `copies` of src/link/mod.rs says; the doors
+          # that hear a frame there were not each
+          # followed. `keep_machine` asks
+          # that one run for either end and puts
+          # nothing of such a machine, as before.
+          # Read in the lines they change, of
+          # src/main.rs: `keeper_held` says more in one
+          # line of its words, `judged` keeps the cause
+          # beside what was said, and `run_link` serves
+          # one kind of key more, one whose line names
+          # the machine that passed its way on
+          # (`PassedOnBy` of src/link/membership.rs,
+          # read), as a key pinned from a way.
+          # The lines of src outside its test files
+          # that say `rests_links` or `keeps_copies`
+          # are 90. Of the 94 of 20a538cd, 88 are the
+          # same by file and text and six go, each of
+          # src/link/mod.rs and each an ask of
+          # `keeps_copies` of `Homed`; two come there,
+          # in the comment over `copies` and its one
+          # line. Those that say `at_rest` are 199: the
+          # 196 of 20a538cd, the same by file and text,
+          # and three read at this lock. Two are of
+          # src/link/starts.rs, where an ask of a
+          # room's stops or starts says it is asked,
+          # so no way takes a rest of it until it is
+          # answered; one is of
+          # src/node/ended/confirmed.rs, by which a
+          # machine whose link rests counts as one an
+          # ask reaches. The four lines of
+          # src/node/mod.rs above its tests that say
+          # `dialled(` are the same by text. No line of
+          # src says `copies-named`, and those outside
+          # the test files that say `copies_named` are
+          # the fourteen of 20a538cd by text. The
+          # searches of `booked` were not made again.
+          # So what is said above of rests and of who a
+          # link lends to stands at this lock too, and
+          # of the name as this paragraph says it, on
+          # the same premise, held by no check: the
+          # text search
+          # of core finds `--rests-links`,
+          # `--ssh-keeps-copies` and `--copies-link-in`
+          # in this file alone.
           # What
           # else is held is which calls hand the
           # word as true unasked: the test's answer below and the
@@ -8426,10 +8559,13 @@ onLinux {
             # The third run that reads the word, whole: whether
             # something held the far end to its name before it said
             # one, which weighs what it says as that machine's own
-            # word. Its three calls, read at 346ed52c, let no start:
-            # one takes a worker's line signed as its own node's,
-            # two keep its word of its own way. No line here holds
-            # them, as the header says.
+            # word. Its three calls were read at 346ed52c where
+            # they stand: one takes a worker's line signed as its
+            # own node's, two hand its answer to what passes ways
+            # on. The lines after the run hold the four lines of
+            # code above this file's tests that say its name, and
+            # that no other file of src/link says it, as the
+            # header says.
             && linkRuns [
               "    fn held_to_its_name_ahead(&self) -> bool {"
               "        if self.proven {"
@@ -8441,6 +8577,19 @@ onLinux {
               "                && matches!(self.dialled, Dialled::Placed | Dialled::Named))"
               "    }"
             ]
+            && reading (
+              codeSays "src/link/mod.rs, above its tests" linkCode "held_to_its_name_ahead" [
+                "        if !(from == its_nodes && self.held_to_its_name_ahead()) {"
+                "    fn held_to_its_name_ahead(&self) -> bool {"
+                "            passing.named_ahead(self.held_to_its_name_ahead());"
+                "        passing.named_ahead(self.held_to_its_name_ahead());"
+              ]
+            )
+            && reading (
+              strayScan "which this check reads in src/link/mod.rs alone" (lib.filter (
+                held: held.file != "src/link/mod.rs"
+              ) linkFiles) [ (lineHolding "held_to_its_name_ahead") ]
+            )
             # What `carried_back` asks last, of what this machine's
             # node kept on disk: each run whole, in the three files
             # of src/share that hold them, with the two hours they
@@ -11512,6 +11661,46 @@ onLinux {
         # read. Such a line is judged behind all a
         # worker's line is held to, and the log says
         # the first of a link.
+        # At 346ed52c, the lock after that,
+        # `speaks_as`, `holds_name`, `long_gone`,
+        # `let_go_unnamed`, `hear_ended`, `hear`,
+        # `message_refused` and `Housed` itself are
+        # the same line for line, the comment of
+        # `Housed` is the same, and both files are
+        # unchanged. `named_past_its_hello` is gone,
+        # and `said_by_its_node` asks
+        # `held_to_its_name_ahead` in its place, the
+        # name first: read whole at that lock, as
+        # the record of who starts says above.
+        # `named_past_its_hello`, read again in
+        # 20a538cd's own lines, said yes over every
+        # link a key proved, every line of the node's
+        # file of SSH links (which `proved` counted
+        # with those, though the sentence above names
+        # them not), and every provider's program
+        # this node runs. So such a line is taken as
+        # it comes over fewer of those at this lock.
+        # Over a link
+        # a key proved, only where a hand pinned
+        # that key or the machine that made this
+        # one passed on the way it was pinned from
+        # (`its_maker_passed_its_way_on`, read in
+        # its own lines). Over any other, only
+        # where a make of this node's booked the
+        # worker under its name, or this end runs in
+        # its node, as a link the node keeps, and
+        # this node's own
+        # dial went to a place that is the name or
+        # by a line its file of SSH links names so.
+        # A key pinned from another machine's way, a
+        # line its file names nothing for and a
+        # provider's program no make booked name a
+        # worker so no more. By the comment of the
+        # run a booked machine is one this node's
+        # own dial by a provider's program reaches,
+        # which `named_past_its_hello` took; what
+        # sets `booked` was not read again, so that
+        # no link is gained rests on that comment.
         # Not read: how
         # long the store keeps a session as gone, a
         # week by that comment, and how many; what writes a
@@ -11530,7 +11719,8 @@ onLinux {
         # unchanged at 0a260dcc, at e677cd1b, at fd9bbbe6,
         # at 30b97ba2, at 0e700f48, at 2679d37e, at
         # a6933860, at 4ca59574, at 7b286a57, at
-        # d5644838, at cef8b39f and at 20a538cd.
+        # d5644838, at cef8b39f, at 20a538cd and at
+        # 346ed52c.
         # When an
         # end takes this turns on where it runs. By the comment
         # of `Housed` in src/link/mod.rs, the same at
@@ -13123,6 +13313,46 @@ onLinux {
         # a-reopen-reads-its-lock-s-words. This
         # check builds for Linux alone, and no Mac
         # had built that lock as it merged.
+        # In the change after that lock's,
+        # src/wire.rs was read whole above its tests
+        # against 20a538cd. It takes nothing away but
+        # words of two comments, which say now that
+        # a start naming a folder its machine hasn't
+        # is refused where it is `strict` and where
+        # it came in a fence to a machine that
+        # begins it under another account's home,
+        # and begins in that machine's home
+        # otherwise; what refuses it was not read.
+        # It brings three asks of a node's own
+        # socket, `HoldsKept`, `Stops` and
+        # `StartsOf`, with what each is answered;
+        # `Stands`, said in the record over
+        # `frame Stands`, was an ask of 20a538cd's.
+        # The last two are the asks the frames of
+        # those names carry, said in their records
+        # below. `HoldsKept` is answered each
+        # session the node keeps a line of so that
+        # it comes back after a boot, and how it
+        # stands (`KeptHold`); by its comment it
+        # begins, keeps and takes away nothing, and
+        # `answer` of src/node/mod.rs answers it
+        # beside `Sessions` and `Rests`, where no
+        # line read judges who asks.
+        # src/node/kept_told.rs, new, which makes
+        # the answer, was read in its opening
+        # comment alone. A node's `Carry`, by which
+        # a link's process is handed its node's
+        # asks, says four words more, `weighs`,
+        # `stands`, `stops` and `starts_of`: whether
+        # the link carries each of the four frames,
+        # a link that says none being handed none.
+        # An answer may be `Weighed`. What an end
+        # holds an ask that names sessions to
+        # before its node is handed it is said in
+        # `named_within`: 256 ids, each of 128 bytes
+        # at most. The records of this list that
+        # said 20a538cd were each read again in that
+        # change, as each says.
         "frame Start"
         "frame Steer"
         "frame Update"
@@ -13467,6 +13697,44 @@ onLinux {
         # said in the record over `frame Start`. No
         # asker more of this one. What the answer
         # holds was not read.
+        # At 346ed52c, the lock core took after
+        # 20a538cd, src/link/brake.rs and
+        # src/link/moved/minding.rs are unchanged,
+        # src/link/moved.rs changes in one line of a
+        # test, and `stood`, `send` and `word` of
+        # src/link/starts.rs are the same line for
+        # line. src/link/stood.rs changes in one
+        # line of `takes_no_word_because` and in the
+        # comment over it, read: this end asks how
+        # the take went of one dial more, a line of
+        # its node's file of SSH links whose file
+        # names the machine it reaches as that
+        # machine said itself (`Dialled::Named`),
+        # where the lock before asked nothing of
+        # any line. So what is said above, that
+        # none is sent over a line of the SSH file,
+        # stands at this lock only of a line its
+        # file names nothing for, by another name
+        # than its far end said, or by a name that
+        # waits for a way kept to bear it out, by
+        # the comment of `Lined` of
+        # src/link/dial.rs. And since the moved
+        # asker goes by that one guard, by what is
+        # said above of it, a link over a line its
+        # file names so is one it asks after a
+        # move and ends on ten seconds' silence,
+        # where the lock before ended it for none.
+        # No machine of core's makes such a dial:
+        # a node given no `--ssh-file` reads no
+        # such file, said in the record of rests,
+        # and the text search of core finds that
+        # word in this file alone. `stood` of
+        # src/link/stood.rs, by which an end
+        # answers, is the same line for line; the
+        # runs it asks of its link were not
+        # followed, so who is answered was not
+        # read again. The search was not made
+        # again.
         "frame Stood"
         # Another machine asking that this machine stay on the build it
         # runs, taking none a room beside it passes on, or stop staying:
@@ -13542,6 +13810,17 @@ onLinux {
         # and no more was read. At 20a538cd, the lock
         # core took after cef8b39f, the same again:
         # neither file changes, and no more was read.
+        # At 346ed52c, the lock core took after
+        # 20a538cd, src/link/brake.rs is unchanged
+        # and src/node/braked.rs changes, read in
+        # every line it changes: `makers_word` is
+        # handed what the machine does at its
+        # maker's word alone and what to run there,
+        # for the words of its refusals and its
+        # log, since a stop's record and a room's
+        # starts are judged by it too; `stays`
+        # hands it the words it said before. Whom
+        # it believes changes in no line.
         "frame Stays"
         # Another machine's node asking whether the arrival of a
         # session its carry asked of this one began no session here,
@@ -13583,6 +13862,20 @@ onLinux {
         # start it let go is answered that one line;
         # how many it keeps, and whether it outlives
         # a restart of its node, were not read.
+        # At 346ed52c, the lock core took after
+        # 20a538cd, neither file changes. `proved`
+        # names one dial more, read:
+        # `Dialled::Named`, which a line of the
+        # node's file of SSH links is where its
+        # file names the machine it reaches as
+        # that machine said itself. `proved` named
+        # `Dialled::Line`, the dial of every line of
+        # that file, at 20a538cd, and each of the
+        # three places that make `Dialled::Named`
+        # makes it of a `Dialled::Line` alone, said
+        # in the record of rests. So it proves the
+        # ends it proved. `relays_as_end_of`
+        # was not read again.
         "frame Unbegun"
         # The machine that made this one asking that the record of a
         # stop the person said be kept in this machine's stops
@@ -13867,6 +14160,25 @@ onLinux {
         # the asking node judges by; `easing_on_way`;
         # what a program is told of an ask its room
         # never answers; and the tests.
+        # At 346ed52c, the lock core took after
+        # 20a538cd, src/node/asks_carry.rs and
+        # src/node/asker.rs are unchanged, and
+        # `carry_asked` of src/link/starts.rs and
+        # `carry`, `carry_asked` and
+        # `vouches_for_its_maker` of src/link/mod.rs
+        # are the same line for line, so who asks
+        # such a carry and whom the end that takes
+        # its frame refuses are as they were.
+        # src/node/asked_carry.rs changes, read in
+        # the lines it changes: the node that takes
+        # the ask judges it as before, and where
+        # something is owed the room the seat goes
+        # to it asks that first and judges once
+        # more (`asks_first` and `Owing`, not
+        # read). The text search of core finds
+        # `CarryAsked` and `ByAProgram` in this file
+        # alone still. The search of the lines that
+        # lay a `Carry` was not made again.
         "frame Carry"
         "frame End"
         "frame Follow"
@@ -14034,6 +14346,33 @@ onLinux {
         # name the key that proves the other end is
         # pinned to (`keyed_to`), whose use the
         # record of rests says. No more was read.
+        # At 346ed52c, the lock core took after
+        # 20a538cd, the ten lines are found again,
+        # each the same: src/link/brake.rs is
+        # unchanged, and src/link/stood.rs and
+        # src/link/mod.rs change in none of them.
+        # The search finds twelve lines more. One
+        # is of `held_to_its_name_ahead` of
+        # src/link/mod.rs, which asks whether a hand
+        # pinned the key, said in the record of who
+        # starts. Two refuse an end let in by a key
+        # pinned from a way, in src/link/stops.rs
+        # and src/link/starts_of.rs, said in the
+        # records of those frames. Nine are of
+        # src/link/ways_passed.rs and say `Pinned`
+        # of a type of that file's own: what the
+        # key that let a link in was pinned from,
+        # as the passing of ways holds it. That
+        # file changes in 1325 lines and was not
+        # read. src/link/membership.rs changes in
+        # 169 lines, read: a hello may say `weighs`,
+        # `stands`, `stops` and `starts_of`, and
+        # this build's says each; and a membership
+        # may say which machine passed on the way
+        # its far end's key was pinned from
+        # (`passed_on_by`, `PassedOnBy`), a name its
+        # reader holds to the machine it trusts.
+        # No more was read.
         "frame Ways"
         # Another machine, a worker of this one or a machine this node
         # made, whose name the key its link came in by or the way it was
