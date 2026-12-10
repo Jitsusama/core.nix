@@ -295,27 +295,18 @@ async fn of_a_double_the_one_this_nodes_book_started_keeps_the_purpose() {
         true,
     )];
     let (shared, store) = skiff_rowing(dir.path(), &here, &[]);
-    let booked = json!({"session": "s-oar2", "addresses": ["OAR002"], "groups": [],
-           "busy": true, "state": "working", "quest": QUEST, "heldAs": "5e552022",
-           "at": jiff::Timestamp::now().to_string()});
-    store.start_elsewhere("s-oar2", "kestrel", booked);
-    let at = jiff::Timestamp::now().as_millisecond();
-    let line = json!({"at": at, "by": {"Agent": "fence"}, "started_by": "KESTRL"});
-    let asked: starts::Kept = serde_json::from_value(line).expect("a start");
-    let admitted = shared.starts.admit(asked).expect("it may start");
-    let landed = ("kestrel".to_owned(), "5e552022".to_owned());
-    shared.starts.keep(admitted, Ok(landed), 0);
+    far_rowing(
+        &store,
+        ("s-oar2", "OAR002"),
+        ("kestrel", "5e552022"),
+        &json!({}),
+    );
+    booked(&shared, &json!({"Agent": "fence"}), ("kestrel", "5e552022"));
     shared.read_sessions();
-
-    let forage = &said(&shared, forage::KIND)["forage:OAR001"];
     assert_eq!(
-        (
-            forage.get("purpose"),
-            &forage["borrows"],
-            &forage["doubles"]
-        ),
-        (None, &json!("OAR002"), &json!(["s-oar2"])),
-        "the one that only says the quest borrows the booked one's: {forage}"
+        oar1_says(&shared),
+        (None, Some(json!("OAR002")), json!(["s-oar2"])),
+        "the one that only says the quest borrows the booked one's"
     );
 }
 
@@ -423,8 +414,39 @@ async fn of_two_both_booked_the_order_before_the_book_holds() {
     );
 }
 
+// The same row: where two sessions say the booked hold's id, one from
+// the machine the book landed it on and one from another, the first
+// is the one it started, and holds; the second holds nothing by it.
+#[tokio::test]
+async fn of_two_saying_a_booked_holds_id_the_one_on_its_machine_holds() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store) = skiff_declaring(dir.path());
+    far_rowing(
+        &store,
+        ("s-oar2", "OAR002"),
+        ("kestrel", "5e552022"),
+        &json!({}),
+    );
+    far_rowing(
+        &store,
+        ("s-oar3", "OAR003"),
+        ("wren", "5e552022"),
+        &json!({}),
+    );
+    booked(&shared, &json!({"Agent": "fence"}), ("wren", "5e552022"));
+    shared.read_sessions();
+    assert_eq!(
+        oar1_says(&shared),
+        (None, Some(json!("OAR003")), json!(["s-oar2", "s-oar3"])),
+        "wren's session is the one the book started, kestrel's is not"
+    );
+}
+
 // The same row: a start the book keeps as the person's names no
 // starter, so it books nothing, and the order before the book holds.
+// The point is that it is counted toward KESTRL all the same
+// ([`booked`] says so of every start): a start by the person is
+// matched to no starter whoever it is counted toward.
 #[tokio::test]
 async fn a_start_the_book_keeps_as_the_persons_books_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
