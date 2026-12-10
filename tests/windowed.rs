@@ -2731,6 +2731,8 @@ fn follows_to_kestrel_on(name: &str, carries: &serde_json::Value) -> bool {
     waits("the join, its window open, watches the node");
 
     *node.carries.lock().expect("no thread panicked") = listing(carries);
+    // A watch told before the listing is taken for none after it.
+    while node.watching.try_recv().is_ok() {}
     let words = kestrel_words(home.path());
     let there = seat_on("kestrel", "0e50", "idle", &words);
     let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
@@ -2843,7 +2845,13 @@ fn a_join_with_a_window_open_follows_its_session_only_where_its_carries_lead() {
 #[test]
 fn a_join_with_a_window_open_follows_its_session_to_no_machine_its_carries_led_it_through() {
     let carries = serde_json::json!([
-        carry_of("2026-11-16T09:00:00Z", "0e50", "skiff", "kestrel", "stuck"),
+        carry_of(
+            "2026-11-16T09:00:00Z",
+            "0e50",
+            "skiff",
+            "kestrel",
+            "arrived"
+        ),
         carry_of("2026-11-16T10:04:00Z", "0e50", "kestrel", "tern", "ordered"),
     ]);
     assert!(
