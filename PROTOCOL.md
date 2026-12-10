@@ -7099,11 +7099,31 @@ looks, each a second after the last ended, or found it given the quest
 no longer, at a look, and the worker was then given it only to read
 again; a gift changed and changed back between two looks, with no
 `Holds` heard between, is not found. The sessions are told with the
-log's line, but once for a worker and a quest while this node runs:
-again only where the line's count is at least twice what they were
-last told, or after the worker was found given the quest to write or
-given it no longer. What they were told is kept for 16,384 workers and
-quests, and one more lets all go, so each is told of once more.
+log's line, but once for a worker and a quest, and a node started
+again tells them nothing it told them before: again, with a link's
+first such line, only where the line's count is at least twice what
+they were last told, or the mark in `given` of a quest given to the
+worker itself shows another time than it did as they were told, or
+after the worker was found given the quest to write or given it no
+longer. What they were told is kept in this machine's state, under
+`told-changed`, a file for a worker and a quest that holds the count
+told and the time the mark showed, for 16,384 workers and quests, and
+one more lets all go, so each is told of once more; a file outlasts
+its gift and its worker, and is taken away only by a link that heard
+the worker say such a change and finds it given the quest to write or
+given it no longer, or that hears it as the quest's writer. Where that
+file can't be read or kept the log says so, with where it is, at each
+link's first such line, and nobody is told, for as long as that lasts;
+one that reads and holds no count is read as never told. A gift said
+again as it stands leaves its mark as it was written, so nobody is
+told again for it; a mark's time moved any other way, as by a state
+folder put back without its times or a command of an older build
+saying the gift again, tells each once more. The count kept only rises
+while the gift stands as it is, so a worker that once said many files
+is told of again only at twice as many. The first start of a node that
+keeps the files finds none and tells each once more; and the file is
+kept before the finding is kept as a message, so a node stopped
+between the two has told nobody and holds them as told.
 Nothing more is taken or asked for by the telling, and nothing is
 given: the mark in `given` is this machine's to change, and is read
 once more, holding this machine's gifts, before anything is told, so a

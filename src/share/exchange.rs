@@ -290,7 +290,15 @@ impl Places {
     /// Gives quest `id` to worker `worker` as [`Self::give`] does, for
     /// one that holds this machine's gifts already.
     fn give_held(&self, worker: &str, id: &str) -> io::Result<()> {
-        fs::write(self.gift_folder(worker, id)?.join(id), "")
+        let mark = self.gift_folder(worker, id)?.join(id);
+        // Given so already, its mark is left as it stands: when it
+        // was last written says when the giving last changed
+        // ([`Self::marked_at`]), and the same gift said again, as a
+        // hand says it at each carry to a room, changes none of it.
+        if fs::metadata(&mark).is_ok_and(|kept| kept.is_file() && kept.len() == 0) {
+            return Ok(());
+        }
+        fs::write(mark, "")
     }
 
     /// The folder of worker `worker`'s gifts, made, for a mark of
@@ -2031,6 +2039,42 @@ impl Places {
     /// Where the quests given to `worker` are marked, one empty file each.
     fn given_to(&self, worker: &str) -> PathBuf {
         self.state.join("given").join(worker)
+    }
+
+    /// Where what the sessions of quest `id` were last told worker
+    /// `worker` changed there is kept ([`TOLD_CHANGED`]): none where
+    /// `id` isn't a quest's id or `worker` can't be a machine's
+    /// name, so no name leads out of that folder.
+    fn told_at(&self, worker: &str, id: &str) -> Option<PathBuf> {
+        let named = is_quest(id) && may_be_machine(worker);
+        named.then(|| self.state.join(TOLD_CHANGED).join(worker).join(id))
+    }
+
+    /// When the mark that gives worker `worker` quest `id` was last
+    /// written, in nanoseconds since the epoch: 0 where no mark
+    /// stands, as of a quest served only as one above another, and
+    /// where its time can't be read.
+    fn marked_at(&self, worker: &str, id: &str) -> u128 {
+        let mark = fs::metadata(self.given_to(worker).join(id));
+        let written = mark.and_then(|mark| mark.modified()).ok();
+        let since = written.and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok());
+        since.map_or(0, |since| since.as_nanos())
+    }
+
+    /// Keeps, in the file `at` ([`Self::told_at`]), that a quest's
+    /// sessions were told a worker changed `wrote` files there while
+    /// its mark stood as written at `marked`. Where as many are kept
+    /// as may be ([`TOLD_OF_KEPT`]) and this is one more, all are let
+    /// go first.
+    fn keep_told(&self, at: &Path, wrote: usize, marked: u128) -> io::Result<()> {
+        let kept = self.state.join(TOLD_CHANGED);
+        if !at.exists() && told_kept(&kept) >= TOLD_OF_KEPT {
+            fs::remove_dir_all(&kept)?;
+        }
+        if let Some(folder) = at.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        fs::write(at, format!("{wrote} {marked}\n"))
     }
 
     /// The quests marked as given to `worker`, by the names of its
@@ -5022,7 +5066,7 @@ impl Exchange {
              there"
         );
         said!("{says}, which stay there; said once on this link while it is served so");
-        if !tells_more(&self.places.state, &other, id, wrote) {
+        if !tells_more(&self.places, &other, id, wrote) {
             return;
         }
         let told = self.findings.len();
@@ -5039,7 +5083,7 @@ impl Exchange {
         // Told to the log alone, the sessions are told of at the next
         // link as they would have been.
         if self.findings.len() == told {
-            told_no_more(&self.places.state, &other, id);
+            self.forgets_told(id);
         }
     }
 
@@ -8143,13 +8187,32 @@ impl Exchange {
 
     /// Forgets that the sessions of quest `id` were told of what the
     /// other end changed there while it was given the quest only to
-    /// read ([`Self::reader_wrote`]), on this link and while this
-    /// node ran ([`tells_more`]), as it is found given the quest to
-    /// write or given it no longer: given it only to read again, it
-    /// is told of anew.
+    /// read ([`Self::reader_wrote`]), on this link and before it
+    /// ([`tells_more`]), as it is found given the quest to write or
+    /// given it no longer: given it only to read again, it is told
+    /// of anew.
     fn told_anew(&mut self, id: &str) {
         self.untaken.wrote.remove(id);
-        told_no_more(&self.places.state, &self.other, id);
+        self.forgets_told(id);
+    }
+
+    /// Forgets what the sessions of quest `id` were told of the
+    /// other end ([`told_no_more`]); where that can't be, the log
+    /// says so once on this link for the quest: a worker given a
+    /// quest to write has this asked at each word of its.
+    fn forgets_told(&mut self, id: &str) {
+        let Err(error) = told_no_more(&self.places, &self.other, id) else {
+            return;
+        };
+        if self.untaken.unforgotten.insert(id.to_owned()) {
+            said!(
+                "what {id}'s sessions were last told {} changed there can't be forgotten \
+                 ({error}), so they are told of it again only as its count or its mark \
+                 says; it is kept under {}; said once on this link",
+                self.other,
+                self.places.state.join(TOLD_CHANGED).display()
+            );
+        }
     }
 
     /// Tells the sessions on quest `id` that the other end, a worker
@@ -8161,11 +8224,13 @@ impl Exchange {
     /// those kept of it from before the quest was given
     /// ([`Self::over_ungiven`]), which is the least it changed: what
     /// it says after names only what changed since. The sessions are
-    /// told once for the worker and the quest while this node runs,
-    /// and again only where a link's first such Holds names at least
-    /// twice the files they were last told of ([`tells_more`]), so a
-    /// worker whose link begins anew again and again has them told
-    /// once; where nobody could be told, the quest's group not read
+    /// told once for the worker and the quest, by this node or one
+    /// started after it, and again only where a link's first such
+    /// Holds names at least twice the files they were last told of,
+    /// or the worker's mark was written again since
+    /// ([`tells_more`]), so a worker whose link begins anew again
+    /// and again, and a node started again, have them told once;
+    /// where nobody could be told, the quest's group not read
     /// or the quest a worker's from the first, nothing is kept as
     /// told. No file's name is told, each being the worker's word,
     /// and the whole is the worker's word, which the telling says.
@@ -8236,7 +8301,7 @@ impl Exchange {
              the files of its record there beside its own journal"
         );
         said!("{says}, which stay there; said once on this link while it stays given so");
-        if !tells_more(&self.places.state, &other, id, wrote) {
+        if !tells_more(&self.places, &other, id, wrote) {
             return;
         }
         let told = self.findings.len();
@@ -8256,7 +8321,7 @@ impl Exchange {
         // Told to the log alone, the sessions are told of at the next
         // link as they would have been.
         if self.findings.len() == told {
-            told_no_more(&self.places.state, &other, id);
+            self.forgets_told(id);
         }
     }
 
@@ -13865,58 +13930,107 @@ fn own_journal(key: &str, worker: &str) -> bool {
     !worker.is_empty() && !worker.contains('/') && day.is_some_and(dated)
 }
 
-/// How many files the sessions of each quest were last told a
-/// worker given it only to read changed there, by this machine's
-/// own folder, the worker and the quest.
-#[derive(Default)]
-struct ToldOf {
-    /// By this machine's own folder, the worker and the quest.
-    most: std::collections::HashMap<(PathBuf, String, String), usize>,
-}
-
-/// What the sessions of each quest were last told of each worker
-/// that only reads it ([`tells_more`]), kept while this node runs:
-/// a link holds what it told only until it ends, and a worker's
-/// link begins anew as often as its waits allow.
-static TOLD_OF: std::sync::LazyLock<std::sync::Mutex<ToldOf>> =
-    std::sync::LazyLock::new(std::sync::Mutex::default);
+/// The folder in this machine's state that keeps what the sessions
+/// of each quest were last told a worker that only reads it changed
+/// there ([`tells_more`]): under the worker's name a file named for
+/// the quest, which holds how many files they were told of and when
+/// the mark that gives the worker the quest had last been written.
+/// Kept on disk, so a node started again tells them nothing it told
+/// them before: a link holds what it told only until it ends, and a
+/// node what it holds in memory only until it stops.
+const TOLD_CHANGED: &str = "told-changed";
 
 /// How many workers and quests are kept so at most: one more lets
-/// all go, so each is told of once more. Only a quest this machine
-/// itself gave a worker is kept, so its own marks bound them first.
+/// all go, so each is told of once more. A file outlasts its gift
+/// and its worker: only a link that heard the worker say such a
+/// change, or hears it as a writer of the quest, takes one away
+/// ([`told_no_more`]), so this bound, and no mark of this
+/// machine's, is what holds them.
 const TOLD_OF_KEPT: usize = 16_384;
 
 /// Whether the sessions of quest `id` are told that `worker`, given
 /// it only to read, says it changed `wrote` files there: where they
-/// were told nothing of it while this node ran, or `wrote` is at
-/// least twice what they were last told ([`TOLD_OF`]), under this
-/// machine's folder `state`, and from then kept as told. Twice, so
-/// a worker that says one file more at each link begun anew has
-/// them told a few times in all, and not once a link.
-fn tells_more(state: &Path, worker: &str, id: &str, wrote: usize) -> bool {
-    let mut told = TOLD_OF
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if told.most.len() >= TOLD_OF_KEPT {
-        told.most.clear();
+/// were never told of it, or `wrote` is at least twice what they
+/// were last told, or the mark that gives the worker the quest
+/// itself shows another time than it did as they were told
+/// ([`Places::marked_at`]), which a quest served only as one above
+/// another has none to show; and from then kept as told, in a file
+/// of this machine's state ([`TOLD_CHANGED`]), before the finding is
+/// kept as a message: a node stopped between the two has told
+/// nobody and holds them as told. Twice, so a worker that says one file more
+/// at each link begun anew has them told a few times in all, and
+/// not once a link. Where what was told can't be read or can't be
+/// kept, the log says so and nobody is told: told at every link, or
+/// by every node started, is the flood the keeping is there to
+/// stop.
+fn tells_more(places: &Places, worker: &str, id: &str, wrote: usize) -> bool {
+    let Some(at) = places.told_at(worker, id) else {
+        return false;
+    };
+    // Read as bytes: a file damaged into what is no text reads as
+    // holding no count, as one cut short does, and is written whole.
+    let kept = match fs::read(&at) {
+        Ok(kept) => String::from_utf8_lossy(&kept).into_owned(),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+        Err(error) => {
+            said!(
+                "what {id}'s sessions were last told {worker} changed there can't be read \
+                 from {} ({error}), so nobody is told of what it says it changed now: \
+                 with that file taken away they are told once more",
+                at.display()
+            );
+            return false;
+        }
+    };
+    let mut kept = kept.split_whitespace();
+    let told = kept.next().and_then(|told| told.parse::<usize>().ok());
+    let then = kept.next().and_then(|then| then.parse::<u128>().ok());
+    let marked = places.marked_at(worker, id);
+    let told = told.unwrap_or(0);
+    let more = told == 0 || then != Some(marked) || wrote >= told.saturating_mul(2);
+    if !more {
+        return false;
     }
-    let key = (state.to_owned(), worker.to_owned(), id.to_owned());
-    let most = told.most.entry(key).or_insert(0);
-    let more = *most == 0 || wrote >= most.saturating_mul(2);
-    if more {
-        *most = wrote;
+    if let Err(error) = places.keep_told(&at, wrote, marked) {
+        said!(
+            "what {id}'s sessions are told {worker} changed there can't be kept at {} \
+             ({error}), so nobody is told of it",
+            at.display()
+        );
+        return false;
     }
-    more
+    true
 }
 
 /// Forgets what the sessions of quest `id` were told of `worker`
-/// ([`tells_more`]), under this machine's folder `state`.
-fn told_no_more(state: &Path, worker: &str, id: &str) {
-    let mut told = TOLD_OF
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let key = (state.to_owned(), worker.to_owned(), id.to_owned());
-    told.most.remove(&key);
+/// ([`tells_more`]), with the worker's folder of such files once it
+/// is empty; nothing is done where none is kept.
+///
+/// # Errors
+///
+/// When the file is there and can't be taken away: it stands, so
+/// they are told again only as its count or the mark says.
+fn told_no_more(places: &Places, worker: &str, id: &str) -> io::Result<()> {
+    let Some(at) = places.told_at(worker, id) else {
+        return Ok(());
+    };
+    match fs::remove_file(&at) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        removed => removed?,
+    }
+    if let Some(folder) = at.parent() {
+        let _ = fs::remove_dir(folder);
+    }
+    Ok(())
+}
+
+/// How many files under `kept` ([`TOLD_CHANGED`]) keep what a
+/// quest's sessions were told of a worker, each worker's folder
+/// counted; none where it can't be listed.
+fn told_kept(kept: &Path) -> usize {
+    let workers = fs::read_dir(kept).into_iter().flatten().flatten();
+    let files = |worker: fs::DirEntry| fs::read_dir(worker.path()).map_or(0, Iterator::count);
+    workers.map(files).sum()
 }
 
 /// The size file `key` of `quest` is past that keeps it from
@@ -15395,6 +15509,11 @@ struct Untaken {
     /// Whether the log was told on this link that the gifts couldn't
     /// be held.
     unheld_said: bool,
+    /// Each quest the log was told of on this link that what its
+    /// sessions were told of the worker couldn't be forgotten
+    /// ([`Exchange::forgets_told`]): a quest this machine serves the
+    /// worker, so its own marks bound them.
+    unforgotten: BTreeSet<String>,
     /// What the worker said it changed of each quest given it only
     /// to read ([`Exchange::keeps_changed`]), heard as a live Holds
     /// is once it is given the quest to write
