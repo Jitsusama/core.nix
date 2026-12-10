@@ -85,7 +85,9 @@ pub fn resumes(command: &[String], session: &str) -> bool {
 /// last `_`, as `.../<time>Z_<session>.jsonl` does. Where
 /// [`resumes`] errs toward a match, since a match there only holds a
 /// start back, this errs toward none, for one that acts on the
-/// match: so `x_a` names `x_a` and never `a`.
+/// match: so the bare word `x_a` names `x_a` and never `a`. A log's
+/// path is read as its name is written, TIME, `_`, then the id, so
+/// `..._x_a.jsonl` names `a`.
 ///
 /// What it gives: a line kept of a hold, and a hold said for a
 /// session begun again, is that session's own and never one whose
