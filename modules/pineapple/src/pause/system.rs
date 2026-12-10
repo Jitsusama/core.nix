@@ -266,6 +266,7 @@ mod tests {
     use std::path::Path;
     use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+    use super::super::carry::node::SIGNALLED;
     use super::super::reach::{BEGUN, didnt_run};
     use super::{AT_ONCE, Runs, System, unanswered, unstarted};
 
@@ -481,6 +482,27 @@ mod tests {
         ] {
             let answers = system.run_all(&[(Path::new("sh"), &sh(script))]);
             assert_eq!(answers, [Err(said.to_owned())], "{name}: {holds}");
+        }
+    }
+
+    #[test]
+    fn a_run_a_signal_ended_names_it_as_the_reading_of_one_unsent_takes_it() {
+        let mut system = System {
+            limit: Duration::from_secs(5),
+        };
+        for (signal, said) in [
+            ("KILL", "cut off (signal: 9 (SIGKILL))"),
+            ("34", "cut off (signal: 34)"),
+        ] {
+            let script = format!(r"printf 'cut off\n' >&2; kill -{signal} $$");
+            let answers = system.run_all(&[(Path::new("sh"), &sh(&script))]);
+            assert_eq!(
+                (answers, said.contains(SIGNALLED)),
+                (vec![Err(said.to_owned())], true),
+                "a run ended by signal {signal} names it after what it said, with \
+                 its name where it has one, opening as the reading of a run or an \
+                 act never sent takes a signal to open (src/pause/carry/node.rs)"
+            );
         }
     }
 

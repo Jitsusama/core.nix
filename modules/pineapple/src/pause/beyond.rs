@@ -40,9 +40,15 @@ pub(super) fn asked(
         })
         .collect();
     paused["machines"] = json!(asked.iter().map(Reached::kept).collect::<Vec<_>>());
+    // When every copy of this stop says it was sent: as the clock reads
+    // and no sooner than the stop's own moment, noted with the machines
+    // before any is asked, so its resume is sent later whatever the
+    // clock reads by then (src/pause/undoing.rs).
+    let sent = reach::now_from(runs, paused["at"].as_u64().unwrap_or_default());
     let mut unkept = if asked.is_empty() {
         None
     } else {
+        paused["sent"] = json!(sent);
         keep(paused).err()
     };
     let noted = refuse(plan, keep, paused, failed, runs);
@@ -61,11 +67,11 @@ pub(super) fn asked(
     }
     let mut took = Vec::new();
     let mut kept = Vec::new();
-    // Each is stamped as it is sent, and no sooner than the stop's own
-    // moment, which its resume's comes after.
+    // Each run is stamped as it is sent, and no sooner than the stop's
+    // own moment, which its resume's comes after.
     let since_ms = paused["at"].as_u64().unwrap_or_default();
     for machine in &asked {
-        let one = elsewhere(plan, runs, machine, said, "stop", since_ms);
+        let one = elsewhere(plan, runs, machine, said, "stop", since_ms, sent);
         // A machine the stop can't have landed on is kept as not asked:
         // one mycelium never ran it on or put the act to no node of, one
         // whose node refused the copy, and each where the client here
@@ -178,7 +184,12 @@ fn refuse(
 /// every run. Were one to take the stop by the run and its resume by
 /// the act, the starts its run refused would stay refused.
 ///
-/// The copy and the run are each stamped as sent as this machine's
+/// The copy says it was sent at `sent`, which whoever asks notes in
+/// the pause's record: a stop's before any machine is asked, and its
+/// resume's one past that at the soonest, so a node that orders the
+/// keeps of one id by it takes the resume after the stop though the
+/// clock here stepped back between them. The run is stamped as sent as
+/// this machine's
 /// clock reads now and no sooner than `since`, the moment its stop was
 /// said or its resume began, each in milliseconds. Machines are asked
 /// one after another, so a run stamped with that moment alone would be
@@ -192,6 +203,7 @@ pub(super) fn elsewhere(
     said: &Value,
     act: &str,
     since: u64,
+    sent: u64,
 ) -> Took {
     let stop = said["id"].as_str().unwrap_or_default().to_owned();
     let took = |failed: Vec<String>, reached: bool| Took {
@@ -206,7 +218,6 @@ pub(super) fn elsewhere(
         return took(vec![super::undoing::NO_MYCELIUM_THERE.to_owned()], false);
     };
     let there = format!("{act} there");
-    let sent = reach::now_from(runs, since);
     let (args, done) = node::asked(Act::Keep(said), &file_of(&stop), at, sent);
     let node = match node::read(runs.run(mycelium, &args), done, &unstarted(mycelium)) {
         Answer::Done => return took(Vec::new(), true),
@@ -344,6 +355,7 @@ mod tests {
                         "starts_asked": null,
                         "starts": [],
                         "machines": [{"machine": "mac", "realm": null, "asked": true}],
+                        "sent": 0,
                     }))),
                     1
                 ),

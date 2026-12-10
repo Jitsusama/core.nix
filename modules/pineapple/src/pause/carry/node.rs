@@ -85,17 +85,25 @@
 //! orders what a node is asked: a keep put and not answered may be
 //! taken after the resume that followed it, and a drop would leave
 //! nothing there to refuse it, so the machine would stand stopped by a
-//! stop already resumed. Each copy therefore says when it was sent, by
-//! this machine's clock, and a node refuses a keep sent before the
+//! stop already resumed. Each copy therefore says when it was sent,
+//! and a node refuses a keep sent before the
 //! record it holds under that id, whichever it took first. A stop
 //! pressed again over its resume is sent later than the resume, and is
-//! kept over it. The order is this machine's clock's, so it holds only
-//! while that never steps back. Should it, a keep is refused until the
-//! clock passes what the node holds, and is asked again each minute as
-//! any refused: for as long as the step, a resume leaves the machine
-//! stopped, and a stop pressed again over its resume doesn't stand
-//! there. And a keep put before the step and not answered, landing
-//! after one sent since, is kept over it. A refusal is that record's
+//! kept over it. The order is the one the copies were put in here, not
+//! the clock's: the copies of one give are stamped as the clock reads
+//! and never sooner than one past the last put for their stop before
+//! it, nor a later lot's sooner than the lot's before it. The stamp
+//! is noted before a give's first lot is put, and once the give has
+//! answered for each lot after it, so a clock stepped back misorders
+//! nothing by itself; `note.rs` says what more it takes. Joel's stop
+//! on everything, which isn't carried from here, notes its stamp so
+//! in its pause's record before any machine is asked
+//! (src/pause/beyond.rs), and each try of its resume's once the try
+//! has answered (src/pause/undoing.rs).
+//! Where the note is lost, as with a state folder
+//! put back, the clock alone orders them: a keep is then refused until
+//! the clock passes what the node holds, and is asked again each
+//! minute as any refused. A refusal is that record's
 //! alone, so it holds no other stop back from the machine. A node
 //! counts every record in its folder against a bound, and at it makes
 //! room by taking away the resumed record sent longest ago, so no
@@ -172,7 +180,7 @@ const ENDED: &str = "(exit status: ";
 
 /// What opens the signal a program was ended by, where what a failed
 /// run said ends with one in a status's place (src/pause/system.rs).
-const SIGNALLED: &str = " (signal: ";
+pub(in crate::pause) const SIGNALLED: &str = " (signal: ";
 
 /// The fields of a record a machine's copy holds: what the guard there
 /// reads of a stop, and nothing pineapple keeps for itself.
@@ -180,8 +188,10 @@ const COPIED: [&str; 7] = [
     "id", "shadow", "said_by", "where", "words", "reaches", "resumed",
 ];
 
-/// The field of a copy that says when it was sent, in milliseconds by
-/// this machine's clock: what a node orders the keeps of one id by.
+/// The field of a copy that says when it was sent, in milliseconds:
+/// as this machine's clock reads, one past the stamp noted for its
+/// stop before its give, or as the lot before it in its give says,
+/// whichever is latest. A node orders one id's keeps by it.
 const SENT: &str = "sent";
 
 /// The most characters of a stop's words a copy holds as they were
@@ -384,9 +394,10 @@ pub(in crate::pause) fn read(
 /// nothing was sent: it opens as `unstarted` does and names neither a
 /// status the client ended with nor a signal that ended it. One that
 /// started and was read names one of the two after what it printed,
-/// so what a machine's run printed can't be read as nothing sent; one
-/// killed at its limit, or whose words were still held open then, is
-/// told in this machine's own words, which open otherwise.
+/// so what a machine's run printed can't be read as nothing sent. One
+/// killed at its limit, one whose words were still held open then or
+/// couldn't be read as it ran, and one whose end the system wouldn't
+/// say are told in words of this machine's own, which open otherwise.
 fn unsent(why: &str, unstarted: &str) -> bool {
     why.starts_with(unstarted) && ended(why).is_none() && !why.contains(SIGNALLED)
 }
@@ -409,7 +420,11 @@ fn ended(why: &str) -> Option<i32> {
 /// asked the run alone, beside its lot's acts; one whose run does the
 /// act it said itself wasn't for it joins them, and one whose run
 /// fails, for any cause but that it couldn't start here, is one of
-/// them no longer, in any realm.
+/// them no longer, in any realm. The first lot's copies say they
+/// were sent at `sent`, which whoever asks noted before, and each
+/// lot's after it as the clock reads then and no sooner; `sent` is
+/// left as when the last lot's say they were, and is moved on so for
+/// the lots of a drop as well, which says none.
 pub(super) fn give(
     here: Here<'_>,
     runs: &mut dyn Runs,
@@ -417,6 +432,7 @@ pub(super) fn give(
     name: &str,
     act: Act<'_>,
     takers: &mut Takers,
+    sent: &mut u64,
 ) -> Vec<Result<(), Failed>> {
     let Some(mycelium) = &here.plan.mycelium else {
         let unnamed = "this machine names no mycelium to reach it";
@@ -433,10 +449,15 @@ pub(super) fn give(
     let mut script = None;
     let unstarted = unstarted(mycelium);
     let mut answers = Vec::new();
-    for lot in at.chunks(AT_ONCE) {
-        // Read as each lot is put, so a lot that follows one that hung
-        // isn't stamped as sent before the hang.
-        let sent = reach::now_from(runs, here.at);
+    for (before, lot) in at.chunks(AT_ONCE).enumerate() {
+        // The first lot is put as sent when the note says, read once
+        // and noted before this. Each after it is read as it is put,
+        // so one that follows a lot that hung isn't stamped as sent
+        // before the hang, and never sooner than the lot before it.
+        if before > 0 {
+            *sent = reach::now_from(runs, here.at).max(*sent);
+        }
+        let sent = *sent;
         let mut run = |one: &Reached| {
             let script = script.get_or_insert_with(|| match act {
                 Act::Keep(record) => super::script(name, record, here.host),
@@ -722,6 +743,7 @@ mod tests {
         for printed in [
             "mycelium can't run: so it printed (exit status: 1)",
             "mycelium can't run: so it printed (signal: 9 (SIGKILL))",
+            "mycelium can't run: so it printed (signal: 34)",
         ] {
             assert_eq!(
                 (
