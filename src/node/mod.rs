@@ -61718,6 +61718,76 @@ esac
         assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
     }
 
+    // A row of 10 December 2026: a node read what a present process
+    // said as lines of text, so one line that was no text ended its
+    // session while its connection still stood. Megabytes are said,
+    // far past what a socket holds unread, so the write ends only once
+    // the node has read through that first line.
+    #[tokio::test]
+    async fn a_present_process_saying_bytes_of_no_text_stays_present() {
+        use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _};
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("mycelium").join("work.sock");
+        let store = Memory::default();
+        let presence = json!({
+            "session": "01a1",
+            "addresses": ["4UHC5Q"],
+            "at": "2026-10-29T06:00:00Z",
+            "owner": {"pid": std::process::id()},
+        });
+        store.start_here("01a1", presence, true);
+        let (stop, node) = node::<Ssh>(&store, "skiff", Vec::new(), None, &socket);
+        let mut present = loop {
+            if let Ok(connected) = tokio::net::UnixStream::connect(&socket).await {
+                break connected;
+            }
+            tokio::task::yield_now().await;
+        };
+
+        present
+            .write_all(b"\"Present\"\n")
+            .await
+            .expect("the ask is written");
+        let mut answer = String::new();
+        tokio::io::BufReader::new(&mut present)
+            .read_line(&mut answer)
+            .await
+            .expect("the node answers");
+        assert_eq!(answer.trim(), r#"{"Ok":"Present"}"#, "counted present");
+        let mut said = Vec::new();
+        for _ in 0..4096 {
+            said.resize(said.len() + 1023, 0xff);
+            said.push(b'\n');
+        }
+        present
+            .write_all(&said)
+            .await
+            .expect("the node reads all a present process says");
+        let socket_again = socket.clone();
+        let stands = tokio::task::spawn_blocking(move || {
+            let mut asking = Client::connect(&socket_again).expect("a client connects");
+            let Ok(Ok(Response::Sessions(all))) = asking.ask(&Request::Sessions) else {
+                panic!("the node lists its sessions");
+            };
+            all.into_iter()
+                .find(|one| one.id == "01a1")
+                .map(|one| one.state)
+        })
+        .await
+        .expect("the client asks");
+        assert_eq!(
+            stands,
+            Some(record::State::Idle),
+            "it runs while its connection stands"
+        );
+
+        drop(present);
+        drop(stop);
+        let stopped = node.await.expect("the node runs to its end");
+        assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
+    }
+
     /// How a client that connects the instant a socket's path appears
     /// finds it: the path's mode, and whether the connection was taken.
     fn the_instant_it_appears(path: &Path) -> (u32, io::Result<()>) {
