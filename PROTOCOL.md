@@ -12307,10 +12307,16 @@ since joins opened in one go have numbers a like stride apart, which
 can put plain remainders on a few instants; mixed, they fall as
 chance would have them, some still sharing one. A node that serves
 no watch is asked no more before the join's next try. A session
-whose seat can't be written, one this watch listed or one the join
-saw as it waited for a window, is written again after the same wait
-and seconds more, and so on while a window stays on the hold, of the
-id the join has in hand: the node is asked nothing for it. Until it
+whose seat can't be written, one this watch listed, one the join saw
+as it waited for a window or one the watch of its try before heard
+while its words ran, is written again after the same wait and seconds
+more, and so on while a window stays on the hold, of the id the join
+has in hand: the node is asked nothing for it. What is still to write
+one session is let go as the watch of a try keeps another, and where
+a try begins knowing another, which is then the one written: left
+standing it wrote its older session over the one just kept, or wrote
+it once the seat could be written while nothing wrote the newer (our
+council 000153). Until it
 is written the join started next knows the session kept before it,
 or none, as below. Nothing is said of a watch that ended or a seat
 unwritten: what shows it is the window opened next joining the

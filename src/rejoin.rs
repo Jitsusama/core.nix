@@ -1323,8 +1323,10 @@ async fn watched(
     }
 }
 
-/// Told a session a watch came to see, by a join that keeps what
-/// it saw once its wait ends and nothing before ([`watched`]).
+/// Told a session a watch came to see, by a join that keeps
+/// nothing as it is heard ([`watched`]): one that waits for a
+/// window keeps what it saw as a window opens, and one that waits
+/// on a carry keeps nothing, the try after knowing what it saw.
 fn keeps_none_yet(_: &Seat) {}
 
 /// What one watch keeps of the hold it watches.
