@@ -4434,9 +4434,11 @@ Three seams shape a link:
   once in the log. One that says the name is said in the log too,
   as its link opens where no way kept speaks against it, or once
   none does. A naming line no newline ends names nothing, and the
-  line a file's last line would so name is held to no name,
-  whatever else names it, said once in the log: the file may be a
-  write caught part-way.
+  line a file's last line would so name, or may go on to name
+  were more of it written, is held to no name as it is first
+  dialled, whatever else names it, said once in the log: the file
+  may be a write caught part-way. Neither is said of a line
+  dialled already, which stays held as it was dialled.
   A name once read stands for as long as its line stays dialled,
   whatever its file says after: a naming line taken out or
   changed, or a line passed on to another file, moves no name. A
