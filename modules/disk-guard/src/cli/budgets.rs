@@ -10,6 +10,7 @@ use crate::config::Config;
 use crate::least::{Days, Since, since};
 use crate::units::shown as size;
 use serde_json::Value;
+use std::path::Path;
 use terminal_kit::Context;
 use terminal_kit::layout::{self, Align};
 
@@ -48,23 +49,28 @@ impl Judged {
     }
 
     /// As one of the account's `budgets`: what `one` is and holds, with
-    /// the last day it was within its line as `last_within`, or the
-    /// oldest day kept as `past_since_before` where no day had it so.
+    /// the last day it was within its line as `last_within`; or, where
+    /// no day kept had it so, how many were kept as `days_past` and the
+    /// oldest of them as `past_each_day_since`.
     fn json(&self, one: &Held) -> Value {
-        let (within, before) = match self.since(one) {
+        let (within, each) = match self.since(one) {
             Some(Since::Within(day)) => (Some(day), None),
-            Some(Since::Before(day)) => (None, Some(day)),
+            Some(Since::Each { days, oldest }) => (None, Some((days, oldest))),
             None => (None, None),
         };
         let mut said = one.json();
         said["last_within"] = within.into();
-        said["past_since_before"] = before.into();
+        said["days_past"] = each.as_ref().map(|(days, _)| *days).into();
+        said["past_each_day_since"] = each.map(|(_, oldest)| oldest).into();
         said
     }
 
     /// Since when the disk's use has been past each line it's past, a
-    /// sentence for each, or nothing where it's within both or no day
-    /// was kept.
+    /// sentence for each and whose days they are, or nothing where
+    /// it's within both or no day was kept. No more is said than the
+    /// days do: the oldest was read from when its guard started, and a
+    /// day no guard ran has no reading, so a disk past a line on each
+    /// day kept says how many those are rather than "since before".
     fn lasting(&self) -> Option<String> {
         let line = |one: &Held| match one.what {
             What::Healthy => "what leaves it healthy",
@@ -77,25 +83,35 @@ impl Judged {
                 Since::Within(day) => {
                     Some(format!("The disk was last within {} on {day}.", line(one)))
                 }
-                Since::Before(day) => Some(format!(
-                    "The disk has been past {} since before {day}, the oldest day its use \
-                     is kept for.",
+                Since::Each { days: 1, oldest } => Some(format!(
+                    "The disk was past {} on {oldest}, the one day its use is kept for.",
+                    line(one)
+                )),
+                Since::Each { days, oldest } => Some(format!(
+                    "The disk was past {} on each of the {days} days its use is kept for, \
+                     the oldest {oldest}.",
                     line(one)
                 )),
             })
             .collect();
-        (!said.is_empty()).then(|| said.join(" "))
+        // A day here is UTC's, which west of it ends in the evening.
+        (!said.is_empty()).then(|| format!("{} Days are UTC's.", said.join(" ")))
     }
 }
 
-/// The least the disk `account` is of had in use each day, from what the
-/// machine's guard kept and what the asking account's did.
+/// The least the disk `account` is of had in use each day up to today,
+/// from what the machine's guard kept and what the asking account's
+/// did, of each place they watch that is on that disk still.
 fn days(env: &Env, account: &Account) -> Days {
     // A disk that won't say which it is has no days kept as its own.
     let Ok(disk) = crate::pool::pool(&account.path) else {
         return Days::new();
     };
-    crate::least::of(disk, &[&env.system_state, &env.state])
+    let today = crate::swap::day(super::wall());
+    // A place that won't say which disk it's on, as one unmounted
+    // since, is on none: its days aren't this disk's to say.
+    let on = |place: &Path| crate::pool::pool(place).ok();
+    crate::least::of(disk, &[&env.system_state, &env.state], &today, on)
 }
 
 /// What the machine's config holds `account` to, with what each holds,

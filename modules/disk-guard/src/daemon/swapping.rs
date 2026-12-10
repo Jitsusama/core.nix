@@ -5,7 +5,8 @@
 //! is enough for a machine, and the account's guard is the one whose
 //! state its own account can read; a disk's least is kept by each guard
 //! that watches it, since a home on a disk of its own is watched by the
-//! account's alone.
+//! account's alone: by each that writes a status, which is what names
+//! the disks it watches, so a guard run with none keeps no day.
 
 use super::status::Status;
 use super::{Guard, wall_now};
@@ -27,7 +28,7 @@ fn in_use(beaten: &Mutex<Option<Status>>) -> Vec<(PathBuf, u64)> {
 
 impl Guard {
     /// The beat `beat_always`'s thread makes every `HEARTBEAT_EVERY`.
-    pub(super) fn beats(&self) -> Box<dyn FnMut() + Send> {
+    pub fn beats(&self) -> Box<dyn FnMut() + Send> {
         let mut beat = self.beating();
         let beaten = Arc::clone(&self.beaten);
         let mut least = crate::least::Keeper::new(self.state().to_owned());
@@ -41,7 +42,7 @@ impl Guard {
             // that won't say, as one unmounted since, has no day to keep.
             let disks = in_use(&beaten).into_iter().filter_map(|(path, used)| {
                 let disk = crate::pool::pool(&path).ok()?;
-                Some((disk, used))
+                Some((path, disk, used))
             });
             least.beat(now, disks);
             if let Some(swap) = swap.as_mut() {

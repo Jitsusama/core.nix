@@ -284,6 +284,13 @@ pub fn share<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
     write(path, value, 0o644, true)
 }
 
+/// Writes `value` to `path` whole for anyone to read, as `share` does,
+/// but flushes nothing to disk, as `save_unflushed` doesn't: for what
+/// the heartbeat's thread keeps, which must never wait on a full disk.
+pub fn share_unflushed<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
+    write(path, value, 0o644, false)
+}
+
 /// Makes everything in the state folder `state` its owner's alone but the
 /// journal, the disks' count and each disk's least use by day, which
 /// every account reads, before the folder lets other accounts through
