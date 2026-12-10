@@ -31958,6 +31958,8 @@ mod tests {
     // And a session a room tells of the room it links itself.
     mod shown_alone;
     mod shown_weighed;
+    // And the address a sprout's answer says its session is present as.
+    mod sprout_present_as;
     // And what a node says it has on each machine it links itself.
     mod business;
     // And which of those links it says it would let rest.

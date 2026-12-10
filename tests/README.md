@@ -317,6 +317,12 @@ reader.
   worker socket it was told, and from a worker's session naming a
   room beside and its zone, under a name it says where the ask fails
   or is cut short
+- `sprouted_as.rs`: what `mycelium sprout` says last of the session
+  it started. The address it is present as and the words that open
+  it in the portal, where the node said one; that none is said,
+  where it didn't; no words to type of an address that isn't letters
+  and digits alone; what it waits on, said before the node answers;
+  and the address as the node said it with `-o json`
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below

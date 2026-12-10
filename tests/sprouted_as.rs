@@ -1,0 +1,192 @@
+//! What `mycelium sprout` says last of the session it started: the
+//! address it is present as, as the node that answered proved it, and
+//! the words that open it in the portal; and what it says where the
+//! node said none, before it asks, and as JSON.
+//!
+//! The person, 10 December 2026: "i don't like how the mycelium
+//! sprout command does not give me any output that helps me feed
+//! things into the portal if i want to open up a buffer on it". Its
+//! last line was the words that join the session's hold, and the
+//! address the portal opens a cell by was said nowhere: the node had
+//! it, off the watch that proves a sprout's session present, and
+//! dropped it.
+
+use std::io::{BufRead as _, BufReader};
+use std::path::Path;
+use std::process::Stdio;
+use std::sync::mpsc;
+use std::time::Duration;
+
+mod sprout;
+
+use sprout::{Answer, always, checkout_on_tern, node_answering, worker_sprout, worker_sprouts};
+
+/// What a node answers a sprout whose session was present as
+/// `address`, in `folder`; or, told none, as a node from before a
+/// sprout's answer said one.
+fn present_as(folder: &Path, address: Option<&str>) -> serde_json::Value {
+    let mut started = serde_json::json!({
+        "machine": "tern",
+        "held": "5e55",
+        "folder": folder,
+        "attach": ["mycelium", "--realm", "work", "attach", "5e55"],
+    });
+    if let Some(address) = address {
+        started["address"] = address.into();
+    }
+    serde_json::json!({"Ok": {"Started": started}})
+}
+
+/// The words that name `socket` as the node's own to a sprout, as the
+/// person names one.
+fn at(socket: &Path) -> [&str; 2] {
+    ["--socket", socket.to_str().expect("a socket said in words")]
+}
+
+/// What a sprout from `rows` said, asked of a node at `socket` that
+/// answers `answer`.
+fn said_of(home: &Path, rows: &Path, socket: &Path, answer: serde_json::Value) -> Vec<String> {
+    let _asked = node_answering(socket, vec![always(answer)]);
+    let (ran, said) = worker_sprouts(home, rows, None, &at(socket));
+    assert!(ran, "it started: {said}");
+    said.lines().map(str::to_owned).collect()
+}
+
+#[test]
+fn a_sprout_says_last_the_address_it_is_present_as_and_what_opens_it() {
+    let (home, rows) = checkout_on_tern();
+    let socket = home.path().join("now.sock");
+
+    let said = said_of(
+        home.path(),
+        &rows,
+        &socket,
+        present_as(&rows, Some("TEA001")),
+    );
+
+    assert_eq!(
+        said.last().map(String::as_str),
+        Some(
+            "mycelium sprout: it is present as TEA001; open it with: portal TEA001 (inside \
+             the portal: :e TEA001)"
+        ),
+        "{said:?}"
+    );
+    let before = &said[said.len() - 2];
+    assert!(
+        before.starts_with("mycelium sprout: started on tern in ")
+            && before.ends_with("; join it with: mycelium --realm work attach 5e55"),
+        "the words that join it stay, the line before: {said:?}"
+    );
+}
+
+/// A node from before a sprout's answer said an address says none:
+/// the last line says so, and that the words above join it.
+#[test]
+fn a_sprout_answered_no_address_says_last_that_none_is_said() {
+    let (home, rows) = checkout_on_tern();
+    let socket = home.path().join("before.sock");
+
+    let said = said_of(home.path(), &rows, &socket, present_as(&rows, None));
+
+    assert_eq!(
+        said.last().map(String::as_str),
+        Some(
+            "mycelium sprout: the node that answered is from before a sprout's answer says \
+             an address, so none is said here; join it with the words above"
+        ),
+        "{said:?}"
+    );
+}
+
+/// A session's presence is its own word, so an address may hold what
+/// a shell would run. The last line tells the person what to type:
+/// one that isn't letters and digits alone is shown as it is, and no
+/// words to type are made of it.
+#[test]
+fn an_address_that_is_no_address_as_typed_is_given_no_words_to_type() {
+    let (home, rows) = checkout_on_tern();
+    let socket = home.path().join("odd.sock");
+
+    let said = said_of(
+        home.path(),
+        &rows,
+        &socket,
+        present_as(&rows, Some("TEA; rm -r ~")),
+    );
+
+    assert_eq!(
+        said.last().map(String::as_str),
+        Some(
+            "mycelium sprout: it is present as \"TEA; rm -r ~\", which is no cell's address \
+             as one is typed, so no words here open it; join it with the words above"
+        ),
+        "{said:?}"
+    );
+}
+
+/// The node answers a sprout only once a session of it is present,
+/// which may be minutes where a room cuts a tree first, so the
+/// command says what it waits on before it asks: a node that holds
+/// its answer until that line is read still hears it read.
+#[test]
+fn a_sprout_says_what_it_waits_on_before_the_node_answers() {
+    let (home, rows) = checkout_on_tern();
+    let socket = home.path().join("slow.sock");
+    let (read, heard) = mpsc::channel::<()>();
+    let (told, in_time) = mpsc::channel();
+    let started = present_as(&rows, Some("TEA001"));
+    let waits: Answer = Box::new(move |_| {
+        let _ = told.send(heard.recv_timeout(Duration::from_secs(10)).is_ok());
+        started
+    });
+    let _asked = node_answering(&socket, vec![waits]);
+    let mut sprouting = worker_sprout(home.path(), &rows, None, &at(&socket))
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("mycelium runs");
+    let said = BufReader::new(sprouting.stderr.take().expect("what it says is a pipe"));
+
+    let mut lines = Vec::new();
+    for line in said.lines() {
+        let line = line.expect("a line it said");
+        if line == "mycelium sprout: asking the node, which answers once a session of it is present"
+        {
+            let _ = read.send(());
+        }
+        lines.push(line);
+    }
+
+    assert!(sprouting.wait().expect("it ends").success(), "{lines:?}");
+    assert_eq!(
+        in_time.recv_timeout(Duration::from_secs(10)),
+        Ok(true),
+        "it said what it waits on before the node answered: {lines:?}"
+    );
+}
+
+/// As JSON the answer is printed as the node said it, so the address
+/// is the `Started`'s `address`, and no key where the node said none.
+#[test]
+fn a_sprout_asked_for_json_prints_the_address_as_the_node_said_it() {
+    let (home, rows) = checkout_on_tern();
+    for (address, name) in [(Some("TEA001"), "now.sock"), (None, "before.sock")] {
+        let socket = home.path().join(name);
+        let _asked = node_answering(&socket, vec![always(present_as(&rows, address))]);
+        let [named, at] = at(&socket);
+        let ran = worker_sprout(home.path(), &rows, None, &[named, at, "-o", "json"])
+            .output()
+            .expect("mycelium runs");
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(ran.status.success(), "it started: {said}");
+
+        let printed = String::from_utf8_lossy(&ran.stdout);
+        let answer: serde_json::Value =
+            serde_json::from_str(printed.trim_end()).expect("one line of JSON");
+        assert_eq!(
+            answer,
+            present_as(&rows, address),
+            "the answer as the node said it: {printed}"
+        );
+    }
+}
