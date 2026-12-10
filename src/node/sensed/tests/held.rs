@@ -53,7 +53,9 @@ async fn a_rooms_ask_of_what_hasnt_moved_is_held_until_it_moves() {
         early.is_err(),
         "nothing it asks of moved, so nothing is answered yet: {early:?}"
     );
-    tokio::time::advance(Duration::from_secs(6 * 60)).await;
+    for _ in 0..6 {
+        tokio::time::advance(Duration::from_secs(60)).await;
+    }
     let moved = found(tray, &[line(12, json!({"draft": "no"}))], 2);
     assert_eq!(
         moved.moved, 1,
