@@ -186,8 +186,8 @@ async fn a_lane_here_killed_with_no_end_asked_is_told_to_its_starter_once() {
     );
     assert!(
         text.contains("its session is 0e51")
-            && text.contains("mycelium start --need machine=MACHINE -- pi --session SESSION"),
-        "with its session and the words that bring it back: {text}"
+            && text.contains("`mycelium stands SESSION` asked there"),
+        "with its session and what to read of it first: {text}"
     );
     first.tell_idle();
     assert_eq!(

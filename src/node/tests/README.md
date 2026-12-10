@@ -137,6 +137,11 @@ areas sharing one would hide one from a reader:
   which no clock says. Its looks are counted, a going is kept
   through a look that read short or told nothing, and a true carry
   never reads as a word from before.
+- `lost_read_first.rs`: what a finding of a lost lane says to read
+  before anything brings its session back, with no words that start
+  one, and the two things read that hold it back: a living hold
+  here that names the session, and a carry its own machine told of
+  within the hour.
 - `said_held.rs`: what a session says of the hold it is in, which
   proves nothing of it. One that only says it is joined in a hold
   is not the session a lost lane is told by, though a hold only

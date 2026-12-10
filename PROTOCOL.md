@@ -14368,11 +14368,21 @@ not repeated, the line saying so. Each end is told a cell once, kept
 in `lost-told-<realm>.jsonl` beside `starts.jsonl` as what was told
 of idle lanes is kept, read and written the same way, its `session`
 holding `<machine>/<held>` and its `since` when the lane ended, or
-for a lane elsewhere when its presence was last written. The finding
-ends with the words that bring a session back on its own
-conversation, `mycelium start --need machine=MACHINE -- pi --session
-SESSION`. It grants nothing: who may start a session again is judged
-as any start of it is.
+for a lane elsewhere when its presence was last written. Two things
+the node reads hold a finding back while they stand: a living hold
+on its own machine whose command names the session, as its carry's
+arrival or as pi's resume of it, which may run with no presence
+written yet; and a carry of the session that its own machine's node
+told this one of, from that machine, not refused, and ordered within
+the hour before the look, which that node lands or brings back. Past
+either, the lane is told as any is. A room tells the machine that
+made it of no carry, so a carry a room's own node makes holds
+nothing back there. The finding says no words that start a session.
+It ends with what to read first: how the session stands on the
+machine it was held on and on any it was carried to, `mycelium
+stands SESSION` asked there, where only `ended` is a loss and any
+other word is a session that may run yet. It grants nothing: who
+may start a session again is judged as any start of it is.
 
 `"Sprout"` starts a session of new work, as `mycelium sprout` asks, held
 in no window: the node makes the `"Start"` and starts it as above, under
