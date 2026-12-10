@@ -1141,8 +1141,8 @@ fn carried(
         // or not by when it was read, and the best takes it rather than
         // one drawn at random from those near it: a carry is one session
         // at a time, with nothing alike to spread.
-        let taker = match placed(&work, &peers, here.loads, now) {
-            Ok(taker) => taker,
+        let (taker, why) = match reasoned(here, (&work, &peers), reading, history, now) {
+            Ok(carried) => carried,
             Err(why) => {
                 why_not.push(format!("{who}: {why}"));
                 continue;
@@ -1150,7 +1150,7 @@ fn carried(
         };
         return Choice::Carry {
             session: cell.session.id.clone(),
-            why: why(here.name, &taker, reading, history),
+            why,
             to: taker.machine,
             reading: reading.clone(),
         };
@@ -1543,8 +1543,38 @@ fn alike(here: &Here, peers: &[Machine], kind: Option<Kind>) -> (Vec<Machine>, V
     (taken, left_out)
 }
 
+/// The machine of `peers` that takes `work` ([`placed`]) with the
+/// reason `here` carries a session to it for ([`why`]), or why no
+/// carry goes: none takes it, or the reason is one the room a seat
+/// arrives at would refuse ([`crate::carry::seats_why_holds`]), which
+/// that room judges only once the seat has ended here.
+fn reasoned(
+    here: &Here,
+    (work, peers): (&Work, &[Machine]),
+    reading: &Reading,
+    history: &History,
+    now: Timestamp,
+) -> Result<(Taker, String), String> {
+    let to = placed(work, peers, here.loads, now)?;
+    let why = why(here.name, &to, reading, history);
+    if crate::carry::seats_why_holds(&why) {
+        return Ok((to, why));
+    }
+    Err(format!(
+        "its carry to {:?} would give a reason no room takes of a seat's arrival",
+        to.machine
+    ))
+}
+
 /// Why `here` carries a session to `to`, in one line, saying why each
-/// machine tried before it refused.
+/// machine tried before it refused: as many of them, of
+/// [`MOST_REFUSALS_TOLD`] at most, as leave the reason one the room a
+/// seat arrives at takes ([`crate::carry::seats_why_holds`]), the
+/// rest counted. That room judges the reason once the seat has ended
+/// here, and eight refusals at their most ran past its bound. Where
+/// the reason holds what that room refuses whatever is named, none
+/// is, and it is for who chooses to carry nothing by it
+/// ([`choose`]).
 fn why(here: &str, to: &Taker, reading: &Reading, history: &History) -> String {
     let load = reading
         .machines
@@ -1555,19 +1585,20 @@ fn why(here: &str, to: &Taker, reading: &Reading, history: &History) -> String {
     let since = history
         .hot_since
         .map_or_else(String::new, |since| format!(" since {since}"));
-    let refused = if to.refused.is_empty() {
-        String::new()
-    } else {
-        format!("; {}", told(&to.refused))
-    };
     let stands = to.standing.map_or_else(
         || "has room".to_owned(),
         |why| format!("takes it though it {why}"),
     );
-    format!(
-        "{here} over{load}{since} while {} {stands}{refused}",
-        to.machine
-    )
+    let carried = format!("{here} over{load}{since} while {} {stands}", to.machine);
+    if to.refused.is_empty() {
+        return carried;
+    }
+    let naming = |most: usize| format!("{carried}; {}", told_most(&to.refused, most));
+    (1..=MOST_REFUSALS_TOLD)
+        .rev()
+        .map(naming)
+        .find(|whole| crate::carry::seats_why_holds(whole))
+        .unwrap_or_else(|| naming(0))
 }
 
 /// The most refusals a carry's reason names, the rest only counted.
@@ -1579,13 +1610,18 @@ const MOST_REFUSALS_TOLD: usize = 8;
 /// reason carries to the steer and the arriving session's start, so it
 /// mustn't grow without bound or break the reason's one line.
 fn told(refused: &[String]) -> String {
-    let mut told: Vec<String> = refused
-        .iter()
-        .take(MOST_REFUSALS_TOLD)
-        .map(|one| one_line(one))
-        .collect();
-    if refused.len() > MOST_REFUSALS_TOLD {
-        told.push(format!("{} more", refused.len() - MOST_REFUSALS_TOLD));
+    told_most(refused, MOST_REFUSALS_TOLD)
+}
+
+/// `refused` as [`told`] says it, the first `most` of them named and
+/// the rest counted: as so many more, or, where none is named, as so
+/// many that refused.
+fn told_most(refused: &[String], most: usize) -> String {
+    let mut told: Vec<String> = refused.iter().take(most).map(|one| one_line(one)).collect();
+    match refused.len().saturating_sub(most) {
+        0 => {}
+        unnamed if most == 0 => told.push(format!("{unnamed} refused it")),
+        unnamed => told.push(format!("{unnamed} more")),
     }
     told.join("; ")
 }
