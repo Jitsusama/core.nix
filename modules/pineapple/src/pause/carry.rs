@@ -231,8 +231,8 @@ pub struct Carrier {
 pub(super) struct Failed {
     pub(super) why: String,
     pub(super) never_ran: bool,
-    alone: bool,
-    pub(super) refused: bool,
+    pub(super) alone: bool,
+    refused: bool,
 }
 
 /// Where a look of the carrier stands: the plan, the state folder, this
