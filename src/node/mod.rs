@@ -5369,30 +5369,34 @@ fn let_go_ended(
         // whatever the realm lists under the name, which is none of
         // the make's: this node never linked it.
         let copies = link::copies::says_its_name(store, &made.machine);
-        if copies {
-            said!(
+        if !copies {
+            if !unreached(&made.machine) {
+                continue;
+            }
+            if unsaid(made) {
+                said!("{} was let go: {why}", made.machine);
+                store::left(store, &made.machine, now);
+            }
+            // Before the book says so, after which no minute comes
+            // back to it: a node ended between the two forgets it at
+            // the next.
+            forget_kept(store, made);
+        }
+        let booked = if copies { COPIES_MAKE_ENDED } else { why };
+        match book.released(made, booked) {
+            // Said once the book does, so never of a book that
+            // couldn't be written, each minute anew.
+            Ok(()) if copies => said!(
                 "{}, made under the name of the machine that keeps copies of the quests \
                  this machine shares, was let go in the book alone: its time was up",
                 made.machine
-            );
-        } else if !unreached(&made.machine) {
-            continue;
-        }
-        if unsaid(made) && !copies {
-            said!("{} was let go: {why}", made.machine);
-            store::left(store, &made.machine, now);
-        }
-        // Before the book says so, after which no minute comes back
-        // to it: a node ended between the two forgets it at the next.
-        if !copies {
-            forget_kept(store, made);
-        }
-        if let Err(error) = book.released(made, why) {
-            said!(
+            ),
+            Ok(()) => {}
+            Err(error) => said!(
                 "{} at {} was let go, but the book doesn't say so: {error}",
                 made.machine,
                 made.place
-            );
+            ),
         }
         gone.push(made.clone());
     }
@@ -5411,6 +5415,13 @@ fn let_go_ended(
     gone
 }
 
+/// Why the book says a make under the name of the machine that keeps
+/// copies was let go at its time ([`let_go_ended`]): this node never
+/// linked it, so it isn't one no link reached.
+const COPIES_MAKE_ENDED: &str = "its time was up, and it was made under the name of the machine \
+                                 that keeps copies of the quests this machine shares, which \
+                                 this node never links";
+
 /// Says that `made`, which the book holds from before this node
 /// started, was made under the name of the machine that keeps copies
 /// of the quests this machine shares
@@ -5420,7 +5431,9 @@ fn let_go_ended(
 /// said under the name and the name its way kept is neither moved
 /// nor kept as let go. Where its time was up the book says it was
 /// let go; else its provider ends it at its time, and the book says
-/// so then ([`let_go_ended`]).
+/// so then ([`let_go_ended`]). One named a room before this node was
+/// told that name is a room no longer, since every agent's work
+/// would else be sent to a machine this node links no more.
 fn stands_as_copies(book: &Book, made: &Made, now: jiff::Timestamp) {
     let ended = made.until <= now;
     let ends = if ended {
@@ -5434,6 +5447,20 @@ fn stands_as_copies(book: &Book, made: &Made, now: jiff::Timestamp) {
          alone, so it isn't linked again and nothing kept under the name is changed: {ends}",
         made.machine
     );
+    if book.agent_rooms().contains(&made.machine) {
+        match book.unname_room(&made.machine) {
+            Ok(_) => said!(
+                "{} is a room no longer, since it was made under the name of the machine \
+                 that keeps copies of the quests this machine shares",
+                made.machine
+            ),
+            Err(error) => said!(
+                "{} stays named a room, though made under the name of the machine that \
+                 keeps copies of the quests this machine shares: {error}",
+                made.machine
+            ),
+        }
+    }
     if ended && let Err(error) = book.released(made, ends) {
         said!(
             "{} was let go, but the book doesn't say so: {error}",
@@ -19532,12 +19559,16 @@ impl<S: Store> Shared<S> {
             let machine = room_named(machine.as_deref())?;
             // A make left standing under that name, its release
             // failed, is in the book, and the name is another
-            // machine's.
+            // machine's. Read in whatever letters, where the ledgers
+            // hold back the name as told alone ([`unreached`]): this
+            // fails toward refusing, and those key a name exactly.
             if naming && link::copies::says_its_name(&self.store, &machine) {
-                return Err(format!(
+                let why = format!(
                     "{machine} isn't named a room, since that is the name of the machine \
                      that keeps copies of the quests this machine shares"
-                ));
+                );
+                said!("{who} asked to name {machine} a room, refused: {why}");
+                return Err(why);
             }
             let (book, name, asker) = (self.book.clone(), machine.clone(), who.to_owned());
             let changed = tokio::task::spawn_blocking(move || {
