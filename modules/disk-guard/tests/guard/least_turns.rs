@@ -2,115 +2,14 @@
 //! goes for a new one's room, and what a keeper says of a failure that
 //! follows another.
 
-use super::least::{DATA, DAY, DECEMBER_9, GIB, HOME, ONE, OTHER, as_kept, days, keeping, seen};
-use disk_guard::least::{BEFORE, Days, Earlier, FILE, Least, PLACES, load, note, of, room};
+use super::least::{DATA, DAY, DECEMBER_9, GIB, HOME, ONE, OTHER, days, keeping, seen};
+use disk_guard::least::{FILE, Least, PLACES, load, note, room};
 use std::fs;
 use std::path::Path;
-
-/// A second pool, whose number names it across boots as `ONE`'s does.
-const TWO: u64 = 1 << 63 | 0xda7a;
 
 /// The folder the cases' places are in, each `/mnt/NN`.
 fn mount(place: usize) -> String {
     format!("/mnt/{place:02}")
-}
-
-#[test]
-#[cfg(target_os = "linux")]
-fn a_place_on_another_disk_has_its_days_set_by_and_none_of_them_said_of_that_disk() {
-    let mut kept = Least::default();
-    assert!(note(&mut kept, DECEMBER_9, DATA, TWO, 5 * GIB), "a day");
-    assert!(
-        note(&mut kept, DECEMBER_9 + DAY, DATA, TWO, 6 * GIB),
-        "another"
-    );
-    let dir = tempfile::tempdir().unwrap();
-    let write = |kept: &Least| {
-        fs::write(dir.path().join(FILE), serde_json::to_string(kept).unwrap()).unwrap();
-    };
-    write(&kept);
-    let states = [dir.path()];
-    let both = days(&[("2026-12-09", 5 * GIB), ("2026-12-10", 6 * GIB)]);
-    let today = "2026-12-10";
-    assert_eq!(of(TWO, &states, today, as_kept(&kept)), both, "its own");
-    // The place is mounted, on a disk that isn't the one its days were
-    // kept of: another disk is there.
-    let moved = |_: &Path| Some(ONE);
-    assert_eq!(
-        of(TWO, &states, today, moved),
-        Days::new(),
-        "a place no longer on the disk its days were kept of says none of them"
-    );
-    let unmounted = |_: &Path| None;
-    assert_eq!(
-        of(TWO, &states, today, unmounted),
-        Days::new(),
-        "nor one on none"
-    );
-    assert_eq!(
-        of(ONE, &states, today, moved),
-        Days::new(),
-        "nor are they said of the disk the place is on now"
-    );
-    // A beat that meets the place on another disk, as between its
-    // disk's unmounting and the guard's next look, sets its days by.
-    assert!(
-        !note(&mut kept, DECEMBER_9 + DAY + 60.0, DATA, TWO, 6 * GIB),
-        "the same disk, the same least: nothing changes"
-    );
-    assert!(
-        note(&mut kept, DECEMBER_9 + DAY + 120.0, DATA, ONE, 6 * GIB),
-        "another disk at the place is a change, though the day has that least"
-    );
-    let set_by = Earlier {
-        disk: TWO,
-        days: both.clone(),
-        ..Earlier::default()
-    };
-    let place = &kept.places[DATA];
-    assert_eq!(place.disk, ONE, "{place:?}");
-    assert_eq!(place.days, days(&[("2026-12-10", 6 * GIB)]), "{place:?}");
-    assert_eq!(place.before, [set_by], "the other disk's days are kept");
-    write(&kept);
-    assert_eq!(
-        of(TWO, &states, today, |_: &Path| Some(TWO)),
-        both,
-        "and said again once the place is on their disk"
-    );
-    assert_eq!(
-        of(ONE, &states, today, moved),
-        days(&[("2026-12-10", 6 * GIB)]),
-        "the reading of the disk beneath is that disk's"
-    );
-    // Back on its disk, the place goes on from the days set by: a
-    // change to write though today has that least already.
-    assert!(
-        note(&mut kept, DECEMBER_9 + DAY + 180.0, DATA, TWO, 6 * GIB),
-        "taken up again"
-    );
-    let place = &kept.places[DATA];
-    assert_eq!((place.disk, &place.days), (TWO, &both), "{place:?}");
-    assert_eq!(place.before.len(), 1, "the disk beneath's day set by");
-    assert_eq!(place.before[0].disk, ONE, "{place:?}");
-    // Only the disks it was on last are kept, the one left longest ago
-    // going first.
-    let pool = |disk: u64| 1 << 63 | disk;
-    for disk in 1..=5_u64 {
-        assert!(
-            note(&mut kept, DECEMBER_9 + DAY + 240.0, DATA, pool(disk), GIB),
-            "{disk}"
-        );
-    }
-    let before: Vec<u64> = kept.places[DATA]
-        .before
-        .iter()
-        .map(|earlier| earlier.disk)
-        .collect();
-    assert_eq!(
-        before,
-        [pool(2), pool(3), pool(4)],
-        "{BEFORE} of them, the newest last"
-    );
 }
 
 #[test]
@@ -142,48 +41,159 @@ fn a_devices_days_are_let_go_at_a_turn_since_its_number_may_be_another_disks_nex
     assert_eq!(place.before, [], "{place:?}");
 }
 
-#[test]
+/// A place's turn between two Btrfs pools, whose numbers name them
+/// across boots: only Linux has such a number.
 #[cfg(target_os = "linux")]
-fn what_a_later_guard_kept_beside_a_places_days_goes_with_them_through_a_turn() {
-    let dir = tempfile::tempdir().unwrap();
-    let state = dir.path().to_owned();
-    let later = format!(
-        r#"{{"places": {{"/home": {{"disk": {ONE}, "kind": "btrfs",
-            "before": [{{"disk": {TWO}, "days": {{"2026-12-01": 1}}, "why": "moved"}}],
-            "days": {{"2026-12-09": 7}}}},
-            "/data": {{"disk": {ONE}, "kind": "no day yet", "days": {{}}}}}}}}"#
-    );
-    fs::write(state.join(FILE), later).unwrap();
-    let (mut keeper, _said) = keeping(&state, true);
-    // Read on the disk it was on before: that disk's days are taken up
-    // with what was kept beside them, and the days it had go by with
-    // what was kept beside those.
-    keeper.beat(DECEMBER_9 + DAY, [seen(HOME, TWO, 9)]);
-    let raw = fs::read_to_string(state.join(FILE)).unwrap();
-    let written: serde_json::Value = serde_json::from_str(&raw).unwrap();
-    let place = &written["places"][HOME];
-    assert_eq!(place["disk"], TWO, "{raw}");
-    assert_eq!(place["why"], "moved", "beside the days taken up: {raw}");
-    assert_eq!(place["days"]["2026-12-01"], 1, "{raw}");
-    assert_eq!(place.get("kind"), None, "not beside another disk's: {raw}");
-    let before = &place["before"][0];
-    assert_eq!(before["disk"], ONE, "{raw}");
-    assert_eq!(before["kind"], "btrfs", "beside the days set by: {raw}");
-    assert_eq!(before.get("why"), None, "{raw}");
-    // And back: each is beside its own disk's days again. A place
-    // with no day kept yet has what was beside it set by all the same.
-    keeper.beat(
-        DECEMBER_9 + DAY + 30.0,
-        [seen(HOME, ONE, 9), seen(DATA, TWO, 9)],
-    );
-    let raw = fs::read_to_string(state.join(FILE)).unwrap();
-    let written: serde_json::Value = serde_json::from_str(&raw).unwrap();
-    let place = &written["places"][HOME];
-    assert_eq!(place["kind"], "btrfs", "{raw}");
-    assert_eq!(place["before"][0]["why"], "moved", "{raw}");
-    let dayless = &written["places"][DATA]["before"][0];
-    assert_eq!(dayless["disk"], ONE, "{raw}");
-    assert_eq!(dayless["kind"], "no day yet", "{raw}");
+mod between_pools {
+    use super::super::least::{
+        DATA, DAY, DECEMBER_9, GIB, HOME, ONE, as_kept, days, keeping, seen,
+    };
+    use disk_guard::least::{BEFORE, Days, Earlier, FILE, Least, note, of};
+    use std::fs;
+    use std::path::Path;
+
+    /// A second pool.
+    const TWO: u64 = 1 << 63 | 0xda7a;
+
+    #[test]
+    fn a_place_on_another_disk_has_its_days_set_by_and_none_of_them_said_of_that_disk() {
+        let mut kept = Least::default();
+        assert!(note(&mut kept, DECEMBER_9, DATA, TWO, 5 * GIB), "a day");
+        assert!(
+            note(&mut kept, DECEMBER_9 + DAY, DATA, TWO, 6 * GIB),
+            "another"
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let write = |kept: &Least| {
+            fs::write(dir.path().join(FILE), serde_json::to_string(kept).unwrap()).unwrap();
+        };
+        write(&kept);
+        let states = [dir.path()];
+        let both = days(&[("2026-12-09", 5 * GIB), ("2026-12-10", 6 * GIB)]);
+        let today = "2026-12-10";
+        assert_eq!(of(TWO, &states, today, as_kept(&kept)), both, "its own");
+        // The place is mounted, on a disk that isn't the one its days were
+        // kept of: another disk is there.
+        let moved = |_: &Path| Some(ONE);
+        assert_eq!(
+            of(TWO, &states, today, moved),
+            Days::new(),
+            "a place no longer on the disk its days were kept of says none of them"
+        );
+        let unmounted = |_: &Path| None;
+        assert_eq!(
+            of(TWO, &states, today, unmounted),
+            Days::new(),
+            "nor one on none"
+        );
+        assert_eq!(
+            of(ONE, &states, today, moved),
+            Days::new(),
+            "nor are they said of the disk the place is on now"
+        );
+        // A beat that meets the place on another disk, as between its
+        // disk's unmounting and the guard's next look, sets its days by.
+        assert!(
+            !note(&mut kept, DECEMBER_9 + DAY + 60.0, DATA, TWO, 6 * GIB),
+            "the same disk, the same least: nothing changes"
+        );
+        assert!(
+            note(&mut kept, DECEMBER_9 + DAY + 120.0, DATA, ONE, 6 * GIB),
+            "another disk at the place is a change, though the day has that least"
+        );
+        let set_by = Earlier {
+            disk: TWO,
+            days: both.clone(),
+            ..Earlier::default()
+        };
+        let place = &kept.places[DATA];
+        assert_eq!(place.disk, ONE, "{place:?}");
+        assert_eq!(place.days, days(&[("2026-12-10", 6 * GIB)]), "{place:?}");
+        assert_eq!(place.before, [set_by], "the other disk's days are kept");
+        write(&kept);
+        assert_eq!(
+            of(TWO, &states, today, |_: &Path| Some(TWO)),
+            both,
+            "and said again once the place is on their disk"
+        );
+        assert_eq!(
+            of(ONE, &states, today, moved),
+            days(&[("2026-12-10", 6 * GIB)]),
+            "the reading of the disk beneath is that disk's"
+        );
+        // Back on its disk, the place goes on from the days set by: a
+        // change to write though today has that least already.
+        assert!(
+            note(&mut kept, DECEMBER_9 + DAY + 180.0, DATA, TWO, 6 * GIB),
+            "taken up again"
+        );
+        let place = &kept.places[DATA];
+        assert_eq!((place.disk, &place.days), (TWO, &both), "{place:?}");
+        assert_eq!(place.before.len(), 1, "the disk beneath's day set by");
+        assert_eq!(place.before[0].disk, ONE, "{place:?}");
+        // Only the disks it was on last are kept, the one left longest ago
+        // going first.
+        let pool = |disk: u64| 1 << 63 | disk;
+        for disk in 1..=5_u64 {
+            assert!(
+                note(&mut kept, DECEMBER_9 + DAY + 240.0, DATA, pool(disk), GIB),
+                "{disk}"
+            );
+        }
+        let before: Vec<u64> = kept.places[DATA]
+            .before
+            .iter()
+            .map(|earlier| earlier.disk)
+            .collect();
+        assert_eq!(
+            before,
+            [pool(2), pool(3), pool(4)],
+            "{BEFORE} of them, the newest last"
+        );
+    }
+
+    #[test]
+    fn what_a_later_guard_kept_beside_a_places_days_goes_with_them_through_a_turn() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = dir.path().to_owned();
+        let later = format!(
+            r#"{{"places": {{"/home": {{"disk": {ONE}, "kind": "btrfs",
+                "before": [{{"disk": {TWO}, "days": {{"2026-12-01": 1}}, "why": "moved"}}],
+                "days": {{"2026-12-09": 7}}}},
+                "/data": {{"disk": {ONE}, "kind": "no day yet", "days": {{}}}}}}}}"#
+        );
+        fs::write(state.join(FILE), later).unwrap();
+        let (mut keeper, _said) = keeping(&state, true);
+        // Read on the disk it was on before: that disk's days are taken up
+        // with what was kept beside them, and the days it had go by with
+        // what was kept beside those.
+        keeper.beat(DECEMBER_9 + DAY, [seen(HOME, TWO, 9)]);
+        let raw = fs::read_to_string(state.join(FILE)).unwrap();
+        let written: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        let place = &written["places"][HOME];
+        assert_eq!(place["disk"], TWO, "{raw}");
+        assert_eq!(place["why"], "moved", "beside the days taken up: {raw}");
+        assert_eq!(place["days"]["2026-12-01"], 1, "{raw}");
+        assert_eq!(place.get("kind"), None, "not beside another disk's: {raw}");
+        let before = &place["before"][0];
+        assert_eq!(before["disk"], ONE, "{raw}");
+        assert_eq!(before["kind"], "btrfs", "beside the days set by: {raw}");
+        assert_eq!(before.get("why"), None, "{raw}");
+        // And back: each is beside its own disk's days again. A place
+        // with no day kept yet has what was beside it set by all the same.
+        keeper.beat(
+            DECEMBER_9 + DAY + 30.0,
+            [seen(HOME, ONE, 9), seen(DATA, TWO, 9)],
+        );
+        let raw = fs::read_to_string(state.join(FILE)).unwrap();
+        let written: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        let place = &written["places"][HOME];
+        assert_eq!(place["kind"], "btrfs", "{raw}");
+        assert_eq!(place["before"][0]["why"], "moved", "{raw}");
+        let dayless = &written["places"][DATA]["before"][0];
+        assert_eq!(dayless["disk"], ONE, "{raw}");
+        assert_eq!(dayless["kind"], "no day yet", "{raw}");
+    }
 }
 
 #[test]
