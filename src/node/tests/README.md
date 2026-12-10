@@ -636,7 +636,13 @@ areas sharing one would hide one from a reader:
   whether it would let the arrival, and on a no, a silence, no link
   or a link too old refuses the carry with the seat still running,
   told nothing and nothing kept. A carry to ease the room that its
-  own disk refuses asks that room nothing.
+  own disk refuses asks that room nothing. A room that can't read
+  which machine made it, or the rooms beside it, refuses the carry
+  too, the person's own among them, saying what couldn't be read,
+  and its look keeps a seat from such a machine in the same words.
+  Where the record of its maker is what can't be read, a carry home
+  is refused with the rest; where only the rooms' record is, a carry
+  home goes as it did.
 - `doubled.rs`: a quest more than one living session works on at
   once. Each of their cells and forages names the others' ids, one
   ended or parked is none of them, and the purpose is served on one
