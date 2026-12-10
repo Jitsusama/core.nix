@@ -1511,14 +1511,20 @@ Provider {
             return false;
         }
         const up = launcher?.open === true || launcher?.opening === true;
+        const toldBefore = launcher?.walkTold?.length ?? 0;
         if (!Sessions.wakeToGo(Sessions.parkedAs(cell.address), cell)) {
-            // Agents' refusedGoing has said why: to the walk that asked, which is
+            // Agents' refusedGoing says why: to the walk that asked, which is
             // no press of his, so nothing opens over what he types in; else on the
             // foot, or kept for his next opening, and may have opened the launcher
             // to say it, so the journal says whether it was up before the asking.
-            const walked = launcher?.walking === true;
-            const heard = walked ? "its walk, as Agents told it"
-                : launcher?.heardNothing("") ?? "nobody, with no launcher";
+            // It tells a walk nothing where it holds its word back, as for a wake
+            // refused at once, and a walk told nothing answers done: so one told
+            // no why as the going was asked is told Now's own.
+            const told = launcher?.walking === true
+                && (launcher.walkTold ?? []).slice(toldBefore).some(why => why !== "");
+            const heard = told ? "its walk, as Agents told it"
+                : launcher?.heardNothing("", waitingSaid("notGoneTo", {}))
+                    ?? "nobody, with no launcher";
             console.warn(`Now: look ${JSON.stringify(one.id)}'s session`
                 + ` ${JSON.stringify(cell.address ?? null)} couldn't be gone to, the`
                 + ` launcher ${up ? "up" : "not up"} as it was asked, heard by: ${heard}`);
@@ -1530,14 +1536,14 @@ Provider {
     // it (the launcher's heardNothing), for the journal. The word is told
     // first, which says it on a foot that is up and keeps it for his next
     // opening where none is; with no why to tell a walk, the word itself
-    // is its why, since an empty one reads as done.
+    // is its why (heardNothing's `what`), since an empty one reads as done.
     function heardGone(moved) {
         const launcher = provider.launcher ?? null;
         if (launcher === null)
             return "nobody, with no launcher";
         const gone = launcher.goneSaid(moved);
         launcher.toldThat(gone.gone, gone.why);
-        return launcher.heardNothing(gone.why || gone.gone);
+        return launcher.heardNothing(gone.why, gone.gone);
     }
 
     // What a look's row does with the cell behind it (Joel, 2026-11-16:

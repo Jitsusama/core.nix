@@ -199,7 +199,8 @@
   # settle is put back as it read and said in the journal, and one it
   # settles stays as its stream then tells it, the same look in the
   # daemon's own words leaving the act's text, and a served look whose
-  # session is gone is never settled, Now telling the launcher once, the
+  # session is gone is never settled, Now telling the launcher its word
+  # once and asking it once who hears, the
   # daemon stood in on its socket by the case itself
   # (modules/quickshell/tests/now-look-unwritten.qml).
   # With reports off, the journal names the look's file by its letters and
