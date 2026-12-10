@@ -138,7 +138,8 @@ ShellRoot {
         // late start's wait is counted by.
         root.paced = Sessions.relistTimer.interval === Sessions.reopenPace
             && Sessions.askTimer.interval === Sessions.askSpan
-            && Sessions.lateTimer.interval === Sessions.reopenPace;
+            && Sessions.lateTimer.interval === Sessions.reopenPace
+            && Sessions.lateTimer.repeat;
         Sessions.askTimer.interval = 3600000;
         Sessions.relistTimer.interval = 3600000;
         Sessions.lateTimer.interval = 3600000;
@@ -1579,9 +1580,12 @@ ShellRoot {
         }
     }, {
         // A node that answers each listing twenty seconds on: the time
-        // its listings take counts, ten ticks each, so the wait is over
-        // at the fourth listing after the one that began it, where a
-        // wait counted a pace a listing would have run to the 39th.
+        // its listings take counts, ten ticks each, from the end of the
+        // start's ask. The sixth ask, a listing asked 64 s into the wait
+        // and answered 84 s into it, doesn't end it, since a hold begun
+        // in between needn't be in it: the seventh, asked with the wait
+        // over, does, where a wait counted a pace a listing would have
+        // run to the 39th.
         asks() {
             root.silentStarts = true;
             root.slow = true;
@@ -1682,11 +1686,14 @@ ShellRoot {
         // And where no hold of it is ever listed, by a node that answers
         // each listing at once, it is listed at the walk's pace for its
         // whole wait, 75 s by its ticker, which begins a pace behind: so
-        // 39 times after the listing that began the wait, and begun by a
-        // holder of its own at the listing that ends it, and no sooner.
+        // 39 times after the first, and begun by a holder of its own at
+        // the listing that ends it, and no sooner. The mark its ask set,
+        // put far back here, is set anew as that holder begins.
         asks() {
             root.silentStarts = true;
             root.classed = Sessions.reopened({ id: "s-never-begun" }, "/tmp", "", null);
+            Sessions.begunAt = Object.assign(Object.create(null), Sessions.begunAt,
+                { "s-never-begun": 1 });
         },
         holds(spawned) {
             if (spawned.length === 0)
@@ -1697,15 +1704,18 @@ ShellRoot {
                 + "holder of its own only once its wait is over, each look a pace apart",
                 root.nodeAsks.length === 42 && root.paced && spawned.length === 1
                 && spawned[0].endsWith(ownHolder("s-never-begun"))
+                && Sessions.begunAt["s-never-begun"] > 1
                 && Sessions.lateStarts.length === 0 && !Sessions.lateTimer.running,
-                `${root.nodeAsks.length}: ${spawned.join("\n")}`);
+                `${root.nodeAsks.length} ${Sessions.begunAt["s-never-begun"]}: `
+                + spawned.join("\n"));
             return true;
         }
     }, {
         // Two late starts, the second asked as the first's twentieth ask
         // is answered: one ticker counts each one's own wait, so the
         // first is begun at its time and the second 31 listings on, its
-        // own wait whole, however their looks fall together.
+        // own wait whole. Their looks fall together here, the one way
+        // this case runs them.
         asks() {
             root.silentStarts = true;
             root.second = false;

@@ -416,11 +416,13 @@ function askSaid(command) {
 // node.
 const LATE = 75000;
 
-// What such a start does at a look that found no hold of it, having
-// `waited` so long: it "waits" while that is short of its wait; it
-// "looks" once more where its wait is over at a listing ended
-// `unanswered`, which says nothing of the holds, unless it has `looked`
-// so already; and else it "ends", begun by a holder of its own. Counted
+// What such a start does at a look that found no hold of it, its
+// listing asked when it had `waited` so long: it "waits" while that is
+// short of its wait, since a listing asked before the wait was over may
+// not show a hold begun since; it "looks" once more where its wait was
+// over and the listing ended `unanswered`, which says nothing of the
+// holds, unless it has `looked` so already; and else it "ends", begun by
+// a holder of its own. Counted
 // by a ticker of the shell's and never by the clock, which is stepped in
 // the minutes after a boot: back, and a wait by it would run on; forward,
 // and it would end with the node's minute still running.
