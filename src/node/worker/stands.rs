@@ -140,8 +140,14 @@ pub(super) fn holds_parked(other: &crate::store::Presence, session: &str) -> boo
 /// and the presence's owner each name a boot and they differ, as
 /// the store reads a park.
 pub(super) fn this_boots(body: &Value) -> bool {
+    wrote(body, crate::store::folders::boot_id().as_deref())
+}
+
+/// The same of `boot`, what this machine names its boot where it
+/// names one, for a caller that read it before it took a hold a
+/// program the machine starts to say it must not run under.
+pub(super) fn wrote(body: &Value, boot: Option<&str>) -> bool {
     let began = body.pointer("/owner/bootId").and_then(Value::as_str);
-    let boot = crate::store::folders::boot_id();
     boot.zip(began).is_none_or(|(boot, began)| boot == began)
 }
 

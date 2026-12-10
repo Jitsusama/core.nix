@@ -31,8 +31,8 @@ pub(super) struct Seat {
     /// The name it says leads it, where it says one that may be a
     /// name, and each name a session held here that goes by that
     /// one goes by: one that runs or parked on a machine in reach
-    /// or, where none such goes by it, one whose machine is out of
-    /// reach ([`Reach`]).
+    /// or, where none such goes by it, one out of reach
+    /// ([`Reach`]), less each name a session in reach goes by.
     leader: Vec<String>,
     /// Whether its process runs, in a turn or waiting for one.
     pub(super) runs: bool,
@@ -65,32 +65,40 @@ fn parked(session: &Session) -> bool {
         && said.get("ended").is_none_or(Value::is_null)
 }
 
+/// The machine a node runs on, and the boot that machine names
+/// where it names one: read before the node's sessions are held,
+/// since a machine may start a program to say it.
+pub(super) type Here<'a> = (&'a str, Option<&'a str>);
+
 /// How surely a session a node holds still is what its presence
 /// says, least first.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Reach {
-    /// It ended; or its last word was that it parked on `machine`
-    /// in a boot before this one, whose holds went with that boot,
-    /// so nothing is left to wake it and its file stands only
-    /// until its session presents again
-    /// ([`stands::holds_parked`]).
+    /// It ended: its presence says so, also where its machine has
+    /// since gone out of reach.
     Ended,
-    /// Its machine is out of reach, so whether it runs still is
-    /// unknown: it may have ended unseen and another taken its
-    /// address up.
+    /// Whether it still is what it says is unknown. Its machine
+    /// is out of reach, so it may have ended unseen; or its last
+    /// word was that it parked on this machine in a boot before
+    /// this one, where both name a boot ([`stands::wrote`]): the
+    /// hold it parked in went with that boot, and its node may
+    /// begin its session again or may not. Either way another
+    /// session may have taken its address up.
     Out,
     /// It runs or parked, on a machine in reach.
     In,
 }
 
 impl Reach {
-    fn of(session: &Session, machine: &str) -> Self {
-        let parks = || {
-            parked(session) && (session.machine != machine || stands::this_boots(&session.presence))
-        };
+    fn of(session: &Session, (machine, boot): Here<'_>) -> Self {
+        let said = &session.presence;
+        let ended = || said.get("ended").is_some_and(|ended| !ended.is_null());
+        let before = || session.machine == machine && !stands::wrote(said, boot);
         match session.state {
+            State::Unreachable if ended() => Self::Ended,
             State::Unreachable => Self::Out,
-            State::Ended if !parks() => Self::Ended,
+            State::Ended if !parked(session) => Self::Ended,
+            State::Ended if before() => Self::Out,
             _ => Self::In,
         }
     }
@@ -144,7 +152,9 @@ impl Seat {
     /// seat says leads it as its leader's too, and marks its key by
     /// them all: of those that hold it, only the ones in nearest
     /// reach, so a session out of reach lends a name only where
-    /// none in reach goes by the one the seat says.
+    /// none in reach goes by the one the seat says. And no name a
+    /// nearer session goes by: the farther one may have left it to
+    /// that one, which the seat never said leads it.
     fn led_by(&mut self, names: &[(Reach, Vec<String>)]) {
         let Some(said) = self.leader.first().cloned() else {
             return;
@@ -154,7 +164,14 @@ impl Seat {
         };
         let nearest = names.iter().filter(its).map(|(reach, _)| *reach).max();
         let near = |(reach, _): &&(Reach, Vec<String>)| Some(*reach) == nearest;
+        let taken = |name: &String| {
+            let goes_by = |(reach, names): &(Reach, Vec<String>)| {
+                Some(*reach) > nearest && names.iter().any(|own| own.eq_ignore_ascii_case(name))
+            };
+            names.iter().any(goes_by)
+        };
         let more = (names.iter().filter(its).filter(near)).flat_map(|(_, names)| names);
+        let more = more.filter(|name| !taken(name));
         self.leader
             .extend(more.map(|name| name.to_ascii_lowercase()));
         self.leader[1..].sort_unstable();
@@ -181,14 +198,14 @@ pub(super) struct Leads {
 /// How the word a session says of who leads it ranks against
 /// another's that goes by the same address: by how surely the
 /// session still is what it says ([`Reach`]), and then by whether
-/// it names a leader, in a word that may name one ([`may_name`]). One
-/// that ended leaves its address to the
-/// next, so its word is below any of one that stands, also one
-/// that says none leads it, and one out of reach may have ended
-/// unseen, so its word is below any of one in reach; and a session
-/// that names none says nothing of who leads one beside it that
-/// names one. Sessions are read by id, so which of two of one rank
-/// is read last is no judgement of either.
+/// it names a leader, in a word that may name one ([`may_name`]).
+/// One that ended leaves its address to the next, so its word is
+/// below any of one that stands, also one that says none leads
+/// it, and one out of reach may have ended unseen, so its word is
+/// below any of one in reach; and a session that names none says
+/// nothing of who leads one beside it that names one. Sessions
+/// are read by id, so which of two of one rank is read last is no
+/// judgement of either.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Rank {
     reach: Reach,
@@ -208,18 +225,18 @@ impl Leads {
 /// an address may be followed by another that takes that address
 /// up, and its other names are no names of that one. What it said
 /// of who leads it stands, since word of its end is judged after.
-/// A park of this machine's that an earlier boot wrote is an end
-/// in both.
+/// A park of this machine's that an earlier boot wrote is out of
+/// reach in both, until its session is begun again.
 pub(super) fn read<'a>(
     sessions: impl Iterator<Item = &'a Session>,
-    machine: &str,
+    here: Here<'_>,
 ) -> (Vec<Seat>, Leads) {
     let (mut seats, mut said, mut names) = (Vec::new(), HashMap::new(), Vec::new());
     for session in sessions {
-        let seat = (session.machine == machine).then(|| Seat::of(session));
+        let seat = (session.machine == here.0).then(|| Seat::of(session));
         let mut its =
             (seat.as_ref()).map_or_else(|| goes_by(session), |seat| seat.addresses.clone());
-        let reach = Reach::of(session, machine);
+        let reach = Reach::of(session, here);
         let rank = Rank {
             reach,
             names: session.orchestrated_by.as_deref().is_some_and(may_name),
