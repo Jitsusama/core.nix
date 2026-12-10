@@ -5392,7 +5392,8 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
     shell.launcher_until(lambda shown: not shown["line"]["up"])
 
 
-ASKS_VOID = "asks the void, and starts nothing: a colon after cell starts it"
+ASKS_VOID_ALONE = "asks the void, and starts nothing"
+ASKS_VOID = f"{ASKS_VOID_ALONE}: a colon after cell starts it"
 
 
 def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
@@ -5405,6 +5406,7 @@ def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
     said over it what it says over any line, so a task that only bore the mark, as one
     naming `a ?? b` does, read as a start until none came (a council, 2026-12-10). It says
     which it is before his Return, and the colon it names makes a start of the same words.
+    Over a line no colon after its cell would start, it names none.
     """
     line = shell.ipc("line")
     task = "mend the a ?? b fallback"
@@ -5413,10 +5415,15 @@ def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
         lambda shown: shown["line"]["keys"] and shown["line"]["about"] == "to the void"
     )
     try:
-        shell.send_chars(f"start a cell to {task}")
-        shell.launcher_until(lambda shown: shown["line"]["about"] == ASKS_VOID)
+        asks = f"start a cell to {task}"
+        shell.send_chars(asks)
+        shell.launcher_until(
+            lambda shown: shown["line"]["typed"] == asks and shown["line"]["about"] == ASKS_VOID
+        )
         asked = shell.showing()["line"]
-        # Said whole, the keys giving way to it, as a start's own words are.
+        # Said whole, the keys giving way to it, as a start's own words are: with no line
+        # listed the foot has no keys to give way to, and this would prove nothing.
+        assert asked["talks"], f"no line is listed, so the foot offers no keys: {asked}"
         assert not asked["footCut"], f"the foot's telling was cut: {asked}"
         assert 0 < asked["footEnds"] <= asked["footKeysAt"], (
             f"the foot's telling gave way to the keys, or ran under them: {asked}"
@@ -5425,8 +5432,25 @@ def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
         shell.launcher_until(
             lambda shown: shown["line"]["typed"] == "" and shown["line"]["about"] == "to the void"
         )
-        shell.send_chars(f"start a cell: {task}")
-        shell.launcher_until(lambda shown: shown["line"]["about"] == STARTS_UNLISTED)
+        starts = f"start a cell: {task}"
+        shell.send_chars(starts)
+        shell.launcher_until(
+            lambda shown: (
+                shown["line"]["typed"] == starts and shown["line"]["about"] == STARTS_UNLISTED
+            )
+        )
+        shell.send_key("ctrl-u")
+        shell.launcher_until(
+            lambda shown: shown["line"]["typed"] == "" and shown["line"]["about"] == "to the void"
+        )
+        # A colon after its cell wouldn't start this one, so the foot names none.
+        turned = "start a cell or wait?"
+        shell.send_chars(turned)
+        shell.launcher_until(
+            lambda shown: (
+                shown["line"]["typed"] == turned and shown["line"]["about"] == ASKS_VOID_ALONE
+            )
+        )
     finally:
         shell.send_key("ctrl-u")
         shell.launcher_until(lambda shown: shown["line"]["typed"] == "")

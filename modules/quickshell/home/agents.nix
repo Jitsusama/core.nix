@@ -17,6 +17,7 @@
   "SessionStarts.js"
   "SessionWindows.js"
   "TalkAsks.js"
+  "TalkColon.js"
   "TalkAttached.qml"
   "TalkCommands.qml"
   "TalkHeld.js"

@@ -598,7 +598,8 @@
   # makes and tests/talk-thread.qml holds it to, and a line that begins a
   # start, which TalkStarts.js reads and tests/talk-starts.qml holds it to, its
   # seed's rows read by what launcher/Sprouting.js counts as never seen and its
-  # foot said in Agents' own words, copied beside it as words.json, and the
+  # foot said in Agents' own words, copied beside it as words.json, the word a
+  # colon after would start a line that asks by, which TalkColon.js tries, and the
   # session a line is said over where the agents daemon names none, which
   # TalkOver.js reads and tests/talk-over.qml holds it to, and where a start
   # that says no place begins, which TalkWhere.js asks him and
@@ -618,6 +619,7 @@
       ${copied [
         "SessionTalks.js"
         "TalkAsks.js"
+        "TalkColon.js"
         "TalkLine.js"
         "TalkOver.js"
         "TalkPuts.js"
