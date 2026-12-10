@@ -402,3 +402,180 @@ async fn a_session_seated_alone_where_no_seat_stood_is_its_holds_own_at_any_look
     looked(&seat, &[(&made, false), (&later, false)], last);
     assert_eq!(told_once_named(&seat, &later).await, of_no_asker());
 }
+
+/// Whether `room`'s hold 5e551011 is told of no asker and marked,
+/// once a process below its program named `session`: the naming
+/// was of no session of its own.
+async fn marks_its_hold(room: &Shared<Memory>, session: &str) -> bool {
+    let after = told_once_named(room, session).await;
+    after == of_no_asker() && room.is_marked("5e551011")
+}
+
+// The keeper of these tests and the council on the change that said
+// a first seat's open ends in one sense (its round 000112, F1 and
+// F4): the case of a seat taken alone at a later look named the
+// later session alone, and held the mark by what the hold was told
+// alone. The seat taken alone at the hold's second look stays its
+// own once another sits beside it, and the later one marks the hold.
+#[tokio::test]
+async fn a_seat_taken_alone_at_a_later_look_stays_its_holds_own_beside_one_after_it() {
+    let (first, next) = two_looks();
+    let last = next + jiff::SignedDuration::from_mins(1);
+    let (made, later) = (minted(next, 1), minted(last, 2));
+    for own in [true, false] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let seat = unseated(dir.path());
+        looked(&seat, &[], first);
+        looked(&seat, &[(&made, false)], next);
+        looked(&seat, &[(&made, false), (&later, false)], last);
+        if own {
+            let after = told_once_named(&seat, &made).await;
+            still_told(&seat, &after, "the seat taken alone at the second look");
+        } else {
+            assert!(marks_its_hold(&seat, &later).await, "the one after it");
+        }
+    }
+}
+
+// The same round (F4): «whichever it is» stood on no case of two
+// seated at one look with a third after them. The two leave the
+// hold no session of its own, and a third seated a look later is
+// none either: the pair stands before it.
+#[tokio::test]
+async fn a_session_seated_after_two_taken_at_one_look_is_not_that_holds_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = unseated(dir.path());
+    let (first, next) = two_looks();
+    let (pair, third) = ([minted(first, 1), minted(first, 2)], minted(next, 3));
+    looked(&seat, &[(&pair[0], false), (&pair[1], false)], first);
+    let all = [(&*pair[0], false), (&*pair[1], false), (&*third, false)];
+    looked(&seat, &all, next);
+    assert_eq!(seat.seats.first_of("5e551011"), None, "no first seat");
+    assert!(marks_its_hold(&seat, &third).await);
+}
+
+// The council on the change that held a first seat to the look that
+// took it (its round 000108, F3, F8 and F23): seats are told apart
+// by the moment of the look that took each, so two looks of one
+// moment, each seating one, leave the hold no session of its own,
+// the first as the second. An open end PROTOCOL.md says, held as it
+// is: it costs the session the hold was started for its asker.
+#[tokio::test]
+async fn sessions_seated_at_two_looks_of_one_moment_are_neither_that_holds_own() {
+    for named in [0, 1] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let seat = unseated(dir.path());
+        let (first, _) = two_looks();
+        let both = [minted(first, 1), minted(first, 2)];
+        looked(&seat, &[(&both[0], false)], first);
+        looked(&seat, &[(&both[0], false), (&both[1], false)], first);
+        assert!(marks_its_hold(&seat, &both[named]).await, "the {named}");
+    }
+}
+
+// The same rounds (000108 F3, 000112 F6) and the keeper of these
+// tests: «a clock set back makes a later seat the first» stood on
+// no case. Held as the open end it is: a seat taken at a look whose
+// clock reads a minute before the look that took the hold's first
+// is the hold's own from then on, and the one seated before it
+// marks the hold by naming itself.
+#[tokio::test]
+async fn a_seat_taken_at_a_look_whose_clock_was_set_back_is_its_holds_first() {
+    let (back, first) = two_looks();
+    let (its, later) = (minted(first, 1), minted(back, 2));
+    for own in [true, false] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let seat = unseated(dir.path());
+        looked(&seat, &[(&its, false)], first);
+        looked(&seat, &[(&its, false), (&later, false)], back);
+        if own {
+            assert!(marks_its_hold(&seat, &its).await, "the one seated first");
+        } else {
+            let after = told_once_named(&seat, &later).await;
+            still_told(&seat, &after, "the one seated at the look set back");
+        }
+    }
+}
+
+// The same round (000112 F3) and the keeper of these tests: the end
+// that costs a session its asker stood on a command that named it
+// inside one word alone. A session present in a hold whose command
+// names none, and never seated there, since the node first saw it
+// long after it began, marks its hold by naming itself; so does one
+// named before any look.
+#[tokio::test]
+async fn a_session_present_and_never_seated_marks_a_hold_whose_command_names_none() {
+    let (first, _) = two_looks();
+    let old = minted(first - jiff::SignedDuration::from_hours(1), 1);
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = unseated(dir.path());
+    let command = ["pi".to_owned()];
+    let found = seats::Found {
+        session: &old,
+        hold: "5e551011",
+        hosted: false,
+        left: false,
+        spoke: None,
+    };
+    let hold = seats::Hold {
+        id: "5e551011",
+        command: &command,
+        since: "2026-12-09T00:00:00Z",
+    };
+    seat.seats
+        .look(&[found], &[hold], &[], first)
+        .expect("a look");
+    assert!(!seat.seats.sits(&old, "5e551011"), "present, and no seat");
+    assert!(
+        marks_its_hold(&seat, &old).await,
+        "present and never seated"
+    );
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = unseated(dir.path());
+    assert!(marks_its_hold(&seat, &old).await, "before any look");
+}
+
+// The same round (000112 F5 and F11): «at any look» rested on seats
+// kept in no file, so nothing held that a first seat is the hold's
+// own still for the node started after the one that took it. Here
+// the seats are kept in a file, and a node that reads them holds
+// the first seat as its hold's own, and one seated after it as not.
+#[tokio::test]
+async fn a_holds_first_seat_is_its_own_for_the_node_started_after_the_one_that_took_it() {
+    let (first, next) = two_looks();
+    let (its, later) = (minted(first, 1), minted(next, 2));
+    for own in [true, false] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut seat = unseated(dir.path());
+        let file = dir.path().join("seats");
+        seat.seats = Arc::new(seats::Seats::keeping_in(Some(file.clone()), false));
+        looked(&seat, &[(&its, false)], first);
+        seat.seats = Arc::new(seats::Seats::kept_in(file).expect("the seats are read"));
+        assert!(seat.seats.sits(&its, "5e551011"), "the seat is kept");
+        looked(&seat, &[(&its, false), (&later, false)], next);
+        if own {
+            let after = told_once_named(&seat, &its).await;
+            still_told(&seat, &after, "the first seat, read by the node after");
+        } else {
+            assert!(marks_its_hold(&seat, &later).await, "the one after it");
+        }
+    }
+}
+
+// The same round (000108 F3): a command that names two sessions
+// stood on no case. Each it names is the hold's own, whatever is
+// seated: the command is its starter's word, and no word of it is
+// taken over another.
+#[tokio::test]
+async fn each_session_a_holds_command_names_is_that_holds_own() {
+    let command = json!(["pi", "--session-id", "01a1", "--session", "01a2"]);
+    for named in ["01a1", "01a2"] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let seat = unseated(dir.path());
+        records(&seat.held.join("5e551011.json"), "command", command.clone());
+        let after = told_once_named(&seat, named).await;
+        still_told(&seat, &after, named);
+    }
+}
