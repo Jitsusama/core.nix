@@ -87,6 +87,9 @@ pub struct Quest {
     pub readme_alone: bool,
     /// Whether its record waits to move aside ([`Self::record_waits`]).
     pub record_waits: bool,
+    /// What each file of its record landed as that names a place under
+    /// `home` by name ([`super::landed`]), by its path in the record.
+    pub landed: BTreeMap<String, super::landed::Landed>,
 }
 
 impl Quest {
@@ -101,6 +104,7 @@ impl Quest {
             home,
             readme_alone: false,
             record_waits: false,
+            landed: BTreeMap::new(),
         }
     }
 
