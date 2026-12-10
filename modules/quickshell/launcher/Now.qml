@@ -1782,17 +1782,33 @@ Provider {
             const left = Object.assign({}, provider.lookAnswers);
             if (left[one.id]?.sent !== sent)
                 return;
-            // Refused here before it went (answerKept's walk or second answer): what it stood
-            // as before is kept, an earlier failure still said, so its choices stay, and the
-            // foot says the shell's why, as For You's own want answers do, never the node's.
+            // Refused here before it went (answerKept's walk or second answer): what it
+            // stood as before is kept, an earlier failure still said, so its choices stay,
+            // and the foot says the shell's why, as For You's own want answers do, never
+            // the node's. Or refused by its session, which said it took nothing of it
+            // before the node said it was put (`put` true): it went, so no earlier failure
+            // of the node's is said over it, and its why comes after the node's answer,
+            // when the launcher may have shut, so it's told as an act's word is
+            // (tellOnOpen). One sent since, at no Return of his, is then his to read
+            // again at once: said again as one that didn't go is, each try was a steer
+            // its session refused and an answer kept in the place of one of his.
             if (refused !== undefined) {
                 console.info(`Now: look ${Presented.quoted(one.id)} wasn't answered: ${refused}`);
-                if (before === undefined)
+                if (before === undefined || put)
                     delete left[one.id];
                 else
                     left[one.id] = before;
                 provider.lookAnswers = left;
-                if (refused !== "" && by === "press")
+                if (put && by === "later") {
+                    provider.looksSeenAway = LookWants.readAway(provider.looksSeenAway,
+                        one.id, null);
+                    console.info(`Now: look ${Presented.quoted(one.id)}, read while its `
+                        + "session's machine was out of reach, was refused by its session as "
+                        + "it was said so: it's on his list again");
+                }
+                if (refused !== "" && by === "press" && put)
+                    provider.launcher?.tellOnOpen([[refused, ""]], true, one.id);
+                else if (refused !== "" && by === "press")
                     provider.launcher?.say([[refused, ""]], true);
                 return;
             }
@@ -1837,7 +1853,10 @@ Provider {
     // every word, raised under the same id, is never answered by his answer to the first
     // (#9167's round); `heard(put, answer, reached,
     // refused)` hears it as a steer's is, one gone unheard as dropped, one the node refused
-    // with its why, and one answerKept refused before it went with the shell's own.
+    // with its why, and one answerKept refused before it went, or whose session took nothing
+    // of it first, with the shell's own, `put` saying which: true of one that went. A
+    // session's refusal heard after the node's word reaches no look here: it stays held as
+    // taken until its session lowers the want or raises another under its id.
     function wantAnswered(told, choice, heard) {
         const agents = provider.source("agents");
         if (!agents) {
@@ -1849,7 +1868,7 @@ Provider {
         const chose = { label: choice.label, typed: choice.label, answers: drawn };
         agents.answerKept(told.address, fields, chose, (put, why, unheard, refused) => {
             if (refused === true)
-                heard(false, null, true, String(why ?? ""));
+                heard(put === true, null, true, String(why ?? ""));
             else
                 heard(put, put || unheard ? null : { error: { message: String(why ?? "") } },
                     true);

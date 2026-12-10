@@ -189,6 +189,9 @@ ShellRoot {
         // takes it. Agents' own keeps one refused for its ask having moved, to show in its
         // Talk (TalkAnswers.refusedKept); this keeps none, since no case here reads a Talk.
         property string refuses: ""
+        // Why its session took nothing of an answer that went, said before the node's word of
+        // it, which Agents' answerKept tells as refused with `put` true; "" where none did.
+        property string untakes: ""
         // Whether, as Agents' answerKept, it takes no second answer to a session for `heldFor`
         // once one went there unheard, refusing it as answered already; and when each went.
         property bool holds: false
@@ -208,6 +211,10 @@ ShellRoot {
             chose.answers.says === undefined ? {} : { says: chose.answers.says })]);
             if (!puts && unheard)
                 unheardAt = Object.assign({}, unheardAt, { [address]: Date.now() });
+            if (untakes !== "") {
+                then(true, untakes, false, true);
+                return;
+            }
             then(puts, "", !puts && unheard);
         }
 
@@ -2039,6 +2046,7 @@ ShellRoot {
             now.lookAnswers = {};
             agents.puts = true;
             agents.refuses = "";
+            agents.untakes = "";
             agents.unheard = false;
             agents.holds = false;
             agents.unheardAt = {};
@@ -2244,6 +2252,46 @@ ShellRoot {
                 && JSON.stringify(sends(fromRefused)) === once
                 && JSON.stringify(tries()) === "[2]" && reads().length === 0,
             JSON.stringify([refusedOnce, sends(fromRefused), now.looksSeenAway]));
+
+        // One that went, which its session refused before the node said it was put: its
+        // why comes after the node's answer, so it's told as an act's word is, its choices
+        // are back, and no earlier failure of the node's is said over it. One sent since,
+        // at no Return of his, is his to read again at once and never said again: each
+        // try was a steer its session refused.
+        const tookNothing = "Room C took nothing of your answer";
+        fresh();
+        Sessions.wanting = [room("ROOMC1", "Room C")];
+        const pressed = reads()[0];
+        now.lookAnswers = { [pressed.id]: { label: "Seen", at: 1, sent: 0,
+            failed: "untaken" } };
+        agents.untakes = tookNothing;
+        const toldAtPress = theLauncher.toldShut.length;
+        const saidAtPress = JSON.stringify(theLauncher.said);
+        const fromPressed = agents.answered.length;
+        now.answerLook(pressed, seen);
+        const pressedTold = JSON.stringify(theLauncher.toldShut.slice(toldAtPress));
+        expect("an answer its session refused once it went leaves its look his to answer"
+            + " again, no earlier failure said, its why told as an act's word is",
+            sends(fromPressed).length === 1 && !(pressed.id in now.lookAnswers)
+                && pressedTold === JSON.stringify([[[[tookNothing, ""]], true, pressed.id]])
+                && JSON.stringify(theLauncher.said) === saidAtPress,
+            JSON.stringify([sends(fromPressed), now.lookAnswers, pressedTold,
+                theLauncher.said]));
+        const untook = readAway();
+        agents.untakes = tookNothing;
+        const toldAway = theLauncher.toldShut.length;
+        const fromUntook = agents.answered.length;
+        for (const title of ["Room C", "Room C, Again", "Room C"])
+            Sessions.wanting = [room("ROOMC1", title)];
+        expect("one sent since that its session refused once it went is said once, then is"
+            + " his to read again, with nothing told him",
+            JSON.stringify(sends(fromUntook)) === once
+                && JSON.stringify(now.looksSeenAway) === "{}" && reads().length === 1
+                && !(untook.id in now.lookAnswers) && now.looksBackOwed === false
+                && theLauncher.toldShut.length === toldAway,
+            JSON.stringify([sends(fromUntook), now.looksSeenAway, reads().length,
+                now.lookAnswers, theLauncher.toldShut.slice(toldAway)]));
+        agents.untakes = "";
 
         fresh();
         Sessions.shownBeyondReach = [away(room("ROOMC1", "Room C")),
