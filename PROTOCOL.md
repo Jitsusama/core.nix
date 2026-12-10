@@ -25713,6 +25713,13 @@ a terminal's own settings hold (`termios`), as whether keys are
 echoed, read by the line and taken for signals. In those a start
 is a fresh terminal, so a program that set some of its own, on
 purpose or not, finds none of them where it is started again.
+They are set once, as a start begins, and the holder ends nothing
+the last run left: anything that run started that outlives it
+reads the same terminal still, and may set modes of its own under
+the program started after it. A holder runs the build that started
+it, as above, so a hold that stood before its machine took this
+starts its program on the modes the last one left until the
+session is held again.
 What a program asked of its window by what it wrote, as the other
 screen or reports of the mouse, is not among them and stands as
 it did. A program that is killed puts nothing back, and one that
