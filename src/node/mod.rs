@@ -294,6 +294,30 @@ fn held_already(asked: &str, machine: &str) -> String {
     format!("{shown} is held on {machine} already{NOT_REOPENED}")
 }
 
+/// Whether the holder `held` has moved on from `session`: sessions
+/// of `machine`, run by no host, stand in that hold, as `sessions`
+/// were last judged, and none of them is `session` or one it
+/// begins. A pi may leave the
+/// session its command resumed for another without ending, as on a
+/// fork, and its holder's record keeps the command it began by: on
+/// 10 December 2026 thirteen of a home's holds named a session
+/// nothing ran. Such a word holds back no start of the session it
+/// names. A hold nobody stands in yet, as before its pi says a
+/// presence, has not moved on, nor has one a host's session is
+/// joined in; and one `session` still stands in holds it however
+/// many others are seen there beside it (a security reader's row:
+/// what frees a hold is its session's absence, never another's
+/// presence, which a child of its pi could say).
+fn moved_on(held: &hold::Held, session: &str, sessions: &[Session], machine: &str) -> bool {
+    let mut in_it = sessions.iter().filter(|one| {
+        one.machine == machine
+            && one.held.as_deref() == Some(held.id.as_str())
+            && stands(one)
+            && (one.presence.get("hosted")).is_none_or(|hosted| !hosted.is_object())
+    });
+    in_it.clone().next().is_some() && !in_it.any(|one| easing::id(one).starts_with(session))
+}
+
 /// How `machine` refuses a start of `asked`, a session carried away from
 /// there lately, or waiting there for its turn.
 fn coming_back_here(asked: &str, machine: &str) -> String {
@@ -17739,11 +17763,10 @@ impl<S: Store> Shared<S> {
             .any(|one| one.id == session && one.machine == *machine)
         {
             self.unclaimed_here(session, sessions, seen)
-        } else if seen
-            .held
-            .iter()
-            .any(|held| hold::turn::resumes(&held.command, session))
-        {
+        } else if seen.held.iter().any(|held| {
+            hold::turn::resumes(&held.command, session)
+                && !moved_on(held, session, sessions, machine)
+        }) {
             Err(held_already(session, machine))
         } else if seen.coming_back.contains(session) {
             Err(coming_back_here(session, machine))
@@ -17831,8 +17854,10 @@ impl<S: Store> Shared<S> {
         // `--session-id`, a shell's script or a log's path name it too.
         // A holder naming a word that begins it, which no session here
         // has as its id, holds it too, since that holder's pi may have
-        // opened it by that word, or may yet.
-        let held = seen.held.iter().any(|held| {
+        // opened it by that word, or may yet. One whose pi moved on
+        // to another session holds this one no more ([`moved_on`]).
+        let unmoved = |held: &&hold::Held| !moved_on(held, session, sessions, machine);
+        let held = seen.held.iter().filter(unmoved).any(|held| {
             hold::turn::resumes(&held.command, session)
                 || hold::turn::words_named(&held.command).iter().any(|word| {
                     word.len() < session.len()
@@ -27310,7 +27335,12 @@ impl<S: Store> Shared<S> {
         // a machine, so a start relayed here meanwhile starts no second
         // pi on it (followup 423). Let go once its start answers, as
         // `relayed` lets go, so one stopped part way holds on.
-        let held = self.hold_while_starting(&asked.command)?.kept();
+        let holding = self.hold_while_starting(&asked.command)?;
+        // Judged inside that hold, as a relayed start is, so nothing
+        // begins between the read of the holders and this start's
+        // own: refused, the guard gives its holds back.
+        self.begun_here_already(&asked.command)?;
+        let held = holding.kept();
         // Only an agent's is placed in a fence on this path: the
         // person's own is placed in none.
         let agents = fence.is_some_and(|kind| kind > crate::declared::Kind::None);
@@ -27338,6 +27368,58 @@ impl<S: Store> Shared<S> {
             held.holds.extend(self.hold_begun(&words, &sessions, away)?);
         }
         Ok(held)
+    }
+
+    /// Refuses a start landing here of a session a holder here
+    /// resumes already by its command, or one coming back here,
+    /// carried or waiting for its turn, in the words a start relayed
+    /// here is refused in ([`Self::unclaimed_as_named`]). Each session
+    /// `command` names is judged ([`hold::turn::sessions_named`]) by
+    /// the holders' records as they stand now, inside the hold its
+    /// start took ([`Self::hold_while_starting`]), but for a holder
+    /// that moved on from it ([`moved_on`]), told from the sessions
+    /// as they were last judged. Only those two of
+    /// what a relayed start is held to: one still live or parked here
+    /// is refused nothing on this path, since a hand's reopening of a
+    /// session whose record went stale, or whose wake was refused,
+    /// begins it here (a lead's ruling of 10 December 2026). Where
+    /// the carries can't be read, the turns waiting alone say what is
+    /// coming back, as that hold reads them. The node's own start
+    /// that brings a session back ([`BroughtBack`]) is not held to
+    /// that session's coming back: its carry from here is what it
+    /// answers, and what asked it has read that carry itself.
+    ///
+    /// What it gives: a session a window resumes already, whose pi
+    /// has yet to say a presence, is never begun a second time by a
+    /// start asked of its own machine, the node's own after a boot
+    /// among them.
+    fn begun_here_already(&self, command: &[String]) -> Result<(), String> {
+        let sessions = hold::turn::sessions_named(command);
+        if sessions.is_empty() {
+            return Ok(());
+        }
+        let held = hold::held(&self.held);
+        let away = self.carried_away().unwrap_or_default();
+        let (known, coming_back) = {
+            let inner = self.lock();
+            let coming_back = ended::coming_back(away, inner.turns.waiting());
+            (inner.state.sessions(), coming_back)
+        };
+        let brought = (self.brings_back.as_deref()).filter(|back| back.command == command);
+        for session in &sessions {
+            let resumes = |held: &hold::Held| {
+                hold::turn::resumes(&held.command, session)
+                    && !moved_on(held, session, &known, &self.machine)
+            };
+            if held.iter().any(resumes) {
+                return Err(held_already(session, &self.machine));
+            }
+            let own = brought.is_some_and(|back| back.session == *session);
+            if coming_back.contains(session) && !own {
+                return Err(coming_back_here(session, &self.machine));
+            }
+        }
+        Ok(())
     }
 
     /// The fence a start placed in `fence` starts in here, and whether
