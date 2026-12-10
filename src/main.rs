@@ -11300,6 +11300,103 @@ mod tests {
         );
     }
 
+    /// A folder for a machine's state whose file of refusals holds
+    /// `lines`, each a JSON line.
+    fn refusals_of(lines: &[serde_json::Value]) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut kept = String::new();
+        for line in lines {
+            kept.push_str(&line.to_string());
+            kept.push('\n');
+        }
+        std::fs::write(dir.path().join("refused-keys.jsonl"), kept).expect("refusals kept");
+        dir
+    }
+
+    /// The line kept of a far end that said hello as `said`, let in
+    /// by `key` (the machine its line names and how it was pinned),
+    /// and refused the name of the machine that keeps copies
+    /// `minutes` before `now`, or after it where less than none.
+    fn refused_name(
+        key: Option<(&str, &str)>,
+        said: &str,
+        (minutes, now): (i64, jiff::Timestamp),
+    ) -> serde_json::Value {
+        let at = now - jiff::SignedDuration::from_mins(minutes);
+        serde_json::json!({
+            "at": at.to_string(),
+            "from": key.map(|key| key.0),
+            "pinned": key.map(|key| key.1),
+            "asked": null,
+            "said": said,
+            "why": "refused the name",
+        })
+    }
+
+    /// Whether `state` holds a line that hushes one more of `said`
+    /// by `key` at `now` ([`super::refused_lately`]).
+    fn lately(
+        state: &tempfile::TempDir,
+        key: Option<(&str, &str)>,
+        said: &str,
+        now: jiff::Timestamp,
+    ) -> bool {
+        super::refused_lately(state.path(), key.map(|key| key.0), said, now)
+    }
+
+    // The security seat's low row and our council's (000064) on the
+    // pacing of a refused name's lines: a line dated ahead of now, by
+    // a clock set back or a writer of the state folder, hushed that
+    // name and key until the clock passed it by an hour.
+    #[test]
+    fn a_refusal_dated_ahead_of_now_hushes_no_line_of_its_name() {
+        let now = jiff::Timestamp::now();
+        let state = refusals_of(&[refused_name(None, "tern", (-10, now))]);
+        assert!(
+            !lately(&state, None, "tern", now),
+            "a line ten minutes ahead of now is no line of the hour past"
+        );
+    }
+
+    // The same council: a key pinned from a way passed on is another
+    // machine's word for the name, and it shared its pacing with a
+    // key a hand pinned to that name, so one dial an hour by either
+    // kept the other's off the record.
+    #[test]
+    fn a_ways_key_and_a_hands_key_of_one_name_are_paced_apart() {
+        let now = jiff::Timestamp::now();
+        let by_a_way = Some(("osprey", "way"));
+        let state = refusals_of(&[refused_name(by_a_way, "tern", (5, now))]);
+        assert_eq!(
+            (
+                lately(&state, by_a_way, "tern", now),
+                lately(&state, Some(("osprey", "hand")), "tern", now)
+            ),
+            (true, false),
+            "the way's key is hushed by its own line, and the hand's key of that name is not"
+        );
+    }
+
+    // The security seat's row (10 December 2026): what a key asked
+    // was kept whole and unpaced, and said again in why, so one ask
+    // longer than the end of the file the pacing reads left it
+    // nothing whole to read.
+    #[test]
+    fn what_a_key_asked_and_why_are_kept_cut_short_beside_how_long_it_was() {
+        let state = refusals_of(&[]);
+        let (asked, why) = ("a".repeat(100_000), "w".repeat(100_000));
+        super::keep_refused(state.path(), "osprey", Some(&asked), &why);
+        let kept = std::fs::read_to_string(state.path().join("refused-keys.jsonl"))
+            .expect("the refusal is kept");
+        let line: serde_json::Value = serde_json::from_str(kept.trim_end()).expect("a JSON line");
+        let chars = |field: &str| line[field].as_str().map(|kept| kept.chars().count());
+        assert_eq!(
+            (chars("asked"), &line["asked_chars"], chars("why")),
+            (Some(512), &serde_json::json!(100_000), Some(2048)),
+            "its first 512 characters, its whole length, and why's first 2048"
+        );
+    }
+
     // The security seat's rows on the machine that keeps copies (9
     // December 2026): its dial pinned no name, so whoever held a key
     // in its file said whichever name it chose, and a record let go

@@ -1214,6 +1214,26 @@ fn a_far_end_refused_the_name_for_copies_by_a_key_is_kept_under_the_keys_machine
     );
 }
 
+// Our council (000064): the line named the machine a key's line
+// names and not how that line came by the name, though a line
+// written from a way passed on is another machine's word for it.
+#[test]
+fn a_far_end_refused_the_name_for_copies_by_a_key_is_kept_with_how_the_key_was_pinned() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let (_node, _) = kestrel_dialling(home, true);
+    came_by(home, &["ssh", "--from", "osprey"], "tern")
+        .expect_err("a far end that says the name the node is told");
+    came_in(home, "tern").expect_err("a far end that says the name the node is told");
+    let lines = refusals(home, 2);
+    let pinned: Vec<_> = lines.iter().map(|line| &line["pinned"]).collect();
+    assert_eq!(
+        pinned,
+        [&json!("hand"), &Value::Null],
+        "a key a hand pinned says so, and a link by no key says none: {lines:?}"
+    );
+}
+
 // A far end refused the name dials again each minute, and a line a
 // dial would grow the file of refusals without bound (the lead's
 // row on the change that kept the line, 9 December 2026).
