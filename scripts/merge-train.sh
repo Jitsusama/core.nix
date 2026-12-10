@@ -4,7 +4,10 @@
 # main and every rider together. On 16
 # November 2026 each merge sent every other open change back to rebase and
 # build its checks again, about 20 minutes each, so five changes ready at
-# once took over an hour and a half to land.
+# once took over an hour and a half to land. Long because make and
+# land are one program: land lays a train again by make's own steps,
+# on the same reading of main and the same signing, and split, each
+# half would hold those again.
 #
 #   merge-train.sh make SHA...
 #   merge-train.sh land TIP
