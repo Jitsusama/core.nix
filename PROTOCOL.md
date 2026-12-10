@@ -3259,10 +3259,17 @@ The lines are:
     order said, the first 256 of a frame. A way naming this machine
     is let go: its own is the one its node is told. A way naming the
     other end's machine is that machine's own word: it replaces what
-    is held for it, and is kept as heard from it now. Any other is one
+    is held for it, and is kept as heard from it now. Where the way
+    held is the very one it says, and was heard from the machine
+    `made-by` keeps, in the record's own letters, it stays kept as
+    heard from that maker, as of now: its machine's word keeps its
+    day, and whatever reads whom a way was heard from, as what lets
+    its key in does, still reads the maker. Any other is one
     passed on, kept only from the machine that made this one, or from
     a machine whose own way is held as its own word, which is why it
-    says that first; and then only where none is held for that name,
+    says that first, a way held as its maker's word counting so only
+    once its machine has said the same way over this very link;
+    and then only where none is held for that name,
     as heard from the end that said it, at the time its own machine
     said it. One naming the machine `made-by` keeps, in whatever
     case its letters are said, is kept from no

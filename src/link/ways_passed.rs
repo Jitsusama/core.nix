@@ -287,9 +287,10 @@ impl Passing {
         if name == self.other {
             // Its own word of its own way, as of when it was heard.
             self.told.insert(name.clone(), (way.clone(), now));
+            let from = self.passed_on_by(&way, now, maker);
             let heard = Heard {
                 way,
-                from: name.clone(),
+                from: from.unwrap_or_else(|| name.clone()),
                 at: now,
             };
             return keep_one(&file, &heard).map_err(written);
@@ -299,7 +300,7 @@ impl Passing {
                 "it is a way to {name}, passed on while the maker's record can't be read: {why}"
             ));
         }
-        if !matches!(maker, Maker::TheOther) && !self.vouched(now) {
+        if !matches!(maker, Maker::TheOther) && !self.vouched(now, maker) {
             return Err(format!(
                 "it is a way to {name}, and one passed on is kept only from the machine that \
                  made this one or from one that has said its own way over its own link"
@@ -426,11 +427,40 @@ impl Passing {
         fits(&heard.to_string())
     }
 
+    /// The machine that made this one, `maker`, where the way kept
+    /// for the other end's machine as of `now` is `way`,
+    /// the very one that machine says now, and was heard from that
+    /// maker; none where no way is kept, another is, or another
+    /// machine passed it on. The maker's word of a way is not
+    /// written over by the machine's own later word of the same
+    /// way: what reads whom a way was heard from, as what lets its
+    /// key in does, goes on reading the maker, and the machine's
+    /// word keeps the way's day alive. A machine that says another
+    /// way is its own passer from then, since no maker said that
+    /// way. The maker is told by the record's letters as they are.
+    fn passed_on_by(&self, way: &Way, now: Timestamp, maker: &Maker) -> Option<String> {
+        let Maker::Another(made) = maker else {
+            return None;
+        };
+        let file = self.folder.join(&self.other);
+        let held = kept(&file, &self.other, now).ok().flatten()?;
+        (held.way == *way && held.from == *made).then_some(held.from)
+    }
+
     /// Whether the other end's machine has said its own way over its own
-    /// link with this machine, and that way stands as of `now`.
-    fn vouched(&self, now: Timestamp) -> bool {
-        kept(&self.folder.join(&self.other), &self.other, now)
-            .is_ok_and(|held| held.is_some_and(|held| held.from == self.other))
+    /// link with this machine, and that way stands as of `now`: the
+    /// way kept for it was heard from it, or from `maker`, the
+    /// machine that made this one, and is the one it said over this
+    /// link ([`Self::passed_on_by`]).
+    fn vouched(&self, now: Timestamp, maker: &Maker) -> bool {
+        let Ok(Some(held)) = kept(&self.folder.join(&self.other), &self.other, now) else {
+            return false;
+        };
+        if held.from == self.other {
+            return true;
+        }
+        let said = (self.told.get(&self.other)).is_some_and(|(way, _)| *way == held.way);
+        said && matches!(maker, Maker::Another(made) if *made == held.from)
     }
 }
 
