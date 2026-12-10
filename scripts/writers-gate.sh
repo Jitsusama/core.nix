@@ -233,12 +233,19 @@ aged=
 # after 10 December 2026's fourth neither stood in the log, so a
 # head read against another place's main, or tested by another
 # program, showed nowhere.
-# An address is said without whoever it names before its host, who
-# may be a key: a log is carried to other rooms. Until the change
-# after 10 December 2026's sixth an address handed with one was said
-# as handed.
+# An address that opens with a scheme is said without whoever it
+# names before its host, who may be a key: a log is carried to other
+# rooms. The host is read where curl reads it, after the last `@`
+# before the first slash, question mark or hash: cut at an earlier
+# `@`, the tail of a key that holds one would be said, and cut past
+# a question mark, the log would name a host main was never asked
+# of. An address in ssh's short form, `who@host:path`, is said as
+# handed, as is a key in a path or after a question mark; and what
+# git itself says of a fetch is git's, which says the tail of a key
+# that holds an `@`. Until the change after 10 December 2026's sixth
+# an address handed with a key was said as handed.
 hostward() {
-  sed -E 's#^([A-Za-z][A-Za-z0-9+.-]*://)[^/@]*@#\1#'
+  sed -E 's~^([A-Za-z][A-Za-z0-9+.-]*://)[^/?#]*@~\1~'
 }
 named=$(hostward <<< "${from}")
 named=${named:0:200}
