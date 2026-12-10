@@ -25,7 +25,10 @@
 //! then, together, the runs of those the act isn't for (`node.rs`).
 //! So one that doesn't answer holds its lot up by a limit for each of
 //! the two at most, and a later lot by as much; a machine that takes
-//! the run waits out the slowest node of its own lot first. A
+//! the run waits out the slowest node of its own lot, and the slowest
+//! run of a machine in it known to take one, until it is
+//! known to take one, and is asked its run beside the lot's acts from
+//! then on, until a run there fails or this daemon starts again. A
 //! machine that couldn't take what it was given is tried again after a
 //! minute, never sooner, for every stop at once; where the failure was
 //! one stop's alone, as below, only that stop waits.
@@ -117,7 +120,8 @@
 //! its starts.
 //!
 //! A machine whose agents can't write its stops folder is given a stop
-//! by its own node, which each machine is asked first (`node.rs`).
+//! by its own node, which each machine not known to take a run is
+//! asked first (`node.rs`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -219,6 +223,9 @@ pub struct Carrier {
     /// kept. The journal's line from before the restart is the only
     /// record of it.
     unwritten: BTreeMap<String, Vec<(Reached, Value)>>,
+    /// The machines known to take a run rather than an act of their
+    /// node, each asked its run at once (`node.rs`).
+    takers: node::Takers,
 }
 
 /// Why a machine couldn't take what it was given: said plainly, whether
@@ -527,7 +534,8 @@ impl Carrier {
                 holds != Some(record) && !self.waits(&target.machine, here.at, gift, name)
             })
             .collect();
-        let answers = node::give(here, runs, &lacking, name, Act::Keep(record));
+        let kept = Act::Keep(record);
+        let answers = node::give(here, runs, &lacking, name, kept, &mut self.takers);
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
         let mut waiting = false;
@@ -580,7 +588,7 @@ impl Carrier {
             .into_iter()
             .partition(|(target, _)| self.waits(&target.machine, here.at, Gift::Removal, name));
         let targets: Vec<Reached> = taking.iter().map(|(target, _)| target.clone()).collect();
-        let answers = node::give(here, runs, &targets, name, Act::Drop);
+        let answers = node::give(here, runs, &targets, name, Act::Drop, &mut self.takers);
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
         for ((target, holds), answer) in taking.into_iter().zip(answers) {
