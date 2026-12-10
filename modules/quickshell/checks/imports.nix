@@ -124,6 +124,7 @@
   "TalkColon.js" = [
     "TalkPuts.js"
     "TalkStarts.js"
+    "TalkWhere.js"
   ];
   "TalkLine.js" = [
     "TalkHeld.js"

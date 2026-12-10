@@ -148,11 +148,20 @@ Scope {
     // copyUnwritten). Shut a frame on, as that Return shuts it for an act
     // that went, the why went with it to wait for his next opening: his
     // press showed nothing and said nothing, and a word not read within a
-    // quarter hour lapsed (#9430's round). Only while it's open, so asked
-    // by an act run once it had shut it keeps nothing for a later Return.
+    // quarter hour lapsed (#9430's round). Only while it's up, so asked by
+    // an act run once it had shut it keeps nothing for a later Return. One
+    // still opening counts, as his keys are the launcher's before its first
+    // frame: read by `open` alone, a Return taken in that window shut it
+    // on the why, which waits for the fill to be said (#9446's round).
     function stayUp() {
-        stayedUp = open;
+        stayedUp = open || opening;
     }
+    // Whether a row of the Return last run asked so: over a selection each
+    // row runs in turn (ranOver), and one that went had its closing waiting
+    // on the next frame, which shut the launcher on the why another had
+    // just said (#9446's round). A closing reads it (closedAfter), and the
+    // next Return clears it.
+    property bool stayedOver: false
 
     // Wide enough for a long action and its chord at the large size, or
     // as wide as a narrow screen gives, the margin the card keeps from the
@@ -9209,8 +9218,9 @@ Scope {
         if (said !== "")
             operatorSays(said);
         Report.say(`opened ${opening.length} of ${rows.length}`);
+        stayedOver = false;
         for (const row of opening)
-            run(row, false);
+            run(row, false, true);
     }
 
     function operated(act, count, motion) {
@@ -9662,8 +9672,10 @@ Scope {
 
     // Arming.changesNone reads this order up to the words asked for, to
     // time a line's key as acting, so a step added or moved there is said
-    // there too, with its case in tests/arming.qml.
-    function run(choice, below) {
+    // there too, with its case in tests/arming.qml. Run `among` the rows of
+    // a selection (ranOver), a row leaves what another of them asked of the
+    // launcher as it stands (stayedOver).
+    function run(choice, below, among) {
         if (!choice) {
             open = false;
             return;
@@ -9777,11 +9789,17 @@ Scope {
         // the launcher let go (clipboard/src/main.rs).
         if (choice.now) {
             stayedUp = false;
+            stayedOver = among === true && stayedOver;
             choice.run();
             // One that did nothing and said why keeps the launcher, its
-            // foot saying so, and is never learned as what was meant.
+            // foot saying so, and is never learned as what was meant. The
+            // list is as it was, so what waits on it to settle ends here:
+            // left waiting, the act read as lasting until his next key
+            // moved a row (#9446's round).
             if (stayedUp) {
                 stayedUp = false;
+                stayedOver = true;
+                settledNow();
                 return;
             }
             lettingGo = true;
@@ -9803,9 +9821,15 @@ Scope {
     }
 
     // A row that acted at once learned, said and closed for, once the frame
-    // giving the keys back has been drawn.
+    // giving the keys back has been drawn. Where another row of the same
+    // Return asked to keep the launcher (stayedOver), it's learned and the
+    // keys are taken back, the foot left saying that row's why.
     function closedAfter(choice) {
         learn(choice);
+        if (stayedOver) {
+            lettingGo = false;
+            return;
+        }
         if (verbOf(choice) === "copy")
             leaveSaying("copied");
         open = false;

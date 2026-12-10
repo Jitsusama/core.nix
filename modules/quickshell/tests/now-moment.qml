@@ -337,14 +337,21 @@ ShellRoot {
         function into(name) {
             intoAsked = name;
         }
+        // Whether it's in use, as Launcher.qml's inUse says of one up or of
+        // a talk line, over which toldGone and toldHere say nothing.
+        property bool busy: false
+
         function toldGone(moved) {
             goneTold += 1;
             goneMoved = goneMoved.concat([moved]);
-            return true;
+            return !busy;
         }
         function toldHere() {
             hereTold += 1;
-            return true;
+            return !busy;
+        }
+        function goneSaid(moved) {
+            return { gone: `gone:${moved}`, why: `why:${moved}` };
         }
         // How often an act run at once asked it to stay (Launcher.qml's stayUp).
         property int stayAsked: 0
@@ -4853,6 +4860,59 @@ ShellRoot {
         expect("asked by a walk from outside, it opens nothing and no launcher",
             walkedFar === false && theLauncher.hereTold === 0,
             JSON.stringify([walkedFar, theLauncher.hereTold]));
+        // A want look's Open runs with the launcher still up, over which toldGone and
+        // toldHere say nothing: its foot is told the session is gone and the launcher
+        // asked to stay, where the Return shut it on a press that showed nothing and
+        // said nothing (Y2YBTS's finding, #9446's round).
+        const upBefore = [theLauncher.open, theLauncher.told, theLauncher.walkTold,
+            theLauncher.stayAsked];
+        theLauncher.open = true;
+        theLauncher.busy = true;
+        theLauncher.told = [];
+        theLauncher.stayAsked = 0;
+        theLauncher.walkTold = [];
+        const goneUp = now.openLook(goneLook);
+        const upSaid = JSON.stringify([goneUp, theLauncher.told, theLauncher.stayAsked,
+            theLauncher.walkTold]);
+        expect("Go on a gone session over a launcher still up tells its foot and keeps it",
+            upSaid === JSON.stringify([false, [{ what: "gone:false", why: "why:false" }], 1, []]),
+            upSaid);
+        theLauncher.walking = true;
+        now.openLook(goneLook);
+        theLauncher.walking = false;
+        const upWalked = JSON.stringify([theLauncher.told.length, theLauncher.stayAsked,
+            theLauncher.walkTold]);
+        expect("asked by a walk, the walk is told why and the launcher isn't asked to stay",
+            upWalked === JSON.stringify([2, 1, ["why:false"]]), upWalked);
+        // One it can't go to says why on the foot (Agents' refusedGoing), so the
+        // launcher still up is kept for it; a walk's keeps nothing.
+        theLauncher.stayAsked = 0;
+        Sessions.goes = false;
+        const farUp = now.openLook(farLook);
+        theLauncher.walking = true;
+        now.openLook(farLook);
+        theLauncher.walking = false;
+        Sessions.goes = true;
+        expect("Go on a session it can't go to keeps a launcher still up, though no walk's",
+            farUp === false && theLauncher.stayAsked === 1,
+            JSON.stringify([farUp, theLauncher.stayAsked]));
+        // And over a talk line, the launcher not up, nothing is said or kept.
+        theLauncher.open = false;
+        theLauncher.told = [];
+        theLauncher.stayAsked = 0;
+        now.openLook(goneLook);
+        Sessions.goes = false;
+        now.openLook(farLook);
+        Sessions.goes = true;
+        expect("over a talk line alone nothing is said on the foot and nothing kept",
+            theLauncher.told.length === 0 && theLauncher.stayAsked === 0,
+            JSON.stringify([theLauncher.told, theLauncher.stayAsked]));
+        theLauncher.busy = false;
+        theLauncher.open = upBefore[0];
+        theLauncher.told = upBefore[1];
+        theLauncher.walkTold = upBefore[2];
+        theLauncher.stayAsked = upBefore[3];
+        theLauncher.hereTold = 0;
         Sessions.wentTo = null;
         now.lookTexts = textsGone;
         theLauncher.goneTold = 0;

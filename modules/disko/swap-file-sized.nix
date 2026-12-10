@@ -5,6 +5,7 @@
 {
   btrfs-progs,
   coreutils,
+  getconf,
   gnugrep,
   util-linux,
   writeShellApplication,
@@ -14,6 +15,7 @@ writeShellApplication {
   runtimeInputs = [
     btrfs-progs
     coreutils
+    getconf
     gnugrep
     util-linux
   ];

@@ -25,9 +25,6 @@ const PUTS_LATER = ["in", "inside"];
 const LEADS = ["the", "my", "our", "this", "that", "a", "zone", "repo", "repository",
     "folder", "directory", "checkout", "place"];
 
-// The slashes a //path may end by as he types it.
-const ENDING_SLASHES = /\/+$/u;
-
 // A //path of plain characters alone, none parting words or unseen: what
 // the zone offered as near his must be (nearOf), since the foot and the
 // void are told it. A zone the node lists is his to name whatever its
@@ -92,9 +89,17 @@ const ENDED = /[)\].,;!?][)\]>"'`.,;:!?]*$/u;
 const ASIDE = /^[([]/u;
 
 // A word of his as a zone's //path, its ending slashes gone, "" for a word
-// that's none: one that doesn't open with //, or is nothing after it.
+// that's none: one that doesn't open with //, or is nothing after it. The
+// slashes it may end by as he types it are walked off its end: matched as a
+// pattern held to the end, a run of slashes further in was read again from
+// each of them, over every word at every key (councils, 2026-12-10).
 function zoneIn(word) {
-    const path = String(word ?? "").replace(ENDING_SLASHES, "");
+    const typed = String(word ?? "");
+    let ends = typed.length;
+    while (ends > 0 && typed[ends - 1] === "/") {
+        ends -= 1;
+    }
+    const path = typed.slice(0, ends);
     return path.startsWith("//") && path.length > 2 ? path : "";
 }
 
