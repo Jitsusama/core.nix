@@ -1003,3 +1003,98 @@ async fn a_session_a_shell_runs_keeps_the_line_of_the_hold_whose_command_resumes
         "with the model its script chose: {kept}"
     );
 }
+
+// On 10 December 2026 a room's first real boot refused both of its
+// sessions their return in seventeen thousand bytes of words, those
+// words were kept on each line, and neither line could be read
+// again: a line is read to sixteen thousand bytes and was written
+// to any length. A line is kept no longer than it is read back, its
+// why cut where it must be, and one that would still be too long is
+// not written over the line that reads.
+#[tokio::test]
+async fn a_line_is_kept_no_longer_than_it_is_read_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    holds(dir.path(), "z1", &json!({}));
+    stands_in(&store, dir.path(), ("s-z1", "LANE01"), "z1", &json!({}));
+    looks(&skiff);
+    let kept = skiff.kept_holds();
+    let mut asked = (kept.lines().expect("the folder lists"))
+        .pop()
+        .expect("the hold's line");
+    // Two bytes a letter, so a cut by bytes alone would split one.
+    let why = "\u{e9}".repeat(9_000);
+    asked.again = Some(crate::node::comes_back::Again {
+        boot: "this-boot".to_owned(),
+        at: "2026-12-10T08:37:22Z".to_owned(),
+        why: Some(why.clone()),
+    });
+    kept.keep(&asked).expect("the line is kept");
+
+    let read = kept.lines().expect("the folder lists");
+    let again = (read.iter().find(|line| line.id == "z1"))
+        .and_then(|line| line.again.as_ref())
+        .expect("the line reads back with what was asked of it");
+    let said = again.why.as_deref().expect("why it began nothing");
+    assert!(
+        said.starts_with(&why[..512]) && said.len() < 2048,
+        "its why is kept from its start and cut: {} bytes",
+        said.len()
+    );
+    assert!(said.contains("16976 bytes more"), "and says it was: {said}");
+
+    asked.quest = Some("q".repeat(20_000));
+    assert!(
+        kept.keep(&asked).is_err(),
+        "a line still longer than is read back is not written"
+    );
+    let read = kept.lines().expect("the folder lists");
+    let quest = read.iter().find(|line| line.id == "z1");
+    assert_eq!(
+        quest.and_then(|line| line.quest.as_deref()),
+        None,
+        "and the line that reads is left as it was"
+    );
+}
+
+// A file named as a line that can't be read back is passed over, as
+// before, and the log now says so once with why: until 10 December
+// 2026 it lay there unread and unsaid, and the session it kept came
+// back by nothing.
+#[tokio::test]
+async fn a_line_that_cannot_be_read_back_is_said_once_with_why() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = keeping(dir.path(), &store);
+    holds(dir.path(), "y1", &json!({}));
+    stands_in(&store, dir.path(), ("s-y1", "LANE01"), "y1", &json!({}));
+    looks(&skiff);
+    let long = dir.path().join("comes-back").join("y2.json");
+    let kept = fs::read(dir.path().join("comes-back").join("y1.json")).expect("y1's line");
+    let mut padded = kept.clone();
+    padded.extend(std::iter::repeat_n(b' ', 17_346 - kept.len()));
+    fs::write(&long, padded).expect("a file too long to read back");
+    fs::write(dir.path().join("comes-back").join("y3.json"), "{}").expect("a file that is no line");
+
+    let before = crate::lines::said().len();
+    looks(&skiff);
+    looks(&skiff);
+    let said = crate::lines::said()[before..].to_vec();
+    let of = |name: &str| -> Vec<&String> {
+        (said.iter())
+            .filter(|line| line.contains(name) && line.contains("isn't read"))
+            .collect()
+    };
+    let (too_long, no_line) = (of("y2.json"), of("y3.json"));
+    assert_eq!(too_long.len(), 1, "said once over two looks: {said:?}");
+    assert!(
+        too_long[0].contains("17346 bytes"),
+        "with its bytes: {too_long:?}"
+    );
+    assert_eq!(no_line.len(), 1, "and the one that is no line: {said:?}");
+    assert!(
+        of("y1.json").is_empty(),
+        "nothing of a line that reads: {said:?}"
+    );
+}
