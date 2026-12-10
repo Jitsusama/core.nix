@@ -64655,6 +64655,66 @@ mod tests {
         );
     }
 
+    // A far end let in by a key whose line says its machine keeps
+    // copies is asked that machine's name ahead of its name's
+    // shape: what refuses it there hands why to what keeps such a
+    // key's refusals, so one that says no mesh name is refused in
+    // those words still, and its coming is kept (our council on the
+    // refusal of a hello under no mesh name, 000085: F48, F59).
+    #[tokio::test]
+    async fn a_key_that_keeps_copies_is_asked_its_machines_name_ahead_of_a_names_shape() {
+        let skiff = Memory::default();
+        skiff.tell_copies_dial_in(Some("tern"));
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let proven = Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let skiff_end = tokio::spawn(async move {
+            let end = connection(reading, writing);
+            run(skiff, &membership::KeepsCopies(proven), end, None, None).await
+        });
+        let (_far_reading, mut far_writing) = tokio::io::split(far);
+        says(
+            &mut far_writing,
+            &[Frame::Hello(realm("ter\nn\u{202e}").hello())],
+        )
+        .await;
+        let refused = tokio::time::timeout(PATIENCE, skiff_end)
+            .await
+            .expect("a hello under another name ends the keyed link")
+            .expect("the link's end runs to its end")
+            .expect_err("a hello under another name than the one told is refused");
+        assert!(
+            refused.to_string().contains("letter for letter"),
+            "the key's word refuses it by the name this node was told, ahead of the name's \
+             shape: {refused}"
+        );
+    }
+
+    // #664's round (F2, F6, F15): no test read a line as it was printed,
+    // only the helpers, so a call site put back to raw text still passed.
+    // The case that read the line of a far end that takes no facts by
+    // a name no machine may have now holds that name's refusal, so
+    // this one reads that line, by a name a machine may have.
+    #[tokio::test]
+    async fn a_far_end_that_takes_no_facts_is_said_so_in_one_line() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (_lines, mut far_writing) = skiff_sharing(top_and_child(dir.path(), None), false);
+        says(
+            &mut far_writing,
+            &[Frame::Hello(Hello {
+                facts: false,
+                ..realm("tern").hello()
+            })],
+        )
+        .await;
+        let line = said_holding("takes no facts").await;
+        assert!(line.starts_with("tern takes no facts"), "{line}");
+        said_whole();
+    }
+
     // #664's round (F7, F11): a worker's session id the store refuses is
     // named in the line saying so, as printed, not only by its helper.
     #[tokio::test]
