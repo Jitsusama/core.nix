@@ -74,3 +74,45 @@ async fn a_rooms_ask_of_what_hasnt_moved_is_held_until_it_moves() {
         "and told what moved: {answer}"
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn what_a_held_ask_kept_lapses_once_its_asker_hangs_up() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let tray = &shared.sensing.tray;
+    let (answers, asking, served) = held_ask(&shared, &[TERN], tray.seq()).await;
+    tokio::time::advance(Duration::from_secs(1)).await;
+
+    drop((answers, asking));
+    served.await.expect("the node lets the ask go");
+    tokio::time::advance(Duration::from_secs(6 * 60)).await;
+
+    let late = found(tray, &[line(12, json!({"draft": "no"}))], 2);
+    assert_eq!(
+        (late.moved, late.unwanted),
+        (0, 1),
+        "a room that hung up is held nothing, and what it asked of lapses"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_held_ask_nothing_moved_for_is_told_so_within_the_hour() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let tray = &shared.sensing.tray;
+    let (mut answers, _asking, _served) = held_ask(&shared, &[TERN], tray.seq()).await;
+
+    let hour = Duration::from_secs(60 * 60 + 1);
+    let answer = tokio::time::timeout(hour, answers.next_line())
+        .await
+        .expect("answered within the hour")
+        .expect("read")
+        .expect("a line");
+
+    let answer: Value = serde_json::from_str(&answer).expect("an answer");
+    assert_eq!(
+        answer["Ok"]["RoomSensed"]["lines"],
+        json!([]),
+        "told that nothing moved: {answer}"
+    );
+}
