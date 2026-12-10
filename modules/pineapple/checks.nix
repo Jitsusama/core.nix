@@ -46,8 +46,11 @@ onLinux {
   # unnamed is, a give that failed where it may have landed. Two endings
   # pineapple names that come to one status fail, whether or not its
   # constants followed them. A line of either match that no arm can be
-  # read from fails too, a word of more than one word among them, so an
-  # ending in a shape the reading doesn't know isn't passed unseen. The
+  # read from fails too, a word that is no one plain word and a status
+  # led by a nought among them, as does a constant of the reader's that
+  # no status can be read from, so an ending or a status in a shape the
+  # reading doesn't know isn't passed unseen. An ending pineapple names
+  # that came to a status mycelium ends any failure with fails. The
   # same reading is shown on stand-ins for both places, which end in
   # statuses and a word of their own and are read only against each
   # other, so a real move changes none of them: each case below names
@@ -157,6 +160,9 @@ onLinux {
       last = "Self::TooOld { .. } => 17,\n        }";
       unreadable =
         name: line: "${node} holds a line in `${name}` no arm can be read from: ${builtins.toJSON line}";
+      unseen = line: "${reader} holds a line no status can be read from: ${builtins.toJSON line}";
+      # A blank no keyboard shows, which Rust parts words at.
+      blank = builtins.fromJSON "\"\\u00a0\"";
       absent = name: "${node} holds no `fn ${name}` in `impl Ended` that is one match on itself";
       # Each case: what the reading gave, and every line it must give.
       cases = {
@@ -222,6 +228,59 @@ onLinux {
         "a node saying an ending with an escape in it" = {
           gave = stood "node" "Self::Dropped => \"let-go\"," "Self::Dropped => \"held\\tback\",";
           must = [ (unreadable "word" "Self::Dropped => \"held\\tback\",") ];
+        };
+        "a node saying an ending with a blank only Unicode knows" = {
+          gave = stood "node" "Self::Dropped => \"let-go\"," "Self::Dropped => \"held${blank}back\",";
+          must = [ (unreadable "word" "Self::Dropped => \"held${blank}back\",") ];
+        };
+        "a node whose status is led by a nought" = {
+          gave = gaining "node" "Self::NoFolder => 16," "Self::Busy { .. } => 013,";
+          must = [ (unreadable "status" "Self::Busy { .. } => 013,") ];
+        };
+        "a node whose unknown ends 0 in a keep's word" = {
+          gave = shorts (
+            agreeing
+            // {
+              node =
+                builtins.replaceStrings
+                  [ unknown "Self::Unknown { .. } => \"unsure\"," ]
+                  [ "Self::Unknown { .. } => 0," "Self::Unknown { .. } => \"held\"," ]
+                  agreeing.node;
+            }
+          );
+          must = [ "${node} ends Unknown with 0 in the word \"held\", which pineapple reads as a keep" ];
+        };
+        "a node ending a named ending as a keep, its constant with it" = {
+          gave = shorts {
+            node = builtins.replaceStrings [ "Self::NoFolder => 16," ] [ "Self::NoFolder => 0," ] agreeing.node;
+            reader =
+              builtins.replaceStrings [ "const NO_FOLDER: i32 = 16;" ] [ "const NO_FOLDER: i32 = 0;" ]
+                agreeing.reader;
+          };
+          must = [
+            (
+              "${node} ends Kept with 0, which pineapple holds as NO_FOLDER too, an ending it then"
+              + " never sees: a run that ended 0 is a keep to it or no answer"
+            )
+          ];
+        };
+        "a node ending a named ending as it ends any failure" = {
+          gave = stood "node" "Self::NoFolder => 16," "Self::NoFolder => 1,";
+          must = [
+            "${reader} holds NO_FOLDER as 16 where the node ends NoFolder with 1"
+            (
+              "${node} ends NoFolder with 1, which mycelium ends with however else it fails, so"
+              + " pineapple would read each such failure as NO_FOLDER"
+            )
+          ];
+        };
+        "a node whose status opens with more than its match" = {
+          gave = stood "node" "pub const fn status(&self) -> u8 {" "pub const fn status(&self) -> u8 { 0 *";
+          must = [ (absent "status") ];
+        };
+        "a node giving its endings' status twice" = {
+          gave = stood "node" "pub fn why(" "pub fn status(";
+          must = [ (absent "status") ];
         };
         "a node saying an ending in no word" = {
           gave = stood "node" "Self::Dropped => \"let-go\"," "Self::Dropped => \"\",";
@@ -328,6 +387,22 @@ onLinux {
           gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG: i32 = 19;";
           must = [ "${reader} holds E2BIG, a status stop-endings.nix pairs with no ending" ];
         };
+        "a reader holding a status written another way" = {
+          gave = gaining "reader" "const UNREACHED: i32 = 11;" "const E2BIG: i32 = 0x13;";
+          must = [ (unseen "const E2BIG: i32 = 0x13;") ];
+        };
+        "a reader holding a status behind a visibility not known" = {
+          gave =
+            gaining "reader" "const UNREACHED: i32 = 11;"
+              "pub(in crate::pause_2) const E2BIG: i32 = 19;";
+          must = [ (unseen "pub(in crate::pause_2) const E2BIG: i32 = 19;") ];
+        };
+        "a reader holding a status among a list's names" = {
+          gave = stood "reader" "NOT_ITS_MAKER];" "NOT_ITS_MAKER, 12];";
+          must = [
+            (unseen "const UNKEPT: [i32; 4] = [NO_FOLDER, TOO_OLD, UNREAD_HERE, NOT_ITS_MAKER, 12];")
+          ];
+        };
         "a reader that takes a keep by another word" = {
           gave = stood "reader" "const KEPT: &str = \"held\";" "const KEPT: &'static str = \"had\";";
           must = [ "${reader} reads a keep by the word \"had\" where the node says \"held\"" ];
@@ -367,8 +442,11 @@ onLinux {
         + " with its ending in `decided` of modules/pineapple/stop-endings.nix, and keep one"
         + " that is no status out of that file. Where a file moved, change the path"
         + " modules/pineapple/checks.nix reads it by and the name stop-endings.nix and the"
-        + " cases say it by. Where a line was reshaped with nothing changed, or no arm can be"
-        + " read from one, change what stop-endings.nix reads and add its case. Where the"
+        + " cases say it by. Where a line was reshaped with nothing changed, or no arm or"
+        + " status can be read from one, change what stop-endings.nix reads and add its case,"
+        + " or leave the lock untaken where the line ends an ask in a way no reading should"
+        + " pass. Where an ending came to a status mycelium ends any failure with, the lock"
+        + " is not to be taken. Where the"
         + " node no longer has an ending a line says it gives no status for, take that"
         + " ending's constant and what reads it from node.rs, and its pair from `decided`;"
         + " where that ending is Unknown, change what stop-endings.nix asks of it."

@@ -14,13 +14,25 @@
 # other thing that ends 64 held: the client ends so on words it can't
 # read as a command, which no arm of the match says. Nor a drop's
 # status or word: pineapple ends a stop by a keep and asks no drop, so
-# a drop is weighed only where it would be read as a keep.
+# a drop is weighed only where it would be read as a keep. Nor that
+# the crate compiles the file read: its src/lib.rs names it by
+# `pub mod stop_kept;` at 346ed52c, and a file left at that path
+# which nothing names would be read here all the same.
+#
+# The program ends with a status outside the match too, whatever was
+# asked of it: 1 where it gives up on an error, as when its client
+# can't reach this machine's own node (src/pause/carry.rs), and 101,
+# Rust's own for a panic. A way pineapple names that ended with one of
+# those would have every such failure read as that way, so none may
+# (`beyond`).
 #
 # Pineapple takes a keep by the first word of what was printed, not the
-# whole of it. So a word is read here only where it is one word, with
-# no blank or backslash in it: "kept later" would be taken as a keep
-# and equal no "kept", so a line saying an ending so is said as one no
-# arm can be read from, and a reader's word so written as not declared.
+# whole of it, parting words at any blank Unicode knows. So a word is
+# read here only where it is one plain word, small letters, digits and
+# hyphens after a letter: "kept later" would be taken as a keep and
+# equal no "kept", so a line saying an ending in anything else is said
+# as one no arm can be read from, and a reader's word so written as
+# not declared.
 { lib }:
 let
   # What the two files are called where one falls short.
@@ -50,8 +62,19 @@ let
   constant =
     type: holds: name:
     "[[:space:]]*(pub(\\([a-z: ]+\\))? )?const ${name}: ${type} = ${holds};.*";
-  number = "([0-9]+)";
-  quoted = "\"([^\"[:space:]\\]+)\"";
+  # A status, as a number written the one way its text is its value:
+  # Rust takes one led by a nought as the same number, which weighed
+  # here as text would equal no constant, so it is no status here.
+  number = "(0|[1-9][0-9]*)";
+  # A word in quotes: small letters, digits and hyphens after a letter,
+  # so no blank of any kind, no escape and no quote is in it.
+  quoted = "\"([a-z][a-z0-9-]*)\"";
+  # The statuses the program ends with outside the match (the file's
+  # opening says which), that no way pineapple names may end with.
+  beyond = [
+    "1"
+    "101"
+  ];
 
   # Each of `lines` that `pattern` matches whole, as its groups.
   matching = pattern: lines: lib.filter (groups: groups != null) (map (builtins.match pattern) lines);
@@ -76,15 +99,19 @@ let
   # The lines of the match that `fn name` among the block's `lines`
   # is: those after its `match self {`, which must be the line after
   # the function's own, up to the first that closes a brace. Null
-  # where the block holds no such function, it opens otherwise, or
-  # the match isn't the whole of it: the line that closes the match
-  # and the one after, the function's own close, must each hold a
-  # brace and nothing more, so nothing is made of what the match gave
-  # before the function gives it.
+  # where the block holds no such function or more than one, as under
+  # two conditions of the build, where its line holds more than the
+  # function's opening, where it opens otherwise, or where the match
+  # isn't the whole of it: the line that closes the match and the one
+  # after, the function's own close, must each hold a brace and
+  # nothing more, so nothing is made of what the match gave before
+  # the function gives it, at either end.
   matched =
     name: lines:
     let
-      at = lib.lists.findFirstIndex (line: builtins.match ".*fn ${name}\\(.*" line != null) null lines;
+      named = lib.filter (line: builtins.match ".*fn ${name}\\(.*" line != null) lines;
+      opening = "[[:space:]]*(pub(\\([a-z: ]+\\))? )?(const )?fn ${name}\\(&self\\) -> [^{]+ [{]";
+      at = lib.lists.findFirstIndex (line: builtins.match opening line != null) null lines;
       rest = lib.drop (at + 1) lines;
       inside = lib.tail rest;
       closes = lib.lists.findFirstIndex (
@@ -93,7 +120,8 @@ let
       closing = map bare (lib.take 2 (lib.drop closes inside));
     in
     if
-      at == null
+      lib.length named != 1
+      || at == null
       || rest == [ ]
       || builtins.match "[[:space:]]*match self [{]" (lib.head rest) == null
       ||
@@ -172,15 +200,18 @@ in
   # Otherwise: a way pineapple decides by with no status or two, or a
   # status other than the constant paired with it holds; a constant not
   # declared or declared as two things; an `i32` constant the reader
-  # declares that is paired with no way; a keep that doesn't end 0, or
+  # declares that is paired with no way; a line of the reader that
+  # declares a constant of `i32`s as neither one plain number nor
+  # names alone; a keep that doesn't end 0, or
   # is said in another word than the reader takes it by; another way
   # that ends 0 in the word the reader takes a keep by; an unknown
   # ending with no status read; every way except a drop, be it a keep,
   # the unknown, one pineapple names or one it has no name for, that
   # ends with a status a constant paired with another way holds, since
   # it would be read as that other, which also says two constants
-  # holding one status; and each line of either match that no arm can
-  # be read from. None where they agree. A way pineapple has no name
+  # holding one status; a way pineapple names that ends with a status
+  # the program ends with outside the match; and each line of either
+  # match that no arm can be read from. None where they agree. A way pineapple has no name
   # for that ends with a status of its own is none of these: it is
   # read as a give that may have landed.
   shorts =
@@ -234,6 +265,23 @@ in
       unpaired = map (name: "${reader} holds ${name}, a status stop-endings.nix pairs with no ending") (
         lib.filter (name: !(decided ? ${name})) declared
       );
+      # Each line of the reader declaring a constant whose type holds
+      # `i32` that is read as neither a status nor names alone: a
+      # status written another way than a plain number, behind a
+      # visibility not known, or as a number among a list's names
+      # would be decided by and never weighed. A line comment is none.
+      typed = "[^/]*const [A-Z][A-Z0-9_]*: [^=]*i32[^=]* = ";
+      names = "[[]?[A-Z][A-Z0-9_]*(, [A-Z][A-Z0-9_]*)*[]]?";
+      unseen =
+        map (line: "${reader} holds a line no status can be read from: ${builtins.toJSON (bare line)}")
+          (
+            lib.filter (
+              line:
+              builtins.match "${typed}.*" line != null
+              && builtins.match (constant "i32" number "[A-Z][A-Z0-9_]*") line == null
+              && builtins.match "${typed}${names};.*" line == null
+            ) lines
+          );
       kept = ends "Kept";
       keep =
         if kept ? why then
@@ -285,11 +333,29 @@ in
                 lib.filterAttrs (name: paired: paired != way && ((holds name).value or null) == value) decided
               );
             in
-            lib.optional (
-              as != [ ]
-            ) "${node} ends ${way} with ${value}, which pineapple reads as ${lib.concatStringsSep ", " as}"
+            lib.optional (as != [ ]) (
+              # A keep that ends 0 stays a keep: it is the other ending,
+              # brought to 0 with its constant, that is seen no longer.
+              if way == "Kept" && value == "0" then
+                "${node} ends Kept with 0, which pineapple holds as ${lib.concatStringsSep ", " as} too,"
+                + " an ending it then never sees: a run that ended 0 is a keep to it or no answer"
+              else
+                "${node} ends ${way} with ${value}, which pineapple reads as ${lib.concatStringsSep ", " as}"
+            )
           ) (lib.unique values)
         ) (removeAttrs statuses [ "Dropped" ])
+      );
+      # Each way pineapple names, by each status it ends with that the
+      # program ends with outside the match.
+      outside = lib.concatLists (
+        lib.mapAttrsToList (
+          name: way:
+          map (
+            value:
+            "${node} ends ${way} with ${value}, which mycelium ends with however else it fails,"
+            + " so pineapple would read each such failure as ${name}"
+          ) (lib.filter (value: lib.elem value beyond) (lib.unique (statuses.${way} or [ ])))
+        ) decided
       );
     in
     if missing != [ ] then
@@ -302,6 +368,7 @@ in
       lib.filter (why: why != null) (
         lib.mapAttrsToList short decided
         ++ unpaired
+        ++ unseen
         ++ [
           keep
           word
@@ -309,6 +376,7 @@ in
         ]
         ++ echoed
         ++ taken
+        ++ outside
         ++ strange
       );
 }
