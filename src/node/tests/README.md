@@ -160,7 +160,8 @@ areas sharing one would hide one from a reader:
   can't say of, gives no answer of or can't be asked of is told as
   before, saying which, and never counted or worded as a loss. A
   lane whose id a presence naming this machine goes by is told on
-  `ended` alone.
+  `ended` alone, and one hushed so is asked anew once that presence
+  goes.
 - `starts_of.rs`: a room's starts stopped, resumed or listed from
   where the person works. The node there hands the ask to the link
   that reaches the room now, for the person alone; the room's node
@@ -636,7 +637,8 @@ areas sharing one would hide one from a reader:
   claims a fence and a background host, and for one idle that
   says its window long out of focus. And a word under this
   machine's own name carries no lost lane on, gone or standing,
-  and one that stays holds back a loss no machine can confirm.
+  and one that stays holds back a loss no machine can confirm;
+  once it goes, its lane's going settles anew.
 - `names_folded.rs`: whose a name is where two sessions say it, as
   the node's ties name cells. A holder elsewhere keeps its own
   address from a session here that holds no subject, one that

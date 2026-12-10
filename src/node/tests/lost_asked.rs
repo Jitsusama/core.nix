@@ -546,3 +546,55 @@ async fn a_lane_a_word_of_here_shuts_out_is_told_to_nobody_on_any_word_but_ended
         "and neither is told as ended to anybody"
     );
 }
+
+// Our council on that mend (000269, 10 December 2026): a hush made
+// while the word of here stood outlived it. On main the file kept
+// the lane's machine from being asked at all, so once it went the
+// going was known anew, settled, and tern's node was asked and its
+// answer told. A lane hushed under the file is no different once
+// the file is gone: the look that finds it gone knows the going
+// anew, and past the settle tern is asked once more and what it
+// can't say is told as of any lane.
+#[tokio::test]
+async fn a_lane_hushed_while_a_word_of_here_shut_it_out_is_asked_anew_once_that_word_goes() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "n1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    gone_from_tern(&store, ("0n01", "LANE01"), "n1");
+    names_skiff(&store, ("0n01", "LANE01"));
+
+    let (skiff, (mut lines, mut writing)) = skiff_linked(dir.path(), &store, &terns_end()).await;
+    let asked = heard(&mut lines).await;
+    let unknown = json!({"0n01": {"is": "unknown"}});
+    said(&mut writing, &answer(&asked, &unknown)).await;
+    let hushed = || {
+        (crate::lines::said().iter())
+            .any(|line| line.contains("0n01") && line.ends_with("is told as ended to nobody"))
+    };
+    looks_until(&skiff, 1, hushed).await;
+
+    store.remove_presence("0n01", "skiff").expect("let go");
+    looks_in(&skiff, 2);
+    assert_eq!(
+        told_lost(&store),
+        Vec::<String>::new(),
+        "the look that finds it gone tells nothing: the going settles anew"
+    );
+    looks_in(&skiff, 13);
+    let again = heard(&mut lines).await;
+    assert_eq!(
+        again["asked"],
+        json!({"Stands": {"sessions": ["0n01"]}}),
+        "settled, tern is asked of it once more"
+    );
+    said(&mut writing, &answer(&again, &unknown)).await;
+    looks_until(&skiff, 13, || !told_lost(&store).is_empty()).await;
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "its starter is told once: {told:?}");
+    let lane = listed(&told[0], "LANE01");
+    assert!(
+        lane.contains("on tern, held n1,") && lane.contains("couldn't say (`unknown`)"),
+        "as of any lane tern can't say of: {lane}"
+    );
+}
