@@ -161,24 +161,88 @@ async fn a_sprout_beside_is_answered_the_address_its_lane_is_present_as() {
 }
 
 // The same row: a session's hold is its own presence's word, so
-// where two say the lane's hold, one busy and one idle, which is the
+// where two say the lane's hold, both idle here, which is the
 // lane's own can't be told, and the answer says neither. The word is
 // left out, as an answer from before it leaves it.
 #[tokio::test]
 async fn a_sprout_beside_is_answered_no_address_where_two_sessions_say_its_hold() {
+    assert_eq!(
+        answered_where(&[("T7A7A7", "idle"), ("SECOND", "idle")]).await,
+        sprouted_as(None),
+        "neither session's address, and no word for one"
+    );
+}
+
+/// What a cell that sprouts a lane on tern is answered where tern's
+/// link tells `sessions` in the lane's hold, each by its address and
+/// how it says it stands: `busy`, `idle` or `parked`.
+async fn answered_where(sessions: &[(&str, &str)]) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _given, _book) = skiff_beside_rooms(dir.path());
     let _ends = room.asks.ending_as("tern", "7a7a7a7a", None);
-    lane_present(&room.store, "tern", "7a7a7a7a", false);
-    let mut second = presence("lane-second", "SECOND");
-    second[crate::mesh::HELD_AS] = json!("7a7a7a7a");
-    second["state"] = json!("idle");
-    room.store.start_elsewhere("lane-second", "tern", second);
+    for (address, state) in sessions {
+        let session = format!("lane-{address}");
+        let mut said = presence(&session, address);
+        said[crate::mesh::HELD_AS] = json!("7a7a7a7a");
+        said["state"] = json!(state);
+        room.store.start_elsewhere(&session, "tern", said);
+    }
     room.read_sessions();
+    asks_socket(&room, &sprout_on_tern()).await
+}
+
+/// A sprout on tern answered, with `address` where one is said.
+fn sprouted_as(address: Option<&str>) -> Value {
+    let mut lane = json!({"machine": "tern", "held": "7a7a7a7a"});
+    if let Some(address) = address {
+        lane["address"] = json!(address);
+    }
+    json!({"Ok": {"Sprouted": lane}})
+}
+
+// A keeper's row of 10 December 2026 on the cases above: a presence
+// that says neither `busy` nor a state is read idle, as the lane's
+// own there is, so none here held a busy session in the lane's
+// hold. One busy alone is answered as one idle alone is.
+#[tokio::test]
+async fn a_sprout_beside_is_answered_the_address_of_a_busy_session_alone_in_its_hold() {
     assert_eq!(
-        asks_socket(&room, &sprout_on_tern()).await,
-        json!({"Ok": {"Sprouted": {"machine": "tern", "held": "7a7a7a7a"}}}),
-        "neither session's address, and no word for one"
+        answered_where(&[("B7A7A7", "busy")]).await,
+        sprouted_as(Some("B7A7A7")),
+        "the busy session's own address"
+    );
+}
+
+// The same row: busy and idle are one kind to the count, so one of
+// each in the lane's hold is two, and the answer says neither.
+#[tokio::test]
+async fn a_sprout_beside_is_answered_no_address_where_one_busy_and_one_idle_say_its_hold() {
+    assert_eq!(
+        answered_where(&[("B7A7A7", "busy"), ("I7A7A7", "idle")]).await,
+        sprouted_as(None),
+        "neither the busy session's address nor the idle one's"
+    );
+}
+
+// The same row: two busy are told apart no better than two idle.
+#[tokio::test]
+async fn a_sprout_beside_is_answered_no_address_where_two_busy_sessions_say_its_hold() {
+    assert_eq!(
+        answered_where(&[("B7A7A7", "busy"), ("C7A7A7", "busy")]).await,
+        sprouted_as(None),
+        "neither busy session's address"
+    );
+}
+
+// The same row: a session parked lives no more, though it says the
+// lane's hold, so it isn't counted beside the lane's own, whose
+// address is answered still.
+#[tokio::test]
+async fn a_sprout_beside_is_answered_its_address_though_a_parked_session_says_its_hold() {
+    assert_eq!(
+        answered_where(&[("P7A7A7", "parked"), ("I7A7A7", "idle")]).await,
+        sprouted_as(Some("I7A7A7")),
+        "the idle session's address, the parked one passed over"
     );
 }
 
