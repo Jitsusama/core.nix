@@ -27,7 +27,9 @@ by its deadline:
   was copied; and after w, v and $ the portal's line says letters are
   selected, and after y the clipboard holds that line from its second word
   with the end of line, which takes Visual's cursor standing a square past
-  the line's last letter, as Vim's does;
+  the line's last letter, as Vim's does; and after "+yy it holds the whole
+  line again, which takes the portal reading a register's mark and name as
+  Vim does, where the + alone would take the cursor a line down;
 - after Space and f the finder's preview says what the cell that needs Joel
   does now, and the row of a cell that took a turn five and a half hours
   before says so, and then, no key pressed, the preview says what the node
@@ -631,7 +633,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
 
 
 def to_a_line_s_end(desk: Desk, pictures: Path) -> None:
-    """Select by letters from a line's second word to its end, and copy it with its end."""
+    """Copy a line from its second word with its end, then whole for a register."""
     held, opens = desk.held, desk.opens
     press("wv$")
     held(lambda: opens(LETTERS), "w, v and $ hadn't selected letters")
@@ -642,6 +644,11 @@ def to_a_line_s_end(desk: Desk, pictures: Path) -> None:
         f"the line's rest with its end, {TO_ITS_END!r}, wasn't on the clipboard",
     )
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
+    press('"+yy')
+    held(
+        lambda: clipboard() == YANKED,
+        f"the line copied for a register, {YANKED!r}, wasn't on the clipboard",
+    )
     press("0")
 
 

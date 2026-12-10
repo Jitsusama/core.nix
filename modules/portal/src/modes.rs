@@ -22,7 +22,8 @@
 //! is then moved through by the keys his editor moves a cursor by.
 //! `v` and `V` select from the cursor as his editor's visual mode does
 //! (modes/selecting.rs), `o` goes to a selection's other end, and `y`
-//! copies what's selected.
+//! copies what's selected, after a register's name too where it
+//! names the clipboard (modes/registered.rs).
 //!
 //! Long because each mode's keys are tested here beside them, a press
 //! at a time.
@@ -40,6 +41,7 @@ use crate::verbs;
 mod command;
 mod ending;
 mod lettered;
+mod registered;
 mod rows;
 mod selecting;
 mod wheel;
@@ -513,8 +515,12 @@ pub struct Modes {
     /// Until when what was last copied stays lit, where it still is.
     flash: Option<Instant>,
     /// What a `y` that waits for what to copy was pressed with,
-    /// read only while it's the pair's first key (modes/yanking.rs).
+    /// read only while it's the pair's first key (modes/yanking.rs),
+    /// or the count typed before a register's mark while that waits.
     yank: yanking::Waiting,
+    /// The register named after its mark, while a copy's key is
+    /// waited for (modes/registered.rs).
+    register: Option<char>,
     /// What the line asks while it asks whether to close cells, until
     /// his next key answers it or lets it go (modes/ending.rs).
     ending: Option<Vec<String>>,
@@ -543,6 +549,7 @@ impl Default for Modes {
             rows: false,
             flash: None,
             yank: (None, None),
+            register: None,
             ending: None,
         }
     }
