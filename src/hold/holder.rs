@@ -5467,6 +5467,135 @@ mod tests {
         assert_eq!(ended, Some(3), "the named command ran");
     }
 
+    /// The word of a sprout's first command that says its seed.
+    const SEED: &str = r#"QUEST_WORKFLOW_SPROUT={"v":1,"words":"mend the reef"}"#;
+
+    /// A command, as a program or its node names its next, that says as
+    /// `label` the seed its environment holds, or `none`, and runs a
+    /// shell; it resumes `session` where one is given.
+    fn says_its_seed(label: &str, session: Option<&str>) -> Vec<String> {
+        let says = concat!(
+            r#"printf "%s has [%s]\n" "$0" "#,
+            r#""$(printenv QUEST_WORKFLOW_SPROUT || echo none)"; exec sh"#,
+        );
+        let resumes = session
+            .into_iter()
+            .flat_map(|session| ["--session", session]);
+        (["sh", "-c", says, label].into_iter().chain(resumes))
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// What a held shell is typed to name `next` as its next command,
+    /// wake itself and park, so it starts again at once as `next`.
+    fn starts_again_as(next: &[String]) -> String {
+        let next = serde_json::to_string(next).expect("a command, as a program names one");
+        format!(
+            "printf '%s' '{next}' > \"$MYCELIUM_AGAIN\"; printf '{{}}' > \"$MYCELIUM_WAKE\"; exit 75\r"
+        )
+    }
+
+    /// What a session its hold gave no seed says its seed is: `none`,
+    /// or in a tester's shell that holds one itself, that one, which a
+    /// holder hands on as it does the rest of its own environment.
+    fn unseeded() -> String {
+        std::env::var("QUEST_WORKFLOW_SPROUT").unwrap_or_else(|_| "none".to_owned())
+    }
+
+    /// Holds a shell as a sprout's first command does, its seed said as
+    /// one of `env`'s words, which the node reads a seed in.
+    async fn holding_a_sprout(root: &Path) -> (PathBuf, Held, JoinHandle<io::Result<Option<i32>>>) {
+        let command = ["env", SEED, "sh"].map(str::to_owned).to_vec();
+        assert!(
+            crate::sprout::seed_hash(&command).is_some(),
+            "a command the node reads a seed in"
+        );
+        holding_in(root, Vec::new(), Given(Vec::new()), command, None).await
+    }
+
+    /// Has the sprout's first command, a shell, say the seed it was
+    /// started with, so a later start that says none is one its hold
+    /// gave none, never one whose hold had none to give.
+    async fn first_says_its_seed(window: &mut Joined) {
+        let (_, seed) = SEED.split_once('=').expect("a variable and its value");
+        window
+            .types("printf 'first has [%s]\\n' \"$QUEST_WORKFLOW_SPROUT\"\r")
+            .await;
+        window.sees(&format!("first has [{seed}]")).await;
+    }
+
+    // A lead's ruling of 10 December 2026: a sprout's seed is one word of
+    // its hold's first command, and a start made again runs the command
+    // its program named, or one named for it, in that whole command's
+    // place. The hold lays no seed of its own beside that one: keeping
+    // what a session was first given is its harness's, and a hold
+    // handing it on would give a fresh program the sprout's ask to do a
+    // second time.
+    #[tokio::test]
+    async fn a_sprout_started_again_by_its_own_word_is_given_no_seed_by_its_hold() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, holder) = holding_a_sprout(root.path()).await;
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        first_says_its_seed(&mut window).await;
+        window
+            .types(&starts_again_as(&says_its_seed("fresh", None)))
+            .await;
+        window.sees(&format!("fresh has [{}]", unseeded())).await;
+        window
+            .types(&starts_again_as(&says_its_seed("own", Some("s-1"))))
+            .await;
+        window.sees(&format!("own has [{}]", unseeded())).await;
+        window.types("exit 3\r").await;
+        assert_eq!(exited(holder).await, Some(3), "the last it named ran");
+    }
+
+    #[tokio::test]
+    async fn a_parked_sprout_woken_with_a_command_named_for_it_is_given_no_seed_by_its_hold() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, holder) = holding_a_sprout(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        first_says_its_seed(&mut window).await;
+        window.types("exit 75\r").await;
+        listed_parked(&dir, &mut changes, true).await;
+
+        assert!(
+            name_next(&dir, &held.id, &says_its_seed("named", None)).expect("a command is named"),
+            "a parked program is woken"
+        );
+        listed_parked(&dir, &mut changes, false).await;
+        window.sees(&format!("named has [{}]", unseeded())).await;
+        window.types("exit 3\r").await;
+        assert_eq!(
+            exited(holder).await,
+            Some(3),
+            "the command named for it ran"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_parked_sprout_its_node_resumes_is_given_no_seed_by_its_hold() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, holder) = holding_a_sprout(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        first_says_its_seed(&mut window).await;
+        name_resume(&dir, &held.id, &says_its_seed("resumed", Some("s-1")))
+            .expect("its resume is named");
+        window.types("exit 75\r").await;
+        listed_parked(&dir, &mut changes, true).await;
+
+        fs::write(wake(&dir, &held.id), b"{}").expect("the wake is written");
+        listed_parked(&dir, &mut changes, false).await;
+        window.sees(&format!("resumed has [{}]", unseeded())).await;
+        window.types("exit 3\r").await;
+        assert_eq!(
+            exited(holder).await,
+            Some(3),
+            "the command its node resumes it by ran"
+        );
+    }
+
     /// A journal that listens where a holder under `root` says each
     /// run's end ([`holding_in`]).
     fn journal_under(root: &Path) -> std::os::unix::net::UnixDatagram {
