@@ -1539,6 +1539,64 @@ onLinux {
         )
       );
 
+  # A machine's nodes say whether the person is at it only from a file
+  # (here.nix): by default the one the desktop's shell writes, on a Linux
+  # account that runs that shell, handed to the home realm's node and to
+  # each further realm's, since the word is of the machine. A machine
+  # that names another file is handed that one, and one told to say none,
+  # a Mac, or a node built from a source without the flag is handed
+  # none, as is an account without the shell; a source without the flag
+  # has the switch warn of it. It proves what a node is handed, not that
+  # the shell writes the file or what a node reads of it.
+  mycelium-says-here-from-the-shell-s-file =
+    holds "mycelium-says-here-from-the-shell-s-file"
+      "A Linux account that runs the desktop's shell doesn't hand each of its nodes --here-mark with the shell's file; or a machine naming another file isn't handed it; or one without the shell, one told to say none, a Mac, or a node built from a source without the flag is handed one."
+      (
+        let
+          hands = lib.hasInfix " --here-mark ";
+          # Whether a node's words hand it `file`, wherever among them.
+          handed = file: words: lib.hasInfix " --here-mark ${file} " "${words} ";
+          shells = handed "%t/quickshell-away";
+          start = home: unit: toString home.systemd.user.services.${unit}.Service.ExecStart;
+          elsewhere = both // {
+            hereMark = "/run/a-file";
+          };
+          # An account with a unit of the shell's name, standing in for
+          # the shell, which no account built here runs; told no file
+          # itself, and then told to say none.
+          beside =
+            settings:
+            account (bareNixos [
+              self.nixosModules.workstation
+              {
+                home-manager.users.someone = {
+                  jitsusama.mycelium = settings;
+                  systemd.user.services.quickshell.Service.ExecStart = "/a-shell";
+                };
+              }
+            ]);
+          shelled = beside both;
+          unsaid = beside (both // { hereMark = null; });
+          without = withoutAs elsewhere;
+          warned = home: lib.filter (lib.hasInfix "hereMark") home.warnings;
+        in
+        shells (start shelled "mycelium")
+        && shells (start shelled "mycelium-other")
+        && warned shelled == [ ]
+        && !(bothLinux ? quickshell)
+        && !(hands (start bothOn "mycelium"))
+        && !(hands otherNode)
+        && handed "/run/a-file" (start (linux elsewhere) "mycelium")
+        && !(hands (start unsaid "mycelium"))
+        && !(hands (start unsaid "mycelium-other"))
+        && !(lib.elem "--here-mark" macNode)
+        && !(hands (start without "mycelium"))
+        && map (lib.hasInfix "(stand-in-without)") (warned without) == [ true ]
+        && warned (withoutAs both) == [ ]
+        && lib.elem "    here_mark: Option<PathBuf>," (lockedLines "main.rs")
+        && !(builtins.tryEval (start (linux (both // { hereMark = "%h/a-file"; })) "mycelium")).success
+      );
+
   # The home realm's node on Linux shows the Nix builders nix-offload's
   # lists name beside the machines, the lent one among them, by the folder
   # its lender keeps its health in; a further realm's node shows none, as
@@ -11574,7 +11632,12 @@ onLinux {
         # core but this one says `--here-mark`, searched
         # as text, so by that search no node core starts
         # says the word; a word built from parts would
-        # pass it, and no check holds it. An end keeps it
+        # pass it, and no check holds it. That was so
+        # at that lock and at each since, as their
+        # records say; core hands it from here.nix on,
+        # where an account runs the desktop's shell, held
+        # by mycelium-says-here-from-the-shell-s-file.
+        # An end keeps it
         # only of the machine that made its own, as the
         # record of who a link lends to says of
         # `keep_machine`. `recall` changes, read: an
