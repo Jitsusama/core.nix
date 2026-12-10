@@ -59,8 +59,9 @@ What holds it together:
   with theirs: `theme.css`, which the home reads as it is written, the
   home's own `strip.css` and `home.css`, which home.py copies, and the
   pages' few HTML comments, the strip's markers among them.
-- **A live page with a reads-live test holds a budget**: today all six,
-  the system page, the map, murmurs, Code, the network and forage. The
+- **A live page with a reads-live test holds a budget**: today all seven,
+  the system page, the map, murmurs, Code, the network, forage and the
+  disk's page. The
   test runs in headless Chromium through the real
   server beside a stand-in daemon. It holds a first visit to a number of
   files, kilobytes and elements, and a second to every file answered
@@ -124,7 +125,10 @@ What holds it together:
    machine without the daemon neither mounts nor lists it. A page whose
    daemon a machine may lack, as the network page is mounted everywhere,
    says it isn't live and why, as the kit's `status.ts` words it, rather
-   than failing.
+   than failing. `home.nix` may not pass 800 lines, so a page whose
+   declaration would take it there keeps its option, mount, row and feed
+   in a file of its own that `home.nix` imports, as the disk's does in
+   [`disk.nix`][disk].
 3. **Prove it** in [`checks.nix`][checks]: `<page>-site-holds`, named for
    the page rather than its mount (murmurs, mounted as `web`, has
    `murmurs-site-holds`), the site built on plain looks, and, in
@@ -161,6 +165,7 @@ feed the reader trusts. Deploying it stays outside core.
 [baresheet]: ../theme/web/bare-sheet.sh
 [checks]: ./checks.nix
 [daemons]: ../../docs/daemons.md
+[disk]: ./disk.nix
 [gate]: ./src/gate.rs
 [heads]: ./heads.nix
 [kept]: ./kept-comments.sh

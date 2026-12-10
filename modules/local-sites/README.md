@@ -49,7 +49,11 @@ answers with the documents' one under its name. The forage page
 ([`modules/mycelium/forage`][forage]), served at `/forage/`, sits
 beside the mycelium module it reads, since `/mycelium/` is the map's, and
 so does the murmurs page ([`modules/mycelium/murmurs`][murmurs]), served at
-`/web/`, where the home has always listed it.
+`/web/`, where the home has always listed it. The disk's page
+([`modules/disk-guard/site`][disk]), served at `/disk/`, accounts for every
+gigabyte on a disk, fed by the disk-account daemon on a machine that says
+where its socket is (`jitsusama.local-sites.diskAccount`, in
+[`disk.nix`][disk-nix]).
 
 The build also writes the strip every one of Joel's sites opens with,
 straight after the page's skip link: the way home and that the page is an
@@ -82,6 +86,7 @@ builds, each document still loading a script file of its own.
 | Path                                | What it holds                                           |
 | ----------------------------------- | ------------------------------------------------------- |
 | [`home.nix`][module]                | the server's unit, its options, the sites and the home  |
+| [`disk.nix`][disk-nix]              | the disk's page: its mount, its row and its feed        |
 | [`package.nix`][package]            | the server's build, its tests run as it builds          |
 | [`rows-homes.nix`][rows-homes]      | what a switch refuses in the declared rows' homes       |
 | [`site.nix`][site]                  | how the kit and a live site are built and tested        |
@@ -106,6 +111,8 @@ markup alone, with no browser, holding each to the kit's head.
 
 [browsers]: ./headless-browsers.nix
 [code]: ../repos/site
+[disk]: ../disk-guard/site
+[disk-nix]: ./disk.nix
 [daemons]: ../../docs/daemons.md
 [forage]: ../mycelium/forage
 [map]: ../mycelium/site
