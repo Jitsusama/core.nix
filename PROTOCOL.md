@@ -9500,7 +9500,13 @@ the most headroom, then by name. That order is among the machines
 one step weighs, and the steps keep theirs: the best of the person's
 ground in the cloud takes a session before any worker, saturated or
 over a limit though it be, easing being there to load the cloud, and
-the reason then says how it stands. A worker takes no strict
+the reason then says how it stands. After that the reason says why
+each machine tried before the one that takes it refused, each quoted
+on one line and cut to 200 characters: eight of them at most, and no
+more than leave the reason one a room takes of a seat's own arrival,
+1024 bytes with no control or format character, the rest counted. A
+carry whose reason such a room would refuse whatever it names is not
+chosen, and the look says why. A worker takes no strict
 session, its strict fence being its own word, and one that leaves
 takes none, since a carried session lasts. A session in a turn,
 on the person's screen (its presence says `"screen": {"focused":
