@@ -36,18 +36,23 @@
 //! room lacks nothing.
 //!
 //! What a start came to is kept on its line with the boot it was
-//! asked in ([`Again`]). One that began, or was refused for a cause
-//! another ask in this boot wouldn't mend, is asked no more until
-//! the machine next boots, and the log says why once. One no
-//! machine takes now ([`may_pass`]) is asked again while the boot
+//! asked in ([`Again`]). One that began, or was refused for its
+//! line or the folder it names ([`lasts`]), is asked no more until
+//! the machine next boots, and the log says why once. One refused
+//! for anything else, as where no machine takes it now or this node
+//! couldn't start what holds it, is asked again while the boot
 //! lasts: at the first look that finds what this machine declares
 //! or lacks changed, and else after a wait that doubles from a
-//! minute to [`WAITS_MOST`] ([`Shared::due`]). The node says
+//! minute to [`WAITS_MOST`] ([`Shared::due`]), paced from this
+//! node's memory where its line can't be written. A session that
+//! ran in a fence is begun as an agent's start, so its line is
+//! passed over, marked in nothing, while the person's stop of
+//! agents' starts stands ([`Shared::stop_holds`]). The node says
 //! nothing to a session it begins.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::{Component, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -75,6 +80,14 @@ const BEGUN_EACH: usize = 3;
 const SHORT: &str = "this machine has under a fifth of its memory free, so no session the boot \
                      before this one ended is begun again at this look: each waits for a look \
                      that finds more free";
+
+/// What the log says where a look passes over the sessions that ran
+/// in a fence, since the person's stop holds agents' starts, once
+/// until a look finds it lifted.
+const STOPPED: &str = "no session the boot before this one ended that ran in a fence is begun \
+                       again at this look, since the person stopped agents starting sessions, \
+                       or whether they did can't be read: each waits for the look that finds \
+                       agents' starts resumed";
 
 /// Why a line that keeps a fence looser than strict begins nothing
 /// where another account could have written it.
@@ -166,12 +179,13 @@ fn state_of(here: &facts::Machine) -> String {
 }
 
 /// Whether `why`, what a start asked of this node was refused with,
-/// is placement's word that no machine takes it now: a cause that
-/// may pass while the boot lasts, as a full machine or one short of
-/// room. Any other refusal is of the line or its folder, which
-/// another ask in this boot wouldn't mend.
-fn may_pass(why: &str) -> bool {
-    why.starts_with("nowhere")
+/// lasts as long as this boot: `machine`, this one, has no `folder`,
+/// the one its line names, which no later ask mends. Any other
+/// refusal may pass while the boot lasts: no machine takes it now,
+/// the hour's limits on agents' starts hold it, a start of it is
+/// still going, or this node couldn't start what holds it.
+fn lasts(why: &str, machine: &str, folder: &Path) -> bool {
+    hold::start::lacks_folder(why, machine, folder)
 }
 
 /// `why` as a line keeps it and the log says it: whole where it is
@@ -187,14 +201,23 @@ fn cut(why: &str) -> String {
 }
 
 /// What paces the node's beginning of sessions again: one look at a
-/// time, and each line asked once by this run of the node, whether
-/// or not what was asked could be kept on it.
+/// time; each line that began or was refused for good asked once by
+/// this run of the node, whether or not that could be kept on it;
+/// and a waiting line whose mark couldn't be kept, by what is
+/// remembered of it here.
 #[derive(Debug, Default)]
 pub(super) struct Pace {
     /// Whether a look is beginning sessions now.
     looking: AtomicBool,
-    /// The holds whose lines this run of the node asked of.
+    /// The holds whose lines this run of the node asked of and asks
+    /// no more.
     asked: Mutex<HashSet<String>>,
+    /// What this run last asked of each hold whose line waits and
+    /// couldn't be written then, which paces it in the line's place.
+    unkept: Mutex<HashMap<String, Again>>,
+    /// Whether the log was told the person's stop holds the returns
+    /// of fenced sessions since a look last found it didn't.
+    stopped: AtomicBool,
     /// Whether the log was told the machine is short of memory since
     /// a look last found it wasn't.
     short: AtomicBool,
@@ -251,8 +274,19 @@ impl<S: Store> Shared<S> {
             let asked = asked.unwrap_or_else(PoisonError::into_inner);
             asked.contains(&line.id)
         };
+        let unkept = self.begun_again.unkept.lock();
+        let unkept = unkept.unwrap_or_else(PoisonError::into_inner).clone();
+        // A line this run couldn't write reads as it last asked it.
+        let as_asked = |line: Line| match unkept.get(&line.id) {
+            Some(again) => Line {
+                again: Some(again.clone()),
+                ..line
+            },
+            None => line,
+        };
         let ended: Vec<Line> = (lines.into_iter())
             .filter(|line| line.boot != boot)
+            .map(as_asked)
             .collect();
         // Read only where a line waits on a cause that may pass.
         let waits = |line: &Line| line.again.as_ref().is_some_and(|again| again.waits > 0);
@@ -292,7 +326,7 @@ impl<S: Store> Shared<S> {
                 self.let_go(&kept, &line, &why);
                 continue;
             }
-            if self.kept_twice(&line, &ended) {
+            if self.kept_twice(&line, &ended) || self.stop_holds(&line) {
                 continue;
             }
             if begun == BEGUN_EACH {
@@ -372,6 +406,28 @@ impl<S: Store> Shared<S> {
         Some(cut(&format!(
             "its room's record doesn't say what a session there would lack, since {fault}"
         )))
+    }
+
+    /// Whether `line` is passed over at this look: its session ran
+    /// in a fence, so its return is an agent's start
+    /// ([`Self::begin`]), and the person has stopped agents' starts,
+    /// or whether they have can't be read. Asked then it would be
+    /// refused, and the refusal kept in the book of starts at each
+    /// ask, so it is asked nothing and its line is marked in
+    /// nothing, the log saying so once until a look finds the stop
+    /// lifted. A session that ran in no fence is begun as the
+    /// person's own start, which no stop holds.
+    fn stop_holds(&self, line: &Line) -> bool {
+        if line.ran == Some(Kind::None) {
+            return false;
+        }
+        let stopped = self.starts.stopped();
+        if !stopped {
+            self.begun_again.stopped.store(false, Ordering::Release);
+        } else if !self.begun_again.stopped.swap(true, Ordering::AcqRel) {
+            said!("{STOPPED}");
+        }
+        stopped
     }
 
     /// Whether this look begins no more, since `held` says why this
@@ -598,7 +654,8 @@ impl<S: Store> Shared<S> {
         }
         let (pairs, _) = line.flags.as_chunks::<2>();
         let model = pairs.iter().find(|pair| pair[0] == "--model");
-        let mut start = self.reopening(&line.session, ran, Some(Self::begun_in(line)));
+        let folder = Self::begun_in(line);
+        let mut start = self.reopening(&line.session, ran, Some(folder.clone()));
         start.command.extend(model.into_iter().flatten().cloned());
         start.work.tolerates = marks(here);
         if starts::reopens(&start.command) != Some(line.session.as_str()) {
@@ -628,10 +685,10 @@ impl<S: Store> Shared<S> {
             Answer::Err(why) => why,
             Answer::Refused(refused) => refused.why,
         };
-        if may_pass(&why) {
-            Came::Waits(why)
-        } else {
+        if lasts(&why, &self.machine, &folder) {
             Came::Ended(why)
+        } else {
+            Came::Waits(why)
         }
     }
 
@@ -644,8 +701,9 @@ impl<S: Store> Shared<S> {
     /// was refused for good, is asked no more by this run of the
     /// node whether or not that could be kept; one that waits on a
     /// cause that may pass is asked again by what its line keeps
-    /// ([`Self::due`]), and no more by this run where that couldn't
-    /// be kept, since nothing would pace it.
+    /// ([`Self::due`]), and where that couldn't be kept by what this
+    /// run remembers of it, so a disk that refuses one write costs
+    /// no session its return.
     fn keep_asked(&self, kept: &Kept, line: Line, (boot, state): (&str, String), came: Came) {
         let session = line.session.escape_debug().to_string();
         let before = line.again.as_ref().filter(|again| again.boot == boot);
@@ -690,7 +748,7 @@ impl<S: Store> Shared<S> {
         };
         let id = line.id.clone();
         let asked = Line {
-            again: Some(again),
+            again: Some(again.clone()),
             ..line
         };
         let unkept = kept.keep(&asked).err();
@@ -700,7 +758,14 @@ impl<S: Store> Shared<S> {
                  started again before this machine next boots asks it once more: {error}"
             );
         }
-        if waits == 0 || unkept.is_some() {
+        let paced = self.begun_again.unkept.lock();
+        let mut paced = paced.unwrap_or_else(PoisonError::into_inner);
+        if waits > 0 && unkept.is_some() {
+            paced.insert(id, again);
+            return;
+        }
+        paced.remove(&id);
+        if waits == 0 {
             let asked = self.begun_again.asked.lock();
             asked.unwrap_or_else(PoisonError::into_inner).insert(id);
         }
