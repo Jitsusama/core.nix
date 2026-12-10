@@ -17,6 +17,7 @@ use super::realms::LINK_DOWN;
 use super::{Machine, asked_with, json, machine, plan, resumed, scratch};
 
 mod refused;
+mod takers;
 
 /// The name the stop of these cases is kept under here.
 const NAME: &str = "slack-C1-1.000000";

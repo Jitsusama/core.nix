@@ -23,7 +23,12 @@
 //! and a word it prints first where the act was done.
 //! The machines are asked a lot at a time, the runs a lot needs following
 //! its acts, so a machine that takes a run waits for its own lot's acts
-//! alone, never for every lot's.
+//! alone, never for every lot's, and only until it is known to take
+//! one: a machine whose run did an act after its node said the act
+//! wasn't for it is remembered while this daemon runs, and asked the
+//! run at once, beside its lot's acts and with no act of its own, until
+//! a run there fails. A node that hangs on an act then holds back no
+//! run but the first to a machine not yet known.
 //!
 //! The copy a node is handed holds only what a machine's guard reads of
 //! a stop, since the node refuses any field it doesn't know, and only
@@ -63,10 +68,12 @@
 //! landing after the drop, would stand there with no record here to
 //! resume it by.
 //!
-//! The road is chosen afresh at each ask, by the answer, and nothing
-//! notes which a copy took. A machine made for agents fails every run,
-//! and one of Joel's own doesn't take the act from a machine that
-//! never made it, so no machine known takes both. Should the mycelium
+//! The road is chosen by the answer, and nothing is written of which a
+//! copy took: what is remembered of a machine is that a run there did
+//! an act, and only while this daemon runs. A machine made for agents
+//! fails every run, so it is never remembered as taking one, and one
+//! of Joel's own doesn't take the act from a machine that never made
+//! it, so no machine known takes both. Should the mycelium
 //! here go back to one from before the act while a node holds a copy,
 //! that copy's resume would be a run, which never starts there: the
 //! copy would stand, its machine stopped, until the mycelium here was
@@ -75,6 +82,7 @@
 //! has the act. A pineapple from before this road leaves a copy
 //! standing the same way, since the run is all it asks.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use serde_json::{Map, Value, json};
@@ -177,6 +185,12 @@ pub(super) const HERE_SAID: &str = "mycelium here, asked the act first, said ";
 
 /// What a copy's words end with where they were cut.
 pub(super) const CUT: &str = " ...";
+
+/// The machines known to take a run, by realm and name: each whose run
+/// did an act after its node said the act wasn't for it, until a run
+/// there fails. Kept in memory only, since a restart asking each its
+/// act once more costs an ask a machine.
+pub(super) type Takers = BTreeSet<(Option<String>, String)>;
 
 /// What a machine is asked of the stop kept here under a name.
 #[derive(Clone, Copy)]
@@ -319,13 +333,17 @@ fn ended(why: &str) -> Option<i32> {
 /// it kept no folder, something on the way was from before the act, or
 /// the client here read no act: a
 /// machine made for agents fails every run, and what was said of the
-/// act is then what there is to mend.
+/// act is then what there is to mend. A machine among `takers` is
+/// asked the run alone, beside its lot's acts; one whose run does the
+/// act its node left to it joins them, and one of them whose run
+/// fails is one no longer.
 pub(super) fn give(
     here: Here<'_>,
     runs: &mut dyn Runs,
     at: &[Reached],
     name: &str,
     act: Act<'_>,
+    takers: &mut Takers,
 ) -> Vec<Result<(), Failed>> {
     let Some(mycelium) = &here.plan.mycelium else {
         let unnamed = "this machine names no mycelium to reach it";
@@ -346,50 +364,87 @@ pub(super) fn give(
         // Read as each lot is put, so a lot that follows one that hung
         // isn't stamped as sent before the hang.
         let sent = reach::now_from(runs, here.at);
-        let (acts, done): (Vec<Vec<String>>, Vec<&str>) =
-            lot.iter().map(|one| asked(act, name, one, sent)).unzip();
-        let read: Vec<Answer> = all(runs, mycelium, &acts)
+        let mut run = |one: &Reached| {
+            let script = script.get_or_insert_with(|| match act {
+                Act::Keep(record) => super::script(name, record, here.host),
+                Act::Drop => taken_away(name),
+            });
+            reach::run_there(&one.machine, one.realm.as_deref(), script.clone())
+        };
+        // The word that says an act done, or none for a machine known
+        // to take the run, which is asked that in the act's place.
+        let (first, done): (Vec<Vec<String>>, Vec<Option<&str>>) = lot
+            .iter()
+            .map(|one| {
+                if takers.contains(&taker(one)) {
+                    return (run(one), None);
+                }
+                let (args, done) = asked(act, name, one, sent);
+                (args, Some(done))
+            })
+            .unzip();
+        let read: Vec<Answer> = all(runs, mycelium, &first)
             .into_iter()
             .zip(done)
-            .map(|(answer, done)| read(answer, done, &unstarted))
+            .map(|(answer, done)| match (answer, done) {
+                (answer, Some(done)) => read(answer, done, &unstarted),
+                (Ok(_), None) => Answer::Done,
+                (Err(why), None) => Answer::Failed(run_failed(&why, None, &unstarted)),
+            })
             .collect();
         let unkept: Vec<Vec<String>> = lot
             .iter()
             .zip(&read)
             .filter(|(_, answer)| matches!(answer, Answer::Unkept(_)))
-            .map(|(one, _)| {
-                let script = script.get_or_insert_with(|| match act {
-                    Act::Keep(record) => super::script(name, record, here.host),
-                    Act::Drop => taken_away(name),
-                });
-                reach::run_there(&one.machine, one.realm.as_deref(), script.clone())
-            })
+            .map(|(one, _)| run(one))
             .collect();
-        let mut ran = all(runs, mycelium, &unkept).into_iter();
-        answers.extend(read.into_iter().map(|answer| {
-            match answer {
+        let mut after = all(runs, mycelium, &unkept).into_iter();
+        for (one, answer) in lot.iter().zip(read) {
+            answers.push(match answer {
                 Answer::Done => Ok(()),
-                Answer::Failed(failed) => Err(failed),
-                Answer::Unkept(node) => ran
-                    .next()
-                    .unwrap_or_else(|| Err("nothing ran".to_owned()))
-                    .map(|_| ())
-                    .map_err(|why| Failed {
-                        alone: why.starts_with(&unstarted),
-                        refused: false,
-                        never_ran: reach::didnt_run(&why),
-                        // The run's words cut on their own where the
-                        // two are long, so the journal's line keeps
-                        // how the run ended and who said the rest.
-                        why: node.map_or_else(
-                            || reach::without_begun(&why),
-                            |said| followed(&reach::without_begun(&why), BROKE, &said),
-                        ),
-                    }),
-            }
-        }));
+                Answer::Failed(failed) => {
+                    // Its run failed, where it was known to take one, so
+                    // its node is asked first again.
+                    takers.remove(&taker(one));
+                    Err(failed)
+                }
+                Answer::Unkept(said) => {
+                    let nothing = || Err("nothing ran".to_owned());
+                    match after.next().unwrap_or_else(nothing) {
+                        Ok(_) => {
+                            takers.insert(taker(one));
+                            Ok(())
+                        }
+                        Err(why) => Err(run_failed(&why, said, &unstarted)),
+                    }
+                }
+            });
+        }
     }
     answers
+}
+
+/// The name a machine is known by among those that take a run.
+fn taker(one: &Reached) -> (Option<String>, String) {
+    (one.realm.clone(), one.machine.clone())
+}
+
+/// How a run that failed saying `why` failed, told with what was
+/// `said` of the act before it, where anything was.
+fn run_failed(why: &str, said: Option<String>, unstarted: &str) -> Failed {
+    let run = reach::without_begun(why);
+    Failed {
+        alone: why.starts_with(unstarted),
+        refused: false,
+        never_ran: reach::didnt_run(why),
+        // The run's words cut on their own where the two are long, so
+        // the journal's line keeps how the run ended and who said the
+        // rest.
+        why: match said {
+            Some(said) => followed(&run, BROKE, &said),
+            None => run,
+        },
+    }
 }
 
 /// Runs `mycelium` with each of `asked` together, or nothing where none
@@ -411,7 +466,7 @@ mod tests {
 
     use super::{
         ACT_SAID, Act, Answer, CUT, DROPPED, HERE_SAID, KEPT, NODE_SAID, Reached, WORDS_MOST,
-        asked, copy, read,
+        asked, copy, read, taker,
     };
 
     /// How `answer` to an act that prints `done` reads: which way, and
@@ -477,6 +532,23 @@ mod tests {
             "a stop resumed is a keep of its copy as resumed, so a node holds what refuses \
              the stop sent before it; one kept here no longer is a drop by name, and a \
              name that opens with a dash comes after the options' end"
+        );
+    }
+
+    #[test]
+    fn a_machine_known_to_take_a_run_is_known_so_in_its_realm_alone() {
+        let known = |realm: Option<&str>| {
+            taker(&Reached {
+                machine: "mac".to_owned(),
+                realm: realm.map(str::to_owned),
+                asked: true,
+            })
+        };
+        assert_ne!(
+            known(None),
+            known(Some("work")),
+            "a machine of the same name in another realm is another machine, whose \
+             node is still asked first"
         );
     }
 
