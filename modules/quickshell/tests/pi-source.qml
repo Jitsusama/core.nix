@@ -126,6 +126,22 @@ QtObject {
             parkedAt(false)?.reachable]);
         expect("one parked out of reach keeps no way in",
             outSays === JSON.stringify([false, null, true]), outSays);
+        // A session writes its own presence: an address out of an
+        // address's shape is none, and a session whose first, its own, is
+        // out of it is passed over, as one naming none is.
+        const odd = addresses => ({ state: "idle", standing: "running", here: true,
+            at: "2026-11-08T01:00:00Z", presence: { session: "s", addresses } });
+        const named = { "session:s-fits": odd(["A012", "skiff7", "ABCDEFGHIJKL"]),
+            "session:s-odd": odd(["SKI\nFF", "A013"]),
+            "session:s-own": odd(["A014", "SKI\nFF", "\u017fKIFF", "A-B", "", 7,
+                "ABCDEFGHIJKLM", "A015"]) };
+        const going = Pi.sorted(named).live;
+        const goes = JSON.stringify(going.map(one => one.presence.addresses));
+        expect("a session goes by its addresses of an address's shape, none by a misshapen first",
+            goes === JSON.stringify([["A012", "skiff7", "ABCDEFGHIJKL"], ["A014", "A015"]]),
+            goes);
+        expect("and one whose every address fits is kept as it came",
+            going[0].presence === named["session:s-fits"].presence, goes);
 
         const records = Pi.sessions(sorted, "skiff");
         const of = id => records.find(one => one["gen_ai.conversation.id"] === id);

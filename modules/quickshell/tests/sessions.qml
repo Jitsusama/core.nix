@@ -451,6 +451,16 @@ ShellRoot {
         });
         expect("an act of his steered to a session says he was at it, refused or not",
             root.visits[root.visits.length - 1] === "FARAWY", root.visits.join(" "));
+        // The long s reads as S in capitals: steered by, it would go to
+        // the session at the S, and say he was at that one.
+        let odd = null;
+        Sessions.steer("\u017farawy", { act: "pause" }, (put, answer, sent) => {
+            odd = [put, answer, sent];
+        });
+        expect("a steer by a name out of an address's shape is told unsent at once, he at none",
+            JSON.stringify(odd) === "[false,null,false]"
+                && root.visits[root.visits.length - 1] === "FARAWY",
+            JSON.stringify([odd, root.visits.slice(-2)]));
     }
     // What the refused steer's caller was told: not put, the node's
     // refusal, and sent, so a caller tells it from one never sent.

@@ -5217,13 +5217,24 @@ Singleton {
     // it, and one unsent never left the shell, both apart from a refusal.
     signal unsteered(var session, string why, string act)
     function steer(address, fields, then) {
-        visit(address);
+        // He was at none by a name out of an address's shape, which
+        // names no session (PiSource.capitals).
+        visit(PiSource.capitals(address));
         steerUnasked(address, fields, then);
     }
     // The same of the shell's own, which is no going there of Joel's: a
     // session reopened told to carry on.
     function steerUnasked(address, fields, then) {
-        const upper = String(address).toUpperCase();
+        const upper = PiSource.capitals(address);
+        // One out of an address's shape names no session: nothing is
+        // sent, no row is told it was refused, and its caller hears it
+        // was neither put nor sent.
+        if (upper === "") {
+            console.warn("sessions: no steer is sent by an address out of an address's shape");
+            if (then)
+                then(false, null, false);
+            return;
+        }
         const sent = PiSource.reaches();
         PiSource.steer(upper, fields, answer => {
             const put = steered(upper, answer, fields?.act ?? "");
@@ -5935,7 +5946,7 @@ Singleton {
                 { at: Date.now(), asked: true }) }));
         if (!session?.address)
             return;
-        const upper = String(session.address).toUpperCase();
+        const upper = PiSource.capitals(session.address);
         PiSource.steer(upper, { act: "wake" }, answer => {
             if (!reopensUnwoken(session, answer))
                 steered(upper, answer, "wake");
