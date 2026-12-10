@@ -31362,6 +31362,8 @@ mod tests {
     mod from_demand;
     // And a room saying how the take of the build it runs went.
     mod starts_of;
+    // And the person's stop of agents' starts reaching the rooms.
+    mod rooms_stopped;
     mod stood_asked;
     mod stops;
     mod stops_asked;

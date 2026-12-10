@@ -1,0 +1,272 @@
+//! The tests of the person's stop of agents' starts, said where they
+//! work, reaching the rooms that machine's links reach: each is
+//! stopped with it, one that links while it stands is stopped as it
+//! links, and their resume lets go the rooms it stopped and no other.
+//!
+//! The person stops agents starting sessions by one word at the node
+//! of the machine they work at. Until 10 December 2026 that word
+//! stopped that machine's starts alone: whatever stopped every room
+//! had to ask each by name, and again each time one linked, and
+//! nothing kept which rooms the person had stopped by name before.
+
+use tokio::io::{BufReader, Lines};
+use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
+
+use super::carried::{asks_to_carry, carried, handed, heard, said};
+use super::*;
+
+/// The node of skiff, where the person works, its asker judged the
+/// person, keeping its starts' stop and what is beside it in a
+/// state folder under `dir`, as a node started there again would
+/// read them.
+fn works_here(dir: &Path) -> Shared<Memory> {
+    let state = dir.join("state");
+    fs::create_dir_all(&state).expect("its state folder is made");
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let (to_dial, _) = mpsc::unbounded_channel();
+    let given = Given {
+        runs: run::Given::at(&state),
+        ..bare(dir.join("steer"), None)
+    };
+    let node = (membership.hello(), dir.join("node"));
+    let mut shared = Shared::of(Memory::default(), node, given, to_dial).0;
+    shared.vouched = Some(Arc::new(Vouched {
+        by: By::Person,
+        charged: None,
+        unfenced: None,
+        sprouted_from: None,
+    }));
+    shared
+}
+
+/// A link to wren that says it carries an ask of a room's starts and
+/// a stop's record.
+fn carries() -> Value {
+    json!({"Carry": {"machine": "wren", "reopens": true, "starts_of": true, "stops": true}})
+}
+
+/// `shared` as its node serves the person's own login: this process,
+/// told by a stand-in for `/proc` as a shell in the person's
+/// terminal.
+fn persons(shared: &Shared<Memory>) -> Shared<Memory> {
+    let procs = shared.node.with_file_name("persons-proc");
+    let own = procs.join(std::process::id().to_string());
+    fs::create_dir_all(&own).expect("its folder is made");
+    fs::write(own.join("status"), "Name:\tsh\nPPid:\t1\n").expect("its status is written");
+    fs::write(
+        own.join("cgroup"),
+        "0::/user.slice/user-1000.slice/user@1000.service/session.slice/kitty.scope\n",
+    )
+    .expect("its group is written");
+    let mut person = shared.clone();
+    person.processes = Arc::new(Processes::Folder(procs));
+    person
+}
+
+/// What the node answers the person's own login asking `act` of the
+/// starts agents ask of it.
+async fn starts(person: &Shared<Memory>, act: &str) -> Value {
+    tokio::time::timeout(
+        PATIENCE,
+        asks_to_carry(person, &json!({"Starts": {"act": act}})),
+    )
+    .await
+    .expect("the person is answered in time")
+}
+
+/// How the node says its own starts stand.
+fn stand(stopped: bool) -> Value {
+    json!({"Ok": {"Starts": {"stopped": stopped, "newest": []}}})
+}
+
+/// The next ask the link is handed, which must be ask `ask`, to
+/// `act` wren's starts; wren's link answers that they `stand` so.
+async fn asked_and_answers(
+    (lines, writing): &mut (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf),
+    (ask, act): (u64, &str),
+    stand: &str,
+) {
+    assert_eq!(
+        heard(lines).await,
+        json!({"ask": ask, "asked": {"StartsOf": act}}),
+        "the link that reaches wren is handed it"
+    );
+    let there = json!({"Ok": {"StartsOf": {"machine": "wren", "ended": {stand: {"newest": []}}}}});
+    said(writing, &json!({"ask": ask, "reply": there})).await;
+}
+
+/// Wren's link asked to stop its starts with this machine's, as the
+/// stop said here reaches it: it says they are allowed, is asked to
+/// stop them and says they are stopped. The two are asks `first` and
+/// the one after.
+async fn stopped_with_ours(
+    link: &mut (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf),
+    first: u64,
+) {
+    asked_and_answers(link, (first, "list"), "allowed").await;
+    asked_and_answers(link, (first + 1, "stop"), "stopped").await;
+}
+
+/// Holds that the next thing the link is handed is ask `ask` and is
+/// what the person asks of wren by name now, a stop's record
+/// dropped: so the node asked wren nothing of its starts meanwhile.
+async fn asked_nothing_before(
+    shared: &Shared<Memory>,
+    (lines, _): &mut (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf),
+    ask: u64,
+) {
+    let asked = json!({"Stops": {"machine": "wren", "act": {"drop": "stop-1"}}});
+    let mut asking = std::pin::pin!(asks_to_carry(shared, &asked));
+    assert_eq!(
+        handed(lines, &mut asking).await,
+        json!({"ask": ask, "asked": {"Stops": {"drop": "stop-1"}}}),
+        "wren was asked nothing of its starts before this"
+    );
+}
+
+#[tokio::test]
+async fn the_persons_stop_where_they_work_stops_each_room_a_link_reaches_till_their_resume() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut link = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    stopped_with_ours(&mut link, 0).await;
+    assert_eq!(starts(&person, "resume").await, stand(false));
+    asked_and_answers(&mut link, (2, "resume"), "allowed").await;
+    // Let go once: a second resume owes the room nothing.
+    assert_eq!(starts(&person, "resume").await, stand(false));
+    asked_nothing_before(&shared, &mut link, 3).await;
+}
+
+#[tokio::test]
+async fn a_room_found_stopped_is_left_stopped_at_the_persons_resume() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut link = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    // The person stopped it by name before, or another word did:
+    // this stop did not, so its resume is not this room's.
+    asked_and_answers(&mut link, (0, "list"), "stopped").await;
+    assert_eq!(starts(&person, "resume").await, stand(false));
+    asked_nothing_before(&shared, &mut link, 1).await;
+}
+
+#[tokio::test]
+async fn a_room_that_links_while_the_stop_stands_is_stopped_as_it_links() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    let mut link = carried(&shared, &carries()).await;
+    stopped_with_ours(&mut link, 0).await;
+    // And the same link is asked no second time, whatever else links.
+    let _other = carried(
+        &shared,
+        &json!({"Carry": {"machine": "tern", "reopens": true}}),
+    )
+    .await;
+    asked_nothing_before(&shared, &mut link, 2).await;
+}
+
+#[tokio::test]
+async fn a_room_out_of_reach_at_the_resume_is_let_go_as_it_links_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut link = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    stopped_with_ours(&mut link, 0).await;
+    drop(link);
+    assert_eq!(starts(&person, "resume").await, stand(false));
+    let mut again = carried(&shared, &carries()).await;
+    asked_and_answers(&mut again, (0, "resume"), "allowed").await;
+}
+
+#[tokio::test]
+async fn a_room_the_person_resumed_by_name_stays_resumed_as_it_links_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut link = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    stopped_with_ours(&mut link, 0).await;
+    // The person lets wren alone start again, by name, while the
+    // stop stands where they work.
+    let by_name = json!({"StartsOf": {"machine": "wren", "act": "resume"}});
+    let mut asking = std::pin::pin!(asks_to_carry(&shared, &by_name));
+    assert_eq!(
+        handed(&mut link.0, &mut asking).await,
+        json!({"ask": 2, "asked": {"StartsOf": "resume"}}),
+    );
+    let there =
+        json!({"Ok": {"StartsOf": {"machine": "wren", "ended": {"allowed": {"newest": []}}}}});
+    said(&mut link.1, &json!({"ask": 2, "reply": there.clone()})).await;
+    assert_eq!(tokio::time::timeout(PATIENCE, asking).await, Ok(there));
+    drop(link);
+    let mut again = carried(&shared, &carries()).await;
+    asked_nothing_before(&shared, &mut again, 0).await;
+    // Nor does the resume said where they work ask it anything: it
+    // stopped nothing there that still stands.
+    assert_eq!(starts(&person, "resume").await, stand(false));
+    asked_nothing_before(&shared, &mut again, 1).await;
+}
+
+#[tokio::test]
+async fn a_room_the_person_stopped_by_name_stays_stopped_at_their_resume() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut link = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    stopped_with_ours(&mut link, 0).await;
+    // Stopped by name too, while the stop stands where they work:
+    // from then it is the person's by name, and the resume said
+    // where they work leaves it stopped.
+    let by_name = json!({"StartsOf": {"machine": "wren", "act": "stop"}});
+    let mut asking = std::pin::pin!(asks_to_carry(&shared, &by_name));
+    assert_eq!(
+        handed(&mut link.0, &mut asking).await,
+        json!({"ask": 2, "asked": {"StartsOf": "stop"}}),
+    );
+    let there =
+        json!({"Ok": {"StartsOf": {"machine": "wren", "ended": {"stopped": {"newest": []}}}}});
+    said(&mut link.1, &json!({"ask": 2, "reply": there.clone()})).await;
+    assert_eq!(tokio::time::timeout(PATIENCE, asking).await, Ok(there));
+    assert_eq!(starts(&person, "resume").await, stand(false));
+    asked_nothing_before(&shared, &mut link, 3).await;
+}
+
+#[tokio::test]
+async fn a_stop_said_twice_asks_a_room_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut link = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    stopped_with_ours(&mut link, 0).await;
+    assert_eq!(starts(&person, "stop").await, stand(true));
+    asked_nothing_before(&shared, &mut link, 2).await;
+}
+
+#[tokio::test]
+async fn a_node_started_again_lets_go_at_the_resume_the_room_the_one_before_stopped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let before = works_here(dir.path());
+    let mut link = carried(&before, &carries()).await;
+    assert_eq!(starts(&persons(&before), "stop").await, stand(true));
+    stopped_with_ours(&mut link, 0).await;
+    drop(link);
+    // Another node on the same state folder, as after a restart: the
+    // stop stands, and which room it reached is read back.
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let mut again = carried(&shared, &carries()).await;
+    assert_eq!(starts(&person, "list").await, stand(true));
+    assert_eq!(starts(&person, "resume").await, stand(false));
+    asked_and_answers(&mut again, (0, "resume"), "allowed").await;
+}
