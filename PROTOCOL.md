@@ -11481,9 +11481,10 @@ past 402 bytes is no line whatever it opens with. A word in the
 configuration that is no such line is left out and spoils nothing
 else. A file that stands there and is no such line, a link and a
 pipe among them, leaves nothing said, the configuration's own word
-neither, and the node's log names it with why at each reading. A
-node that orders a carry to this machine copies the line to the
-session it tells (A Carry an Orchestrator Orders).
+neither, and the node's log names it with why, once while it says
+none for that reason. A node that orders a carry to this machine
+copies the line to the session it tells (A Carry an Orchestrator
+Orders).
 Where true, `takes_carries` says a worker takes carried sessions, as
 one made to take load off the person's machines does: a carry to a
 worker that doesn't say so is refused (Carrying a Quest), and one of

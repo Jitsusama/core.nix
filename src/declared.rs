@@ -271,9 +271,26 @@ pub const CARRY_TAKES_LONGEST: usize = 400;
 /// none otherwise.
 #[must_use]
 pub fn carry_takes_read(said: &str) -> Option<String> {
+    carry_takes_line(said).ok()
+}
+
+/// `said` as [`carry_takes_read`] reads it, or why it is no such
+/// line, as the log says it of a file that holds it.
+fn carry_takes_line(said: &str) -> Result<String, String> {
     let line = said.trim();
-    let fits = (1..=CARRY_TAKES_LONGEST).contains(&line.len());
-    (fits && !line.chars().any(escaped)).then(|| line.to_owned())
+    if line.is_empty() {
+        return Err("holds no line".to_owned());
+    }
+    if line.contains('\n') {
+        return Err("holds more than one line".to_owned());
+    }
+    if line.len() > CARRY_TAKES_LONGEST {
+        return Err(format!("holds a line past {CARRY_TAKES_LONGEST} bytes"));
+    }
+    if line.chars().any(escaped) {
+        return Err("holds a character that ends a line or steers how one shows".to_owned());
+    }
+    Ok(line.to_owned())
 }
 
 /// What such a program takes as declared, or none where it is no line
@@ -304,6 +321,10 @@ fn carry_takes_beside(beside: &Path) -> Option<Result<String, String>> {
     match rustix::fs::open(beside, flags, Mode::empty()) {
         Ok(opened) => Some(carry_takes_within(fs::File::from(opened))),
         Err(rustix::io::Errno::NOENT) => None,
+        // What a link named last is opened as, where none is followed.
+        Err(rustix::io::Errno::LOOP | rustix::io::Errno::MLINK) => {
+            Some(Err("is a link, which is never followed".to_owned()))
+        }
         Err(error) => Some(Err(format!(
             "can't be opened as a file of its own: {}",
             io::Error::from(error)
@@ -330,12 +351,46 @@ fn carry_takes_within(opened: fs::File) -> Result<String, String> {
             "runs past the {CARRY_TAKES_FILE_MOST} bytes a line of it may"
         ));
     }
-    std::str::from_utf8(&said)
-        .ok()
-        .and_then(carry_takes_read)
-        .ok_or_else(|| {
-            format!("holds no one line of {CARRY_TAKES_LONGEST} bytes at most, plainly written")
-        })
+    let said =
+        std::str::from_utf8(&said).map_err(|_| "holds bytes that are no UTF-8".to_owned())?;
+    carry_takes_line(said)
+}
+
+/// What this process last read a file named [`CARRY_TAKES`] as
+/// saying no line by, as the log was told it ([`takes_fault_anew`]).
+#[cfg(not(test))]
+static TAKES_FAULT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+#[cfg(test)]
+thread_local! {
+    /// As a process's, kept by a test's thread for itself, as it keeps
+    /// its lines, so no test spends what another counts on.
+    static TAKES_FAULT: std::cell::RefCell<Option<String>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// `fault`, what this reading says of a file named [`CARRY_TAKES`]
+/// that says no line, where the log is to be told it: the reading
+/// before said no such thing, or another. A node reads its
+/// configuration at each measuring and each start, so a file that
+/// says none is told of once while it says none for the one reason,
+/// and again once that changed or a reading between found a line or
+/// no file. It keeps one configuration's, as a process reads one.
+fn takes_fault_anew(fault: Option<String>) -> Option<String> {
+    let anew = |kept: &mut Option<String>| {
+        let says = fault.is_some() && *kept != fault;
+        kept.clone_from(&fault);
+        says
+    };
+    #[cfg(not(test))]
+    let says = anew(
+        &mut TAKES_FAULT
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    );
+    #[cfg(test)]
+    let says = TAKES_FAULT.with_borrow_mut(anew);
+    fault.filter(|_| says)
 }
 
 /// How a start cuts a tree of its own here ([`Declared::trees`]).
@@ -1189,16 +1244,22 @@ pub fn read(file: &Path) -> Option<Declared> {
     // the program it speaks of says it anew with nothing else touched:
     // one that stands and says no line leaves no older word standing.
     let beside = file.with_file_name(CARRY_TAKES);
-    match carry_takes_beside(&beside) {
-        None => {}
-        Some(Ok(takes)) => declared.carry_takes = Some(takes),
+    let fault = match carry_takes_beside(&beside) {
+        None => None,
+        Some(Ok(takes)) => {
+            declared.carry_takes = Some(takes);
+            None
+        }
         Some(Err(why)) => {
             declared.carry_takes = None;
-            said!(
+            Some(format!(
                 "{} {why}, so this machine says nothing of what a carry's program takes here",
                 beside.display()
-            );
+            ))
         }
+    };
+    if let Some(fault) = takes_fault_anew(fault) {
+        said!("{fault}");
     }
     for line in declared
         .kept_lively
