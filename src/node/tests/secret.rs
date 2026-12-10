@@ -17,7 +17,11 @@ fn canary_said() -> [String; 3] {
     [
         CANARY.to_owned(),
         STANDARD.encode(CANARY),
-        CANARY.bytes().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>().concat(),
+        CANARY
+            .bytes()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<Vec<_>>()
+            .concat(),
     ]
 }
 
