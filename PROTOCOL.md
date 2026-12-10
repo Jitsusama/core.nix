@@ -15763,7 +15763,8 @@ nobody otherwise. Until 10 December 2026 one look at it standing
 kept a lane's going from another machine as a move on, and until
 later that day it held the telling back for as long as it stood,
 whatever that node would have answered: no link lets such a file
-go. The two times are
+go but its own machine's word of a session the file says was
+relayed from it. The two times are
 two machines' clocks, so a move on quicker than they differ is not
 seen as one, and a lane that ends where it landed so is told as
 lost where it left; and a word from before the going, under a clock
@@ -15934,10 +15935,19 @@ its machine would refuse the whole ask for; the log says once
 presence that names this machine keeps any other machine's word
 of it out, so its lane, held HELD, is told as ended to nobody`.
 The look that finds that presence gone knows the lane's going
-anew, from then: another machine's word of the id can land only
-once it is gone, so the going settles again, is asked of again
-whatever was answered before, and is told as any lane is, within a
-day of that look.
+anew, from then, where a look of this node since it started saw
+the presence stand: but for the word of a machine the presence
+says it was relayed from, another machine's word of the id can
+land only once it is gone, so the going settles again, is asked
+of again whatever was answered before, and is told as any lane
+is, within a day of that look. Not so a lane the node passed on
+as ended at a look that saw the presence stand: it keeps the
+clock it had, so the presence's going begins no second day in
+which to tell it. Both are the node's memory alone. A node
+started again after the presence went reads the going as its
+first look reads any; one started again while it stands knows
+the going anew when it goes, a lane told before it started
+among them, which may then be told once more.
 
 Only a lane its machine's node says `ended` is worded or counted
 as a loss confirmed. The log's line of a finding sent, `told CELL

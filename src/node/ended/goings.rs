@@ -135,7 +135,8 @@ impl Noticed {
     /// for no longer though it did at the last look: one a session
     /// listed with its presence emptied went by, and goes by no
     /// more. While such a file stands the store takes no other
-    /// machine's word of the id, so a word that the session stands
+    /// machine's word of the id but that of one the file says it
+    /// was relayed from, so a word that the session stands
     /// elsewhere can land only once the file went: the going
     /// settles again from there, and is told within a day of it, as
     /// it was while such a file counted as the session standing.

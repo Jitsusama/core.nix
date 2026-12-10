@@ -326,9 +326,12 @@ impl Telling {
     /// time it says. One listed with its presence emptied
     /// ([`names_its_reader`]) is no session standing: while it
     /// counted as one, a going was known gone only once that file
-    /// went too, which no link makes it do. A going such a file
-    /// hid is known anew at the look that finds the file gone
-    /// ([`Noticed::shown_again`]), as it was then.
+    /// went too, which no link makes it do but the own word of a
+    /// machine the file says it was relayed from
+    /// ([`crate::store::Stubbed`]). A going such a file hid is
+    /// known anew at the look that finds the file gone
+    /// ([`Noticed::shown_again`]), as it was then, but one told
+    /// under it ([`Self::told_shut_out`]).
     pub fn gone_since(
         &self,
         gone: Vec<Session>,
@@ -475,12 +478,13 @@ fn own_word(session: &Session, here: &str) -> bool {
 /// that arrived under another cell's name has the name it came by
 /// put among what it lists. Such a one is no session standing to
 /// a look for lost lanes: it is no machine's word, and no link lets
-/// it go, so a lane whose telling it held back while it stood was
-/// told only if something else took the file away. What it does
-/// is keep every other machine's word of its id out of the store,
-/// which holds one presence an id, so while it stands a lane of
-/// that id reads as back nowhere though it runs elsewhere
-/// ([`Lost::shut_out`]).
+/// it go but the own word of a machine it says it was relayed from
+/// ([`crate::store::Stubbed`]), so a lane whose telling it held
+/// back while it stood was told only if that word came or something
+/// else took the file away. What it does is keep every other
+/// machine's word of its id out of the store, which holds one
+/// presence an id, so while it stands a lane of that id reads as
+/// back nowhere though it runs elsewhere ([`Lost::shut_out`]).
 fn names_its_reader(session: &Session) -> bool {
     session.presence.get("session").is_none()
 }

@@ -32,7 +32,13 @@
 //! look that finds it gone knows the lane's going anew
 //! ([`super::goings::Noticed::shown_again`]), so the lane drops
 //! out of those due for its settle, its ask is let go, and it is
-//! asked and told as any lane is.
+//! asked and told as any lane is. One told on `ended` under the
+//! presence keeps its clock ([`super::goings::Noticed::told_hid`]):
+//! known anew, it would outlast the day its telling is kept and
+//! be told twice. What a look knew a presence hid, and which of
+//! those it passed on, is this node's memory alone: a node
+//! started again while the presence stands knows anew, when it
+//! goes, a going told before it started.
 //!
 //! What bounds the asking, each said in RETRIES.md too. A lane is
 //! asked of once while this node lives and the lane is due, never
