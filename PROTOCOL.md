@@ -11625,8 +11625,15 @@ past 402 bytes is no line whatever it opens with. A word in the
 configuration that is no such line is left out and spoils nothing
 else. A file that stands there and is no such line, a link and a
 pipe among them, leaves nothing said, the configuration's own word
-neither, and the node's log names it with why, once while it says
-none for that reason. A node that orders a carry to this machine
+neither, and the node's log names it with why: once as it first
+says none for that reason, again each hour it still does, with how
+many readings found it between, and once when it reads as a line
+again or stands no more. A node reads this file several times a
+minute and its log is kept only so long, so one line alone is in
+time gone from it while the fault stands, and an hour leaves a day's
+log two dozen at most. Each process counts for itself, so a command
+run anew says a fault once a run. A node that orders a carry to this
+machine
 copies the line to the session it tells (A Carry an Orchestrator
 Orders).
 Where true, `takes_carries` says a worker takes carried sessions, as

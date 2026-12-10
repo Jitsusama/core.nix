@@ -356,41 +356,113 @@ fn carry_takes_within(opened: fs::File) -> Result<String, String> {
     carry_takes_line(said)
 }
 
-/// What this process last read a file named [`CARRY_TAKES`] as
-/// saying no line by, as the log was told it ([`takes_fault_anew`]).
+/// How long a file named [`CARRY_TAKES`] that goes on saying no
+/// line for the one reason is left unsaid before the log is told of
+/// it again. A node reads the file several times a minute and its
+/// log is kept only so long, so one line at the fault's start is in
+/// time gone from it while the fault stands, and a line lost while
+/// the log couldn't be written was never said at all; an hour
+/// leaves a day's log two dozen of them at most.
+const TAKES_FAULT_SAID_EVERY: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+/// What this process last told the log of a file named
+/// [`CARRY_TAKES`] that says no line ([`takes_fault_told`]).
+struct TakesFault {
+    /// The file.
+    beside: PathBuf,
+    /// What the log was told of it, word for word.
+    fault: String,
+    /// When it was last told.
+    said: tokio::time::Instant,
+    /// How many readings found the same since and said nothing.
+    unsaid: u64,
+}
+
 #[cfg(not(test))]
-static TAKES_FAULT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+static TAKES_FAULT: std::sync::Mutex<Option<TakesFault>> = std::sync::Mutex::new(None);
 
 #[cfg(test)]
 thread_local! {
     /// As a process's, kept by a test's thread for itself, as it keeps
     /// its lines, so no test spends what another counts on.
-    static TAKES_FAULT: std::cell::RefCell<Option<String>> =
+    static TAKES_FAULT: std::cell::RefCell<Option<TakesFault>> =
         const { std::cell::RefCell::new(None) };
 }
 
-/// `fault`, what this reading says of a file named [`CARRY_TAKES`]
-/// that says no line, where the log is to be told it: the reading
-/// before said no such thing, or another. A node reads its
-/// configuration at each measuring and each start, so a file that
-/// says none is told of once while it says none for the one reason,
-/// and again once that changed or a reading between found a line or
-/// no file. It keeps one configuration's, as a process reads one.
-fn takes_fault_anew(fault: Option<String>) -> Option<String> {
-    let anew = |kept: &mut Option<String>| {
-        let says = fault.is_some() && *kept != fault;
-        kept.clone_from(&fault);
-        says
-    };
+/// What `look` makes of what this process last told the log of such
+/// a file, held for as long as it looks: a reading reads the file and
+/// says its word of it as one step, so none says a fault after a
+/// later reading found it mended.
+fn takes_fault_kept<R>(look: impl FnOnce(&mut Option<TakesFault>) -> R) -> R {
     #[cfg(not(test))]
-    let says = anew(
+    return look(
         &mut TAKES_FAULT
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner),
     );
     #[cfg(test)]
-    let says = TAKES_FAULT.with_borrow_mut(anew);
-    fault.filter(|_| says)
+    TAKES_FAULT.with_borrow_mut(look)
+}
+
+/// What the log is to be told of the file `beside`, named
+/// [`CARRY_TAKES`], which this reading at `now` found to say `read`
+/// ([`carry_takes_beside`]), by what was `kept` of the last telling.
+/// A fault is told where the reading before said no such thing or
+/// another; while it stands for the one reason, again once
+/// [`TAKES_FAULT_SAID_EVERY`] has passed since it was told, with how
+/// many readings found it between; and its end is told once, as a
+/// line read again or as no file standing. It keeps one
+/// configuration's, as a process reads one: what another's file
+/// reads as ends nothing kept of this one.
+fn takes_fault_told(
+    kept: &mut Option<TakesFault>,
+    beside: &Path,
+    read: Option<&Result<String, String>>,
+    now: tokio::time::Instant,
+) -> Option<String> {
+    let Some(Err(why)) = read else {
+        kept.take_if(|told| told.beside == beside)?;
+        return Some(match read {
+            Some(_) => format!("{} reads as a line again", beside.display()),
+            None => format!(
+                "{} no longer stands, so nothing of it is read",
+                beside.display()
+            ),
+        });
+    };
+    let fault = format!(
+        "{} {why}, so this machine says nothing of what a carry's program takes here",
+        beside.display()
+    );
+    match kept {
+        Some(told) if told.fault == fault => {
+            if now.saturating_duration_since(told.said) < TAKES_FAULT_SAID_EVERY {
+                told.unsaid = told.unsaid.saturating_add(1);
+                return None;
+            }
+            let readings = if told.unsaid == 1 {
+                "reading"
+            } else {
+                "readings"
+            };
+            let again = format!(
+                "{fault}, as {} {readings} since this was last said found too",
+                told.unsaid
+            );
+            told.said = now;
+            told.unsaid = 0;
+            Some(again)
+        }
+        _ => {
+            *kept = Some(TakesFault {
+                beside: beside.to_owned(),
+                fault: fault.clone(),
+                said: now,
+                unsaid: 0,
+            });
+            Some(fault)
+        }
+    }
 }
 
 /// How a start cuts a tree of its own here ([`Declared::trees`]).
@@ -1244,22 +1316,16 @@ pub fn read(file: &Path) -> Option<Declared> {
     // the program it speaks of says it anew with nothing else touched:
     // one that stands and says no line leaves no older word standing.
     let beside = file.with_file_name(CARRY_TAKES);
-    let fault = match carry_takes_beside(&beside) {
-        None => None,
-        Some(Ok(takes)) => {
-            declared.carry_takes = Some(takes);
-            None
+    let takes = takes_fault_kept(|kept| {
+        let takes = carry_takes_beside(&beside);
+        let now = tokio::time::Instant::now();
+        if let Some(told) = takes_fault_told(kept, &beside, takes.as_ref(), now) {
+            said!("{told}");
         }
-        Some(Err(why)) => {
-            declared.carry_takes = None;
-            Some(format!(
-                "{} {why}, so this machine says nothing of what a carry's program takes here",
-                beside.display()
-            ))
-        }
-    };
-    if let Some(fault) = takes_fault_anew(fault) {
-        said!("{fault}");
+        takes
+    });
+    if let Some(takes) = takes {
+        declared.carry_takes = takes.ok();
     }
     for line in declared
         .kept_lively
@@ -2412,7 +2478,7 @@ mod tests {
         let said_of_it = || {
             crate::lines::said()
                 .iter()
-                .filter(|line| line.contains(&named))
+                .filter(|line| line.contains(&named) && line.contains("says nothing of what"))
                 .count()
         };
         let reads_none = |times: usize| {
@@ -2493,6 +2559,116 @@ mod tests {
         says("is a link, which is never followed", "a link");
     }
 
+    // Our council's round on the line said once (10 December 2026):
+    // once said, silence read as mended and as still wrong alike, so
+    // whoever mended the file had no word that it took. The end of a
+    // fault is said, once, as a line read again or as no file.
+    #[test]
+    fn a_fault_that_ends_is_said_once_to_have_ended() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({}));
+        let beside = folder.path().join("takes");
+        let named = beside.display().to_string();
+        let said_of_its_end = |how: &str| {
+            let line = format!("{named} {how}");
+            crate::lines::said()
+                .iter()
+                .filter(|one| one.contains(&line))
+                .count()
+        };
+        fs::write(&beside, "a line\n").expect("written");
+        assert_eq!(carry_takes_at(&file), serde_json::json!("a line"));
+        fs::write(&beside, "another line\n").expect("written");
+        assert_eq!(carry_takes_at(&file), serde_json::json!("another line"));
+        fs::remove_file(&beside).expect("removed");
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        assert!(
+            !crate::lines::said().iter().any(|one| one.contains(&named)),
+            "nothing is said of a file that never said none"
+        );
+
+        fs::write(&beside, "").expect("written");
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        fs::write(&beside, "a line\n").expect("written");
+        for _ in 0..3 {
+            assert_eq!(carry_takes_at(&file), serde_json::json!("a line"));
+        }
+        assert_eq!(
+            said_of_its_end("reads as a line again"),
+            1,
+            "the mend is said once: {:?}",
+            crate::lines::said()
+        );
+
+        fs::write(&beside, "one\ntwo\n").expect("written");
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        fs::remove_file(&beside).expect("removed");
+        for _ in 0..3 {
+            assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        }
+        assert_eq!(
+            said_of_its_end("no longer stands, so nothing of it is read"),
+            1,
+            "a file taken away is said once: {:?}",
+            crate::lines::said()
+        );
+        assert_eq!(
+            said_of_its_end("reads as a line again"),
+            1,
+            "and is no mend"
+        );
+    }
+
+    // The same round: the one line lands in a node's first minute, so
+    // a node up for weeks loses it from its journal while the fault
+    // stands, and a line lost while the journal was away was never
+    // said again. A fault that stands is said again each hour, with
+    // how many readings found it between.
+    #[tokio::test(start_paused = true)]
+    async fn a_fault_that_stands_is_said_again_each_hour_with_what_found_it() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({}));
+        let beside = folder.path().join("takes");
+        let fault = format!(
+            "{} holds no line, so this machine says nothing of what a carry's program takes here",
+            beside.display()
+        );
+        let said_of_it = || -> Vec<String> {
+            crate::lines::said()
+                .into_iter()
+                .filter(|line| line.contains(&fault))
+                .collect()
+        };
+        let minutes = |most: u64| tokio::time::advance(std::time::Duration::from_secs(most * 60));
+        fs::write(&beside, "").expect("written");
+        for _ in 0..3 {
+            assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        }
+        minutes(59).await;
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        assert_eq!(said_of_it().len(), 1, "within the hour it is said once");
+        minutes(1).await;
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        let said = said_of_it();
+        assert_eq!(said.len(), 2, "the hour over, it is said again: {said:?}");
+        assert!(
+            said[1].ends_with(", as 3 readings since this was last said found too"),
+            "with the readings between: {said:?}"
+        );
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        assert_eq!(said_of_it().len(), 2, "and not before another is over");
+        minutes(60).await;
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        let said = said_of_it();
+        assert_eq!(said.len(), 3, "each hour: {said:?}");
+        assert!(
+            said[2].ends_with(", as 1 reading since this was last said found too"),
+            "counted anew: {said:?}"
+        );
+    }
+
     // What our council found proved by no test: a folder, a socket and
     // a file nobody may read each stand there and say none, so the
     // configuration's own word stands no longer, and the log names
@@ -2503,7 +2679,9 @@ mod tests {
         let file = folder.path().join("declared.json");
         configured(&file, &serde_json::json!({"carry_takes": "its own word"}));
         let beside = folder.path().join("takes");
-        let says_none = |what: &str| {
+        // Each says its own why, which the path alone never showed: a
+        // socket told of as a link would have passed.
+        let says_none = |what: &str, why: &str| {
             let before = crate::lines::said().len();
             assert_eq!(
                 carry_takes_at(&file),
@@ -2512,15 +2690,15 @@ mod tests {
             );
             let said = crate::lines::said()[before..].join("\n");
             assert!(
-                said.contains(&beside.display().to_string()),
-                "and the log names {what}: {said}"
+                said.contains(&format!("{} {why}", beside.display())),
+                "and the log says of {what} that it {why}: {said}"
             );
         };
         fs::create_dir(&beside).expect("a folder is made");
-        says_none("a folder");
+        says_none("a folder", "is no plain file");
         fs::remove_dir(&beside).expect("removed");
         let bound = std::os::unix::net::UnixListener::bind(&beside).expect("a socket is bound");
-        says_none("a socket");
+        says_none("a socket", "can't be opened as a file of its own: ");
         drop(bound);
         fs::remove_file(&beside).expect("removed");
         fs::write(&beside, "a line nobody may read").expect("written");
@@ -2528,8 +2706,68 @@ mod tests {
         // Whoever reads every file all the same, as root does, reads
         // its line, which is no case of this.
         if fs::read(&beside).is_err() {
-            says_none("a file nobody may read");
+            says_none(
+                "a file nobody may read",
+                "can't be opened as a file of its own: ",
+            );
         }
+    }
+
+    // The same round found no test of what is kept across a reading
+    // cut short: a configuration gone or misshapen ends the reading
+    // before the file beside it is looked at, so what was said of
+    // that file stands, and its fault isn't said anew once the
+    // configuration reads again.
+    #[test]
+    fn a_reading_cut_short_leaves_what_was_said_of_the_file_standing() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({}));
+        let beside = folder.path().join("takes");
+        let named = beside.display().to_string();
+        let said_of_it = || {
+            crate::lines::said()
+                .iter()
+                .filter(|line| line.contains(&named))
+                .count()
+        };
+        fs::write(&beside, "").expect("written");
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        assert_eq!(said_of_it(), 1, "the fault is said");
+        fs::remove_file(&file).expect("removed");
+        assert_eq!(read(&file), None, "no configuration, no reading");
+        fs::write(&file, "{").expect("written");
+        assert_eq!(read(&file), None, "nor of one misshapen");
+        configured(&file, &serde_json::json!({}));
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        assert_eq!(
+            said_of_it(),
+            1,
+            "and the fault that stood through is not said anew"
+        );
+    }
+
+    // And every case of a line's length was of one byte a character,
+    // so nothing told the most apart as bytes: 200 characters of two
+    // bytes are a line and 201 are none.
+    #[test]
+    fn the_most_a_line_holds_is_counted_in_bytes() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        configured(&file, &serde_json::json!({}));
+        let beside = folder.path().join("takes");
+        let most = "\u{e9}".repeat(200);
+        fs::write(&beside, &most).expect("written");
+        assert_eq!(carry_takes_at(&file), serde_json::json!(most));
+        fs::write(&beside, "\u{e9}".repeat(201)).expect("written");
+        assert_eq!(carry_takes_at(&file), serde_json::Value::Null);
+        let said = crate::lines::said();
+        assert!(
+            said.iter()
+                .any(|line| line
+                    .contains(&format!("{} holds a line past 400 bytes", beside.display()))),
+            "201 characters of two bytes are past the most: {said:?}"
+        );
     }
 
     // And nothing held the most a file holds from above: a line of
