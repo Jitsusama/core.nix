@@ -2719,8 +2719,11 @@ struct Starting {
     #[command(flatten)]
     work: Asked,
     /// The folder it starts in, found at the same place under the home of
-    /// the machine it starts on when it is under this one's; if none, or
-    /// none there, that machine's home.
+    /// the machine it starts on when it is under this one's; if none,
+    /// that machine's home. One that machine hasn't is refused where the
+    /// start is asked in a fence, as a cell's is, of a machine that
+    /// begins sessions under another account's home, as a room does;
+    /// any other begins in that machine's home.
     #[arg(long)]
     folder: Option<PathBuf>,
     /// Makes a machine for it from a provider's offer that costs money,

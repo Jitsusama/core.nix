@@ -514,7 +514,12 @@ fn found(folder: Option<&Path>, home: &Path) -> Option<PathBuf> {
 /// What a start needs of the folder it begins in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Needs {
-    /// Nothing: home does where it names none here.
+    /// Nothing: home does where it names none, or one that isn't here.
+    /// What is left a start whose tree its machine cuts, a session
+    /// brought back to a folder a node pinned, and, each until its
+    /// caller names none, a start begun under its asker's own home and
+    /// the person's own in no fence. Every other is to need the folder
+    /// it names.
     Nothing,
     /// The folder it names, where it names one, since the work it's for
     /// is there; home still does where it names none.

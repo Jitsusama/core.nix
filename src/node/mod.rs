@@ -9163,6 +9163,42 @@ fn needs_its_folder(
     }
 }
 
+/// What a start of `command` needs of its folder on this machine, from
+/// what its fence and its own word need of one (`needs`,
+/// [`needs_its_folder`]). One whose tree is cut (`cuts`) needs none of
+/// the folders its asker named, since the cut gives it the one it
+/// works in; what its fence needs of one, it still needs.
+///
+/// One `held` to the folder it names needs it as a strict one does:
+/// one in a fence it was asked or placed in, as a cell's always is and
+/// the person's own only where they ask one, that its launcher begins
+/// under another account's home. Home stands in for a folder a
+/// start names because a checkout kept at the same place under its
+/// asker's own home on each machine is found on either. Under another
+/// account's home there is none of the asker's, so that reason never
+/// held there: such a start ran in no folder it asked for and was
+/// answered as started (a lead's order of 10 December 2026).
+///
+/// Every start naming a folder its machine hasn't is to be refused so,
+/// whatever machine it is. Two callers still lean on home, and each is
+/// left it until it names none: a start begun under its asker's own
+/// home, as a harness's spawn to a machine that is no room, and the
+/// person's own in no fence, as their launcher's start of a session on
+/// a machine. And a session brought back is held to none it didn't
+/// name itself, for good: a resume that isn't strict carries the
+/// folder a node pinned as where it ran ([`Shared::reopen_there`],
+/// [`read_as_asked`]), and a rescue that is refused leaves its seat
+/// closed.
+fn needs_here(needs: start::Needs, (cuts, held): (bool, bool), command: &[String]) -> start::Needs {
+    match needs {
+        start::Needs::ItsFolder if cuts => start::Needs::Nothing,
+        start::Needs::Nothing if held && !cuts && starts::reopens(command).is_none() => {
+            start::Needs::ItsFolder
+        }
+        needs => needs,
+    }
+}
+
 /// The variables a harness hands a pi it starts that keep a start pi
 /// fencing itself: the quest it loads and its first word, each a plain
 /// word, and `PI_SANDBOX` naming the strict sandbox, the tightest there
@@ -27303,17 +27339,16 @@ impl<S: Store> Shared<S> {
         // folder it names is found under that account's home, since the
         // node's own is closed to it and holds none of its checkouts.
         let theirs = self.launches_home.clone().filter(|_| launched);
+        // One begun under that home in a fence this machine didn't
+        // raise it to, as a cell's always is, is held to the folder it
+        // names ([`needs_here`]).
+        let held = theirs.is_some() && !raised;
         let Some(home) = theirs.or_else(std::env::home_dir) else {
             return Err(format!("{machine}{NO_HOME_TO_START}"));
         };
-        // One whose tree is cut needs none of the folders its asker named,
-        // since the cut gives it the one it works in (WCJQSG 1b1dd437);
-        // what its fence needs of one, it still needs.
         let cuts = cut::cuts_a_tree(declared.as_ref(), asked.zone.as_deref(), launched);
-        let needs = match needs_its_folder(asked.strict, fences, fence, (&asked.command, &agent)) {
-            start::Needs::ItsFolder if cuts => start::Needs::Nothing,
-            needs => needs,
-        };
+        let needs = needs_its_folder(asked.strict, fences, fence, (&asked.command, &agent));
+        let needs = needs_here(needs, (cuts, held), &asked.command);
         let folder = start::begins_strictly(asked.folder.as_deref(), needs, &home, &machine)?;
         self.holdable(&machine, &folder, launched)?;
         if !cuts {

@@ -13077,19 +13077,37 @@ file adding the person's own. It begins in `folder`: a full path
 on that machine, or a path within its home, such as `src/core.nix`,
 since each machine's home is its own; `mycelium start --folder` says a
 folder under home that way. It begins in its home when `folder` is
-none or names no folder there, unless `strict` is true: then a `folder`
-that machine hasn't, or can't look at, is refused, as `tern has no
+none. One naming a `folder` that machine hasn't, or can't look at, is
+to be refused on every machine, nothing begun, as `tern has no
 folder src/elsewhere, which the start names` (a path within tern's
-home), since the work it's for is there and home won't do, unless
-that machine cuts the start a tree for its `zone` (`trees`, above). A
+home), since the work it's for is there and home won't do. Home once
+stood in for such a folder, for a checkout kept at the same place
+under its asker's own home on each machine, and two callers still
+lean on that, so each is left it until it names none: a start begun
+under its asker's own home, as a harness's spawn to a machine that is
+no room is, and the person's own start in no fence, as their
+launcher's start of a session on a machine is. So it is refused today
+where `strict` is true, and where the start came in a fence, as a
+cell's always does and the person's own only where they ask one, and
+that machine's launcher begins it under another account's home
+(`--worker-uid`, below), where none of its asker's checkouts ever
+was. The rule is one for every machine, and the step
+is by who still leans on home, never by what kind of machine it is.
+Either is begun all the same where that machine cuts the start a tree
+for its `zone` (`trees`, above), which gives it the folder it works
+in. A
 sprout's start is strict; any asker may make one so. The node a start
 is asked of makes it so itself where it names a `folder` and its
 command is pi resuming a session, `--session` and the session with at
 most `--model` and a model after them, since pi begun at home would
 ask whether to fork that session there. It reads the start as it was
 asked: a session the node brings back, which names no folder, is held
-to none, and a start another node relayed is taken as it came. A
-start that isn't strict, names a `folder` that machine hasn't and
+to none, and a start another node relayed is taken as it came. So a
+start resuming a session that isn't strict carries only a folder a
+node pinned as where it ran, and is held to none where a launcher
+begins it under another account's home either, for good: a rescue
+that is refused leaves its seat closed. A
+start that isn't refused so, names a `folder` that machine hasn't and
 begins in its home is said in that machine's log, once a start, as
 `tern has no folder "src/elsewhere", which a start names, so it begins
 in /home/worker, its home: an agent's start`, or `the person's start`.
