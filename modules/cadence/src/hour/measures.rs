@@ -375,10 +375,10 @@ pub fn crowded(answers: &[String], owner: &str) -> Measure {
         .flatten()
         .map(|m| {
             format!(
-                "{} is over its room ({}) while {} has room",
+                "{} is over its room ({}) while {}",
                 m.machine,
                 m.over.join(", "),
-                m.roomy.join(", ")
+                with_room(&m.roomy)
             )
         })
         .collect();
@@ -390,6 +390,24 @@ pub fn crowded(answers: &[String], owner: &str) -> Measure {
         target: Some(0.0),
         owner: owner.to_owned(),
         behind: crowded,
+    }
+}
+
+/// The machines with room as a crowded machine's line says them: the
+/// first three by name and how many more, since the line goes whole to
+/// the card and to its owner's ask. On 10 December it named 54.
+fn with_room(roomy: &[String]) -> String {
+    const MOST: usize = 3;
+    let named = roomy
+        .iter()
+        .take(MOST)
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(", ");
+    match roomy.len() {
+        1 => format!("{named} has room"),
+        some if some > MOST => format!("{named} and {} more have room", some - MOST),
+        _ => format!("{named} have room"),
     }
 }
 
@@ -639,6 +657,32 @@ mod tests {
                 vec!["laptop is over its room (memory, cpu) while mac has room".to_owned()]
             ),
             "a machine over its room beside one with room wasn't counted and named"
+        );
+    }
+
+    // On 10 December one machine over its room was said beside 54 with
+    // room, each by name: a line of 1,969 characters.
+    #[test]
+    fn a_crowded_machine_names_three_with_room_and_counts_the_rest() {
+        let roomy = |name: &str| {
+            format!(r#"{{"name":"{name}","room":{{"over":[],"takes":{{"builds":4}}}}}}"#)
+        };
+        let answer = |with_room: &[&str]| {
+            let mut machines = vec![
+                r#"{"name":"laptop","room":{"over":["cpu"],"takes":{"builds":0}}}"#.to_owned(),
+            ];
+            machines.extend(with_room.iter().map(|name| roomy(name)));
+            format!(r#"{{"Ok":{{"Machines":[{}]}}}}"#, machines.join(","))
+        };
+        assert_eq!(
+            crowded(&[answer(&["a", "b", "c"])], "OWNER").behind,
+            ["laptop is over its room (cpu) while a, b, c have room"],
+            "three machines with room weren't each named"
+        );
+        assert_eq!(
+            crowded(&[answer(&["a", "b", "c", "d", "e"])], "OWNER").behind,
+            ["laptop is over its room (cpu) while a, b, c and 2 more have room"],
+            "five machines with room weren't said as three and a count"
         );
     }
 

@@ -1,0 +1,332 @@
+//! The cell's side of the places its cursor jumped from (jumps.rs):
+//! the keys that jump leave one here, and Vim's keys through them go
+//! back to where each now is on the screen.
+
+use std::sync::atomic::Ordering;
+use std::sync::{MutexGuard, PoisonError};
+use std::time::Instant;
+
+use alacritty_terminal::term::Term;
+
+use super::{Joined, Listener, NOWHERE, seat, settle, step};
+use crate::jumps::{self, Jumps, Place};
+use crate::modes::{Jump, Motion};
+use crate::{select, view};
+
+impl Joined {
+    /// The places the cursor jumped from.
+    fn jumps(&self) -> MutexGuard<'_, Jumps> {
+        self.jumps.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Keeps the place a key that jumps took the cursor `from`, as
+    /// Vim keeps it: asked once the key has gone where it goes, by
+    /// the keys Vim counts as jumps, and only where Vim's would have
+    /// gone somewhere, since one that found nothing leaves no place.
+    pub(super) fn jumped(&self, screen: &Term<Listener>, from: Place) {
+        let mut kept = self.jumps();
+        kept.leaves(from);
+        kept.lands(&jumps::place(screen));
+    }
+
+    /// Takes the window's own cursor through the places it jumped
+    /// from, as Vim's Ctrl+O, Ctrl+I, `''` and two backticks take
+    /// one: back through them or on, or to the place the last jump
+    /// was made from, which is a jump itself. Each place is where
+    /// its line now is on the screen (`jumps::square`), at its column
+    /// or at its line's first letter for `''`; a closed fold it's in
+    /// opens, as Vim's opens at a mark, the view goes after the
+    /// cursor, and a selection's end with it. Where there's no such
+    /// place the cursor stays and why is said.
+    pub fn jump(&self, jump: Jump) -> Result<(), &'static str> {
+        let mut screen = self.screen.lock();
+        let owed = self.hold(&mut screen, Instant::now());
+        seat(&mut screen);
+        self.moved.store(true, Ordering::Relaxed);
+        let from = jumps::place(&screen);
+        let mut kept = self.jumps();
+        let to = match jump {
+            Jump::Walk { back: true, times } => kept
+                .walks(&from, true, times)
+                .cloned()
+                .ok_or("no older place jumped from"),
+            Jump::Walk { back: false, times } => kept
+                .walks(&from, false, times)
+                .cloned()
+                .ok_or("no newer place jumped from"),
+            Jump::Before { .. } => kept.before().cloned().ok_or("no jump made here yet"),
+        };
+        // Back to where the last jump was made is a jump from here.
+        if to.is_ok() && matches!(jump, Jump::Before { .. }) {
+            kept.leaves(from);
+        }
+        drop(kept);
+        let to = match to {
+            Ok(to) => to,
+            Err(why) => {
+                self.left(&mut screen, owed);
+                return Err(why);
+            }
+        };
+        self.wanted.store(NOWHERE, Ordering::Relaxed);
+        let back = screen.grid().display_offset();
+        let square = jumps::square(&screen, &to);
+        screen.vi_mode_cursor.point.line = square.line;
+        let breaks = self.breaks(&screen);
+        settle(&mut screen, square.column.0, breaks);
+        if jump == (Jump::Before { square: false }) {
+            step(&mut screen, Motion::LineFirst, 1, breaks);
+        }
+        self.opens_over(&screen);
+        let hidden = self.hidden(&screen);
+        view::bring_from(&mut screen, &hidden, &self.bare, back);
+        select::follow(&mut screen);
+        self.left(&mut screen, owed);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::{
+        CLOSED, GOES_ON, LAST, TALL, on_the_first_box, read, shown_in, stood, told_until,
+    };
+    use super::*;
+    use crate::modes::{Fold, Move, Put, Seek, Span};
+    use crate::seek::Found;
+    use crate::select::Picked;
+
+    const LINE: Jump = Jump::Before { square: false };
+    const SQUARE: Jump = Jump::Before { square: true };
+    const BACK: Jump = Jump::Walk {
+        back: true,
+        times: 1,
+    };
+    const ON: Jump = Jump::Walk {
+        back: false,
+        times: 1,
+    };
+    const NONE_YET: Result<(), &str> = Err("no jump made here yet");
+    const NONE_OLDER: Result<(), &str> = Err("no older place jumped from");
+    const NONE_NEWER: Result<(), &str> = Err("no newer place jumped from");
+
+    /// The column the window's own cursor is in, and what its row
+    /// reads.
+    fn here(joined: &Joined) -> (u16, String) {
+        let ((column, _), reads) = stood(joined);
+        (column, reads)
+    }
+
+    fn at(column: u16, reads: &str) -> (u16, String) {
+        (column, reads.to_owned())
+    }
+
+    /// A cell that said sixty lines and `end`, joined with the keys
+    /// the window's and its cursor three squares into `line 58`.
+    fn on_line_58() -> Joined {
+        let (joined, _, _) = shown_in(GOES_ON, "end", TALL);
+        joined.stand(true);
+        joined.go(Motion::Up, 3);
+        joined.go(Motion::LineStart, 1);
+        joined.go(Motion::Right, 3);
+        assert_eq!(here(&joined), at(3, "line 58"));
+        joined
+    }
+
+    #[test]
+    fn the_mark_s_key_twice_goes_where_the_last_jump_was_made_from_and_back_again() {
+        let joined = on_line_58();
+        assert_eq!(joined.jump(LINE), NONE_YET);
+        assert_eq!(joined.jump(SQUARE), NONE_YET);
+        assert_eq!(here(&joined), at(3, "line 58"), "it went somewhere");
+        joined.scroll(Move::Top);
+        assert_eq!(here(&joined), at(3, "line 1"));
+        // One that leaves him on the square he's on leaves the place
+        // to go back to as it was, as Vim's does.
+        joined.scroll(Move::Top);
+        // By `''` it's the line's first letter.
+        assert_eq!(joined.jump(LINE), Ok(()));
+        assert_eq!(here(&joined), at(0, "line 58"));
+        // Which is a jump itself: by backticks it's the square that
+        // one was made from, and twice there and back.
+        assert_eq!(joined.jump(SQUARE), Ok(()));
+        assert_eq!(here(&joined), at(3, "line 1"));
+        assert_eq!(joined.jump(SQUARE), Ok(()));
+        assert_eq!(here(&joined), at(0, "line 58"));
+        // A key that's no jump leaves the place as it was.
+        joined.go(Motion::Down, 2);
+        joined.go(Motion::Right, 2);
+        assert_eq!(joined.jump(SQUARE), Ok(()));
+        assert_eq!(here(&joined), at(3, "line 1"));
+        assert_eq!(joined.jump(LINE), Ok(()));
+        assert_eq!(here(&joined), at(0, "line 60"));
+        // The column a run of j and k kept is let go.
+        joined.go(Motion::Right, 5);
+        joined.go(Motion::Up, 1);
+        joined.jump(SQUARE).expect("a place to go back to");
+        joined.go(Motion::Down, 1);
+        assert_eq!(here(&joined), at(3, "line 2"));
+    }
+
+    #[test]
+    fn control_o_walks_back_through_the_places_jumped_from_and_control_i_on_again() {
+        let joined = on_line_58();
+        assert_eq!(joined.jump(BACK), NONE_OLDER);
+        assert_eq!(joined.jump(ON), NONE_NEWER);
+        joined.scroll(Move::Top);
+        joined.scroll(Move::Line(30));
+        joined.scroll(Move::Bottom);
+        assert_eq!(here(&joined).1, "end");
+        let walked = |way: Jump| {
+            let mut walked = Vec::new();
+            while joined.jump(way).is_ok() {
+                walked.push(here(&joined).1);
+            }
+            walked
+        };
+        assert_eq!(walked(BACK), ["line 30", "line 1", "line 58"]);
+        assert_eq!(joined.jump(BACK), NONE_OLDER);
+        assert_eq!(here(&joined), at(3, "line 58"), "the square it left");
+        // Where the walk began is the last place on from there.
+        assert_eq!(walked(ON), ["line 1", "line 30", "end"]);
+        assert_eq!(joined.jump(ON), NONE_NEWER);
+        // A count is that many places, and goes nowhere past an end.
+        let thrice = |back| Jump::Walk { back, times: 3 };
+        assert_eq!(joined.jump(thrice(true)), Ok(()));
+        assert_eq!(here(&joined), at(3, "line 58"));
+        assert_eq!(joined.jump(thrice(true)), NONE_OLDER);
+        let four = Jump::Walk {
+            back: false,
+            times: 4,
+        };
+        assert_eq!(joined.jump(four), NONE_NEWER);
+        assert_eq!(here(&joined), at(3, "line 58"), "it went part of the way");
+        assert_eq!(joined.jump(thrice(false)), Ok(()));
+        assert_eq!(here(&joined).1, "end");
+    }
+
+    #[test]
+    fn a_place_is_where_its_line_is_once_the_cell_has_said_more() {
+        let joined = on_line_58();
+        // The view's going to the cell's newest as the keys go back
+        // to the cell is no jump, as going to type in his editor's
+        // terminal is none.
+        joined.newest();
+        assert_eq!(here(&joined).1, "end");
+        assert_eq!(joined.jump(LINE), NONE_YET);
+        joined.go(Motion::Up, 3);
+        joined.scroll(Move::Top);
+        joined.newest();
+        joined.stand(false);
+        told_until(&joined, "more");
+        joined.stand(true);
+        assert_eq!(here(&joined).1, "more");
+        assert_eq!(joined.jump(SQUARE), Ok(()));
+        assert_eq!(here(&joined), at(3, "line 58"));
+        assert_eq!(joined.jump(LINE), Ok(()));
+        assert_eq!(here(&joined).1, "more");
+    }
+
+    #[test]
+    fn a_key_that_goes_nowhere_leaves_no_place_and_a_search_leaves_where_it_began() {
+        let joined = on_line_58();
+        let kept = |said: &str| Seek::Keeps {
+            said: said.to_owned(),
+            back: true,
+        };
+        let found = joined.seek(&kept("no such words"));
+        assert_eq!(found, Some(Found::Nowhere("no such words".to_owned())));
+        joined.seek(&Seek::Again {
+            turned: false,
+            times: 1,
+        });
+        // More paragraphs than there are, and no bracket to go from.
+        joined.go(Motion::ParagraphOn, 9);
+        joined.go(Motion::Match, 1);
+        joined.scroll(Move::Percent(101));
+        assert_eq!(
+            here(&joined),
+            at(3, "line 58"),
+            "one of them went somewhere"
+        );
+        assert_eq!(joined.jump(LINE), NONE_YET);
+        assert_eq!(joined.jump(BACK), NONE_OLDER);
+        // A search being typed shows its match, and kept it's a jump
+        // from where it began.
+        joined.seek(&Seek::Tries {
+            said: "line 12".to_owned(),
+            back: true,
+        });
+        assert_eq!(here(&joined).1, "line 12");
+        assert_eq!(joined.seek(&kept("line 12")), Some(Found::At(None)));
+        assert_eq!(here(&joined).1, "line 12");
+        assert_eq!(joined.jump(SQUARE), Ok(()));
+        assert_eq!(here(&joined), at(3, "line 58"));
+        // One given up is none.
+        joined.seek(&Seek::Tries {
+            said: "line 20".to_owned(),
+            back: true,
+        });
+        joined.seek(&Seek::Drops);
+        assert_eq!(joined.jump(SQUARE), Ok(()));
+        assert_eq!(here(&joined).1, "line 12", "a search given up left a place");
+        // A paragraph back, a row of the outline and a part of the
+        // screen are jumps.
+        joined.go(Motion::ParagraphBack, 1);
+        assert_eq!(here(&joined).1, "line 1");
+        assert_eq!(joined.jump(LINE), Ok(()));
+        assert_eq!(here(&joined).1, "line 12");
+        joined.goes_to(9);
+        assert_eq!(here(&joined), at(0, "line 10"));
+        assert_eq!(joined.jump(LINE), Ok(()));
+        assert_eq!(here(&joined).1, "line 12");
+        joined.part(true, 1);
+        assert_ne!(here(&joined).1, "line 12", "no part to go back to");
+        assert_eq!(joined.jump(LINE), Ok(()));
+        assert_eq!(here(&joined).1, "line 12");
+    }
+
+    #[test]
+    fn a_bracket_s_other_end_a_percent_of_the_lines_and_a_row_of_the_view_are_jumps() {
+        let script = "printf 'a (b c) d'; sleep 30";
+        let (joined, _, _) = shown_in(script, "d", TALL);
+        joined.stand(true);
+        joined.go(Motion::LineStart, 1);
+        joined.go(Motion::Match, 1);
+        assert_eq!(here(&joined), at(6, "a (b c) d"));
+        assert_eq!(joined.jump(SQUARE), Ok(()));
+        assert_eq!(here(&joined), at(0, "a (b c) d"));
+        let joined = on_line_58();
+        joined.scroll(Move::Percent(50));
+        assert_eq!(here(&joined).1, "line 31");
+        assert_eq!(joined.jump(LINE), Ok(()));
+        assert_eq!(here(&joined).1, "line 58");
+        joined.scroll(Move::Onto(Put::Top, 1));
+        assert_ne!(here(&joined).1, "line 58", "H went nowhere");
+        joined.go(Motion::Down, 1);
+        assert_eq!(joined.jump(LINE), Ok(()));
+        assert_eq!(here(&joined).1, "line 58");
+    }
+
+    #[test]
+    fn a_jump_into_a_closed_fold_opens_it_and_a_selection_s_end_goes_with_one() {
+        let joined = on_the_first_box();
+        joined.go(Motion::Down, 2);
+        assert_eq!(here(&joined).1, "and this");
+        joined.scroll(Move::Bottom);
+        assert!(joined.fold(Fold::CloseAll), "every fold wasn't closed");
+        assert_eq!(read(&joined)[..4], ["one", CLOSED, "two", LAST]);
+        assert_eq!(joined.jump(LINE), Ok(()));
+        assert_eq!(here(&joined).1, "and this");
+        assert_eq!(read(&joined)[4..], ["two", LAST], "the rows under it");
+        // A selection's end goes where a jump does.
+        let joined = on_line_58();
+        joined.select(Span::Lines);
+        joined.scroll(Move::Top);
+        assert_eq!(joined.picked(), Some(Picked::Lines(58)));
+        assert_eq!(joined.jump(LINE), Ok(()));
+        assert_eq!(joined.picked(), Some(Picked::Lines(1)));
+        assert_eq!(joined.jump(BACK), Ok(()));
+        assert_eq!(joined.picked(), Some(Picked::Lines(58)));
+    }
+}

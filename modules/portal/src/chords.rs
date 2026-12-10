@@ -132,7 +132,8 @@ mod tests {
 
     use super::*;
     use crate::modes::{
-        Does, Fold, Letter, Mode, Modes, Motion, Move, Object, Of, Put, Seek, Span, Step, Taken,
+        Does, Fold, Jump, Letter, Mode, Modes, Motion, Move, Object, Of, Put, Seek, Span, Step,
+        Taken,
     };
     use crate::pressed::{ALT, CONTROL, NONE, SHIFT, key, pressed};
     use crate::words::Word;
@@ -637,7 +638,8 @@ mod tests {
     /// the act to a bracket's other end, one that takes a word or
     /// the code between backticks into a selection, or one that
     /// copies a line, a paragraph or to a paragraph's end `from`
-    /// Normal; none for any other act.
+    /// Normal, or one through the places jumped from; none for any
+    /// other act.
     fn meant_on_the_line(act: &str, from: &Mode) -> Option<Outcome> {
         let took = |around, of| Does::Object(Object { around, of }, 1);
         let (word, code) = (Of::Word(Word::Small), Of::Quote('`'));
@@ -660,9 +662,26 @@ mod tests {
             "letter-again" => to_the_letter(false, true),
             "letter-again-backward" => to_the_letter(true, true),
             "bracket" => Does::Go(Motion::Match, 1),
+            "jump-back" | "jump-forward" => Does::Jump(Jump::Walk {
+                back: act == "jump-back",
+                times: 1,
+            }),
+            "last-jump" => Does::Jump(Jump::Before { square: false }),
             _ => return None,
         };
         Some((vec![went], Mode::Normal))
+    }
+
+    /// What going back to the last jump comes to by the key listed
+    /// for it: by backticks it's to the square, as Vim's two keys for
+    /// the one act differ.
+    fn by_its_mark(chord: &str, (does, mode): Outcome) -> Outcome {
+        let square = chord.starts_with('`');
+        let marked = |does| match does {
+            Does::Jump(Jump::Before { .. }) => Does::Jump(Jump::Before { square }),
+            other => other,
+        };
+        (does.into_iter().map(marked).collect(), mode)
     }
 
     #[test]
@@ -684,6 +703,7 @@ mod tests {
             for place in places(when) {
                 let meant = meant_on_the_line(act, &place.mode)
                     .unwrap_or_else(|| over_a_selection(when, meant(act, &place.mode)));
+                let meant = by_its_mark(chord, meant);
                 assert_eq!(outcome(place, keys), meant, "{chord} is listed as {act}");
             }
         }

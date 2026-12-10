@@ -43,9 +43,10 @@ impl Modes {
     /// What a key does where normal hands it on before its own keys:
     /// one a `y` waits for (yanking.rs) or that names a register
     /// before one (registered.rs), one of those from one buffer
-    /// to another, one to a letter of the line, or the one that
-    /// names an object while he selects (selecting.rs); none where
-    /// it's none of them.
+    /// to another, one to a letter of the line, one through the
+    /// places jumped from (jumping.rs), or the one that names an
+    /// object while he selects (selecting.rs); none where it's none
+    /// of them.
     pub(super) fn aside(
         &mut self,
         first: Option<char>,
@@ -61,6 +62,7 @@ impl Modes {
         let between = self.between(first, key, count, now);
         let between = between.map(|does| vec![does]);
         let between = between.or_else(|| self.lettered(first, key, count, now));
+        let between = between.or_else(|| self.jumping(first, key, count, now));
         between.or_else(|| self.object(first, key, count))
     }
 
