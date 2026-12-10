@@ -1431,6 +1431,24 @@ pub struct Unbegun {
     pub from: Option<String>,
 }
 
+impl Unbegun {
+    /// The longest session an ask after an arrival may name, in
+    /// bytes; a session's id is 36. What it gives: what a link's end
+    /// and a node say and keep of an ask is bounded, whoever asks.
+    pub const SESSION_MOST: usize = 128;
+
+    /// The longest hold an ask after an arrival may name, in bytes;
+    /// a hold's id is 8.
+    pub const HELD_MOST: usize = 64;
+
+    /// Whether an ask that names `session` and `held` names no more
+    /// than those bounds.
+    #[must_use]
+    pub fn named_within(session: &str, held: Option<&str>) -> bool {
+        session.len() <= Self::SESSION_MOST && held.is_none_or(|held| held.len() <= Self::HELD_MOST)
+    }
+}
+
 /// A command to run, and where. It never makes a machine, since a run
 /// is over long before one would link.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
