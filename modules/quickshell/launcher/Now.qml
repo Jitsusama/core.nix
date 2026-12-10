@@ -1487,19 +1487,21 @@ Provider {
     // runs once the launcher has shut: that its session has ended, has
     // moved on to another quest where it's still held (Looks.js's movedOn),
     // or isn't heard yet while no session here was (the launcher's goneSaid).
-    // Over a launcher or a talk line Joel has up by then it says nothing
-    // on screen, as toldGone never opens over what he's typing, and only
-    // the journal says so. The journal names what the look led by, so a
-    // report reads why. One held that can't be gone to, as one on another
-    // machine no holder keeps, opens the launcher to say why the same way
-    // (toldHere). Whether it went: a parked one whose wake is refused later
-    // says why on the foot, and still counts, since the wake was asked; one
-    // refused at once, by a node out of reach, didn't go (Sessions.wakeToGo).
+    // Over a talk line Joel has up by then it says nothing on screen, as
+    // toldGone never opens over what he's typing, and only the journal
+    // says so; over the launcher itself its foot says it (goneOver). The
+    // journal names what the look led by, so a report reads why. One held
+    // that can't be gone to, as one on another machine no holder keeps,
+    // opens the launcher to say why the same way (toldHere), or keeps one
+    // still up for what its foot says (keptUp). Whether it went: a parked
+    // one whose wake is refused later says why on the foot, and still
+    // counts, since the wake was asked; one refused at once, by a node out
+    // of reach, didn't go (Sessions.wakeToGo).
     function goToCell(one) {
         const cell = lookCell(one);
         if (cell === null) {
             const moved = Looks.movedOn(one, Sessions.running, Sessions.parked);
-            const told = provider.launcher?.toldGone(moved) === true;
+            const told = provider.launcher?.toldGone(moved) === true || goneOver(moved);
             console.warn(`Now: no session held for look ${JSON.stringify(one.id)} to go to:`
                 + ` cell ${JSON.stringify(one.cell ?? null)}`
                 + ` (led by ${JSON.stringify(Looks.cellNamed(one))}),`
@@ -1515,13 +1517,43 @@ Provider {
             // outside (the launcher's walking), which is no press of his: opened,
             // it would take the keys from whatever he types in.
             const walked = provider.launcher?.walking === true;
-            const told = !walked && provider.launcher?.toldHere() === true;
-            const how = told ? "told here" : "told already, or the launcher in use";
+            const told = !walked && (provider.launcher?.toldHere() === true || keptUp());
+            const how = told ? "told here" : "told already, or the talk line in use";
             console.warn(`Now: look ${JSON.stringify(one.id)}'s session`
                 + ` ${JSON.stringify(cell.address ?? null)} couldn't be gone to,`
                 + ` ${walked ? "asked from outside, so the launcher stays shut" : how}`);
             return false;
         }
+        return true;
+    }
+    // Says a look's session is gone over a launcher still up, where toldGone
+    // says nothing. A look raised as a want runs its Open, and its row's
+    // Return, at once (lookRow's `now`), so the launcher is up as it runs;
+    // shut a frame on by that Return, the press showed nothing and said
+    // nothing (Y2YBTS's finding from #9446's round). So the foot says it
+    // and the launcher is asked to stay, as for a copy that couldn't be
+    // written (copyUnwritten); a walk is told why instead, and nothing
+    // stays. Whether it said so: never over a launcher that isn't up.
+    function goneOver(moved) {
+        const launcher = provider.launcher ?? null;
+        if (launcher?.open !== true)
+            return false;
+        const gone = launcher.goneSaid(moved);
+        launcher.toldThat(gone.gone, gone.why);
+        if (launcher.walking === true)
+            launcher.walkRefused(gone.why);
+        else
+            launcher.stayUp?.();
+        return true;
+    }
+    // Keeps a launcher still up, for a Go To's why its foot says (Agents'
+    // refusedGoing), which the Return that ran the act would else shut a
+    // frame on. Whether one was up.
+    function keptUp() {
+        const launcher = provider.launcher ?? null;
+        if (launcher?.open !== true)
+            return false;
+        launcher.stayUp?.();
         return true;
     }
 

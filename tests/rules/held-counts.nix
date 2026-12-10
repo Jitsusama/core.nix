@@ -224,6 +224,13 @@
 # one another driver has claimed failing a start, and a let-go ended
 # while it copies, by a signal or its unit's stop, waiting that out and
 # mounting the folder as it was, through a device opened meanwhile,
+# then by 30 that day for a swap file's size held by its header: only the
+# kernel says whether it swaps to a cut that ends inside an extent, only
+# a real Btrfs shows the header it writes as it makes a swap file read as
+# the size asked, only a kernel that read an image back from the file
+# shows the header that leaves, and only a machine started with a bigger
+# file than it asks for shows the unit cutting it before swap takes it
+# and staying active after,
 # then by 8 that day for what keeps the store read of a real Nix: only
 # Nix itself shows its dump and its roots read as it prints them, and a
 # system's roots found by the links a real machine gives them,
@@ -245,7 +252,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47636;
+    vm-test-lines = 47666;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

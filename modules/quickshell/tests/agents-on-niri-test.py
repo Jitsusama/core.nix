@@ -3535,6 +3535,46 @@ def steers(address: str) -> set[Path]:
     return set(inbox.glob("*.json"))
 
 
+def showings_laid(
+    words: str, titles: tuple[str, str] = ("First Showing", "Second Showing")
+) -> tuple[Path, Path]:
+    """Lay two sessions that each want a look at a room's file of `words`.
+
+    Gives where the first's copy and the second's go, in the shell's runtime folder. A
+    case after another's gives `titles` of its own, so a row it waits for is one it laid.
+    """
+    since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    for address, title in zip(("SHOWER", "SHOWN2"), titles, strict=True):
+        look = {"kind": "file", "title": title, "target": "/home/room/notes.txt", "text": words}
+        wants = {
+            "kind": "approval",
+            "since": since,
+            "said": f"Look: {title}",
+            "asked": "Open: /home/room/notes.txt",
+            "ask": {"look": look, "choices": [{"value": "seen", "label": "Just See"}]},
+        }
+        lay(address, f"{title} Quest", {"state": "listening", "busy": False, "wants": wants})
+    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+    stamp = since.replace(":", "-")
+    return (
+        runtime / f"quickshell-look-want-SHOWER-approval-{stamp}.txt",
+        runtime / f"quickshell-look-want-SHOWN2-approval-{stamp}.txt",
+    )
+
+
+def showings_gone(shell: Shell, first: Path, second: Path) -> None:
+    """Take the two showings' sessions and their copies away, the launcher closed."""
+    for address in ("shower", "shown2"):
+        (PRESENCE / f"{address}.json").unlink(missing_ok=True)
+    if first.is_dir():
+        first.rmdir()
+    first.unlink(missing_ok=True)
+    second.unlink(missing_ok=True)
+    shell.close_launcher()
+    left_the_node("s-shower")
+    left_the_node("s-shown2")
+
+
 def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
     shell: Shell,
 ) -> None:
@@ -3551,22 +3591,8 @@ def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
     the same words opens a copy of its own: one writer kept for every copy wrote nothing
     for words it had just written, whatever the file's name.
     """
-    since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     words = "The same words, twice.\n"
-    for address, title in (("SHOWER", "First Showing"), ("SHOWN2", "Second Showing")):
-        look = {"kind": "file", "title": title, "target": "/home/room/notes.txt", "text": words}
-        wants = {
-            "kind": "approval",
-            "since": since,
-            "said": f"Look: {title}",
-            "asked": "Open: /home/room/notes.txt",
-            "ask": {"look": look, "choices": [{"value": "seen", "label": "Just See"}]},
-        }
-        lay(address, f"{title} Quest", {"state": "listening", "busy": False, "wants": wants})
-    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
-    stamp = since.replace(":", "-")
-    first = runtime / f"quickshell-look-want-SHOWER-approval-{stamp}.txt"
-    second = runtime / f"quickshell-look-want-SHOWN2-approval-{stamp}.txt"
+    first, second = showings_laid(words)
     # A folder where its copy goes is a file that can't be written.
     first.mkdir()
     steered = steers("SHOWER")
@@ -3606,16 +3632,49 @@ def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
             f"a second look carrying the same words opened {twice}, not its own copy {second}"
         )
         assert second.read_text() == words, f"the second copy reads {second.read_text()!r}"
+        # Still one, a second look's opening later: read only as the first landed, an
+        # answer a moment behind it went unseen (#9446's round).
+        answered = steers("SHOWER") - steered
+        assert len(answered) == 1, f"one Open that opened was answered {len(answered)} times since"
     finally:
-        for address in ("shower", "shown2"):
-            (PRESENCE / f"{address}.json").unlink(missing_ok=True)
-        if first.is_dir():
-            first.rmdir()
-        first.unlink(missing_ok=True)
-        second.unlink(missing_ok=True)
-        shell.close_launcher()
-        left_the_node("s-shower")
-        left_the_node("s-shown2")
+        showings_gone(shell, first, second)
+
+
+def test_a_selection_holding_a_look_whose_copy_cant_be_written_keeps_the_launcher(
+    shell: Shell,
+) -> None:
+    """Return over a selection keeps the launcher where one of its looks opened nothing.
+
+    Each row of a selection runs in turn, and one that went had its closing waiting on
+    the next frame: it shut the launcher on the why another had just said, the press that
+    showed nothing and said nothing again (#9446's round). The look whose copy writes
+    opens it, the foot says why the other opened nothing, and the launcher keeps the keys.
+    """
+    titles = ("Third Showing", "Fourth Showing")
+    first, second = showings_laid("The same words, twice.\n", titles)
+    first.mkdir()
+    before = opened_before()
+    try:
+        in_for_you(shell)
+        shell.launcher_until(lambda shown: "To Read" in shown["rows"])
+        shell.down_to("To Read")
+        shell.step_in()
+        shell.launcher_until(lambda shown: all(title in shown["rows"] for title in titles))
+        rows = shell.showing()["rows"]
+        ends = sorted(titles, key=rows.index)
+        shell.down_to(ends[0])
+        shell.normal()
+        shell.send_chars("v")
+        shell.launcher_until(lambda shown: shown["mode"] == "visual")
+        shell.down_to(ends[1])
+        shell.send_key("ret")
+        opened = opened_since(before)
+        assert opened == [str(second)], (
+            f"over a selection, the look whose copy writes opened {opened}, not {second}"
+        )
+        stays_up_saying(shell, UNWRITTEN)
+    finally:
+        showings_gone(shell, first, second)
 
 
 UNWRITTEN = "its file's copy couldn't be written here, so nothing opened"
@@ -5581,20 +5640,22 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
 
 
 ASKS_VOID_ALONE = "asks the void, and starts nothing"
-ASKS_VOID = f"{ASKS_VOID_ALONE}: a colon after cell starts it"
 
 
 def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
     shell: Shell,
 ) -> None:
-    """Over a line that names a cell yet asks, the foot says it's the void's and how to start it.
+    """Over a line that names a cell yet asks, the foot says it's the void's, and no more here.
 
     A line that begins a start but bears a mark that asks goes to the void, since a paid
     cell started by a question costs more than a task the void is asked to start. The foot
     said over it what it says over any line, so a task that only bore the mark, as one
     naming `a ?? b` does, read as a start until none came (a council, 2026-12-10). It says
-    which it is before his Return, and the colon it names makes a start of the same words.
-    Over a line no colon after its cell would start, it names none.
+    which it is before his Return. The colon that would make a start of the same words is
+    named only where that start would begin somewhere: here the places are unlisted, the
+    colon'd line's own foot says nothing starts, and this case once waited for a telling
+    that a colon after its cell starts it, then typed it and read that it doesn't (a
+    council, 2026-12-10).
     """
     line = shell.ipc("line")
     task = "mend the a ?? b fallback"
@@ -5606,7 +5667,9 @@ def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
         asks = f"start a cell to {task}"
         shell.send_chars(asks)
         shell.launcher_until(
-            lambda shown: shown["line"]["typed"] == asks and shown["line"]["about"] == ASKS_VOID
+            lambda shown: (
+                shown["line"]["typed"] == asks and shown["line"]["about"] == ASKS_VOID_ALONE
+            )
         )
         asked = shell.showing()["line"]
         # Said whole, the keys giving way to it, as a start's own words are: with no line
@@ -5631,7 +5694,7 @@ def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
         shell.launcher_until(
             lambda shown: shown["line"]["typed"] == "" and shown["line"]["about"] == "to the void"
         )
-        # A colon after its cell wouldn't start this one, so the foot names none.
+        # A colon after its cell wouldn't start this one anywhere, so the foot names none.
         turned = "start a cell or wait?"
         shell.send_chars(turned)
         shell.launcher_until(
