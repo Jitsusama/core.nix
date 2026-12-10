@@ -165,17 +165,14 @@ in
   )
   # pineapple makes no drop of its own, and tells one as the hand way out
   # where a stop's record here is gone: words a person types, so the lock
-  # must take them as much as a call's.
-  (holds ../pineapple/src/pause/undoing.rs [ "by mycelium [--realm REALM] stops drop -- " ]
-    "stops drop"
-    (
-      [
-        "stops"
-        "drop"
-      ]
-      ++ realm
-    )
-  )
+  # must take them as much as a call's, the realm first as they are told.
+  (holds ../pineapple/src/pause/undoing.rs [ "mycelium [--realm REALM] stops drop" ] "stops drop" (
+    realm
+    ++ [
+      "stops"
+      "drop"
+    ]
+  ))
   # elsewhere's run of a job, and its placing of one.
   (holds ../elsewhere/src/main.rs [ "[\"run\", \"--need\", &need]" ".arg(\"--folder\")" ] "run" (
     [
