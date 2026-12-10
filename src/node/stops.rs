@@ -86,8 +86,11 @@ impl<S: Store> Shared<S> {
             Act::Drop(_) => String::new(),
         };
         said!("stop asked of {named}: to {word} {id}{long}, by {who}");
+        let mut took = None;
         let ended = if machine == self.machine {
-            self.stop_here(act, from.as_deref()).await
+            let (ended, dropped) = self.stop_here(act, from.as_deref()).await;
+            took = dropped;
+            ended
         } else if from.is_some() {
             Ended::Refused {
                 why: format!(
@@ -99,9 +102,13 @@ impl<S: Store> Shared<S> {
         } else {
             self.stop_there(&machine, act).await
         };
-        let how = ended
-            .why()
-            .map_or_else(String::new, |why| format!(": {}", told::plain(why)));
+        // A drop done here says which it was: one that took a record
+        // away let sessions go on, and one that found none did nothing.
+        let how = match (ended.why(), took) {
+            (Some(why), _) => format!(": {}", told::plain(why)),
+            (None, Some(took)) => format!(", {took}"),
+            (None, None) => String::new(),
+        };
         said!(
             "stop of {named} ended: {id} {}{how}, asked by {who}",
             ended.word()
@@ -111,8 +118,10 @@ impl<S: Store> Shared<S> {
 
     /// Keeps or drops a record in this machine's own folder, at the
     /// word of the machine that made it, which `from` names where the
-    /// asker says one.
-    async fn stop_here(&self, act: Act, from: Option<&str>) -> Ended {
+    /// asker says one. Beside how it ended it says, of a drop that
+    /// reached the folder, whether a record was taken away
+    /// ([`TAKEN_AWAY`]) or none stood ([`NONE_STOOD`]).
+    async fn stop_here(&self, act: Act, from: Option<&str>) -> (Ended, Option<&'static str>) {
         let here = &self.machine;
         let what = ItsMakers {
             does: "keeps and drops a stop's record",
@@ -124,15 +133,15 @@ impl<S: Store> Shared<S> {
         };
         let maker = match self.makers_word(from, &what).await {
             Ok(maker) => maker.to_owned(),
-            Err(why) => return Ended::NotItsMaker { why },
+            Err(why) => return (Ended::NotItsMaker { why }, None),
         };
         let Some(folder) = self.stops.clone() else {
-            return Ended::NoFolder;
+            return (Ended::NoFolder, None);
         };
         // It syncs a file and its folder, which a busy disk holds for
         // seconds, and every other ask of this node would wait on it.
         let here = here.clone();
-        let (ended, made_room) =
+        let (ended, noted) =
             tokio::task::spawn_blocking(move || acted(&folder, &act, &maker, &here))
                 .await
                 .unwrap_or_else(|error| {
@@ -140,12 +149,12 @@ impl<S: Store> Shared<S> {
                         "the keeping or dropping of its record stopped, so it may be kept or \
                          dropped or as it was: {error}"
                     );
-                    (Ended::Unknown { why }, None)
+                    (Ended::Unknown { why }, Noted::default())
                 });
-        if let Some(made_room) = made_room {
+        if let Some(made_room) = noted.made_room {
             said!("{made_room}");
         }
-        ended
+        (ended, noted.dropped)
     }
 
     /// Asks `machine`, a room this machine made, to keep or drop a
@@ -209,19 +218,36 @@ fn from_before(machine: &str, why: &str) -> bool {
         || why == format!("{machine}'s mycelium is too old to {AN_OLDER_END_CANNOT}")
 }
 
+/// What the log is told of an act beside how it ended.
+#[derive(Default)]
+struct Noted {
+    /// The line of a record taken away to make room ([`room_made`]).
+    made_room: Option<String>,
+    /// Of a drop, whether a record was taken away ([`TAKEN_AWAY`])
+    /// or none stood ([`NONE_STOOD`]).
+    dropped: Option<&'static str>,
+}
+
+/// What the log says of a drop that took a record away: the stop of
+/// that id is read by no session there from then on.
+const TAKEN_AWAY: &str = "its record taken away";
+
+/// What the log says of a drop that found no record of that id: it
+/// changed nothing any session reads.
+const NONE_STOOD: &str = "none stood there";
+
 /// Keeps or drops the record `act` names in `folder`, the stops
 /// folder of the machine `here`, at the word of `maker`, and says how
-/// that ended, and the line for the log where a record was taken away
-/// to make room ([`room_made`]).
-fn acted(folder: &Path, act: &Act, maker: &str, here: &str) -> (Ended, Option<String>) {
+/// that ended, and what the log is told beside ([`Noted`]).
+fn acted(folder: &Path, act: &Act, maker: &str, here: &str) -> (Ended, Noted) {
     let _writing = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut made_room = None;
+    let mut noted = Noted::default();
     let done = match act {
-        Act::Keep(record) => keep(folder, record, maker, here, &mut made_room),
-        Act::Drop(id) => drop_kept(folder, id),
+        Act::Keep(record) => keep(folder, record, maker, here, &mut noted.made_room),
+        Act::Drop(id) => drop_kept(folder, id, &mut noted.dropped),
     };
     let ended = done.unwrap_or_else(|why| Ended::Refused { why });
-    (ended, made_room)
+    (ended, noted)
 }
 
 /// What a keep whose record is in place says where its folder
@@ -471,7 +497,9 @@ fn keep(
 }
 
 /// Drops the record `id` names from the folder at `path`, and syncs
-/// the folder. One that isn't there is dropped already. It is the
+/// the folder. One that isn't there is dropped already, and `took`
+/// is told which it was, for the log: the answer says `dropped` of
+/// both, and only one of them let a session go on. It is the
 /// name that is taken away, whoever laid what is under it: a record
 /// a command run on the room as the person's wrote, on a room whose
 /// node came to keep the folder since, is ended by this road as one
@@ -485,11 +513,12 @@ fn keep(
 ///
 /// Why it isn't dropped: the folder can't be opened or written, or
 /// what stands under that name is no file, as a folder is.
-fn drop_kept(path: &Path, id: &str) -> Result<Ended, String> {
+fn drop_kept(path: &Path, id: &str, took: &mut Option<&'static str>) -> Result<Ended, String> {
     let folder = opened(path)?;
     let name = format!("{id}.json");
     match rustix::fs::unlinkat(&folder, name.as_str(), AtFlags::empty()) {
-        Ok(()) | Err(Errno::NOENT) => {}
+        Ok(()) => *took = Some(TAKEN_AWAY),
+        Err(Errno::NOENT) => *took = Some(NONE_STOOD),
         Err(error) => {
             return Err(format!(
                 "the record of that id there couldn't be taken away: {error}"
