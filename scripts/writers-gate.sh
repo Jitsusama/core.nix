@@ -90,7 +90,7 @@
 # couldn't be fetched, where the head, its base or main's gate
 # couldn't be read, or where the tip couldn't be had or laid or
 # doesn't hold the head, 2 where it was asked for nothing it could
-# run.
+# run, or where git lists no names of its own to set aside.
 #
 # THE STEPS. The quick lints come first, one after another: rustfmt,
 # `nix/counts.sh`, `nix/tree.sh` and rumdl. Where one is red nothing
@@ -162,16 +162,19 @@ set -uo pipefail
 # from it: with GIT_DIR or one of its kin set, each asking of git
 # here, those that move the tip's checkout among them, would be
 # answered for another repository, and a setting handed as to a
-# hook's child could turn a checkout's work tree elsewhere. Git
-# itself lists the names that are one repository's own, so a name it
-# learns later is set aside as well: until the change after 10
-# December 2026's fifth six were named here by hand, and a shell's
-# grafts, its shallow file, its replaced objects and the settings it
-# hands went through. GIT_NAMESPACE is not on git's list and turns
-# what an address that is a folder answers, so it goes with them,
-# and objects are read as they are, none replaced. The settings file
-# an account signs in by, GIT_CONFIG_GLOBAL, is left: it is the
-# account's own, and a room's seats fetch by it.
+# hook's child could name a folder of hooks, whose programs would
+# run at each laying of a checkout here. (Git reads no work tree
+# from a handed setting, which this said until the change after 10
+# December 2026's sixth.) Git itself lists the names that are one
+# repository's own, so a name it learns later is set aside as well:
+# until the change after 10 December 2026's fifth six were named
+# here by hand, and a shell's grafts, its shallow file, its replaced
+# objects and the settings it hands went through. GIT_NAMESPACE is
+# not on git's list and turns what an address that is a folder
+# answers, so it goes with them, and objects are read as they are,
+# none replaced. The settings file an account signs in by,
+# GIT_CONFIG_GLOBAL, is left: it is the account's own, and a room's
+# seats fetch by it.
 git_named=
 git_own=$(git rev-parse --local-env-vars 2> /dev/null) || git_own=
 if [[ -z ${git_own} ]]; then
@@ -575,7 +578,8 @@ tip_moved() {
 # checkout's git folder, opened here as descriptor 9 and never
 # emptied: it stays open for as long as this shell or one of its own
 # runs, and each program a step starts is handed it closed. A link
-# of that name is not opened: the run would hold what it names.
+# of that name is not opened: the run would hold what it names. Nor
+# is a pipe: its open waits for a reader that never comes.
 tip_at=
 unheld=
 hold_tip() {
