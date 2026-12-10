@@ -272,12 +272,17 @@ fn seconds(instant: &str) -> Option<i64> {
 /// `span`), so a wait reads alike wherever Joel meets it. None where
 /// the instant can't be read.
 pub fn waited(since: &str, now: i64) -> Option<String> {
-    let waited = (now - seconds(since)?).max(0);
-    Some(match waited {
-        0..3600 => format!("{} min", (waited / 60).max(1)),
-        3600..86_400 => format!("{} h", waited / 3600),
-        _ => format!("{} d", waited / 86_400),
-    })
+    Some(span(now - seconds(since)?))
+}
+
+/// So many seconds as a wait is said (`waited`): never less than a
+/// minute, and one that would be less than none as a minute.
+pub fn span(seconds: i64) -> String {
+    match seconds.max(0) {
+        waited @ 0..3600 => format!("{} min", (waited / 60).max(1)),
+        waited @ 3600..86_400 => format!("{} h", waited / 3600),
+        waited => format!("{} d", waited / 86_400),
+    }
 }
 
 /// Now, in seconds since 1970; nought where the clock reads before it.

@@ -635,6 +635,10 @@ impl<Out: Write> Window<Out> {
             Told::Node(Heard::Answer(answer)) => {
                 let counted = self.in_the_counts_place();
                 self.held.took(&answer);
+                // Before the node is said to answer again, so one
+                // just back from a silence is told from one that
+                // never fell silent.
+                self.buffers_heard();
                 self.answering = true;
                 match cells::at(&self.held, &self.cell.address) {
                     Some(cell) => self.cell = cell,
@@ -4559,15 +4563,92 @@ mod tests {
         opened.window.hear(heard).expect("it hears");
         runs(&mut opened, "bn");
         asked_for_and_shown(&mut opened, "ROOMS1");
-        // It stays a buffer under its number, which says it gone.
+        // It stays a buffer under its number, which says what it
+        // was and how long ago the node let it go.
         runs(&mut opened, "b 3");
-        said_in_normal(&opened, "gone: NEARBY");
+        notes(&opened, &["no cell: lanes Are Woven", "gone 1 min"]);
         assert_eq!(opened.asked(), [""; 0], "a cell the node let go");
         // And is still his to take off the list, by its address.
         runs(&mut opened, "bd nearby");
         said_in_normal(&opened, "buffer 3 deleted");
         runs(&mut opened, "b 3");
         said_in_normal(&opened, "buffer 3 does not exist");
+    }
+
+    #[test]
+    fn a_buffer_the_node_holds_no_cell_for_is_listed_by_what_it_was_and_says_why() {
+        let script = "echo ready; sleep 30";
+        let (opens, state) = keeping("buffers-was", script, Came::Named);
+        let mut opened = window_on(opens, (60, 14));
+        opened.until("ready");
+        let lanes = turned("NEARBY", "lanes Are Woven", "quiet", 30);
+        node_says(&mut opened, std::slice::from_ref(&lanes));
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        buffered(&mut opened, &["MIRROR", "NEARBY"]);
+        // The node lets the lanes go while the window watches: their
+        // row keeps their name, and its end says how long ago.
+        let let_go = |opened: &mut Opened| {
+            let gone = json!({"gone": ["cell:NEARBY"]});
+            let heard = Told::Node(Heard::Answer(gone));
+            opened.window.hear(heard).expect("it hears");
+        };
+        let_go(&mut opened);
+        runs(&mut opened, "ls");
+        let row = row_of(&opened, "NEARBY");
+        assert!(row.contains("3    lanes Are Woven"), "{row:?} isn't named");
+        assert!(
+            row.contains("gone 1 min  NEARBY"),
+            "{row:?} doesn't say when"
+        );
+        opened.window.clock = || NOW + 2 * 3600;
+        opened.type_in("j");
+        let row = row_of(&opened, "NEARBY");
+        assert!(row.contains("gone 2 h  NEARBY"), "{row:?} isn't as of now");
+        // A node gone silent says nothing of what cells there are,
+        // and one just back may only be yet to hear of its cell.
+        let silent = Told::Node(Heard::Silent);
+        opened.window.hear(silent).expect("it hears");
+        opened.type_in("k");
+        let row = row_of(&opened, "NEARBY");
+        assert!(row.contains("node silent  NEARBY"), "{row:?} says more");
+        node_says(&mut opened, &[]);
+        let row = row_of(&opened, "NEARBY");
+        assert!(row.contains("node back 1 min  NEARBY"), "{row:?}");
+        runs(&mut opened, "b 3");
+        notes(&opened, &["no cell: lanes Are Woven", "node back 1 min"]);
+        // Once it has been back as long as its links take to form,
+        // the cell is gone as it was.
+        opened.window.clock = || NOW + 2 * 3600 + 300;
+        opened.type_in("j");
+        let row = row_of(&opened, "NEARBY");
+        assert!(
+            row.contains("gone 2 h  NEARBY"),
+            "{row:?} waits on the node"
+        );
+        // Held again, it is a buffer hidden under the name it has
+        // now, and gone again its row keeps that name.
+        let renamed = turned("NEARBY", "lanes Are Rewoven", "quiet", 31);
+        node_says(&mut opened, &[renamed]);
+        let row = row_of(&opened, "NEARBY");
+        assert!(row.contains("3 #h lanes Are Rewoven"), "{row:?} isn't back");
+        assert!(!row.contains("gone"), "{row:?} is said gone still");
+        drop(opened);
+        // The realm's next window, whose node holds no such cell and
+        // which watched nothing go, says what it was and how long
+        // ago a window last saw it.
+        let opens = Opens {
+            last: state.last("home"),
+            ..opens_on(script, Came::Named)
+        };
+        let mut opened = window_on(opens, (60, 14));
+        opened.until("ready");
+        opened.window.clock = || NOW + 5 * 3600 + 300;
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        runs(&mut opened, "ls");
+        let row = row_of(&opened, "NEARBY");
+        // A row this narrow cuts the name to say both.
+        assert!(row.contains("3    lanes Are"), "{row:?} isn't named");
+        assert!(row.contains("last seen 3 h  NEARBY"), "{row:?}");
     }
 
     #[test]
@@ -5292,6 +5373,14 @@ mod tests {
 
     /// Whether a row of the window names the list at `title` with
     /// `count` at its right.
+    /// The addresses a file of buffers lists, a line each, with
+    /// nothing of what each was, which is of the moment it was kept.
+    fn listed_in(kept: &std::path::Path) -> String {
+        let kept = std::fs::read_to_string(kept).unwrap_or_default();
+        let addresses = kept.lines().filter_map(|line| line.split('\t').next());
+        addresses.flat_map(|address| [address, "\n"]).collect()
+    }
+
     fn lists(opened: &Opened, title: &str, count: &str) -> bool {
         opened.rows().iter().any(|row| {
             let row = row.trim();
@@ -5486,7 +5575,7 @@ mod tests {
         let script = "echo ready; sleep 30";
         let (opens, state) = keeping("buffers", script, Came::Named);
         let kept = state.last("home").beside("buffers").expect("a file");
-        let read = || std::fs::read_to_string(&kept).unwrap_or_default();
+        let read = || listed_in(&kept);
         let mut opened = window_on(opens, (60, 14));
         opened.until("ready");
         assert_eq!(read(), "GATE01\n", "the cell opened on isn't kept");
@@ -5549,7 +5638,7 @@ mod tests {
         let script = "echo ready; sleep 30";
         let (opens, state) = keeping("buffers-gone", script, Came::Named);
         let kept = state.last("home").beside("buffers").expect("a file");
-        let read = || std::fs::read_to_string(&kept).unwrap_or_default();
+        let read = || listed_in(&kept);
         std::fs::create_dir_all(kept.parent().expect("a folder")).expect("it's made");
         let before = "CLOSED\nSTALE1\nSPENT1\nENDED1\nMIRROR\n";
         std::fs::write(&kept, before).expect("it's written");
