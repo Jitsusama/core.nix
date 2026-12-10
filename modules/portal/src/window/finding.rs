@@ -334,7 +334,10 @@ impl<Out: Write> Window<Out> {
             // and has nothing to join: the node is asked nothing.
             Some(Found::Cell(cell)) if cells::at(&self.held, &cell.address).is_none() => {
                 let gone = cut(&cell.address, NAMED);
-                self.modes.note = Some(vec![format!("nothing to open: {gone} is gone")]);
+                let gone = vec![format!("nothing to open: {gone} is gone")];
+                // By what it was called, where that's remembered.
+                let was = self.no_cell(&cell.address).map(Vec::from);
+                self.modes.note = Some(was.unwrap_or(gone));
                 return;
             }
             Some(Found::Cell(cell)) => cell,
@@ -570,6 +573,7 @@ impl<Out: Write> Window<Out> {
                 // A cell opened is a buffer from here on, as a file
                 // he edits is, whichever key opened it.
                 self.buffers.opened(&self.cell.address);
+                self.buffer_opened();
                 self.keeps_the_cell_before();
                 // Another cell is where his eyes are about to type.
                 self.names_the_cell(Instant::now());
@@ -613,12 +617,15 @@ impl<Out: Write> Window<Out> {
         // and turns it was laid by; what a row says is by those held
         // now, so a cell whose wait ended since says none of it, and
         // one that took a turn since says so where it stands.
-        let waited = finder::waited(
+        let mut waited = finder::waited(
             self.finding.found.iter().filter_map(Found::cell),
             &self.order,
             self.unread_waits(),
             (self.clock)(),
         );
+        // A buffer the node holds no cell for has taken no turn to
+        // say: its row says why there is none in that place.
+        waited.extend(self.unheld_rows());
         // The list of the cells that need him says what each asks,
         // as the node says it now.
         let asks: Vec<(String, String)> = if self.finding.lists == Lists::Needing {
