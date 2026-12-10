@@ -237,6 +237,16 @@ Singleton {
         function sorts(): string {
             return JSON.stringify(root.sorts);
         }
+
+        // Since when the session at `address` has wanted him, as its
+        // record here says it, or null: for a check that lays sessions
+        // wanting him and opens the launcher only once the shell holds
+        // each. The count of sortings moves on any telling, another
+        // session's alone among them.
+        function wanting(address: string): string {
+            const one = root.sessions.find(record => record.address === address);
+            return JSON.stringify(one?.wants?.since ?? null);
+        }
     }
     // Every session it tells of, as the contract's records.
     // Each record is made again only where its session was placed anew,

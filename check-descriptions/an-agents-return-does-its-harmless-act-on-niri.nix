@@ -16,7 +16,9 @@
   reader's own program, answering nothing, its drawer
   saying a copy opens and its Open pressed again opening it again; one whose copy couldn't
   be written opens nothing, says so on the foot and is answered nothing until its copy
-  opens, and a second look carrying the same words opens a copy of its own;
+  opens, and a second look carrying the same words opens a copy of its own; Return over a
+  selection holding such a look keeps the launcher and the keys while the rest open, and
+  over two looks that open once the launcher is gone opens each;
   and a look link followed before For You has heard its looks walks to the look once they're
   heard, keeping beside it what was told while shut, and walks nowhere once a key took the
   cursor; and sessions come while it was shut are wrapped a few rows a frame once home is
