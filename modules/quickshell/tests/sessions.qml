@@ -461,6 +461,13 @@ ShellRoot {
             JSON.stringify(odd) === "[false,null,false]"
                 && root.visits[root.visits.length - 1] === "FARAWY",
             JSON.stringify([odd, root.visits.slice(-2)]));
+        // And pi's source, asked by one itself, asks the node nothing.
+        let direct = "unsaid";
+        PiSource.steer("\u017farawy", { act: "pause" }, answer => {
+            direct = answer;
+        });
+        expect("pi's source sends no steer by such a name, telling its caller at once",
+            direct === null, JSON.stringify(direct));
     }
     // What the refused steer's caller was told: not put, the node's
     // refusal, and sent, so a caller tells it from one never sent.
