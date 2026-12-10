@@ -228,7 +228,7 @@ impl<S: Store> Shared<S> {
     /// presence names ([`Self::seat_of`]) and its listing holds the
     /// session in. No process is read for it: a room's node writes
     /// itself as the owner of each presence it keeps for a seat.
-    fn seats_fence(&self, target: &Session, address: &str) -> Result<Kind, String> {
+    pub(super) fn seats_fence(&self, target: &Session, address: &str) -> Result<Kind, String> {
         if !self.starts_apart {
             return Err(format!(
                 "{}'s sessions run as its node's own account, which may write what says a \
@@ -275,7 +275,7 @@ impl<S: Store> Shared<S> {
     /// can tell would be refused as full is refused here, as of a
     /// carry this node makes to ease itself. A room this node keeps
     /// no facts of is refused nothing here.
-    fn has_room(&self, to: &str, address: &str) -> Result<(), String> {
+    pub(super) fn has_room(&self, to: &str, address: &str) -> Result<(), String> {
         let there = self
             .as_carried(self.others())
             .into_iter()

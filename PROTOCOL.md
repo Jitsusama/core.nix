@@ -9663,7 +9663,14 @@ quest is the one open quest the quests' record holds it in, never
 what its presence claims; where the record is unread, holds it in
 none or several, names it by more than letters, digits, dashes and
 underscores, or names another than the quest its presence claims,
-it isn't carried, each said apart. The look judges a session's
+it isn't carried, each said apart. A room is started serving no
+quests' record and keeps the name of the machine that made it. Its
+node takes a seat by the quest the seat's presence says, a plain
+name, as a carry a program asks of that seat does: only a seat whose
+hold is the node's own word, where sessions run as another account
+than the node, only to a room with room for it, and with none of
+that quest's own trees. Any other node serving no quests' record
+carries nobody. The look judges a session's
 fence as the carry does, so one claiming none, or looser than its
 process has shown, is never chosen. Carries from here are judged
 and kept one at a time. A session carried by anyone within the day
@@ -9887,7 +9894,13 @@ session orchestrates can't be told, so none is put to sleep or
 carried, and the line says why as `orchestrators_unknown`. A line is
 kept whenever that why comes, changes or clears, though nothing else
 changed, until the day's file is full. A node with no quests' record
-served therefore never eases.
+served therefore never eases, but a room: one that serves none and
+keeps the name of the machine that made it tells who orchestrates by
+its own record of orchestrations and its lanes' words alone, and each
+of its lines says so as `orchestrators_by`. What that costs: a seat
+that only the quests' record at home names as another quest's
+orchestrator is chosen on a room as any seat is. Where which machine
+made it can't be read, who orchestrates can't be told there either.
 
 The day's carries are counted twice, and the larger counts. One count is
 what the node remembers: what it did since it began, and from when it

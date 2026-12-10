@@ -730,6 +730,28 @@ fn gone(pid: u32) -> bool {
         .is_some_and(|pid| rustix::process::test_kill_process(pid) == Err(rustix::io::Errno::SRCH))
 }
 
+/// The fence a room's seat `target` is carried in, its hold started
+/// in `started` by its node's own word and its process `seen` in
+/// one: the strictest of those and of what its presence says, which
+/// is strict where it says a fence that can't be read, and says no
+/// looser than its hold where it says none.
+fn seat_runs_in(
+    target: &Session,
+    started: crate::declared::Kind,
+    seen: crate::declared::Kind,
+) -> crate::declared::Kind {
+    let says = target.presence.get("fence");
+    let claimed =
+        says.and_then(|kind| serde_json::from_value::<crate::declared::Kind>(kind.clone()).ok());
+    let unread = says.is_some_and(|said| !said.is_null()) && claimed.is_none();
+    let claimed = if unread {
+        crate::declared::Kind::Strict
+    } else {
+        claimed.unwrap_or(started)
+    };
+    started.max(seen).max(claimed)
+}
+
 /// Whether the sessions `carried` from `here`, by id, carry their
 /// `quest`'s own trees too: where no other of `sessions` stands here in
 /// it, and only where the quests' record holds them there (`recorded`). A
@@ -6151,12 +6173,16 @@ impl From<Unmade> for String {
     }
 }
 
+/// The fence each of a room's seats is carried in, by its id
+/// ([`Shared::seats_fences`]).
+type SeatsFences = BTreeMap<String, crate::declared::Kind>;
+
 /// A carry this node made to ease its machine, kept and told, as what
 /// carries it on needs it ([`Shared::carry_eased_on`]).
 struct Eased {
     /// The session carried, as it stood when it was told.
     target: Session,
-    /// The quest the quests' record holds it in.
+    /// The quest it is carried by ([`Shared::eases_by`]).
     quest: String,
     /// The machine it goes to.
     to: String,
@@ -18301,13 +18327,9 @@ impl<S: Store> Shared<S> {
         };
         let (store, logs) = (self.store.clone(), self.logs.clone());
         let (orchestrations, carries) = (self.orchestrations.clone(), self.carries.clone());
-        // A node serving no quests' record, or one it hasn't read whole,
-        // can't tell who orchestrates.
-        let quests: Result<Vec<serde_json::Value>, String> = self
-            .served
-            .records_whole("quest")
-            .unwrap_or_else(|| Err("this node serves no quests' record".to_owned()))
-            .map(|quests| quests.into_values().collect());
+        // What tells who orchestrates is read off the node's thread
+        // ([`Self::looks_by`]), with each seat's fence on a room.
+        let seats: Vec<Session> = here.iter().copied().cloned().collect();
         let machine = self.machine.clone();
         let node = self.clone();
         // A park says a session is off the person's screen only while
@@ -18316,6 +18338,7 @@ impl<S: Store> Shared<S> {
         let bound = self.eased_bound(&here, &machines);
         let read = tokio::task::spawn_blocking(move || {
             let unparked = unparked_among(&parks, &hold::held(&node.held));
+            let (quests, seated) = node.looks_by(&seats);
             let easing::Records {
                 orchestrators,
                 kept_eases,
@@ -18338,14 +18361,16 @@ impl<S: Store> Shared<S> {
             // their handovers.
             let on_way = node.easing_on_way(now);
             let kept_from = node.eased_to_no_more(&bound, &full);
-            let looked = (holdings, queued, sizes, orchestrators, unparked);
+            let looked = (holdings, queued, sizes, (orchestrators, seated), unparked);
             (looked, holds, (kept_eases, kept_from), on_way, sampler)
         })
         .await;
         let Ok((looked, holds, (kept_eases, kept_from), on_way, sampler)) = read else {
             return (None, easing::Sampler::default());
         };
-        let (holdings, queued, sizes, orchestrators, unparked) = looked;
+        let (holdings, queued, sizes, (orchestrators, seated), unparked) = looked;
+        easing.by_claims(seated.is_some());
+        let fences = seated.unwrap_or(fences);
         let looked = easing::Looked {
             sessions: &sessions,
             fences: &fences,
@@ -18376,6 +18401,80 @@ impl<S: Store> Shared<S> {
         easing.carries_none(self.starts_as_an_agent().err());
         let line = easing.look(&here, reading, cells, &holds, kept_eases, now);
         (line, sampler)
+    }
+
+    /// Whether this node, which serves no quests' record, keeps the
+    /// machine that made it: a room, which its maker starts serving
+    /// none, so that who holds or orchestrates its seats is told
+    /// here by less than that record. A machine nobody made that
+    /// serves none is one set up short, and is told nothing by this.
+    ///
+    /// # Errors
+    ///
+    /// Why, where the record of which machine made this one can't
+    /// be read.
+    fn made_serving_none(&self) -> Result<bool, String> {
+        let Some(shares) = &self.shares else {
+            return Ok(false);
+        };
+        shares
+            .maker()
+            .map(|maker| maker.is_some())
+            .map_err(|error| {
+                format!(
+                    "this node serves no quests' record, and whether a machine made it can't be \
+                 read ({error})"
+                )
+            })
+    }
+
+    /// What a look on this node tells who orchestrates by: the
+    /// quests' records it serves, read whole, or why it can't tell.
+    /// One that serves none can't, as before, but a room
+    /// ([`Self::made_serving_none`]), whose look until then chose
+    /// nobody: it is told by this node's own record of
+    /// orchestrations and its lanes' words alone
+    /// ([`easing::BY_CLAIMS`]), so by no quest's record, and with
+    /// that comes the fence each of `seats`, its sessions here, is
+    /// carried in ([`Self::seats_fences`]), in place of what a
+    /// process shows. What it costs: a seat only the quests' record
+    /// at home names as orchestrating is chosen on a room as any
+    /// seat is. It reads files, so it is asked off the node's
+    /// thread.
+    fn looks_by(
+        &self,
+        seats: &[Session],
+    ) -> (Result<Vec<serde_json::Value>, String>, Option<SeatsFences>) {
+        if let Some(read) = self.served.records_whole("quest") {
+            return (read.map(|quests| quests.into_values().collect()), None);
+        }
+        match self.made_serving_none() {
+            Ok(true) => (Ok(Vec::new()), Some(self.seats_fences(seats))),
+            Ok(false) => (Err("this node serves no quests' record".to_owned()), None),
+            Err(why) => (Err(why), None),
+        }
+    }
+
+    /// The fence each of `seats`, a room's sessions, is carried in
+    /// to ease it, by its id, as that carry judges it
+    /// ([`Self::eases_by`], [`seat_runs_in`]), so its look never
+    /// chooses one the carry refuses for its hold or its fence: one
+    /// whose hold isn't this node's own word, or runs strict, has
+    /// none, and nor has any where sessions run as the node's own
+    /// account.
+    fn seats_fences(&self, seats: &[Session]) -> SeatsFences {
+        if !self.starts_apart {
+            return BTreeMap::new();
+        }
+        seats
+            .iter()
+            .filter_map(|seat| {
+                let id = easing::id(seat);
+                let started = self.seats_fence(seat, &seat.address).ok()?;
+                let seen = self.fences.strictest(id).ok()?;
+                Some((id.to_owned(), seat_runs_in(seat, started, seen)))
+            })
+            .collect()
     }
 
     /// Keeps `line`, said `now`, in `folder`, saying so where it can't.
@@ -20718,14 +20817,7 @@ impl<S: Store> Shared<S> {
             .and_then(|kind| serde_json::from_value::<crate::declared::Kind>(kind.clone()).ok());
         let seen = self.fences.strictest(session)?;
         if let ForWhom::ASeat(_, started) = for_whom {
-            let says = target.presence.get("fence");
-            let unread = says.is_some_and(|said| !said.is_null()) && claimed.is_none();
-            let claimed = if unread {
-                crate::declared::Kind::Strict
-            } else {
-                claimed.unwrap_or(started)
-            };
-            return Ok((Some(started.max(seen).max(claimed)), None));
+            return Ok((Some(seat_runs_in(target, started, seen)), None));
         }
         let (shown, owned) = self.shown_owned(session).await?;
         let ran = ground::as_shown(claimed, shown.max(seen), address)?;
@@ -20941,7 +21033,8 @@ impl<S: Store> Shared<S> {
     /// this node's own name, keeping the `reading` it was chosen by. It is
     /// found as an order finds its session, and judged again as it is now:
     /// one in a turn since, or carried since by anyone, stays, and its
-    /// quest is the one the quests' record holds it in, never its claim.
+    /// quest is the one the quests' record holds it in, never its claim,
+    /// but on a room, which serves no such record ([`Self::eases_by`]).
     #[cfg(test)]
     async fn carry_to_ease(
         &self,
@@ -20981,7 +21074,7 @@ impl<S: Store> Shared<S> {
             return Err(format!("{address} is in a turn, so it isn't carried").into());
         }
         self.kept_parked(target, &address)?;
-        let quest = self.quest_holding(session, &address)?;
+        let (quest, seated) = self.eases_by(target, (session, &address, &chosen.to))?;
         if let Some(why) = self.taken_back_from(&quest, &chosen.to) {
             return Err(why.into());
         }
@@ -21031,15 +21124,20 @@ impl<S: Store> Shared<S> {
             "reading": reading,
         });
         let whole = carries_whole(
-            true,
+            seated.is_none(),
             (&quest, &[session.as_str()], &self.machine),
             &sessions,
         );
+        // A room's seat is judged in the fence this node started its
+        // hold in, and asked as the node, an agent in the agent fence.
+        let for_whom = seated.map_or(ForWhom::Itself, |started| {
+            ForWhom::ASeat(Some(crate::declared::Kind::Fence), started)
+        });
         // Before it is told, so a refusal its session writes at once is
         // read as this carry's.
         let began = jiff::Timestamp::now();
         let fence = self
-            .carry_from_here(target, &address, &said, (&by, ForWhom::Itself), extra)
+            .carry_from_here(target, &address, &said, (&by, for_whom), extra)
             .await?;
         Ok(Eased {
             target: target.clone(),
@@ -21074,14 +21172,56 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// The one open quest the quests' record this node serves holds
-    /// `session` in, read whole; refused, naming `address`, where none or
-    /// several do, or the record can't be read.
-    fn quest_holding(&self, session: &str, address: &str) -> Result<String, String> {
-        let holding = self.quests_holding(session, address)?.ok_or_else(|| {
-            format!("this node serves no quests' record, so {address} isn't carried")
+    /// The quest a carry to ease this machine takes `target` by,
+    /// `session` standing here by `address` and bound for `to`, and
+    /// the fence this node started its hold in where it is taken by
+    /// what it says of itself. Where this node serves the quests'
+    /// record that is the one open quest the record holds it in,
+    /// read whole; refused, naming `address`, where none or several
+    /// do, or the record can't be read. A room serves none
+    /// ([`Self::made_serving_none`]), so there it is the quest the
+    /// seat says it runs, a plain name, as a carry a program asks of
+    /// that seat takes it ([`Self::carry_seat_asked`]): only of a
+    /// seat whose hold is this node's own word
+    /// ([`Self::seats_fence`]), on a machine whose sessions can't
+    /// write that word, and only to a room with room for it
+    /// ([`Self::has_room`]), which a carry so judged is otherwise
+    /// not asked. A quest a seat only says it runs could be
+    /// another's, so none of that quest's own trees ride with it.
+    /// Any other node serving no record carries nobody, as before.
+    fn eases_by(
+        &self,
+        target: &Session,
+        (session, address, to): (&str, &str, &str),
+    ) -> Result<(String, Option<crate::declared::Kind>), String> {
+        if let Some(holding) = self.quests_holding(session, address)? {
+            return Ok((Self::the_quest(&holding, session, address)?, None));
+        }
+        let made = self
+            .made_serving_none()
+            .map_err(|why| format!("{why}, so {address} isn't carried"))?;
+        if !made {
+            return Err(format!(
+                "this node serves no quests' record, so {address} isn't carried"
+            ));
+        }
+        if !self.starts_apart {
+            return Err(format!(
+                "{}'s sessions run as its node's own account, which may write what says a \
+                 hold's fence, so {address} isn't carried by what it says of itself",
+                self.machine
+            ));
+        }
+        let started = self.seats_fence(target, address)?;
+        let quest = target.quest.clone().filter(|quest| plain_quest(quest));
+        let quest = quest.ok_or_else(|| {
+            format!(
+                "this node serves no quests' record, and {address} says no quest that is a \
+                 plain name, so it isn't carried"
+            )
         })?;
-        Self::the_quest(&holding, session, address)
+        self.has_room(to, address)?;
+        Ok((quest, Some(started)))
     }
 
     /// The open quests the quests' record this node serves holds `session`

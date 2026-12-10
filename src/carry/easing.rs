@@ -201,6 +201,13 @@ pub fn orchestrators(
     Ok(named)
 }
 
+/// What a look's line says it told who orchestrates by
+/// (`orchestrators_by`) on a node that serves no quests' record and
+/// keeps the machine that made it: its own record of orchestrations
+/// and what its lanes say, and no quest's record.
+pub const BY_CLAIMS: &str =
+    "this node's own claims and its lanes' words alone, as it serves no quests' record";
+
 /// What a look reads of the node's own records, to tell who orchestrates
 /// and how many sessions it carried.
 #[derive(Debug)]
@@ -787,6 +794,8 @@ pub struct Easing {
     said: Option<(String, Option<String>)>,
     /// Why who orchestrates can't be told, while it can't.
     doubt: Option<String>,
+    /// Whether who orchestrates is told by [`BY_CLAIMS`].
+    by_claims: bool,
 }
 
 impl Easing {
@@ -841,6 +850,7 @@ impl Easing {
             on_way_unread: None,
             said: None,
             doubt: None,
+            by_claims: false,
         }
     }
 
@@ -902,6 +912,12 @@ impl Easing {
     /// for the lines that follow to say.
     pub fn doubt(&mut self, why: Option<String>) {
         self.doubt = why;
+    }
+
+    /// Takes whether who orchestrates is told with no quests' record
+    /// ([`BY_CLAIMS`]), for the lines that follow to say.
+    pub fn by_claims(&mut self, alone: bool) {
+        self.by_claims = alone;
     }
 
     /// Takes where its node carries which session no more to ease the
@@ -1127,6 +1143,12 @@ impl Easing {
         // says why, for whoever reads it to put right.
         if let Some(why) = &self.doubt {
             line["orchestrators_unknown"] = json!(why);
+        }
+        // And what it told them by, where that is less than the
+        // quests' record: a session only that record names stays
+        // nowhere by it.
+        if self.by_claims {
+            line["orchestrators_by"] = json!(BY_CLAIMS);
         }
         Some(line)
     }
