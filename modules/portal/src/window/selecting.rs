@@ -8,7 +8,7 @@ use crossterm::clipboard::CopyToClipboard;
 use crossterm::queue;
 
 use super::Window;
-use crate::modes::{Does, Object, Span, Taken};
+use crate::modes::{Does, Jump, Mode, Move, Object, Span, Taken};
 use crate::select::Picked;
 
 impl<Out: Write> Window<Out> {
@@ -52,6 +52,27 @@ impl<Out: Write> Window<Out> {
         match self.joined.again() {
             Ok(span) => self.modes.selected_again(span),
             Err(why) => self.modes.note = Some(vec![why.to_owned()]),
+        }
+    }
+
+    /// Scrolls the cell's screen as a key asked. The view's going to
+    /// the cell's newest as the keys go back to the cell is no jump
+    /// of his, so it leaves no place to go back to.
+    pub(super) fn scrolls(&mut self, by: Move) {
+        if self.modes.mode == Mode::Cell {
+            self.joined.newest();
+        } else {
+            self.joined.scroll(by);
+        }
+    }
+
+    /// Takes the cursor through the places it jumped from, as his
+    /// editor's Ctrl+O, Ctrl+I and `''` do, a selection's end with
+    /// it, or says on the line why it went nowhere, where his editor
+    /// only rings.
+    pub(super) fn jumps(&mut self, jump: Jump) {
+        if let Err(why) = self.joined.jump(jump) {
+            self.modes.note = Some(vec![why.to_owned()]);
         }
     }
 
