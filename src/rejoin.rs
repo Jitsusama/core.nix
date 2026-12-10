@@ -770,11 +770,17 @@ impl Windows {
     /// node comes to list is kept beside this hold ([`keeps`]) and
     /// the watch let go ([`listed_in`]): one not listed yet as the
     /// try begins is so learnt as it is, on no clock and by no
-    /// second ask. A watch that ends with none listed, as where the
-    /// node goes, is made again only as the join's next try begins,
-    /// so a node started again is not met by every such join at
-    /// once; and what it never says takes nothing away that is kept.
-    fn learns(&mut self, node: &Path, on: &str, target: &Target) {
+    /// second ask. A watch that ended with none listed, the node or
+    /// the watch gone, as at each time the node is replaced, is made
+    /// again after `again` and a part of it more that this process's
+    /// number sets ([`spread`]), so the joins a node's going ends the
+    /// watches of come back over that long and not at once, each no
+    /// oftener than once in `again` while the node stays away. A node
+    /// that serves no watch is asked no more before the join's next
+    /// try. Nothing is said of any of it: a join's only voice is its
+    /// person's window. What the node never says takes nothing away
+    /// that is kept.
+    fn learns(&mut self, node: &Path, on: &str, target: &Target, again: Duration) {
         if self.seat.is_some() || self.kept(on, target).is_some() {
             return;
         }
@@ -785,15 +791,25 @@ impl Windows {
         let (node, on, target) = (node.to_owned(), on.to_owned(), target.clone());
         let (dir, id) = (self.dir.clone(), self.id.clone());
         self.learning = Some(tokio::spawn(async move {
-            if let Some(session) = listed_in(&node, &on, &target).await {
-                keeps(&dir, &id, &session, &on, target.id());
+            loop {
+                match listed_in(&node, &on, &target).await {
+                    Learnt::Session(session) => {
+                        keeps(&dir, &id, &session, &on, target.id());
+                        return;
+                    }
+                    Learnt::Unserved => return,
+                    Learnt::Went => tokio::time::sleep(again + spread(again)).await,
+                }
             }
         }));
     }
 
     /// Lets go the watch [`Self::learns`] made, where it still
-    /// stands: a join that waits for a window watches the node
-    /// itself, and keeps what it sees.
+    /// stands or is to be made again: a join that waits for a window
+    /// watches the node itself, and keeps what it sees. The task is
+    /// ended where it next waits, and what it keeps it keeps without
+    /// waiting, so on the one thread a join runs on it writes
+    /// nothing once this has answered.
     fn learns_no_more(&mut self) {
         if let Some(learning) = self.learning.take() {
             learning.abort();
@@ -842,16 +858,39 @@ impl Windows {
     }
 }
 
-/// The id of the session the node at `node` lists in the hold
-/// `target` on `on`, once it lists one there that hasn't ended: the
-/// last of those it lists as the watch begins, as a watch keeps the
-/// last, or else the first it says after. The node says each change
-/// as it comes, so this costs it no ask while it waits, and the
-/// watch is let go as this answers. None where the node serves no
-/// watch, or where it or the watch goes first.
-async fn listed_in(node: &Path, on: &str, target: &Target) -> Option<String> {
+/// What a watch made to learn a hold's session came to.
+enum Learnt {
+    /// The id of a session the node lists in the hold.
+    Session(String),
+    /// The node, or the watch, went with none listed there.
+    Went,
+    /// The node answered the ask otherwise than by watching.
+    Unserved,
+}
+
+/// The part of `again` more that this process waits before it
+/// watches a node again that went: as many thirtieths of it as are
+/// left of this process's number divided by thirty, so none to
+/// twenty-nine seconds of a thirty-second wait. Processes started
+/// together have numbers near one another, so the joins of one
+/// machine are spread over it.
+fn spread(again: Duration) -> Duration {
+    again * (std::process::id() % 30) / 30
+}
+
+/// The session the node at `node` lists in the hold `target` on
+/// `on`, once it lists one there that hasn't ended: the last of
+/// those it lists as the watch begins, as a watch keeps the last, or
+/// else the first it says after. The node says each change as it
+/// comes, so this costs it no ask while it waits, and the watch is
+/// let go as this answers. Or how the watch ended with none listed.
+async fn listed_in(node: &Path, on: &str, target: &Target) -> Learnt {
     // The half written to is kept: letting it go would end the watch.
-    let (mut lines, _asks) = watch_of(node).await.ok()?;
+    let (mut lines, _asks) = match watch_of(node).await {
+        Ok(watch) => watch,
+        Err(Watched::Unserved) => return Learnt::Unserved,
+        Err(Watched::Went | Watched::Left(_) | Watched::Moved(_)) => return Learnt::Went,
+    };
     let runs = |session: &Session| {
         let one = std::slice::from_ref(session);
         matches!(still(one, on, target), Still::Runs(_))
@@ -872,11 +911,18 @@ async fn listed_in(node: &Path, on: &str, target: &Target) -> Option<String> {
             | Event::MessagesChanged { .. }
             | Event::Message { .. } => None,
         };
-        if seen.is_some() {
-            return seen;
+        if let Some(session) = seen {
+            return Learnt::Session(session);
         }
     }
-    None
+    Learnt::Went
+}
+
+impl Drop for Windows {
+    /// A watch made to learn the hold's session ends with these.
+    fn drop(&mut self) {
+        self.learns_no_more();
+    }
 }
 
 /// Whether `word` is one word: something, with no space in it.
@@ -1576,7 +1622,9 @@ pub struct Over {
     /// is no hold's program, which joins whoever is at it or not.
     pub windows: Option<Windows>,
     /// How long after this machine's node went it is watched again,
-    /// by a join that waits for a window.
+    /// by a join that waits for a window; and, with a part of it
+    /// more, by one that has a window and knows no session yet
+    /// ([`Windows::learns`]).
     pub watches_again: Duration,
     /// How long a session the node lists no more has to be listed
     /// again before a join that waits for a window takes it to have
@@ -1656,8 +1704,16 @@ impl Over {
                         }
                     };
                     tokio::select! {
-                        () = windows.turns(true) => None,
+                        // What the node has already said is read
+                        // before a window is looked for: a window
+                        // that opens once the node's listing has
+                        // come finds its session seen. One that
+                        // opens before it finds a join that knows
+                        // none, which the try that follows watches
+                        // for ([`Windows::learns`]).
+                        biased;
                         left = leaving => Some(left),
+                        () = windows.turns(true) => None,
                     }
                 };
                 match left {
@@ -1798,7 +1854,7 @@ impl Joining for Over {
             return Ok(ended);
         }
         if let Some(windows) = self.windows.as_mut() {
-            windows.learns(&self.node, &self.on, &self.target);
+            windows.learns(&self.node, &self.on, &self.target, self.watches_again);
         }
         // Words taken of the node at this try that start nothing
         // here, as a program this terminal can't find, ended the

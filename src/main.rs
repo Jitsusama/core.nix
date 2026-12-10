@@ -9853,6 +9853,10 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
     // alive here, so an open window needs no new words; and either
     // is bound in connecting here, which no node serves.
     let words = rejoin::kept_alive(words);
+    // A first wait given, as only a test gives one, shortens the two
+    // waits below to thirty of them.
+    let given = waits.first != rejoin::Waits::default().first;
+    let tested = given.then_some(waits.first * 30);
     let mut over = rejoin::Over {
         words,
         node: socket.to_owned(),
@@ -9860,14 +9864,10 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
         target,
         closes,
         windows: rejoin::Windows::of_own_hold(),
-        watches_again: waits.most,
-        // Ten minutes; a first wait given, as only a test gives one,
-        // shortens it to thirty of them.
-        returns_within: if waits.first == rejoin::Waits::default().first {
-            rejoin::LEFT_AFTER
-        } else {
-            waits.first * 30
-        },
+        // Thirty seconds.
+        watches_again: tested.unwrap_or(waits.most),
+        // Ten minutes.
+        returns_within: tested.unwrap_or(rejoin::LEFT_AFTER),
         reached: None,
         takes,
         told: None,

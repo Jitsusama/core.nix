@@ -521,13 +521,23 @@ struct Node {
     /// What it lists as each watch begins, every session at once as
     /// a node does: the session [`listed`] says, at first.
     lists: Arc<Mutex<String>>,
+    /// Every watch asked of it that it has not hung up.
+    watches: Arc<Mutex<Vec<UnixStream>>>,
+}
+
+impl Node {
+    /// Hangs up every watch asked of it so far, as a node that goes
+    /// does.
+    fn hangs_up(&self) {
+        self.watches.lock().expect("no thread panicked").clear();
+    }
 }
 
 /// A node at `socket` that answers each watch asked of it with the
 /// sessions it lists, each ask for its sessions with the same, and
 /// each list of its carries with those it is given, none at first.
-/// Each watch stays open until the test ends, so only what is said
-/// ends a join.
+/// Each watch stays open until the test ends or hangs it up
+/// ([`Node::hangs_up`]), so only what is said ends a join.
 fn node_saying(socket: &Path) -> Node {
     let listener = UnixListener::bind(socket).expect("the node's socket");
     let (says, said) = mpsc::channel::<String>();
@@ -541,6 +551,7 @@ fn node_saying(socket: &Path) -> Node {
     }});
     let lists = Arc::new(Mutex::new(all.to_string()));
     let begins = Arc::clone(&lists);
+    let streams = Arc::clone(&clients);
     let (open, kept, count) = (
         Arc::clone(&clients),
         Arc::clone(&carries),
@@ -597,6 +608,7 @@ fn node_saying(socket: &Path) -> Node {
         carries,
         asked,
         lists,
+        watches: streams,
     }
 }
 
@@ -1501,6 +1513,59 @@ fn a_window_opened_before_its_session_is_listed_is_told_it_once_it_is_and_follow
         said["command"] == serde_json::json!(words)
     });
     assert_eq!(pointed["joined"], 0, "with no window on it: {pointed}");
+}
+
+// Home's node is replaced at each deploy, and every watch of it ends
+// then. A join with a window on its hold and no session seen let its
+// watch end so and learnt nothing after while that window stayed: a
+// session the node started next came to list was not followed once a
+// carry took it (our council 000119 on the change before this one).
+// The join now watches again, and keeps none but its hold's own.
+#[test]
+fn a_join_whose_watch_for_its_session_ended_watches_again_and_keeps_its_holds_own() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let empty = serde_json::json!({"SessionsChanged": {"sessions": []}});
+    *node.lists.lock().expect("no thread panicked") = empty.to_string();
+    let _holder = holder_told(
+        home.path(),
+        "again1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let waits = |what: &str| {
+        let waited = node.watching.recv_timeout(PATIENCE);
+        assert!(waited.is_ok(), "never: {what}");
+    };
+    waits("the join watches the node");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let mut first = window(&held, "again1");
+    sees(&mut first, "far joined");
+    waits("the join, a window on it and no session seen, watches for one");
+
+    node.hangs_up();
+    waits("the join watches again once its watch has ended");
+
+    // Neither is its hold's: one of another hold of that machine,
+    // and one of a hold of that id on another.
+    let mut far = seat_on("kestrel", "0e52", "idle", &[]);
+    far["held"] = "5e55".into();
+    for session in [seat_on("skiff", "0e51", "idle", &[]), far] {
+        let change = serde_json::json!({"SessionChanged": {"session": session}});
+        node.says
+            .send(change.to_string())
+            .expect("the node says a session of another hold");
+    }
+    node.says
+        .send(listed())
+        .expect("the node says the session is listed");
+    let kept = until("the join keeps the session the node came to list", || {
+        fs::read_to_string(held.join("again1.seat"))
+            .ok()
+            .filter(|kept| kept.ends_with('\n'))
+    });
+    assert_eq!(kept, "0e50 skiff 5e55\n", "its hold's own, and no other");
 }
 
 // A hold a carry leaves here is given the join as its program while
