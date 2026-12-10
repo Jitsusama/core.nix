@@ -38,4 +38,5 @@ fn a_start_answered_with_keys_this_end_doesnt_know_is_read_whole() {
     );
     assert_eq!(started.folder, std::path::Path::new("/rows"));
     assert_eq!(started.attach.len(), 5, "{started:?}");
+    assert_eq!(started.address.as_deref(), Some("TEA001"), "{started:?}");
 }

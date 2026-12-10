@@ -155,6 +155,40 @@ fn an_address_that_is_none_is_shown_by_its_first_characters_alone() {
     );
 }
 
+/// An address as it is typed is letters and digits alone, 32 at
+/// most. One letter past that, or one byte that is neither, and the
+/// last line gives no words to type.
+#[test]
+fn an_address_a_letter_too_long_or_holding_another_byte_is_given_no_words_to_type() {
+    let (home, rows) = checkout_on_tern();
+    for (address, name) in [
+        ("A".repeat(33), "past.sock"),
+        ("TEA-01".to_owned(), "dash.sock"),
+    ] {
+        let socket = home.path().join(name);
+
+        let said = said_of(
+            home.path(),
+            &rows,
+            &socket,
+            present_as(&rows, Some(&address)),
+        );
+
+        assert_eq!(
+            said.last().map(String::as_str),
+            Some(
+                format!(
+                    "mycelium sprout: it is present as \"{address}\", which is no cell's \
+                     address as one is typed, so no words here open it; join it with the \
+                     words above"
+                )
+                .as_str()
+            ),
+            "{said:?}"
+        );
+    }
+}
+
 /// The node answers a sprout only once a session of it is present,
 /// which may be minutes where a room cuts a tree first, so the
 /// command says what it waits on before it asks: a node that holds
@@ -209,6 +243,17 @@ fn a_sprout_asked_for_json_prints_the_address_as_the_node_said_it() {
             .expect("mycelium runs");
         let said = String::from_utf8_lossy(&ran.stderr);
         assert!(ran.status.success(), "it started: {said}");
+        // Beside the answer it says what it waits on, as it does in
+        // words, and nothing of what opens the session: the answer
+        // holds the address for whatever reads it.
+        assert!(
+            said.contains("mycelium sprout: asking the node, which answers once"),
+            "what it waits on is said as JSON is asked for too: {said}"
+        );
+        assert!(
+            !said.contains("it is present as") && !said.contains("no address is said"),
+            "the last line of words isn't said beside the JSON: {said}"
+        );
 
         let printed = String::from_utf8_lossy(&ran.stdout);
         let answer: serde_json::Value =

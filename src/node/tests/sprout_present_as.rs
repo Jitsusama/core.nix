@@ -73,3 +73,32 @@ async fn a_sprout_whose_hold_two_sessions_say_they_run_in_answers_no_address() {
         "two say they are its session, so neither is named: {said}"
     );
 }
+
+// A start relayed to another machine is answered by that machine's
+// node, which may say an address of its own. The proof says the one
+// its own watch showed, over whatever the start's answer came with.
+#[tokio::test]
+async fn a_proof_says_its_own_watchs_address_over_one_the_start_came_with() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = forking_skiff(dir.path(), &[], By::Person);
+    let mut let_go = LetGo::default();
+    let (holder, program) = holds_for_real(&dir.path().join("held"), "5e55");
+    let_go.0.extend([holder, program]);
+    present_running(&skiff, ("s-tea", "TEA001"), program);
+    let came = Started {
+        machine: skiff.machine.clone(),
+        held: "5e55".to_owned(),
+        folder: dir.path().to_owned(),
+        attach: Vec::new(),
+        address: Some("FARFAR".to_owned()),
+    };
+
+    let proved = tokio::time::timeout(PATIENCE, skiff.proved(came, PATIENCE))
+        .await
+        .expect("it answers once present");
+
+    let Ok(Response::Started(started)) = proved else {
+        panic!("a session of it is present: {proved:?}");
+    };
+    assert_eq!(started.address.as_deref(), Some("TEA001"));
+}
