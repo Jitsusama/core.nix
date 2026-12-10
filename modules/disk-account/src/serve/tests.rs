@@ -192,6 +192,61 @@ fn a_kept_file_that_moved_is_read_at_the_next_look_and_told_to_a_watch() {
 }
 
 #[test]
+fn each_file_the_account_reads_brings_a_whole_read_when_it_moves() {
+    let served = Served::disks(&[]);
+    let kept = [
+        "system-state/account.json",
+        "system-state/written.json",
+        "system-state/store.json",
+        "system-state/least.json",
+        "state/swap.json",
+        "state/least.json",
+        "system-config.json",
+    ]
+    .map(|name| served.root.path().join(name));
+    assert_eq!(
+        cli::account_kept_files(&served.env),
+        kept,
+        "the files a look marks aren't the seven the account reads"
+    );
+    std::fs::create_dir_all(&served.env.system_state).expect("the machine's state is made");
+    served.listed();
+    let mut now = 160.0;
+    for file in &kept {
+        std::fs::write(file, "{}").expect("the file is kept");
+        assert!(
+            served.holder.look(now),
+            "{} came and the next look read nothing",
+            file.display()
+        );
+        assert!(
+            !served.holder.look(now + 1.0),
+            "the look after {} was taken in read the disk again",
+            file.display()
+        );
+        now += 60.0;
+    }
+    // Written again at the same size, a file moves by its time alone;
+    // and written at the same second, by its size alone.
+    let written = |text: &str| {
+        std::fs::write(&kept[4], text).expect("the file is kept again");
+        let file = std::fs::File::options().write(true).open(&kept[4]);
+        file.and_then(|file| file.set_modified(UNIX_EPOCH + Duration::from_secs(1000)))
+            .expect("the file's time is set");
+    };
+    written("{}");
+    assert!(
+        served.holder.look(now),
+        "a kept file written again at the same size wasn't seen to move"
+    );
+    written("{ }");
+    assert!(
+        served.holder.look(now + 60.0),
+        "a kept file written again in the same second wasn't seen to move"
+    );
+}
+
+#[test]
 fn a_watch_is_told_what_moved_with_nobody_asking() {
     let served = Served::disks(&[]);
     let key = served.key();

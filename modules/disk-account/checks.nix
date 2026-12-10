@@ -29,6 +29,8 @@ onLinux {
       home = account workstation;
       service = home.systemd.user.services.disk-account;
       socket = home.systemd.user.sockets.disk-account;
+      # A unit's line is kept as a list of one or as the line itself.
+      started = lib.concatStringsSep " " (lib.toList service.Service.ExecStart);
     in
     holds "disk-account-starts-only-when-asked"
       "The disk-account daemon starts with the session rather than at the first ask, its socket isn't held from login, or it runs outside the background slice."
@@ -38,6 +40,7 @@ onLinux {
         && socket.Socket.ListenStream == "%t/daemons/disk-account.sock"
         && service.Unit.Requires == [ "disk-account.socket" ]
         && service.Service.Slice == "background.slice"
-        && lib.hasSuffix "/bin/disk-account disk-account serve" service.Service.ExecStart
+        && lib.hasPrefix "@" started
+        && lib.hasSuffix "/bin/disk-account disk-account serve" started
       );
 }
