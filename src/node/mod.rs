@@ -31116,6 +31116,8 @@ mod tests {
     mod lost_clock;
     // And a finding that says what to read, and starts nothing.
     mod lost_read_first;
+    // And the machine a lane was held on asked how it stands first.
+    mod lost_asked;
     // And what a session says of its hold, which proves nothing.
     mod said_held;
     // And a hold elsewhere two sessions claim, ended for no starter.

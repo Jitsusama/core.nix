@@ -46,6 +46,11 @@ grow no further:
   arrival, by the judging the arrival itself meets, makes no mark,
   hands its node nothing and starts nothing, refuses any other start
   unweighed, and says a few refusals a link in its log.
+- `stands.rs`: how sessions stand on this machine, asked over its
+  link. An end hands the ask to its own node as any asker's at its
+  socket, only for an end something proved and only where it names no
+  more than a node answers of, and says each refusal once a link in
+  its log.
 - `starts_read.rs`: when a start's line was read off the link, kept
   until the link's loop hears it. One read past the most kept takes
   the place of the one read longest ago.

@@ -142,6 +142,12 @@ areas sharing one would hide one from a reader:
   one, and the two things read that hold it back: a living hold
   here that names the session, and a carry its own machine told of
   within the hour.
+- `lost_asked.rs`: the node of the machine a lane was held on,
+  asked how its session stands before any cell is told of it, once a
+  lane. A session it says runs, is parked or was carried on is told
+  to nobody; one it says ended is told as a loss it confirms; one it
+  can't say of, gives no answer of or can't be asked of is told as
+  before, saying which, and never counted or worded as a loss.
 - `said_held.rs`: what a session says of the hold it is in, which
   proves nothing of it. One that only says it is joined in a hold
   is not the session a lost lane is told by, though a hold only
