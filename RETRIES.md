@@ -28,6 +28,7 @@ named. Where the code holds a number or a name, it is named beside it.
 | Receptors' reader, changes | J181AW | GitHub, never a room | fixed 60 s after a round ends | none | one timer a machine | one query a batch |
 | Receptors' reader, Slack | J181AW | Slack, never a room | fixed 30 s | none | one daemon a machine | one round of counts |
 | A node asking after an arrival (§10) | Q6MSGA | nothing: one ask over a link that stands | 60 s doubling to 15 min, a carry | none | one ask a machine a look, four carries a look, a day a carry | one listing of its holds, a look at its presences and records |
+| A node bringing a session back after its carry failed (since the 1091st, #2233) | Q6MSGA | nothing: one start of its own, on this machine | once more, at once, naming no folder, and only where the first start was refused because the folder its carry's line keeps is gone (`back_here` in `src/node/mod.rs`, by the start's own `lacks_folder`), which is said before anything starts; any other refusal is asked nothing again, and the second ask's answer stands whatever it is | none: nothing is dialled | one more start a bringing back | nothing far; one more start judged by this machine's own node, and one line in its log |
 
 9 Dec 17:49Z, guessed from the code and two times: the tunnel returning
 moved home's address; the hurry woke all 55 waiting links in one 3 s look;
