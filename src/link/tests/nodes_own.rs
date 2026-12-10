@@ -222,3 +222,54 @@ async fn a_worker_speaks_as_no_other_machines_node_nor_in_another_spelling() {
         "a line signed as another machine's node, or as its own spelled another way, waits"
     );
 }
+
+/// A connection as this node's dial by a provider's program makes
+/// it where the place it dialled is the name sand-box-1.
+fn placed_by_its_name(connection: Connection) -> Connection {
+    Connection {
+        way: Some("provider sand-box-1".to_owned()),
+        ..dialled_by_a_program(connection)
+    }
+}
+
+// Whoever told this node of the place wrote the name, and the
+// provider carried the link to it.
+#[tokio::test]
+async fn a_worker_at_a_place_that_is_its_name_has_its_node_heard_under_its_name() {
+    assert_eq!(
+        kept_of_its_node(placed_by_its_name, LetIn::Unkeyed).await,
+        Some(as_its_nodes()),
+        "what the node of a worker dialled at a place of its name said is kept as it comes"
+    );
+}
+
+// The owner's seat on that change (a2e959fa): nothing from outside
+// is ever kept as this node's own voice, since a far end that says
+// this machine's name is turned away before any line of it is
+// judged.
+#[tokio::test]
+async fn a_far_end_that_says_this_machines_name_is_turned_away_before_it_says_a_line() {
+    let (near, far) = tokio::io::duplex(1 << 16);
+    let (reading, writing) = tokio::io::split(near);
+    let made = Connection {
+        worker: true,
+        ..dialled_by_a_program(connection(reading, writing))
+    };
+    let ran =
+        tokio::spawn(
+            async move { run(Memory::default(), &realm("skiff"), made, None, None).await },
+        );
+    let (_far_reading, mut far_writing) = tokio::io::split(far);
+    says(&mut far_writing, &[Frame::Hello(realm("skiff").hello())]).await;
+    let refused = within_patience(ran)
+        .await
+        .expect("the link ends")
+        .expect("the link's task ends whole")
+        .expect_err("a hello that names this machine is refused");
+    assert!(
+        refused
+            .to_string()
+            .contains("which never links with itself"),
+        "the refusal says a machine never links with itself: {refused}"
+    );
+}
