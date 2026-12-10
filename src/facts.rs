@@ -903,14 +903,16 @@ impl Sources {
     }
 
     /// Nothing beyond the machine itself: no queue, guard, declaration,
-    /// reached networks or update, and the root's disk. A machine
-    /// measured from them still says its own processors and memory, but
-    /// not how busy those processors are, since a test's machine judged
-    /// by that would turn on whatever else its builder runs.
+    /// reached networks or update, and no disk. A machine measured
+    /// from them still says its own processors and memory, but not
+    /// how busy those processors are or how much of a disk is free,
+    /// since a test's machine judged by either would turn on whatever
+    /// else its builder runs: two measured a moment apart from the
+    /// root's disk differed by the bytes written between them.
     #[cfg(test)]
     pub(crate) fn nowhere() -> Self {
         Self {
-            home: "/".into(),
+            home: "/nowhere".into(),
             queue: None,
             told_queue: None,
             found_queue: None,
