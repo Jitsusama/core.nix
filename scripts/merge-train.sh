@@ -4,7 +4,10 @@
 # main and every rider together. On 16
 # November 2026 each merge sent every other open change back to rebase and
 # build its checks again, about 20 minutes each, so five changes ready at
-# once took over an hour and a half to land.
+# once took over an hour and a half to land. Long because make and
+# land are one program: land lays a train again by make's own steps,
+# on the same reading of main and the same signing, and split, each
+# half would hold those again.
 #
 #   merge-train.sh make SHA...
 #   merge-train.sh land TIP
@@ -66,9 +69,25 @@
 # in their order, onto main as it is, and asks the gate whether the pass
 # kept at TIP carries to the tip made again (merge-gate.sh --remade): it
 # does where each head still merges cleanly and the pass is no older
-# than fifteen minutes, and then main moves to the tip made again with
-# no second run of the checks. No check was built there, so the gate
-# names every one to build at main. Where a head no longer merges, or
+# than fifteen minutes. The pass says nothing of what main gained
+# since, so land then type-checks the tip made again itself: its
+# whole tree, every target, for the machine it runs on, by the dev
+# shell's own cargo
+# (`nix develop path:TREE -c cargo check --locked --all-targets`), laid in
+# merge-train-check in the checkout's git folder with the build kept
+# there from one landing to the next, about a minute so and three
+# and a half with none kept. Only where that passes does main move
+# to the tip made again, with no second run of the checks: nothing
+# else was built there, so the gate names every check to build at
+# main. Where it doesn't type-check nothing lands, and land says
+# cargo's first error; where it can't be asked, as on a machine with
+# no nix, nothing lands either, and land names the tip made again to
+# build the checks at and land. Until the change after 10 December
+# 2026 a tip made again landed with nothing built at it: eleven of
+# the twelve landings between 08:49 and 09:14 UTC that day were made
+# so, each telling its writer to build at main what could no longer
+# keep it from main.
+# Where a head no longer merges, or
 # the pass is too old, land names the tip made again to build the
 # checks at and land. Until 7 December 2026 every tip main moved under
 # was built again, about three minutes a time, and with a main every
@@ -114,6 +133,19 @@ shift
 # the change after that day a tag the remote names origin/main came
 # into the checkout so.
 main_fetched="+refs/heads/main:${main_ref}"
+
+# Each push here asks the remote nothing first of what the two hold in
+# common. A checkout set to ask (push.negotiate), as a seat's is on a
+# room it reached by a carry, has that asking answered 404 by a remote
+# that doesn't speak it, and until 10 December 2026 such a seat's
+# train was pushed and landed only where its writer set the asking
+# aside by hand. It is said to git beside whatever the shell already
+# says to it so, as one more setting, and where the checkout's is
+# unset, as at home, it is git's own way and changes nothing.
+said_to_git=${GIT_CONFIG_COUNT:-0}
+export "GIT_CONFIG_KEY_${said_to_git}=push.negotiate"
+export "GIT_CONFIG_VALUE_${said_to_git}=false"
+export GIT_CONFIG_COUNT=$((said_to_git + 1))
 
 # A commit by its full id, fetched where this checkout hasn't seen it.
 # A branch or a short id could name a commit its writer never meant.
@@ -535,6 +567,61 @@ lay_once_more() {
   land_train "${passed_at}"
 }
 
+# Where a tip made again is laid and type-checked: beside the record
+# of this checkout's trains, so the build kept there is this
+# checkout's own and goes when it does.
+checks_laid="$(git rev-parse --path-format=absolute --git-common-dir)/merge-train-check"
+
+# Whether `tip`, the passed tip `passed_at` made again, type-checks:
+# its tree as git holds it, laid afresh so no file of a tip laid
+# before it is checked with it, each file dated as it is laid, since
+# git keeps no dates and cargo builds by them, and
+# asked of cargo in the dev shell that tree names. It ends the
+# landing where the answer is no, and where there is none: a check
+# that couldn't run has said nothing of the tip, and its pass was
+# kept at another. The shell is named by the tree's path, as a
+# folder and no repository: laid in a git folder, it would otherwise
+# be taken for a part of the checkout that git doesn't keep, and
+# refused. Cargo is given nothing to read: what the shell was given
+# is this script, as the header says to run it, and none of it is
+# cargo's.
+type_checks() {
+  local passed_at=$1 tip=$2 tree="${checks_laid}/tree" said="" ended=0 first place
+  rm -rf "${tree}"
+  mkdir -p "${tree}" "${checks_laid}/target"
+  if ! git archive "${tip}" | tar -xm -C "${tree}"; then
+    echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again," \
+      "couldn't be laid in ${tree} to be type-checked, so nothing landed:" \
+      "git or tar says why above. Build the checks at ${tip:0:12}, pushed" \
+      "as train/${tip:0:12}, then land that." >&2
+    exit 1
+  fi
+  said=$(cd "${tree}" && CARGO_TARGET_DIR="${checks_laid}/target" \
+    nix develop "path:${tree}" -c cargo check --locked --all-targets 2>&1 < /dev/null) ||
+    ended=$?
+  ((ended)) || return 0
+  if grep -q '^error: could not compile' <<< "${said}"; then
+    first=$(grep -m 1 -E '^error(\[E[0-9]+\])?:' <<< "${said}") || first=""
+    place=$(grep -m 1 -E '^ *--> ' <<< "${said}") || place=""
+    place=${place##*--> }
+    echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again," \
+      "doesn't type-check, so nothing landed. Cargo's first word of it:" \
+      "${first}${place:+, at ${place}}. What main gained since" \
+      "${passed_at:0:12} passed and what its heads bring no longer build as" \
+      "one: mend the head on main as it is now, and make the train again." >&2
+    exit 1
+  fi
+  echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again," \
+    "couldn't be type-checked here, so nothing landed: \`nix develop" \
+    "path:${tree} -c cargo check --locked --all-targets\` ended ${ended}" \
+    "with no word from" \
+    "cargo that it doesn't compile, saying last: ${said##*$'\n'}" >&2
+  echo "merge-train: so the pass at ${passed_at:0:12} carries nowhere by" \
+    "itself: build the checks at ${tip:0:12}, pushed as" \
+    "train/${tip:0:12}, then land that." >&2
+  exit 1
+}
+
 land_train() {
   local tip signing
   tip=$(known "${1:?Name the tip of the train: ${usage}}")
@@ -692,6 +779,11 @@ land_train() {
     fi
     exit 1
   fi
+  # The gate's yes of a tip made again is that its pass carries, and
+  # the pass was kept before main gained what the tip now holds.
+  if [[ -n ${passed_at} ]]; then
+    type_checks "${passed_at}" "${tip}"
+  fi
   if ! git push -q origin "${tip}:refs/heads/main"; then
     # What the remote has now says what the push did, whatever it said:
     # main moved, so the tip's heads are laid onto it, a tip that held
@@ -724,8 +816,9 @@ land_train() {
   local carried=""
   if [[ -n ${passed_at} ]]; then
     carried=" It is ${passed_at:0:12} made again, on the pass kept there: no"
-    carried+=" check was built at ${tip:0:12} itself, so build every check"
-    carried+=" there, as the gate names them above."
+    carried+=" check was built at ${tip:0:12} itself but cargo's, which"
+    carried+=" type-checked its every target for this machine, so build every"
+    carried+=" check there, as the gate names them above."
   fi
   echo "merge-train: main is now ${tip:0:12}, each rider's head in it as" \
     "made, ${signed_as}.${only}${carried}"
