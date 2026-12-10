@@ -49,14 +49,15 @@
 # on `writers-gate.held` in that checkout's git folder, wherever
 # either keeps its targets: taken before the head is laid, kept
 # until the run ends and handed to no program a step starts, so one
-# a test left running holds nothing. What is no step is handed it
-# and ends with the ask: each asking of git, of main's gate, of
-# `nix log` and the Mac's own of nix; a fetch's tidying, which git
-# may leave running, can so hold a checkout past its run's end, and
-# the next run there ends `no-tip` and is laid again. The file is
-# opened without emptying it, and a link or a pipe of that name is
-# refused: a pipe's open would wait without end, and did until the
-# change after 10 December 2026's fifth. A
+# a test left running holds nothing. A fetch is handed it closed as
+# well: git may leave a fetch's tidying running, which until the
+# change after 10 December 2026's sixth could so hold a checkout past
+# its run's end. What else is no step is handed it and ends with the
+# ask: each asking of git but a fetch, of main's gate, of `nix log`
+# and the Mac's own of nix. The file is opened without emptying it,
+# and a link or a pipe of that name is refused: a pipe's open would
+# wait without end, and did until the change after 10 December
+# 2026's fifth. A
 # second run with a tip in the same checkout would lay its head and
 # its tip from under the first one's steps, so it ends `no-tip`
 # before it lays either or runs a step, and is laid again; a run
@@ -277,7 +278,7 @@ mkdir -p "${K}"
 # already.
 export WORK_RUNS_ELSEWHERE=1
 fetched() {
-  git fetch -q --no-tags "${from}" "$@" >> "${L}" 2>&1
+  git fetch -q --no-tags "${from}" "$@" >> "${L}" 2>&1 9>&-
 }
 # A main that can't be fetched is read by nothing: until the change
 # after 10 December 2026's fourth the run went on with whatever main
