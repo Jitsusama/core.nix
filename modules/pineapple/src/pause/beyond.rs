@@ -222,8 +222,7 @@ pub(super) fn elsewhere(
     let node = match node::read(runs.run(mycelium, &args), done, &unstarted(mycelium)) {
         Answer::Done => return took(Vec::new(), true),
         Answer::Failed(failed) => {
-            let landed = !(failed.never_ran || failed.alone);
-            return took(vec![couldnt(&there, &failed.why)], landed);
+            return took(vec![couldnt(&there, &failed.why)], failed.may_have_landed());
         }
         Answer::Unkept(node) => node,
     };
@@ -248,7 +247,10 @@ pub(super) fn elsewhere(
                 Some(node) => both(&run, "; ", &node),
                 None => run,
             };
-            took(vec![told], !reach::didnt_run(&why))
+            // A run the client here couldn't start sent nothing, as
+            // one mycelium never ran there did nothing.
+            let unsent = reach::didnt_run(&why) || why.starts_with(&unstarted(mycelium));
+            took(vec![told], !unsent)
         }
     }
 }
