@@ -10,21 +10,12 @@
   ...
 }:
 {
-  # A swap file is made the size asked for as the machine starts, grown
-  # or cut down where it stands, and is otherwise left untouched: in use,
-  # holding a hibernation, short of room to grow, asked to be smaller
-  # than the memory, or already that size.
-  swap-file-is-sized-only-when-it-may =
-    pkgs.runCommandLocal "swap-file-is-sized-only-when-it-may" { }
-      ''
-        ${pkgs.bash}/bin/bash ${./swap-file-sized-check.sh} ${./swap-file-sized.sh}
-        touch $out
-      '';
-
   # The machine's swap file is made its size by a unit that runs before
   # anything swaps to it, with the program the VM test of it runs, built
-  # of the machine's own packages. A switch doesn't start it again; were
-  # it started by hand, the file in use would be left as it is.
+  # of the machine's own packages. It stays active once it has run, so
+  # a switch that starts what swap wants finds it started, and one that
+  # changes it restarts it, which says at that switch what the next
+  # start does with the file, in use by then and left as it is.
   the-swap-file-is-sized-before-swap-starts =
     let
       machine = bareNixos [
@@ -40,13 +31,14 @@
       sized = machine.pkgs.callPackage ./swap-file-sized.nix { };
     in
     holds "the-swap-file-is-sized-before-swap-starts"
-      "The swap file isn't made the machine's size before swap starts, by the program its VM test runs, or a switch would start that again."
+      "The swap file isn't made the machine's size before swap starts, by the program its VM test runs, or every switch would start that again, or one that changes it wouldn't."
       (
         unit.serviceConfig.ExecStart == "${sized}/bin/swap-file-sized /swap/swapfile 4G"
         && unit.wantedBy == [ "swap-swapfile.swap" ]
         && lib.elem "swap-swapfile.swap" unit.before
         && unit.unitConfig.RequiresMountsFor == "/swap"
-        && !unit.restartIfChanged
+        && unit.restartIfChanged
+        && unit.serviceConfig.RemainAfterExit
       );
 
   # Data chunks are balanced only while too little of the disk is in no
@@ -206,8 +198,29 @@
         && !elsewhere unit.environment service
       );
 }
-# What follows builds Linux's disk unlocking, which a Mac has none of.
+# What follows builds Linux's disk unlocking or runs Linux's own mkswap,
+# which a Mac has none of.
 // onLinux {
+  # A swap file is made the size asked for as the machine starts, grown
+  # by one made beside it or cut down where it stands, and is otherwise
+  # left untouched: in use, holding a hibernation, short of room to grow,
+  # asked to be smaller than the memory, or already that size by its
+  # length and its header both. mkswap is the real one, since the script
+  # reads the header it writes, for the pages of the machine it runs on,
+  # and only Linux has one.
+  swap-file-is-sized-only-when-it-may =
+    pkgs.runCommandLocal "swap-file-is-sized-only-when-it-may"
+      {
+        nativeBuildInputs = [
+          pkgs.getconf
+          pkgs.util-linux
+        ];
+      }
+      ''
+        ${pkgs.bash}/bin/bash ${./swap-file-sized-check.sh} ${./swap-file-sized.sh}
+        touch $out
+      '';
+
   # The cryptsetup a person types reads a disk's YubiKey tokens through
   # systemd's plugin: its dump of one says what the key asks for, which
   # cryptsetup alone can't. The plugin writes its part to stderr.
