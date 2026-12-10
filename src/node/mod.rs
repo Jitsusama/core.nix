@@ -32187,6 +32187,8 @@ mod tests {
     mod begins_again;
     // And a return that can't be begun at the boot's first look.
     mod begun_later;
+    // And every one begun at that look, by the agent declared.
+    mod begun_whole;
     // And a folder a boot took, made again for its session.
     mod made_again;
     // And a session that ran in a cut tree, begun again in it.
