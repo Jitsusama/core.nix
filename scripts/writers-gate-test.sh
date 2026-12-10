@@ -8,14 +8,17 @@
 # gate names them, when the tests in nix's sandbox are owed at the
 # head, when the Mac's type-check is run, falls away or is said as not
 # run, that a red lint ends the run before anything else, that a red
-# test or a test program that said nothing is a red, and what the run
-# refuses.
+# test or a test program that said nothing is a red, what the run
+# refuses, and that red-first is handed no main but the one fetched
+# and its word of why a head isn't read as a taking back is kept.
 #
 #   writers-gate-test.sh RUN
 set -euo pipefail
 
 usage="writers-gate-test.sh RUN"
 gate=$(realpath "${1:?Name the run: ${usage}}")
+# A shell that names a main to red-first names none to these cases.
+unset RED_FIRST_MAIN
 # shellcheck source=scripts/gate-test-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 
@@ -123,7 +126,13 @@ cd "${work}/origin"
 mkdir -p nix scripts src/share tests
 printf '%s\n' 'exit 0' > nix/counts.sh
 printf '%s\n' 'exit 0' > nix/tree.sh
-printf '%s\n' 'echo "0 red first, 0 pins that passed before."' > scripts/red-first.sh
+# The stand-in for red-first says which main it was named, a word of
+# why as red-first says one, on the other stream, and its last line.
+cat > scripts/red-first.sh << 'EOF'
+echo "red-first: HEAD isn't read as one that only takes main back, since this stands in; it is judged." >&2
+echo "main named by ${RED_FIRST_MAIN-nothing}"
+echo "0 red first, 0 pins that passed before."
+EOF
 printf '%s\n' '[package]' 'name = "fixture"' > Cargo.toml
 echo 'pub fn lent() {}' > src/lib.rs
 echo 'pub fn given() {}' > src/share/mod.rs
@@ -258,6 +267,9 @@ check 0 has "${log}" "at-tip-rc=0" "the tip's checks say how they ended"
 check 0 has "${log}" "at the tip: Cannot build said 0 times" "and how often nix could not build"
 check 0 has "${log}" "tests: programs 4 of 4 listed, passed 10, failed 0" "the tests are counted"
 check 0 has "${log}" "0 red first, 0 pins that passed before." "red-first's last line is kept"
+check 0 has "${log}" "isn't read as one that only takes main back, since this stands in" \
+  "and its word of why a head isn't read as a taking back, said before that line"
+check 0 lacks "${log}" "RED_FIRST_MAIN was set" "a run asked with no main named says nothing of one"
 kept=$(sha256sum "${XDG_STATE_HOME}/nix-offload/passed/${tip}" | cut -d' ' -f1)
 carried="not carried"
 summed="no sum"
@@ -287,6 +299,20 @@ if [[ -e ${STUB}/stale ]]; then
   echo "FAIL the last run's rc is gone before a step of the next runs: it stood" >&2
   failed=1
 fi
+
+# A main named to red-first where the run is asked is named to no
+# step of it, and the log says so: until the change after 10 December
+# 2026's third the run handed it on, and a head was read against
+# whatever line the shell named.
+orders
+mac_fetched
+shell_says
+RED_FIRST_MAIN=theirs ran "${work}/origin" "${plain}" "${tip}"
+check 0 has "${log}" "RED_FIRST_MAIN was set where this was asked and is unset here" \
+  "a run asked with a main named to red-first says it is unset"
+named="nothing kept"
+[[ ! -f ${work}/out/red-first.out ]] || named=$(< "${work}/out/red-first.out")
+check 0 has "${named}" "main named by nothing" "and red-first is named none"
 
 # With no tip the head's own gate names what is built at the head, but
 # clippy and the Mac's type-check, which cargo runs.

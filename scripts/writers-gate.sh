@@ -111,6 +111,16 @@ L=${out}/gate-${H:0:8}.log
   nproc
   uptime
 } > "${L}" 2>&1
+# RED_FIRST_MAIN is the word of whoever runs red-first, and a gate's
+# run hands it none: red-first reads main as this run fetches it. A
+# shell that held one where this was asked, a room's or a writer's,
+# would have had the head read against a line of its own naming,
+# with nothing in the log to show it.
+if [[ -n ${RED_FIRST_MAIN+set} ]]; then
+  echo "RED_FIRST_MAIN was set where this was asked and is unset here:" \
+    "red-first reads main as fetched" >> "${L}"
+  unset RED_FIRST_MAIN
+fi
 # A folder used before says nothing of that run while this one runs.
 rm -f "${out}/rc" "${out}/rc.txt" "${out}"/at-tip-*.log "${out}"/at-head-*.log
 end() {
@@ -467,10 +477,17 @@ wait "${rp}" || bad=1
 wait "${mp}" || bad=1
 wait "${lp}" || bad=1
 wait "${op}" || bad=1
-grep -v '^warning\|Compiling\|Finished\|Running\|^$' "${out}/red-first.out" |
-  tail -n 1 | cut -c1-300 >> "${L}"
-grep -hE ' \.\.\. FAILED$|panicked at' "${out}/lib.out" "${out}/rest.out" "${out}/doc.out" |
-  cut -c1-300 | sed -n '1,40p' >> "${L}"
+# Red-first's word of why a head that says it reverts wasn't read as
+# one that only takes main back comes before its last line, and is
+# kept here with it: the log is what a writer and a reader are sent.
+{
+  grep -m 1 "isn't read as one that only takes main back" "${out}/red-first.out" |
+    cut -c1-400
+  grep -v '^warning\|Compiling\|Finished\|Running\|^$' "${out}/red-first.out" |
+    tail -n 1 | cut -c1-300
+  grep -hE ' \.\.\. FAILED$|panicked at' "${out}/lib.out" "${out}/rest.out" "${out}/doc.out" |
+    cut -c1-300 | sed -n '1,40p'
+} >> "${L}"
 # The last step: every test program cargo lists said a result. Cargo
 # lists the library, the command and each file under tests/; the doc
 # tests are one more.

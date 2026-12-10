@@ -306,8 +306,14 @@ fi
 # `short_of` holds what the head fell short by, said below to a head
 # with a commit that says it reverts, so a way back that isn't read
 # as one is told why before it is told of tests.
+# `read_as` holds the name asked for main and the commit it gave,
+# said with either line: RED_FIRST_MAIN is the word of whoever runs
+# this, and until the change after 10 December 2026's third neither
+# line said which main it had read, so a run that named a line of
+# its own as main showed nothing of it.
 taking=""
 short_of=""
+read_as=""
 only_takes_back() {
   local line revs rev said taken brought made tree short main
   revs=$(git rev-list --parents "${base}..${head}") || return 0
@@ -315,9 +321,10 @@ only_takes_back() {
   short_of="the repository is cut short of its history, or git can't say whether it is"
   short=$(git rev-parse --is-shallow-repository) || return 0
   [[ ${short} == false ]] || return 0
-  short_of="neither RED_FIRST_MAIN nor refs/remotes/origin/main names a commit as main"
+  short_of="${RED_FIRST_MAIN:-refs/remotes/origin/main} names no commit to read as main"
   main=$(git rev-parse --verify --quiet \
     "${RED_FIRST_MAIN:-refs/remotes/origin/main}^{commit}") || return 0
+  read_as="${RED_FIRST_MAIN:-refs/remotes/origin/main} at ${main:0:12}"
   line=$(git rev-list --first-parent --parents "${main}") || return 0
   while read -r rev said; do
     short_of="${rev:0:12} has more than one parent"
@@ -348,11 +355,12 @@ if [[ -n ${short_of} ]]; then
   says=$(git rev-list -E --grep='This reverts commit [0-9a-f]{4}' "${base}..${head}") || says=""
   if [[ -n ${says} ]]; then
     echo "red-first: HEAD isn't read as one that only takes main back, since ${short_of};" \
-      "it is judged as any change is." >&2
+      "it is judged as any change is.${read_as:+ Main was read as ${read_as}.}" >&2
   fi
 fi
 if [[ -n ${taking} ]]; then
-  echo "HEAD only takes back what main held: each of its commits is git's own taking back" \
+  echo "HEAD only takes back what main held, main read as ${read_as}:" \
+    "each of its commits is git's own taking back" \
     "of a merge on main's line that brought no taking back, so it adds no test of its own" \
     "and there's nothing to judge."
   exit 0
@@ -372,20 +380,29 @@ fi
 # patch cuts from under a test attribute, one that stands or is cut
 # with it, is a test that stood, its line laid over a neighbour's,
 # and is no test added; a function of the name cut from anywhere
-# else is no test, and until the change after that day's it kept a
-# new test of its name unnamed. A test given a new name under
+# else is no test, and until the change after 10 December 2026's
+# second it kept a new test of its name unnamed. A test given a new name under
 # its attribute is added by that name, since results are read by
 # name. Between the attribute and its function stand only what was
 # cut, more attributes, each over as many lines as it takes, lines
 # of comment and empty ones: any other line ends the wait, as the
 # end of a file's patch does, so a line of a string that reads as a
-# test attribute names no function further down. These are said
+# test attribute names no function further down. A line of comment
+# opens `//`, or opens `/*` or a `*` with nothing but space or `/`
+# after it, as a comment of many lines is written, and holds
+# nothing after the `*/` that ends one: until the change after 10
+# December 2026's third only `//` was one, and a `/* */` line under
+# a test attribute ended the wait, so the test laid there was named
+# by nothing. These are said
 # once a file's patch ends, after the rest. Asked as `named barred`
-# it says of these only the ones whose own attributes, those that
-# stand straight over the function with the test attribute among
-# them, hold an `#[ignore` or a `#[cfg` other than `#[cfg(test)]`:
-# under one that stood such a test may never run, and no added line
-# says so.
+# it says, of the tests added whole and of these, only the ones
+# whose own attributes, those that stand straight over the function
+# with the test attribute among them, hold an `#[ignore` or a
+# `#[cfg` other than `#[cfg(test)]`: under one that stood such a
+# test may never run, and no added line says so. Until the change
+# after 10 December 2026's third it said so only of a test laid
+# over a cut one's line, and a pin added whole straight under such
+# an attribute that stood was passed unbuilt.
 named() {
   awk -v only="${1:-}" '
   function of(line) {
@@ -405,6 +422,11 @@ named() {
     opened = gsub(/\[/, "", line)
     return opened - gsub(/\]/, "", line)
   }
+  function quiet(line) {
+    if (line ~ /^.[[:space:]]*(\/\/.*)?$/) return 1
+    if (line !~ /^.[[:space:]]*(\/\*|\*([[:space:]\/]|$))/) return 0
+    return line !~ /\*\/.*[^[:space:]]/
+  }
   /^[+ ]/ {
     bars = guard
     if (within > 0 || $0 ~ /^.[[:space:]]*#/) {
@@ -412,7 +434,7 @@ named() {
       gsub(/#\[cfg\(test\)\]/, "", line)
       if (line ~ /#!?\[[[:space:]]*(ignore|cfg)/) guard = 1
       within += spans($0)
-    } else if ($0 !~ /^.[[:space:]]*(\/\/.*)?$/) guard = 0
+    } else if (!quiet($0)) guard = 0
   }
   /^\+[[:space:]]*#\[(tokio::)?test([](]|$)/ {
     if (armed && only == "") print "?"
@@ -423,7 +445,7 @@ named() {
     line = $0
     sub(/^\+[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
     sub(/[^A-Za-z0-9_].*$/, "", line)
-    if (only == "") print line
+    if (only == "" || bars) print line
     armed = 0
     next
   }
@@ -445,7 +467,7 @@ named() {
   }
   stood && /^[ -]/ {
     if (was > 0 || $0 ~ /^.[[:space:]]*#/) was += spans($0)
-    else if ($0 !~ /^.[[:space:]]*(\/\/.*)?$/) stood = 0
+    else if (!quiet($0)) stood = 0
   }
   /^[ -][[:space:]]*#\[(tokio::)?test([](]|$)/ {
     stood = 1
@@ -464,7 +486,7 @@ named() {
   }
   held && /^[+ ]/ {
     if (deep > 0 || $0 ~ /^.[[:space:]]*#/) deep += spans($0)
-    else if ($0 !~ /^.[[:space:]]*(\/\/.*)?$/) held = 0
+    else if (!quiet($0)) held = 0
   }
   END {
     if (armed && only == "") print "?"
@@ -1377,12 +1399,14 @@ done <<< "${pins}"
 # said of a change passed here: that a pin fails, which the suite at
 # HEAD alone says and its writer owes before the change merges; that
 # a pin in a file the build already left out, or under an attribute
-# that stood before over more than the pin itself, never ran; and
+# that stood before over the module or the file it is laid in,
+# never ran; and
 # that tests of its name elsewhere disagree. A pin laid over a cut
 # test's line under an `#[ignore` or a `#[cfg` of that test's own,
-# which stood, is built: until the change after 10 December 2026
-# it was named, its attributes all unchanged, and passed here as a
-# pin that ran nowhere.
+# which stood, is built, and so is a pin added whole straight under
+# one: until the change after 10 December 2026's second the first
+# was named, its attributes all unchanged, and passed here as a pin
+# that ran nowhere, and until the change after that the second.
 if ((reverted == 0)) && [[ -n ${pins} && ${pins} == "${names}" ]]; then
   whole=$(git rev-parse --verify "${head}^{tree}")
   builds=""
