@@ -2201,6 +2201,62 @@ fn a_window_that_stays_on_its_holds_own_join_closes_at_ctrl_d() {
     });
 }
 
+/// An `ssh` in `home` that says each run in `asked` and the modes
+/// of the terminal it reads in `modes`, a line `--` after each, and
+/// ends 3, as a join there that ended so.
+fn ssh_that_says_its_terminal(home: &Path) {
+    program(
+        home,
+        "ssh",
+        &format!(
+            "stty -a >> '{modes}' 2>&1\necho -- >> '{modes}'\necho run >> '{asked}'\nexit 3\n",
+            modes = home.join("modes").display(),
+            asked = home.join("asked").display()
+        ),
+    );
+}
+
+// A hold's own join that had its terminal hand keys over as typed
+// left it so, and the SSH it ran next started on a terminal that
+// takes no key for a signal's and echoes none: a Ctrl+C typed
+// between tries was kept and handed to that SSH, so it reached the
+// far session, and the far terminal began with the same modes (our
+// council 000132, 10 December 2026). The terminal is now put back
+// as it was, what was typed and not read dropped, before the words
+// run again.
+#[test]
+fn a_join_run_again_at_return_starts_its_words_on_the_terminal_as_it_was() {
+    let home = short_home();
+    ssh_that_says_its_terminal(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let words = own_words(home.path(), "5");
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let _holder = holder_of(home.path(), "again1", &["--never-joined"], &words);
+    let watched = node.watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let mut first = window(&held, "again1");
+
+    sees(&mut first, CLOSES);
+    first
+        .write_all(&Said::Typed(vec![b'\r']).encode())
+        .expect("Return is typed");
+    let modes = home.path().join("modes");
+    until("the words run again", || {
+        (lines_of(&modes, "--") == 2).then_some(())
+    });
+    let said = fs::read_to_string(&modes).expect("the modes are said");
+    let (first_run, again) = said.split_once("--").expect("two runs");
+    assert!(
+        first_run.contains(" icanon") && first_run.contains("isig"),
+        "the first run reads its terminal by the line: {first_run}"
+    );
+    assert!(
+        !again.contains("-icanon") && !again.contains("-isig"),
+        "and so does the run after Return: {again}"
+    );
+}
+
 // A join whose try begins with a window on its hold asked the node
 // once which session the hold lists, so one the node came to list a
 // moment later was never learnt while that window stayed, and a
