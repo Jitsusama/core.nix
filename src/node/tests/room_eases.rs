@@ -129,6 +129,66 @@ async fn a_rooms_look_keeps_a_seat_that_claimed_to_orchestrate_a_quest() {
     );
 }
 
+/// Has the kernel of the node at `socket` say it is short of memory,
+/// its processor idle.
+fn short_of_its_memory(socket: &Path) {
+    let procs = procs_of(socket);
+    for (name, avg10) in [("cpu", "0.00"), ("memory", "40.00"), ("io", "1.00")] {
+        fs::write(
+            procs.join("pressure").join(name),
+            format!("some avg10={avg10} avg60=0 avg300=0 total=0\n"),
+        )
+        .expect("written");
+    }
+    fs::write(
+        procs.join("meminfo"),
+        "MemTotal: 65536000 kB\nMemAvailable: 1000 kB\n",
+    )
+    .expect("written");
+}
+
+// A seat only the quests' record at home names as orchestrating is
+// told from no other on a room, and a room's node wakes a parked
+// seat for fewer lines than home wakes one. So a room short of
+// memory, with no machine beside that has room, puts no seat to
+// sleep: its look chooses none, and its line says why.
+#[tokio::test]
+async fn a_rooms_look_short_of_memory_puts_no_seat_to_sleep() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (room, _holdings, _seat) = skiff_over_with_a_seat_to_choose(dir.path(), &store).await;
+    short_of_its_memory(&dir.path().join("work.sock"));
+    let mut easing = Easing::after(&[], Vec::new(), 1);
+    let began = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(12);
+    let onto = std::collections::BTreeSet::new();
+    let mut lines = Vec::new();
+    for minute in 0..13 {
+        let at = began + jiff::SignedDuration::from_mins(minute);
+        let (line, _) = room
+            .look_to_ease(&mut easing, (&onto, None), easing::Sampler::default(), at)
+            .await;
+        lines.extend(line);
+    }
+    assert!(
+        lines.iter().all(|line| line["choice"] != "sleep"),
+        "a room's look chooses no seat for a sleep: {lines:?}"
+    );
+    let last = lines.last().expect("a line");
+    assert!(
+        last["choice"] == "nothing"
+            && last["why"].as_str().is_some_and(|why| {
+                why.contains("skiff puts no session to sleep")
+                    && why.contains("its lanes' words alone")
+            }),
+        "and says why it puts none to sleep: {lines:?}"
+    );
+    assert_eq!(
+        last["orchestrators_by"],
+        json!(BY_CLAIMS),
+        "beside what it told who orchestrates by: {last}"
+    );
+}
+
 // A carry takes a room's seat only where its hold is the node's own
 // word, so the look gives no fence to a session that said its
 // presence some other way, and it lands nowhere.
