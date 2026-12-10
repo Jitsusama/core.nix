@@ -1,0 +1,407 @@
+//! What the portal says of itself to the journal of the login it runs
+//! in: that a window opened and on which cell, the cell it came to
+//! show, each note its line showed him, word for word, and how it
+//! ended. A note is read once and gone, so what he saw when something
+//! failed could be read by nobody after him, and the journal held no
+//! line of the portal's at all (Joel, 2026-12-10: "we need to mmmmake
+//! sure we have proper logs, telemetry &etc. for the portal, it needs
+//! to be a first class citizen").
+//!
+//! Each entry is one datagram in the journal's own form, a field a
+//! line, under the name `portal`, so `journalctl -t portal` reads
+//! them. It is sent without waiting: a journal that is gone, full or
+//! stuck is left unsaid, since what the entry tells of was on his
+//! screen and no key of his is held for it. Every word that came from
+//! a cell, its name and what its join said last, is cut to a length
+//! and has each character that draws nothing or ends a line written
+//! out, so none ends its field and starts another.
+
+use std::ffi::OsString;
+use std::fmt::Write as _;
+use std::os::unix::net::UnixDatagram;
+use std::path::PathBuf;
+
+use crate::cells::Cell;
+
+/// Where systemd's journal takes entries in its own form.
+const SOCKET: &str = "/run/systemd/journal/socket";
+
+/// The variable that names another socket to send them to, for a login
+/// whose journal listens elsewhere and for the tests, which read what
+/// the portal sent.
+pub const ELSEWHERE: &str = "PORTAL_JOURNAL";
+
+/// The most characters kept of any one word of an entry.
+const MOST: usize = 512;
+
+/// What parts a note's parts in an entry, as on the line.
+const PARTED: &str = " \u{b7} ";
+
+/// How much an entry matters, in the journal's own numbers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Weight {
+    /// Something broke: `journalctl -p err` gives these.
+    Failed = 3,
+    /// Something ended that he didn't end.
+    Odd = 4,
+    /// What the portal did or said, as it does every day.
+    Said = 6,
+}
+
+/// The way to the journal, with what was last said to it so nothing is
+/// said twice. One that leads nowhere says nothing, as a window in a
+/// test does.
+#[derive(Debug, Default)]
+pub struct Journal {
+    /// The socket entries leave by and the one they go to.
+    to: Option<(UnixDatagram, PathBuf)>,
+    /// The address of the cell last said to be shown.
+    shown: String,
+    /// The note last seen on the line, said or not.
+    noted: Option<Vec<String>>,
+}
+
+impl Journal {
+    /// The journal of this login: the socket `elsewhere` names, or
+    /// systemd's where it names none.
+    #[must_use]
+    pub fn login(elsewhere: Option<OsString>) -> Self {
+        let socket = UnixDatagram::unbound().and_then(|socket| {
+            socket.set_nonblocking(true)?;
+            Ok(socket)
+        });
+        let path = elsewhere.map_or_else(|| PathBuf::from(SOCKET), PathBuf::from);
+        Self {
+            to: socket.ok().map(|socket| (socket, path)),
+            ..Self::default()
+        }
+    }
+
+    /// Says a window opened on `cell`.
+    pub fn opened(&mut self, cell: &Cell) {
+        self.shown.clone_from(&cell.address);
+        let message = format!("opened on {}", named(cell));
+        self.send(Weight::Said, &message, &of(cell));
+    }
+
+    /// Says what a frame drawn over `cell` told him that the last one
+    /// didn't: the cell where the window came to show another, and the
+    /// line's `note` where it's a new one.
+    pub fn drawn(&mut self, cell: &Cell, note: Option<&[String]>) {
+        if cell.address != self.shown {
+            self.shown.clone_from(&cell.address);
+            let message = format!("shows {}", named(cell));
+            self.send(Weight::Said, &message, &of(cell));
+        }
+        if note == self.noted.as_deref() {
+            return;
+        }
+        self.noted = note.map(<[String]>::to_vec);
+        let said = note.unwrap_or_default().join(PARTED);
+        if said.is_empty() {
+            return;
+        }
+        let said = kept(&said);
+        let message = format!("over {} the line said: {said}", named(cell));
+        let fields = [of(cell).as_slice(), &[("PORTAL_SAID", said)]].concat();
+        self.send(Weight::Said, &message, &fields);
+    }
+
+    /// Says the window ended, over the cell at `address`, and `how`.
+    pub fn ended(&self, address: &str, weight: Weight, how: &str) {
+        let (address, how) = (kept(address), kept(how));
+        let message = format!("ended over {address}: {how}");
+        let fields = [("PORTAL_CELL", address), ("PORTAL_ENDED", how)];
+        self.send(weight, &message, &fields);
+    }
+
+    fn send(&self, weight: Weight, message: &str, fields: &[(&str, String)]) {
+        let Some((socket, path)) = &self.to else {
+            return;
+        };
+        // Unsaid where the journal won't take it: nothing waits on it.
+        let _ = socket.send_to(entry(weight, message, fields).as_bytes(), path);
+    }
+}
+
+/// An entry in the journal's own form, each of its words already
+/// [`kept`].
+fn entry(weight: Weight, message: &str, fields: &[(&str, String)]) -> String {
+    let mut entry = format!(
+        "MESSAGE={message}\nPRIORITY={}\nSYSLOG_IDENTIFIER=portal\n",
+        weight as u8
+    );
+    for (field, said) in fields {
+        // Writing to a string can't fail.
+        let _ = writeln!(entry, "{field}={said}");
+    }
+    entry
+}
+
+/// A cell as an entry's message names it: its address, and what it
+/// works on where it says.
+fn named(cell: &Cell) -> String {
+    let address = kept(&cell.address);
+    if cell.name.is_empty() {
+        address
+    } else {
+        format!("{address} ({})", kept(&cell.name))
+    }
+}
+
+/// The fields that say which cell an entry is of.
+fn of(cell: &Cell) -> Vec<(&'static str, String)> {
+    vec![
+        ("PORTAL_CELL", kept(&cell.address)),
+        ("PORTAL_NAME", kept(&cell.name)),
+    ]
+}
+
+/// A word as an entry keeps it: its first [`MOST`] characters, saying
+/// how many it left out, each that draws nothing or ends a line
+/// written out as its number.
+fn kept(word: &str) -> String {
+    let mut kept = String::new();
+    for character in word.chars().take(MOST) {
+        if unseen(character) {
+            kept.extend(character.escape_unicode());
+        } else {
+            kept.push(character);
+        }
+    }
+    let more = word.chars().count().saturating_sub(MOST);
+    if more > 0 {
+        // Writing to a string can't fail.
+        let _ = write!(kept, " (and {more} more characters)");
+    }
+    kept
+}
+
+/// Whether a character draws nothing of its own or ends a line: a
+/// control, a line or paragraph separator, or one that only orders or
+/// joins what is beside it.
+fn unseen(character: char) -> bool {
+    character.is_control()
+        || matches!(
+            character,
+            '\u{ad}'
+                | '\u{61c}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{2069}'
+                | '\u{feff}'
+        )
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use std::path::Path;
+    use std::time::Duration;
+
+    use super::*;
+    use crate::cells::Standing;
+
+    /// A socket standing in for the journal's, in a folder of the
+    /// test's own, and the journal that sends to it.
+    pub(crate) fn listening(test: &str) -> (UnixDatagram, Journal, PathBuf) {
+        let named = format!("portal-journal-{test}-{}", std::process::id());
+        let folder = std::env::temp_dir().join(named);
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("a folder for the socket");
+        let path = folder.join("socket");
+        let heard = UnixDatagram::bind(&path).expect("a socket to hear on");
+        heard
+            .set_read_timeout(Some(Duration::from_millis(200)))
+            .expect("a wait that ends");
+        let journal = Journal::login(Some(path.into_os_string()));
+        (heard, journal, folder)
+    }
+
+    /// The next entry sent, or none where nothing was.
+    pub(crate) fn next(heard: &UnixDatagram) -> Option<String> {
+        let mut entry = vec![0; 64 * 1024];
+        let read = heard.recv(&mut entry).ok()?;
+        Some(String::from_utf8_lossy(&entry[..read]).into_owned())
+    }
+
+    fn cell(address: &str, name: &str) -> Cell {
+        Cell {
+            address: address.to_owned(),
+            name: name.to_owned(),
+            session: String::new(),
+            standing: Standing::Quiet,
+            quest: String::new(),
+        }
+    }
+
+    fn note(parts: &[&str]) -> Vec<String> {
+        parts.iter().map(|part| (*part).to_owned()).collect()
+    }
+
+    pub(crate) fn gone(folder: &Path) {
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn a_window_s_opening_is_an_entry_under_the_portal_s_name_that_names_its_cell() {
+        let (heard, mut journal, folder) = listening("opened");
+        journal.opened(&cell("GATE01", "Gate on a Room"));
+        assert_eq!(
+            next(&heard).as_deref(),
+            Some(
+                "MESSAGE=opened on GATE01 (Gate on a Room)\nPRIORITY=6\n\
+                 SYSLOG_IDENTIFIER=portal\nPORTAL_CELL=GATE01\nPORTAL_NAME=Gate on a Room\n"
+            ),
+            "the entry as the journal reads it"
+        );
+        // A cell that says nothing of its work is named by its address.
+        journal.drawn(&cell("BARE02", ""), None);
+        let bare = next(&heard).expect("an entry");
+        assert!(
+            bare.starts_with("MESSAGE=shows BARE02\n"),
+            "an unnamed cell was said as {bare:?}"
+        );
+        gone(&folder);
+    }
+
+    #[test]
+    fn a_note_is_said_once_as_he_read_it_and_again_only_once_it_has_gone_and_come_back() {
+        let (heard, mut journal, folder) = listening("noted");
+        let gate = cell("GATE01", "Gate on a Room");
+        journal.opened(&gate);
+        next(&heard).expect("the opening");
+        let failed = note(&["no cell: Rooms Link", "node back 1 min"]);
+        journal.drawn(&gate, Some(&failed));
+        assert_eq!(
+            next(&heard).as_deref(),
+            Some(
+                "MESSAGE=over GATE01 (Gate on a Room) the line said: \
+                 no cell: Rooms Link \u{b7} node back 1 min\nPRIORITY=6\n\
+                 SYSLOG_IDENTIFIER=portal\nPORTAL_CELL=GATE01\nPORTAL_NAME=Gate on a Room\n\
+                 PORTAL_SAID=no cell: Rooms Link \u{b7} node back 1 min\n"
+            ),
+            "the note as the journal reads it"
+        );
+        // Drawn again unchanged, and then with no note, nothing is said.
+        journal.drawn(&gate, Some(&failed));
+        journal.drawn(&gate, None);
+        journal.drawn(&gate, Some(&[]));
+        assert_eq!(next(&heard), None, "a frame that told him nothing new");
+        // The same words after they had gone are news again.
+        journal.drawn(&gate, Some(&failed));
+        assert!(next(&heard).is_some(), "a note come back went unsaid");
+        gone(&folder);
+    }
+
+    #[test]
+    fn the_cell_a_window_comes_to_show_is_said_before_a_note_over_it() {
+        let (heard, mut journal, folder) = listening("shows");
+        journal.opened(&cell("GATE01", "Gate on a Room"));
+        next(&heard).expect("the opening");
+        let rooms = cell("ROOMS1", "Rooms Link");
+        journal.drawn(&rooms, Some(&note(&["3 lines yanked"])));
+        let shows = next(&heard).expect("the cell shown");
+        assert!(
+            shows.starts_with("MESSAGE=shows ROOMS1 (Rooms Link)\nPRIORITY=6\n"),
+            "the cell shown was said as {shows:?}"
+        );
+        let said = next(&heard).expect("the note");
+        assert!(
+            said.starts_with("MESSAGE=over ROOMS1 (Rooms Link) the line said: 3 lines yanked\n"),
+            "the note was said as {said:?}"
+        );
+        // And the same cell drawn again is said no more.
+        journal.drawn(&rooms, None);
+        assert_eq!(next(&heard), None, "a cell shown still was said again");
+        gone(&folder);
+    }
+
+    #[test]
+    fn an_end_is_weighed_by_how_it_came_and_names_the_cell_shown_last() {
+        let (heard, journal, folder) = listening("ended");
+        journal.ended("GATE01", Weight::Said, "he closed it");
+        assert_eq!(
+            next(&heard).as_deref(),
+            Some(
+                "MESSAGE=ended over GATE01: he closed it\nPRIORITY=6\n\
+                 SYSLOG_IDENTIFIER=portal\nPORTAL_CELL=GATE01\nPORTAL_ENDED=he closed it\n"
+            ),
+            "an end he asked for"
+        );
+        journal.ended("GATE01", Weight::Odd, "its join ended with 1");
+        let odd = next(&heard).expect("an entry");
+        assert!(odd.contains("\nPRIORITY=4\n"), "an end by itself: {odd:?}");
+        journal.ended("GATE01", Weight::Failed, "one of its threads broke");
+        let failed = next(&heard).expect("an entry");
+        assert!(failed.contains("\nPRIORITY=3\n"), "a break: {failed:?}");
+        gone(&folder);
+    }
+
+    #[test]
+    fn no_word_of_a_cell_s_ends_its_field_or_runs_past_its_length() {
+        let (heard, mut journal, folder) = listening("kept");
+        let name = "Gate\nPRIORITY=0\r\u{1b}[2J\u{7}\u{85}\u{2028}\u{202e}\u{feff}on a Room";
+        journal.opened(&cell("GATE01", name));
+        let entry = next(&heard).expect("an entry");
+        let lines: Vec<&str> = entry.lines().collect();
+        assert_eq!(lines.len(), 5, "a field was started by a name: {entry:?}");
+        assert_eq!(
+            lines[4],
+            "PORTAL_NAME=Gate\\u{a}PRIORITY=0\\u{d}\\u{1b}[2J\\u{7}\\u{85}\\u{2028}\\u{202e}\
+             \\u{feff}on a Room",
+            "each such character written out"
+        );
+        // A word is kept to its length, counted in characters, and
+        // says how many it left out.
+        let long = "\u{e9}".repeat(MOST + 3);
+        journal.ended("GATE01", Weight::Odd, &long);
+        let entry = next(&heard).expect("an entry");
+        let ended = entry.lines().last().expect("a last field");
+        let kept = format!(
+            "PORTAL_ENDED={} (and 3 more characters)",
+            "\u{e9}".repeat(MOST)
+        );
+        assert_eq!(ended, kept, "a long word");
+        // One exactly as long is whole.
+        assert_eq!(super::kept(&"x".repeat(MOST)), "x".repeat(MOST));
+        gone(&folder);
+    }
+
+    #[test]
+    fn a_journal_that_isn_t_there_or_leads_nowhere_is_left_unsaid() {
+        let (heard, mut journal, folder) = listening("unsaid");
+        drop(heard);
+        gone(&folder);
+        // Nothing listens: each is tried and nothing breaks.
+        let gate = cell("GATE01", "Gate on a Room");
+        journal.opened(&gate);
+        journal.drawn(&gate, Some(&note(&["couldn't join Gate on a Room"])));
+        journal.ended("GATE01", Weight::Failed, "its terminal was lost");
+        // And one that leads nowhere, as a test's window has, tries
+        // nothing.
+        let mut nowhere = Journal::default();
+        nowhere.opened(&gate);
+        nowhere.drawn(&gate, Some(&note(&["E486: Pattern not found: x"])));
+        nowhere.ended("GATE01", Weight::Said, "he closed it");
+        assert!(nowhere.to.is_none(), "a journal by default led somewhere");
+    }
+
+    #[test]
+    fn a_journal_that_takes_no_more_holds_nothing_up() {
+        let (heard, journal, folder) = listening("full");
+        // Nobody reads: the socket fills, and every send past that
+        // returns at once.
+        let began = std::time::Instant::now();
+        let long = "x".repeat(MOST);
+        for _ in 0..4096 {
+            journal.ended("GATE01", Weight::Said, &long);
+        }
+        assert!(
+            began.elapsed() < Duration::from_secs(5),
+            "a full journal was waited on for {:?}",
+            began.elapsed()
+        );
+        drop(heard);
+        gone(&folder);
+    }
+}

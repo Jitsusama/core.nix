@@ -121,7 +121,11 @@ by its deadline:
   takes the cells he goes round being in the list's order: by their names
   the one before it is another;
 - Escape, `:q` and Return close the window, and the portal and kitty
-  end well.
+  end well;
+- the socket that stands in for the login's journal, which the portal is
+  told of by PORTAL_JOURNAL, then holds what the portal said of that window
+  under its own name: first that it opened, a note its line showed him, and
+  last that he closed it.
 
 Then the stand-in node is told Joel answered the cell that needed him, and a
 second kitty runs the portal as the first did, with no cell named. It fails
@@ -146,8 +150,10 @@ opening to its close, each step standing on the screen the last one left.
 import json
 import os
 import re
+import socket as sockets
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -1440,6 +1446,37 @@ def windowed(serving: subprocess.Popen[bytes], socket: Path, typed: Callable[[De
         ended(kitty)
 
 
+def journal(path: Path) -> list[str]:
+    """Stand in for the login's journal at `path`, and give each entry sent there as it comes."""
+    heard = sockets.socket(sockets.AF_UNIX, sockets.SOCK_DGRAM)
+    heard.bind(str(path))
+    entries: list[str] = []
+
+    def hears() -> None:
+        # Read as they come, so the portal, which waits on no journal,
+        # never finds this one full and leaves an entry unsaid.
+        while True:
+            entries.append(heard.recv(65536).decode())
+
+    threading.Thread(target=hears, daemon=True).start()
+    return entries
+
+
+def journalled(entries: list[str]) -> None:
+    """Hold the portal to what it says of a window it closed: its opening, a note, its end."""
+    closed = "\nPORTAL_ENDED=he closed it\n"
+    until(
+        lambda: any(closed in entry for entry in entries), lambda: f"the journal held {entries!r}"
+    )
+    said = list(entries)
+    named = all("\nSYSLOG_IDENTIFIER=portal\n" in entry for entry in said)
+    opened = said[0].startswith("MESSAGE=opened on ")
+    noted = any("\nPORTAL_SAID=" in entry for entry in said)
+    if not (named and opened and noted and closed in said[-1]):
+        sys.exit(f"the journal wasn't told of an opening, a note and then its end: {said!r}")
+    entries.clear()
+
+
 def logged(home: Path) -> None:
     """Write the log pi would keep of one cell's session, where pi keeps them under `home`."""
     model = [
@@ -1476,13 +1513,17 @@ def main() -> None:
     logged(Path(os.environ["HOME"]))
     # Where the stand-in for the desktop's shell says what it brought back.
     os.environ["SHELL_STANDING_IN_TELLS"] = str(socket)
+    # Where the portal says what it showed him, in place of the journal.
+    os.environ["PORTAL_JOURNAL"] = str(socket.with_name("journal"))
     output = next(iter(json.loads(niri("--json", "outputs"))))
     niri("output", output, "scale", SCALE)
     serving = subprocess.Popen([sys.executable, node, str(socket), *command])
     try:
         until(socket.exists, lambda: "the stand-in node hadn't opened its socket", node=serving)
         named, left = f"{mark} {NAMED}", f"{mark} {LEFT}"
+        said = journal(socket.with_name("journal"))
         windowed(serving, socket, lambda desk: typed_into(desk, pictures, named, left))
+        journalled(said)
         # Joel answered the cell that needed him, as the stand-in reads it,
         # so the next portal has no cell to open but the one he was in.
         socket.with_suffix(".answered").touch()

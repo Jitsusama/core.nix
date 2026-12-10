@@ -53,6 +53,7 @@ use crate::far::{self, Far};
 use crate::finder;
 use crate::frame::{Caret, Frame, Shape};
 use crate::handed::Handed;
+use crate::journal::{self, Journal, Weight};
 use crate::keys;
 use crate::last::Last;
 use crate::line::{self, Says};
@@ -222,6 +223,9 @@ pub struct Window<Out: Write> {
     /// How that end is said to the shell, where it wasn't a good one
     /// (shell.rs, `cut`).
     cut: Option<i32>,
+    /// Where what the window shows him is said to the login's journal,
+    /// which is nowhere until the window is held on a terminal.
+    journal: Journal,
     /// Which join this is of the window's, counted from its first, so
     /// what a join left behind says is told from what this one does.
     join: u64,
@@ -419,6 +423,7 @@ impl<Out: Write> Window<Out> {
             pointer: mouse::Asked::Nothing,
             went: None,
             cut: None,
+            journal: Journal::default(),
             join: 0,
             tell,
             asks,
@@ -950,6 +955,9 @@ impl<Out: Write> Window<Out> {
             self.pointer = pointer;
         }
         let frame = self.frame();
+        // What this frame tells him that the last didn't is kept where
+        // it can be read once the line has moved on.
+        self.journal.drawn(&self.cell, self.modes.note.as_deref());
         frame.draw_over(self.last.as_ref(), &mut self.out)?;
         self.last = Some(frame);
         Ok(())
@@ -1141,7 +1149,41 @@ pub fn run(
 ) -> (String, io::Result<Ended>) {
     let mut shown = opens.cell.address.clone();
     let ended = hold(opens, tell, told, &mut shown);
+    let (weight, how) = journalled(&ended);
+    Journal::login(std::env::var_os(journal::ELSEWHERE)).ended(&shown, weight, &how);
     (shown, ended)
+}
+
+/// How a window's end is said to the journal, and how much it matters
+/// there: an end he asked for is said as any day's, a join that ended
+/// by itself other than well is odd, and a window that broke or lost
+/// its terminal failed.
+fn journalled(ended: &io::Result<Ended>) -> (Weight, String) {
+    match ended {
+        Ok(Ended::Left) => (Weight::Said, "he closed it".to_owned()),
+        Ok(Ended::Stopped) => (Weight::Said, "a signal stopped it".to_owned()),
+        Ok(Ended::Lost) => {
+            let how = "its terminal could no longer be read";
+            (Weight::Failed, how.to_owned())
+        }
+        Ok(Ended::Broke) => {
+            let how = "one of the portal's own threads broke";
+            (Weight::Failed, how.to_owned())
+        }
+        Ok(Ended::Went { code, said }) => {
+            let weight = if *code == Some(0) {
+                Weight::Said
+            } else {
+                Weight::Odd
+            };
+            let with = code.map_or_else(|| "by a signal".to_owned(), |code| format!("with {code}"));
+            (
+                weight,
+                format!("its join ended {with}, last saying: {said}"),
+            )
+        }
+        Err(why) => (Weight::Failed, format!("it couldn't be held: {why}")),
+    }
 }
 
 /// The next thing the window hears: that its time came, where it asked
@@ -1237,6 +1279,8 @@ fn hold(
     let outs = (hands.frames, hands.asides);
     let reach = opens.reach.clone();
     let mut window = Window::open(outs, opens, size, square(), tell.clone())?;
+    window.journal = Journal::login(std::env::var_os(journal::ELSEWHERE));
+    window.journal.opened(&window.cell);
     stops(tell.clone())?;
     let _hooked = Hooked::set(tell.clone());
     let _terminal = Terminal::take()?;
@@ -10141,5 +10185,92 @@ mod tests {
         );
         let (rows, _) = opened.until("heard[");
         assert_eq!(rows[0], "heard[]", "the clipboard was read out to the cell");
+    }
+
+    #[test]
+    fn each_note_its_line_shows_him_is_in_the_journal_once_its_frame_is_drawn() {
+        let (heard, journal, folder) = journal::tests::listening("window");
+        let mut opened = among_turns();
+        opened.window.journal = journal;
+        opened.window.journal.opened(&opened.window.cell);
+        let began = journal::tests::next(&heard).expect("the opening");
+        assert!(
+            began.starts_with("MESSAGE=opened on GATE01 (Gate on a Room)\n"),
+            "the window's opening was said as {began:?}"
+        );
+        // A frame that says nothing new of the line tells the journal
+        // nothing.
+        opened.window.draw().expect("it draws");
+        assert_eq!(journal::tests::next(&heard), None, "a frame with no note");
+        // A command that is none says so on the line, and those words
+        // are the journal's once the frame that shows them is drawn,
+        // however many frames show them after.
+        runs(&mut opened, "nonesuch");
+        notes(&opened, &["no command nonesuch", ":q closes"]);
+        assert_eq!(
+            journal::tests::next(&heard),
+            None,
+            "said before it was shown"
+        );
+        opened.window.draw().expect("it draws");
+        opened.window.draw().expect("it draws");
+        let said = journal::tests::next(&heard).expect("the note");
+        assert!(
+            said.ends_with("\nPORTAL_SAID=no command nonesuch \u{b7} :q closes\n"),
+            "the line's note was said as {said:?}"
+        );
+        assert_eq!(journal::tests::next(&heard), None, "a note said twice");
+        journal::tests::gone(&folder);
+    }
+
+    #[test]
+    fn a_window_s_end_is_weighed_for_the_journal_by_whether_he_asked_for_it() {
+        let went = |code, said: &str| {
+            Ok(Ended::Went {
+                code,
+                said: said.to_owned(),
+            })
+        };
+        let ends: [(io::Result<Ended>, Weight, &str); 8] = [
+            (Ok(Ended::Left), Weight::Said, "he closed it"),
+            (Ok(Ended::Stopped), Weight::Said, "a signal stopped it"),
+            (
+                Ok(Ended::Lost),
+                Weight::Failed,
+                "its terminal could no longer be read",
+            ),
+            (
+                Ok(Ended::Broke),
+                Weight::Failed,
+                "one of the portal's own threads broke",
+            ),
+            (
+                went(Some(0), "bye"),
+                Weight::Said,
+                "its join ended with 0, last saying: bye",
+            ),
+            (
+                went(Some(7), "no session answers"),
+                Weight::Odd,
+                "its join ended with 7, last saying: no session answers",
+            ),
+            (
+                went(None, ""),
+                Weight::Odd,
+                "its join ended by a signal, last saying: ",
+            ),
+            (
+                Err(io::Error::other("no terminal")),
+                Weight::Failed,
+                "it couldn't be held: no terminal",
+            ),
+        ];
+        for (ended, weight, how) in ends {
+            assert_eq!(
+                journalled(&ended),
+                (weight, how.to_owned()),
+                "for {ended:?}"
+            );
+        }
     }
 }
