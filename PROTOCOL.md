@@ -13469,8 +13469,28 @@ works out as it runs, a script in any other shape or shell, as after
 `-o pipefail` or `--` or reading `$@`, or a resume naming none, as
 `pi --continue`, is not judged. A start asked of the node itself and
 placed on its own machine takes the same holds while it starts there,
-never as it waits for room or a machine, and is not judged by them: it
-is refused where another start, relayed or asked here, holds one of
+never as it waits for room or a machine. Inside them it is judged by
+two things alone, each refused in the words above: a session it names
+is held where a holder there resumes it already, read by that holder's
+command as written above, and is coming back where it was carried away
+from there or waits its turn there. On either road a holder's word of
+a session holds it unless sessions stand in that hold and it is none
+of them, as the node last judged them: a pi may leave the session
+its command resumed for another without ending, as on a fork, and
+its holder's record keeps the command it began by, which then names
+a session nothing runs. A hold nobody stands in yet still holds what it names,
+as does one a host's session is joined in, and one whose session's
+id the named word begins. So a session a window resumes,
+whose pi has yet to say a presence, is begun a second time by no start
+asked of its own machine, the node's own after a boot among them. One
+still live or parked there is refused nothing on this road, since a
+hand's reopening of a session whose record went stale, or whose wake
+was refused, begins it there; and where the carries can't be read the
+turns waiting alone say what is coming back. The node's own start
+that brings a session back, after its carry failed with nothing
+started or after a boot, is not held to that session's coming back,
+since the carry from here is what it answers. It is refused, too,
+where another start, relayed or asked here, holds one of
 them, as a relayed start is, and the two refuse each other only while
 both start. A reopening let through without its asker's fence is
 asked only of a node whose

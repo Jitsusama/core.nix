@@ -641,6 +641,12 @@ areas sharing one would hide one from a reader:
   link says live there. The node's record of each names those
   machines, least first, and what a link said goes with it, as where
   another link takes its place.
+- `held_already.rs`: a start asked of this node, here, of a session
+  a hold here resumes already by its command, or one carried from
+  here: refused in a relayed start's words, its holder given
+  nothing, and one nothing here holds started as before. A holder
+  whose pi moved on to another session holds back no start of the
+  one its command names, asked here or relayed.
 - `comes_back.rs`: the holds a node keeps word of where a boot
   can't take it. A line for each hold one session stands in, with no
   word of its command but those that choose its model; taken away as
