@@ -1387,6 +1387,50 @@ fn a_room_holds_to_no_name_a_line_named_by_a_maker_kept_on_its_own_first_word() 
     );
 }
 
+// A machine's own word of its way, said over a link nothing held to
+// its name, keeps alive the very way already held as its maker's
+// word, as that machine's own. The record of which machine made this
+// one was read for that whether laid as the machine was made or kept
+// on an end's own first word. So a room that was first to say it
+// made this one passed a way on under another's name, at its own
+// address, as of over three hours before; the far end of the line
+// written from it, held to no name, said that very way as its own;
+// the record became that machine's own word, and bore the name out
+// within one look (our council on the weighing again, 000050: F2,
+// F7, F18). A way heard from a maker kept on its own first word
+// stays that maker's word.
+#[test]
+fn a_room_keeps_a_first_word_makers_way_as_heard_though_an_end_unheld_says_it_its_own() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let there = [("192.0.2.10", "wren")];
+    furnished(home, &[], &there);
+    let ways = home.join("s").join("mycelium").join("ways");
+    // Past the three hours a maker's word stands unsaid.
+    let at = now() - SignedDuration::from_hours(4);
+    let kept = format!("# heard from tern at {at}\n{}\n", way("wren", "192.0.2.10"));
+    fs::write(ways.join("wren"), kept).expect("a way is kept");
+    made_by(home, "tern");
+    fs::write(home.join("s").join("mycelium").join("said-made-by"), "tern")
+        .expect("the mark of a first word is laid");
+    named(home, &there);
+    saying_its_own(home, &there);
+    let (_node, log) = Log::writing_ways(home, &home.join("told"));
+
+    log.says(
+        "names the machine mycelium@192.0.2.10 reaches wren, and the way kept under that name \
+         was heard from tern, which is kept as having made this one only on its own first \
+         word: its line is dialled held to no name",
+    );
+    told(home, "192.0.2.10");
+    let stands = fs::read_to_string(ways.join("wren")).expect("the way kept is read");
+    assert!(
+        stands.starts_with("# heard from tern at "),
+        "the far end of a line held to no name made a first-word maker's way its own: \
+         {stands:?}"
+    );
+}
+
 // Which file is the one written from the ways is told by where it
 // lies, as the two folders are written, and nothing said which one
 // the node took so: a unit that spells the two apart has every name

@@ -96,8 +96,17 @@ fn cant_be_kept(name: &str, error: &io::Error) -> String {
 pub enum Maker {
     /// The other end's machine.
     TheOther,
-    /// Another machine, by the name kept of it.
+    /// Another machine, by the name kept of it in a record laid as
+    /// this machine was made.
     Another(String),
+    /// Another machine, by the name kept of it on an end's own first
+    /// word that it made this one, or by a record whose mark of that
+    /// couldn't be looked for ([`Places::maker_said_first`]): a room
+    /// beside this one may say that word before its maker does. It
+    /// is the maker wherever [`Self::Another`] is, but that an end
+    /// nothing held to its name makes no way heard from it its own
+    /// ([`Passing::hear`]).
+    OnItsWord(String),
     /// None any end has said, or this node keeps no record of one.
     Unknown,
     /// The record of it can't be read, for the reason given.
@@ -106,8 +115,9 @@ pub enum Maker {
 
 impl Maker {
     /// Which machine made this one: the other end's where `made`,
-    /// else as the one record of it under `places` says. A record
-    /// that is there and names no machine is one that can't be read.
+    /// else as the one record of it under `places` says, and whether
+    /// that record was laid as this machine was made. A record that
+    /// is there and names no machine is one that can't be read.
     #[must_use]
     pub fn kept(made: bool, places: Option<&Places>) -> Self {
         match places.map(Places::maker) {
@@ -115,9 +125,26 @@ impl Maker {
             _ if places.is_some_and(Places::maker_unfit) => {
                 Self::Unread("it names no machine".to_owned())
             }
-            Some(Ok(Some(maker))) => Self::Another(maker),
+            Some(Ok(Some(maker))) => {
+                let laid =
+                    places.is_some_and(|places| matches!(places.maker_said_first(), Ok(false)));
+                if laid {
+                    Self::Another(maker)
+                } else {
+                    Self::OnItsWord(maker)
+                }
+            }
             Some(Ok(None)) | None => Self::Unknown,
             Some(Err(error)) => Self::Unread(error.to_string()),
+        }
+    }
+
+    /// The name kept of another machine as the one that made this
+    /// one, however its record was kept.
+    fn another(&self) -> Option<&str> {
+        match self {
+            Self::Another(made) | Self::OnItsWord(made) => Some(made),
+            Self::TheOther | Self::Unknown | Self::Unread(_) => None,
         }
     }
 }
@@ -479,7 +506,7 @@ impl Passing {
         // to keep, refused by name under every other but where its
         // line alone ran past the bound as it waited (PROTOCOL.md,
         // `Ways`).
-        let makers = matches!(maker, Maker::Another(by) if by.eq_ignore_ascii_case(&name));
+        let makers = (maker.another()).is_some_and(|by| by.eq_ignore_ascii_case(&name));
         if matches!(maker, Maker::Unknown) {
             self.tell(format!(
                 "{} passes ways on while no machine is kept as the one that made this one",
@@ -528,7 +555,7 @@ impl Passing {
             // refused and no note laid, and this one is noted,
             // nothing being written for it.
             held if makers => {
-                let own = matches!(maker, Maker::Another(by) if *by == name);
+                let own = maker.another().is_some_and(|by| by == name);
                 let before = (self.told.get(&name))
                     .filter(|(_, noted)| now.duration_since(*noted) <= LAPSES_AFTER);
                 let noted = match (held, before) {
@@ -666,7 +693,7 @@ impl Passing {
     /// machine's own as of now, so a way never lapses for the
     /// maker's silence.
     fn stands_as_its_makers(&self, way: &Way, now: Timestamp, maker: &Maker) -> bool {
-        let Maker::Another(made) = maker else {
+        let Some(made) = maker.another() else {
             return false;
         };
         let file = self.folder.join(&self.other);
@@ -681,9 +708,16 @@ impl Passing {
 
     /// Whether `way`, the other end's own, is the very one held for
     /// its machine as of `now`, as heard from that machine or from
-    /// `maker`, the machine that made this one: what the word of an
-    /// end nothing held to its name may still keep alive
-    /// ([`Self::hear_its_own`]). It then takes no name and changes
+    /// `maker`, the machine that made this one by a record laid as
+    /// it was made: what the word of an end nothing held to its name
+    /// may still keep alive ([`Self::hear_its_own`]). A way heard
+    /// from a maker kept on an end's own first word
+    /// ([`Maker::OnItsWord`]) is not: a room first to say that word
+    /// passed a way on under another's name, and the far end of the
+    /// line written from it, by saying that very way, had it stand
+    /// as the named machine's own, which bore out the name its file
+    /// gave the line (our council on the weighing again, 000050: F2,
+    /// F7, F18). It then takes no name and changes
     /// no way, so no two machines that kept each other by their own
     /// word lapse for their maker's silence (the owner's order,
     /// 81ea86fd, 10 December 2026). A way held as heard from any
@@ -731,7 +765,7 @@ impl Passing {
             return true;
         }
         let said = (self.told.get(&self.other)).is_some_and(|(way, _)| *way == held.way);
-        said && matches!(maker, Maker::Another(made) if *made == held.from)
+        said && maker.another().is_some_and(|made| made == held.from)
     }
 }
 
