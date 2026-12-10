@@ -144,6 +144,23 @@ pub fn plan(text: &str) -> Result<Plan, String> {
     if let Some(machine) = machines.iter().find(|machine| !plain(machine)) {
         return Err(format!("the machine `{machine}` isn't a plain name"));
     }
+    if pin.is_none() && !machines.is_empty() {
+        return Err("`machines` names machines, where no `pin` pins a run to one".to_owned());
+    }
+    // A run on one machine of the plan is never taken for a run on
+    // another, nor one named twice for two.
+    let taken_for = machines.iter().enumerate().find_map(|(at, machine)| {
+        machines
+            .iter()
+            .enumerate()
+            .find(|(other, pinned)| *other != at && ran_where(machine, pinned))
+            .map(|(_, pinned)| (machine, pinned))
+    });
+    if let Some((machine, pinned)) = taken_for {
+        return Err(format!(
+            "a run on the machine `{machine}` would be taken for one pinned to `{pinned}`"
+        ));
+    }
     let at_once = said["at_once"]
         .as_u64()
         .and_then(|count| usize::try_from(count).ok())

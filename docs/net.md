@@ -731,7 +731,9 @@ machine as before, and so is every later run of the test at that commit: a
 test fails, is held flaky or is listed only by runs the net made itself.
 After a run that wasn't back in time nothing is sent for an hour. The net's
 log says each of these, and a round's line names the machine each such pass
-was counted from. With no file, nothing is sent.
+was counted from. With no file, nothing is sent, and a file that names
+machines with no line pinning a run to one, or two machines a run on one of
+which would be taken for the other's, is refused whole.
 
 A search with no room asks there, not in the round, whether main's
 newest head fixed its test. A switch leaves the net running, since stopping
