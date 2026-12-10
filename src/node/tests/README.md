@@ -648,7 +648,14 @@ areas sharing one would hide one from a reader:
   after any other end; one of an earlier boot left as it stands. A
   node told a folder keeps them there and reads them back, and
   neither reads nor writes one that isn't its account's alone; a
-  link under a line's other name is never written through.
+  link under a line's other name is never written through. Pinned
+  beside them: a hosted session joined to a held window and a
+  session held as another machine's keep none; a fence is its own
+  session's and strict where unread; a model's words stay; only a
+  plain file saying its own hold is a line; the log says a line
+  taken away; a carry at the instant a hold began takes its line;
+  and a hold naming its session by its log's path keeps the id its
+  presence says.
 - `begins_again.rs`: the sessions a boot ended, begun again from
   those lines. Each line of an earlier boot makes one start, once,
   three a look and none while memory is short: pi's bare resume of
