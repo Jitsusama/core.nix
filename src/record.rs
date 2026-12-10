@@ -157,7 +157,10 @@ pub struct Session {
     /// joined it is one, whether it said which window it is or not.
     /// None is not known, as of a holder or a node from before the
     /// count, and never nobody there. A word of its machine's node, or
-    /// of the link that carried it, to be drawn and never weighed.
+    /// of the link that carried it, to be drawn and never weighed, but
+    /// by a machine's look to ease itself, of a session a holder of
+    /// its own holds, as it reads whether that one is on the person's
+    /// screen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub joined: Option<u32>,
     /// Since when no terminal is joined to its holder, as an RFC 3339

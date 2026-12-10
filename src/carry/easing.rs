@@ -575,7 +575,9 @@ const UNWATCHED_FOR: SignedDuration = SignedDuration::from_mins(10);
 /// it and it is parked, since a session in a window of its own parks
 /// only out of the person's sight unless they park it themselves; and
 /// can't be told otherwise, as of a conversation parked in a host, whose
-/// window stays and may be in front of them. Nor can it be told of one
+/// window stays and may be in front of them; but one a holder here
+/// holds is as its holder counts it ([`unjoined`]). Nor can it be
+/// told of one
 /// whose holder doesn't keep it parked ([`Looked::unparked`]), whatever
 /// its presence says: a key in its window starts it again at once, and
 /// its presence says parked, and its window out of focus, until its pi
@@ -588,10 +590,10 @@ fn on_screen(session: &Session, looked: &Looked) -> Option<bool> {
     let screen = match session.presence.get("screen") {
         None | Some(Value::Null) => {
             return match session.host.as_deref() {
-                Some(host) => host.ends_with("-background"),
-                None => super::parked(session, looked.boot),
-            }
-            .then_some(false);
+                Some(host) => host.ends_with("-background").then_some(false),
+                None if super::parked(session, looked.boot) => Some(false),
+                None => unjoined(session, now),
+            };
         }
         Some(screen) => screen,
     };
@@ -599,6 +601,31 @@ fn on_screen(session: &Session, looked: &Looked) -> Option<bool> {
         return Some(true);
     }
     let left: Timestamp = screen.get("since")?.as_str()?.parse().ok()?;
+    (left <= now).then(|| now.duration_since(left) < UNWATCHED_FOR)
+}
+
+/// Whether the session, which no host runs and which says nothing of
+/// its screen, is on the person's screen at `now` by what the holder
+/// that holds it here counts of the terminals joined to it
+/// ([`Session::joined`]), a window of the person's being one: not,
+/// where none is joined and none ever was (its record says no
+/// `unjoined_since`), or the last left [`UNWATCHED_FOR`] ago or
+/// longer; it is, until that long has passed since the last left, as
+/// the person may only have closed a window to open another. It can't
+/// be told where one is joined, which may be in front of them or not;
+/// where its holder counts none (`joined` unsaid is not known, never
+/// nobody); where the time the last left reads as none or lies ahead
+/// of `now`; or where no holder holds it, or its presence says a host
+/// does, whatever joins that names.
+fn unjoined(session: &Session, now: Timestamp) -> Option<bool> {
+    let hosted = session.presence.get("hosted").is_some_and(Value::is_object);
+    if hosted || session.held.is_none() || session.joined? != 0 {
+        return None;
+    }
+    let Some(since) = &session.unjoined_since else {
+        return Some(false);
+    };
+    let left: Timestamp = since.parse().ok()?;
     (left <= now).then(|| now.duration_since(left) < UNWATCHED_FOR)
 }
 
@@ -2150,6 +2177,104 @@ mod tests {
             ],
             "a window in focus is on the person's screen however long it has been, and \
              one out of it is too until ten minutes have passed"
+        );
+    }
+
+    /// The session `id` of skiff's that a holder here holds, saying
+    /// nothing of its screen, whose holder counts no terminal joined
+    /// since `mins` minutes before [`NOW`], or says none ever was.
+    fn unjoined_for(id: &str, mins: Option<i64>) -> Session {
+        let mut more = json!({"held": "0d1e", "joined": 0});
+        if let Some(mins) = mins {
+            more["unjoined_since"] = ago(mins).to_string().into();
+        }
+        session(id, "skiff", &more)
+    }
+
+    #[test]
+    fn a_held_session_no_terminal_joins_is_off_the_persons_screen_by_its_holders_count() {
+        let sessions = [
+            unjoined_for("s1", None),
+            unjoined_for("s2", Some(0)),
+            unjoined_for("s3", Some(9)),
+            unjoined_for("s4", Some(10)),
+            unjoined_for("s5", Some(600)),
+        ];
+        assert_eq!(
+            on_screens(&sessions),
+            [
+                Some(false),
+                Some(true),
+                Some(true),
+                Some(false),
+                Some(false)
+            ],
+            "one no terminal ever joined is off the person's screen, and one whose \
+             last terminal left is too once ten minutes have passed, and on it until \
+             then"
+        );
+    }
+
+    #[test]
+    fn a_holders_count_tells_nothing_of_a_screen_but_where_it_counts_none_joined() {
+        let old = ago(600).to_string();
+        let hosted = json!({"session": "s8", "hosted": {"conversation": "c1"}});
+        let sessions = [
+            session("s1", "skiff", &json!({"held": "0d1e"})),
+            session("s2", "skiff", &json!({"held": "0d1e", "joined": 1})),
+            session(
+                "s3",
+                "skiff",
+                &json!({"held": "0d1e", "joined": 2, "unjoined_since": old}),
+            ),
+            session("s4", "skiff", &json!({"joined": 0, "unjoined_since": old})),
+            session(
+                "s5",
+                "skiff",
+                &json!({"held": "0d1e", "joined": 0, "unjoined_since": "long ago"}),
+            ),
+            unjoined_for("s6", Some(-1)),
+            session(
+                "s7",
+                "skiff",
+                &json!({"host": "work", "held": "0d1e", "joined": 0, "unjoined_since": old}),
+            ),
+            session(
+                "s8",
+                "skiff",
+                &json!({"presence": hosted, "held": "0d1e", "joined": 0, "unjoined_since": old}),
+            ),
+        ];
+        assert_eq!(
+            on_screens(&sessions),
+            [None; 8],
+            "a holder that counts none, one or two joined, no holder, a time that reads \
+             as none or lies ahead, and a host or a presence naming one each leave it \
+             untold, which keeps it here"
+        );
+    }
+
+    #[test]
+    fn what_a_session_says_of_its_screen_goes_before_its_holders_count() {
+        let old = ago(600).to_string();
+        let counted = |id: &str, screen: &Value| {
+            let presence = json!({"session": id, "screen": screen});
+            let more = json!({
+                "presence": presence, "held": "0d1e", "joined": 0, "unjoined_since": old,
+            });
+            session(id, "skiff", &more)
+        };
+        let sessions = [
+            counted("s1", &json!({"focused": true})),
+            counted("s2", &lost(9)),
+            counted("s3", &json!("hidden")),
+        ];
+        assert_eq!(
+            on_screens(&sessions),
+            [Some(true), Some(true), None],
+            "a window in focus, or out of it nine minutes, is on the person's screen \
+             whatever its holder counts, and a screen said in no shape read can't be \
+             told by the count either"
         );
     }
 

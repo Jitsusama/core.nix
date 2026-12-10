@@ -9660,7 +9660,13 @@ on the person's screen (its presence says `"screen": {"focused":
 true}` of a window in their focus, or `false` with the `since` it
 left, which still counts as on it for ten minutes; saying nothing, only
 a host named as in the background says not, or its being parked in no
-host, where a park leaves no window in their sight; and whatever it
+host, where a park leaves no window in their sight, or, of one no
+host runs that a holder of this machine holds, what that holder
+counts of the terminals joined to it (`joined` and `unjoined_since`
+below, a window of the person's being such a terminal): none joined,
+and none ever or none for ten minutes, says not; none joined for
+less still counts as on it; and one joined, or a holder that counts
+none, leaves it untold; and whatever it
 says, one parked in no host whose holder doesn't keep it parked, its
 program started again or its pi yet to go, can't be told to be off
 it), written in by the
@@ -10664,7 +10670,9 @@ count is of
 connections that said a size, so a terminal whose way died unsaid
 is counted until its machine's end of that way closes. Both are a
 node's word of a count its holder keeps, to be drawn and never
-weighed. A held session says
+weighed, but by a machine's look to ease itself, of a session its
+own holder holds, as that look reads whether it is on the person's
+screen (A Machine Easing Itself). A held session says
 `attach` too, the words that join it from a terminal on this machine, to
 be run as given: `mycelium` here, or the dial's words for a machine a
 link of this node's reaches, and none while no link does. None
