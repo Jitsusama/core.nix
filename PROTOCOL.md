@@ -20850,7 +20850,19 @@ the node stamped with that hold's wake and that goes by the address
 asked. Which session a hold runs is that hold's own word, as is the
 address its presence goes by, so it reads its own
 records of units the table opens to every cell, and of senses refused,
-and none of a unit open to some fences only. Any other asker, a reader
+and none of a unit open to some fences only. Where any record of its
+own it isn't shown so moved past `after`, the answer ends with one
+line more, `{"held_back": N, "why"}`, saying how many and why, which
+names no unit, want or count of theirs and carries no `want` or `seq`,
+so no reader takes it for a record or asks on past it; where none
+moved past `after`, nothing is said. A session asking at the node's own
+socket that the node proves only by the name its process gives reads
+the same way and is told the same. A wait never ends for such a
+record, and reads once more as it ends, so it says how many it was
+kept from then, and never answers none where a read would show a
+record. The node's log says that a read of a cell was proved only by
+name and how many records it was kept from, once a minute a cell at
+most, naming nothing else. Any other asker, a reader
 in no hold among them, is answered `{"Ok": {"Unheld": why}}` and
 nothing of the cell. A wait is held as the node's own socket holds
 one, four a session and an hour at most, and ends as its asker hangs
