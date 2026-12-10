@@ -7,8 +7,9 @@
 #
 # btrfs, mkswap, truncate and df are stand-ins, each as strict as its own:
 # btrfs makes the file at the size it's told and refuses a path that's
-# there, as mkswapfile does; mkswap refuses a size past the file's and
-# then writes the header its own does, which the script reads; truncate
+# there, as mkswapfile does, and syncs at no cost; mkswap refuses a size
+# past the file's and then writes the header its own does, for this
+# machine's pages, which the script reads; truncate
 # cuts as its own does unless told to fail; df says the room it's given.
 # Each writes what it was asked to a list, so a case that must touch
 # nothing is held to an empty one. Whether a real Btrfs swaps to a file
@@ -19,6 +20,8 @@ sizes=$1
 work=$(mktemp -d)
 mkdir "$work/bin"
 GIB=$((1024 * 1024 * 1024))
+# This machine's page, which the real mkswap writes a header for.
+PAGE=$(getconf PAGESIZE)
 # The real ones, which the stand-ins for them and for btrfs cut and write
 # a header with.
 cuts=$(command -v truncate)
@@ -28,6 +31,9 @@ heads=$(command -v mkswap)
 cat >"$work/bin/btrfs" <<EOF
 #!$BASH
 echo "btrfs \$*" >>"$work/asked"
+if [ "\$2" = sync ]; then
+  exit 0
+fi
 if [ -e "\$5" ]; then
   echo "btrfs: \$5 is there already" >&2
   exit 1
@@ -121,16 +127,27 @@ untouched() {
 }
 
 # The file's header says these bytes, read as the kernel reads it: the
-# last page's number, 1028 bytes in, in pages of 4096.
+# last page's number, 1028 bytes in, in this machine's pages.
 headed() {
   local last want asked
   last=$(od -An -tu4 -j1028 -N4 "$work/swapfile")
   want=$(numfmt --from=iec "$2")
-  if [ $(((last + 1) * 4096)) != "$want" ]; then
+  if [ $(((last + 1) * PAGE)) != "$want" ]; then
     asked=$(cat "$work/asked" 2>/dev/null || true)
-    echo "$1, but its header says $(((last + 1) * 4096)) bytes, not $2: $asked"
+    echo "$1, but its header says $(((last + 1) * PAGE)) bytes, not $2: $asked"
     exit 1
   fi
+}
+
+# Writes a mark's ten bytes, a shorter one ended as the kernel ends it,
+# where the header's first page ends, or, told before, where the kernel
+# keeps the mark its own replaced.
+marked() {
+  local at=$((PAGE - 10))
+  if [ "${2:-}" = before ]; then
+    at=$((PAGE - 20))
+  fi
+  printf '%s\0' "$1" | head -c 10 | dd of="$work/swapfile" bs=1 seek="$at" conv=notrunc 2>/dev/null
 }
 
 # Nothing of a bigger file made beside it is left.
@@ -157,6 +174,11 @@ fresh
 size 2G
 expect "a smaller one grows past what a start cut short left" 2G 0 "grew from"
 cleared "a smaller one grows past what a start cut short left"
+# Btrfs gives the room back as it commits, which the read of it waits on.
+if ! grep -q "^btrfs filesystem sync $work\$" "$work/asked"; then
+  echo "a smaller one grows past what a start cut short left, but the disk wasn't synced first"
+  exit 1
+fi
 
 fresh
 size 1G
@@ -196,15 +218,64 @@ if grep -q '^btrfs' "$work/asked"; then
   exit 1
 fi
 
-# The kernel puts this mark where the header's was as it writes an image.
+# As the kernel writes an image it puts this mark where the header's was
+# and keeps the header's own ten bytes before it.
 fresh
-printf S1SUSPEND | dd of="$work/swapfile" bs=1 seek=4086 conv=notrunc 2>/dev/null
+marked SWAPSPACE2 before
+marked S1SUSPEND
 size 1G
 expect "one the kernel marked as holding a hibernation stays" 1G 0 "holds a hibernation"
 untouched "one the kernel marked as holding a hibernation stays"
 size 768M
 expect "one marked as holding a hibernation isn't cut down" 1G 0 "holds a hibernation"
 untouched "one marked as holding a hibernation isn't cut down"
+
+# Reading the image back puts the header's mark where it was and leaves
+# the one kept before it, for good: the first mark in the page isn't it.
+fresh
+marked SWAPSPACE2 before
+size 1G
+expect "one a hibernation was read back from is the size it was" 1G 0 ""
+untouched "one a hibernation was read back from is the size it was"
+
+# A header counts whole pages, so a size short of one is met by the pages
+# under it, and a second run finds it done.
+fresh
+size 1000001K
+expect "one cut to a size that ends inside a page" 1000001K 0 "was cut down"
+: >"$work/asked"
+size 1000001K
+expect "one cut to a size that ends inside a page is then done" 1000001K 0 ""
+untouched "one cut to a size that ends inside a page is then done"
+
+# What a start cut short left beside it goes whatever the next run is
+# asked: the size put back, or a smaller one.
+fresh
+"$cuts" -s 4096 "$work/swapfile.new"
+size 1G
+expect "one already its size, with a bigger one's leavings beside it" 1G 0 ""
+cleared "one already its size, with a bigger one's leavings beside it"
+fresh
+"$cuts" -s 4096 "$work/swapfile.new"
+size 768M
+expect "one cut down, with a bigger one's leavings beside it" 768M 0 "was cut down"
+cleared "one cut down, with a bigger one's leavings beside it"
+
+# One its folder lists that can't be read isn't taken for none.
+fresh
+rm "$work/swapfile"
+ln -s "$work/nothing" "$work/swapfile"
+size 2G
+if [ "$ended" != 1 ] || ! grep -qF "is there and can't be read" "$work/said"; then
+  said=$(cat "$work/said")
+  echo "a link to nothing where the file goes, but it ended $ended, saying: $said"
+  exit 1
+fi
+untouched "a link to nothing where the file goes"
+if [ ! -L "$work/swapfile" ]; then
+  echo "a link to nothing where the file goes, but it was made over"
+  exit 1
+fi
 
 # Too little room to grow by a byte, which cutting one down doesn't ask for.
 fresh
@@ -292,6 +363,14 @@ fresh
 FREE=$((21 * GIB)) size 2G
 expect "one the disk hasn't room to grow beside stays, failing" 1G 1 "too few to make"
 untouched "one the disk hasn't room to grow beside stays, failing"
+
+# No start grows it while the disk is this full, so a run that finds it
+# in use doesn't say the next one will.
+fresh
+echo "$work/swapfile file 1048572 0 -2" >"$work/swaps"
+FREE=$((21 * GIB)) size 2G
+expect "one in use the disk hasn't room to grow beside fails" 1G 1 "too few to make"
+untouched "one in use the disk hasn't room to grow beside fails"
 
 fresh
 before=$(stat -c %i "$work/swapfile")

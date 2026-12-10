@@ -10,20 +10,6 @@
   ...
 }:
 {
-  # A swap file is made the size asked for as the machine starts, grown
-  # by one made beside it or cut down where it stands, and is otherwise
-  # left untouched: in use, holding a hibernation, short of room to grow,
-  # asked to be smaller than the memory, or already that size by its
-  # length and its header both. mkswap is the real one, since the script
-  # reads the header it writes.
-  swap-file-is-sized-only-when-it-may =
-    pkgs.runCommandLocal "swap-file-is-sized-only-when-it-may"
-      { nativeBuildInputs = [ pkgs.util-linux ]; }
-      ''
-        ${pkgs.bash}/bin/bash ${./swap-file-sized-check.sh} ${./swap-file-sized.sh}
-        touch $out
-      '';
-
   # The machine's swap file is made its size by a unit that runs before
   # anything swaps to it, with the program the VM test of it runs, built
   # of the machine's own packages. A switch doesn't start it again: it
@@ -170,8 +156,29 @@
         && unseen == [ ]
       );
 }
-# What follows builds Linux's disk unlocking, which a Mac has none of.
+# What follows builds Linux's disk unlocking or runs Linux's own mkswap,
+# which a Mac has none of.
 // onLinux {
+  # A swap file is made the size asked for as the machine starts, grown
+  # by one made beside it or cut down where it stands, and is otherwise
+  # left untouched: in use, holding a hibernation, short of room to grow,
+  # asked to be smaller than the memory, or already that size by its
+  # length and its header both. mkswap is the real one, since the script
+  # reads the header it writes, for the pages of the machine it runs on,
+  # and only Linux has one.
+  swap-file-is-sized-only-when-it-may =
+    pkgs.runCommandLocal "swap-file-is-sized-only-when-it-may"
+      {
+        nativeBuildInputs = [
+          pkgs.getconf
+          pkgs.util-linux
+        ];
+      }
+      ''
+        ${pkgs.bash}/bin/bash ${./swap-file-sized-check.sh} ${./swap-file-sized.sh}
+        touch $out
+      '';
+
   # The cryptsetup a person types reads a disk's YubiKey tokens through
   # systemd's plugin: its dump of one says what the key asks for, which
   # cryptsetup alone can't. The plugin writes its part to stderr.

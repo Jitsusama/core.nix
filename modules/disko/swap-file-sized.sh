@@ -7,7 +7,10 @@
 # A smaller file grows: a bigger one is made beside it, where the disk
 # has room for both, and takes its place whole, so a start cut short
 # anywhere leaves the machine the file it had, and one that can't be
-# made, or has no room, leaves it too and fails.
+# made, or has no room, leaves it too and fails. Too little room fails
+# a run that finds the file in use as well, since no start grows it
+# then, and what a start cut short left beside the file is cleared by
+# the next run, whatever that one is asked.
 #
 # A bigger file is made smaller where it stands, never removed: its header
 # is written for the new size first, then its end is cut off, which gives
@@ -22,7 +25,11 @@
 # The kernel swaps to what the file's header says, not to its length, and
 # a cut stopped between the two, then undone, leaves a file as long as
 # asked whose header says less. So one is the size asked only where both
-# say so, and a header that says otherwise is written again.
+# say so, the header in whole pages, and a header that says otherwise is
+# written again. The header is read where the kernel reads it, at the
+# end of its first page, by the running kernel's page size: a kernel
+# that wrote a hibernation to the file keeps the mark it replaced ten
+# bytes before its own, for good, so the first mark in the page isn't it.
 #
 #   swap-file-sized FILE SIZE   SIZE as disko takes it, such as 128G
 #
@@ -52,7 +59,7 @@ EXIT
   1   it couldn't be made the size asked
   64  asked wrongly
   78  asked to cut it to less than the memory's size
-  else what failed: numfmt, df, stat or od
+  else what failed: numfmt, getconf, df, stat, dd or od
 EOF
   exit 0
   ;;
@@ -72,39 +79,54 @@ meminfo=${MEMINFO:-/proc/meminfo}
 file=$1
 size=$2
 want=$(numfmt --from=iec "$size")
-# One that's there and can't be read ends the run: taken as none, it
-# would be made again over the one there.
+page=$(getconf PAGESIZE)
+folder=$(dirname "$file")
+# One its folder lists that can't be read, as a link to nothing, ends the
+# run: taken as none, it would be made again over what is there. The
+# folder is asked for the name, since a test of the file asks the file.
 have=0
 if [ -e "$file" ]; then
   have=$(stat -c %s "$file")
+else
+  for listed in "${file%?}"?; do
+    if [ "$listed" = "$file" ]; then
+      echo "$file is there and can't be read, so it stays as it is"
+      exit 1
+    fi
+  done
 fi
 # Room left on the disk beside a bigger file, so the disk guard's line
 # still holds once it's made.
 spare=$((20 * 1024 * 1024 * 1024))
 
+# What a start cut short left of a bigger file made beside this one: it
+# was never swapped to, and it's cleared by whatever run comes next, or
+# a size since put back would leave it for good. Btrfs gives its room
+# back as it next commits, which the room read below must come after.
+if [ -e "$file.new" ] || [ -L "$file.new" ]; then
+  rm -f -- "$file.new"
+  btrfs filesystem sync "$folder" || true
+fi
+
 # Says the bytes FILE's header has the kernel swap to, its own page among
-# them, 0 where it has none, or -1 where the kernel put a hibernation's
-# mark in its place. The mark ends the header's first page, which says
-# the page's size, and the last page's number follows the header's
-# version, 1028 bytes in.
+# them, 0 where it has none, or -1 where a hibernation's mark stands in
+# the header's place. The header's mark is the last ten bytes of its
+# first page, and the last page's number follows the header's version,
+# 1028 bytes in. A page that can't be read ends the run.
 headed() {
-  local found mark page last
-  found=$(dd if="$1" bs=65536 count=1 2>/dev/null |
-    LC_ALL=C grep -aboE 'SWAPSPACE2|S1SUSPEND' || true)
-  found=${found%%$'\n'*}
-  mark=${found%%:*}
+  local mark last
+  mark=$(dd if="$1" bs=1 skip=$((page - 10)) count=10 status=none | tr -d '\0') || return
   case $mark in
-  4086 | 8182 | 16374 | 65526) ;;
+  SWAPSPACE2) ;;
+  *SUSPEND | LINHIB0001)
+    echo -1
+    return 0
+    ;;
   *)
     echo 0
     return 0
     ;;
   esac
-  if [ "${found#*:}" = S1SUSPEND ]; then
-    echo -1
-    return 0
-  fi
-  page=$((mark + 10))
   last=$(od -An -tu4 -j1028 -N4 "$1") || return
   echo $(((last + 1) * page))
 }
@@ -113,7 +135,9 @@ if [ "$have" -gt 0 ]; then
   swaps_at=$(headed "$file")
 fi
 
-if [ "$have" -eq "$want" ] && [ "$swaps_at" -eq "$want" ]; then
+# A header counts whole pages, so it says the size asked less what's
+# short of one.
+if [ "$have" -eq "$want" ] && [ "$swaps_at" -eq $((want / page * page)) ]; then
   exit 0
 fi
 if [ "$have" -lt "$want" ]; then
@@ -140,14 +164,25 @@ else
     exit 78
   fi
 fi
+# Said whether or not the file is in use: no start grows it while the
+# disk is this full, and a run that found it in use and ended well would
+# pass for one that will.
+if [ "$have" -lt "$want" ]; then
+  free=$(df --output=avail -B1 "$folder" | tail -n 1)
+  if [ "$free" -lt $((want + spare)) ]; then
+    echo "the disk has $free bytes free, too few to make a $size file beside what's there," \
+      "so $file stays at $have bytes"
+    exit 1
+  fi
+fi
 # A list that can't be read doesn't say the file is free to touch.
-listed=0
-grep -q "^$file " "$swaps" || listed=$?
-if [ "$listed" -gt 1 ]; then
+used=0
+grep -q "^$file " "$swaps" || used=$?
+if [ "$used" -gt 1 ]; then
   echo "$swaps can't be read for what's swapped to, so $file stays at $have bytes"
   exit 1
 fi
-if [ "$listed" -eq 0 ]; then
+if [ "$used" -eq 0 ]; then
   echo "$file is in use, so it stays at $have bytes until the next start, when it $next"
   exit 0
 fi
@@ -191,15 +226,7 @@ fi
 
 # Made beside the one there and put in its place whole, so the machine
 # is never without the file it had: a start cut short while the bigger
-# one is made leaves the old one, and what was left of the new is
-# cleared here by the next.
-rm -f -- "$file.new"
-free=$(df --output=avail -B1 "$(dirname "$file")" | tail -n 1)
-if [ "$free" -lt $((want + spare)) ]; then
-  echo "the disk has $free bytes free, too few to make $file at $size beside the one there," \
-    "so it stays at $have bytes"
-  exit 1
-fi
+# one is made leaves the old one.
 if btrfs filesystem mkswapfile --size "$size" "$file.new" && mv -f -- "$file.new" "$file"; then
   echo "$file grew from $have bytes to $size"
   exit 0

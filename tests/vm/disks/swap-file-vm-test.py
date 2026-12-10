@@ -98,14 +98,12 @@ def test_a_start_cut_short_leaves_swap_and_the_next_finishes(disk: BaseMachine) 
     assert swapped_to(disk) == 1536 * MIB - HEADER
 
 
-def test_a_cut_stopped_and_undone_is_given_its_header_again(disk: BaseMachine) -> None:
-    """As long as asked with a header for less, it swaps at less until a run writes it again."""
+def test_a_file_as_btrfs_makes_it_reads_as_its_size(disk: BaseMachine) -> None:
+    """The header btrfs writes as it makes a swap file says the size asked, so it's left alone."""
     made(disk, "2G")
-    disk.succeed(f"mkswap --quiet {SWAP} {1536 * 1024}")
-    said = disk.succeed(f"{SIZED} {SWAP} 2G")
-    assert "written again for 2G" in said, f"it said: {said}"
-    assert swapped_to(disk) == 2048 * MIB - HEADER
-    assert disk.succeed(f"{SIZED} {SWAP} 2G") == "", "a second run touched it"
+    before = disk.succeed(f"stat -c %i%Y {SWAP}")
+    assert disk.succeed(f"{SIZED} {SWAP} 2G") == "", "it took the file for another size"
+    assert disk.succeed(f"stat -c %i%Y {SWAP}") == before, "the file was written"
 
 
 def test_a_file_in_use_stays_as_it_is(disk: BaseMachine) -> None:
