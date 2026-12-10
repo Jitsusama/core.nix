@@ -14959,8 +14959,8 @@ impl<S: Store> End<S> {
             let tied = (interest.as_ref(), started_by.as_deref());
             let body = self.as_read(&session, &body, tied, (stub, light));
             // An end told as a worker is, or a session told as who it
-            // is alone, reads no step, and ticks as to a worker, which
-            // acts on no far `at`.
+            // is alone, reads no step, and ticks as to a worker, whose
+            // one reading of a far `at` allows for ten minutes.
             let lightly = light || self.sends_to_a_worker();
             let read = self.pacing.read(&session, &body, lightly);
             let leases = if stub || light {
@@ -14976,8 +14976,8 @@ impl<S: Store> End<S> {
             // A session new, or whose leases, holder or starter moved,
             // goes at once; one whose far read moved goes when its pace
             // allows, and one that only ticked when a minute does, or ten
-            // to a worker, which acts on no far `at`, each as it then
-            // reads; one the same as sent goes not.
+            // to a worker, whose one reading of a far `at` allows for
+            // that, each as it then reads; one the same as sent goes not.
             match said.after(self.sent.get(&session)) {
                 paced::Going::Not => {
                     self.pacing.settled(&session);
