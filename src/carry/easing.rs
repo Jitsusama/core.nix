@@ -575,7 +575,9 @@ const UNWATCHED_FOR: SignedDuration = SignedDuration::from_mins(10);
 /// it and it is parked, since a session in a window of its own parks
 /// only out of the person's sight unless they park it themselves; and
 /// can't be told otherwise, as of a conversation parked in a host, whose
-/// window stays and may be in front of them. Nor can it be told of one
+/// window stays and may be in front of them; but one a holder here
+/// holds is as its holder counts it ([`unjoined`]). Nor can it be
+/// told of one
 /// whose holder doesn't keep it parked ([`Looked::unparked`]), whatever
 /// its presence says: a key in its window starts it again at once, and
 /// its presence says parked, and its window out of focus, until its pi
@@ -588,10 +590,10 @@ fn on_screen(session: &Session, looked: &Looked) -> Option<bool> {
     let screen = match session.presence.get("screen") {
         None | Some(Value::Null) => {
             return match session.host.as_deref() {
-                Some(host) => host.ends_with("-background"),
-                None => super::parked(session, looked.boot),
-            }
-            .then_some(false);
+                Some(host) => host.ends_with("-background").then_some(false),
+                None if super::parked(session, looked.boot) => Some(false),
+                None => unjoined(session, now),
+            };
         }
         Some(screen) => screen,
     };
@@ -599,6 +601,31 @@ fn on_screen(session: &Session, looked: &Looked) -> Option<bool> {
         return Some(true);
     }
     let left: Timestamp = screen.get("since")?.as_str()?.parse().ok()?;
+    (left <= now).then(|| now.duration_since(left) < UNWATCHED_FOR)
+}
+
+/// Whether the session, which no host runs and which says nothing of
+/// its screen, is on the person's screen at `now` by what the holder
+/// that holds it here counts of the terminals joined to it
+/// ([`Session::joined`]), a window of the person's being one: not,
+/// where none is joined and none ever was (its record says no
+/// `unjoined_since`), or the last left [`UNWATCHED_FOR`] ago or
+/// longer; it is, until that long has passed since the last left, as
+/// the person may only have closed a window to open another. It can't
+/// be told where one is joined, which may be in front of them or not;
+/// where its holder counts none (`joined` unsaid is not known, never
+/// nobody); where the time the last left reads as none or lies ahead
+/// of `now`; or where no holder holds it, or its presence says a host
+/// does, whatever joins that names.
+fn unjoined(session: &Session, now: Timestamp) -> Option<bool> {
+    let hosted = session.presence.get("hosted").is_some_and(Value::is_object);
+    if hosted || session.held.is_none() || session.joined? != 0 {
+        return None;
+    }
+    let Some(since) = &session.unjoined_since else {
+        return Some(false);
+    };
+    let left: Timestamp = since.parse().ok()?;
     (left <= now).then(|| now.duration_since(left) < UNWATCHED_FOR)
 }
 
