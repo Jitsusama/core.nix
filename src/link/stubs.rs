@@ -18,16 +18,16 @@
 //! node judged and kept that no other session standing goes by, the machine
 //! it lives on as `relayedFrom`, its state, its title shown as a log line
 //! shows it, and its fence where it is one of [`FENCES`] and the link isn't
-//! one to a worker. It says no `at`: a stub that said an address and the
-//! time it was written would read at the node it lands on as a session of
-//! the machine that relayed it, told again each time that moved, and a stub
-//! is read by what else it says. It is in no group, which it says as a list
-//! of none, since the mesh reads a presence only where it lists its groups,
-//! and one that lists none at all reads as nobody: a send to its address is
-//! then refused where the stub landed. It holds no lease and is held by no
-//! holder, so no group send and no hold's count reaches it. It gives no
-//! name the right to speak through the link it went over: what is said to
-//! it still crosses this node, which judges each word as ever.
+//! one to a worker. It says no `at`: a stub that said the time it was written
+//! would read at the node it lands on as a session of the machine that
+//! relayed it, by its address or else its id, told again each time that
+//! moved, and a stub is read by what else it says. It is in no group, which
+//! it says as a list of none, since the mesh reads a presence only where it
+//! lists its groups, and one that lists none at all reads as nobody: a send
+//! to its address is then refused where the stub landed. It holds no lease
+//! and is held by no holder, so no group send and no hold's count reaches
+//! it. It gives no name the right to speak through the link it went over:
+//! what is said to it still crosses this node, which judges each word as ever.
 //!
 //! A stub says the same to every link told it, but its fence to a worker,
 //! so it is made once, with it and without, of what its session says and

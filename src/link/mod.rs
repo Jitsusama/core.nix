@@ -10848,8 +10848,9 @@ impl<S: Store> End<S> {
                 fields.remove(mesh::JOINED_AS);
             }
             // A stub says no `at`, so one told with it is kept without:
-            // with a time and an address it would read here as a session
-            // of the machine that relayed it.
+            // with a time it would read here as a session of the machine
+            // that relayed it, under its address or, listing none, its id.
+            // The field alone decides, whoever told it.
             if fields.contains_key(stubs::RELAYED_FROM) {
                 fields.remove("at");
             }
