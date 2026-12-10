@@ -522,7 +522,8 @@ areas sharing one would hide one from a reader:
 - `names_here.rs`: a presence that names the machine reading it, as
   the node lists it: held, started and counted by nobody, whatever
   its body says in a link's words, where one naming another machine
-  is listed as its link wrote it.
+  is listed as its link wrote it. A room's look chooses no such
+  session, whatever host its body says.
 - `names_folded.rs`: whose a name is where two sessions say it, as
   the node's ties name cells. A holder elsewhere keeps its own
   address from a session here that holds no subject, one that

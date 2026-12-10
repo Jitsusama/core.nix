@@ -1578,8 +1578,8 @@ mod tests {
     // count and the starter its own body said were taken as another
     // machine's word of it. A session could name another session's
     // parked holder as its own that way. A link carries only what
-    // another machine says, so one that names this machine is this
-    // machine's own, and those words of its body are read as nothing.
+    // another machine says, so those words of the body of one that
+    // names this machine are no machine's, and are read as nothing.
     #[test]
     fn a_presence_naming_this_machine_says_no_hold_count_or_starter_of_its_own() {
         let named = |machine: &str| {

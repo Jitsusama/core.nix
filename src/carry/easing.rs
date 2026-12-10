@@ -2277,16 +2277,16 @@ mod tests {
     // screen off a count no holder here said, or took it as parked
     // by another session's holder. Made a session by the reader the
     // node uses, such a presence says no hold: nothing is told of
-    // its screen by a count. Parked, it reads off the screen as any
-    // park does, held by nobody, and a park no holder keeps is
-    // carried nowhere
-    // (`a_session_parked_in_no_host_that_no_holder_keeps_is_carried_nowhere`).
+    // its screen by a count, and parked it is one no holder or host
+    // would wake. Each is taken through the look, all else it says
+    // of itself what a carry asks, and stays for that reason.
     #[test]
     fn a_presence_naming_this_machine_hands_the_look_no_hold_or_count() {
         let named = |id: &str, state: &str| {
             let body = json!({
                 "session": id, "addresses": [id.to_uppercase()], "state": state, "at": NOW,
                 "machine": "skiff", "heldAs": "0d1e", "joinedAs": {"joined": 0},
+                "quest": format!("q-{id}"), "driven": false, "leases": {"background": true},
             });
             let read = crate::store::Presence {
                 session: id.to_owned(),
@@ -2306,10 +2306,22 @@ mod tests {
             "no holder here holds either, running or parked, whatever its body says"
         );
         assert_eq!(
-            on_screens(&sessions),
-            [None, Some(false)],
-            "so the count its own body says tells nothing of its screen, and its park is \
-             one that no holder keeps"
+            on_screens(&sessions[..1]),
+            [None],
+            "so the count its own body says tells nothing of its screen"
+        );
+        let stays = sessions.each_ref().map(|one| {
+            let lines = looks_at(std::slice::from_ref(one), ease::DAILY);
+            assert!(carried_to(&lines).is_empty(), "{lines:?}");
+            lines.last().expect("a line")["why"].clone()
+        });
+        assert_eq!(
+            stays,
+            [
+                json!("whether S1 is on the person's screen can't be told"),
+                json!("S2 is parked where no holder or host would wake it")
+            ],
+            "and a look carries neither, running or parked"
         );
     }
 
