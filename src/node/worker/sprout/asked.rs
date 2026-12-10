@@ -1,12 +1,13 @@
-//! What a sprout asks, as the worker socket takes it, and what the
-//! lane it starts is told first and runs as.
+//! What a sprout asks, as the worker socket takes it, what the lane
+//! it starts is told first and runs as, and what its asker is
+//! answered of that lane.
 
 use std::path::PathBuf;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::placement::Need;
-use crate::wire::Model;
+use crate::wire::{Model, Started};
 
 /// A sprout as the worker socket takes it: its words, where it
 /// begins and what a person's sprout may name too, nothing else. Any
@@ -49,6 +50,31 @@ pub(in crate::node::worker) struct Sprouting {
     /// start counts toward that cell alone.
     #[serde(default)]
     pub(super) from: Option<String>,
+}
+
+/// The lane a sprout started, as its asker is answered it: the
+/// machine that holds it, its hold there, and the address a session
+/// of it is present as, where this node waited for one and one alone
+/// says that hold ([`super::beside::present`]). A lane begun below
+/// its asker's hold is answered as it begins, before any session of
+/// it is present, so it says no address; the word is left out then,
+/// as a node from before it leaves it.
+#[derive(Debug, Serialize)]
+pub(in crate::node::worker) struct Lane {
+    machine: String,
+    held: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    address: Option<String>,
+}
+
+impl From<Started> for Lane {
+    fn from(started: Started) -> Self {
+        Self {
+            machine: started.machine,
+            held: started.held,
+            address: started.address,
+        }
+    }
 }
 
 /// The command a lane told `first` runs: a bare `pi` here, or a

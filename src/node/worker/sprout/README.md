@@ -4,7 +4,8 @@ What `../sprout.rs` keeps apart from itself for its length:
 
 - `asked.rs`: what a sprout asks, as the worker socket takes it: its
   words, where it begins, and the name, model, needs and cell it may
-  name too; and what its lane is told first and runs as.
+  name too; what its lane is told first and runs as; and what its
+  asker is answered of that lane.
 - `beside.rs`: where a sprout begins, here in a folder of its asker's
   tree or on a room beside this one, and the fence it declares there.
 - `tests.rs`: a lane sprouted through the worker socket. Its words and

@@ -14,7 +14,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tokio::net::unix::OwnedWriteHalf;
 
-use super::super::super::{Shared, cut, write};
+use super::super::super::{Shared, cut, shown_by, write};
 use super::super::{Reply, Said, own, reads};
 use super::Sprouting;
 use crate::declared::Kind;
@@ -22,7 +22,6 @@ use crate::facts::{Attended, Machine};
 use crate::hold::end::{Asker, Ending};
 use crate::node::ended::Unended;
 use crate::placement::FenceKind;
-use crate::record::{Session, State};
 use crate::share::exchange::Places;
 use crate::store::Store;
 use crate::wire::{Response, Started};
@@ -710,6 +709,13 @@ const PRESENT_WITHIN: Duration = Duration::from_secs(300);
 /// ask again under its name joins the start and waits again, and the
 /// cell ends it by the end the refusal names ([`ended`]).
 ///
+/// The answer says the address that session is present as, where the
+/// sessions listed show one alone in the lane's hold, busy or idle,
+/// and none where they show more ([`Shared::its_own`]), whatever
+/// address the room's own answer came with: its asker is told whom
+/// it began, and which of two that say one hold is the lane's own
+/// can't be told here.
+///
 /// What a room answers as its hold is that room's word, and that
 /// refusal says it twice, once in a command it tells the cell to
 /// run. So the hold is an id a holder could have: one that is none
@@ -719,18 +725,13 @@ const PRESENT_WITHIN: Duration = Duration::from_secs(300);
 pub(super) async fn present<S: Store>(
     shared: &Shared<S>,
     address: &str,
-    started: Started,
+    mut started: Started,
 ) -> Result<Started, String> {
-    let of_it = |one: &Session| {
-        matches!(one.state, State::Busy | State::Idle)
-            && one.machine == started.machine
-            && one.held.as_deref() == Some(started.held.as_str())
-    };
-    if shared
-        .present_within(&of_it, PRESENT_WITHIN)
-        .await
-        .is_some()
-    {
+    let shown = shared
+        .present_within(&shown_by(&started), PRESENT_WITHIN)
+        .await;
+    if let Some(shown) = shown {
+        started.address = shared.its_own(&started, shown);
         return Ok(started);
     }
     let (room, held) = (&started.machine, &started.held);
