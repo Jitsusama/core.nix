@@ -80,11 +80,13 @@ async fn wakes_none(shared: &Shared<Memory>, quiet: &[Value]) {
 // What gives no turn at home gives none on a room, though the line
 // goes to a group the seat is in or to every session: a question
 // or a hold to every session, a hold to its group, and news or a
-// finding to either.
+// finding to either. The seat says their sender leads it, so each
+// is judged as home judges it, and none kept out before that as a
+// question from a session that leads it not.
 #[tokio::test]
 async fn a_line_to_a_parked_seats_group_that_gives_no_turn_at_home_wakes_it_not() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = grouped_room(room.path()).await;
+    let (shared, _holdings) = led_room(room.path(), Some("7WRKR1")).await;
     let quiet = [
         line(1, "#all", "question"),
         line(2, "#all", "hold"),
@@ -100,10 +102,11 @@ async fn a_line_to_a_parked_seats_group_that_gives_no_turn_at_home_wakes_it_not(
 // A pivot or a question that reaches no group the seat is in wakes
 // none: one to another group, to a group below its own, to a group
 // whose name its own only opens with, and a pivot to another seat.
+// Their sender leads the seat here too.
 #[tokio::test]
 async fn a_pivot_or_question_to_a_group_a_parked_seat_is_not_in_wakes_it_not() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = grouped_room(room.path()).await;
+    let (shared, _holdings) = led_room(room.path(), Some("7WRKR1")).await;
     let quiet = [
         line(1, "#quest/other", "pivot"),
         line(2, "#quest/other", "question"),
@@ -116,11 +119,12 @@ async fn a_pivot_or_question_to_a_group_a_parked_seat_is_not_in_wakes_it_not() {
     wakes_none(&shared, &quiet).await;
 }
 
-// And none it sent itself, wherever it went.
+// And none it sent itself, wherever it went, though it says it
+// leads itself.
 #[tokio::test]
 async fn a_pivot_or_question_a_parked_seat_sent_itself_wakes_it_not() {
     let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = grouped_room(room.path()).await;
+    let (shared, _holdings) = led_room(room.path(), Some("3WRKR5")).await;
     let its_own = |after: i64, to: &str, intent: &str| {
         let mut said = line(after, to, intent);
         said["from"] = json!("3WRKR5");
