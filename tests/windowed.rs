@@ -2361,6 +2361,61 @@ fn a_join_that_follows_from_a_wait_on_a_carry_starts_on_the_terminal_as_it_was()
     );
 }
 
+/// An `ssh` in `home` that says each run in `asked` and the modes
+/// of the terminal it reads in `modes`, a line `--` after each, and
+/// ends its first run 79, as a join there whose far program quit
+/// unasked, and each run after 3.
+fn ssh_that_quits_unasked_once(home: &Path) {
+    program(
+        home,
+        "ssh",
+        &format!(
+            "stty -a >> '{modes}' 2>&1\necho -- >> '{modes}'\necho run >> '{asked}'\n\
+             if [ \"$(wc -l < '{asked}')\" -eq 1 ]; then exit 79; fi\nexit 3\n",
+            modes = home.join("modes").display(),
+            asked = home.join("asked").display()
+        ),
+    );
+}
+
+// The terminal was put back only by the process that had set it,
+// before its own next words. A join that ended while it heard keys
+// and was started again by its holder, as one whose far program
+// quit unasked is, began anew with nothing kept to put back, and
+// ran its SSH on a terminal that took no key for a signal's: the
+// far side chose that end (our council 000133, 10 December 2026).
+// The terminal is put back as the command ends, however it does.
+#[test]
+fn a_join_started_again_by_its_holder_starts_its_words_on_the_terminal_as_it_was() {
+    let home = short_home();
+    ssh_that_quits_unasked_once(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    // The node lists no such session, so the window does not stay:
+    // the join hears keys only until the node has said so.
+    let unlisted = serde_json::json!({"SessionsChanged": {"sessions": []}});
+    *node.lists.lock().expect("no thread panicked") = unlisted.to_string();
+    let words = own_words(home.path(), "5");
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let _holder = holder_of(home.path(), "quit1", &["--never-joined"], &words);
+    let held = home.path().join("r/mycelium/harbour.held");
+    let _first = window(&held, "quit1");
+
+    let modes = home.path().join("modes");
+    until("the holder starts the join again and its words run", || {
+        (lines_of(&modes, "--") == 2).then_some(())
+    });
+    let said = fs::read_to_string(&modes).expect("the modes are said");
+    let (first_run, again) = said.split_once("--").expect("two runs");
+    assert!(
+        by_the_line(first_run),
+        "the first run reads its terminal by the line: {first_run}"
+    );
+    assert!(
+        by_the_line(again),
+        "and so does the run of the join its holder started again: {again}"
+    );
+}
+
 // A join whose try begins with a window on its hold asked the node
 // once which session the hold lists, so one the node came to list a
 // moment later was never learnt while that window stayed, and a
