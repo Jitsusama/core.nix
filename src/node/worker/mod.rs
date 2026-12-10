@@ -191,8 +191,9 @@ enum Said {
     StartedOwn(own::Started),
     /// The record of the hold it runs in, as its holder keeps it.
     HeldOwn(crate::hold::Held),
-    /// The lane it sprouted started, held on `machine` as `held`.
-    Sprouted { machine: String, held: String },
+    /// The lane it sprouted started: where it is held, and the address
+    /// a session of it is present as where the node waited for one.
+    Sprouted(sprout::Lane),
     /// Its seat is told to carry its work for `quest` and end, and
     /// its node carries it on to `to`.
     Carrying { quest: String, to: String },
@@ -454,10 +455,7 @@ pub(super) async fn serve<S: Store>(
         Ok(Asked::Sprout(asked)) => {
             let reply = sprout::sprout(&shared, client, &asked)
                 .await
-                .map(|started| Said::Sprouted {
-                    machine: started.machine,
-                    held: started.held,
-                });
+                .map(|started| Said::Sprouted(started.into()));
             let _ = write(&mut writing, &reply).await;
         }
         Ok(Asked::EndStarted(asked)) => sprout::ended(&shared, client, &asked, writing).await,

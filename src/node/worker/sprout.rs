@@ -39,7 +39,7 @@ use crate::placement::{DeclaredFence, FenceFrom, Need, Work};
 use crate::record::{Session, State};
 use crate::store::Store;
 use crate::wire::{By, Maker, Response, Start, Started};
-pub(super) use asked::Sprouting;
+pub(super) use asked::{Lane, Sprouting};
 use asked::{command, first_words};
 pub(super) use beside::{Asks, EndStarted, Ended, ended, lacking, said_looser};
 use beside::{Begins, begins, fenced_as};
