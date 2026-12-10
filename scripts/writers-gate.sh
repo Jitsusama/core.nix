@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # A writer's own run of a head before it lands, on a room lent for
 # builds: the lints, the tests and the checks a merge waits for, so a
-# red among them is the writer's to find and not main's.
+# red among them is the writer's to find and not main's. Long because
+# the hold, the tip's checkout and the steps are one run: the hold is
+# taken before a thing is laid and handed closed to each step, and
+# the tip's checkout is kept by what the hold names; split, each half
+# would name those again.
 #
 #   writers-gate.sh HEAD [TIP]
 #
