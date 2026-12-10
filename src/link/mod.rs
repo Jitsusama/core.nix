@@ -64502,25 +64502,88 @@ mod tests {
 
     // #664's round (F2, F6, F15): no test read a line as it was printed,
     // only the helpers, so a call site put back to raw text still passed.
-    // A far machine's name is its own words, and the link says it.
+    // A far machine's name is its own words, and the link said it,
+    // escaped, at the head of a line: so a far end wrote the head of
+    // a line of this node's log by the name it gave. One that is no
+    // mesh name is refused by its length alone, before any line
+    // says it (our council on the count of the links a ways line
+    // proves, 000080: F35); a mesh name holds nothing to escape.
     #[tokio::test]
-    async fn a_far_machines_name_is_said_escaped_in_one_line() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (_lines, mut far_writing) = skiff_sharing(top_and_child(dir.path(), None), false);
+    async fn a_far_machines_name_that_is_no_mesh_name_is_said_in_no_line() {
+        let (skiff_end, _far_reading, mut far_writing) =
+            skiff_over(Memory::default(), |connection| connection, None);
+        // With a frame of a kind this end doesn't know behind it, in
+        // the one write: what reads frames says whose it skipped by
+        // the hello's word, before the hello is judged.
+        let hello =
+            serde_json::to_string(&Frame::Hello(realm("ter\nn\u{202e}").hello())).expect("a frame");
+        far_writing
+            .write_all(format!("{hello}\n{{\"Zzz\":{{}}}}\n").as_bytes())
+            .await
+            .expect("the far end speaks");
+        let refused = tokio::time::timeout(PATIENCE, skiff_end)
+            .await
+            .expect("a hello under no mesh name ends its link")
+            .expect("the link's end runs to its end")
+            .expect_err("a hello under no mesh name is refused");
+        assert_eq!(
+            failure_said(&refused),
+            "the other end's hello gives its machine a name of 8 bytes that is no mesh name, \
+             which letters, digits, -, _ and @ alone make: it is refused and nothing says it"
+        );
+        assert!(
+            never_stood(&refused),
+            "a link whose hello is refused never stood"
+        );
+        let said = crate::lines::said();
+        assert!(
+            !said
+                .iter()
+                .any(|line| line.contains("ter\nn") || line.contains("ter\\nn")),
+            "the name it gave was said: {said:?}"
+        );
+        assert!(
+            said.iter().any(|line| line
+                .contains("\"the other end\" sent a frame of a kind this node doesn't know")),
+            "the frame behind its hello is said as the other end's: {said:?}"
+        );
+    }
+
+    // And where its way's pin held a name before, why is kept under
+    // that name, a mesh name, for health to say while no link
+    // reaches the machine, as the pin's own refusal keeps it:
+    // in the same words, which hold nothing the far end chose (our
+    // council on this refusal, 000083: F2, F18).
+    #[tokio::test]
+    async fn a_hello_under_no_mesh_name_is_kept_as_why_its_ways_pinned_name_was_refused() {
+        let skiff = Memory::default();
+        let (skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                named: Some(Arc::new(OnceLock::from("tern".to_owned()))),
+                ..connection
+            },
+            None,
+        );
         says(
             &mut far_writing,
-            &[Frame::Hello(Hello {
-                facts: false,
-                ..realm("ter\nn\u{202e}").hello()
-            })],
+            &[Frame::Hello(realm("ter\nn\u{202e}").hello())],
         )
         .await;
-        let line = said_holding("takes no facts").await;
+        let refused = tokio::time::timeout(PATIENCE, skiff_end)
+            .await
+            .expect("a hello under no mesh name ends its link")
+            .expect("the link's end runs to its end")
+            .expect_err("a hello under no mesh name is refused");
         assert!(
-            line.starts_with("ter\\nn\\u{202e} takes no facts"),
-            "{line}"
+            failure_said(&refused).contains("a name of 8 bytes that is no mesh name"),
+            "it is refused by its name's length alone: {refused}"
         );
-        said_whole();
+        assert_eq!(
+            skiff.link_refused("tern"),
+            Some(failure_said(&refused)),
+            "and why is kept, in those words, under the name its way was pinned to"
+        );
     }
 
     // #664's round (F7, F11): a worker's session id the store refuses is
@@ -64569,10 +64632,7 @@ mod tests {
         let session = json!({"session": "moved", "addresses": ["MOVED1"]});
         skiff.start_here("moved", session.clone(), true);
         skiff
-            .put_told_carries(
-                "skiff",
-                &[json!({"session": "moved", "to": "t\u{202e}ern"})],
-            )
+            .put_told_carries("skiff", &[json!({"session": "moved", "to": "tern"})])
             .expect("skiff's carries told");
         let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
             skiff.clone(),
@@ -64585,7 +64645,7 @@ mod tests {
         says(
             &mut far_writing,
             &[
-                Frame::Hello(realm("t\u{202e}ern").hello()),
+                Frame::Hello(realm("tern").hello()),
                 Frame::Have {
                     messages: Vec::new(),
                     living: Some(Vec::new()),
@@ -64609,7 +64669,7 @@ mod tests {
         skiff.move_presence_as_read(true);
         skiff.fail_told_reads(true);
         let line = said_holding("couldn't read the carries").await;
-        assert!(line.contains("t\\u{202e}ern's unkept"), "{line}");
+        assert!(line.contains("tern's unkept"), "{line}");
         said_whole();
     }
 
