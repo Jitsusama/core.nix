@@ -1623,6 +1623,47 @@ mod tests {
         );
     }
 
+    // Our council on the node's pin of that reading (000255, 10
+    // December 2026): the host and the conversation a presence says
+    // it runs in were still read off its body whatever machine it
+    // named, so a look at home chose one that named home, claimed a
+    // fence and said a background host. Of one that names its
+    // reader they are a link's words too, no machine's, and are
+    // read as nothing.
+    #[test]
+    fn a_presence_naming_this_machine_says_no_host_or_conversation() {
+        let named = |machine: Option<&str>| {
+            let body = json!({
+                "session": "01a1", "addresses": ["KESTRL"], "at": "2026-12-10T04:00:00Z",
+                "hosted": {"host": "lantern-background", "conversation": "c-01a1"},
+            });
+            let read = Presence {
+                session: "01a1".to_owned(),
+                body: body.into(),
+                elsewhere: machine.map(str::to_owned),
+                lives: true,
+                unreachable_since: None,
+            };
+            let said = session(&read, "skiff").expect("a presence reads");
+            (said.host, said.conversation)
+        };
+        let hosted = (
+            Some("lantern-background".to_owned()),
+            Some("c-01a1".to_owned()),
+        );
+        assert_eq!(named(None), hosted, "this machine's own, as it says");
+        assert_eq!(
+            named(Some("kestrel")),
+            hosted,
+            "another machine's, as a link wrote it"
+        );
+        assert_eq!(
+            named(Some("skiff")),
+            (None, None),
+            "one that names its reader says neither"
+        );
+    }
+
     #[test]
     fn a_session_says_what_it_does_next_leaving_it_out_when_it_cant_be_read() {
         let presence = |doing: Value| Presence {
