@@ -22,5 +22,6 @@
   fetches no picture a page others write names until :pic asks, and then those it names and
   none added after, a page its link leads to waiting to be asked too, one named in words not
   shown yet fetched only at an ask once they show, the ask before saying it asked for none,
+  an ask of a page whose file can't be read saying that,
   and closes on :q; markdown files open in it
 ''
