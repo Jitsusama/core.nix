@@ -12687,6 +12687,32 @@ mod tests {
         );
     }
 
+    // The security seat's row of 10 December 2026 and the owner's
+    // order on it: the name, what was asked and why were kept as
+    // given, and a key's ask is any bytes it likes, so whoever
+    // printed a line kept ran its controls.
+    #[test]
+    fn what_is_kept_of_a_refusal_has_each_control_in_it_escaped() {
+        let state = refusals_of(&[]);
+        let (from, asked, why) = ("os\u{1b}[2Jprey", "sh\u{202e} -c id", "no\nsecond line");
+        super::keep_refused(state.path(), from, Some(asked), why);
+        let line = one_refusal(&state);
+        assert_eq!(
+            (&line["from"], &line["asked"], &line["why"]),
+            (
+                &serde_json::json!("os\\u{1b}[2Jprey"),
+                &serde_json::json!("sh\\u{202e} -c id"),
+                &serde_json::json!("no\\nsecond line"),
+            ),
+            "each as a refusal says it: {line}"
+        );
+        assert_eq!(
+            (&line["asked_chars"], &line["why_chars"]),
+            (&serde_json::json!(9), &serde_json::json!(14)),
+            "beside how long each was as it came"
+        );
+    }
+
     // The same council: the name a key's line gives was kept whole,
     // and for a line a way passed on that name is another machine's
     // word, as long as it likes.
@@ -16806,6 +16832,34 @@ mod tests {
             let whys: Vec<_> = kept.iter().map(|line| line["why"].clone()).collect();
             let kept_of = |by| json!(format!("{} (asked at {})", answers(by), socket.display()));
             assert_eq!(whys, [kept_of(7001), kept_of(7002)], "one an account");
+        }
+
+        // The security seat's row of 10 December 2026 and the
+        // owner's order on it: the name a key's line gives and the
+        // socket asked at were kept as given. Kept escaped, they are
+        // compared escaped, or a name with a control in it would
+        // keep a line a dial.
+        #[test]
+        fn a_name_and_a_socket_with_controls_are_kept_escaped_and_once_in_the_hour() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = dir.path().join("node\u{1b}.sock");
+            let another = || judged(Ok(7001), 7000).expect_err("another account's");
+
+            for _ in 0..2 {
+                keep_anothers(dir.path(), "kes\u{1b}[2Jtrel", &socket, &another());
+            }
+
+            let kept = refusals_kept(dir.path());
+            let ends =
+                |line: &Value| (line["why"].as_str()).map(|why| why.ends_with("node\\u{1b}.sock)"));
+            let said: Vec<_> = (kept.iter())
+                .map(|line| (line["from"].clone(), ends(line)))
+                .collect();
+            assert_eq!(
+                said,
+                [(json!("kes\\u{1b}[2Jtrel"), Some(true))],
+                "one line, each as a refusal says it: {kept:?}"
+            );
         }
 
         // The same order: an account is told from one whose number

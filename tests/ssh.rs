@@ -94,6 +94,28 @@ fn a_key_asking_anything_but_a_link_or_an_attach_is_refused_and_kept() {
     );
 }
 
+// The security seat's row of 10 December 2026 and the owner's order
+// on it: a key's ask is any bytes it likes, and it was kept as given,
+// so whoever printed the line kept ran its controls.
+#[test]
+fn what_a_key_asked_is_kept_with_its_controls_escaped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let refused = asking(dir.path(), "sh -c \u{1b}[2Jid");
+    assert!(!refused.status.success(), "it is refused");
+    let kept = std::fs::read_to_string(dir.path().join("refused-keys.jsonl"))
+        .expect("the refusal is kept");
+    let line: serde_json::Value = serde_json::from_str(kept.trim()).expect("a JSON line");
+    assert_eq!(
+        (&line["from"], &line["asked"], &line["asked_chars"]),
+        (
+            &serde_json::json!("kestrel"),
+            &serde_json::json!("sh -c \\u{1b}[2Jid"),
+            &serde_json::json!(12)
+        ),
+        "whose key asked what, each control as a refusal says it: {kept}"
+    );
+}
+
 #[test]
 fn a_key_asking_to_attach_is_let_through_to_attach() {
     let dir = tempfile::tempdir().expect("a temporary folder");
