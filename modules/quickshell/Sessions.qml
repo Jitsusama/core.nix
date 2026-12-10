@@ -574,6 +574,49 @@ Singleton {
             }
         }
     }
+    // Asks as asksNode does, and for no longer than two looks of its
+    // patience: a mycelium that runs and never answers, as one whose node
+    // hangs, is ended and its ask told nothing, said, so a Reopen takes
+    // the road a node that is down gives it rather than standing unbegun
+    // and unsaid while markBegun holds its row.
+    property var nodeAsking: []
+    function nodeAsked(command, then) {
+        const ask = { looked: false, told: false, process: null };
+        ask.tell = text => {
+            if (ask.told)
+                return;
+            ask.told = true;
+            root.nodeAsking = root.nodeAsking.filter(one => one !== ask);
+            then(text);
+        };
+        root.nodeAsking = root.nodeAsking.concat([ask]);
+        askPatience.start();
+        ask.process = root.asksNode(command, ask.tell) ?? null;
+    }
+    // Read by its case, that an ask never answered ends.
+    readonly property alias askTimer: askPatience
+    Timer {
+        id: askPatience
+        interval: 15000
+        repeat: true
+        onTriggered: {
+            // Those standing as this look began: an ask made as one ends
+            // here is new, and has its own two looks.
+            const standing = root.nodeAsking;
+            for (const ask of standing.filter(one => one.looked)) {
+                console.warn("sessions: an ask of the node had no answer in two looks, "
+                    + `${askPatience.interval / 1000} s apart, so it is ended and taken as `
+                    + "unanswered");
+                ask.tell("");
+                if (ask.process?.running)
+                    ask.process.running = false;
+            }
+            for (const ask of standing)
+                ask.looked = true;
+            if (root.nodeAsking.length === 0)
+                stop();
+        }
+    }
     // Begins `one` again in a realm: `opens` says its folder, what it's
     // told and whether a window comes. After a boot the node begins each
     // session it kept, held with no window (Joel, 2026-12-10: "we do need
@@ -589,11 +632,11 @@ Singleton {
     // by a holder of its own, said, so no Reopen of Joel's is refused for
     // a node that is down or places nothing here.
     function begunAgain(one, opens) {
-        root.asksNode(SessionStarts.holdsAsked(realm), listed => {
+        root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
             const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
             if (holding.id !== "") {
                 console.info(`sessions: ${one.id} not begun, since the hold ${holding.id} `
-                    + "here resumes it already");
+                    + `here resumes it already${root.untold(one.id, opens)}`);
                 root.joinsHeld(one.id, holding, opens);
                 return;
             }
@@ -602,65 +645,148 @@ Singleton {
             // Here as the node names this machine, which the kernel's
             // name needn't be; a name it doesn't know begins none, said.
             const here = PiSource.machineByNode() || machine;
-            root.asksNode(SessionStarts.throughNode(realm, here, opens.cwd,
+            root.nodeAsked(SessionStarts.throughNode(realm, here, opens.cwd,
                 env.concat(words, telling ? ["--", opens.told] : [])),
-                text => root.begunSaid(one, opens, SessionStarts.begunSaid(text)));
+                text => root.begunSaid(one, opens, SessionStarts.begunSaid(text, one.id)));
         });
     }
-    // Which session sits in each hold here, as the node's sessions say.
+    // What the node's sessions say of this machine: which session sits in
+    // each hold here, and which a host here runs (SessionStarts.sits).
     function seatedHere() {
-        return SessionStarts.seatedIn(root.running.concat(root.parked));
+        const here = root.running.concat(root.parked);
+        return { seated: SessionStarts.seatedIn(here), hosted: SessionStarts.hostedIn(here) };
+    }
+    // One a Reopen would have told `opens.told` that is begun by nobody
+    // is told nothing, since it runs already and spends nothing until
+    // Joel or a peer speaks to it: it counts as untold, so the carry-ons
+    // behind it aren't held back for it, and the journal's line says so
+    // with what this gives.
+    function untold(id, opens) {
+        if (typeof opens.told !== "string" || opens.told === "")
+            return "";
+        carryingOn.told = carryingOn.told.filter(told => told.id !== id);
+        return ", and is told nothing";
     }
     // What follows the node's answer to a start (SessionStarts.begunSaid).
     function begunSaid(one, opens, said) {
         const how = one.fresh === true ? "started unsaved" : "resumed";
         if (said.began !== undefined) {
             Report.say(`${how} session ${one.id}${opens.window ? "" : " without a window"}`);
-            root.joinsHeld(one.id, { id: said.began, windowed: false }, opens);
-        } else if (said.stands !== undefined) {
+            if (said.began === "")
+                root.listedAgain(one, opens, 0);
+            else
+                root.joinsHeld(one.id, { id: said.began, windowed: false }, opens);
+            return;
+        }
+        if (said.stands !== undefined) {
             console.info(`sessions: ${one.id} not begun, as its node says: `
-                + Viewers.wordsSaid(said.stands, folderShown));
-            root.asksNode(SessionStarts.holdsAsked(realm), listed => root.joinsHeld(one.id,
-                SessionStarts.holdResuming(listed, one.id, root.seatedHere()), opens));
-        } else {
+                + `${Viewers.wordsSaid(said.stands, folderShown)}${root.untold(one.id, opens)}`);
+            opens.stood = !said.racing;
+            root.listedAgain(one, opens, said.racing ? relistTries : 0);
+            return;
+        }
+        // The holds once more before a holder of its own: a start the
+        // node took and answered in words the shell couldn't read, or in
+        // none, is a pi begun, and a second would share its log.
+        root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
+            const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
+            if (holding.id !== "") {
+                console.info(`sessions: ${one.id} not begun by a holder of its own, though `
+                    + `its node's answer wasn't a start (${Viewers.wordsSaid(said.failed,
+                        folderShown)}), since the hold ${holding.id} here resumes it now`
+                    + root.untold(one.id, opens));
+                root.joinsHeld(one.id, holding, opens);
+                return;
+            }
             console.warn(`sessions: ${one.id} begun by a holder of its own, since its node `
                 + `began none: ${Viewers.wordsSaid(said.failed, folderShown)}`);
             if (opens.window)
                 root.begunInWindow(one, opens);
             else
                 root.begunHeldHere(one, opens.cwd, opens.told);
+        });
+    }
+    // Lists the holds here again for `one`'s window, and where the node
+    // said an ask before this one is beginning it, whose hold needn't be
+    // listed yet, up to `again` times more at the walk's pace, so a Reopen
+    // pressed while the node begins what it kept still brings its window.
+    readonly property int relistTries: 5
+    property var relisting: []
+    function listedAgain(one, opens, again) {
+        root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
+            const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
+            if (holding.id === "" && again > 0 && opens.window) {
+                root.relisting = root.relisting.concat([{ one, opens, again: again - 1 }]);
+                relists.start();
+                return;
+            }
+            root.joinsHeld(one.id, holding, opens);
+        });
+    }
+    // Read by its case, that a hold listed late is still joined.
+    readonly property alias relistTimer: relists
+    Timer {
+        id: relists
+        interval: root.reopenPace
+        onTriggered: {
+            const due = root.relisting;
+            root.relisting = [];
+            for (const each of due)
+                root.listedAgain(each.one, each.opens, each.again);
         }
     }
     // Opens the window `opens` asks for on the hold `holding`, joining it
     // as Go To does, or none: where none was asked for, where no hold of
-    // it is listed yet, or where a window is joined to it already, since
-    // Go To never makes a second window of a session. A walk waiting for
-    // its window is told none comes (noWindowComes).
+    // it is listed, or where a window is joined to it already or is being
+    // joined by an ask of moments ago (joiningNow), since Go To never
+    // makes a second window of a session. A walk waiting for its window
+    // is told none comes (noWindowComes). One the node said is held, that
+    // no hold here is found to resume, is a hosted one whose viewer's
+    // window still stands with its host gone, which the node reads as
+    // holding it until its own reading is mended (KP0L6A, 2026-12-10
+    // [142a9bf5]): the line says what begins it.
     function joinsHeld(id, holding, opens) {
         if (!opens.window)
             return;
-        if (holding.id === "" || holding.windowed) {
+        if (holding.id === "" || holding.windowed || root.joiningNow(holding.id)) {
             console.info(`sessions: ${id} opens no window, since `
-                + (holding.id === "" ? "no hold here is listed resuming it yet"
-                    : `a window is joined to its hold ${holding.id} already`));
+                + (holding.id === "" ? "no hold here is found to resume it"
+                    + (opens.stood === true ? "; where a viewer's window of it still stands, "
+                        + "closing that window lets a Reopen begin it" : "")
+                    : `a window is joined to its hold ${holding.id} already, or is being`));
             root.noWindowComes(id);
             return;
         }
         root.joinedHere(id, holding.id, opens);
     }
+    // Whether a window was asked to join the hold `holding` within
+    // moments, by Go To's attach or a Reopen's join, before the node
+    // could name it: asking again would make a second window of it.
+    function joiningNow(holding) {
+        return Date.now() - (attaching[holding] ?? 0) < attachPatience;
+    }
     // Opens a window on what's held here as `holding`, the session `id`,
     // as `opens` places and names it, and gives its app id.
     function joinedHere(id, holding, opens) {
+        attaching = Object.assign({}, attaching, { [holding]: Date.now() });
         Report.say(`joined session ${id} held as ${holding}`);
         return root.inSessions(opens.kind, ["--directory", opens.cwd]
             .concat(SessionStarts.joining(realm, holding)), opens.into, opens.classed);
     }
     // The walk stops waiting for a window of `id`, none coming, and goes
-    // on at its pace, rather than waiting out its patience.
+    // on at its pace, rather than waiting out its patience; one its
+    // patience gave up on before the node answered is late no more
+    // (lateGivenUp), since no window can come to end it and the walk
+    // would never end. It's kept as begun in neither, so Reopen Them All
+    // pressed again looks at it again rather than taking it as asked.
     function noWindowComes(id) {
+        const late = reopening?.late.find(one => one.id === id && one.opened === null);
+        if (late)
+            root.lateGivenUp(late.classed, "no window comes for it");
         const waiting = reopening?.waiting;
         if (!waiting || waiting.opened !== null || waiting.id !== id)
             return;
+        reopening.begun = reopening.begun.filter(known => known !== id);
         root.landingLeft(reopening);
         reopening.waiting = null;
         reopenPatience.stop();
@@ -3244,10 +3370,12 @@ Singleton {
         // after a boot does, has its window opened where the walk would
         // open it, joining its hold, unless it comes back with none: its
         // pi is begun by nobody, and Reopen Them All still brings its
-        // window back.
-        const joining = found.as === "running" && root.holds
+        // window back. One a window was asked to join moments ago, by Go
+        // To or a Reopen, is left to that window (joiningNow).
+        const unjoined = found.as === "running" && root.holds
             && !SessionStarts.comesHeld(next.back, true)
             ? SessionStarts.heldUnjoined(found.session) : "";
+        const joining = root.joiningNow(unjoined) ? "" : unjoined;
         if (found.as === "running") {
             console.info(`sessions: ${Viewers.idSaid(next.one.id, wordsShown)} not reopened, `
                 + (joining === "" ? "since it runs here"

@@ -2217,26 +2217,54 @@ QtObject {
             { id: "", command: ["pi", "--session", "s-unnamed"] },
             { id: "h-7", command: "pi --session s-text" },
             { id: "h-8", command: ["pi", "--session", "/logs/s-stem.jsonl"] },
-            { id: "h-9", command: ["pi", "--model", "s-model"] }]
+            { id: "h-9", command: ["pi", "--model", "s-model"] },
+            { id: "h-10", command: ["env", "FIRST_TEXT=fix --session s-said", "pi"] },
+            { id: "h-11", command: ["pi", "--session", "/logs/a b/s-spaced.jsonl"] },
+            { id: "h-12", command: ["mycelium", "--realm", "harbour", "attach", "--host", "skiff",
+                "--session", "s-viewed"] },
+            { id: "h-13", command: ["/bin/zsh", "-lic", "exec pi --session=\"${1}\" --model $0;",
+                "m", "s-given"] },
+            { id: "h-14", command: ["pi", "-c", "x --session s-pis-own"] }]
             .map(one => typeof one === "string" ? one : JSON.stringify(one)).join("\n");
         expect("a hold resumes the session its command names, by id or by its log's path",
             ["s-plain", "s-script", "s-equals", "01a22da8-30f3-763c-a199-99f6dbcf9629", "s-stem",
-                "s-pla", "30f3-763c-a199-99f6dbcf9629", "s-unnamed", "s-text", "s-model", ""]
+                "s-spaced", "s-given", "s-pla", "30f3-763c-a199-99f6dbcf9629", "s-unnamed",
+                "s-text", "s-model", ""]
                 .map(id => SessionStarts.holdResuming(holdsListed, id)),
             [{ id: "h-2", windowed: false }, { id: "h-3", windowed: true },
                 { id: "h-4", windowed: false }, { id: "h-5", windowed: false },
-                { id: "h-8", windowed: false }].concat(Array(6).fill({ id: "", windowed: false })));
+                { id: "h-8", windowed: false }, { id: "h-11", windowed: false },
+                { id: "h-13", windowed: false }]
+                .concat(Array(6).fill({ id: "", windowed: false })));
+        expect("only a shell's script is read by its words: a person's words, and pi's own "
+            + "-c, name none",
+            ["s-said", "s-pis-own"].map(id => SessionStarts.holdResuming(holdsListed, id).id),
+            ["", ""]);
         // Joel's own again: a hold whose pi moved on to another session.
-        const seated = SessionStarts.seatedIn([
+        const seats = [
             { here: true, held: "h-2", presence: { session: "s-moved-on" } },
             { here: true, held: "h-3", presence: { session: "s-script" } },
             { here: false, held: "h-4", presence: { session: "s-far" } },
             { here: true, held: null, presence: { session: "s-unheld" } },
-            { here: true, held: "h-8", presence: {} }, null]);
+            { here: true, held: "h-8", presence: {} }, null];
+        const seated = { seated: SessionStarts.seatedIn(seats), hosted: [] };
         expect("a hold another session sits in resumes none, whatever its command names",
             ["s-plain", "s-script", "s-equals", "s-stem", "s-moved-on"]
                 .map(id => SessionStarts.holdResuming(holdsListed, id, seated).id),
             ["", "h-3", "h-4", "h-8", ""]);
+        // A viewer's hold joins a host's conversation and runs no pi.
+        const hosting = [{ here: true, presence: { session: "s-viewed", hosted: true } },
+            { here: false, presence: { session: "s-far", hosted: true } },
+            { here: true, presence: { session: "s-plain" } }, null];
+        expect("the sessions a host here runs are those hosted here",
+            SessionStarts.hostedIn(hosting), ["s-viewed"]);
+        expect("a viewer's hold resumes its session only while a host here runs it, or it "
+            + "sits in the hold itself",
+            [undefined, { seated: {}, hosted: [] }, { seated: {}, hosted: ["s-viewed"] },
+                { seated: { "h-12": "s-viewed" }, hosted: [] },
+                { seated: { "h-12": "s-other" }, hosted: ["s-viewed"] }]
+                .map(here => SessionStarts.holdResuming(holdsListed, "s-viewed", here).id),
+            ["", "", "h-12", "h-12", "h-12"]);
         expect("nothing listed resumes nothing",
             [SessionStarts.holdResuming("", "s-1"), SessionStarts.holdResuming(undefined, "s-1")],
             [{ id: "", windowed: false }, { id: "", windowed: false }]);
@@ -2246,16 +2274,21 @@ QtObject {
                 { Err: "s-1 is still live on skiff, so it isn't reopened" },
                 { Err: "s-1 is being reopened on skiff already" },
                 { Err: "no machine can take it" }, { Err: "it isn't reopened, said midway" },
-                { Ok: { Started: { held: "" } } }, { Err: 7 }]
-                .map(said => SessionStarts.begunSaid(JSON.stringify(said)))
+                { Err: "s-2 is held on skiff already, so it isn't reopened" },
+                { Err: "/a/s-1 is being reopened on skiff already" },
+                { Ok: { Started: { held: "" } } }, { Ok: "taken" }, { Err: 7 }, { Ok: null }]
+                .map(said => SessionStarts.begunSaid(JSON.stringify(said), "s-1"))
                 .concat(["", "mycelium: no node", undefined]
-                    .map(said => SessionStarts.begunSaid(said))),
+                    .map(said => SessionStarts.begunSaid(said, "s-1"))),
             [{ began: "h-9" },
-                { stands: "s-1 is held on skiff already, so it isn't reopened" },
-                { stands: "s-1 is still live on skiff, so it isn't reopened" },
-                { stands: "s-1 is being reopened on skiff already" },
+                { stands: "s-1 is held on skiff already, so it isn't reopened", racing: false },
+                { stands: "s-1 is still live on skiff, so it isn't reopened", racing: false },
+                { stands: "s-1 is being reopened on skiff already", racing: true },
                 { failed: "no machine can take it" },
-                { failed: "it isn't reopened, said midway" }]
+                { failed: "it isn't reopened, said midway" },
+                { failed: "s-2 is held on skiff already, so it isn't reopened" },
+                { failed: "/a/s-1 is being reopened on skiff already" },
+                { began: "" }, { began: "" }]
                 .concat(Array(5).fill({ failed: "its node didn't answer" })));
         expect("one running here held, in no window or kitty, is what a window joins",
             [{ held: "h-1", window: null, kitty: null }, { held: "h-1", window: { id: 4 } },
