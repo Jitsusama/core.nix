@@ -576,12 +576,12 @@ Singleton {
     }
     // Asks as asksNode does, and for no longer than two looks of its
     // patience: a mycelium that runs and never answers, as one whose node
-    // hangs, is ended and its ask told nothing, said, so a Reopen takes
+    // hangs, is ended and its ask told null, said, so a Reopen takes
     // the road a node that is down gives it rather than standing unbegun
     // and unsaid while markBegun holds its row.
     property var nodeAsking: []
     function nodeAsked(command, then) {
-        const ask = { looked: false, told: false, process: null };
+        const ask = { looked: false, told: false, process: null, command };
         ask.tell = text => {
             if (ask.told)
                 return;
@@ -606,10 +606,16 @@ Singleton {
             for (const ask of standing.filter(one => one.looked)) {
                 console.warn("sessions: an ask of the node had no answer in two looks, "
                     + `${askPatience.interval / 1000} s apart, so it is ended and taken as `
-                    + "unanswered");
-                ask.tell("");
-                if (ask.process?.running)
-                    ask.process.running = false;
+                    + `unanswered: ${SessionStarts.askSaid(ask.command)}`);
+                // Told null, not the nothing a mycelium that can't run
+                // gives: the node may have taken it (begunSaid). Its
+                // process is ended whatever follows the telling.
+                try {
+                    ask.tell(null);
+                } finally {
+                    if (ask.process?.running)
+                        ask.process.running = false;
+                }
             }
             for (const ask of standing)
                 ask.looked = true;
@@ -673,7 +679,7 @@ Singleton {
         if (said.began !== undefined) {
             Report.say(`${how} session ${one.id}${opens.window ? "" : " without a window"}`);
             if (said.began === "")
-                root.listedAgain(one, opens, 0);
+                root.listedAgain(one, opens, relistTries);
             else
                 root.joinsHeld(one.id, { id: said.began, windowed: false }, opens);
             return;
@@ -685,17 +691,34 @@ Singleton {
             root.listedAgain(one, opens, said.racing ? relistTries : 0);
             return;
         }
-        // The holds once more before a holder of its own: a start the
-        // node took and answered in words the shell couldn't read, or in
-        // none, is a pi begun, and a second would share its log.
+        root.ownedUnless(one, opens, said, said.late === true ? lateTries : 0);
+    }
+    // Begins `one` by a holder of its own, its node having begun none
+    // (`said.failed`), unless a hold here resumes it now: a start the
+    // node took and answered in words the shell couldn't read, or in
+    // none, is a pi begun, and a second would share its log. That pi was
+    // told what this ask carried, so it stays counted as told. Where the
+    // start's ask was ended unanswered (`said.late`) the node may begin
+    // it yet, as one that waits up to a minute for room does (WT3NC4,
+    // 2026-12-10 [a019d27a]), so the holds are listed up to `again`
+    // times more at the walk's pace, while the node answers a listing:
+    // forty seconds past the ask's own thirty. One that answers no
+    // listing either begins nothing, and the holder starts at once.
+    readonly property int lateTries: 20
+    function ownedUnless(one, opens, said, again) {
         root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
             const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
             if (holding.id !== "") {
                 console.info(`sessions: ${one.id} not begun by a holder of its own, though `
                     + `its node's answer wasn't a start (${Viewers.wordsSaid(said.failed,
-                        folderShown)}), since the hold ${holding.id} here resumes it now`
-                    + root.untold(one.id, opens));
+                        folderShown)}), since the hold ${holding.id} here resumes it now`);
                 root.joinsHeld(one.id, holding, opens);
+                return;
+            }
+            if (listed !== null && again > 0) {
+                root.relisting = root.relisting.concat([
+                    () => root.ownedUnless(one, opens, said, again - 1)]);
+                relists.start();
                 return;
             }
             console.warn(`sessions: ${one.id} begun by a holder of its own, since its node `
@@ -716,7 +739,8 @@ Singleton {
         root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
             const holding = SessionStarts.holdResuming(listed, one.id, root.seatedHere());
             if (holding.id === "" && again > 0 && opens.window) {
-                root.relisting = root.relisting.concat([{ one, opens, again: again - 1 }]);
+                root.relisting = root.relisting.concat([
+                    () => root.listedAgain(one, opens, again - 1)]);
                 relists.start();
                 return;
             }
@@ -731,8 +755,8 @@ Singleton {
         onTriggered: {
             const due = root.relisting;
             root.relisting = [];
-            for (const each of due)
-                root.listedAgain(each.one, each.opens, each.again);
+            for (const again of due)
+                again();
         }
     }
     // Opens the window `opens` asks for on the hold `holding`, joining it
@@ -2953,11 +2977,12 @@ Singleton {
                 console.info("sessions: no screen said as Reopen Them All placed its "
                     + "sessions, so they give their windows no connector");
         }
-        const queue = Reopening.leadersFirst(here.map((one, at) => ({ one, at: places[at],
-            kept: placeable[at], unplaced: keptPlaces[at]?.unplaced === true, gone, told,
-            back: SessionStarts.backFor(one, Reopening.broughtBack(walk, keptPlaces[at],
-                arranged === true, Reopening.satHere(one))) }))
-            .sort(order));
+        // Those no kept place tells apart stay in the order listed, which
+        // Array.sort alone doesn't keep in Qt's engine (Order.sorted).
+        const queue = Reopening.leadersFirst(Order.sorted(here.map((one, at) => ({ one,
+            at: places[at], kept: placeable[at], unplaced: keptPlaces[at]?.unplaced === true,
+            gone, told, back: SessionStarts.backFor(one, Reopening.broughtBack(walk,
+                keptPlaces[at], arranged === true, Reopening.satHere(one))) })), order));
         if (reopening !== null) {
             if (tally !== null)
                 reopening.tally = tally;

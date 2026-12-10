@@ -414,8 +414,9 @@ in
   # niri stood in. Its last stages walk plain pis too, and begin them
   # through the node, since only this case has a realm, a node and a niri
   # that opens windows: what follows each answer of the node's, one that
-  # never comes and one for another session among them, and a hold a
-  # viewer's command names.
+  # never comes and one for another session among them, a hold a
+  # viewer's command names, and the order those with no kept place are
+  # walked in.
   a-hosted-viewer-reopens-where-it-was =
     let
       inherit (reopenStandIns)

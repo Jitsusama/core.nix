@@ -226,13 +226,21 @@ function joining(realm, held) {
     return ["zsh", "-lic", 'exec mycelium --realm "$0" attach "$1"', realm, held];
 }
 
+// Whether `id` may name a hold in mycelium's words and a journal's line:
+// a plain word led by a letter or a digit, as a dash would pass for a
+// flag. Each comes from outside: a listing, the node's answer, a record.
+const HOLD = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
+function holdNamed(id) {
+    return typeof id === "string" && HOLD.test(id);
+}
+
 // The hold a session running here is kept in where nothing shows it:
 // what Go To would attach, or "" where it has a window, sits in a
 // kitty's, or is held by none.
 function heldUnjoined(session) {
     const held = session?.held;
     const shown = session?.window || session?.kitty;
-    return !shown && typeof held === "string" && held !== "" ? held : "";
+    return !shown && holdNamed(held) ? held : "";
 }
 
 // The words a hold's command names a session by, as pi takes them.
@@ -262,7 +270,7 @@ const PARAMETER = /\$\{?(?<at>\d+)\}?/gu;
 function holdResuming(listed, id, here) {
     for (const line of String(listed ?? "").split("\n")) {
         const held = recordOf(line);
-        const named = typeof held?.id === "string" && held.id !== "" && resumes(held.command, id);
+        const named = holdNamed(held?.id) && resumes(held.command, id);
         if (named && sits(held, id, here)) {
             return { id: held.id, windowed: Number(held.joined) > 0 };
         }
@@ -371,6 +379,13 @@ function recordOf(line) {
 const STANDS = /, so it isn't reopened$| is being reopened on /u;
 const RACING = / is being reopened on /u;
 
+// An ask of the node as a journal's line says it: its words up to the
+// program's own, which may hold what a session is told.
+function askSaid(command) {
+    const own = command.indexOf("--");
+    return command.slice(0, own < 0 ? command.length : own).join(" ");
+}
+
 // What the node said of a start of the session `id` asked through it
 // (throughNode's one line): `began`, the hold it runs in, "" where its
 // yes names none, since a yes of any shape is a pi begun and a second
@@ -380,10 +395,13 @@ const RACING = / is being reopened on /u;
 // in a refusal, stand for nothing; or `failed`, why, in the node's words
 // or that it didn't answer.
 function begunSaid(text, id) {
+    if (text === null) {
+        return { failed: "its node gave no answer in time", late: true };
+    }
     const answer = recordOf(String(text ?? "").trim());
     if (answer?.Ok !== undefined && answer.Ok !== null) {
         const held = answer.Ok?.Started?.held;
-        return { began: typeof held === "string" ? held : "" };
+        return { began: holdNamed(held) ? held : "" };
     }
     const why = typeof answer?.Err === "string" ? answer.Err : "";
     if (why.startsWith(`${id} `) && STANDS.test(why)) {

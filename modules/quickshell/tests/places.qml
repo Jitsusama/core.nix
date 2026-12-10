@@ -2224,18 +2224,19 @@ QtObject {
                 "--session", "s-viewed"] },
             { id: "h-13", command: ["/bin/zsh", "-lic", "exec pi --session=\"${1}\" --model $0;",
                 "m", "s-given"] },
-            { id: "h-14", command: ["pi", "-c", "x --session s-pis-own"] }]
+            { id: "h-14", command: ["pi", "-c", "x --session s-pis-own"] },
+            { id: "--host", command: ["pi", "--session", "s-dashed"] }]
             .map(one => typeof one === "string" ? one : JSON.stringify(one)).join("\n");
         expect("a hold resumes the session its command names, by id or by its log's path",
             ["s-plain", "s-script", "s-equals", "01a22da8-30f3-763c-a199-99f6dbcf9629", "s-stem",
                 "s-spaced", "s-given", "s-pla", "30f3-763c-a199-99f6dbcf9629", "s-unnamed",
-                "s-text", "s-model", ""]
+                "s-text", "s-model", "s-dashed", ""]
                 .map(id => SessionStarts.holdResuming(holdsListed, id)),
             [{ id: "h-2", windowed: false }, { id: "h-3", windowed: true },
                 { id: "h-4", windowed: false }, { id: "h-5", windowed: false },
                 { id: "h-8", windowed: false }, { id: "h-11", windowed: false },
                 { id: "h-13", windowed: false }]
-                .concat(Array(6).fill({ id: "", windowed: false })));
+                .concat(Array(7).fill({ id: "", windowed: false })));
         expect("only a shell's script is read by its words: a person's words, and pi's own "
             + "-c, name none",
             ["s-said", "s-pis-own"].map(id => SessionStarts.holdResuming(holdsListed, id).id),
@@ -2276,9 +2277,12 @@ QtObject {
                 { Err: "no machine can take it" }, { Err: "it isn't reopened, said midway" },
                 { Err: "s-2 is held on skiff already, so it isn't reopened" },
                 { Err: "/a/s-1 is being reopened on skiff already" },
-                { Ok: { Started: { held: "" } } }, { Ok: "taken" }, { Err: 7 }, { Ok: null }]
+                { Err: "s-1 is held on skiff already, so it isn't reopened, said midway" },
+                { Err: "s-10 is held on skiff already, so it isn't reopened" },
+                { Ok: { Started: { held: "" } } }, { Ok: "taken" },
+                { Ok: { Started: { held: "--host" } } }, { Err: 7 }, { Ok: null }]
                 .map(said => SessionStarts.begunSaid(JSON.stringify(said), "s-1"))
-                .concat(["", "mycelium: no node", undefined]
+                .concat(["", "mycelium: no node", undefined, null]
                     .map(said => SessionStarts.begunSaid(said, "s-1"))),
             [{ began: "h-9" },
                 { stands: "s-1 is held on skiff already, so it isn't reopened", racing: false },
@@ -2288,13 +2292,22 @@ QtObject {
                 { failed: "it isn't reopened, said midway" },
                 { failed: "s-2 is held on skiff already, so it isn't reopened" },
                 { failed: "/a/s-1 is being reopened on skiff already" },
-                { began: "" }, { began: "" }]
-                .concat(Array(5).fill({ failed: "its node didn't answer" })));
+                { failed: "s-1 is held on skiff already, so it isn't reopened, said midway" },
+                { failed: "s-10 is held on skiff already, so it isn't reopened" },
+                { began: "" }, { began: "" }, { began: "" }]
+                .concat(Array(5).fill({ failed: "its node didn't answer" }),
+                    [{ failed: "its node gave no answer in time", late: true }]));
+        expect("an ask is said by its words up to the program's own",
+            [["mycelium", "--realm", "harbour", "start", "--folder", "/a b", "--", "pi", "--",
+                "told"], ["mycelium", "--realm", "harbour", "holds"]]
+                .map(command => SessionStarts.askSaid(command)),
+            ["mycelium --realm harbour start --folder /a b", "mycelium --realm harbour holds"]);
         expect("one running here held, in no window or kitty, is what a window joins",
             [{ held: "h-1", window: null, kitty: null }, { held: "h-1", window: { id: 4 } },
-                { held: "h-1", kitty: { window: 2 } }, { held: null }, { held: 7 }, null]
+                { held: "h-1", kitty: { window: 2 } }, { held: null }, { held: 7 }, null,
+                { held: "--host" }, { held: "h 1" }]
                 .map(session => SessionStarts.heldUnjoined(session)),
-            ["h-1", "", "", "", "", ""]);
+            ["h-1", "", "", "", "", "", "", ""]);
 
         // A hand-over may ask that its session open no window, as the
         // portal's u does for a cell closed there: only by the word
