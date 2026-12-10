@@ -65295,7 +65295,7 @@ mod tests {
     #[tokio::test]
     async fn a_worker_hands_the_machine_that_made_it_no_secret_s_value() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let here = quests_given_to_tern(dir.path(), &[]);
+        let here = quests_given_to_tern(dir.path(), &["QEST-20261210-SECRET"]);
         let starting = steering(dir.path());
         let mut asks = braking_node(&starting.node);
         let (near, far) = tokio::io::duplex(1 << 16);
