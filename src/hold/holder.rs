@@ -2281,20 +2281,39 @@ mod kept {
         /// so they are set as they were when it was opened: a program
         /// ended by a signal put nothing back, and one that had the
         /// terminal hand each key over as typed left the next start
-        /// one that echoed nothing and read no line (our council
-        /// 000135 of 10 December 2026). What was typed and not read
-        /// is kept, as it was before: a person types on while a
-        /// program starts again.
+        /// one that read no line (our council 000135 of 10 December
+        /// 2026). What was typed and not read is kept, as it was
+        /// before: a person types on while a program starts again.
+        ///
+        /// Its echo alone is left off where the last program left it
+        /// off. A program that draws each key itself, ended and
+        /// started again as a session moved in place is, takes a
+        /// while to turn the echo off again, and a terminal set
+        /// echoing meanwhile showed every key typed in that while as
+        /// stray words in the person's window, which nothing draws
+        /// over. The cost: a program that reads by the line and sets
+        /// no modes of its own, started after one that left the echo
+        /// off, reads each line and shows none of it, as it did
+        /// before the modes were set at all.
         pub(super) fn start(
             &self,
             command: tokio::process::Command,
             _size: Size,
         ) -> io::Result<tokio::process::Child> {
-            use rustix::termios::{OptionalActions, tcsetattr};
-            if let Some(modes) = &self.modes {
+            use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
+            if let Some(opened) = &self.modes {
+                let mut modes = opened.clone();
+                // Unread, it is set echoing as it was opened.
+                let silent = tcgetattr(&self.pts)
+                    .is_ok_and(|now| !now.local_modes.contains(LocalModes::ECHO));
+                if silent {
+                    modes
+                        .local_modes
+                        .remove(LocalModes::ECHO | LocalModes::ECHONL);
+                }
                 // A terminal that takes no modes starts its program
                 // as it is, which is what every start did before.
-                let _ = tcsetattr(&self.pts, OptionalActions::Now, modes);
+                let _ = tcsetattr(&self.pts, OptionalActions::Now, &modes);
             }
             on_end(command, self.pts.as_fd())
         }
