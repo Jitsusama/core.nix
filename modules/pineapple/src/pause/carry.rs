@@ -4,7 +4,7 @@
 //! its own stops folder, and the readers run on this machine alone.
 //!
 //! What a machine was last given is kept under `carried/`, one file for
-//! each stop, so a stop is written there once, and again only when its
+//! each stop (`note.rs`), so a stop is written there once, and again only when its
 //! record here changes: when Joel resumes, narrows or widens it, or
 //! presses Stop over it once resumed. A stop standing goes to each
 //! machine mycelium lists a session on, and to the
@@ -64,8 +64,9 @@
 //! the run, and holding the machines would keep every later stop from
 //! them too. A record a machine's node refused is held back the same
 //! way, alone: the node answered, of that record, and a refusal may
-//! last, as of a copy sent before the one it holds while the clock
-//! here is behind it. A node whose folder is full of stops that stand
+//! last, as of a copy sent before the one it holds, where the note of
+//! what was sent is lost and the clock here is behind it. A node whose
+//! folder is full of stops that stand
 //! refuses each stop after them so, every one held alone and asked
 //! again each minute, until one of those it holds is resumed. What a give
 //! that landed couldn't note, as on a full disk, is kept in memory in
@@ -121,7 +122,6 @@
 //! by its own node, which each machine is asked first (`node.rs`).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
 use std::io;
 use std::path::Path;
 
@@ -133,12 +133,15 @@ use super::{Plan, Runs, quoted};
 mod kept;
 mod look;
 pub(super) mod node;
+mod note;
 mod waits;
 
 use kept::{gone, kept_no_longer, live, stands};
 pub use look::Looking;
 use node::Act;
 pub use node::copy;
+use note::Note;
+pub use note::unreached;
 pub use waits::WAITS;
 use waits::Waiting;
 
@@ -210,8 +213,8 @@ pub struct Carrier {
     /// in memory only, since a restart
     /// trying each once more costs a run a machine.
     alone: BTreeMap<(String, String), u64>,
-    /// What each machine holds of each stop whose note couldn't be
-    /// written, by the stop's name, as it would have been noted: none for
+    /// What is noted of each stop whose note couldn't be written, by
+    /// the stop's name, as it would have been noted: no machine for
     /// one that couldn't be forgotten. It stands for the note until the
     /// note can be written. Kept in memory only: a restart gives a
     /// standing stop once more to each machine listed then, but a resume
@@ -219,7 +222,7 @@ pub struct Carrier {
     /// as a laptop asleep, is never given it, as before any memory was
     /// kept. The journal's line from before the restart is the only
     /// record of it.
-    unwritten: BTreeMap<String, Vec<(Reached, Value)>>,
+    unwritten: BTreeMap<String, Note>,
     /// The machines known to take a run rather than an act of their
     /// node, each asked its run at once (`node.rs`).
     takers: node::Takers,
@@ -388,14 +391,33 @@ impl Carrier {
         self.alone.insert((machine.to_owned(), name.to_owned()), at);
     }
 
-    /// What each machine holds of the stop kept under `name`: as noted
-    /// under `state`, or as it would have been where that couldn't be
-    /// written.
-    fn given(&self, state: &Path, name: &str) -> Vec<(Reached, Value)> {
+    /// What is noted of the stop kept under `name`: under `state`, or
+    /// as it would have been where that couldn't be written.
+    fn given(&self, state: &Path, name: &str) -> Note {
         self.unwritten
             .get(name)
             .cloned()
-            .unwrap_or_else(|| given(state, name))
+            .unwrap_or_else(|| Note::read(state, name))
+    }
+
+    /// Notes, before the stop kept under `name` is put to `lacking`,
+    /// each of them `note` doesn't name, as one that may hold it, and
+    /// when its next copy says it was sent: no sooner than now, and
+    /// later than the last put for it, whatever the clock reads
+    /// (`note.rs`). A note that can't be written is unsaid here: the
+    /// give's own note, written once it has answered, says so and is
+    /// kept in memory in its place.
+    fn owed(here: Here<'_>, runs: &dyn Runs, name: &str, note: &mut Note, lacking: &[Reached]) {
+        if lacking.is_empty() {
+            return;
+        }
+        for target in lacking {
+            if note.holds(&target.machine).is_none() {
+                note.machines.push((target.clone(), Value::Null));
+            }
+        }
+        note.sent = reach::now_from(runs, here.at).max(note.sent.saturating_add(1));
+        let _ = note.keep(here.state, name);
     }
 
     /// Keeps `noted`, what writing `held` for the stop kept under `name`
@@ -405,7 +427,7 @@ impl Carrier {
         &mut self,
         name: &str,
         gift: Gift,
-        held: Vec<(Reached, Value)>,
+        held: Note,
         noted: &io::Result<()>,
     ) -> Option<Carried> {
         match noted {
@@ -415,7 +437,7 @@ impl Carrier {
             }
             Err(error) => {
                 self.unwritten.insert(name.to_owned(), held);
-                Some(unnoted(name, gift, error))
+                Some(note::unnoted(name, gift, error))
             }
         }
     }
@@ -500,8 +522,9 @@ impl Carrier {
         record: &Value,
         machines: &[Reached],
     ) -> Vec<Carried> {
-        let mut held = self.given(here.state, name);
-        let mut targets: Vec<Reached> = held.iter().map(|(reached, _)| reached.clone()).collect();
+        let mut note = self.given(here.state, name);
+        let held = note.machines.iter();
+        let mut targets: Vec<Reached> = held.map(|(reached, _)| reached.clone()).collect();
         if stands(record) {
             targets.extend(machines.iter().cloned());
         }
@@ -513,27 +536,24 @@ impl Carrier {
         let lacking: Vec<Reached> = one_each(&targets)
             .into_iter()
             .filter(|target| {
-                let holds = held
-                    .iter()
-                    .find(|(reached, _)| reached.machine == target.machine)
-                    .map(|(_, holds)| holds);
-                holds != Some(record) && !self.waits(&target.machine, here.at, gift, name)
+                note.holds(&target.machine) != Some(record)
+                    && !self.waits(&target.machine, here.at, gift, name)
             })
             .collect();
+        Self::owed(here, runs, name, &mut note, &lacking);
         let kept = Act::Keep(record);
-        let answers = node::give(here, runs, &lacking, name, kept, &mut self.takers);
+        let sent = &mut note.sent;
+        let answers = node::give(here, runs, &lacking, name, kept, &mut self.takers, sent);
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
         let mut waiting = false;
         for target in one_each(&targets) {
-            let unheld = !held
-                .iter()
-                .any(|(reached, _)| reached.machine == target.machine);
+            let unheld = note.holds(&target.machine).is_none();
             if unheld && self.waits(&target.machine, here.at, gift, name) {
                 // A machine waiting to be tried again after another stop
                 // is noted as lacking this one too, so Joel's row names it
                 // until it takes it.
-                held.push((target.clone(), Value::Null));
+                note.machines.push((target.clone(), Value::Null));
                 waiting = true;
             }
         }
@@ -549,8 +569,9 @@ impl Carrier {
             } else {
                 Value::Null
             };
-            held.retain(|(reached, _)| reached.machine != target.machine);
-            held.push((target.clone(), holds));
+            note.machines
+                .retain(|(reached, _)| reached.machine != target.machine);
+            note.machines.push((target.clone(), holds));
             carried.push(Carried {
                 name: name.to_owned(),
                 machine: target.machine,
@@ -559,8 +580,8 @@ impl Carrier {
             });
         }
         if waiting || !carried.is_empty() || self.unwritten.contains_key(name) {
-            let noted = keep_given(here.state, name, &held);
-            carried.extend(self.noted(name, gift, held, &noted));
+            let noted = note.keep(here.state, name);
+            carried.extend(self.noted(name, gift, note, &noted));
         }
         carried
     }
@@ -569,12 +590,15 @@ impl Carrier {
     /// given to, since it is kept here no longer, and forgets each machine
     /// it was taken from.
     fn take_away(&mut self, here: Here<'_>, runs: &mut dyn Runs, name: &str) -> Vec<Carried> {
-        let (mut kept, taking): (Vec<_>, Vec<_>) = self
-            .given(here.state, name)
+        let note = self.given(here.state, name);
+        let mut sent = note.sent;
+        let (mut kept, taking): (Vec<_>, Vec<_>) = note
+            .machines
             .into_iter()
             .partition(|(target, _)| self.waits(&target.machine, here.at, Gift::Removal, name));
         let targets: Vec<Reached> = taking.iter().map(|(target, _)| target.clone()).collect();
-        let answers = node::give(here, runs, &targets, name, Act::Drop, &mut self.takers);
+        let takers = &mut self.takers;
+        let answers = node::give(here, runs, &targets, name, Act::Drop, takers, &mut sent);
         let answered = answered_at(here, runs);
         let mut carried = Vec::new();
         for ((target, holds), answer) in taking.into_iter().zip(answers) {
@@ -600,10 +624,14 @@ impl Carrier {
         if carried.is_empty() && !self.unwritten.contains_key(name) {
             return carried;
         }
-        let noted = if kept.is_empty() {
-            forget_given(here.state, name)
+        let kept = Note {
+            machines: kept,
+            sent,
+        };
+        let noted = if kept.machines.is_empty() {
+            note::forget(here.state, name)
         } else {
-            keep_given(here.state, name, &kept)
+            kept.keep(here.state, name)
         };
         carried.extend(self.noted(name, Gift::Removal, kept, &noted));
         carried
@@ -668,22 +696,6 @@ fn answered_at(here: Here<'_>, runs: &dyn Runs) -> u64 {
     runs.now_ms().unwrap_or(here.at).max(here.at)
 }
 
-/// What a give answers when what each machine was given couldn't be noted:
-/// it is kept in memory in the note's place, and written at each look
-/// until it can be.
-fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
-    Carried {
-        name: name.to_owned(),
-        machine: String::new(),
-        gift,
-        failed: Some(format!(
-            "couldn't note what was given under the state folder's {CARRIED}/, so it is \
-             kept in mind until that takes a write, and a restart before then may leave a \
-             resume or an end ungiven: {error}"
-        )),
-    }
-}
-
 /// Each machine once, as first found, since a machine keeps one stops
 /// folder however many realms it joins.
 fn one_each(machines: &[Reached]) -> Vec<Reached> {
@@ -694,61 +706,4 @@ fn one_each(machines: &[Reached]) -> Vec<Reached> {
         }
     }
     each
-}
-
-/// What each machine was given of the stop `name`, as last noted; null
-/// for one whose give failed, which may hold it or not.
-fn given(state: &Path, name: &str) -> Vec<(Reached, Value)> {
-    let kept = fs::read_to_string(state.join(CARRIED).join(format!("{name}.json")))
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok());
-    kept.as_ref()
-        .and_then(|kept| kept["machines"].as_array())
-        .into_iter()
-        .flatten()
-        .filter_map(|one| Some((Reached::from_kept(one)?, one.get("holds")?.clone())))
-        .collect()
-}
-
-/// Each machine that couldn't take the stop kept here under `name` when
-/// last given it, by name, so Joel's row can say his agents there may not
-/// have stopped; none once each has taken it.
-#[must_use]
-pub fn unreached(state: &Path, name: &str) -> Vec<String> {
-    let mut machines: Vec<String> = given(state, name)
-        .into_iter()
-        .filter(|(_, holds)| holds.is_null())
-        .map(|(reached, _)| reached.machine)
-        .collect();
-    machines.sort();
-    machines.dedup();
-    machines
-}
-
-/// Notes what each machine was given of the stop `name`, written whole
-/// and renamed into place.
-fn keep_given(state: &Path, name: &str, given: &[(Reached, Value)]) -> io::Result<()> {
-    let folder = state.join(CARRIED);
-    fs::create_dir_all(&folder)?;
-    let machines: Vec<Value> = given
-        .iter()
-        .map(|(reached, holds)| {
-            let mut one = reached.kept();
-            one["holds"] = holds.clone();
-            one
-        })
-        .collect();
-    let path = folder.join(format!("{name}.json"));
-    let written = path.with_extension("new");
-    fs::write(&written, format!("{:#}\n", json!({ "machines": machines })))?;
-    fs::rename(&written, &path)
-}
-
-/// Forgets what each machine was given of the stop `name`, once none
-/// holds it.
-fn forget_given(state: &Path, name: &str) -> io::Result<()> {
-    match fs::remove_file(state.join(CARRIED).join(format!("{name}.json"))) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-        _ => Ok(()),
-    }
 }

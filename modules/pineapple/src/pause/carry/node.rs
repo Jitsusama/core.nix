@@ -55,17 +55,20 @@
 //! orders what a node is asked: a keep put and not answered may be
 //! taken after the resume that followed it, and a drop would leave
 //! nothing there to refuse it, so the machine would stand stopped by a
-//! stop already resumed. Each copy therefore says when it was sent, by
-//! this machine's clock, and a node refuses a keep sent before the
+//! stop already resumed. Each copy therefore says when it was sent,
+//! and a node refuses a keep sent before the
 //! record it holds under that id, whichever it took first. A stop
 //! pressed again over its resume is sent later than the resume, and is
-//! kept over it. The order is this machine's clock's, so it holds only
-//! while that never steps back. Should it, a keep is refused until the
-//! clock passes what the node holds, and is asked again each minute as
-//! any refused: for as long as the step, a resume leaves the machine
-//! stopped, and a stop pressed again over its resume doesn't stand
-//! there. And a keep put before the step and not answered, landing
-//! after one sent since, is kept over it. A refusal is that record's
+//! kept over it. The order is the one the copies were put in here, not
+//! the clock's: each is stamped as the clock reads and never sooner
+//! than one past the last put for its stop, which is noted before it
+//! is put (`note.rs`), so a clock stepped back misorders nothing while
+//! the note is kept. Joel's stop on everything, which isn't carried
+//! from here, notes the same in its pause's record
+//! (src/pause/beyond.rs). Where the note is lost, as with a state folder
+//! put back, the clock alone orders them: a keep is then refused until
+//! the clock passes what the node holds, and is asked again each
+//! minute as any refused. A refusal is that record's
 //! alone, so it holds no other stop back from the machine. A node
 //! counts every record in its folder against a bound, and at it makes
 //! room by taking away the resumed record sent longest ago, so no
@@ -145,8 +148,9 @@ const COPIED: [&str; 7] = [
     "id", "shadow", "said_by", "where", "words", "reaches", "resumed",
 ];
 
-/// The field of a copy that says when it was sent, in milliseconds by
-/// this machine's clock: what a node orders the keeps of one id by.
+/// The field of a copy that says when it was sent, in milliseconds as
+/// this machine's clock reads or one past the last sent for its stop,
+/// whichever is later: what a node orders the keeps of one id by.
 const SENT: &str = "sent";
 
 /// The most characters of a stop's words a copy holds as they were
@@ -346,7 +350,8 @@ fn ended(why: &str) -> Option<i32> {
 /// act is then what there is to mend. A machine among `takers` is
 /// asked the run alone, beside its lot's acts; one whose run does the
 /// act its node left to it joins them, and one of them whose run
-/// fails is one no longer.
+/// fails is one no longer. No copy says it was sent sooner than
+/// `sent`, which is left as when the last lot's say they were.
 pub(super) fn give(
     here: Here<'_>,
     runs: &mut dyn Runs,
@@ -354,6 +359,7 @@ pub(super) fn give(
     name: &str,
     act: Act<'_>,
     takers: &mut Takers,
+    sent: &mut u64,
 ) -> Vec<Result<(), Failed>> {
     let Some(mycelium) = &here.plan.mycelium else {
         let unnamed = "this machine names no mycelium to reach it";
@@ -372,8 +378,10 @@ pub(super) fn give(
     let mut answers = Vec::new();
     for lot in at.chunks(AT_ONCE) {
         // Read as each lot is put, so a lot that follows one that hung
-        // isn't stamped as sent before the hang.
-        let sent = reach::now_from(runs, here.at);
+        // isn't stamped as sent before the hang, and never sooner than
+        // the lot before it or the floor the note keeps.
+        *sent = reach::now_from(runs, here.at).max(*sent);
+        let sent = *sent;
         let mut run = |one: &Reached| {
             let script = script.get_or_insert_with(|| match act {
                 Act::Keep(record) => super::script(name, record, here.host),

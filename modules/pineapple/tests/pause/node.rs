@@ -18,6 +18,7 @@ use super::{Machine, asked_with, json, machine, plan, scratch};
 
 mod all;
 mod refused;
+mod sent;
 mod takers;
 
 /// The name the stop of these cases is kept under here.
@@ -79,7 +80,7 @@ fn a_stop_is_kept_by_a_rooms_own_node_and_run_only_where_the_act_isnt_for_the_ma
     let mut here = machine();
     let mut carrier = Carrier::default();
 
-    let gives = look(&mut carrier, &named, &state, 0, &mut here);
+    let gives = look(&mut carrier, &named, &state, 1_000, &mut here);
 
     assert_eq!(
         gives,
@@ -100,7 +101,7 @@ fn a_stop_is_kept_by_a_rooms_own_node_and_run_only_where_the_act_isnt_for_the_ma
             "words": "<@U0JOEL0001> pineapple override on this PR, it's queued",
             "reaches": ["pr:owner/name#12"],
             "resumed": null,
-            "sent": 0,
+            "sent": 1_000,
             "carried_from": "here",
         })),
         "the room's node keeps what a guard reads of it, under the name it is kept by \
@@ -115,7 +116,7 @@ fn a_stop_is_kept_by_a_rooms_own_node_and_run_only_where_the_act_isnt_for_the_ma
         "each machine is asked the act, once: {:?}",
         here.asked
     );
-    let handed = format!("mycelium stops keep -- room {}", copy(NAME, &record, 0));
+    let handed = format!("mycelium stops keep -- room {}", copy(NAME, &record, 1_000));
     assert!(
         here.asked.contains(&handed),
         "the room is asked by its name, with the copy: {:?}",
@@ -222,67 +223,6 @@ fn a_resume_goes_to_a_room_as_a_keep_of_the_stop_resumed_and_never_as_a_drop() {
         ),
         (2, &json!(["everything"]), &Value::Null, &json!(10_000)),
         "standing again, and changed, it is kept over its resume as sent after it: {stands:?}"
-    );
-}
-
-#[test]
-fn a_keep_sent_before_the_copy_a_node_holds_is_refused_alone_and_asked_again_each_minute() {
-    let state = scratch("node-clock");
-    let record = heard("slack:C1:1.000000");
-    keep(&state, NAME, &record);
-    let named = naming(&["room"]);
-    let mut here = machine();
-    let mut carrier = Carrier::default();
-    let ahead = 5 * AGAIN_MS;
-    look(&mut carrier, &named, &state, ahead, &mut here);
-    let mut widened = record.clone();
-    widened["reaches"] = json!(["everything"]);
-    keep(&state, NAME, &widened);
-    keep(&state, LATER, &heard("slack:C2:2.000000"));
-    let refused = |sent: u64| {
-        let failed = format!(
-            "mycelium: refused: the record of that id there was sent at {ahead}, later \
-             than this one's {sent} (exit status: 65)"
-        );
-        Carried {
-            failed: Some(failed),
-            ..gave(NAME, "room", Gift::Stop)
-        }
-    };
-
-    // The clock here stepped back between the looks.
-    let gives = look(&mut carrier, &named, &state, 5_000, &mut here);
-
-    assert_eq!(
-        gives[0],
-        refused(5_000),
-        "the node holds a copy sent later, so it refuses this one, and that is told"
-    );
-    assert_eq!(
-        kept_on(&here, "room").map(|kept| kept["reaches"].clone()),
-        Some(record["reaches"].clone()),
-        "and the copy it holds is left as it was"
-    );
-    let later = ("room".to_owned(), LATER.to_owned());
-    assert_eq!(
-        here.kept.get(&later).map(|kept| kept["sent"].clone()),
-        Some(json!(5_000)),
-        "the refusal is that record's alone: a stop heard since, given after it in the \
-         same look, is kept by the room all the same"
-    );
-    let again = look(&mut carrier, &named, &state, 5_000 + AGAIN_MS, &mut here);
-    assert_eq!(
-        (again.as_slice(), carrier.again_in("room", Gift::Stop, NAME)),
-        (&[refused(5_000 + AGAIN_MS)][..], Some(AGAIN_MS)),
-        "a minute on, the clock still short of what the node holds, it is asked again, \
-         refused again and due in a minute more"
-    );
-    look(&mut carrier, &named, &state, ahead + AGAIN_MS, &mut here);
-    assert_eq!(
-        kept_on(&here, "room").map(|kept| (kept["reaches"].clone(), kept["sent"].clone())),
-        Some((json!(["everything"]), json!(ahead + AGAIN_MS))),
-        "asked once the clock is past what the node held, the stop is kept as it now \
-         stands"
     );
 }
 
@@ -459,6 +399,11 @@ fn machines_are_asked_a_lot_at_a_time_each_lots_runs_following_its_acts() {
             .map(|(second, first)| second - first),
         Some(10 * between),
         "each lot's copies say they were sent as that lot was put, after every ask before it"
+    );
+    assert_eq!(
+        json(&state.join(format!("carried/{NAME}.json")))["sent"].as_u64(),
+        sent_to(&here, "away"),
+        "and what is noted of the stop is when the last of them says it was"
     );
 }
 

@@ -436,9 +436,20 @@ fn steps(
     };
     let mut took = vec![here(host, &id, failed)];
     let mut machines_left = Vec::new();
+    // Each copy of the resume says it was sent as the clock reads, and
+    // later than the last copy of this stop noted as sent, which is
+    // the stop's own or an earlier try's of this: a node takes it over
+    // what it holds whatever the clock here read between them.
+    let later = paused["sent"]
+        .as_u64()
+        .map_or(0, |sent| sent.saturating_add(1));
     for machine in &machines {
         let one = match &said {
-            Some(said) if !stands => beyond::elsewhere(plan, runs, machine, said, "resume", at),
+            Some(said) if !stands => {
+                let sent = reach::now_from(runs, at).max(later);
+                paused["sent"] = json!(sent.max(paused["sent"].as_u64().unwrap_or_default()));
+                beyond::elsewhere(plan, runs, machine, said, "resume", at, sent)
+            }
             _ => Took {
                 machine: machine.machine.clone(),
                 failed: vec![unasked.to_owned()],
@@ -507,7 +518,7 @@ mod tests {
             asked: true,
         };
         let said = json!({"id": "stop-all-2"});
-        let unreached = beyond::elsewhere(&plan, &mut runs, &at, &said, "stop", 1);
+        let unreached = beyond::elsewhere(&plan, &mut runs, &at, &said, "stop", 1, 1);
         assert_eq!(
             (marked, unreached),
             (
