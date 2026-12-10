@@ -215,6 +215,15 @@
 # Btrfs is a moved folder a subvolume's root, which a second move must
 # find before it leaves a copy past its days where it stands, and only
 # an account's own manager shows the hour's timer armed,
+# then by 182 that day for a mounted image copied where it stands: only a
+# real mount shows a build that holds the folder stopping the unmount,
+# the folder mounted again with what it held once none does, a verb
+# waiting on the lock another holds, a filesystem still live under
+# another mount namespace or a lazy unmount keeping its one loop device,
+# a device nothing has open let go, one over a part of the file left,
+# one another driver has claimed failing a start, and a let-go ended
+# while it copies, by a signal or its unit's stop, waiting that out and
+# mounting the folder as it was, through a device opened meanwhile,
 # and duplicated lines lowered that day to the 10762 counted, below the
 # figure they were held at.
 # `held` is the most each may count, and `setOn` the day it was set, so a
@@ -233,7 +242,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47446;
+    vm-test-lines = 47628;
   };
   setOn = {
     duplicated-lines = "2026-12-10";
