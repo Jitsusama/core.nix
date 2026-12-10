@@ -27,7 +27,7 @@ pub(super) const WEIGHED: &str = r#"{"Ok":"Weighed"}"#;
 /// JSON, or leaves it unanswered where there is none. Each ask
 /// comes back to the test as it was handed. Said by its words, as a
 /// node from before the ask would hear them.
-async fn weighs_beside(
+pub(super) async fn weighs_beside(
     room: &Shared<Memory>,
     machine: &str,
     reply: Option<&'static str>,
@@ -87,7 +87,7 @@ pub(super) async fn weighs_when_told(
 
 /// Has kestrel have said, in what skiff keeps in `dir`, that heron
 /// was given the quest of skiff's seat, as it said of tern.
-fn heron_given(dir: &Path) {
+pub(super) fn heron_given(dir: &Path) {
     let state = dir.join("places").join("state");
     let mark = state.join("siblings").join("heron").join(QUEST);
     fs::create_dir_all(&mark).expect("the mark's folder");
@@ -119,7 +119,7 @@ pub(super) fn asks_tern() -> Request {
 }
 
 /// Why `told` was refused, where it was.
-fn refused(told: &Answer) -> &str {
+pub(super) fn refused(told: &Answer) -> &str {
     match told {
         Answer::Err(why) => why,
         Answer::Refused(refused) => &refused.why,
@@ -298,7 +298,7 @@ async fn a_room_beside_that_answers_nothing_in_time_is_carried_no_seat() {
 }
 
 /// The carry of skiff's seat to heron that a program on kestrel asks.
-fn asks_heron() -> Request {
+pub(super) fn asks_heron() -> Request {
     let said = json!({"CarryAsked": {
         "quest": QUEST, "to": "heron", "from": "kestrel", "unit": "mover.service", "why": WHY,
     }});
