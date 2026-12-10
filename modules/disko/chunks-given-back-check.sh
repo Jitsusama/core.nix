@@ -131,7 +131,8 @@ expect "" 0 "a night with nothing to balance needs nowhere to keep a step's word
 # cases can't be tried as root, and one of them is all that holds the
 # exit of a night that couldn't look in a folder: the check fails there
 # and says why, where passing them over left a green nothing had earned.
-if [ "$(id -u)" -eq 0 ]; then
+account=$(id -u)
+if [ "$account" -eq 0 ]; then
   echo "this check is an account's to run: root writes and looks where the mode says" \
     "nobody may, so a night with nowhere to keep a step's words and one with a" \
     "folder it can't look in for a mark can't be tried as root" >&2
@@ -619,8 +620,8 @@ expect_said "up to 10% full moved 4 chunks, counting any of the system's, leavin
 for beside in "8388608 4194304" "100 10" unsaid; do
   disk 950 50 "m10 8xmost" "m10 8x3" "m25 5"
   metadata 48 22
-  # shellcheck disable=SC2086 # The two figures are two words.
-  system $beside
+  read -r beside_held beside_filled <<<"$beside" || true
+  system "$beside_held" "$beside_filled"
   give
   expect "m10 m10 m25 " 0 "a metadata step that says its most with no system chunk didn't run out"
   expect_said "up to 10% full moved 4 chunks, counting any of the system's, leaving 18 GiB empty" \

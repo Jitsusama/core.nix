@@ -215,9 +215,19 @@
       ];
       waits = other: lib.any (link: lib.elem "chunks-given-back.service" other.${link}) links;
       unlinked = lib.genAttrs links (_: [ ]);
+      # Each way of naming it is tried by its own name, so one left out
+      # of those read isn't left out of those tried with it.
       named =
         !waits unlinked
-        && lib.all (link: waits (unlinked // { ${link} = [ "chunks-given-back.service" ]; })) links;
+        && lib.all (link: waits (unlinked // { ${link} = [ "chunks-given-back.service" ]; })) [
+          "after"
+          "requires"
+          "requisite"
+          "bindsTo"
+          "wants"
+          "partOf"
+          "upholds"
+        ];
       units = machine.config.systemd.services // machine.config.systemd.targets;
       waiting = lib.attrNames (lib.filterAttrs (_: waits) units);
       # The script's own name for another folder of runtime folders is
