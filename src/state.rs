@@ -685,4 +685,30 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn the_claimant_held_is_told_where_the_first_of_its_id_was_given() {
+        // A test lead's row of 10 December 2026: the one held of an id
+        // takes the place its first claimant had in the order given,
+        // not its own, so what a watch is told keeps that order.
+        let mut state = State::default();
+        let told = state.set_sessions(vec![
+            claimant("a", "kestrel", Standing::Ended),
+            claimant("b", "tern", Standing::Busy),
+            claimant("a", "skiff", Standing::Busy),
+        ]);
+        let told: Vec<(&str, &str)> = (told.iter())
+            .filter_map(|event| match event {
+                Event::SessionChanged { session } => {
+                    Some((session.id.as_str(), session.machine.as_str()))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            told,
+            [("a", "skiff"), ("b", "tern")],
+            "skiff's a, held, is told first, where kestrel's a was given"
+        );
+    }
 }
