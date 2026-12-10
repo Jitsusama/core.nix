@@ -14709,6 +14709,12 @@ onLinux {
         lib.filter (mark: !marked mark (builtins.readFile call.file)) call.marks
       )
     ) calls;
+    # What is said where a mark is gone from the file its row names.
+    moved =
+      "Calls to mycelium are no longer as modules/mycelium/callers.nix holds them: "
+      + lib.concatStringsSep "; " unmarked
+      + ". Change each call's row to the call as it is now, "
+      + "and the call too if the lock refuses it.";
     # A table for each caller's file, a line a call, as the script reads it.
     tables = lib.mapAttrs (
       _file: own:
@@ -14785,12 +14791,7 @@ onLinux {
         + "modules/mycelium/sources.nix names ${lib.concatStringsSep " " sources} and the states "
         + "mycelium takes are ${lib.concatStringsSep " " states}"
       );
-      assert lib.assertMsg (unmarked == [ ]) (
-        "Calls to mycelium are no longer as modules/mycelium/callers.nix holds them: "
-        + lib.concatStringsSep "; " unmarked
-        + ". Change each call's row to the call as it is now, "
-        + "and the call too if the lock refuses it."
-      );
+      assert lib.assertMsg (unmarked == [ ]) moved;
       pkgs.runCommandLocal "mycelium-takes-its-callers-words" { } ''
         failed=
         ${asks}
@@ -14798,6 +14799,19 @@ onLinux {
         [ -z "$failed" ]
         touch $out
       '';
+
+    # Each call's marks are in the file its row in callers.nix names, asked
+    # apart from the locked program. The check above asks the same first,
+    # but builds mycelium, so it waits for a gate or the net; this one reads
+    # the tree's text alone, so `merge-net ready` builds it at what a head
+    # lands as (tools/merge-net/at-the-merge.txt), which is where a row and
+    # the file it marks meet when two changes moved them apart. On 10
+    # December a lock added two rows marking pineapple's calls, a change cut
+    # before it rewrote those calls, each passed its own gate, and main's
+    # check of its callers' words stopped evaluating at the second merge.
+    every-call-to-mycelium-is-where-its-row-says =
+      holds "every-call-to-mycelium-is-where-its-row-says" moved
+        (unmarked == [ ]);
 
     # The script that runs each saying is held too
     # (tests/takes-each-receptor-s-say.sh): on a stand-in mycelium that
