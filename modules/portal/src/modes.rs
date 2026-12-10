@@ -814,7 +814,8 @@ impl Modes {
             }
             return again;
         }
-        let escape = key.code == KeyCode::Esc && !keys::stops_typing(key, self.tells());
+        // The Escape that takes the keys never comes this far.
+        let escape = key.code == KeyCode::Esc;
         if !again && !escape && key.code != KeyCode::Enter {
             self.asked = None;
             self.unseen = None;

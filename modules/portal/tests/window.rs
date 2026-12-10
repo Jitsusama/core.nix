@@ -423,6 +423,10 @@ fn a_terminal_that_can_t_tell_shift_escape_is_named_the_chord_it_delivers() {
         rows[23], " Ctrl+\\ Ctrl+N normal",
         "the line under the cell"
     );
+    // Escape stays the cell's there, said back by it, and the keys too.
+    running.press(KeyCode::Esc, KeyModifiers::NONE);
+    let rows = running.until("Escape said back by the cell", |rows| rows[1] == "^[");
+    assert_eq!(rows[23], " Ctrl+\\ Ctrl+N normal", "the keys stayed its");
     // And the chord it names is one it takes.
     running.press(KeyCode::Char('\\'), KeyModifiers::CONTROL);
     running.press(KeyCode::Char('n'), KeyModifiers::CONTROL);
