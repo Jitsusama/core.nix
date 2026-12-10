@@ -295,7 +295,11 @@ at what the head lands as, the head itself where it holds main and else
 the commit merging it into main makes, and refuses a head they fail at:
 each judges the whole tree, so two changes that touch no file of each
 other's can fail one together, as two did the held count of repeated
-lines on 7 December. They are built on the asking machine, in seconds
+lines on 7 December. On 10 December a lock's new rows of
+`modules/mycelium/callers.nix` and a change that rewrote the calls they
+marked did the same to the check that reads those rows, so
+`every-call-to-mycelium-is-where-its-row-says`, which reads the rows'
+marks and builds no mycelium, is on the list. They are built on the asking machine, in seconds
 where its store holds code-health as the tree builds it and in minutes
 where it doesn't, the build stopped at fifteen minutes, or at thirty
 seconds for each check it builds where that is longer, up to an hour, however
