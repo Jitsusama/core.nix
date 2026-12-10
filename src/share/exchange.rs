@@ -38468,12 +38468,14 @@ mod tests {
     }
 
     /// Has `machine` hold [`QUEST`] as a build did that kept nothing
-    /// of what a file landed as: its ledger holds none of it, nor
-    /// the size and time any file was last read at, so its next look
-    /// reads each file, marks it whole and holds it as changed here.
+    /// of what a file landed as, nor of any file weighed since: its
+    /// ledger holds neither, nor the size and time any file was last
+    /// read at, so its next look reads each file, marks it whole and
+    /// holds it as changed here.
     fn forgets_what_landed(machine: &Machine) {
         let mut held = machine.places.ledgers().hold(QUEST).expect("held");
         held.ledger.landed.clear();
+        held.ledger.weighed.clear();
         for entry in held.ledger.files.values_mut() {
             entry.seen = None;
         }
@@ -39126,8 +39128,9 @@ mod tests {
     // A journey this machine joined itself holds its own lines, at
     // a count of its own the other end has not seen. Held as changed
     // since, as a build that kept nothing of what it landed as held
-    // it, it stands two counts past what that end says, not one: a
-    // word from before the join lowers nothing, and the lines stand.
+    // it, it stands more than one count past what that end said
+    // before it took the join: no such word lowers it, and the
+    // lines stand.
     #[test]
     fn a_journey_joined_here_and_held_as_changed_stands_at_a_word_from_before_the_join() {
         let skiff = Machine::new("skiff");
@@ -39140,6 +39143,8 @@ mod tests {
         for _ in 0..3 {
             talk(&mut near, &mut far);
         }
+        let before = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
+        let before = before.files[JOURNEY].state();
         let named = format!("- **2026-10-27**: kept under {kestrels}/state\n");
         skiff.write(
             "JOURNEY.md",
@@ -39174,25 +39179,74 @@ mod tests {
             Standing::Newer,
             "kestrel holds the joined journey past skiff's word of before"
         );
-        let files = BTreeMap::from([(JOURNEY.to_owned(), stale)]);
-        let quest = QUEST.to_owned();
-        let mut far = kestrel.exchange(&skiff);
-        far.hear(Say::Holds { quest, files })
-            .expect("kestrel hears skiff");
-        let heard = kestrel
-            .places
-            .ledgers()
-            .read(QUEST)
-            .expect("kestrel's ledger");
-        assert_eq!(
-            heard.files[JOURNEY].state(),
-            looked,
-            "the entry stands as the look left it"
-        );
+        // Skiff's word of the journey as it began, and then of the
+        // text it wrote before the join: held with none of
+        // kestrel's own counts, the joined journey would stand at
+        // the very version of the second, under another hash, and
+        // be written over by it.
+        for word in [before, stale] {
+            let files = BTreeMap::from([(JOURNEY.to_owned(), word)]);
+            let quest = QUEST.to_owned();
+            let mut far = kestrel.exchange(&skiff);
+            far.hear(Say::Holds { quest, files })
+                .expect("kestrel hears skiff");
+            let heard = kestrel
+                .places
+                .ledgers()
+                .read(QUEST)
+                .expect("kestrel's ledger");
+            assert_eq!(
+                heard.files[JOURNEY].state(),
+                looked,
+                "the entry stands as the look left it"
+            );
+        }
         assert_eq!(
             kestrel.read("JOURNEY.md"),
             Some(joined),
             "and the joined journey with it"
+        );
+    }
+
+    // The same put-back where the other end has seen neither half,
+    // as a room given only to read stands with the machine that gave
+    // it the quest: the copy is two changes of its own past that
+    // end's word, not one, so it is not weighed, though its bytes
+    // are that end's text again.
+    #[test]
+    fn a_copy_two_changes_past_the_other_ends_word_is_left_as_it_is() {
+        let (skiff, tern, text) = names_terns_home();
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let took = tern.places.ledgers().read(QUEST).expect("tern's ledger");
+        let took = took.files[JOURNEY].version.clone();
+        forgets_what_landed(&tern);
+        tern.write("JOURNEY.md", &format!("{text}- a line of tern's\n"));
+        tern.exchange(&skiff).look().expect("tern looks");
+        tern.write("JOURNEY.md", &text);
+        tern.exchange(&skiff).look().expect("tern looks again");
+        let looked = tern.places.ledgers().read(QUEST).expect("tern's ledger");
+        let looked = looked.files[JOURNEY].state();
+        assert_eq!(
+            looked.version,
+            took.changed_on("tern").changed_on("tern"),
+            "tern holds the copy two changes of its own past what it took"
+        );
+        let files = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
+        let files = BTreeMap::from([(JOURNEY.to_owned(), files.files[JOURNEY].state())]);
+        let quest = QUEST.to_owned();
+        let mut far = tern.exchange(&skiff);
+        far.hear(Say::Holds { quest, files })
+            .expect("tern hears skiff");
+        let heard = tern.places.ledgers().read(QUEST).expect("tern's ledger");
+        assert_eq!(
+            heard.files[JOURNEY].state(),
+            looked,
+            "the entry stands as the look left it"
         );
     }
 
