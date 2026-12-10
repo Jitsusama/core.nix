@@ -21377,12 +21377,16 @@ impl<S: Store> Shared<S> {
         if there.as_ref().is_some_and(ground::starts_no_carried) {
             return Err(carried_starts_nowhere(to));
         }
-        // Of a carry the node makes to ease itself, only a room
-        // beside is asked anything before its session is told,
-        // whether it would let the arrival, and that after this; of
-        // any other machine only the start is placed, once the
-        // session has left. So one bound where that start would be
-        // refused as full is refused here, before it is kept.
+        // A carry the node makes to ease itself asks no machine
+        // whether it has room for the session before the session is
+        // told: a room beside is asked after this only whether it
+        // would let the arrival, which weighs nothing of how many
+        // sessions it holds, and of any other machine only the start
+        // is placed, once the session has left. So one bound where
+        // that start would be refused as full is refused here,
+        // before it is kept. A room's own carry to ease itself is a
+        // seat's, not taken here: it is refused a full room sooner
+        // (`has_room`, as its quest is read).
         if matches!(for_whom, ForWhom::Itself)
             && let Some(there) = &there
             && let Some(most) = self.full_now(there)

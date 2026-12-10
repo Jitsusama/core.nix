@@ -495,11 +495,14 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         .filter(|id| !crate::networks::woven::fed_by(id));
     let named = (said.addresses.into_iter()).find(|name| crate::forage::is_address(name));
     let address = named.or(by_id)?;
-    // A link carries what another machine says of its sessions, so a
-    // presence that names this machine is this machine's own, and
-    // what its body says in a link's words is its own word: read as
-    // one a link wrote, a session could name another's holder as its
-    // own. Only another machine's is read for them.
+    // A link carries what another machine says of its sessions, so
+    // what the body of a presence that names this machine says in a
+    // link's words is no machine's word of it: read as one a link
+    // wrote, a session could name another's holder as its own. Only
+    // another machine's is read for them, and one that names this
+    // machine is given none: its body's are passed over here, and
+    // this machine's holders hold no presence that names a machine
+    // ([`held_by`], [`joined_by`]).
     let far = (presence.elsewhere.as_ref()).filter(|machine| machine.as_str() != here);
     // What a link last carried is the count now only while the session
     // lives within reach: of one ended, or on a machine out of reach, it
@@ -542,14 +545,17 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
                 app_id: None,
                 joined_at: None,
             }),
-        // Its own machine's holders are read where they run; a link writes
-        // the id one keeps a session elsewhere by into its presence.
+        // A presence that names no machine is held as this machine's
+        // holders say, read where they run; a link writes the id one
+        // keeps a session elsewhere by into its presence; one that
+        // names this machine has neither.
         held: far
             .and_then(|_| presence.body.get(HELD_AS)?.as_str())
             .map(str::to_owned),
-        // Its own machine's starts are read from the node's book; a link
-        // writes the starter another machine's book names into its
-        // presence.
+        // The starter of a presence that names no machine is read from
+        // the node's book, by its hold; a link writes the starter
+        // another machine's book names into its presence; one that
+        // names this machine, held by none, has neither.
         started_by: far
             .and_then(|_| presence.body.get(STARTED_BY_AS)?.as_str())
             .map(str::to_owned),
@@ -557,9 +563,11 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         starter_quest: None,
         made_by: None,
         asked_by: None,
-        // Its own machine's holders count the terminals joined to them; a
-        // link writes what another machine's holder counts into its
-        // presence, beside the held id and only with one.
+        // This machine's holders count the terminals joined to what
+        // they hold; a link writes what another machine's holder
+        // counts into its presence, beside the held id and only with
+        // one; one that names this machine, held by none, is counted
+        // by none.
         joined: there.as_ref().map(|there| there.0),
         unjoined_since: there.and_then(|there| there.1),
         attach: None,
