@@ -28,7 +28,10 @@
 //! stop's own answer says each is asked, and their list says how
 //! each ask ended. A room this machine made that no link reaches is
 //! asked nothing, and is named too, from the book of its makes, as
-//! not known stopped ([`super::rooms_made`]).
+//! not known stopped ([`super::rooms_made`]). One that book holds
+//! gone for good, that no link reaches, is named no more and kept
+//! no more ([`Rooms::forget`]): a machine released links no more,
+//! so nothing could ask it to stop or to start again.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
@@ -425,6 +428,49 @@ impl Rooms {
         self.write(&kept)
     }
 
+    /// Whether a word is kept of any room: with no stop standing,
+    /// of one owed its resume.
+    fn keeps(&self) -> bool {
+        !self.lock().rooms.is_empty()
+    }
+
+    /// Keeps nothing more of each machine in `gone`, which the book
+    /// holds gone for good, that no link in `reached` reaches now:
+    /// neither a word of it nor what it was last put. Which those
+    /// are, in the order of their names, and whether the record,
+    /// where it changed, was written down. One a link reaches
+    /// still, as where its release failed, answers for itself and
+    /// stays.
+    ///
+    /// Taken under no room's turn, since the person's answer waits
+    /// on none: an ask of such a room out as this runs may keep it
+    /// again where the room answered before its link went, and the
+    /// next answer lets that go.
+    fn forget(
+        &self,
+        gone: &BTreeSet<String>,
+        reached: &[(String, u64)],
+    ) -> (Vec<String>, io::Result<()>) {
+        let mut kept = self.lock();
+        let linked = |machine: &str| reached.iter().any(|(one, _)| one == machine);
+        let forgotten: BTreeSet<String> = (kept.rooms.keys())
+            .chain(kept.asked.keys())
+            .filter(|machine| gone.contains(*machine) && !linked(machine))
+            .cloned()
+            .collect();
+        let before = kept.rooms.len();
+        for machine in &forgotten {
+            kept.rooms.remove(machine);
+            kept.asked.remove(machine);
+        }
+        let written = if kept.rooms.len() == before {
+            Ok(())
+        } else {
+            self.write(&kept)
+        };
+        (forgotten.into_iter().collect(), written)
+    }
+
     /// Keeps that the person said a word of `machine`'s starts by
     /// name: theirs while the stop said here stands, and otherwise
     /// owed no resume of it any more. What that changed, and whether
@@ -502,15 +548,36 @@ impl<S: Store> Shared<S> {
     /// rest, with what the last read that read the book named, and
     /// says in one word that they may be fewer than the machines
     /// made ([`Shared::made_standing`]): the person's word is done
-    /// and answered whatever the book is. No stop standing, the
-    /// book isn't read and no such word is said.
+    /// and answered whatever the book is. No stop standing, no such
+    /// word is said, and the book is read only while a room is owed
+    /// a resume, for the machines gone for good alone
+    /// ([`Shared::made_gone`]).
+    ///
+    /// What is kept of a machine the book holds gone for good, that
+    /// no link reaches, is let go before the answer is made
+    /// ([`Rooms::forget`]), and the log says so once of each: the
+    /// answer names it no more, under the stop or after the resume.
     pub(super) async fn rooms_listed(&self) -> (Vec<Reached>, Option<Short>) {
-        let (made, short) = if self.rooms.reaching() {
+        let (made, short, gone) = if self.rooms.reaching() {
             self.made_standing().await
+        } else if self.rooms.keeps() {
+            (Vec::new(), None, self.made_gone().await)
         } else {
-            (Vec::new(), None)
+            (Vec::new(), None, BTreeSet::new())
         };
-        (self.rooms.listed(&self.asks.reached_by(), &made), short)
+        let reached = self.asks.reached_by();
+        let (forgotten, written) = self.rooms.forget(&gone, &reached);
+        let here = &self.machine;
+        for machine in forgotten {
+            let named = told::plain(&machine);
+            said!(
+                "starts of {named} are kept no more as stopped with {here}'s or owed its \
+                 resume: {here}'s book holds {named} released, none made under its name \
+                 since, and no link reaches it"
+            );
+        }
+        self.rooms_kept(written);
+        (self.rooms.listed(&reached, &made), short)
     }
 
     /// Asks each machine a link here reaches now what it is owed,

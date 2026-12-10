@@ -6,13 +6,14 @@
 //! The answer is how the person reads which rooms their stop
 //! reached. These hold what the cases beside left unheld: a room
 //! that said its starts are allowed still, the order of the names,
-//! a room released while kept, which of the book's makes are named,
-//! and the book read only while a stop stands.
+//! which of the book's makes are named, and the book read only
+//! while a stop stands. A room released while kept is held beside,
+//! in `rooms_gone.rs`.
 
 use super::carried::carried;
 use super::rooms_stopped::{
-    answered, asked_and_answers, carries, lists, made_here, persons, stand, starts,
-    stopped_with_ours, works_here, wren, wren_ended,
+    answered, asked_and_answers, carries, lists, made_here, persons, stand, starts, works_here,
+    wren_ended,
 };
 use super::*;
 
@@ -57,26 +58,6 @@ async fn the_stops_answer_names_rooms_of_two_letter_cases_in_the_order_of_their_
             {"machine": "wren", "stands": "asking"},
         ]}}}),
     );
-}
-
-// A room the stop reached and stopped, let go from the book while
-// it is out of reach, is kept as this node's still: the resume
-// names it as stopped still, though no link will reach it again.
-// What is done today, not what is owed: nothing lets such a word go.
-#[tokio::test]
-async fn the_list_names_a_room_released_while_the_stop_held_it_as_stopped_still() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = works_here(dir.path());
-    let person = persons(&shared);
-    let made = made_here(&shared, "wren");
-    let mut link = carried(&shared, &carries()).await;
-    assert_eq!(starts(&person, "stop").await, stand(true));
-    stopped_with_ours(&mut link, 0).await;
-    lists(&person, &wren("stopped")).await;
-    drop(link);
-    (shared.book.released(&made, "its work ended")).expect("the release is booked");
-    assert_eq!(starts(&person, "resume").await, stand(false));
-    lists(&person, &wren("stopped-still")).await;
 }
 
 /// What the log says where the book of the machines skiff made

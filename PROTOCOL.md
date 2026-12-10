@@ -16801,7 +16801,9 @@ another of the person's own machines, reads `untold` with
 the answer says so.
 
 The machines the node made are read from its book of makes, a
-file, as the person asks, and only while the stop stands. Where
+file, as the person asks, while the stop stands; and once it is
+resumed, while a room is still owed that resume, for the machines
+gone for good alone, below. Where
 the names may be fewer than the machines made, the answer says so
 beside `rooms`, as `rooms_short`: one word, left out where the
 book read whole and always where no stop stands, so a reader from
@@ -16832,15 +16834,34 @@ between. A later node may say another word: a reader shows it as
 it was given and fails no answer for one. A make kept before makes
 named their realm is named with the realm's own.
 
+A machine the book holds released, with none made under its name
+since and none a line passed over may have made, is gone for
+good: it links no more, so nothing can ask it to stop or to start
+again. What the node keeps of one that no link reaches is let go
+as the person asks: it is struck from the record of the stop, the
+log says so once, and `rooms` names it no more, under the stop or
+after the resume. Until 10 December 2026 it was named for as long
+as the record stood, `stopped-still` for good once the person had
+resumed. One a link reaches still, as where its release failed,
+is named as it answered until that link is gone. Where the book
+isn't read as the answer is made nothing is let go: under the
+stop `rooms_short` says so, and after the resume the room reads
+`stopped-still` until a read reads the book, which the log says
+nothing of.
+
 Known wrong: the `list` and the `stop` are two asks, so a room
 stopped by name between them is kept as stopped by the node; a
 room the machine made that no link has reached since the stop was
 said is named nowhere where `rooms_short` says `book-unread` or
 `book-slow` and no read since the node started named it, and may
 be hidden where it says `book-torn`: the word says the names may
-be too few, and names no room; a room
-released while it is kept stays in the record, and
-so in `rooms`, with no link to ask it through; nothing but
+be too few, and names no room; a machine
+the book holds released that lives on all the same, and links
+again after the node let go what it kept of it, is asked as one
+never reached, so starts it holds stopped by this node's stop
+read `left` under the stop and the node's resume leaves them
+stopped, and with no stop standing it is asked nothing: they stay
+stopped until the person resumes them by name; nothing but
 `mycelium starts` reads `rooms` yet, so whatever shows the person
 their stop from `stopped` alone says nothing of a room it hasn't
 reached; and a stop that stood before a node took this build

@@ -23,7 +23,19 @@
 //! blocking threads and no end of the node: the command that runs
 //! a node leaves its runtime undropped as it stops, so nothing
 //! waits on that thread.
+//!
+//! The book also says which machines are gone for good: released,
+//! with none made under the name since. Until 10 December 2026 the
+//! node kept what its stop had stopped of such a room for as long
+//! as its record stood, and named it to the person so, though a
+//! machine released links no more and can be asked nothing. So a
+//! read that reads the book gives those too, and the node lets go
+//! what it keeps of each no link reaches
+//! ([`Shared::rooms_listed`]). For that the book is read where no
+//! stop stands as well, while a room is owed a resume
+//! ([`Shared::made_gone`]), under the same time and one read out.
 
+use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -81,6 +93,25 @@ impl Drop for Out {
     }
 }
 
+/// How a read of the book begun for the person's answer went.
+enum Read {
+    /// None was begun: one begun at an earlier answer is out still.
+    Out,
+    /// It didn't end within [`READ_WITHIN`], and is left to end.
+    Late,
+    /// The book couldn't be read, and why.
+    Unread(String),
+    /// It read the book: the machines it holds standing, how many
+    /// of its lines were passed over, and the machines it holds
+    /// gone for good ([`crate::made::Standing::let_go`]), none of
+    /// them one a line passed over may have made.
+    Ended {
+        made: Vec<String>,
+        torn: usize,
+        gone: BTreeSet<String>,
+    },
+}
+
 /// What the answer names where the book isn't read as it is made.
 /// One sentence for a node that has read the book and for one that
 /// hasn't since it started, since the log says a cause once and a
@@ -96,31 +127,89 @@ impl<S: Store> Shared<S> {
     /// ([`Short`]), said to the log once a cause, and again once
     /// the book has read whole between. Where the book isn't read
     /// now they are the ones the last read that read it named.
+    /// With them, the machines the book holds gone for good, none
+    /// where it isn't read now.
+    pub(super) async fn made_standing(&self) -> (Vec<String>, Option<Short>, BTreeSet<String>) {
+        let about = self.about_book();
+        let names = "the answer to the person's stop of agents' starts names";
+        let last = || self.rooms.reads.last();
+        match self.book_read().await {
+            Read::Out => {
+                self.said_once(
+                    &format!("{about}are read from its book still"),
+                    &format!(
+                        ", by a read begun at an earlier answer, so {names}, {LAST}, and \
+                         begins no read beside it"
+                    ),
+                );
+                (last(), Some(Short::BookSlow), BTreeSet::new())
+            }
+            Read::Late => {
+                self.said_once(
+                    &format!("{about}weren't read from its book within"),
+                    &format!(
+                        " {} seconds, so {names}, {LAST}; the read is left to end",
+                        READ_WITHIN.as_secs()
+                    ),
+                );
+                (last(), Some(Short::BookSlow), BTreeSet::new())
+            }
+            Read::Unread(why) => {
+                self.said_once(
+                    &format!("{about}couldn't be read from its book"),
+                    &format!(", so {names}, {LAST}: {why}"),
+                );
+                (last(), Some(Short::BookUnread), BTreeSet::new())
+            }
+            Read::Ended {
+                made,
+                torn: 0,
+                gone,
+            } => (made, None, gone),
+            Read::Ended { made, torn, gone } => {
+                self.said_once(
+                    &format!("{about}are read from a book with lines that couldn't be read"),
+                    &format!(
+                        ", {torn} of them, so {names} each make it could read, and maybe \
+                         fewer than {} made",
+                        self.machine
+                    ),
+                );
+                (made, Some(Short::BookTorn), gone)
+            }
+        }
+    }
+
+    /// The machines this node made that its book holds gone for
+    /// good, read where no stop stands and a room is owed a resume:
+    /// none where the book isn't read now, of which the log is told
+    /// nothing, since the answer names no room from the book then
+    /// and a room kept stays kept.
+    pub(super) async fn made_gone(&self) -> BTreeSet<String> {
+        match self.book_read().await {
+            Read::Ended { gone, .. } => gone,
+            Read::Out | Read::Late | Read::Unread(_) => BTreeSet::new(),
+        }
+    }
+
+    /// How a log line of the book of the machines made here opens.
+    fn about_book(&self) -> String {
+        format!("the machines {} made ", self.machine)
+    }
+
+    /// Reads the book for the person's answer, which is held for
+    /// it no longer than [`READ_WITHIN`]. A read that reads it
+    /// whole ends what the log said of it unread, so a cause is
+    /// said again after.
     ///
     /// One read is out at a time: while one begun at an earlier
     /// answer hasn't ended, as on a disk that stalls, this begins
     /// none and answers at once, so the person's asks never gather
     /// reads behind a disk that answers none.
-    pub(super) async fn made_standing(&self) -> (Vec<String>, Option<Short>) {
-        let about = format!("the machines {} made ", self.machine);
-        let names = "the answer to the person's stop of agents' starts names";
+    async fn book_read(&self) -> Read {
         let reads = &self.rooms.reads;
         let Some(out) = Out::begun(&reads.out) else {
-            self.said_once(
-                &format!("{about}are read from its book still"),
-                &format!(
-                    ", by a read begun at an earlier answer, so {names}, {LAST}, and begins \
-                     no read beside it"
-                ),
-            );
-            return (reads.last(), Some(Short::BookSlow));
-        };
-        let unread = |why: &str| {
-            self.said_once(
-                &format!("{about}couldn't be read from its book"),
-                &format!(", so {names}, {LAST}: {why}"),
-            );
-            (reads.last(), Some(Short::BookUnread))
+            return Read::Out;
         };
         let (book, last) = (self.book.clone(), Arc::clone(&reads.last));
         // The read keeps what it names as the last read's, whoever
@@ -136,39 +225,23 @@ impl<S: Store> Shared<S> {
                 (last.lock())
                     .unwrap_or_else(PoisonError::into_inner)
                     .clone_from(&made);
-                (made, standing.unread)
+                (made, standing.unread, standing.let_go)
             })
         });
         let Ok(read) = tokio::time::timeout(READ_WITHIN, read).await else {
-            self.said_once(
-                &format!("{about}weren't read from its book within"),
-                &format!(
-                    " {} seconds, so {names}, {LAST}; the read is left to end",
-                    READ_WITHIN.as_secs()
-                ),
-            );
-            return (reads.last(), Some(Short::BookSlow));
+            return Read::Late;
         };
         let read = read
             .map_err(|error| error.to_string())
             .and_then(|read| read.map_err(|error| error.to_string()));
         match read {
-            Ok((made, 0)) => {
-                self.unreadable.read_again(&about);
-                (made, None)
+            Ok((made, torn, gone)) => {
+                if torn == 0 {
+                    self.unreadable.read_again(&self.about_book());
+                }
+                Read::Ended { made, torn, gone }
             }
-            Ok((made, torn)) => {
-                self.said_once(
-                    &format!("{about}are read from a book with lines that couldn't be read"),
-                    &format!(
-                        ", {torn} of them, so {names} each make it could read, and maybe \
-                         fewer than {} made",
-                        self.machine
-                    ),
-                );
-                (made, Some(Short::BookTorn))
-            }
-            Err(why) => unread(&why),
+            Err(why) => Read::Unread(why),
         }
     }
 
