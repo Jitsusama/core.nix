@@ -424,31 +424,47 @@ mod tests {
                 left("studio", &[undoing::NO_RECORD]),
             ]
         };
-        let named = undoing::waits(&[undoing::NO_MYCELIUM.to_owned()], false)
-            .expect("the wait of a step left for want of a mycelium");
-        let such = undoing::said_again(named);
-        let short = said("resuming", &took("couldn't thaw a.scope: why"), None);
-        let end = format!(
-            "; mac {}{such}; studio (for s1) {}",
-            undoing::NO_MYCELIUM_THERE,
-            undoing::NO_RECORD
-        );
+        let wait = |steps: &[&str]| {
+            let steps: Vec<String> = steps.iter().map(|step| (*step).to_owned()).collect();
+            undoing::waits(&steps, false).expect("the wait of steps left for want of a mycelium")
+        };
+        let thaw = "couldn't thaw a.scope: why";
+        let beside = wait(&[thaw, undoing::NO_MYCELIUM]);
+        let such = undoing::said_again(wait(&[undoing::NO_MYCELIUM_THERE]));
         assert!(
-            such != named && short.ends_with(&end),
-            "a line no cut touches says the plan by a few words of the second \
-             machine that waits on it, with a machine owed a record after it as \
-             with none: {short}"
+            beside.contains("no try finds") && such.ends_with("until such a plan is read"),
+            "the first machine's wait says the plan and the second's points back: \
+             {beside}; {such}"
+        );
+        let short = said("resuming", &took(thaw), None);
+        assert_eq!(
+            short,
+            format!(
+                "resuming nothing fully; here {thaw}, {}{beside}; mac {}{such}; \
+                 studio (for s1) {}",
+                undoing::NO_MYCELIUM,
+                undoing::NO_MYCELIUM_THERE,
+                undoing::NO_RECORD
+            ),
+            "a line no cut touches says the plan itself of the first machine that \
+             waits on it and by a few words of the second, with a machine owed a \
+             record after them as with none"
         );
         // Steps that fit a line alone, and don't beside the words of a
         // record owed, so the cut among them is the one made for those.
         let long = format!("couldn't thaw {}.scope: why", "a".repeat(7_400));
         let took = took(&long);
         let alone = said("resuming", &took[..2], None);
+        assert!(
+            alone.chars().count() <= LINE_MOST && alone.ends_with(such),
+            "the long step is sized to fit a line alone, which then points back \
+             to the plan, and not beside the words of a record owed: a change to \
+             those words' length may want another size, {} of {LINE_MOST}",
+            alone.chars().count()
+        );
         let line = said("resuming", &took, None);
         assert!(
-            alone.chars().count() <= LINE_MOST
-                && alone.ends_with(such)
-                && !line.contains("such a plan")
+            !line.contains("such a plan")
                 && line.contains("the daemon only as it starts; studio (for s1) ")
                 && line.ends_with(undoing::NO_RECORD)
                 && line.chars().count() <= LINE_MOST,
