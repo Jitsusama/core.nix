@@ -3911,7 +3911,11 @@ fn pinned(
         return Ok(());
     }
     let why = format!("{pinned} said hello as {said}, which its way in doesn't reach");
-    if let Err(error) = store.refuse_link(pinned, &why) {
+    // Nothing is kept under the name the machine that keeps copies
+    // says, as its refusal says: why is said as the link ends.
+    if !copies::says_its_name(store, pinned)
+        && let Err(error) = store.refuse_link(pinned, &why)
+    {
         said!("why {pinned} was refused isn't kept: {error}");
     }
     Err(refusal(why))

@@ -4905,10 +4905,16 @@ fn hold_noted(
 /// node started, or else the one kept when a link last did
 /// ([`Store::named_over`]), the name [`stood_aside`] reads it stopped
 /// by, so a stop a node lays as it starts, of a machine no link has
-/// named since, ends as any other does.
+/// named since, ends as any other does. A way named as the machine
+/// that keeps copies is ([`link::copies::says_its_name`]) marks
+/// nothing: a far end over it that says that name is refused, and
+/// nothing is kept or moved under the name by any way but that
+/// machine's own dial, which names none.
 fn said_otherwise(dial: &impl Dial, store: &impl Store) {
     let kept = || dial.lasting().and_then(|way| store.named_over(&way));
-    if let Some(machine) = dial.machine().or_else(kept) {
+    if let Some(machine) = dial.machine().or_else(kept)
+        && !link::copies::says_its_name(store, &machine)
+    {
         store::no_longer_stopped(store, &machine);
     }
 }
@@ -4927,7 +4933,9 @@ fn said_otherwise(dial: &impl Dial, store: &impl Store) {
 /// stopped as out of reach; one no link over its way ever named reads as
 /// it last did. One `said` to be gone reads stopped no longer, as a
 /// way in that said anything else has it ([`said_otherwise`]), and
-/// only waits.
+/// only waits. One named as the machine that keeps copies is
+/// ([`link::copies::says_its_name`]) reads as it did, said once, and
+/// its sessions stay: nothing is kept or moved under that name.
 async fn stood_aside(
     dial: &impl Dial,
     store: &impl Store,
@@ -4956,6 +4964,17 @@ async fn stood_aside(
         named.afresh(write).await;
         return;
     };
+    if link::copies::says_its_name(store, &machine) {
+        said!(
+            "{} is said stopped, and its machine is named {machine}, the name this node is \
+             told the machine that keeps copies of the quests this machine shares says, \
+             which is reached by the dial held to a file of keys alone: nothing is kept or \
+             moved under that name",
+            dial.describe()
+        );
+        named.afresh(write).await;
+        return;
+    }
     match store::stopped_unheld(store, &machine, at, by) {
         store::StopSaid::Reads(Readiness::Stopped) => {
             said!("{machine} reads stopped till it is named afresh");
@@ -32464,6 +32483,153 @@ mod tests {
         keeping.abort();
         let said = kept(&store);
         (said.state, said.stopped)
+    }
+
+    /// A store told that wren is the name the machine that keeps
+    /// copies says, holding a record under that name from when wren
+    /// linked plainly, which reads as `state`.
+    fn told_wren_keeps_copies(state: Readiness) -> Memory {
+        let store = Memory::default();
+        store.tell_copies(Some("wren"));
+        let mut wren = fenced("wren", &["remote"]);
+        wren.declared = Some(crate::declared::Declared::default());
+        wren.state = state;
+        wren.stopped = (state == Readiness::Stopped).then(|| facts::Stopped {
+            since: 1_796_180_000,
+            said: 1_796_180_000,
+            by: "wren is TERMINATED".to_owned(),
+        });
+        store.put_machine(&wren).expect("wren is kept");
+        store
+    }
+
+    /// Whether the log comes to hold a line with any of `words` in it.
+    async fn log_says(words: &[&str]) -> bool {
+        let said = || {
+            crate::lines::said()
+                .iter()
+                .any(|line| words.iter().any(|words| line.contains(words)))
+        };
+        tokio::time::timeout(PATIENCE, async {
+            while !said() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .is_ok()
+    }
+
+    /// wren's record, and how many claims were tried, once the node's
+    /// loop has dialled `way` and the log holds a line with any of
+    /// `words` in it.
+    async fn after_a_dial_of(
+        way: Saying,
+        store: &Memory,
+        mut dials: mpsc::UnboundedReceiver<tokio::time::Instant>,
+        words: &[&str],
+    ) -> (facts::Machine, usize) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (_naming, named) = link::discovery::naming(1);
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(way),
+            store.clone(),
+            membership,
+            (None, starting_in(dir.path()), Refusals::default()),
+            Whose::Given(named),
+            || false,
+        ));
+        dials.recv().await.expect("the link is dialled");
+        assert!(log_says(words).await, "the log says one of {words:?}");
+        keeping.abort();
+        let wren = (store.machines().into_iter())
+            .find(|one| one.name == "wren")
+            .expect("wren stays among the machines");
+        (wren, store.claims_tried())
+    }
+
+    // Our council on the change that had a far end of any other way
+    // refused the name of the machine that keeps copies (000061): the
+    // refusal says nothing is kept or moved under that name, which
+    // was true of the link and not of the node. A way in whose
+    // machine said that name, as it did when it linked plainly, and
+    // that says it is stopped, had the record under the name put to
+    // stopped and its sessions let go.
+    #[tokio::test(start_paused = true)]
+    async fn a_way_whose_machine_says_the_name_for_copies_said_stopped_moves_nothing_under_it() {
+        let (dialled, dials) = mpsc::unbounded_channel();
+        let store = told_wren_keeps_copies(Readiness::Ready);
+        let at = jiff::Timestamp::now().to_string();
+        let wrens = json!({"session": "s-wren", "addresses": ["WRENSS"], "groups": [],
+                           "busy": true, "state": "working", "at": at});
+        store
+            .put_presence("s-wren", "wren", &wrens)
+            .expect("wren's session is kept");
+        let way = Saying {
+            named: true,
+            ..stopped(dialled)
+        };
+        let said = ["reads stopped till", "nothing is kept or moved under"];
+        let (wren, claims) = after_a_dial_of(way, &store, dials, &said).await;
+        assert_eq!(
+            (wren.state, wren.stopped, store.presences().len(), claims),
+            (Readiness::Ready, None, 1, 0),
+            "its record reads as it did, its session stays, and no claim of the name is tried"
+        );
+    }
+
+    // The same council: a way in kept under that name from before
+    // the node started, which turns this machine away, had a record
+    // under the name that read stopped put out of reach, on a claim
+    // of the name.
+    #[tokio::test(start_paused = true)]
+    async fn a_way_kept_under_the_name_for_copies_that_says_otherwise_moves_nothing_under_it() {
+        let (dialled, dials) = mpsc::unbounded_channel();
+        let store = told_wren_keeps_copies(Readiness::Stopped);
+        let turned =
+            refused::Said::TurnedAway("someone@wren: Permission denied (publickey).".to_owned());
+        let way = Saying {
+            said: turned,
+            ..Saying::gone(dialled, false)
+        };
+        let lasting = way.lasting().expect("a way known past a restart");
+        store
+            .keep_named_over(&lasting, "wren")
+            .expect("the name said over its way in before the restart is kept");
+        let said = ["turned this machine away"];
+        let (wren, claims) = after_a_dial_of(way, &store, dials, &said).await;
+        assert_eq!(
+            (wren.state, wren.stopped.map(|stopped| stopped.by), claims),
+            (Readiness::Stopped, Some("wren is TERMINATED".to_owned()), 0),
+            "its record reads stopped as it did, and no claim of the name is tried"
+        );
+    }
+
+    // The lead's term (10 December 2026): the dial of the machine
+    // that keeps copies itself goes on as it did. It is one of the
+    // node's own, which names no machine, said or kept, so nothing
+    // the loop does by a way's name after a dial reaches it: held
+    // here before the change that quiets the ways that do name it.
+    #[tokio::test(start_paused = true)]
+    async fn a_way_that_names_no_machine_moves_nothing_under_the_name_for_copies() {
+        let (dialled, dials) = mpsc::unbounded_channel();
+        let store = told_wren_keeps_copies(Readiness::Stopped);
+        let turned =
+            refused::Said::TurnedAway("someone@wren: Permission denied (publickey).".to_owned());
+        let way = Saying {
+            said: turned,
+            ..Saying::gone(dialled, false)
+        };
+        let said = ["turned this machine away"];
+        let (wren, claims) = after_a_dial_of(way, &store, dials, &said).await;
+        assert_eq!(
+            (wren.state, wren.stopped.map(|stopped| stopped.by), claims),
+            (Readiness::Stopped, Some("wren is TERMINATED".to_owned()), 0),
+            "its record reads stopped as it did, and no claim of the name is tried"
+        );
     }
 
     #[tokio::test]

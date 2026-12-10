@@ -11267,6 +11267,39 @@ mod tests {
         );
     }
 
+    // The lead's term (10 December 2026) on the node keeping nothing
+    // under the name of the machine that keeps copies: that machine's
+    // own dial goes on as it did. It names no machine, said over it
+    // or kept past a restart, so what a node does by a way's name
+    // once a dial of it ends never reaches it.
+    #[test]
+    fn the_dial_of_the_machine_that_keeps_copies_names_no_machine_of_its_own() {
+        use mycelium::link::dial::{Dial as _, Way};
+        let line = [
+            "mycelium",
+            "node",
+            "--ssh",
+            "mycelium@192.0.2.7",
+            "--ssh-keeps-copies",
+            "kestrel=mycelium@192.0.2.7=/keys/known",
+        ];
+        let Ok(Some(Action::Node(told))) = Command::try_parse_from(line).map(|asked| asked.action)
+        else {
+            panic!("a name, a destination and a file whole from the root are taken");
+        };
+        let named: Vec<_> = (told.dials().iter())
+            .map(|way| {
+                let held = matches!(way, Way::Ssh(ssh) if ssh.held.is_some());
+                (held, way.machine(), way.lasting(), way.names())
+            })
+            .collect();
+        assert_eq!(
+            named,
+            [(true, None, None, false)],
+            "the held dial names no machine, said or kept"
+        );
+    }
+
     // The security seat's rows on the machine that keeps copies (9
     // December 2026): its dial pinned no name, so whoever held a key
     // in its file said whichever name it chose, and a record let go

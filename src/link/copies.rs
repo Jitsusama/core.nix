@@ -43,6 +43,15 @@ pub fn keep_refusals_by(keep: impl Fn(&str, &str) + Send + Sync + 'static) {
     let _ = REFUSALS.set(Box::new(keep));
 }
 
+/// Whether `name` is the one this node is told the machine that
+/// keeps copies says, whatever the case of its letters: nothing is
+/// kept or moved under such a name by any way but that machine's
+/// own dial, which names none ([`its_own_dial_alone`]).
+#[must_use]
+pub fn says_its_name(store: &impl Store, name: &str) -> bool {
+    (store.copies_named()).is_some_and(|told| told.eq_ignore_ascii_case(name))
+}
+
 /// Whether a far end that said hello as `said`, over any way but
 /// the dial held to the machine that keeps copies, may be let in:
 /// it is refused that machine's name, with why. That machine is

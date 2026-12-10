@@ -136,3 +136,26 @@ async fn the_held_dial_and_every_other_name_are_let_in_as_before() {
         );
     }
 }
+
+// Our council on the change that told a node the name (000061): a
+// way pinned ahead to that name, whose far end says another, had
+// why it was refused kept under the name, though the refusal of
+// that name says nothing is kept under it.
+#[test]
+fn a_way_pinned_to_the_told_name_whose_far_end_says_another_keeps_no_refusal_under_it() {
+    let skiff = Memory::default();
+    told(&skiff, "kestrel");
+    let named = OnceLock::from("kestrel".to_owned());
+    let refused =
+        pinned(&skiff, Some(&named), None, "osprey").expect_err("osprey isn't who was dialled");
+    assert_eq!(
+        refused.kind(),
+        io::ErrorKind::PermissionDenied,
+        "it is refused all the same: {refused}"
+    );
+    assert_eq!(
+        skiff.link_refused("kestrel"),
+        None,
+        "and why is kept under no name the machine that keeps copies says"
+    );
+}
