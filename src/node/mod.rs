@@ -31664,6 +31664,8 @@ mod tests {
     mod starts_of;
     // And the person's stop of agents' starts reaching the rooms.
     mod rooms_stopped;
+    // And which rooms the answer to that stop names.
+    mod rooms_named;
     mod stood_asked;
     // And a carry's start the person's stop refused where it was asked.
     mod stop_let_go;

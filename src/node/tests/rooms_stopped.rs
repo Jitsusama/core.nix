@@ -19,7 +19,7 @@ use super::*;
 /// person, keeping its starts' stop and what is beside it in a
 /// state folder under `dir`, as a node started there again would
 /// read them, and the book of the machines it made in `dir` too.
-fn works_here(dir: &Path) -> Shared<Memory> {
+pub(super) fn works_here(dir: &Path) -> Shared<Memory> {
     let state = dir.join("state");
     fs::create_dir_all(&state).expect("its state folder is made");
     let membership = Realm {
@@ -45,14 +45,14 @@ fn works_here(dir: &Path) -> Shared<Memory> {
 
 /// A link to wren that says it carries an ask of a room's starts and
 /// a stop's record.
-fn carries() -> Value {
+pub(super) fn carries() -> Value {
     json!({"Carry": {"machine": "wren", "reopens": true, "starts_of": true, "stops": true}})
 }
 
 /// `shared` as its node serves the person's own login: this process,
 /// told by a stand-in for `/proc` as a shell in the person's
 /// terminal.
-fn persons(shared: &Shared<Memory>) -> Shared<Memory> {
+pub(super) fn persons(shared: &Shared<Memory>) -> Shared<Memory> {
     let procs = shared.node.with_file_name("persons-proc");
     let own = procs.join(std::process::id().to_string());
     fs::create_dir_all(&own).expect("its folder is made");
@@ -69,7 +69,7 @@ fn persons(shared: &Shared<Memory>) -> Shared<Memory> {
 
 /// What the node answers the person's own login asking `act` of the
 /// starts agents ask of it, whole.
-async fn answered(person: &Shared<Memory>, act: &str) -> Value {
+pub(super) async fn answered(person: &Shared<Memory>, act: &str) -> Value {
     tokio::time::timeout(
         PATIENCE,
         asks_to_carry(person, &json!({"Starts": {"act": act}})),
@@ -81,7 +81,7 @@ async fn answered(person: &Shared<Memory>, act: &str) -> Value {
 /// What the node answers the person's own login asking `act` of the
 /// starts agents ask of it, of its own starts: the rooms it names
 /// beside them are taken out, which [`lists`] reads.
-async fn starts(person: &Shared<Memory>, act: &str) -> Value {
+pub(super) async fn starts(person: &Shared<Memory>, act: &str) -> Value {
     let mut answer = answered(person, act).await;
     if let Some(own) = (answer.pointer_mut("/Ok/Starts")).and_then(Value::as_object_mut) {
         own.remove("rooms");
@@ -93,7 +93,7 @@ async fn starts(person: &Shared<Memory>, act: &str) -> Value {
 /// stop stands with it: asked until it does, since a room's answer
 /// is taken on a task of its own, and failing at once where the
 /// list names no room at all.
-async fn lists(person: &Shared<Memory>, rooms: &Value) {
+pub(super) async fn lists(person: &Shared<Memory>, rooms: &Value) {
     let until = tokio::time::Instant::now() + PATIENCE;
     loop {
         let answer = answered(person, "list").await;
@@ -114,24 +114,24 @@ async fn lists(person: &Shared<Memory>, rooms: &Value) {
 }
 
 /// Wren, as the list names it standing so.
-fn wren(stands: &str) -> Value {
+pub(super) fn wren(stands: &str) -> Value {
     json!([{"machine": "wren", "stands": stands}])
 }
 
 /// Wren, as the list names it standing so after an ask of it that
 /// ended in the word `ended`.
-fn wren_ended(stands: &str, ended: &str) -> Value {
+pub(super) fn wren_ended(stands: &str, ended: &str) -> Value {
     json!([{"machine": "wren", "stands": stands, "ended": ended}])
 }
 
 /// How the node says its own starts stand.
-fn stand(stopped: bool) -> Value {
+pub(super) fn stand(stopped: bool) -> Value {
     json!({"Ok": {"Starts": {"stopped": stopped, "newest": []}}})
 }
 
 /// The next ask the link is handed, which must be ask `ask`, to
 /// `act` wren's starts; wren's link answers that they `stand` so.
-async fn asked_and_answers(
+pub(super) async fn asked_and_answers(
     (lines, writing): &mut (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf),
     (ask, act): (u64, &str),
     stand: &str,
@@ -149,7 +149,7 @@ async fn asked_and_answers(
 /// stop said here reaches it: it says they are allowed, is asked to
 /// stop them and says they are stopped. The two are asks `first` and
 /// the one after.
-async fn stopped_with_ours(
+pub(super) async fn stopped_with_ours(
     link: &mut (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf),
     first: u64,
 ) {
@@ -356,7 +356,11 @@ async fn a_node_started_again_lets_go_at_the_resume_the_room_the_one_before_stop
     let mut link = carried(&before, &carries()).await;
     assert_eq!(starts(&persons(&before), "stop").await, stand(true));
     stopped_with_ours(&mut link, 0).await;
+    // The first node ends: its link is gone, it asks no room as one
+    // links any more, and nothing of it is held.
     drop(link);
+    before.rooms.unwatched();
+    drop(before);
     // Another node on the same state folder, as after a restart: the
     // stop stands, and which room it reached is read back.
     let shared = works_here(dir.path());
@@ -383,6 +387,9 @@ async fn the_persons_stop_is_answered_whatever_a_room_answers() {
     }
 }
 
+// The stop's own answer is the first the person reads: it names
+// each room the stop goes on to before any has answered, so none is
+// taken as stopped for being left out.
 #[tokio::test]
 async fn the_stops_own_answer_names_each_room_it_asks_in_the_order_of_their_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -403,6 +410,9 @@ async fn the_stops_own_answer_names_each_room_it_asks_in_the_order_of_their_name
     );
 }
 
+// `stopped`: the room said its starts were allowed, was asked to
+// stop them and said they are stopped, so it is this node's to
+// resume.
 #[tokio::test]
 async fn the_list_names_a_room_stopped_with_the_stop() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -414,6 +424,9 @@ async fn the_list_names_a_room_stopped_with_the_stop() {
     lists(&person, &wren("stopped")).await;
 }
 
+// `left`: the room stood stopped already by another word, which the
+// person's resume here won't undo, so it is told apart from one
+// this stop stopped.
 #[tokio::test]
 async fn the_list_names_a_room_found_stopped_as_left_to_its_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -425,6 +438,9 @@ async fn the_list_names_a_room_found_stopped_as_left_to_its_word() {
     lists(&person, &wren("left")).await;
 }
 
+// `untold`: an answer that says nothing of the room's starts leaves
+// them not known stopped, and the person is told so, with the word
+// the ask ended in, and never left to read silence as a stop.
 #[tokio::test]
 async fn the_list_names_a_room_whose_answer_told_nothing_as_not_known_stopped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -436,6 +452,9 @@ async fn the_list_names_a_room_whose_answer_told_nothing_as_not_known_stopped() 
     lists(&person, &wren_ended("untold", "unknown")).await;
 }
 
+// A machine the links reach that this one didn't make refuses the
+// ask. It is named all the same, as not known stopped, since agents
+// there may start sessions whatever was said here.
 #[tokio::test]
 async fn the_list_names_a_machine_that_takes_no_word_from_here_as_not_known_stopped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -457,6 +476,9 @@ async fn the_list_names_a_machine_that_takes_no_word_from_here_as_not_known_stop
     lists(&person, &wren_ended("untold", "not-its-maker")).await;
 }
 
+// `by-name`: a word the person said of one room while the stop
+// stood is theirs, and neither the stop nor its resume asks that
+// room again, so the list says whose word it stands by.
 #[tokio::test]
 async fn the_list_names_a_room_the_person_said_a_word_of_by_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -478,6 +500,9 @@ async fn the_list_names_a_room_the_person_said_a_word_of_by_name() {
     lists(&person, &wren("by-name")).await;
 }
 
+// `stopped-still`: once the stop is resumed, a room this node
+// stopped stays named until it says its starts are allowed, so the
+// person sees which rooms their resume hasn't reached.
 #[tokio::test]
 async fn the_list_names_a_room_the_resume_has_not_reached_as_stopped_still() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -500,6 +525,9 @@ async fn the_list_names_a_room_the_resume_has_not_reached_as_stopped_still() {
     lists(&person, &wren_ended("stopped-still", "unknown")).await;
 }
 
+// How an ask ended is kept in memory alone, so a node started again
+// names a room the one before stopped as not known stopped until a
+// link reaches it: it never says more than it knows.
 #[tokio::test]
 async fn a_node_started_again_names_a_room_out_of_reach_as_not_known_stopped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -507,14 +535,24 @@ async fn a_node_started_again_names_a_room_out_of_reach_as_not_known_stopped() {
     let mut link = carried(&before, &carries()).await;
     assert_eq!(starts(&persons(&before), "stop").await, stand(true));
     stopped_with_ours(&mut link, 0).await;
+    // The first node ends: its link is gone, it asks no room as one
+    // links any more, and nothing of it is held.
     drop(link);
+    before.rooms.unwatched();
+    drop(before);
     // Another node on the same state folder, as after a restart: it
     // reads that the one before asked wren to stop, and not how that
-    // ended, and no link reaches wren to ask.
+    // ended, and no link reaches wren to ask. The record is read as
+    // the node is made, before its first ask: were it read on a
+    // task of its own, the first list could name no room, and
+    // `lists` fails at once on that.
     let shared = works_here(dir.path());
     lists(&persons(&shared), &wren_ended("untold", "unreached")).await;
 }
 
+// A reader older than the node it asks must not fail the person's
+// answer over a word it doesn't know: the answer is read whole and
+// said again as it was given.
 #[test]
 fn an_answer_naming_a_room_by_a_word_of_tomorrow_is_read_whole_and_said_as_given() {
     // What a later node may answer: a word this build knows none
@@ -585,7 +623,7 @@ fn an_answer_that_names_no_room_is_read_as_one_from_before_any_was_named() {
 
 /// Books that the node made `machine` for an agent, by a make that
 /// stands a day yet, as its book keeps one it hasn't released.
-fn made_here(shared: &Shared<Memory>, machine: &str) -> Made {
+pub(super) fn made_here(shared: &Shared<Memory>, machine: &str) -> Made {
     let mut made = made_by("/nowhere/lend", machine, a_day_out());
     made.asker = Some("QK4T7Z".to_owned());
     shared.book.made(&made).expect("the make is booked");

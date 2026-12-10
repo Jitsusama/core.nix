@@ -174,9 +174,17 @@ areas sharing one would hide one from a reader:
   as it is. The person's answer names each machine the stop has to
   do with and how it stands there, one not known stopped among
   them, and an answer holding a word of tomorrow is read whole. A
-  room this machine made that no link reaches is named so too,
-  from its book, while a stop stands and it isn't released; the
-  stop is answered though that book can't be read.
+  room this machine made that no link reaches is named as not known
+  stopped too, from its book, while a stop stands and it isn't
+  released; the stop is answered though that book can't be read.
+- `rooms_named.rs`: which rooms that answer names, beside the
+  cases above. A room that said its starts are allowed still reads
+  as not known stopped; the names come in the order of their bytes;
+  a room released while kept is named stopped still. Of the book's
+  makes, the person's own and one past its time are named, another
+  realm's and one naming no realm are not. A book that can't be
+  read is said in the log while the stop stands, and is not read
+  where none does.
 - `said_held.rs`: what a session says of the hold it is in, which
   proves nothing of it. One that only says it is joined in a hold
   is not the session a lost lane is told by, though a hold only
