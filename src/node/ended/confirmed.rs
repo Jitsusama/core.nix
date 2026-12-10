@@ -291,6 +291,9 @@ impl<S: Store> Shared<S> {
                 asking.keep(stretch, Asked::Hushed);
                 continue;
             }
+            if lane.shut_out {
+                self.lost.told_shut_out(&lane.machine, &session);
+            }
             asking.keep(stretch, Asked::Told(there.clone()));
             lane.there = Some(there);
             told.push(lane);

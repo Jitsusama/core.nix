@@ -374,6 +374,15 @@ impl Telling {
         known
     }
 
+    /// The lane of `session` on `machine`, shut out, was passed on
+    /// as ended, its machine's node saying so: the going keeps the
+    /// clock it has once what shuts it out goes
+    /// ([`Noticed::told_hid`]).
+    pub(super) fn told_shut_out(&self, machine: &str, session: &str) {
+        let mut noticed = self.noticed.lock().unwrap_or_else(PoisonError::into_inner);
+        noticed.told_hid(machine, session);
+    }
+
     /// The goings it knows, `gone` taken in as one more look
     /// ([`Goings::take`]).
     fn goings_at(&self, gone: &[Session]) -> MutexGuard<'_, Goings> {
