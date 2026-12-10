@@ -406,6 +406,9 @@ pub trait World: Sync {
     /// Whether another build of the net is installed, so this one hands
     /// over to it once its round ends.
     fn superseded(&self) -> bool;
+    /// The tests with a pass at `commit` counted from another machine,
+    /// each with the machine (`elsewhere.rs`).
+    fn elsewhere(&self, commit: &str) -> Vec<(String, String)>;
 }
 
 /// How a test ended at a commit, over every run of it there.
@@ -1649,7 +1652,7 @@ pub fn round_beside(
         return Ok(Round::Failed(head));
     }
     state.set_heads(&head, &head)?;
-    state.say(&trailing::said(&head, &behind));
+    state.say(&trailing::said(&head, &behind, &world.elsewhere(&head)));
     Ok(Round::Passed(head))
 }
 
@@ -2939,6 +2942,9 @@ mod tests {
         held: Option<String>,
         /// Whether another build of the net is installed.
         superseded: AtomicBool,
+        /// Each commit and test with a pass counted from another machine,
+        /// and the machine.
+        elsewhere: Vec<(String, String, String)>,
         /// A pause that came since the stand-in was made.
         paused: Mutex<Option<String>>,
         /// The head main has moved to since the stand-in was made.
@@ -3280,6 +3286,13 @@ mod tests {
         }
         fn superseded(&self) -> bool {
             self.superseded.load(Ordering::Relaxed)
+        }
+        fn elsewhere(&self, commit: &str) -> Vec<(String, String)> {
+            self.elsewhere
+                .iter()
+                .filter(|(at, _, _)| at == commit)
+                .map(|(_, test, machine)| (test.clone(), machine.clone()))
+                .collect()
         }
     }
 
@@ -6063,6 +6076,44 @@ mod tests {
             (world.built().last().cloned(), state.settling()),
             (Some(("h".into(), "vm-long".into())), Vec::new()),
             "a test left behind its round didn't run at the round's head, or kept its job"
+        );
+    }
+
+    #[test]
+    fn a_round_names_the_machine_a_run_was_counted_from() {
+        // 9 December: the two tests that measure pace go to a machine
+        // that runs little else, and whoever reads a round's line is
+        // told which of its passes came from there.
+        let state = long("elsewhere-named");
+        let ran = |at: &str, test: &str, on: &str| (at.to_owned(), test.to_owned(), on.to_owned());
+        let world = Stand {
+            elsewhere: vec![
+                ran("h", "vm-a", "one"),
+                ran("h", "vm-long", "two"),
+                ran("g", "vm-a", "four"),
+            ],
+            ..long_at("h")
+        };
+        let settler = Settler::new(&world, &state);
+        let round = round_beside(&world, &state, "s", &settler);
+        assert_eq!(
+            round,
+            Ok(Round::Passed("h".into())),
+            "the round didn't pass"
+        );
+        settled(&settler);
+        let log = said(&state);
+        assert!(
+            log.contains(
+                "behind it: vm-long; a pass of these was counted from another machine: vm-a on \
+                 one, vm-long on two"
+            ),
+            "the round's line doesn't name the machines its runs were counted from, or names \
+             one of another commit: {log}"
+        );
+        assert!(
+            log.contains("vm-long passed at h, behind its round, on two"),
+            "a pass behind its round doesn't name the machine it was counted from: {log}"
         );
     }
 
