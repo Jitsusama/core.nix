@@ -2298,8 +2298,10 @@ mod kept {
         /// end kept open for every start, and that output never comes once
         /// it has read as ended. Its `first` start finds the echo as
         /// whoever started the holder said, and told it is off the
-        /// end has it off from here, so nothing typed while that
-        /// start waits is shown either.
+        /// end has it off from here. A key typed while that start
+        /// waits its turn is dropped, shown by nothing whatever the
+        /// echo; what this covers is what is typed once that wait is
+        /// over, until the start sets the modes itself.
         pub(super) fn open(size: Size, first: Echo) -> io::Result<(pty_process::Pty, Self, Never)> {
             use rustix::termios::{LocalModes, OptionalActions, tcsetattr};
             let (pty, pts) = pty_process::open().map_err(io::Error::other)?;
