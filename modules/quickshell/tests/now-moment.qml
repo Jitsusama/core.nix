@@ -346,6 +346,12 @@ ShellRoot {
             hereTold += 1;
             return true;
         }
+        // How often an act run at once asked it to stay (Launcher.qml's stayUp).
+        property int stayAsked: 0
+
+        function stayUp() {
+            stayAsked += 1;
+        }
         // The looks a link waited on that Now handed back once the looks
         // were told (Launcher.qml's lookLinkHeard).
         property var looksHeard: []
@@ -3292,7 +3298,49 @@ ShellRoot {
                 spot: "on:look:h" })
                 && linkedHistory.verbs().some(row => row.key === linkedDone.spot),
             JSON.stringify([linkedDone, linkedHistory?.verbs().map(row => row.key)]));
+        // A look's own file naming a text is no room's copy: Open opens its path,
+        // so its drawer never says a copy opens (#9430's round). Only a want gives
+        // a look its copy (LookWants.js's opensCopy), and a file is read with none.
+        now.lookTexts = Object.assign({}, linkedTexts, { "f.json": JSON.stringify({ v: 1,
+            id: "f", kind: "file", at: root.lookedAt, target: "/home/room/notes.md",
+            title: "Read F", why: "Because.", state: "waiting", asks: false, text: "x",
+            cut: true }) });
+        const filed = now.looks.reading.find(one => one.id === "f");
+        const filedSaid = (filed === undefined ? [] : now.lookDrawer(filed).facts)
+            .map(each => each.value);
+        const copies = ["opensCopy", "opensStart"].map(id => now.waitingSaid(id, {}));
+        expect("the drawer of a look's own file naming a text promises no copy",
+            filed?.text === "x" && copies.every(said => !filedSaid.includes(said)),
+            JSON.stringify([filed?.text, filedSaid, copies]));
         now.lookTexts = linkedTexts;
+        // A copy that couldn't be written is said where he reads it at once: the
+        // launcher asked to stay, for a Return that ran it open, and to open, for
+        // an Open run once it had gone. Left for his next opening alone, the press
+        // showed nothing and said nothing (#9430's round).
+        const unwritten = now.waitingSaid("copyUnwritten", {});
+        const stood = [theLauncher.toldShut, theLauncher.hereTold, theLauncher.walkTold];
+        theLauncher.toldShut = [];
+        theLauncher.hereTold = 0;
+        theLauncher.stayAsked = 0;
+        theLauncher.walkTold = [];
+        now.copyUnwritten({ id: "u" });
+        const pressedSaid = JSON.stringify([theLauncher.toldShut, theLauncher.stayAsked,
+            theLauncher.hereTold, theLauncher.walkTold]);
+        expect("a copy that couldn't be written keeps the launcher, or opens it, to say so",
+            pressedSaid === JSON.stringify([[[[[unwritten, ""]], true, "u"]], 1, 1, []]),
+            pressedSaid);
+        // Asked from outside, the walk is told why and nothing stays or opens, as no
+        // press of his asked: told nothing, it answered done for a look unopened.
+        theLauncher.walking = true;
+        now.copyUnwritten({ id: "u" });
+        theLauncher.walking = false;
+        const walkedSaid = JSON.stringify([theLauncher.stayAsked, theLauncher.hereTold,
+            theLauncher.walkTold]);
+        expect("asked by a walk, the walk is told why and no launcher stays or opens",
+            walkedSaid === JSON.stringify([1, 1, [unwritten]]), walkedSaid);
+        theLauncher.toldShut = stood[0];
+        theLauncher.hereTold = stood[1];
+        theLauncher.walkTold = stood[2];
         // The sessions are said anew at each step and each focus move, the
         // same ones wanting Joel; only who wants him is what a look reads.
         Sessions.wanting = [];

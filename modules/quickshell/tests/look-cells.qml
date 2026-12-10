@@ -702,12 +702,9 @@ QtObject {
             [copy, sent({ cut: true })].map(one => shippedOn[LookWants.opensSaid(one)]),
             ["a copy of its file, written here",
                 "the start of its file, cut short where it was sent"]);
-        expect("each in words For You ships, the copy's claiming no day it's gone by, and one"
-            + " that couldn't be written said as that",
-            [shippedOn.opensCopy, shippedOn.opensStart, shippedOn.copyUnwritten],
-            ["a copy of its file, written here",
-                "the start of its file, cut short where it was sent",
-                "its file's copy couldn't be written here, so nothing opened"]);
+        expect("and one that couldn't be written is said as that, in words For You ships",
+            [shippedOn.copyUnwritten],
+            ["its file's copy couldn't be written here, so nothing opened"]);
         // A carried look points at nothing, so its words tell it from another raised under
         // its id: a choice on a row held still went for words he never opened.
         const revised = raised("2026-11-08T13:15:00.000Z");
