@@ -6019,32 +6019,63 @@ shared, named or not, under the same limits, since a carry or a spawn
 leaves there what the other machine needs to start; a worker given
 the quest only to read is sent none of it, nor of any folder named,
 as said below. A worker is sent no
-scratch file over 16 MiB but one a carry it may yet need names: a file
+scratch file over 16 MiB but one a carry it needs names: a file
 in `handover/<machine>/` that a done file beside it,
 `<session>.done.json`, says is its session's file or the bundle or patch
-of one of its trees, unless `<session>.started` beside it, of at most
-1,024 bytes and no older than that done file, names in its second line
-a machine other than the worker, by the name it goes by in the realm,
-and in its third the hash of that done file as this end holds it. A
-handover keeps every carry made through it; a mark is made before the
-session arriving has read its bundle, so one naming the worker
-withholds nothing from it; a session carried again writes its done file
-afresh, which the mark of its start before is older than and names no
-longer; and a mark of one line, naming no machine, withholds nothing,
-as does one this end's ledger doesn't hold or one that isn't a plain
+of one of its trees, where a mark beside that done file names the
+worker. There are two: `<session>.going`, which a carry writes
+before it shares the quest for the machine it goes to, and
+`<session>.started`, written once its session has started there.
+Either is of at most 1,024 bytes and no older than the done file,
+and names in its second line a machine, by the name it goes by in
+the realm, and in its third the hash of that done file as this end
+holds it. A handover keeps every carry made through it; a session
+carried again writes its done file afresh, which each mark before
+is older than and names no longer; and a mark that names no
+machine, or another done file, says nothing, as does one this
+end's ledger doesn't hold or one that isn't a plain
 file of that length as it is read, which is without waiting or
 following a link, so a pipe under a mark's name holds nothing. Nor
-is a worker sent, whatever its size, a file there that done files
-name only of carries that started on other machines, as such a mark
-says, nor such a carry's done file, its mark or its
-`<session>.cell.json`: a handover keeps every carry made through
-it, and a worker needs only those it may yet start. A file no done
-file names goes as any, one the worker asks for by name is sent,
-and one deleted is said so. The node's log says once a quest a link
-that some stay home so, a wait for the quest to reach the worker
-neither counts nor names any of them it lacks, and a folder is
-judged again as a done file or a mark there is written, so a carry
-taken again brings its files. A
+is a worker sent, whatever its size, a file straight under a
+folder of the handover, `handover/<name>/<file>`, that done files
+beside it name only of carries not so marked for it, nor such a
+carry's done file, its `<session>.started` or its
+`<session>.cell.json`, nor any carry's `<session>.going`, which is
+this machine's own word. So no file of these reaches it: a carry
+going to another machine or started on one; and a carry no mark
+places, as one never taken anywhere, or made by a build from
+before `<session>.going` and never started. A file there that no
+done file names, and that is no carry's done file, cell or mark,
+goes as any where it holds at most 256 KiB (262,144 bytes, the
+bound on an attachment sent a worker given a quest only to read),
+and stays home where it holds more: sessions pass notes to the
+workers of their quest
+so, and a large file meant for one goes a folder deeper, as
+`handover/<name>/out/<file>`, where each goes as any scratch file
+does. A folder there is judged so whatever it is named, a
+machine's or one a session made beside those, since the name
+doesn't tell them apart. Until 10 December 2026 a carry with no
+mark of its start, and a file of up to 16 MiB that no done file
+names, went to every worker given the quest to write: a room given
+one quest that day was owed eleven such files two weeks old, the
+log of a carry no mark placed and ten tars of about 8 MB in folders
+named for runs, 133 MB up the line of the machine that kept them.
+Nothing is taken away by this. What stays is kept where it is; a
+carry made to the worker marks its done file and so brings its
+files; a file the worker says it holds as this end does is said to
+it; one it asks for by name is sent, though no build sends that
+ask yet (`Name`, below); and one deleted is said so. The node's
+log says once a quest a link that carries' files stay home so, and
+names each file that stays for its size, with the size it is past.
+A wait for the quest to reach the worker counts none of either it
+lacks, and of those that stay for their size names up to twenty
+in `withheld`, the largest first, with how many there are in
+`withheld_in_all` and the least size that kept one in
+`larger_than`. A folder is judged again as a done file or a mark
+there is written, so a carry made again brings its files. A
+folder is left unjudged, and held to the 16 MiB alone, where its
+carries name more than 65,536 files, or where it is past the first
+64 folders of one quest's handover a link has judged. A
 worker is also
 sent one it holds as this end does: one it said it holds, or a gate's
 bundle it sent here, which the node enters as held by it once a look
@@ -6063,11 +6094,12 @@ withheld so is said once in the node's log for as long as it is,
 with each done file beside it that names nothing and why, and once
 more when it is withheld no longer; it is never said to the worker
 nor sent it for a
-`Want`, and is said to it once a carry names it, which is judged as a
-done file or a start's mark beside it is written or the link starts
+`Want`, and is said to it once a carry going to it names it, which
+is judged as a done file or a carry's mark beside it is written or
+the link starts
 again, or once the worker asks for it by name. One said to a worker
-before its carry's start elsewhere was
-marked is judged again as a look finds the mark's words changed, and
+before its carry was marked as going to, or started on, another
+machine is judged again as a look finds the mark's words changed, and
 withheld from then: what the worker asks of it is answered nothing
 for as long as it is withheld. A mark written again with the words it
 had is found by no look, so a file said since it was first written is
@@ -6551,7 +6583,9 @@ folder is shared, no clone, and neither as ended nor as shared for
 the quests under it; and it says and sends of that quest only the
 files under its own folder of the handover, `handover/<machine>/`,
 named by its machine's name up to the first dot as a leaving machine
-names it, each held to the sizes a worker is sent. The other end
+names it, each held to the sizes a worker is sent, and a carry's
+files there to the carry going to the other end or having started
+on it, as a worker's are. The other end
 takes that only of a quest marked as taken from this end for a carry:
 an empty file `siblings/<machine>/<quest>/carry` in the shares'
 state, made on the word of the end that made the taking machine and
@@ -7788,8 +7822,12 @@ the quest was offered:
   holds, `holding` what the machine holds of it, `scratch` the folders
   shared and `waited` its seconds. A wait for a worker counts no
   scratch file withheld from it for its size, in `files` or as lacking,
-  and names up to 20 of those it doesn't hold as `withheld`, with the
-  size they pass, in bytes, as `larger_than`. A wait for a worker
+  and names up to 20 of those it doesn't hold as `withheld`, the
+  largest first, with how many there are as `withheld_in_all` and
+  the least size that kept one, in bytes, as `larger_than`: 16 MiB
+  for a file no carry going to it names, 262144 for one straight
+  under a folder of the handover that no done file names. A wait for
+  a worker
   given the quest only to read counts nothing of its scratch and no
   attachment larger than 256 KiB either, in `files` or as lacking,
   and names none of them as `withheld`: the scratch holds the carries
@@ -8130,7 +8168,22 @@ in order and says each step:
    it, so of itself it leaves the brought talk standing. A talk
    brought that counts none yields to that record once it is heard
    no earlier. Carried on again, it brings that cell.
-3. `share`: the quest is shared with `handover`, as `mycelium share
+3. `share`: first each done file gathered is marked as going to
+   the machine: `<session>.going` beside it, a line each, the
+   session, the machine and the hash of the done file as the carry
+   read it, written aside and renamed into place. A worker is sent
+   a carry's files only where the carry is so marked for it (A
+   Shared Quest), so a mark that can't be written, or a done file
+   the carry holds no hash of, fails the step before the quest is
+   shared, with nothing started, whatever the machine is, its line
+   saying that each session waits in the handover here; a mark
+   made before the one that failed stands. A carry made again writes
+   the mark again, for the machine it goes to then. Nothing takes a
+   mark away: the machine a failed carry went to, where that carry
+   is never made again, is sent its files for as long as its done
+   file stands as the mark names it: one machine by this mark, and
+   the one the start's mark names, where that is another. Then the
+   quest is shared with `handover`, as `mycelium share
    --scratch handover` does; to a worker, as `--to` with `--write`
    does, giving it the quest alone, none above it, to write as well
    as read, since the session arriving there writes the quest it came
@@ -8160,7 +8213,15 @@ in order and says each step:
    which the carry names as it gives and which stops the machine
    reading the quest as well, or `mycelium share QEST-... --to
    MACHINE --wait --read`, which leaves it reading) or the quest
-   ends: a lane on a room writes its own quest's record. A carry of
+   ends: a lane on a room writes its own quest's record. So two
+   workers may hold one quest to write at once, as where it is
+   shared with the room a session is to move to while the room it
+   is on writes it still, and that is meant. This machine takes
+   each worker's writing by the copy that worker last said it held
+   (A Shared Quest): where both wrote one file apart, the writing
+   that comes second is merged with what stands here or put beside
+   it, as any not built on the copy as it stands is, and neither
+   is written over the other. A carry of
    the quest to that machine that runs beside such a `--read` may
    give the writing again after it: that share says so where the
    carry gave by the time it answers, and of one that gives after,
@@ -21955,7 +22016,8 @@ Before the node asks another machine to carry the quest to its own,
 it marks the quest's handover as taken from that machine, and names
 `handover` among what the quest shares of its scratch where it
 wasn't, making the folder where there is none. A handover named is
-served whole to each end the quest's scratch is, so before it names
+served to each end the quest's scratch is, to a worker but what A
+Shared Quest keeps home of it, so before it names
 one the node looks through it, and refuses the carry, asking
 nothing, on a file whose name says it holds a secret or where that
 can't be told (the look a carry's `share` step makes). The mark is

@@ -374,7 +374,7 @@ fn a_share_takes_the_writing_back_only_when_asked_by_name() {
 // On 5 December a held start seated QEST-20261115-FZ9MFJ on a room
 // given it only to read, so nothing its seat wrote came home, and the
 // one word that gives the writing, `--write`, is the carry's, which
-// sends the room the handover whole. `--seat` gives the writing
+// sent the room the handover whole then. `--seat` gives the writing
 // without it: the answer names the gift as it stands, a share that
 // names no writing leaves it, `--write` alone widens it and says so,
 // a machine given the quest whole is never narrowed by it, and it is

@@ -651,8 +651,8 @@ pub fn asked_as_stopped(shares: &Places) {
 /// sharing ([`Places::names_handover_anew`]), it is looked through
 /// for a file that names a secret ([`secrets::first_in`]), as a
 /// carry made from here and a seat given look through it, and
-/// named on that one reading, before the mark: named, the whole of
-/// it is served to each worker given the quest to write.
+/// named on that one reading, before the mark: named, any file of
+/// it may be served to a worker given the quest to write.
 ///
 /// # Errors
 ///
@@ -680,9 +680,9 @@ pub fn takes_home(
             Ok(Some(secret)) => {
                 return Err(format!(
                     "{quest} isn't asked back from {asked}: {} names a secret, and taking \
-                     what {asked} hands over shares the quest's whole handover here, which \
-                     a worker given the quest to write is then sent. {runs_on}; take the \
-                     secret out and ask again",
+                     what {asked} hands over shares the quest's handover here, of which a \
+                     worker given the quest to write may then be sent any file. {runs_on}; \
+                     take the secret out and ask again",
                     secret.display()
                 ));
             }
@@ -1189,6 +1189,20 @@ impl Hands for Through {
             .map_err(|error| error.to_string())
     }
 
+    fn going(&mut self, done: &[Done], to: &str) -> Result<(), String> {
+        for one in done {
+            let Some(from) = self.read.get(&one.session) else {
+                return Err(format!(
+                    "the done file of {} wasn't read here as this carry gathered them, so \
+                     no mark can say which done file goes",
+                    escaped_and_cut(&one.session, STRAY_NAMED)
+                ));
+            };
+            mark_going(&self.handover, &one.session, to, from)?;
+        }
+        Ok(())
+    }
+
     fn share(&mut self, quest: &str, to: &str) -> Result<(), String> {
         debug_assert_eq!(quest, self.quest, "a carry shares its own quest");
         self.gave = Gave::Nothing;
@@ -1230,7 +1244,7 @@ impl Hands for Through {
                     "a worker as this machine is"
                 };
                 // The whole handover, every machine's, since a worker's
-                // link serves all of it. Found only once the sessions have
+                // link may serve any of it. Found only once the sessions have
                 // carried into it, so the refusal says where they wait.
                 let handover = self.shares.scratch.join(quest).join("handover");
                 let found = secrets::first_in(&handover).map_err(|error| {
@@ -1469,6 +1483,10 @@ pub const DONE: &str = ".done.json";
 
 /// What the mark that a done file's session started ends with.
 pub const STARTED: &str = ".started";
+
+/// What the mark that a carry takes a done file's session to a
+/// machine ends with ([`mark_going`]).
+pub const GOING: &str = ".going";
 
 /// What a refusal's file name ends with, after its session's id.
 const REFUSED: &str = ".refused.json";
@@ -2487,6 +2505,57 @@ fn mark_started(
     fs::write(&mark, said).map_err(|error| format!("{}: {error}", mark.display()))
 }
 
+/// Marks `session`'s done file in `handover` as one a carry takes to
+/// `to`, with a mark beside it, before the quest is shared for that
+/// carry. A handover keeps every carry made through it, and what
+/// shares it sends a worker only what a carry going to that worker,
+/// or started on it, names, so the carry under way says where it
+/// goes before its files are asked for. A line each, as a start's
+/// mark holds them: the session, `to`, and `from`, the hash of the
+/// done file as the carry read it, so a mark an earlier carry left
+/// stands for no done file written since. A carry made again writes
+/// it again, for the machine it goes to then. It is written aside
+/// and renamed into place, so the share never reads half of one.
+///
+/// # Errors
+///
+/// Where `session` is no id a file can be named for, `to` or `from`
+/// is no plain line, or the mark can't be written: nothing is
+/// written then, since a mark that names no machine or no done file
+/// would have the carry wait for files its machine is never sent.
+fn mark_going(handover: &Path, session: &str, to: &str, from: &str) -> Result<(), String> {
+    let plain = |line: &str| !line.is_empty() && line.trim() == line && !controls(line);
+    if !names_a_mark(session) {
+        return Err(format!(
+            "{session:?} isn't a session's id a file can be named for"
+        ));
+    }
+    if !plain(to) || !plain(from) {
+        return Err(format!(
+            "{to:?} is no machine's name, or {from:?} no done file's hash, that a mark's \
+             line can hold"
+        ));
+    }
+    let mark = handover.join(format!("{session}{GOING}"));
+    let aside = handover.join(format!(".{session}{GOING}.part"));
+    // The handover is the sessions' to write too, so whatever stands
+    // at the aside name is taken away and the file made new, never
+    // written through.
+    let _ = fs::remove_file(&aside);
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&aside)
+        .and_then(|mut file| {
+            io::Write::write_all(&mut file, format!("{session}\n{to}\n{from}\n").as_bytes())
+        })
+        .and_then(|()| fs::rename(&aside, &mark))
+        .map_err(|error| {
+            let _ = fs::remove_file(&aside);
+            format!("{}: {error}", mark.display())
+        })
+}
+
 /// How the name of the word this machine's node leaves for a session
 /// whose carry failed before any start was asked ends
 /// ([`mark_failed`]), after the session's id, as its done file's does.
@@ -3472,6 +3541,159 @@ mod tests {
             said(for_the_person(socket, places, names)),
             [false],
             "and the person's own carry is as it was"
+        );
+    }
+
+    /// HARBOR's session as a carry is told it, and hands of a carry
+    /// of its quest whose node answers no ask, each ask kept: its
+    /// handover is made, with the done file the session left there
+    /// holding `text` beside its id.
+    fn hands_with_one_left(
+        places: super::Places,
+        text: &str,
+    ) -> (
+        super::Through,
+        crate::record::Session,
+        Arc<Mutex<Vec<String>>>,
+    ) {
+        let quest = "QEST-20261115-HARBOR";
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let heard = asked.clone();
+        let socket = places.state.join("work.sock");
+        let hands = super::Through::new(socket, places, quest, Duration::from_secs(5)).asking(
+            Box::new(move |request| {
+                heard.lock().expect("kept").push(format!("{request:?}"));
+                Err("this test's node answers nothing".to_owned())
+            }),
+        );
+        fs::create_dir_all(&hands.handover).expect("its handover");
+        let at = jiff::Timestamp::now().to_string();
+        let done = json!({"session": "s-harbor", "at": at, "text": text});
+        let file = hands.handover.join("s-harbor.done.json");
+        fs::write(file, done.to_string()).expect("it left");
+        let session = serde_json::from_value(json!({
+            "id": "r-HARBOR", "address": "HARBOR", "machine": "skiff", "groups": [],
+            "state": "busy", "quest": quest, "at": "2026-11-07T21:00:00Z",
+            "presence": {"session": "s-harbor"},
+        }));
+        (hands, session.expect("a session"), asked)
+    }
+
+    /// Carries on HARBOR's `session`, told, to `to` by `hands`, as
+    /// the person's, and answers the step it failed at and why.
+    fn carried_on_to(
+        hands: &mut super::Through,
+        session: &crate::record::Session,
+        to: &str,
+    ) -> Option<(String, String)> {
+        let mut failed = None;
+        let carried = crate::carry::carry_told(
+            hands,
+            ("QEST-20261115-HARBOR", "skiff", to),
+            (std::slice::from_ref(session), false),
+            &crate::carry::Ordered::by_the_person(),
+            &mut |line: &Value| failed = crate::carry::failed_at(line).or(failed.take()),
+        );
+        carried.is_err().then_some(failed).flatten()
+    }
+
+    /// Places under `dir`, as a carry's hands are given them.
+    fn places_under(dir: &Path) -> super::Places {
+        super::Places {
+            quests: dir.join("quests"),
+            scratch: dir.join("scratch"),
+            home: dir.join("home"),
+            state: dir.join("state"),
+        }
+    }
+
+    // The crossing cell's terms (bbc24ee3, 10 December 2026) for the
+    // mark of where a carry goes: a worker is sent a carry's files
+    // only where the carry is marked as going to it, so a carry that
+    // went on with no mark would wait for files never sent. One that
+    // can't make the mark fails at its share step, saying that the
+    // sessions wait here, and asks its node nothing of the share, so
+    // nothing is given.
+    #[test]
+    fn a_carry_that_cant_mark_where_it_goes_fails_its_share_and_asks_its_node_nothing() {
+        let dir = tempfile::tempdir().expect("places");
+        let (mut hands, session, asked) = hands_with_one_left(places_under(dir.path()), "once");
+        // A folder where the mark goes: no file is renamed over one.
+        let mark = hands.handover.join("s-harbor.going");
+        fs::create_dir(&mark).expect("in the mark's way");
+        let (step, why) = carried_on_to(&mut hands, &session, "tern").expect("the carry fails");
+        assert_eq!(step, "share", "at its share step: {why}");
+        assert!(
+            why.contains("no mark could be made that this carry goes there")
+                && why.contains("waits in the handover here"),
+            "saying what stopped it and where the session's work is: {why}"
+        );
+        assert_eq!(
+            *asked.lock().expect("kept"),
+            Vec::<String>::new(),
+            "its node is asked nothing of the share, so nothing is given"
+        );
+        assert!(
+            mark.is_dir() && !hands.handover.join(".s-harbor.going.part").exists(),
+            "and nothing is left where the mark was being written"
+        );
+    }
+
+    // The same terms: a carry that failed and is made again to
+    // another room marks its done file for the room it goes to then,
+    // and a session carried again, its done file written anew, is
+    // marked by that file's hash, so the earlier mark stands for
+    // neither.
+    #[test]
+    fn a_carry_made_again_marks_its_done_file_for_the_room_it_goes_to_then() {
+        let dir = tempfile::tempdir().expect("places");
+        let marked = |hands: &super::Through| {
+            let done = fs::read(hands.handover.join("s-harbor.done.json")).expect("its done file");
+            let mark = fs::read_to_string(hands.handover.join("s-harbor.going")).ok();
+            (mark, content(&done).hash)
+        };
+        let (mut hands, session, _) = hands_with_one_left(places_under(dir.path()), "once");
+        let failed = carried_on_to(&mut hands, &session, "tern");
+        let (mark, first) = marked(&hands);
+        assert_eq!(
+            mark,
+            Some(format!("s-harbor\ntern\n{first}\n")),
+            "marked as going to tern before its node is asked to share: {failed:?}"
+        );
+        drop(hands);
+
+        let (mut hands, session, _) = hands_with_one_left(places_under(dir.path()), "again");
+        let failed = carried_on_to(&mut hands, &session, "gull");
+        let (mark, second) = marked(&hands);
+        assert_ne!(first, second, "the done file written anew is another");
+        assert_eq!(
+            mark,
+            Some(format!("s-harbor\ngull\n{second}\n")),
+            "made again to gull, the mark names gull and the done file as it stands: {failed:?}"
+        );
+    }
+
+    // The crossing cell's term (bbc24ee3, 10 December 2026): the
+    // mark of where a carry goes lies beside the done files a carry
+    // reads, and a carry reads there only names that end as a done
+    // file's does, so the mark is neither started from nor said as
+    // a done file nothing starts from.
+    #[test]
+    fn a_mark_of_where_a_carry_goes_is_no_done_file_and_no_stray_to_a_carry() {
+        let dir = tempfile::tempdir().expect("a handover");
+        let done = json!({"session": "s-one", "trees": []});
+        fs::write(dir.path().join("s-one.done.json"), done.to_string()).expect("a done file");
+        fs::write(dir.path().join("s-one.going"), "s-one\ntern\nits-hash\n").expect("a mark");
+        let read = super::handed(dir.path()).expect("the handover is read");
+        let sessions: Vec<&str> = read
+            .unstarted
+            .iter()
+            .map(|(one, _)| one.session.as_str())
+            .collect();
+        assert_eq!(
+            (sessions, read.strays.len()),
+            (vec!["s-one"], 0),
+            "the done file beside the mark is started from, and the mark is no stray"
         );
     }
 
