@@ -56,8 +56,8 @@ helpers:
   is taken to have spoken no later than its hold ended, and a
   claimed seat is read one way in one look.
 - `rouse.rs`: a room's parked seat woken by its node for a line
-  that lands. Only a line that gives it a turn as a worker's link
-  judges, only through the wake of the hold the node's own mark
+  that lands. Only a line that gives it a turn as its sender would
+  judge at home, only through the wake of the hold the node's own mark
   names, six a minute with the rest owed, the one owed longest
   first, and a line that landed before it parked as one after,
   unless it ran on long enough since to have taken it.
