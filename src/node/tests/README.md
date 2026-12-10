@@ -314,6 +314,12 @@ areas sharing one would hide one from a reader:
   make booked; a machine nobody booked is lent nothing; and the log
   says once when a line read ahead of a start's waits lends it
   nothing at its placing.
+- `made_as_copies.rs`: a machine made under the name of the machine
+  that keeps copies. A start whose make a provider names so is
+  refused and the machine asked released, one the book holds from
+  before is dialled no more and started again for no start, and
+  either is let go in the book alone: no leaving said, no way's
+  name moved under that name and no ledger letting go of it.
 - `treeless.rs`: a start that names a zone on a machine whose cut of a
   tree fails. An agent's at home for want of its folder runs nothing
   and says why last, its maker's relay begins where it would have, and

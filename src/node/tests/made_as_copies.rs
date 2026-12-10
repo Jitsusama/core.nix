@@ -1,0 +1,339 @@
+//! A machine made under the name of the machine that keeps copies
+//! of the quests this machine shares, which the node dials by its
+//! start line alone: a start whose make a provider names so is
+//! refused and the provider asked to release the machine, and one
+//! the book holds from before the node started is dialled no more
+//! and started again for no start. Either is let go in the book
+//! alone: no leaving is said under the name, the name its way kept
+//! is neither moved nor kept as let go and no ledger lets go of
+//! the name, since what stands under that name is that one
+//! machine's. One its provider doesn't release still stands, so
+//! the book keeps it until its time.
+//!
+//! The row of our own review of the change that guarded that name
+//! by the node's word of it (8 December 2026): the page said nothing
+//! under the name is moved as a way in says its machine stopped or
+//! gone, and that held for a way the node was given and not for a
+//! machine the node made, whose end said a leaving under the name,
+//! tried its claim and kept the name as let go.
+
+use super::*;
+
+/// The provider every make here was made by.
+const LENDER: &str = "/usr/bin/lend";
+
+/// The way a machine that provider made as wren is dialled by.
+const WRENS_WAY: &str = "lend wren-place";
+
+/// A book of the work realm's makes in `dir`.
+fn book_in(dir: &Path) -> Book {
+    Book::at(dir.join("made.jsonl")).of_realm("work")
+}
+
+/// A store whose node was told wren keeps copies, that keeps wren
+/// as the machine [`WRENS_WAY`] reaches, as a make booked it.
+fn told_wren_keeps_copies() -> Memory {
+    let store = Memory::default();
+    store.tell_copies(Some("wren"));
+    store
+        .keep_named_over(WRENS_WAY, "wren")
+        .expect("the name is kept");
+    store
+}
+
+/// Keeps a record of `name` in `store`, out of reach, as one that
+/// couldn't be taken away stands.
+fn out_of_reach(store: &Memory, name: &str) {
+    store
+        .put_machine(&facts::Machine {
+            state: Readiness::Unreachable,
+            declared: Some(crate::declared::Declared {
+                costs_money: true,
+                ..crate::declared::Declared::default()
+            }),
+            ..facts::measure(name, &facts::Sources::nowhere())
+        })
+        .expect("what it said is kept");
+}
+
+/// What `store` holds under wren's name that a make's end writes:
+/// when it was said left, and the names its way keeps.
+fn kept_under_wren(store: &Memory) -> (Option<jiff::Timestamp>, Vec<String>) {
+    let reached = store.reached_over(WRENS_WAY).expect("its names");
+    (store.left_at("wren"), reached)
+}
+
+#[test]
+fn a_make_the_book_holds_under_the_copies_machines_name_is_dialled_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = book_in(dir.path());
+    // Named in other letters, as a provider may say it.
+    for name in ["Wren", "tern"] {
+        book.made(&made_by(LENDER, name, a_day_out()))
+            .expect("the make is kept");
+    }
+    let store = told_wren_keeps_copies();
+    let (to_dial, mut dials) = mpsc::unbounded_channel();
+
+    redial_standing(&book, &[LENDER.to_owned()], &store, &to_dial);
+
+    let mut dialled = Vec::new();
+    while let Ok((made, _)) = dials.try_recv() {
+        dialled.push(made.machine);
+    }
+    assert_eq!(
+        dialled,
+        ["tern"],
+        "a make of another name is linked again, and the one under that name is not"
+    );
+    let said = crate::lines::said();
+    assert!(
+        said.iter().any(|line| line.starts_with("Wren was made")
+            && line.contains("keeps copies")
+            && line.ends_with("it ends at its time")),
+        "which the log says, once: {said:?}"
+    );
+    assert_eq!(
+        book.standing().expect("the book reads").made.len(),
+        2,
+        "and the book keeps both standing until their time"
+    );
+}
+
+#[test]
+fn a_make_under_that_name_whose_time_was_up_as_the_node_started_is_let_go_in_the_book_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = book_in(dir.path());
+    let earlier = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(1);
+    book.made(&made_by(LENDER, "wren", earlier))
+        .expect("the make is kept");
+    let store = told_wren_keeps_copies();
+    let (to_dial, _dialled) = mpsc::unbounded_channel();
+
+    redial_standing(&book, &[LENDER.to_owned()], &store, &to_dial);
+
+    assert_eq!(
+        kept_under_wren(&store),
+        (None, vec!["wren".to_owned()]),
+        "no leaving is said under the name, and its way's name stays where it was"
+    );
+    assert!(
+        book.standing().expect("the book reads").made.is_empty(),
+        "the book says it was let go"
+    );
+}
+
+#[test]
+fn a_make_under_that_name_no_link_reached_past_its_time_is_let_go_in_the_book_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = book_in(dir.path());
+    let now = jiff::Timestamp::now();
+    let ended = now - jiff::SignedDuration::from_hours(1);
+    let wren = made_by(LENDER, "wren", ended);
+    book.made(&wren).expect("the make is kept");
+    // One kept before makes named their realm, which nothing books.
+    Book::at(dir.path().join("made.jsonl"))
+        .made(&made_by(LENDER, "WREN", ended))
+        .expect("a make naming no realm is kept");
+    let store = told_wren_keeps_copies();
+    out_of_reach(&store, "wren");
+    out_of_reach(&store, "WREN");
+
+    let let_go = let_go_ended(&book, &store, now, |_| false);
+
+    assert_eq!(
+        (kept_under_wren(&store), store.left_at("WREN")),
+        ((None, vec!["wren".to_owned()]), None),
+        "no leaving is said under the name, in whatever letters, and its way's name stays"
+    );
+    assert_eq!(let_go, vec![wren], "the make is booked as let go");
+    assert!(
+        book.standing().expect("the book reads").made.is_empty(),
+        "so the book holds it no more"
+    );
+}
+
+/// Puts a provider beside `socket` offering a free machine reaching
+/// `basin`, whose make says it made one it names `name`, and whose
+/// release runs the shell `release`, the place asked for its `$2`.
+fn provider_making(socket: &Path, name: &str, release: &str) {
+    let until = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+    crate::stand_in::program(
+        &socket.with_file_name("provider"),
+        &r#"#!/bin/sh
+case "$1" in
+offers) echo '{"shape": "cell", "costs": {"hourly": "0", "currency": "USD"}, "lasts": 600, "facts": {"declared": {"reach": ["basin"], "outlives": [], "costs_money": false, "taints": [], "fence": SHUT}}}' ;;
+make) echo '{"place": "NAMED-place", "machine": "NAMED", "until": "UNTIL"}' ;;
+release) RELEASE ;;
+*) exit 1 ;;
+esac
+"#
+        .replace("SHUT", &shut_fences().to_string())
+        .replace("NAMED", name)
+        .replace("UNTIL", &until.to_string())
+        .replace("RELEASE", release),
+    );
+}
+
+/// A start of work only a made machine reaching `basin` would take.
+fn start_reaching_basin() -> Request {
+    Request::Start(Start {
+        title: None,
+        owner: None,
+        work: work(vec![Need::Reach("basin".to_owned())]),
+        folder: None,
+        strict: false,
+        command: vec!["pi".to_owned()],
+        may_cost: false,
+        carries: false,
+        none_joined: false.into(),
+        once: None,
+        zone: None,
+        made_by: None,
+        asked: None,
+        starter: None,
+    })
+}
+
+#[tokio::test]
+async fn a_machine_a_provider_makes_under_that_name_is_released_and_its_start_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let released = dir.path().join("released");
+    let store = Memory::default();
+    store.tell_copies(Some("wren"));
+    let (_stop, _node) = alone(&store, "skiff", &socket);
+    let release = format!("printf '%s\\n' \"$2\" > '{}'", released.display());
+    provider_making(&socket, "Wren", &release);
+    asks_as_person(&socket);
+
+    let asked = ask(socket.clone(), start_reaching_basin());
+    let started = tokio::time::timeout(PATIENCE, asked).await;
+
+    let Ok(Err(why)) = started else {
+        panic!("the start is refused as the make answers, with no wait for a link: {started:?}");
+    };
+    assert!(
+        why.contains("names Wren") && why.contains("keeps copies"),
+        "and is told why: {why}"
+    );
+    let book = Book::at(socket.with_file_name("made.jsonl"));
+    let let_go = async {
+        let stands = || {
+            let standing = book.standing().expect("the book reads");
+            standing.made.len() + standing.unnamed.len()
+        };
+        while !released.exists() || stands() > 0 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, let_go)
+        .await
+        .expect("its provider is asked to release it, and the book says it was let go");
+    assert_eq!(
+        fs::read_to_string(&released).expect("what was released"),
+        "Wren-place\n",
+        "the machine made is the one released"
+    );
+    assert_eq!(
+        (store.left_at("Wren"), store.way_keeps("Wren")),
+        (None, false),
+        "and nothing is kept under the name: no leaving, and no way's name"
+    );
+}
+
+#[tokio::test]
+async fn a_make_under_that_name_its_provider_wont_release_stands_in_the_book_until_its_time() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let asked = dir.path().join("asked");
+    let store = Memory::default();
+    store.tell_copies(Some("wren"));
+    let (_stop, _node) = alone(&store, "skiff", &socket);
+    let release = format!("echo release >> '{}'; exit 1", asked.display());
+    provider_making(&socket, "wren", &release);
+    asks_as_person(&socket);
+
+    let asking = ask(socket.clone(), start_reaching_basin());
+    let started = tokio::time::timeout(PATIENCE, asking).await;
+
+    assert!(
+        matches!(started, Ok(Err(_))),
+        "the start is refused as the make answers: {started:?}"
+    );
+    // The node runs on this test's one thread, so what it says is
+    // read here, and the line and what the book is told are one step.
+    let given_up = async {
+        let said = || {
+            let said = crate::lines::said();
+            said.iter()
+                .any(|line| line.contains("wasn't released, asked"))
+        };
+        while !said() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, given_up)
+        .await
+        .expect("its release is given up on, which the log says");
+    assert_eq!(
+        fs::read_to_string(&asked).expect("its provider was asked"),
+        "release\n".repeat(RELEASE_AGAIN_AFTER.len() + 1),
+        "it is asked once and then once after each wait"
+    );
+    let standing = Book::at(socket.with_file_name("made.jsonl"))
+        .standing()
+        .expect("the book reads");
+    let stands: Vec<&str> = standing
+        .made
+        .iter()
+        .chain(&standing.unnamed)
+        .map(|made| made.machine.as_str())
+        .collect();
+    assert_eq!(
+        stands,
+        ["wren"],
+        "a machine that still stands is still in the book, counted until its time"
+    );
+}
+
+#[tokio::test]
+async fn a_stopped_make_under_that_name_is_started_again_for_no_start() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+    // In other letters than its record's, which is so never taken away.
+    skiff.store.tell_copies(Some("Osprey"));
+    let at = jiff::Timestamp::now().as_millisecond();
+
+    let placed = skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
+    let answered = tokio::select! {
+        answered = tokio::time::timeout(PATIENCE, placed) => answered,
+        dialled = dials.recv() => panic!(
+            "it is dialled for no start: {:?}",
+            dialled.map(|(made, _)| made.machine)
+        ),
+    };
+
+    assert!(
+        matches!(answered, Ok(Err(_))),
+        "nothing else takes the start, and nothing offers to make one: {answered:?}"
+    );
+    assert!(
+        !dir.path().join("asked").exists() && dials.try_recv().is_err(),
+        "its provider isn't asked to start it, and nothing is dialled"
+    );
+}
+
+#[test]
+fn a_make_released_under_that_name_is_none_the_ledgers_let_go_of() {
+    let store = Memory::default();
+    store.tell_copies(Some("wren"));
+    let released = ["wren", "Wren", "osprey"].map(str::to_owned);
+
+    assert_eq!(
+        unreached(released.into(), &store),
+        std::collections::BTreeSet::from(["osprey".to_owned()]),
+        "what the ledgers hold of the machine that keeps copies stays, in whatever letters \
+         a make was named, and a make of another name is let go of as any"
+    );
+}

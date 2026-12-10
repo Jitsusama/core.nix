@@ -4668,6 +4668,10 @@ fn redial_standing(
     }
     let now = jiff::Timestamp::now();
     for mut made in standing.made {
+        if link::copies::says_its_name(store, &made.machine) {
+            stands_as_copies(book, &made, now);
+            continue;
+        }
         if made.until <= now {
             let why = "its time was up while its node was down";
             said!("{} was let go: {why}", made.machine);
@@ -5215,17 +5219,23 @@ fn leaving_as_made(
 /// Of the machines `released`, those no link reaches, as
 /// [`let_go_ended`] judges one: one the realm doesn't list, or lists as
 /// unreachable. One of the same name a link reaches, made again
-/// elsewhere or whose release failed, isn't let go of yet.
+/// elsewhere or whose release failed, isn't let go of yet. Nor is the
+/// name of the machine that keeps copies of the quests this machine
+/// shares ([`link::copies::says_its_name`]), ever: the realm lists no
+/// record of that machine while its own link stands, and what the
+/// ledgers hold under its name is that machine's, not a make's the
+/// book once kept under it.
 fn unreached(
     released: std::collections::BTreeSet<String>,
     store: &impl Store,
 ) -> std::collections::BTreeSet<String> {
     let machines = store.machines();
     let unreached = |name: &String| {
-        machines
-            .iter()
-            .find(|one| one.name == *name)
-            .is_none_or(|one| unreached_as(one.state))
+        !link::copies::says_its_name(store, name)
+            && machines
+                .iter()
+                .find(|one| one.name == *name)
+                .is_none_or(|one| unreached_as(one.state))
     };
     released.into_iter().filter(unreached).collect()
 }
@@ -5300,6 +5310,7 @@ fn let_go_ended(
     // minute.
     let leaves = |name: &str| {
         !living.contains(name)
+            && !link::copies::says_its_name(store, name)
             && listed(name).is_some_and(|one| {
                 unreached_as(one.state)
                     && one
@@ -5326,13 +5337,18 @@ fn let_go_ended(
         if !unreached(&made.machine) {
             continue;
         }
-        if unsaid(made) {
+        // One made under the name of the machine that keeps copies
+        // is let go in the book alone ([`stands_as_copies`]).
+        let copies = link::copies::says_its_name(store, &made.machine);
+        if unsaid(made) && !copies {
             said!("{} was let go: {why}", made.machine);
             store::left(store, &made.machine, now);
         }
         // Before the book says so, after which no minute comes back
         // to it: a node ended between the two forgets it at the next.
-        forget_kept(store, made);
+        if !copies {
+            forget_kept(store, made);
+        }
         if let Err(error) = book.released(made, why) {
             said!(
                 "{} at {} was let go, but the book doesn't say so: {error}",
@@ -5355,6 +5371,83 @@ fn let_go_ended(
         }
     }
     gone
+}
+
+/// Says that `made`, which the book holds from before this node
+/// started, was made under the name of the machine that keeps copies
+/// of the quests this machine shares
+/// ([`link::copies::says_its_name`]). That name is the one machine's
+/// this node dials by its start line, and what stands under it is
+/// that machine's: so the make is not linked again, no leaving is
+/// said under the name and the name its way kept is neither moved
+/// nor kept as let go. Where its time was up the book says it was
+/// let go; else its provider ends it at its time, and the book says
+/// so then ([`let_go_ended`]).
+fn stands_as_copies(book: &Book, made: &Made, now: jiff::Timestamp) {
+    let ended = made.until <= now;
+    let ends = if ended {
+        "its time was up while its node was down"
+    } else {
+        "it ends at its time"
+    };
+    said!(
+        "{} was made before this node started, under the name of the machine that keeps \
+         copies of the quests this machine shares, which this node dials by its start line \
+         alone, so it isn't linked again and nothing kept under the name is changed: {ends}",
+        made.machine
+    );
+    if ended && let Err(error) = book.released(made, ends) {
+        said!(
+            "{} was let go, but the book doesn't say so: {error}",
+            made.machine
+        );
+    }
+}
+
+/// Lets go of `made`, just made and booked, whose provider named it
+/// as the machine that keeps copies of the quests this machine shares
+/// is named ([`link::copies::says_its_name`]), and answers why
+/// nothing starts there. That name is the one machine's this node
+/// dials by its start line, so a make under it is never dialled nor
+/// said among the realm's machines, and nothing kept under the name
+/// is moved. Its provider is asked to release it off the asker's
+/// wait, whoever asked for it, since nothing can start there, and the
+/// book says it was let go once it was. One its provider doesn't
+/// release still stands, so the book keeps it, counted as any make
+/// that stands, until its time ([`let_go_ended`]).
+fn made_as_copies(book: &Book, made: Made) -> String {
+    let why = format!(
+        "{} made a machine it names {}, the name of the machine that keeps copies of the \
+         quests this machine shares, which this node dials by its start line alone, so it \
+         isn't linked and nothing starts there",
+        made.provider, made.machine
+    );
+    said!("{why}; its provider is asked to release it");
+    let (book, refused) = (book.clone(), why.clone());
+    tokio::spawn(async move {
+        match released(&dialled(&made)).await {
+            Some(Ok(())) => {
+                said!("{} was let go: {refused}", made.machine);
+                if let Err(error) = book.released(&made, &refused) {
+                    said!(
+                        "{} was let go, but the book doesn't say so: {error}",
+                        made.machine
+                    );
+                }
+            }
+            Some(Err(error)) => said!(
+                "{} wasn't released, asked {} times, so it stands in the book until its \
+                 time: {error}",
+                made.machine,
+                RELEASE_AGAIN_AFTER.len() + 1
+            ),
+            None => said!(
+                "nothing releases {}, so it stands in the book until its time",
+                made.machine
+            ),
+        }
+    });
+    why
 }
 
 /// The way in a machine made as `made` is dialled by.
@@ -26121,6 +26214,9 @@ impl<S: Store> Shared<S> {
     /// that only being stopped keeps from the work `misses` were said of,
     /// oldest first: none whose time is up, and none where the book can't
     /// be read, which is read only where some machine is so kept from it.
+    /// Nor one made under the name of the machine that keeps copies of
+    /// the quests this machine shares, which is linked no more
+    /// ([`stands_as_copies`]).
     fn stopped_that_would_take(&self, misses: &[Miss]) -> Vec<Made> {
         let only_stopped = |machine: &str| {
             misses.iter().any(|miss| {
@@ -26141,7 +26237,11 @@ impl<S: Store> Shared<S> {
             .map(|standing| standing.made)
             .unwrap_or_default()
             .into_iter()
-            .filter(|made| made.until > now && only_stopped(&made.machine))
+            .filter(|made| {
+                made.until > now
+                    && only_stopped(&made.machine)
+                    && !link::copies::says_its_name(&self.store, &made.machine)
+            })
             .collect()
     }
 
@@ -26793,6 +26893,9 @@ impl<S: Store> Shared<S> {
                 None => refused,
             })?;
         reserved.booked(&self.book, &made, jiff::Timestamp::now());
+        if link::copies::says_its_name(&self.store, &made.machine) {
+            return Err(made_as_copies(&self.book, made));
+        }
         let unwanted = Arc::new(Notify::new());
         // The loop runs for as long as the node answers anything.
         let _ = self.to_dial.send((made.clone(), unwanted.clone()));
@@ -31434,6 +31537,8 @@ mod tests {
     mod lent;
     // And what a carry's own line lends its arrival.
     mod lent_line;
+    // And a machine made under the copies machine's name.
+    mod made_as_copies;
     // And who a link's end says asked for a quest.
     mod named;
     // And a presence that names the machine reading it, as listed.
