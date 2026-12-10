@@ -196,13 +196,14 @@ pub struct Ssh {
     /// of the machine that keeps copies of the quests this machine
     /// shares ([`Held`]). None for any other.
     pub held: Option<Held>,
-    /// The name the file this way's line was read from gives the
+    /// The name the file this way's line is read from gives the
     /// machine it reaches, on a line of its own beside it
     /// (`# DESTINATION is named NAME`), as it stood when the line was
-    /// first dialled: the word of whoever wrote the line, known
-    /// before any link says a name, and whether it holds yet
-    /// ([`Lined`]). None for a line its file names nothing for, or
-    /// by two names, and for any other way.
+    /// first dialled and as each file the line passed to since has
+    /// it: the word of whoever wrote the line, known before any link
+    /// says a name, and whether it holds yet ([`Lined`]). It names
+    /// nothing for a line its file names nothing for, or by two
+    /// names. None for any other way.
     pub lined: Option<Lined>,
 }
 
@@ -217,20 +218,79 @@ pub struct Ssh {
 /// waits for one, weighed again as the ways kept change. Over one
 /// link it is weighed upward only, so a name a link holds its far
 /// end to is never let go while that link stands. It reads as the
-/// name it carries.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// name it carries, which is empty where its file gives none.
+///
+/// A line two files name is dialled for the first and passes to
+/// the second as the first lets it go, its link going on. It is
+/// then named as the file that took it names it, or names nothing
+/// for it ([`Self::passes`]): read as its line was first dialled
+/// and at no read after, it stayed for the dial's whole life what
+/// its first file made it, a name no file gave any more or none
+/// where one did, until its node started again (our council on
+/// weighing a name at each link, 000059: F22; the owner's seat,
+/// 68f9abb8, 10 December 2026). Each link over the line is opened
+/// with what its file gives by then ([`Self::opened`]), so a link
+/// that stands is held as it was opened, whatever passes under
+/// it, and the next is the first held as the new file has it,
+/// which that link's log says the once ([`Self::tells`]). Every
+/// copy of the dial reads the one record, so whatever follows the
+/// files tells the dial its node keeps.
+#[derive(Debug, Clone)]
 pub struct Lined {
-    /// The name.
+    /// What the file its line was first dialled for gave it, and
+    /// after that what each file the line passed to gave.
+    first: Arc<Given>,
+}
+
+/// What one file of SSH links gives the machine a line reaches.
+#[derive(Debug)]
+struct Given {
+    /// The name, empty where the file gives none.
     name: String,
-    /// Whose word it is, and how it stood as its line was first
-    /// dialled.
+    /// Whose word it is, and how it stood as the file took the line.
     stood: Stood,
+    /// The line's passing to this file, where it passed to it; none
+    /// for the file it was first dialled for.
+    passed: Option<Arc<Passed>>,
+    /// What the file the line passed to next gave, once it passed.
+    next: OnceLock<Arc<Self>>,
+}
+
+/// A line's passing from one file of SSH links to another.
+#[derive(Debug)]
+struct Passed {
+    /// The file the line passed to.
+    to: String,
+    /// What the file it passed from gave, as the log says it.
+    gave: String,
+    /// Whether a link's log was told of it.
+    told: AtomicBool,
+}
+
+impl Given {
+    /// What the file gives, as the log says it of the file that has
+    /// the line `now`, or of the one it passed from.
+    fn says(&self, now: bool) -> String {
+        let weighed = if self.stood.weighed() {
+            ", for the ways this node holds to bear out"
+        } else {
+            ""
+        };
+        match (self.stood, now) {
+            (Stood::Unnamed, true) => "gives its machine no name".to_owned(),
+            (Stood::Unnamed, false) => "gave it no name".to_owned(),
+            (_, true) => format!("names its machine {}{weighed}", self.name),
+            (_, false) => format!("named it {}{weighed}", self.name),
+        }
+    }
 }
 
 /// Whose word the name a file gives a line is, and how it stood as
-/// the line was first dialled.
+/// the file took the line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stood {
+    /// No word: the file names nothing for the line.
+    Unnamed,
     /// Its writer's word, which holds from the first.
     Written,
     /// The word of the ways the node holds, which a way kept bore
@@ -241,12 +301,33 @@ enum Stood {
     Awaited,
 }
 
+impl Stood {
+    /// Whether it is the word of the ways the node holds, borne out
+    /// or not.
+    const fn weighed(self) -> bool {
+        matches!(self, Self::Borne | Self::Awaited)
+    }
+}
+
 impl Lined {
+    /// `name` as `stood`, what the file a line is first dialled for
+    /// gives.
+    fn of(name: String, stood: Stood) -> Self {
+        let first = Given {
+            name,
+            stood,
+            passed: None,
+            next: OnceLock::new(),
+        };
+        Self {
+            first: Arc::new(first),
+        }
+    }
+
     /// `name`, its writer's word, which holds from the first.
     #[must_use]
     pub fn held(name: String) -> Self {
-        let stood = Stood::Written;
-        Self { name, stood }
+        Self::of(name, Stood::Written)
     }
 
     /// `name`, given by the file written from the ways the node
@@ -254,31 +335,115 @@ impl Lined {
     /// dialled.
     #[must_use]
     pub fn borne(name: String) -> Self {
-        let stood = Stood::Borne;
-        Self { name, stood }
+        Self::of(name, Stood::Borne)
     }
 
     /// `name`, given by the file written from the ways the node
     /// holds, which waits for a way kept to bear it out.
     #[must_use]
     pub fn awaiting(name: String) -> Self {
-        let stood = Stood::Awaited;
-        Self { name, stood }
+        Self::of(name, Stood::Awaited)
     }
 
-    /// The name, where it held as its line was first dialled.
+    /// No name: its file names nothing for the line, or names it
+    /// in no way that is read as one.
+    #[must_use]
+    pub fn unnamed() -> Self {
+        Self::of(String::new(), Stood::Unnamed)
+    }
+
+    /// What the file that has the line by now gives.
+    fn last(&self) -> &Given {
+        let mut given = &*self.first;
+        while let Some(next) = given.next.get() {
+            given = next.as_ref();
+        }
+        given
+    }
+
+    /// The name, where it held as the file that has its line took
+    /// it.
     #[must_use]
     pub fn holds(&self) -> Option<&str> {
-        (self.stood != Stood::Awaited).then_some(self.name.as_str())
+        let given = self.last();
+        matches!(given.stood, Stood::Written | Stood::Borne).then_some(given.name.as_str())
     }
 
     /// The name, where the file written from the ways the node
     /// holds gives it, so that each link over its line weighs it as
-    /// it opens, whether or not it held as the line was first
-    /// dialled.
+    /// it opens, whether or not it held as that file took the line.
     #[must_use]
     pub fn weighed(&self) -> Option<&str> {
-        (self.stood != Stood::Written).then_some(self.name.as_str())
+        let given = self.last();
+        given.stood.weighed().then_some(given.name.as_str())
+    }
+
+    /// Has the line named from now as `taken` has it, what the
+    /// links file `to` gives the machine it reaches, as the line
+    /// passes to that file. Where that is the name it had, by the
+    /// same word, nothing passes. Whatever follows the files is the
+    /// one hand that passes a line on, so nothing else has named
+    /// it meanwhile.
+    pub fn passes(&self, taken: &Self, to: String) {
+        let (had, taken) = (self.last(), taken.last());
+        let same_word = had.stood == taken.stood || (had.stood.weighed() && taken.stood.weighed());
+        if had.name == taken.name && same_word {
+            return;
+        }
+        let passed = Passed {
+            to,
+            gave: had.says(false),
+            told: AtomicBool::new(false),
+        };
+        let next = Given {
+            name: taken.name.clone(),
+            stood: taken.stood,
+            passed: Some(Arc::new(passed)),
+            next: OnceLock::new(),
+        };
+        let _ = had.next.set(Arc::new(next));
+    }
+
+    /// The name as a link opening now is held by it: what the file
+    /// that has the line gives by now, and nothing a later passing
+    /// brings, so the link is held as it opened for as long as it
+    /// stands.
+    #[must_use]
+    pub fn opened(&self) -> Self {
+        let last = self.last();
+        let first = Given {
+            name: last.name.clone(),
+            stood: last.stood,
+            passed: last.passed.clone(),
+            next: OnceLock::new(),
+        };
+        Self {
+            first: Arc::new(first),
+        }
+    }
+
+    /// What the log is told as a link opens over a line that passed
+    /// to another file since the link before it opened, the far end
+    /// having said it is `said`: the file that has the line, what
+    /// it gives, and what the file it passed from gave. Told by the
+    /// first link opened since alone, so each passing that changes
+    /// what holds a far end is on the log the once, at the link it
+    /// first holds.
+    #[must_use]
+    pub fn tells(&self, said: &str) -> Option<String> {
+        let last = self.last();
+        let passed = last.passed.as_ref()?;
+        if passed.told.swap(true, Ordering::Relaxed) {
+            return None;
+        }
+        Some(format!(
+            "{said} is reached by a line of this node's SSH file that passed to the links file \
+             {to}, which {gives}, where the file it passed from {gave}: this is the first link \
+             held as that file has it",
+            to = passed.to,
+            gives = last.says(true),
+            gave = passed.gave,
+        ))
     }
 }
 
@@ -286,7 +451,7 @@ impl std::ops::Deref for Lined {
     type Target = str;
 
     fn deref(&self) -> &str {
-        &self.name
+        &self.last().name
     }
 }
 
@@ -1027,7 +1192,7 @@ impl Ssh {
             worker: self.held.is_some(),
             keeps_copies: self.held.clone(),
             named: self.named.clone(),
-            lined: self.lined.clone(),
+            lined: self.lined.as_ref().map(Lined::opened),
             reached: Some(self.address().to_owned()),
             ..connection
         })

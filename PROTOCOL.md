@@ -4602,7 +4602,8 @@ Three seams shape a link:
   passes it over as a comment. It is read as the destination's line
   is first dialled, in the file that line is dialled for, so one
   added beside a line already dialled holds from the node's next
-  start. Whoever wrote the line so held its far end to that name
+  start, or from the line's passing to another file (below).
+  Whoever wrote the line so held its far end to that name
   before it said one: a far end that says it is heard as that
   machine's own node, as one at a place that is its name is
   ([A Link](#a-link)). One that says another name is held to
@@ -4617,9 +4618,21 @@ Three seams shape a link:
   dialled, whatever else names it, said once in the log: the file
   may be a write caught part-way. Neither is said of a line
   dialled already, which stays held as it was dialled.
-  A name once read stands for as long as its line stays dialled,
-  whatever its file says after: a naming line taken out or
-  changed, or a line passed on to another file, moves no name. A
+  A name once read stands for as long as its line stays that
+  file's, whatever the file says after: a naming line taken out
+  or changed moves no name. A line passed on to another file,
+  its link going on, is named from then as that file names its
+  machine at the read that takes the line, by the same rules, or
+  by no name where it gives none; one the file written from the
+  ways gives waits to be borne out, as below. The link that
+  stands is held as it opened and is neither ended nor held
+  anew by the passing: to the name it held, or to none, or
+  waiting still on the name it opened waiting on, which the
+  ways kept may yet bear out for it though the file that gave
+  it has let the line go. The next link over the
+  line is the first held as the new file has it, which the log
+  says once as that link opens: the file, what it gives, and
+  what the file the line passed from gave. A
   line taken out of every file and put back, once two reads have
   missed it, is dialled afresh and named as its file then says,
   as every line is when the node starts. A name holds its far

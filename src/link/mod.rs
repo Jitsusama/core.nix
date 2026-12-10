@@ -1915,6 +1915,13 @@ async fn run_paced(
     if unheld.is_some() {
         dialled = Dialled::Unpinned;
     }
+    // A line that passed to another file of SSH links since the
+    // link before this one opened is held from this link as that
+    // file names its machine, which the log says the once, with
+    // what the file it passed from gave.
+    if let Some(passed) = lined.as_ref().and_then(|lined| lined.tells(&other.machine)) {
+        said!("{passed}");
+    }
     if dialled == Dialled::Named {
         // So a room's log tells a line its file names from one it
         // names nothing for.
