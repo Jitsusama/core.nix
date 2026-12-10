@@ -28,12 +28,14 @@ const NO_FENCE: &str = "8WRKR2: \"the session doesn't say which fence it runs in
 /// present and saying of itself what a look may choose a session by:
 /// its window out of the person's focus for half an hour, nothing
 /// the person wrote in it, and each background run it keeps marked.
-/// The seat's connection is kept open, as its pi keeps it.
-async fn skiff_over_with_a_seat_to_choose(
+/// The seat's connection is kept open, as its pi keeps it. Skiff
+/// shares the seat's quest itself ([`shares_its_quest`]).
+pub(super) async fn skiff_over_with_a_seat_to_choose(
     dir: &Path,
     store: &Memory,
 ) -> (Shared<Memory>, Holdings, Client) {
     let room = skiff_room(dir, store);
+    shares_its_quest(dir);
     let holdings = Holdings::default();
     let left = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(30);
     let (seats, kept) = (room.clone(), holdings.clone());
@@ -59,11 +61,29 @@ async fn skiff_over_with_a_seat_to_choose(
     (room, holdings, seat)
 }
 
+/// Has skiff, all it keeps in `dir`, share [`QUEST`] itself, as the
+/// room its maker gave a seat's quest does: it keeps a ledger of it
+/// that is no quest above another's and waits on no copy.
+pub(super) fn shares_its_quest(dir: &Path) {
+    let state = dir.join("places").join("state");
+    let ledgers = crate::share::ledger::Ledgers::in_state(&state);
+    let held = ledgers.hold(QUEST).expect("its ledger is held");
+    held.keep().expect("its ledger is kept");
+}
+
+/// Skiff with its seat present ([`skiff_seated`]), sharing the
+/// seat's quest itself ([`shares_its_quest`]).
+async fn skiff_sharing(dir: &Path, store: &Memory) -> carries_itself::Seated {
+    let room = skiff_seated(dir, store).await;
+    shares_its_quest(dir);
+    room
+}
+
 /// Has a machine a look's helper says has room declare what a room
 /// beside skiff does, as [`skiff_room`] keeps tern: what skiff
 /// itself declares in `dir`, that it takes carries and that a
 /// carried session starts there.
-fn as_a_room_beside(dir: &Path) -> impl Fn(&mut facts::Machine) {
+pub(super) fn as_a_room_beside(dir: &Path) -> impl Fn(&mut facts::Machine) {
     let said = crate::declared::read(&dir.join("declared.json")).expect("it declares");
     let mut said = serde_json::to_value(said).expect("written");
     said["starts_carried"] = json!(true);
@@ -198,6 +218,7 @@ async fn a_rooms_look_chooses_no_session_whose_hold_is_not_its_nodes_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_room(dir.path(), &store);
+    shares_its_quest(dir.path());
     let now = jiff::Timestamp::now();
     let left = now - jiff::SignedDuration::from_mins(30);
     let says = json!({
@@ -221,7 +242,7 @@ async fn a_rooms_look_chooses_no_session_whose_hold_is_not_its_nodes_word() {
 async fn a_rooms_node_carries_its_seat_by_the_quest_the_seat_says_it_runs() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
+    let room = skiff_sharing(dir.path(), &store).await;
     let chosen = easing::Chosen {
         session: "01b2".to_owned(),
         to: "tern".to_owned(),
@@ -315,7 +336,7 @@ async fn a_node_no_machine_made_that_serves_no_record_eases_nobody() {
 }
 
 /// The carry a look on skiff would choose of its seat, to tern.
-fn its_seat_to_tern() -> easing::Chosen {
+pub(super) fn its_seat_to_tern() -> easing::Chosen {
     easing::Chosen {
         session: "01b2".to_owned(),
         to: "tern".to_owned(),
@@ -327,7 +348,7 @@ fn its_seat_to_tern() -> easing::Chosen {
 /// any session's inbox, and no record of carries. A folder of
 /// inboxes that isn't there holds none; one that can't be read is
 /// taken to hold some.
-fn nothing_told_or_kept(dir: &Path) -> bool {
+pub(super) fn nothing_told_or_kept(dir: &Path) -> bool {
     let untold = match fs::read_dir(dir.join("steer")) {
         Ok(inboxes) => inboxes
             .flatten()
@@ -464,6 +485,7 @@ async fn a_rooms_carry_refuses_a_session_whose_hold_is_not_its_nodes_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_room(dir.path(), &store);
+    shares_its_quest(dir.path());
     let now = jiff::Timestamp::now();
     let says = json!({
         "session": "01b3", "addresses": ["8WRKR2"], "groups": [], "busy": false,
@@ -541,7 +563,7 @@ async fn a_rooms_carry_refuses_a_seat_that_says_no_plain_quest() {
 async fn a_rooms_carry_refuses_a_room_beside_that_is_full() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
+    let room = skiff_sharing(dir.path(), &store).await;
     let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
     let mut made = made_by("/usr/bin/lend", "tern", stays);
     made.asker = Some("7WRKR1".to_owned());
@@ -572,7 +594,7 @@ async fn a_rooms_carry_refuses_a_room_beside_that_is_full() {
 async fn a_rooms_carry_refuses_a_room_its_maker_never_gave_the_seats_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
+    let room = skiff_sharing(dir.path(), &store).await;
     let chosen = easing::Chosen {
         to: "heron".to_owned(),
         ..its_seat_to_tern()
@@ -599,7 +621,7 @@ async fn a_rooms_carry_refuses_a_room_its_maker_never_gave_the_seats_quest() {
 async fn a_rooms_carry_refuses_where_what_its_maker_gave_cant_be_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
+    let room = skiff_sharing(dir.path(), &store).await;
     let state = dir.path().join("places").join("state");
     fs::write(state.join("siblings-unkept"), "").expect("the record is marked unkept");
     assert_eq!(
