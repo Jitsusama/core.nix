@@ -440,7 +440,9 @@ areas sharing one would hide one from a reader:
 - `ordered_stopped.rs`: an orchestrator's ordered carry under that
   stop. Where the node would carry it on itself it is refused, its
   session told nothing and kept in no carry, and carried on once
-  the person resumes them.
+  the person resumes them. One it leaves to its command, another
+  session of the quest standing beside, is refused the same, and
+  told and left to its command once they are resumed.
 - `shown_alone.rs`: a session a room tells of the room it links
   itself. Listed on that room as its teller said it, where this node
   links neither, holds no session of that id or address and the room
