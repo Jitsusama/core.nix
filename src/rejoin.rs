@@ -261,7 +261,9 @@ pub struct Waits {
     /// How long a try must have run to count as joined, so the drop that
     /// ends it waits only `first` again: longer than a try that died
     /// connecting at each of two addresses, [`CONNECTS_WITHIN`] at
-    /// each, which joined nothing.
+    /// each, which joined nothing. And how long a node must keep a
+    /// join's word of its window for it to be told again after
+    /// `first` ([`tells`]).
     pub held: Duration,
     /// How long the node has to say a session ended whose join ended
     /// otherwise than as a dropped way does, before its window stays: a
@@ -1952,7 +1954,11 @@ impl Drop for Told {
 /// connection stands. A node that goes is told again once it is
 /// back, after a wait of `waits.first` doubling to `waits.most`, and
 /// a part of a second more that this process's number sets, so the
-/// joins of a node started again don't all ask it at once. A node
+/// joins of a node started again don't all ask it at once. The wait
+/// begins again at `waits.first` only after a word the node kept for
+/// `waits.held`: one it let go sooner waits on doubling, so a node
+/// that takes each word and drops it is not asked every second by
+/// every join on its machine. A node
 /// that refuses the word, or is too old to know it, is told nothing
 /// more. It runs on the runtime this is called within.
 #[must_use]
@@ -1973,10 +1979,15 @@ pub fn tells(node: PathBuf, on: &str, target: &Target, window: Window, waits: Wa
         let mut wait = waits.first;
         loop {
             match told_to(&node, &ask).await {
-                Heard::Kept(mut lines, _asked) => {
-                    wait = waits.first;
+                Heard::Kept(lines, _asked) => {
+                    let kept = tokio::time::Instant::now();
                     // The node says nothing more; its going ends this.
-                    while let Ok(Some(_)) = lines.next_line().await {}
+                    // Read as bytes, so no line it says is held whole.
+                    let mut says = lines.into_inner();
+                    let _ = tokio::io::copy(&mut says, &mut tokio::io::sink()).await;
+                    if kept.elapsed() >= waits.held {
+                        wait = waits.first;
+                    }
                 }
                 Heard::Refused => return,
                 Heard::Unreached => {}
