@@ -916,6 +916,22 @@ check 0 has "${log}" "set where this was asked, and unset here: GIT_DIR: git ans
   "a run asked with GIT_DIR set says so and runs in its own checkout"
 tests_at "${more_tip}" "and its tests run at the tip in its own tip's checkout"
 theirs_as_made "a repository GIT_DIR named where the run was asked is left as it was"
+# So is a setting the shell hands git, and a namespace it names: with
+# a work tree handed by GIT_CONFIG_COUNT the run would be asked of
+# another repository, and with a namespace named, main as fetched
+# from a folder would not be found. The names are git's own list,
+# not one kept here by hand.
+orders
+mac_fetched
+shell_says
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.worktree GIT_CONFIG_VALUE_0="${work}/theirs" \
+  GIT_NAMESPACE=elsewhere attempt "${plain}" "${more_tip}"
+check 0 has "${log}" " GIT_NAMESPACE: git answers for the checkout this is run in" \
+  "a run asked with a namespace named says so and runs in its own checkout"
+check 0 has "${log}" "and unset here: GIT_CONFIG_COUNT GIT_NAMESPACE: git answers" \
+  "and with a setting handed git says that too"
+tests_at "${more_tip}" "and its tests run at the tip in its own tip's checkout"
+theirs_as_made "a repository a handed setting named as the work tree is left as it was"
 # The file a checkout is held by is never a link: one laid under that
 # name is not opened, so what it names is neither emptied nor held,
 # and the run ends before it lays anything.
