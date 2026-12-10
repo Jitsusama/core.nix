@@ -8048,10 +8048,12 @@ Scope {
     // "60 found".
     property int foundPast: 0
     property int current: 0
-    property var pending: null
-    // The act as its walk named it where the pending one was asked from
+    // The rows waiting for the launcher to be gone, in the order asked,
+    // each with the act as its walk named it where it was asked from
     // outside (walkedRun's `asked`), null where it's his own Return's.
-    property var pendingWalkedAs: null
+    // Kept as one row, a selection's Return ran only the last of several
+    // that wait so, its foot saying each had opened (#9481's round).
+    property var pending: []
     // How many acts asked from outside ran so (ranWalkedLater), for the
     // launcher's showing, so a check sees one run as walked.
     property int laterWalked: 0
@@ -9270,8 +9272,11 @@ Scope {
         // (#9462's round).
         stayedOver = false;
         wentOver = [];
-        for (const row of opening.filter(one => one.now))
-            run(row, false, "among");
+        // Each in turn though one throws, so the keys are still decided
+        // for the rows that ran: left to end the loop, a throw kept the
+        // launcher up with those rows unlearned and nothing said.
+        Thrown.runEach(opening.filter(one => one.now).map(row => () => run(row, false, "among")),
+            said => console.warn(`launcher: a selection's row threw: ${said}`));
         const went = wentOver;
         const kept = stayedOver;
         wentOver = [];
@@ -9287,8 +9292,9 @@ Scope {
                     closedAfter(row);
             });
         }
-        for (const row of opening.filter(one => !one.now))
-            run(row, false, kept ? "kept" : "among");
+        Thrown.runEach(opening.filter(one => !one.now)
+            .map(row => () => run(row, false, kept ? "kept" : "among")),
+            said => console.warn(`launcher: a selection's row threw: ${said}`));
         // The list is as it was, so what waits on it to settle for a row
         // that went ends here, as the row that stayed ended its own (run).
         if (kept)
@@ -9950,8 +9956,7 @@ Scope {
     // nothing, so it waits that moment alone, and a frame that never comes
     // is waited for a second at most.
     function runOnceGone(choice, shown, walkedAs) {
-        pending = choice;
-        pendingWalkedAs = walkedAs ?? null;
+        pending = pending.concat([{ choice, walkedAs: walkedAs ?? null }]);
         closedFrame = false;
         if (shown)
             undrawn.restart();
@@ -9990,14 +9995,16 @@ Scope {
         id: later
         interval: Theme.motion.short
         onTriggered: {
-            if (root.pending === null)
-                return;
-            if (root.pendingWalkedAs === null)
-                root.pending.run();
-            else
-                root.ranWalkedLater(root.pending, root.pendingWalkedAs);
-            root.pending = null;
-            root.pendingWalkedAs = null;
+            // Let go before any runs, so one that asks for another to wait
+            // in turn keeps it, and each run though one before it threw.
+            const waited = root.pending;
+            root.pending = [];
+            Thrown.runEach(waited.map(one => () => {
+                if (one.walkedAs === null)
+                    one.choice.run();
+                else
+                    root.ranWalkedLater(one.choice, one.walkedAs);
+            }), said => console.warn(`launcher: a row run once it was gone threw: ${said}`));
         }
     }
 
