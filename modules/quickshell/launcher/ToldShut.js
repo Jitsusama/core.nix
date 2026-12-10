@@ -164,6 +164,25 @@ function shutUnfilled(state, saying, showing, kept) {
     return kept.reduce((all, one) => waiting(all, one), state.tells);
 }
 
+// What waits for the next opening once the launcher shuts, given the tell
+// said outright while it was open, `outright` (tell's, null for none), the
+// foot's words `saying`, whether it's `showing` them, and what waits,
+// `kept`: that tell beside the rest, as it was told, where the foot says
+// its words still, so it lapses a quarter hour on as any does; else `kept`
+// as it stood. Whatever the foot says goes as the launcher shuts
+// (Launcher.qml's closing), since only a key the line took let a word go: a
+// tell said by an act that shut the launcher a frame on was never read, and
+// stood on whichever opening came next, however late (0AC8C136's reading,
+// 2026-12-09 [dc134cca]). One a key let go, or another word took the place
+// of, was read or is gone, and isn't said again.
+function shutSaid(outright, saying, showing, kept) {
+    if (!showing || outright === null || outright === undefined
+        || saying !== outright.told) {
+        return kept;
+    }
+    return waiting(kept, outright);
+}
+
 // Whether the foot, saying `saying`, says the tell whose words are `told`
 // among what the opening said, `state`, as an offer's foot is said beside
 // the tells that waited with it (#7116's stack round, 20 and 21).

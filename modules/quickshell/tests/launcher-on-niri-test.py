@@ -323,6 +323,28 @@ def test_arming_goes_as_the_launcher_shuts(shell: Shell) -> None:
     shell.close_launcher()
 
 
+def test_a_word_said_for_a_key_goes_as_the_launcher_shuts(shell: Shell) -> None:
+    """A word the foot said for a key is gone at the next opening, however it shut.
+
+    Only a key the line took let the word go, so q, Super+Space to shut it, and an hour later
+    Super+Space again opened on "q does nothing", no key between and nothing to lapse it
+    (0AC8C136's reading, 2026-12-09 [dc134cca]).
+    """
+    shell.answer("reboot")
+    shell.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Reboot")
+    shell.normal()
+    shell.send_chars("q")
+    shell.launcher_until(lambda shown: len(shown["saying"]) > 0)
+    said = shell.showing()["saying"]
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_closed()
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    again = shell.showing()["saying"]
+    assert again == [], f"the foot said {said} again as it next opened: {again}"
+    shell.close_launcher()
+
+
 MOON_PHASES = (
     "new moon|waxing crescent|first quarter|waxing gibbous|full moon|waning gibbous"
     "|last quarter|waning crescent"

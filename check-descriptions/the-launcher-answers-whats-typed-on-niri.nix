@@ -2,7 +2,8 @@
   on the account's whole shell on niri, typed into, the launcher answers units, zones and
   colours and copies them, Ctrl+Y putting in a sum's place what its Return copies, says once
   and quietly what needs a network couldn't, holds an answer's row from the keystroke, finds
-  the power acts by their names and the names they had and asks before they act, draws nothing
+  the power acts by their names and the names they had and asks before they act, lets a word
+  its foot said for a key go as it shuts by the chord, draws nothing
   closed as a minute turns though it says the new time as it opens, draws nothing left open
   and still, its caret steady, makes no window's rows shut as windows open and close yet a
   pick knows them shut and it finds them as it opens, searches text a program types at once

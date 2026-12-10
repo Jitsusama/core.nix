@@ -4063,7 +4063,12 @@ Scope {
         saying = keys;
         sayingLoose = loose === true;
         sayingKeys = prompt.keysTaken;
+        toldOutright = null;
     }
+    // The tell said outright while the launcher was open (tellOnOpen), null
+    // once anything else is said: kept whole, so one the launcher shuts
+    // on unread waits for the next opening as any tell does (closing).
+    property var toldOutright: null
 
     // What an act done once the launcher closed came to, when it wasn't
     // what its row said it would be, as a folder gone between the listing
@@ -4142,11 +4147,13 @@ Scope {
     // opening as about `about`, the session or act it answers, by default
     // the mark its words open with (ToldShut.aboutOf).
     function tellOnOpen(told, loose, about) {
+        const tell = ToldShut.tell(told, loose, about, Date.now());
         if (open) {
             say(told, loose);
+            toldOutright = tell;
             return;
         }
-        toldOnOpen = ToldShut.waiting(toldOnOpen, ToldShut.tell(told, loose, about, Date.now()));
+        toldOnOpen = ToldShut.waiting(toldOnOpen, tell);
     }
     // Takes back the words `shown` (a tellOnOpen's), from what waits for
     // the next opening and from the foot where it says them still, alone
@@ -12804,6 +12811,14 @@ Scope {
             // Why Return held still was about the row it was on: closed,
             // it would come back over another, whose Return runs.
             unheld();
+            // Whatever else the foot says goes with the launcher. Only a
+            // key the line took let a word go, so q, then the chord to
+            // shut it, opened hours on saying "q does nothing" still; and
+            // a tell said by an act that shut it a frame on, which no one
+            // read, waits for the next opening instead, to lapse as any
+            // tell does (ToldShut.shutSaid).
+            toldOnOpen = ToldShut.shutSaid(toldOutright, saying, sayingNow, toldOnOpen);
+            say([]);
             drafts.flush();
             drawerMakingsKeep();
             landOn = null;

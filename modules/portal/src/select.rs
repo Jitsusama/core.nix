@@ -122,6 +122,12 @@ pub fn whole<T>(
     Some(whole)
 }
 
+/// The first square the selection holds, a line's first where it's by
+/// lines.
+pub fn first<T>(screen: &Term<T>) -> Option<Point> {
+    Some(screen.selection.as_ref()?.to_range(screen)?.start)
+}
+
 /// Where his editor leaves the cursor once it has copied a selection:
 /// on its first square, or for one by lines on its first line, in the
 /// column the cursor stands in.

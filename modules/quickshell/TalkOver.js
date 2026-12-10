@@ -13,8 +13,35 @@
 // tests/talk-over.qml holds it to its cases in Qt's own engine.
 .pragma library
 
-// The shape of a mesh address, as TalkStarts.js holds one the void is told.
-const ADDRESS = /^[A-Z0-9]{1,12}$/u;
+// The shape of a mesh address, as TalkStarts.js holds one the void is told,
+// in either case: tested before it's put in capitals, since some letters
+// that aren't these become these in capitals, and a session elsewhere
+// could so write an address that reads as another's (a council,
+// 2026-12-09).
+const ADDRESS = /^[A-Za-z0-9]{1,12}$/u;
+
+// The longest name said of a session, and what parts its words: its title
+// is its own to write, and goes on the row over the line and into a
+// start's seed, so it's held to one line of that length.
+const LONGEST_NAME = 120;
+const BLANKS = /\s+/gu;
+
+// The one of `own`, the sessions saying a window is theirs, that it is, or
+// null: where any is held on this machine, the only one of those, since a
+// session elsewhere says its window by its own record and could say
+// another's (a council, 2026-12-09); else the only one.
+function soleOf(own) {
+    const here = own.filter(one => one.here !== false);
+    const said = here.length > 0 ? here : own;
+    return said.length === 1 ? said[0] : null;
+}
+
+// `one` where it can be acted on from here, else null: the daemon names
+// nobody for a session whose machine can't be reached, and the shell's own
+// reading hands the void no address the daemon wouldn't.
+function reachedOf(one) {
+    return one !== null && one.reachable !== false ? one : null;
+}
 
 // The sessions of `sessions` joined from a pane of the kitty whose pid is
 // `pid` that have no window of their own, `pidOf` giving a kitty's pid by
@@ -35,18 +62,23 @@ function paned(sessions, pid, pidOf) {
 // it can be no other's: the window is a portal's (`seen.isPortal` of its app
 // id, Sessions.qml's aPortalsName), which shows one cell and is no session's
 // own, or it's the one window its kitty draws among `seen.windows`. Two it
-// could be is nobody. Today the node says a window only for a session held
-// on this machine, so a cell on another is its own window's once the node
-// says the window it's joined in.
+// could be is nobody, and so is one whose machine can't be reached. Nobody
+// too while `seen.unheard`, the windows daemon not having answered yet:
+// until it has, no session has a window of its own, and one that has would
+// read as the one joined from a pane. Today the node says a window only for
+// a session held on this machine, so a cell on another is its own window's
+// by its own record, until the node says the window it's joined in. The pane
+// a join is in is this machine's whichever machine holds its session, so a
+// session elsewhere is read from one as any other.
 function shownIn(window, seen) {
-    if ((window ?? null) === null) {
+    if ((window ?? null) === null || seen?.unheard === true) {
         return null;
     }
     const sessions = Array.isArray(seen?.sessions) ? seen.sessions : [];
     const own = sessions.filter(one => (one?.window ?? null) !== null
         && one.window.id === window.id);
     if (own.length > 0) {
-        return own.length === 1 ? own[0] : null;
+        return reachedOf(soleOf(own));
     }
     const pid = String(window.pid ?? "");
     if (pid === "") {
@@ -59,15 +91,34 @@ function shownIn(window, seen) {
     const drawn = (Array.isArray(seen?.windows) ? seen.windows : [])
         .filter(other => String(other?.pid ?? "") === pid);
     const alone = drawn.length === 1 && drawn[0].id === window.id;
-    return alone || seen.isPortal(String(window.opened ?? "")) === true ? joined[0] : null;
+    return alone || seen.isPortal(String(window.opened ?? "")) === true
+        ? reachedOf(joined[0]) : null;
 }
 
 // Whom a line names of a session read that way, `{ to, name }` as the daemon's
 // answer is read (launcher/Agents.qml's sessionIn), its address in capitals
 // as the daemon gives one, or null for none or one whose address isn't the
 // shape of one: a session elsewhere writes its own, and the void is told it
-// on a line of its own.
+// on a line of its own. Its name is its title on one line, cut at
+// LONGEST_NAME, else its address.
 function named(session) {
-    const to = String(session?.address ?? "").toUpperCase();
-    return ADDRESS.test(to) ? { to, name: String(session.title || to) } : null;
+    const said = String(session?.address ?? "");
+    if (!ADDRESS.test(said)) {
+        return null;
+    }
+    const to = said.toUpperCase();
+    const title = String(session.title ?? "").replace(BLANKS, " ").trim();
+    const name = title.length <= LONGEST_NAME ? title
+        : `${title.slice(0, LONGEST_NAME - 1).trim()}\u2026`;
+    return { to, name: name || to };
+}
+
+// Whom the line is said over once it's read again as `now`, `was` being
+// whom it was: `was` itself where both name one session by one name, so a
+// reading that moved nothing makes nothing over the line again (a council,
+// 2026-12-09: each session's step moving had made its rows again).
+function keptOver(was, now) {
+    const same = (was ?? null) !== null && (now ?? null) !== null
+        && was.to === now.to && was.name === now.name;
+    return same ? was : now ?? null;
 }

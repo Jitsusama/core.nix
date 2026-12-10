@@ -226,31 +226,37 @@ Scope {
     // The session `window` shows where the daemon names none for it, as it names none
     // for a cell on another machine or for the portal's once he has moved to another
     // cell inside (TalkOver.js): the one whose own window it is, else the one the node
-    // says is joined from that window's kitty, or null. Nobody until the node's sessions
-    // are heard, since a list not whole yet could leave one where two would stand.
+    // says is joined from that window's kitty, or null. Nobody until the windows daemon
+    // has answered (windowsUnheard), as TalkOver.js says why. The sessions' own first
+    // hearing needs no wait, there being none to read before it; a list that comes in
+    // parts after it can leave one where two would stand until the second comes, and
+    // it's read again then.
     function shownIn(window) {
-        if (!Sessions.heard)
-            return null;
         return Over.named(Over.shownIn(window, { sessions: Sessions.running,
             windows: Object.values(Niri.windows), pidOf: socket => Sessions.kittyPid(socket),
-            isPortal: named => Sessions.aPortalsName(named) }));
+            isPortal: named => Sessions.aPortalsName(named), unheard: windowsUnheard }));
     }
+    // Whether the windows daemon has yet to answer, so no session's own window is known.
+    readonly property bool windowsUnheard: Sessions.windowsFrom.answered !== true
+    onWindowsUnheardChanged: readAgain()
     // Whether the daemon named none for the window the line is over, so its session is
     // the shell's own reading: read once, as the daemon answered, a line brought up
     // before the node said a join, or as the portal moved, stayed nobody's or the cell
     // just left's for as long as it was up (a council, 2026-12-09). It's read again as
-    // the sessions, their first hearing or niri's windows move.
+    // the sessions, the windows daemon's first answer or niri's windows move, and kept
+    // as it was where that reads the same session by the same name (TalkOver.js's
+    // keptOver), so the rows over the line aren't made again for nothing.
     property bool unnamedOver: false
     function readAgain() {
-        if (up && unnamedOver && window !== null)
-            session = shownIn(window);
+        if (!up || !unnamedOver || window === null)
+            return;
+        const read = Over.keptOver(session, shownIn(window));
+        if (read !== session)
+            session = read;
     }
     Connections {
         target: root.up ? Sessions : null
         function onRunningChanged() {
-            root.readAgain();
-        }
-        function onHeardChanged() {
             root.readAgain();
         }
     }

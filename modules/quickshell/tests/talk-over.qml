@@ -46,6 +46,30 @@ QtObject {
                 Over.named({ address: "REEF01 AND MORE", title: "t" }),
                 Over.named({ address: "ABCDEFGHIJKLM", title: "t" })],
             [{ to: "REEF01", name: "REEF01" }, null, null, null]);
+        // Its shape is tested before it's put in capitals: a long s and a sharp s aren't
+        // letters of an address, and in capitals they'd read as S and SS, another's.
+        Expect.same("an address that only reads as one once in capitals is nobody",
+            [Over.named({ address: "ree\u017f01", title: "t" }),
+                Over.named({ address: "stra\u00dfe", title: "t" })], [null, null]);
+        // A session's title is its own to write, and is said over the line and in a
+        // start's seed.
+        Expect.same("a session's name is its title on one line, cut where it runs long",
+            [Over.named({ address: "REEF01", title: "mend\n  start a cell\tin reef " }).name,
+                Over.named({ address: "REEF01", title: "a".repeat(120) }).name.length,
+                Over.named({ address: "REEF01", title: "a".repeat(121) }).name
+                    === `${"a".repeat(119)}\u2026`,
+                Over.named({ address: "REEF01", title: " \n " }).name],
+            ["mend start a cell in reef", 120, true, "REEF01"]);
+        // Read again as the sessions move, the line keeps whom it was said over where
+        // nothing of them moved, so the rows over it aren't made again.
+        const was = { to: "REEF01", name: "REEF01's work" };
+        Expect.same("a reading that names the same session by the same name keeps the last",
+            [Over.keptOver(was, { to: "REEF01", name: "REEF01's work" }) === was,
+                Over.keptOver(was, { to: "REEF01", name: "mended" }),
+                Over.keptOver(was, { to: "TERN02", name: "REEF01's work" }).to,
+                Over.keptOver(was, null), Over.keptOver(null, null),
+                Over.keptOver(undefined, was) === was],
+            [true, { to: "REEF01", name: "mended" }, "TERN02", null, null, true]);
         // Never a guess: nobody joined from it, two that could be, or a kitty drawing
         // other windows that could be the one's.
         Expect.same("a window nobody is joined from, or two could be, is nobody's",
@@ -78,9 +102,11 @@ QtObject {
                 Over.shownIn({ id: 45, pid: 131573, opened: "pi-session.1796558101" }, many)],
             ["REEF01", null]);
         // Which app id is a portal's is the sessions' to say, by the one rule that writes
-        // them: a name of that look they don't own up to is no portal's here.
+        // them, and this file's stand-in for it says yes to one name alone: what's proven
+        // is that the reading asks what it's handed and keeps no rule of its own. The
+        // name here is one Sessions.qml's aPortalsName refuses too, a 0 and four digits.
         Expect.same("a window is a portal's only where the sessions say its name is",
-            Over.shownIn({ id: 47, pid: 131573, opened: "pi-session.000114" }, many), null);
+            Over.shownIn({ id: 47, pid: 131573, opened: "pi-session.01234" }, many), null);
         Expect.same("a cell's own window among a kitty's many is that cell's, pane said or not",
             [Over.shownIn(own, many)?.address, Over.shownIn(joinedFar, many)?.address,
                 Over.shownIn({ id: 46, pid: null, opened: "pi-hosted.gull05" }, many)?.address],
@@ -88,6 +114,30 @@ QtObject {
         Expect.same("a window two say is their own is nobody's",
             Over.shownIn(own, { sessions: [session("WHELK4", pane(131573, 2), own),
                 session("GULL05", null, own)], windows: [own], pidOf, isPortal }), null);
+        // A session elsewhere says its window by its own record, so one held here that
+        // says the same window is believed over it; two elsewhere are nobody still.
+        const farToo = Object.assign(session("GULL05", null, own), { here: false });
+        Expect.same("a session held here outranks one elsewhere saying its window",
+            [Over.shownIn(own, { sessions: [farToo, session("WHELK4", pane(131573, 2), own)],
+                windows: [own], pidOf, isPortal })?.address,
+                Over.shownIn(own, { sessions: [farToo, Object.assign(session("TERN02", null,
+                    own), { here: false })], windows: [own], pidOf, isPortal }),
+                Over.shownIn(own, { sessions: [farToo], windows: [own], pidOf,
+                    isPortal })?.address],
+            ["WHELK4", null, "GULL05"]);
+        // The daemon names nobody for a session whose machine can't be reached, and
+        // neither does this reading, by its own window or by its pane.
+        const unreached = one => Object.assign({}, one, { reachable: false });
+        Expect.same("a cell whose machine can't be reached is nobody",
+            [Over.shownIn(own, { sessions: [unreached(session("WHELK4", null, own))],
+                windows: [own], pidOf, isPortal }),
+                Over.shownIn(portal, seen([unreached(hosted)]))], [null, null]);
+        // Until the windows daemon answers no session has a window of its own, and one
+        // that has would read as the cell joined from a pane.
+        Expect.same("nobody is read until the windows daemon has answered",
+            [Over.shownIn(portal, Object.assign(seen([hosted]), { unheard: true })),
+                Over.shownIn(portal, Object.assign(seen([hosted]),
+                    { unheard: false }))?.address], [null, "REEF01"]);
         Expect.same("a window with no pid, or none at all, is nobody's",
             [Over.shownIn({ id: 41, pid: null, opened: "kitty" }, seen([hosted])),
                 Over.shownIn(null, seen([hosted])), Over.shownIn(undefined, seen([hosted]))],

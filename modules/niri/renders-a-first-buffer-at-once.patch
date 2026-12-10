@@ -1,0 +1,216 @@
+Renders at once, rather than at its render deadline, the frame that
+carries the first buffer after a quiet spell of a layer surface asking
+for the keyboard. The deadline (renders-by-the-deadline.patch) renders
+late so a commit that comes before it rides the same frame. A shell's
+launcher opening is that commit, already here, and its frame costs the
+GPU more than the steady frames the deadline's budget is learned from.
+On Joel's own GPU, on a 60 Hz screen, 21 of some 145 openings since
+5 December reached the screen three or more refreshes after the shell's
+swap, and each of the 21 was a frame rendered at its deadline that
+missed its vblank, a refresh late (9 December, by
+says-a-layers-wake.patch's lines joined to the shell's). A surface that
+asks for no keys, a clock's tick or a sprite's pose, keeps the deadline:
+its frame is cheap, and the commit the deadline waits for there is a
+window's answer to a key. A redraw whose deadline is still awaited as
+the buffer is taken is put off no longer; one whose deadline was reached
+renders as it would, and is weighed against its vblank. A frame rendered
+at once isn't held against the budget, as no such frame is. The buffer
+is now stamped whatever niri logs at, where says-a-layers-wake.patch
+stamped it only at debug; what's said of it still waits on debug, and
+now says where the surface asked for keys. The buffer a surface maps
+with isn't one, nor any window's. Only the rule is proven as niri
+builds: the
+deadline runs on a real screen alone, so there his journal proves the
+rest, by a launcher's line reading "asking for keys" whose frame's
+render began at once. It adds no setting. Ours, made on the rest.
+
+diff --git a/src/handlers/layer_shell.rs b/src/handlers/layer_shell.rs
+index b065b46..cf9e919 100644
+--- a/src/handlers/layer_shell.rs
++++ b/src/handlers/layer_shell.rs
+@@ -168,10 +168,29 @@ impl State {
+ 
+                     // The first new buffer after a quiet spell, taken now its fence has
+                     // signalled, waits for the frame that carries it (utils/layer_wake.rs).
++                    // Where its surface asks for the keys that frame renders at once: a
++                    // redraw whose deadline is still awaited is put off no longer, and none
++                    // is put off while this waits (Niri::defer_redraw_to_deadline). A
++                    // deadline already reached is left as it is, to render now and be
++                    // weighed against its vblank as any frame rendered at its deadline.
+                     if let Some(mut wake) = mapped.take_woken() {
++                        let now = get_monotonic_time();
++                        wake.asks_keys = layer.cached_state().keyboard_interactivity
++                            != wlr_layer::KeyboardInteractivity::None;
++                        let at_once = crate::utils::layer_wake::renders_at_once(
++                            std::slice::from_ref(&wake),
++                            now,
++                        );
++                        let mut put_off = None;
+                         if let Some(state) = self.niri.output_state.get_mut(&output) {
+-                            wake.taken = Some((get_monotonic_time(), state.redraw_state.said()));
++                            wake.taken = Some((now, state.redraw_state.said()));
+                             state.layer_taken(wake);
++                            if at_once && state.render_deadline.is_pending() {
++                                put_off = state.render_deadline.take_timer();
++                            }
++                        }
++                        if let Some(token) = put_off {
++                            self.niri.event_loop.remove(token);
+                         }
+                     }
+ 
+@@ -267,20 +286,15 @@ fn add_mapped_layer_pre_commit_hook(layer: &LayerSurface) -> HookId {
+         });
+ 
+         // A new buffer is stamped as the client commits it, before niri waits on its fence. It's
+-        // said only at debug, so nothing is stamped when that's off.
+-        let new_buffer = tracing::enabled!(tracing::Level::DEBUG)
+-            .then(|| {
+-                with_states(surface, |states| {
+-                    let mut guard = states.cached_state.get::<SurfaceAttributes>();
+-                    match &guard.pending().buffer {
+-                        Some(BufferAssignment::NewBuffer(buffer)) => {
+-                            Some(get_dmabuf(buffer).is_ok())
+-                        }
+-                        _ => None,
+-                    }
+-                })
+-            })
+-            .flatten();
++        // stamped whatever niri logs at, since a frame may render at once for the first after a
++        // quiet spell (utils/layer_wake.rs); only what's said of it waits on debug.
++        let new_buffer = with_states(surface, |states| {
++            let mut guard = states.cached_state.get::<SurfaceAttributes>();
++            match &guard.pending().buffer {
++                Some(BufferAssignment::NewBuffer(buffer)) => Some(get_dmabuf(buffer).is_ok()),
++                _ => None,
++            }
++        });
+ 
+         if layer_changed || asked_for_focus || new_buffer.is_some() {
+             for mapped in state.niri.mapped_layer_surfaces.values_mut() {
+diff --git a/src/niri.rs b/src/niri.rs
+index e20a427..80c866e 100644
+--- a/src/niri.rs
++++ b/src/niri.rs
+@@ -4093,6 +4093,13 @@ impl Niri {
+             return false;
+         }
+         let now = get_monotonic_time();
++        // The first buffer after a quiet spell of a layer surface asking for keys is what the
++        // deadline would wait for, already here, and its frame costs more than the steady ones
++        // the budget was learned from: rendered at its deadline it missed its vblank, a refresh
++        // late
++        if crate::utils::layer_wake::renders_at_once(&state.layer_wakes, now) {
++            return false;
++        }
+         let target = state.frame_clock.next_presentation_time();
+         let Some(deadline) = state.render_deadline.deadline(now, target, refresh) else {
+             return false;
+diff --git a/src/utils/layer_wake.rs b/src/utils/layer_wake.rs
+index 02b3ca4..c5a9bd0 100644
+--- a/src/utils/layer_wake.rs
++++ b/src/utils/layer_wake.rs
+@@ -48,6 +48,9 @@ pub struct LayerWake {
+     pub committed: Duration,
+     /// When niri took it, and what the output's redraw was doing then.
+     pub taken: Option<(Duration, &'static str)>,
++    /// Whether the surface asked for the keyboard as niri took it: one just summoned, whose
++    /// frame renders at once ([`renders_at_once`]).
++    pub asks_keys: bool,
+     /// When rendering the frame carrying it began, and when that frame was queued.
+     pub drawn: Option<(Duration, Duration)>,
+ }
+@@ -71,6 +74,7 @@ impl LayerWake {
+             fenced,
+             committed,
+             taken: None,
++            asks_keys: false,
+             drawn: None,
+         })
+     }
+@@ -109,8 +113,13 @@ impl LayerWake {
+         );
+         let mut last = self.committed;
+         if let Some((taken, redraw)) = self.taken {
++            let keys = if self.asks_keys {
++                ", asking for keys"
++            } else {
++                ""
++            };
+             said += &format!(
+-                " niri took it {:.1} ms later, with {redraw};",
++                " niri took it {:.1} ms later, with {redraw}{keys};",
+                 ms(taken.saturating_sub(last))
+             );
+             last = taken;
+@@ -143,6 +152,26 @@ impl LayerWake {
+     }
+ }
+ 
++/// Whether the frame an output draws next renders at once, rather than at its render deadline
++/// (render_deadline.rs): it does while any of `waiting`, the first buffers after a quiet spell
++/// that its layer surfaces committed and niri took, asked for the keyboard and still waits for
++/// a frame at `now`.
++///
++/// The deadline renders late so a commit arriving before it rides the same frame. The first
++/// buffer of a surface just summoned, a shell's launcher opening, is that commit, already here,
++/// and the frame that carries it costs the GPU more than the steady frames the deadline's budget
++/// was learned from. On a 60 Hz screen 21 of some 145 openings reached the screen three or more
++/// refreshes after their swap, each one a frame rendered at its deadline that missed its vblank
++/// (9 December). A surface that asks for no keys, a clock's tick or a sprite's pose, keeps the
++/// deadline: its frame is cheap, and the commit the deadline waits for there is a window's
++/// answer to a key. One that has waited past [`STALE`] holds nothing, since the output wasn't
++/// rendering.
++pub fn renders_at_once(waiting: &[LayerWake], now: Duration) -> bool {
++    waiting
++        .iter()
++        .any(|wake| wake.asks_keys && !wake.stale(now))
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+@@ -240,4 +269,42 @@ mod tests {
+         assert!(!wake().stale(ms(3999.)), "a wait under a second is said");
+         assert!(wake().stale(ms(4001.)), "a wait past a second is dropped");
+     }
++
++    #[test]
++    fn a_frame_carrying_a_first_buffer_after_quiet_renders_at_once() {
++        // Taken and not yet drawn, as each is while it waits for its frame.
++        let taken = |namespace: &str, asks_keys: bool| {
++            let mut wake = LayerWake::after_quiet(namespace, ms(1000.), ms(3000.), true).unwrap();
++            wake.taken = Some((ms(3001.), "a frame in flight"));
++            wake.asks_keys = asks_keys;
++            wake
++        };
++        assert!(
++            !renders_at_once(&[], ms(3002.)),
++            "with none waiting, a frame keeps its deadline"
++        );
++        assert!(
++            !renders_at_once(&[taken("cat", false)], ms(3002.)),
++            "a surface that asks for no keys leaves the frame its deadline"
++        );
++        assert!(
++            renders_at_once(&[taken("cat", false), taken("launcher", true)], ms(3002.)),
++            "one that asks for keys has the frame rendered at once, whatever waits beside it"
++        );
++        assert!(
++            !renders_at_once(&[taken("launcher", true)], ms(4001.)),
++            "one that waited past a second holds no frame from its deadline"
++        );
++    }
++
++    #[test]
++    fn a_buffer_of_a_surface_asking_for_keys_says_so() {
++        let mut wake = wake();
++        wake.asks_keys = true;
++        let said = wake.said(ms(3040.), None, None);
++        assert!(
++            said.contains("niri took it 30.0 ms later, with the output idle, asking for keys;"),
++            "{said}"
++        );
++    }
+ }

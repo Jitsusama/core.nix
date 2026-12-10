@@ -19,6 +19,22 @@
 let
   package = pkgs.callPackage ./package.nix { };
   inherit (config.jitsusama.disk-guard) configFile;
+  # The same folder in each ordinary account's home, for a class of the
+  # disk's account that every such account holds a part of.
+  homes = lib.mapAttrsToList (_: user: user.home) (
+    lib.filterAttrs (_: user: user.isNormalUser) config.users.users
+  );
+  # The file behind cargo's own filesystem, where the machine gives its
+  # builds one (modules/cargo).
+  cargoImage = config.jitsusama.cargo.builds.image or null;
+  inHomes = folders: lib.concatMap (home: map (folder: "${home}/${folder}") folders) homes;
+  # A class of what homes hold, on a machine that has a home to hold it.
+  inHome = class: lib.mkIf (homes != [ ]) (lib.mkDefault class);
+  # Whether a home's folders are named one by one: only where the
+  # machine has one ordinary account, whose names are then its own to
+  # read. The count's names are any account's to read, a home is closed
+  # to the others, and two homes' folders of one name would be one item.
+  named = builtins.length homes == 1;
   podman = config.virtualisation.podman;
 
   # Nix's collector takes other programs' temporary roots on a
@@ -77,7 +93,76 @@ in
       # the system. A root that isn't there marks nothing. A machine
       # that wants no nightly count sets `account.classes` to
       # `lib.mkForce { }`.
+      # The classes in a home are what an account working with agents
+      # fills it with, each named so its bytes read apart: on 9 December
+      # a 1 TB disk stood past its owner's line with 600 work trees and
+      # every quest's scratch inside one figure for the home. `each`
+      # names every folder straight in a root, so a tree, a quest or a
+      # program's cache that grows is said by its name, on a machine
+      # of one ordinary account: with more, each class is counted whole,
+      # since `each` gives every account the names. A machine that keeps
+      # one of these folders elsewhere, or has named it as a class of
+      # its own, replaces the class here by its name or sets it to null:
+      # of two classes on one root, one counts nothing.
       account.classes = {
+        "agents' work trees" = inHome {
+          roots = inHomes [ ".local/state/pi/agentic-harness.pi/work/trees" ];
+          each = named;
+          made_by = "agents' sessions, one for a piece of work";
+          for = "a checkout a session works in, and what it built there";
+        };
+        "quests' scratch" = inHome {
+          roots = inHomes [ ".cache/pi/agentic-harness.pi/quest-workspace" ];
+          each = named;
+          made_by = "agents' quests";
+          for = "a quest's clones, builds and temporary files, removed when it ends";
+        };
+        "agents' packages" = inHome {
+          roots = inHomes [ ".local/share/pi-packages" ];
+          each = named;
+          made_by = "pi-packages";
+          for = "what the agents run, by the host it was fetched from, and the stores it installs from";
+        };
+        "caches" = inHome {
+          roots = inHomes [ ".cache" ];
+          each = named;
+          made_by = "each program, in a folder of its name";
+          for = "what a program can fetch or make again";
+        };
+        "checkouts" = inHome {
+          roots = inHomes [ "src" ];
+          each = named;
+          made_by = "the accounts";
+          for = "checkouts of the repositories an account works on";
+        };
+        "call transcriber's models" = inHome {
+          roots = inHomes [ ".cache/call-transcripts" ];
+          made_by = "the call transcriber";
+          for = "the models it compiled, for hearing a call and for summing it up";
+        };
+        "package stores" = inHome {
+          roots = inHomes [
+            "go/pkg/mod"
+            ".npm/_cacache"
+            ".local/share/pnpm/store"
+          ];
+          made_by = "go, npm and pnpm";
+          for = "every version of a package a build fetched, kept for the next build";
+        };
+        # One file on the system's disk, which stood first among what
+        # nothing named.
+        "cargo's builds" = lib.mkIf (cargoImage != null) (
+          lib.mkDefault {
+            roots = [ cargoImage ];
+            made_by = "cargo, on the filesystem the machine gives its builds";
+            for = "every workspace's intermediates, which the guard clears by use";
+          }
+        );
+        "accounts' containers" = inHome {
+          roots = inHomes [ ".local/share/containers" ];
+          made_by = "an account's container engine";
+          for = "the accounts' images, layers and volumes";
+        };
         "Nix store" = lib.mkDefault {
           roots = [ "/nix" ];
           made_by = "Nix";

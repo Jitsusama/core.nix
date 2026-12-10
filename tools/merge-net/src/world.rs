@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use crate::elsewhere::Sent;
 use crate::holds;
 use crate::running;
 use crate::state::{now, short};
@@ -1472,6 +1473,13 @@ impl World for Real {
             return self.compared_on_a_mac(commit, base, log, &dropped);
         }
         let picked = subtests::subtests_of(check);
+        if picked.is_empty() {
+            match self.built_elsewhere(commit, check, log, &dropped) {
+                Sent::Passed => return Some(0),
+                Sent::Dropped => return None,
+                Sent::Here => {}
+            }
+        }
         let code = self.built(commit, check, &picked, log, &dropped)?;
         if picked.is_empty() || code == 0 {
             return Some(code);
@@ -1603,6 +1611,85 @@ impl World for Real {
         self.follow
             .as_ref()
             .is_some_and(|installed| replaced(fs::canonicalize(installed), std::env::current_exe()))
+    }
+
+    fn elsewhere(&self, commit: &str) -> Vec<(String, String)> {
+        crate::elsewhere::ran_at(&self.state, commit)
+    }
+}
+
+/// The runs this net has out on other machines, and has sent.
+static ELSEWHERE: crate::elsewhere::Counts = crate::elsewhere::Counts::new();
+
+/// Whether a plan that doesn't read was said: once for a net, where
+/// every test of every round would say it again.
+static PLAN_UNREAD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A file's SHA-256 in hex, as `sha256sum` says it: none where it
+/// can't be run or the file doesn't read.
+pub fn sha256_of(file: &Path) -> Option<String> {
+    let said = run(Command::new("sha256sum").arg(file)).ok()?;
+    said.split_whitespace().next().map(str::to_owned)
+}
+
+impl Real {
+    /// Build the whole of `check` at `commit` on another machine, where
+    /// the state folder's plan sends it (`elsewhere.rs`), its log kept in
+    /// `log`: that it passed there, or that nothing needs it now, or that
+    /// it is built here, since it isn't sent or what came back isn't a
+    /// pass that is counted.
+    fn built_elsewhere(
+        &self,
+        commit: &str,
+        check: &str,
+        log: &Path,
+        dropped: &dyn Fn() -> bool,
+    ) -> Sent {
+        use crate::elsewhere::{Asked, PLAN, With, plan_in, send};
+        let say = |what: &str| crate::state::say_in(&self.state, what);
+        let plan = match plan_in(&self.state) {
+            None => return Sent::Here,
+            Some(Ok(plan)) => plan,
+            Some(Err(why)) => {
+                if !PLAN_UNREAD.swap(true, Ordering::Relaxed) {
+                    say(&format!(
+                        "{PLAN} doesn't read, so no test runs on another machine: {why}"
+                    ));
+                }
+                return Sent::Here;
+            }
+        };
+        let Some(quiet) = plan.quiet(check) else {
+            return Sent::Here;
+        };
+        let drv = match self.drv(commit, check) {
+            Ok(drv) => drv,
+            Err(why) => {
+                say(&format!(
+                    "{check} at {} isn't sent to another machine, since the net couldn't \
+                     evaluate it to compare: {why}; it runs here",
+                    short(commit)
+                ));
+                return Sent::Here;
+            }
+        };
+        let asked = Asked {
+            commit,
+            check,
+            drv: &drv,
+            flake: &self.flake(commit),
+            system: &self.system,
+        };
+        let with = With {
+            dropped,
+            // Between two looks for the run's end, as `send` asks.
+            wait: &|seconds| std::thread::sleep(Duration::from_secs(seconds)),
+            hash: &sha256_of,
+            say: &say,
+            now: now(),
+            counts: &ELSEWHERE,
+        };
+        send(&plan, &self.state, quiet, &asked, log, &with)
     }
 }
 

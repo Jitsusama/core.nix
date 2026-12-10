@@ -493,7 +493,9 @@ group = "searching"
 # editor lights what it yanked, and goes to his clipboard through the
 # window's terminal. The keys that give the cell the keys, i, a and
 # Return, are refused while one stands: `viw` is in his hand, and its i
-# must not hand the w to the cell.
+# must not hand the w to the cell. And * and # seek what's selected, as
+# his editor's do there: wherever it is, whatever its case until it
+# holds a capital, the selection ended and the text kept for n and N.
 
 [[key]]
 chord = "v"
@@ -519,6 +521,20 @@ chord = "y"
 does = "Copy what's selected"
 when = "while selecting"
 act = "copy-selection"
+group = "selecting"
+
+[[key]]
+chord = "*"
+does = "To the next match of what's selected"
+when = "while selecting"
+act = "search-word-forward"
+group = "selecting"
+
+[[key]]
+chord = "#"
+does = "To the match before, of what's selected"
+when = "while selecting"
+act = "search-word-backward"
 group = "selecting"
 
 [[key]]

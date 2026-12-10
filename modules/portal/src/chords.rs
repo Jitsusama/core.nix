@@ -579,6 +579,19 @@ mod tests {
         }
     }
 
+    /// What an act comes to where it's listed: while selecting, the
+    /// two acts that seek a word seek what's selected, as Vim's keys
+    /// for them do there.
+    fn over_a_selection(when: &str, (does, mode): Outcome) -> Outcome {
+        let picked = |does| match does {
+            Does::Seek(Seek::Word { back, times }) if when == SELECTING => {
+                Does::Seek(Seek::Picked { back, times })
+            }
+            other => other,
+        };
+        (does.into_iter().map(picked).collect(), mode)
+    }
+
     #[test]
     fn a_key_that_names_an_act_of_the_language_does_that_act() {
         let acting: Vec<Listed> = chords()
@@ -596,7 +609,7 @@ mod tests {
         {
             let act = act.as_deref().unwrap_or_default();
             for place in places(when) {
-                let meant = meant(act, &place.mode);
+                let meant = over_a_selection(when, meant(act, &place.mode));
                 assert_eq!(outcome(place, keys), meant, "{chord} is listed as {act}");
             }
         }
@@ -778,9 +791,7 @@ mod tests {
     fn selecting_takes_normal_s_keys_and_its_own_but_the_ones_that_give_the_cell_the_keys() {
         // `viw` is in his hand: its i, taken as normal's, would hand
         // the w to the cell, so the keys that type are refused there.
-        // And his editor's `*` and `#` there seek what's selected and
-        // not a word, which nothing here does: refused, not done wrong.
-        let not = ["i", "a", "Return", "*", "#"].map(one);
+        let not = ["i", "a", "Return"].map(one);
         says_not_here_but_where_listed(selecting, &["", SELECTING], &not);
     }
 

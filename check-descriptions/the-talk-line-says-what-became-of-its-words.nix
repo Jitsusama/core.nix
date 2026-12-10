@@ -39,6 +39,8 @@
   no session for is said over the cell whose own window it is, pane said or not, else over
   the one cell the node says is joined from the kitty drawing it, where that window is a
   portal's as the sessions tell one or its kitty's only one, and over nobody where two
-  could be, the cell named by its address in capitals and only where that is the shape of
-  one
+  could be, one held here believed over one elsewhere saying its window, over nobody where
+  the cell's machine can't be reached or the windows daemon hasn't answered, the cell named
+  by its address in capitals, only where that is the shape of one before capitals, and by
+  its title on one line, and a reading that names it the same kept as it was
 ''
