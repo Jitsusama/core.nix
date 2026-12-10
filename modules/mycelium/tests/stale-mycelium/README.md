@@ -27,3 +27,11 @@ with neither of the two files:
 - `flagless/`: a `main.rs` that names `vias_taints` only in a comment and
   by a longer name, so `checks.nix` shows a node built from it isn't told
   `--vias-taints` and the switch warns.
+
+And one for the words a Reopen in the shell reads of a node's refusals
+and of a hold, with neither of the two files:
+
+- `reworded-reopen/`: a `node/mod.rs` that leads and words each refusal
+  of a start another way, keeping the phrases only in a comment, and a
+  `hold/mod.rs` whose count of joined windows is renamed, so `checks.nix`
+  shows `a-reopen-reads-its-lock-s-words` lacks every line it holds.

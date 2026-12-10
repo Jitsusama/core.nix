@@ -2225,7 +2225,15 @@ QtObject {
             { id: "h-13", command: ["/bin/zsh", "-lic", "exec pi --session=\"${1}\" --model $0;",
                 "m", "s-given"] },
             { id: "h-14", command: ["pi", "-c", "x --session s-pis-own"] },
-            { id: "--host", command: ["pi", "--session", "s-dashed"] }]
+            { id: "--host", command: ["pi", "--session", "s-dashed"] },
+            { id: "h-16", command: ["zsh", "-lic",
+                "exec pi --session '/logs/my docs/2026_s-quoted.jsonl' --model \"a b\""] },
+            { id: "h-17", command: ["zsh", "-lic", "exec pi --session $1 -- \"$2\" '$3'", "zsh",
+                "s-param", "fix --session s-in-value", "s-unexpanded"] },
+            { id: "h-18", command: ["env", "A=b", "zsh", "-l", "-c",
+                "exec pi --session s-later-shell"] },
+            { id: "h-19", command: ["node", "/lasting/scripts/host-join.ts", "--view",
+                "--session", "s-waiting", "--", "pi", "--session", "s-waiting"] }]
             .map(one => typeof one === "string" ? one : JSON.stringify(one)).join("\n");
         expect("a hold resumes the session its command names, by id or by its log's path",
             ["s-plain", "s-script", "s-equals", "01a22da8-30f3-763c-a199-99f6dbcf9629", "s-stem",
@@ -2236,11 +2244,25 @@ QtObject {
                 { id: "h-4", windowed: false }, { id: "h-5", windowed: false },
                 { id: "h-8", windowed: false }, { id: "h-11", windowed: false },
                 { id: "h-13", windowed: false }]
-                .concat(Array(7).fill({ id: "", windowed: false })));
+                .concat(Array(5).fill({ id: "", windowed: false }),
+                    [{ id: "", windowed: false, unnamed: true }, { id: "", windowed: false }]));
         expect("only a shell's script is read by its words: a person's words, and pi's own "
             + "-c, name none",
             ["s-said", "s-pis-own"].map(id => SessionStarts.holdResuming(holdsListed, id).id),
             ["", ""]);
+        expect("a script's words are read as the node reads them: what quotes hold stays "
+            + "one word, a parameter's value stays whole, and none is filled within "
+            + "single quotes; a shell after other words is still one",
+            ["s-quoted", "s-param", "s-in-value", "s-later-shell"]
+                .map(id => SessionStarts.holdResuming(holdsListed, id).id)
+                .concat([SessionStarts.resumes(["sh", "-c", "pi --session '$1'", "sh", "s-x"],
+                    "s-x")]),
+            ["h-16", "h-17", "", "h-18", false]);
+        expect("the harness's waiting join is read as a pi's hold, since with no host it "
+            + "runs that pi",
+            [undefined, { seated: {}, hosted: [] }]
+                .map(here => SessionStarts.holdResuming(holdsListed, "s-waiting", here).id),
+            ["h-19", "h-19"]);
         // Joel's own again: a hold whose pi moved on to another session.
         const seats = [
             { here: true, held: "h-2", presence: { session: "s-moved-on" } },
@@ -2256,9 +2278,22 @@ QtObject {
         // A viewer's hold joins a host's conversation and runs no pi.
         const hosting = [{ here: true, presence: { session: "s-viewed", hosted: true } },
             { here: false, presence: { session: "s-far", hosted: true } },
-            { here: true, presence: { session: "s-plain" } }, null];
-        expect("the sessions a host here runs are those hosted here",
-            SessionStarts.hostedIn(hosting), ["s-viewed"]);
+            { here: true, presence: { session: "s-plain" } }, null,
+            { here: true, presence: { session: "s-outlived", hosted: true,
+                owner: { host: "h-bg", pid: 7 } } },
+            { here: true, presence: { session: "s-unread", hosted: true,
+                owner: { host: "h-bg", pid: 7 } } },
+            { here: true, presence: { session: "s-unowned", hosted: true, owner: { pid: 7 } } }];
+        const hostLists = [];
+        expect("the sessions a host here runs are those hosted here, less each its host's "
+            + "own list says is gone",
+            [SessionStarts.hostedIn(hosting, owner => {
+                hostLists.push(owner);
+                return owner.session === "s-outlived" ? "gone" : "unknown";
+            }), hostLists],
+            [["s-viewed", "s-unread", "s-unowned"],
+                [{ session: "s-outlived", host: "h-bg", pid: 7 },
+                    { session: "s-unread", host: "h-bg", pid: 7 }]]);
         expect("a viewer's hold resumes its session only while a host here runs it, or it "
             + "sits in the hold itself",
             [undefined, { seated: {}, hosted: [] }, { seated: {}, hosted: ["s-viewed"] },
@@ -2295,7 +2330,9 @@ QtObject {
                 { failed: "s-1 is held on skiff already, so it isn't reopened, said midway" },
                 { failed: "s-10 is held on skiff already, so it isn't reopened" },
                 { began: "" }, { began: "" }, { began: "" }]
-                .concat(Array(5).fill({ failed: "its node didn't answer" }),
+                .concat([true, true, false, true, false].map(unread => unread
+                    ? { failed: "its node didn't answer", unread: true }
+                    : { failed: "its node didn't answer" }),
                     [{ failed: "its node gave no answer in time", late: true }]));
         expect("an ask is said by its words up to the program's own",
             [["mycelium", "--realm", "harbour", "start", "--folder", "/a b", "--", "pi", "--",

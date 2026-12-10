@@ -10,7 +10,11 @@
   path, unless another session sits in that hold, and through the node otherwise, its window
   joining the hold, or by a holder of its own where the node begins none; one running held in no
   window has one opened that joins it, and the walk waits for no window that won't come; an
-  ask the node never answers is ended, and a start so ended has the holds listed again before a
-  holder of its own; a viewer's hold holds its session only while a host here runs it; a hold a
-  window joined moments ago gets no second; and those with no kept place are walked as listed
+  ask the node never answers is ended, its process with it, and a start so ended has the holds
+  listed until its span since it was asked is over, whatever one listing says, before a holder
+  of its own; a viewer's hold holds its session only while a host here runs it, and none its
+  host's own list says is gone; one held in no window that comes back with none is left as it
+  runs; a hold of no plain id is a hold all the same, begun beside by nobody and joined by no
+  window, of the walk's or of Go To's; a hold a window joined moments ago gets no second; and
+  those with no kept place are walked as listed
 ''
