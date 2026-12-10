@@ -1,0 +1,549 @@
+//! Vim's word objects on a cell's screen: what `iw`, `aw`, `iW` and
+//! `aW` take while it selects (Joel, 2026-12-06: "our UIs' keys must
+//! feel exactly like Neovim").
+//!
+//! Over a selection of one square an object takes the word under the
+//! cursor, or the blanks there, and `aw` the blanks after the word
+//! too, or those before it where none come after. Over a longer one
+//! it takes one more word or run of blanks, on from the cursor or
+//! back from it, whichever end the cursor is. A count is that many,
+//! blanks and words each counting as `iw` takes them. Every case is
+//! his editor's own, its steps followed one for one, so its corners
+//! are its corners: a line's end is a blank between two lines, and a
+//! line that holds nothing is a word. A line is what the screen
+//! wrapped across its rows, as it is for Vim's words (`words`), and
+//! ends at the last square that holds anything.
+
+use alacritty_terminal::grid::Dimensions;
+use alacritty_terminal::index::{Column, Line, Point};
+use alacritty_terminal::term::Term;
+
+use crate::words::{Kind, Word, spilt, wraps};
+
+/// How a step along the screen went: within its line, onto the place
+/// past a line's last letter, across to another line, or nowhere at
+/// the screen's edge.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Went {
+    Within,
+    Past,
+    Across,
+    Nowhere,
+}
+
+impl Went {
+    /// Whether the step left the letters of the line it began on.
+    fn left(self) -> bool {
+        matches!(self, Self::Past | Self::Across)
+    }
+}
+
+/// A place on a line of the screen as Vim counts one: on one of its
+/// letters, or past its last, where a line that holds nothing has its
+/// only place.
+struct Place<'a, T> {
+    screen: &'a Term<T>,
+    word: Word,
+    /// The line's first row and its last.
+    rows: (Line, Line),
+    /// The squares of the line that hold its letters, in their order.
+    held: Vec<Point>,
+    /// Which of them it's on, or how many there are when past them.
+    at: usize,
+}
+
+// Not derived, which would ask that a screen's listener be cloned.
+impl<T> Clone for Place<'_, T> {
+    fn clone(&self) -> Self {
+        Self {
+            screen: self.screen,
+            word: self.word,
+            rows: self.rows,
+            held: self.held.clone(),
+            at: self.at,
+        }
+    }
+}
+
+impl<'a, T> Place<'a, T> {
+    /// The place a square of the screen is: on its letter, or on the
+    /// line's last where the square is past it.
+    fn on(screen: &'a Term<T>, point: Point, word: Word) -> Self {
+        let mut place = Self {
+            screen,
+            word,
+            rows: (point.line, point.line),
+            held: Vec::new(),
+            at: 0,
+        };
+        place.reads(point.line);
+        let at = place.held.iter().position(|square| *square >= point);
+        place.at = at.unwrap_or(place.held.len().saturating_sub(1));
+        place
+    }
+
+    /// Reads the line a row is one of.
+    fn reads(&mut self, row: Line) {
+        let screen = self.screen;
+        let (mut first, mut last) = (row, row);
+        while first > screen.topmost_line() && wraps(screen, first - 1) {
+            first -= 1;
+        }
+        while last < screen.bottommost_line() && wraps(screen, last) {
+            last += 1;
+        }
+        let columns = screen.columns();
+        let squares = (first.0..=last.0)
+            .flat_map(|line| (0..columns).map(move |column| Point::new(Line(line), Column(column))))
+            .filter(|square| !spilt(screen, *square));
+        self.held = squares.collect();
+        let blank = |square: &Point| Word::Big.kind(screen.grid()[*square].c) == Kind::Blank;
+        let ends = self.held.iter().rposition(|square| !blank(square));
+        self.held.truncate(ends.map_or(0, |last| last + 1));
+        self.rows = (first, last);
+    }
+
+    /// The square it's on: for a line that holds nothing, its first.
+    fn square(&self) -> Point {
+        let last = self.held.len().saturating_sub(1);
+        let on = self.held.get(self.at.min(last));
+        on.copied().unwrap_or(Point::new(self.rows.0, Column(0)))
+    }
+
+    /// Where it is as Vim orders places: by line, then along it.
+    fn stands(&self) -> (Line, usize) {
+        (self.rows.0, self.at)
+    }
+
+    /// What Vim takes its square for; past a line's last letter it's
+    /// a blank.
+    fn kind(&self) -> Kind {
+        let on = self.held.get(self.at);
+        on.map_or(Kind::Blank, |square| {
+            self.word.kind(self.screen.grid()[*square].c)
+        })
+    }
+
+    /// Whether its line holds nothing and it's at its start.
+    fn on_an_empty_line(&self) -> bool {
+        self.at == 0 && self.held.is_empty()
+    }
+
+    /// Whether its line is the screen's last.
+    fn on_the_last_line(&self) -> bool {
+        self.rows.1 >= self.screen.bottommost_line()
+    }
+
+    /// A step on, as Vim's cursor takes one over a line's end.
+    fn steps_on(&mut self) -> Went {
+        if self.at < self.held.len() {
+            self.at += 1;
+            if self.at < self.held.len() {
+                return Went::Within;
+            }
+            return Went::Past;
+        }
+        if self.on_the_last_line() {
+            return Went::Nowhere;
+        }
+        self.reads(self.rows.1 + 1);
+        self.at = 0;
+        Went::Across
+    }
+
+    /// A step back, onto the place past the last letter of the line
+    /// before where it's at a line's start.
+    fn steps_back(&mut self) -> Went {
+        if self.at > 0 {
+            self.at -= 1;
+            return Went::Within;
+        }
+        if self.rows.0 <= self.screen.topmost_line() {
+            return Went::Nowhere;
+        }
+        self.reads(self.rows.0 - 1);
+        self.at = self.held.len();
+        Went::Across
+    }
+
+    /// A step on that rests on no place past a line's letters, but on
+    /// a line that holds nothing.
+    fn steps_on_a_letter(&mut self) -> Went {
+        let went = self.steps_on();
+        if went.left() && self.at > 0 {
+            return self.steps_on();
+        }
+        went
+    }
+
+    /// A step back that rests on no place past a line's letters, but
+    /// on a line that holds nothing.
+    fn steps_back_a_letter(&mut self) -> Went {
+        let went = self.steps_back();
+        if went == Went::Across && self.at > 0 {
+            return self.steps_back();
+        }
+        went
+    }
+
+    /// A step left along the line, where it isn't at its start.
+    fn steps_left(&mut self) -> bool {
+        let can = self.at > 0;
+        self.at -= usize::from(can);
+        can
+    }
+
+    /// Back to the first of the run of one kind it's in, on its line.
+    fn goes_to_the_run_s_start(&mut self) {
+        let of = self.kind();
+        while self.at > 0 {
+            self.at -= 1;
+            if self.kind() != of {
+                self.at += 1;
+                break;
+            }
+        }
+    }
+
+    /// Over every square of a kind, on or back; whether the screen's
+    /// edge ended it.
+    fn passes(&mut self, of: Kind, back: bool) -> bool {
+        while self.kind() == of {
+            let went = if back {
+                self.steps_back()
+            } else {
+                self.steps_on()
+            };
+            if went == Went::Nowhere {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Vim's `w` as an object asks it: to the next word's start, or
+    /// no further than its line's end. Whether it could go at all.
+    fn goes_to_the_next_start(&mut self) -> bool {
+        let of = self.kind();
+        let last = self.on_the_last_line();
+        let went = self.steps_on();
+        if went == Went::Nowhere || (went.left() && last) {
+            return false;
+        }
+        if went.left() {
+            return true;
+        }
+        if of != Kind::Blank {
+            while self.kind() == of {
+                if self.steps_on() != Went::Within {
+                    return true;
+                }
+            }
+        }
+        while self.kind() == Kind::Blank && !self.on_an_empty_line() {
+            let went = self.steps_on();
+            if went == Went::Nowhere || (went.left() && last) {
+                break;
+            }
+        }
+        true
+    }
+
+    /// Vim's `e` as an object asks it: to the end of the word it's
+    /// in, or of the next where it's on a blank, a line that holds
+    /// nothing being one. Whether the screen held one to go to.
+    fn goes_to_the_end(&mut self) -> bool {
+        let of = self.kind();
+        if self.steps_on() == Went::Nowhere {
+            return false;
+        }
+        if self.kind() == of && of != Kind::Blank {
+            if self.passes(of, false) {
+                return false;
+            }
+        } else if of == Kind::Blank {
+            while self.kind() == Kind::Blank {
+                if self.on_an_empty_line() {
+                    return true;
+                }
+                if self.steps_on() == Went::Nowhere {
+                    return false;
+                }
+            }
+            if self.passes(self.kind(), false) {
+                return false;
+            }
+        }
+        self.steps_back();
+        true
+    }
+
+    /// Vim's `b` as an object asks it: to the start of the word it's
+    /// in, or of the one before where it's on a blank. Whether the
+    /// screen held anything before it.
+    fn goes_to_the_start(&mut self) -> bool {
+        let of = self.kind();
+        if self.steps_back() == Went::Nowhere {
+            return false;
+        }
+        if of == self.kind() || of == Kind::Blank {
+            while self.kind() == Kind::Blank {
+                if self.on_an_empty_line() || self.steps_back() == Went::Nowhere {
+                    return true;
+                }
+            }
+            if self.passes(self.kind(), true) {
+                return true;
+            }
+        }
+        self.steps_on();
+        true
+    }
+
+    /// Vim's `ge` as an object asks it: back to the end of the word
+    /// before, or no further than the end of the line before.
+    /// Whether the screen held anything before it.
+    fn goes_to_the_end_before(&mut self) -> bool {
+        let of = self.kind();
+        let went = self.steps_back();
+        if went == Went::Nowhere {
+            return false;
+        }
+        if of != Kind::Blank {
+            while self.kind() == of {
+                if self.steps_back() != Went::Within {
+                    return true;
+                }
+            }
+        }
+        while self.kind() == Kind::Blank && !self.on_an_empty_line() {
+            if self.steps_back() != Went::Within {
+                break;
+            }
+        }
+        true
+    }
+
+    /// Takes the object under it, where nothing longer than a square
+    /// is selected yet: the end of the word or blanks it's in, and
+    /// whether the blanks before are owed for want of any after.
+    /// None where the screen's edge stopped it.
+    fn takes_its_own(&mut self, around: bool) -> Option<bool> {
+        if (self.kind() == Kind::Blank) == around {
+            return self.goes_to_the_end().then_some(false);
+        }
+        self.goes_to_the_next_start();
+        if self.at == 0 {
+            self.steps_back_a_letter();
+        } else {
+            self.steps_left();
+        }
+        Some(around)
+    }
+
+    /// Takes one object more, back from it where the selection began
+    /// after it and on from it otherwise: whether it could.
+    fn takes_one_more(&mut self, around: bool, back: bool, last: bool) -> bool {
+        if back {
+            if self.steps_back_a_letter() == Went::Nowhere {
+                return false;
+            }
+            if around != (self.kind() != Kind::Blank) {
+                return self.goes_to_the_start();
+            }
+            if !self.goes_to_the_end_before() {
+                return false;
+            }
+            self.steps_on_a_letter();
+            return true;
+        }
+        if self.steps_on_a_letter() == Went::Nowhere {
+            return false;
+        }
+        if around != (self.kind() == Kind::Blank) {
+            if !self.goes_to_the_next_start() && !last {
+                return false;
+            }
+            self.steps_left();
+            return true;
+        }
+        self.goes_to_the_end()
+    }
+}
+
+/// The two ends of a selection once a word object is taken `times`
+/// over, from where it began and where the cursor stood: where it now
+/// begins and where the cursor goes. `around` is `aw` for `iw`.
+pub fn word<T>(
+    screen: &Term<T>,
+    (began, stood): (Point, Point),
+    (around, word): (bool, Word),
+    times: u32,
+) -> (Point, Point) {
+    let mut cursor = Place::on(screen, stood, word);
+    let mut begins = Place::on(screen, began, word);
+    let mut left = times.max(1);
+    let mut owed = None;
+    if began == stood {
+        cursor.goes_to_the_run_s_start();
+        let start = cursor.clone();
+        let Some(blanks) = cursor.takes_its_own(around) else {
+            return (began, cursor.square());
+        };
+        owed = blanks.then(|| start.clone());
+        begins = start;
+        left -= 1;
+    }
+    while left > 0 {
+        let back = cursor.stands() < begins.stands();
+        if !cursor.takes_one_more(around, back, left == 1) {
+            return (begins.square(), cursor.square());
+        }
+        left -= 1;
+    }
+    // With no blanks after the word to take, those before it are
+    // taken, but for a line's indent. Vim takes them too where the
+    // last word had blanks after it that ran to its line's end; a
+    // line here ends at its last letter, so none does.
+    let wants = cursor.kind() != Kind::Blank;
+    if let Some(mut before) = owed.filter(|_| wants)
+        && before.steps_left()
+    {
+        before.goes_to_the_run_s_start();
+        if before.kind() == Kind::Blank && before.at > 0 {
+            begins = before;
+        }
+    }
+    (begins.square(), cursor.square())
+}
+
+#[cfg(test)]
+mod tests {
+    use alacritty_terminal::event::VoidListener;
+
+    use super::*;
+    use crate::written::screen;
+
+    /// Six lines on a screen twenty squares wide, the sixth holding
+    /// nothing: the lines Neovim 0.12.6 was asked the four objects
+    /// on, each from every square alone and from longer selections
+    /// begun before the cursor and after it, once, twice and thrice.
+    const LINES: &str = "on two  ab.cd  five\r\n\r\n  ab cd\r\nx\r\nend. of";
+
+    /// What it answered, an ask to a word: where the selection
+    /// began and the cursor stood, each a line counted from one and
+    /// a square from nought, the object, the count, and after the
+    /// equals sign where the selection then began and the cursor
+    /// stood.
+    const ASKED: &str = include_str!("objects.neovim.txt");
+
+    /// Six lines more, the sixth the screen's last row and holding
+    /// words, where an object runs into the end of all there is: the
+    /// last two were asked from every square alone and from longer
+    /// selections, once, twice and thrice. And six whose last ends
+    /// in a word of one letter, asked the same.
+    const LAST: [&str; 2] = [
+        "x\r\n\r\n  ab cd\r\n\r\nend. of\r\non two  it.is",
+        "\r\n\r\n\r\n\r\n\r\nab .c",
+    ];
+
+    /// What it answered of those, an empty line between the two.
+    const ASKED_LAST: &str = include_str!("objects.neovim.end.txt");
+
+    /// The square a line and a square say, as Neovim counts lines.
+    fn square(said: &str) -> Point {
+        let (line, column) = said.split_once(',').expect("a line and a square");
+        let line: i32 = line.parse().expect("a line's number");
+        Point::new(Line(line - 1), Column(column.parse().expect("a square")))
+    }
+
+    /// An object's two ends by its name.
+    fn taken(
+        screen: &Term<VoidListener>,
+        ends: (&str, &str),
+        object: &str,
+        times: u32,
+    ) -> (Point, Point) {
+        let word = if object.ends_with('W') {
+            Word::Big
+        } else {
+            Word::Small
+        };
+        let ends = (square(ends.0), square(ends.1));
+        super::word(screen, ends, (object.starts_with('a'), word), times)
+    }
+
+    /// How many asks were read, and each whose answer isn't what
+    /// the object takes on a screen that holds `lines`. Where an
+    /// object runs into the end of all there is, Neovim says it
+    /// can't and leaves its cursor a square past the last letter;
+    /// here the cursor rests on that letter, with the same selected.
+    fn differing(lines: &str, asks: &str) -> (usize, Vec<String>) {
+        let ends: Vec<usize> = lines.split("\r\n").map(str::len).collect();
+        let on_a_letter = |mut square: Point| {
+            let line = usize::try_from(square.line.0).expect("a line of the screen");
+            let letters = ends.get(line).copied().unwrap_or(0);
+            square.column = square.column.min(Column(letters.saturating_sub(1)));
+            square
+        };
+        let screen = screen(lines);
+        let mut asked = 0;
+        let mut differ = Vec::new();
+        for ask in asks.split_whitespace() {
+            let (from, to) = ask.split_once('=').expect("an ask and its answer");
+            let from: Vec<&str> = from.split(';').collect();
+            let (began, stood) = to.split_once(';').expect("two ends");
+            let times = from[3].parse().expect("a count");
+            let took = taken(&screen, (from[0], from[1]), from[2], times);
+            if took != (square(began), on_a_letter(square(stood))) {
+                differ.push(format!("{ask} took {took:?}"));
+            }
+            asked += 1;
+        }
+        (asked, differ)
+    }
+
+    #[test]
+    fn each_object_takes_what_neovim_s_takes_from_every_selection_it_was_asked_on() {
+        let (asked, differ) = differing(LINES, ASKED);
+        assert_eq!(asked, 536, "the asks read");
+        assert_eq!(differ, [""; 0], "{} of them differ", differ.len());
+    }
+
+    #[test]
+    fn an_object_that_runs_into_the_screen_s_last_square_takes_what_neovim_s_does() {
+        let asks = ASKED_LAST.split_once("\n\n").expect("two screens' asks");
+        for (lines, asks, read) in [(LAST[0], asks.0, 384), (LAST[1], asks.1, 120)] {
+            let (asked, differ) = differing(lines, asks);
+            assert_eq!(asked, read, "the asks read");
+            assert_eq!(differ, [""; 0], "{} of them differ", differ.len());
+        }
+    }
+
+    #[test]
+    fn a_line_the_screen_wrapped_is_one_line_to_an_object() {
+        // Twenty squares to a row: the s ends the first, and its
+        // word goes on along the second.
+        let screen = screen("abcdefghijklmnopqr stuvw xy");
+        let took = |from: &str, object: &str| taken(&screen, (from, from), object, 1);
+        assert_eq!(took("2,0", "iw"), (square("1,19"), square("2,3")));
+        assert_eq!(took("1,19", "aw"), (square("1,19"), square("2,4")));
+        assert_eq!(took("1,18", "iw"), (square("1,18"), square("1,18")));
+        assert_eq!(took("2,6", "aw"), (square("2,4"), square("2,6")));
+        // Twice over, it's the word and the blank after it.
+        let twice = taken(&screen, ("1,3", "1,3"), "iw", 2);
+        assert_eq!(twice, (square("1,0"), square("1,18")));
+    }
+
+    #[test]
+    fn a_cursor_past_a_line_s_last_letter_is_on_that_letter_to_an_object() {
+        let screen = screen(LINES);
+        let took = |from: &str, object: &str| taken(&screen, (from, from), object, 1);
+        assert_eq!(took("3,12", "iw"), (square("3,5"), square("3,6")));
+        assert_eq!(took("4,9", "aw"), (square("4,0"), square("4,0")));
+        // A wide letter is one letter of its word.
+        let wide = crate::written::screen("a \u{4e16}\u{754c}b c");
+        let took = taken(&wide, ("1,4", "1,4"), "iw", 1);
+        assert_eq!(took, (square("1,2"), square("1,6")));
+    }
+}
