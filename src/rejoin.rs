@@ -1461,10 +1461,11 @@ fn unstarted_line(program: &str, error: &io::Error) -> String {
 /// What this machine's node says of a carry of one session from one
 /// machine.
 enum Carried {
-    /// One takes it: the newest stands ordered, carrying or arrived.
+    /// One takes it: the newest of the session's is from that
+    /// machine and stands ordered, carrying or arrived.
     Taken,
-    /// None does: there is none, or the newest failed, came back, was
-    /// refused or stands stuck.
+    /// None does: there is none, the newest is from another machine,
+    /// or it failed, came back, was refused or stands stuck.
     Nowhere,
     /// The node didn't say: it answered nothing within
     /// [`ASKED_WITHIN`], or no records.
@@ -1474,9 +1475,13 @@ enum Carried {
 /// Whether a carry takes the session `id` from the machine `on`, as
 /// the node at `node` says of the carries it keeps and those other
 /// machines' nodes told it of (the `carry` records of its daemon
-/// interface), by the newest of that session from that machine. A
-/// node that answers the ask with records, none of them such a
-/// carry, has said there is none. One that can't be asked, answers
+/// interface), by the newest of that session from any machine. One
+/// from another machine, as the carry that brought the session back
+/// is, says none takes it from `on`, whatever an older one from
+/// `on` says: read by that machine's alone, a session carried away
+/// and back read as taken for good (our council 000130 of 10
+/// December 2026). A node that answers the ask with records, none
+/// of them such a carry, has said there is none. One that can't be asked, answers
 /// with no records, as one that refuses the ask does, or answers
 /// nothing within [`ASKED_WITHIN`] has said nothing: a node that
 /// fails at that one ask must not end a hold under a session a carry
@@ -1507,11 +1512,9 @@ async fn carried(node: &Path, id: &str, on: &str) -> Carried {
         |carry: &Value, field: &str| carry.get(field).and_then(Value::as_str).map(str::to_owned);
     let newest = carries
         .iter()
-        .filter(|carry| {
-            said(carry, "session").as_deref() == Some(id)
-                && said(carry, "from").as_deref() == Some(on)
-        })
-        .max_by_key(|carry| said(carry, "at"));
+        .filter(|carry| said(carry, "session").as_deref() == Some(id))
+        .max_by_key(|carry| said(carry, "at"))
+        .filter(|carry| said(carry, "from").as_deref() == Some(on));
     let takes = newest
         .and_then(|carry| said(carry, "state"))
         .is_some_and(|state| matches!(state.as_str(), "ordered" | "carrying" | "arrived"));
@@ -1529,6 +1532,31 @@ fn carried_line(name: &str, on: &str) -> String {
         "{name} is being carried from {on}. This window follows it once this machine's \
          node lists it."
     )
+}
+
+/// What a window that waited on a carry of the session `name` from
+/// `on` says once this machine's node says none takes it any more.
+fn carried_no_more(name: &str, on: &str) -> String {
+    format!("No carry takes {name} from {on} any more, so this window waits for it no more.")
+}
+
+/// What a window that waited on a carry of the session `name` says
+/// once it has waited as long as it does and the node lists the
+/// session nowhere yet.
+fn listed_nowhere(name: &str) -> String {
+    format!("{name} is still listed nowhere, so this window waits for it no more.")
+}
+
+/// What a key heard at a window that waits on a carry, its join's
+/// words ended with `code`, ends the command with: 130 at Ctrl+C and
+/// at Ctrl+D, each the person's own close; [`HUNG_UP`] where the
+/// terminal has gone; and `code` at any other.
+fn closed_at(key: Key, code: i32) -> i32 {
+    match key {
+        Key::CtrlC | Key::Ended => i32::from(INTERRUPTED),
+        Key::Gone => HUNG_UP,
+        Key::Return => code,
+    }
 }
 
 /// What a join that waits says of the session `name`, which the node
@@ -2137,24 +2165,14 @@ impl Over {
     /// join saw from the machine it joins ([`carried`]), asked once.
     /// The far program of a session a carry takes may end before
     /// the node lists it where it went, and a hold that ended then
-    /// closed its window on a session that ran on. Where one does it
-    /// says so ([`carried_line`]) and watches the node as a join
-    /// that waits for a window does, its window open: once the
-    /// session is listed on another machine it follows it there
-    /// ([`Self::follows`]), ending as a parked program does; a
-    /// session the node says ended, or a move it can't follow, ends
-    /// it with `code`. The node is asked again each time the session
-    /// has been given as long to return as one waited for is, and
-    /// once it says no carry takes it the session is taken to have
-    /// ended, which is said. The last window going hands the join
-    /// back to its holder, where it waits and watches as it would
-    /// have; its own terminal's hang-up ends it with [`HUNG_UP`].
+    /// closed its window on a session that ran on. Where one does,
+    /// the join waits for it, its window open ([`Self::awaits_a_carry`]).
     async fn outwaits_a_carry(&mut self, code: i32) -> i32 {
         let Some(mut windows) = self.windows.take() else {
             return code;
         };
-        let (node, on, target) = (self.node.clone(), self.on.clone(), self.target.clone());
-        let kept = windows.kept(&on, &target);
+        let (node, on) = (self.node.clone(), self.on.clone());
+        let kept = windows.kept(&on, &self.target);
         let mut seat = windows.seat.take().or(kept);
         let mut taken = None;
         if let Some(saw) = &seat
@@ -2162,50 +2180,116 @@ impl Over {
         {
             taken = Some(saw.clone());
         }
-        let ended = if let Some(saw) = taken {
-            self.reset();
-            self.say(&carried_line(&saw.name, &on));
-            let again = self.watches_again + spread(self.watches_again);
-            let waits = (again, self.returns_within);
-            let mut asks_at = tokio::time::Instant::now() + self.returns_within;
-            loop {
-                let left = tokio::select! {
-                    biased;
-                    left = leaves(&node, &on, &target, &mut seat, waits) => Some(left),
-                    () = windows.turns(false) => {
-                        break if self.hands_back() { hold::holder::PARKED } else { code };
-                    }
-                    () = terminal_hung_up() => break HUNG_UP,
-                    () = tokio::time::sleep_until(asks_at) => None,
-                };
-                match left {
-                    Some(Leaves::Left(said)) => {
-                        self.say(&said);
-                        break code;
-                    }
-                    Some(Leaves::Moved(moved, by)) => {
-                        if self.follows(&moved, by) {
-                            break hold::holder::PARKED;
-                        }
-                        if moved.words.is_some() {
-                            break code;
-                        }
-                    }
-                    None => {
-                        if matches!(carried(&node, &saw.id, &on).await, Carried::Nowhere) {
-                            self.say(&listed_no_more(&saw.name, &on));
-                            break code;
-                        }
-                        asks_at = tokio::time::Instant::now() + self.returns_within;
-                    }
-                }
+        let ended = match taken {
+            Some(saw) => {
+                self.awaits_a_carry(&mut windows, &mut seat, &saw, code)
+                    .await
             }
-        } else {
-            code
+            None => code,
         };
         windows.seat = seat;
         self.windows = Some(windows);
         ended
+    }
+
+    /// Waits, a window on this hold whose words ended with `code`,
+    /// for the session it `saw`, which a carry takes, to be listed
+    /// where it went, and answers what the join ends with. It says
+    /// so ([`carried_line`]) and which keys close the window, hears
+    /// them from before it says so, and watches the node as a join
+    /// that waits for a window does: once the session is listed on
+    /// another machine it follows it there ([`Self::follows`]),
+    /// ending as a parked program does, and a session the node says
+    /// ended ends it with `code`. Ctrl+C and Ctrl+D end it with
+    /// [`INTERRUPTED`]: a holder's program is sent no signal by its
+    /// terminal, so the keys are read ([`Joining::hears`]). The last
+    /// window going hands the join back to its holder, where it
+    /// waits and watches as it would have; its own terminal's
+    /// hang-up ends it with [`HUNG_UP`].
+    ///
+    /// The wait has an end. The node's carries are asked again
+    /// after the join's wait and its spread, then after twice as
+    /// long each time up to as long as a session is given to return,
+    /// and last when the wait has stood twice that long. Once the
+    /// node says no carry takes the session, as of one that failed
+    /// or came back, the window says so ([`carried_no_more`]); once
+    /// the wait has stood that long and a carry is still said to
+    /// take it, it says the session is listed nowhere
+    /// ([`listed_nowhere`]); and where the session moved and can't
+    /// be followed, why was said. It then says the keys again and
+    /// stays until one closes it, or its last window or its
+    /// terminal goes, so what it said can be read: a window that
+    /// closed itself left nothing to say which session it had been
+    /// (Joel, 9 December 2026). A window that so waited is not kept
+    /// to be joined again by Return, whatever `code` is.
+    async fn awaits_a_carry(
+        &mut self,
+        windows: &mut Windows,
+        seat: &mut Option<Seat>,
+        saw: &Seat,
+        code: i32,
+    ) -> i32 {
+        let (node, on, target) = (self.node.clone(), self.on.clone(), self.target.clone());
+        // Heard from before anything is said, so a key typed at
+        // what is said is never among what is put aside first.
+        let mut pressed = self.hears(Arc::new(AtomicBool::new(false)));
+        self.reset();
+        self.say(&carried_line(&saw.name, &on));
+        self.say(ACTS[1]);
+        self.closes.push(code);
+        let again = self.watches_again + spread(self.watches_again);
+        let waits = (again, self.returns_within);
+        let gives_up = tokio::time::Instant::now() + self.returns_within * 2;
+        let mut wait = again;
+        let mut asks_at = (tokio::time::Instant::now() + wait).min(gives_up);
+        let over = loop {
+            let left = tokio::select! {
+                biased;
+                () = terminal_hung_up() => return HUNG_UP,
+                key = &mut pressed => return closed_at(key.unwrap_or(Key::Gone), code),
+                left = leaves(&node, &on, &target, seat, waits) => Some(left),
+                () = windows.turns(false) => {
+                    return if self.hands_back() { hold::holder::PARKED } else { code };
+                }
+                () = tokio::time::sleep_until(asks_at) => None,
+            };
+            match left {
+                Some(Leaves::Left(said)) => {
+                    self.say(&said);
+                    return code;
+                }
+                Some(Leaves::Moved(moved, by)) => {
+                    if self.follows(&moved, by) {
+                        return hold::holder::PARKED;
+                    }
+                    if moved.words.is_some() {
+                        // Why it is not followed was said.
+                        break None;
+                    }
+                }
+                None => {
+                    let now = tokio::time::Instant::now();
+                    if matches!(carried(&node, &saw.id, &on).await, Carried::Nowhere) {
+                        break Some(carried_no_more(&saw.name, &on));
+                    }
+                    if now >= gives_up {
+                        break Some(listed_nowhere(&saw.name));
+                    }
+                    wait = (wait * 2).min(self.returns_within);
+                    asks_at = (now + wait).min(gives_up);
+                }
+            }
+        };
+        if let Some(over) = over {
+            self.say(&over);
+        }
+        self.say(ACTS[1]);
+        tokio::select! {
+            biased;
+            () = terminal_hung_up() => HUNG_UP,
+            key = &mut pressed => closed_at(key.unwrap_or(Key::Gone), code),
+            () = windows.turns(false) => code,
+        }
     }
 
     /// Whether this join, its last window gone, is handed back to its
