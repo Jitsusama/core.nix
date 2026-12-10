@@ -15821,6 +15821,104 @@ mod tests {
             assert_eq!(whys, [json!(first)], "the first alone: {kept:?}");
         }
 
+        // The owner's order of 10 December 2026 on our council 000113
+        // (F11, F14): paced by the socket alone, a line kept of one
+        // account hushed every other for the hour. This machine's
+        // person ends what answered as one account, another answers
+        // there inside the hour, and nothing kept it: the one thing
+        // they could end had changed, unsaid. What was judged of what
+        // answers is paced beside the socket, so a change is kept at
+        // once, and each account once.
+        #[test]
+        fn an_account_that_changes_at_one_socket_within_the_hour_is_kept_at_once() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = dir.path().join("node.sock");
+            let answers = |by: u32| judged(Ok(by), 7000).expect_err("another account's");
+
+            for by in [7001, 7002, 7001, 7002] {
+                keep_anothers(dir.path(), "kestrel", &socket, &answers(by));
+            }
+
+            let kept = refusals_kept(dir.path());
+            let whys: Vec<_> = kept.iter().map(|line| line["why"].clone()).collect();
+            let kept_of = |by| json!(format!("{} (asked at {})", answers(by), socket.display()));
+            assert_eq!(whys, [kept_of(7001), kept_of(7002)], "one an account");
+        }
+
+        // The same order: an account is told from one whose number
+        // opens or ends its own, in whichever order they answer.
+        #[test]
+        fn an_account_whose_number_opens_anothers_is_kept_beside_it() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = dir.path().join("node.sock");
+            let answers = |by: u32| judged(Ok(by), 7000).expect_err("another account's");
+
+            for by in [700, 7001, 70, 1700, 700, 7001] {
+                keep_anothers(dir.path(), "kestrel", &socket, &answers(by));
+            }
+
+            let kept = refusals_kept(dir.path());
+            let whys: Vec<_> = kept.iter().map(|line| line["why"].clone()).collect();
+            let kept_of = |by| json!(format!("{} (asked at {})", answers(by), socket.display()));
+            assert_eq!(whys, [700, 7001, 70, 1700].map(kept_of), "one an account");
+        }
+
+        // And an end the system says no account of is another thing to
+        // end than an account's, and than one it says none of for
+        // another reason: each is kept at once, and once.
+        #[test]
+        fn an_end_of_no_account_is_kept_beside_an_accounts_and_once_a_reason() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = dir.path().join("node.sock");
+            let shut = "the socket is shut";
+            let unsaid = [
+                None,
+                Some("no credentials here"),
+                Some(shut),
+                Some(shut),
+                None,
+            ];
+
+            for unsaid in unsaid {
+                let by = unsaid.map_or(Ok(7001), |why| Err(std::io::Error::other(why)));
+                let refused = judged(by, 7000).expect_err("it isn't this account's");
+                keep_anothers(dir.path(), "kestrel", &socket, &refused);
+            }
+
+            let kept = refusals_kept(dir.path());
+            let whys: Vec<_> = (kept.iter())
+                .map(|line| line["why"].as_str().expect("why").to_owned())
+                .collect();
+            let told = [
+                "what answers there runs as account 7001 and not this one's (7000), so it isn't \
+                 asked",
+                "what answers there runs as no account the system says (no credentials here), so \
+                 it isn't asked",
+                "what answers there runs as no account the system says (the socket is shut), so \
+                 it isn't asked",
+            ];
+            let asked_at = format!(" (asked at {})", socket.display());
+            assert_eq!(whys, told.map(|told| format!("{told}{asked_at}")));
+        }
+
+        // Where what was judged is past what a line keeps, its opening
+        // is what is paced: a long reason that changes there is kept at
+        // once too.
+        #[test]
+        fn a_reason_cut_in_its_middle_that_changes_in_its_opening_is_kept_at_once() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = dir.path().join("node.sock");
+
+            for opens in ["e", "f", "e", "f"] {
+                let unsaid = std::io::Error::other(opens.repeat(3000));
+                let refused = judged(Err(unsaid), 7).expect_err("no account is said");
+                keep_anothers(dir.path(), "kestrel", &socket, &refused);
+            }
+
+            let kept = refusals_kept(dir.path());
+            assert_eq!(kept.len(), 2, "one a reason: {kept:?}");
+        }
+
         // And the hour's edge, which that change held at sixty-one
         // minutes alone: a line is dated lately from a second inside
         // the hour before until now, and not the hour before to the
