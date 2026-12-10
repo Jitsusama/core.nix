@@ -46,6 +46,7 @@ fn session(id: &str, machine: &str, state: State, presence: Value) -> Session {
         attach: None,
         host: None,
         conversation: None,
+        twice: Vec::new(),
         at: said_at(NOW - HOUR),
         presence: presence.into(),
     }

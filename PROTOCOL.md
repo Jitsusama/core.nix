@@ -91,6 +91,18 @@ leaving record never stands over the living one. A far machine's word
 of an id held here is refused as it comes and held by its link, so it
 never stands beside the one held.
 
+That holds of two files judged here alone: a session parked here this
+boot stands over a far machine's living word of it too, and the word
+is only refused. Where a link has held such a word 45 seconds, longer
+than a carry takes on its way, and it says the session lives there
+(neither parked nor ended), the session is held twice. Each link says
+those it holds so to this machine's node, the 64 least and a count of
+the rest; one another machine dialled says them on the line that
+carries its node's asks, and a node that refuses that line hears none.
+A machine's links are read as one, and what a link said goes with it.
+The node's record of the session names those machines, least first,
+as `twice`, and nothing acts on it.
+
 The mesh's folder may be shared with another account, as a worker
 machine's is with the account its sessions run as, which can then put a
 link anywhere inside it. So only the folder itself is reached by its

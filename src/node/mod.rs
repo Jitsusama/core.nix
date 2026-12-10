@@ -3181,6 +3181,7 @@ where
     // at once; later ones as what is held changes, or with the minute.
     let sweeping = Arc::new(std::sync::atomic::AtomicBool::new(false));
     worker::end_orphans(&shared, &sweeping);
+    let mut twice_moved = shared.asks.twice_moved();
     let result = loop {
         tokio::select! {
             () = &mut stop => break Ok(()),
@@ -3227,6 +3228,8 @@ where
                 drop(shared.judge_sessions_apart());
             }
             () = shared.rejudge.notified() => drop(shared.judge_sessions_apart()),
+            // A session held twice by a far machine, or no longer.
+            Ok(()) = twice_moved.changed() => drop(shared.judge_sessions_apart()),
             Some(working) = judged.recv() => {
                 // A session seen arriving where it was carried may let the
                 // trees it left here go.
@@ -8160,7 +8163,12 @@ impl Judgements {
     /// living one.
     fn set(
         &self,
-        (state, joins, here): (&mut State, &joins::Standing, &str),
+        (state, joins, here, twice): (
+            &mut State,
+            &joins::Standing,
+            &str,
+            &BTreeMap<String, Vec<String>>,
+        ),
         presences: &[store::Presence],
         judged: Vec<(Arc<KeptSession>, bool)>,
         last: &KeptSessions,
@@ -8169,13 +8177,14 @@ impl Judgements {
         let placed = |session: &Session| {
             let mut session = session.clone();
             joins.place(&mut session, here);
+            session.twice = twice.get(&session.id).cloned().unwrap_or_default();
             session
         };
         let mut ids = HashSet::new();
         let apart = sessions().all(|session| ids.insert(session.id.as_str()));
         // The sessions kept stand only in the windows the joins said
-        // when they were set.
-        let unjoined = last.joins == joins.changed();
+        // when they were set, and held twice as was said then.
+        let unjoined = last.joins == joins.changed() && last.twice == *twice;
         let events = if apart && last.apart && unjoined && last.set == state.sessions_set() {
             let moved: Vec<Session> = (judged.iter().filter(|(_, moved)| *moved))
                 .filter_map(|(one, _)| one.session.as_ref().map(placed))
@@ -8197,6 +8206,7 @@ impl Judgements {
         let kept = KeptSessions {
             set: state.sessions_set(),
             joins: joins.changed(),
+            twice: twice.clone(),
             apart,
             by_presence: Arc::new(by_presence),
         };
@@ -8218,6 +8228,9 @@ struct KeptSessions {
     /// a judgement kept from it knows whether each session it kept is
     /// in the window the joins say now.
     joins: u64,
+    /// The machines the links here said held each session twice once
+    /// it set them ([`link::starts::Asks::twice`]).
+    twice: BTreeMap<String, Vec<String>>,
     /// Whether no two of its presences made a session of one id.
     apart: bool,
     /// What it made of each presence, by the session the presence is
@@ -10493,10 +10506,16 @@ impl<S: Store> Shared<S> {
         let judged: Vec<_> = (reading.presences.iter().zip(first))
             .map(|(presence, first)| self.judged_named(presence, &held, first, &book))
             .collect();
+        let twice = self.asks.twice();
         let mut inner = self.lock();
         let presences = &reading.presences;
         let within = &mut *inner;
-        let placing = (&mut within.state, &within.joins, self.machine.as_str());
+        let placing = (
+            &mut within.state,
+            &within.joins,
+            self.machine.as_str(),
+            &twice,
+        );
         let events = (self.judgements).set(placing, presences, judged, &last);
         self.ends.heard(reading.whole && !reading.left_out);
         // Said while the sessions it set are still held, so a look
@@ -30661,6 +30680,9 @@ mod tests {
     mod worded;
     // And what a session told to carry is told its machine takes.
     mod takes_said;
+    // And the sessions held here that a far machine's link says live
+    // there.
+    mod twice_held;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:

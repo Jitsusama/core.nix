@@ -1,0 +1,158 @@
+//! The sessions held here that another machine's link says live there.
+//!
+//! A lead's word of 9 December 2026: a session parked or living here
+//! whose far machine keeps saying it lives there is one session held
+//! twice, and nothing said so. The store refuses that machine's word
+//! of it, and the end of that link holds the word among its unkept
+//! ([`Refused`]); one refused for as long as a word may take to move
+//! between machines, whose body says the session lives there, is held
+//! twice. Each end says its set as it changes, to the node's [`Held`],
+//! by the link it came over: an end the node keeps sets it there, and
+//! one another machine dialled says it on the line that carries its
+//! node's asks. Nothing acts on it; the node's record of each session
+//! names the machines that hold it twice.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::time::Duration;
+
+use serde_json::Value;
+use tokio::sync::watch;
+
+/// The most sessions one link's word of those it holds twice keeps:
+/// those past them, least first, are counted and not kept, so a far
+/// end that says many costs the node no more than these.
+pub const MOST: usize = 64;
+
+/// What each link that reaches a machine here said it holds twice, by
+/// the machine and the link, from when it reaches the machine until it
+/// lets go: what a link said goes with it, so none stands stale.
+#[derive(Default)]
+pub(super) struct Held {
+    by_link: HashMap<(String, u64), Said>,
+    moved: watch::Sender<()>,
+}
+
+/// One link's word: the sessions it holds twice, and how many it said
+/// past the most kept.
+#[derive(Default, PartialEq, Eq)]
+struct Said {
+    sessions: BTreeSet<String>,
+    past: usize,
+}
+
+impl Held {
+    /// Opens the word of the link numbered `link`, reaching `machine`,
+    /// with nothing in it.
+    pub(super) fn open(&mut self, machine: &str, link: u64) {
+        let key = (machine.to_owned(), link);
+        self.by_link.entry(key).or_default();
+    }
+
+    /// Sets the word of the link numbered `link`, reaching `machine`, to
+    /// `sessions`, where that link still reaches it: the [`MOST`] least
+    /// of them, counting the rest. What it answers is how many were
+    /// past them, where that changed.
+    pub(super) fn set(
+        &mut self,
+        (machine, link): (&str, u64),
+        sessions: impl IntoIterator<Item = String>,
+    ) -> Option<usize> {
+        let said = self.by_link.get_mut(&(machine.to_owned(), link))?;
+        let mut all: BTreeSet<String> = sessions.into_iter().collect();
+        let past = all.len().saturating_sub(MOST);
+        if let Some(first_past) = all.iter().nth(MOST).cloned() {
+            all.split_off(&first_past);
+        }
+        let now = Said {
+            sessions: all,
+            past,
+        };
+        if *said == now {
+            return None;
+        }
+        let counted = (said.past != now.past).then_some(now.past);
+        let moved = said.sessions != now.sessions;
+        *said = now;
+        if moved {
+            self.moved.send_replace(());
+        }
+        counted
+    }
+
+    /// Closes the word of the link numbered `link`, reaching `machine`,
+    /// as that link lets go.
+    pub(super) fn close(&mut self, machine: &str, link: u64) {
+        let gone = self.by_link.remove(&(machine.to_owned(), link));
+        if gone.is_some_and(|said| !said.sessions.is_empty()) {
+            self.moved.send_replace(());
+        }
+    }
+
+    /// The machines that hold each session twice, least first, by the
+    /// session, of every link's word: a machine's links read as one.
+    pub(super) fn by_session(&self) -> BTreeMap<String, Vec<String>> {
+        let mut by_session: BTreeMap<String, BTreeSet<&str>> = BTreeMap::new();
+        for ((machine, _), said) in &self.by_link {
+            for session in &said.sessions {
+                let machines = by_session.entry(session.clone()).or_default();
+                machines.insert(machine.as_str());
+            }
+        }
+        (by_session.into_iter())
+            .map(|(session, machines)| {
+                let machines = machines.into_iter().map(str::to_owned).collect();
+                (session, machines)
+            })
+            .collect()
+    }
+
+    /// What changes each time a session comes to be held twice by a
+    /// machine, or no longer is.
+    pub(super) fn moved(&self) -> watch::Receiver<()> {
+        self.moved.subscribe()
+    }
+}
+
+/// When the store first refused each word an end holds among its
+/// unkept, for as long as it holds it there.
+#[derive(Default)]
+pub(super) struct Refused(BTreeMap<String, tokio::time::Instant>);
+
+impl Refused {
+    /// Counts the word of `session` refused from now, unless it was
+    /// already.
+    pub(super) fn refused(&mut self, session: &str) {
+        let now = tokio::time::Instant::now();
+        self.0.entry(session.to_owned()).or_insert(now);
+    }
+
+    /// Lets go of `session`'s count, as its word is kept or let go.
+    pub(super) fn kept(&mut self, session: &str) {
+        self.0.remove(session);
+    }
+
+    /// The sessions held twice, least first: those whose word was
+    /// refused for `within` or longer and that `unkept` holds saying
+    /// the session lives there. A word no longer unkept is let go of.
+    pub(super) fn twice<T>(
+        &mut self,
+        unkept: &BTreeMap<String, (Value, T)>,
+        within: Duration,
+    ) -> Vec<String> {
+        self.0.retain(|session, _| unkept.contains_key(session));
+        let now = tokio::time::Instant::now();
+        let past = |since: &tokio::time::Instant| now.duration_since(*since) >= within;
+        (self.0.iter())
+            .filter(|(session, since)| past(since) && unkept.get(*session).is_some_and(lives))
+            .map(|(session, _)| session.clone())
+            .collect()
+    }
+}
+
+/// Whether the word `unkept` holds says its session lives there: it is
+/// neither parked nor ended.
+fn lives<T>((body, _): &(Value, T)) -> bool {
+    let parked = body.get("state").and_then(Value::as_str) == Some("parked");
+    let ended = body.get("ended").is_some_and(|ended| !ended.is_null());
+    !parked && !ended
+}

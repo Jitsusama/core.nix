@@ -39,7 +39,7 @@ use tokio::net::UnixStream;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::{AbortHandle, JoinSet};
 
-use super::starts::{Ask, Asked, Asks, Homing};
+use super::starts::{Ask, Asked, Asks, Homing, Reaching};
 use crate::lend::{BACKLOG, Hands, Lend, Lent};
 use crate::steer::Steer;
 use crate::wire::{Ran, Reply, Request, Response, Run, Start};
@@ -560,6 +560,13 @@ enum FromLink {
     Hands {
         hands: Hands,
     },
+    /// The sessions held on the node's machine that the machine at the
+    /// other end of the link says live there, in place of all it said
+    /// before ([`super::twice`]). A node older than this reads no such
+    /// line, and drops it.
+    Twice {
+        twice: Vec<String>,
+    },
 }
 
 /// Hands what the node asks of `machine` to the link at the other end of a
@@ -590,7 +597,7 @@ pub async fn to_link<R, W>(
     // Reached before the link hears it is carried, so a link that waits
     // for that before saying its machine's facts never has the node read
     // the machine ready with no link to ask it through.
-    let (mut asked, _reaching) = asks.reach_said(machine, asks.way(machine), said.keeps_copies());
+    let (mut asked, reaching) = asks.reach_said(machine, asks.way(machine), said.keeps_copies());
     if write(&mut writing, &Reply::Ok(Response::Carrying))
         .await
         .is_err()
@@ -601,6 +608,7 @@ pub async fn to_link<R, W>(
     let (of_runs, mut run_said) = mpsc::unbounded_channel();
     let mut handing = Handing {
         machine,
+        reaching: &reaching,
         said,
         unanswered: HashMap::new(),
         run_on: HashSet::new(),
@@ -638,6 +646,9 @@ pub async fn to_link<R, W>(
 /// go while it answers.
 struct Handing<'a> {
     machine: &'a str,
+    /// What holds the link as reaching `machine`, where what it says
+    /// of the sessions held twice is kept.
+    reaching: &'a Reaching,
     said: Carries,
     unanswered: HashMap<u64, oneshot::Sender<Reply>>,
     /// Which of those run on at the other machine though its link
@@ -775,6 +786,7 @@ impl Handing<'_> {
             }
             Ok(FromLink::Lent { ask, lent }) => return self.lent(ask, lent, writing).await,
             Ok(FromLink::Ran { ask, ran }) => return self.ran(ask, ran, writing).await,
+            Ok(FromLink::Twice { twice }) => self.reaching.held_twice(twice),
             // Each reason is said once, as it changes, since the
             // same lend is handed again every ten minutes.
             Ok(FromLink::Hands { hands }) => match taking(hands) {
@@ -960,7 +972,7 @@ impl Drop for Carrying {
 pub(super) fn from_node(
     node: PathBuf,
     (machine, copies): (&str, bool),
-    mut handed: watch::Receiver<Option<Hands>>,
+    (mut handed, mut twice): (watch::Receiver<Option<Hands>>, watch::Receiver<Vec<String>>),
 ) -> (
     mpsc::UnboundedReceiver<Ask>,
     Carrying,
@@ -977,7 +989,8 @@ pub(super) fn from_node(
         loop {
             // Each new reason is said once, so a node that stays away for
             // long fills no log.
-            let carried = carry(&node, (&machine, copies), &asks, &mut taken, &mut handed).await;
+            let handing = (&mut handed, &mut twice);
+            let carried = carry(&node, (&machine, copies), &asks, &mut taken, handing).await;
             if let Some(first) = taken.0.take() {
                 let _ = first.send(());
             }
@@ -1027,18 +1040,41 @@ fn carries(machine: &str, copies: bool) -> Request {
     }
 }
 
+/// Says to a node that has just taken this link's asks what `machine`
+/// last `handed` this one and the sessions held twice, where there are
+/// any: a node that started again holds neither until it hears.
+async fn say_held(
+    writing: &mut (impl AsyncWrite + Unpin),
+    handed: &mut watch::Receiver<Option<Hands>>,
+    twice: &mut watch::Receiver<Vec<String>>,
+) -> io::Result<()> {
+    let held = handed.borrow_and_update().clone();
+    if let Some(hands) = held {
+        write(writing, &FromLink::Hands { hands }).await?;
+    }
+    let held = twice.borrow_and_update().clone();
+    if !held.is_empty() {
+        write(writing, &FromLink::Twice { twice: held }).await?;
+    }
+    Ok(())
+}
+
 /// Asks the node at `node` for what it asks of `machine`, sending each to
 /// the link through `asks` and each answer back, until the node hangs up,
 /// telling `taken`, if it is still there, once the node takes them. What
 /// `machine` last `handed` this one goes to the node as it takes them,
 /// so a node that started again holds it anew, and again each time it
-/// changes, the last alone, so an older lend never follows a newer one.
+/// changes, the last alone, so an older lend never follows a newer one;
+/// the sessions held twice go likewise.
 async fn carry(
     node: &Path,
     (machine, copies): (&str, bool),
     asks: &mpsc::UnboundedSender<Ask>,
     taken: &mut (Option<oneshot::Sender<()>>, watch::Sender<Node>),
-    handed: &mut watch::Receiver<Option<Hands>>,
+    (handed, twice): (
+        &mut watch::Receiver<Option<Hands>>,
+        &mut watch::Receiver<Vec<String>>,
+    ),
 ) -> io::Result<()> {
     let (reading, mut writing) = UnixStream::connect(node).await?.into_split();
     let mut lines = BufReader::new(reading).lines();
@@ -1065,10 +1101,7 @@ async fn carry(
         Ok(Err(why)) => return Err(io::Error::other(Refused(why))),
         _ => return Err(io::Error::other(format!("the node answered {first}"))),
     }
-    let held = handed.borrow_and_update().clone();
-    if let Some(hands) = held {
-        write(&mut writing, &FromLink::Hands { hands }).await?;
-    }
+    say_held(&mut writing, handed, twice).await?;
     // The node's lines are read apart from this end's writing, so a write
     // the node is slow to take never stops what the node writes being
     // read: a lend handed over while another's pieces stream back would
@@ -1140,6 +1173,11 @@ async fn carry(
                 if let Some(hands) = held {
                     write(&mut writing, &FromLink::Hands { hands }).await?;
                 }
+            }
+            // The last set alone, as it changes.
+            Ok(()) = twice.changed() => {
+                let held = twice.borrow_and_update().clone();
+                write(&mut writing, &FromLink::Twice { twice: held }).await?;
             }
         }
     }
@@ -1435,7 +1473,10 @@ mod tests {
                 ("tern", false),
                 &asks,
                 &mut (Some(taken), watch::channel(Node::default()).0),
-                &mut watch::channel(None).1,
+                (
+                    &mut watch::channel(None).1,
+                    &mut watch::channel(Vec::new()).1,
+                ),
             )
             .await
         });
@@ -1879,7 +1920,10 @@ mod tests {
                 ("tern", false),
                 &asks,
                 &mut (Some(taken), watch::channel(Node::default()).0),
-                &mut watch::channel(None).1,
+                (
+                    &mut watch::channel(None).1,
+                    &mut watch::channel(Vec::new()).1,
+                ),
             )
             .await
         });
@@ -2248,7 +2292,10 @@ mod tests {
                 ("tern", false),
                 &asks,
                 &mut (Some(taken), watch::channel(Node::default()).0),
-                &mut watch::channel(None).1,
+                (
+                    &mut watch::channel(None).1,
+                    &mut watch::channel(Vec::new()).1,
+                ),
             )
             .await
         });
@@ -2382,7 +2429,10 @@ mod tests {
                 ("tern", false),
                 &asks,
                 &mut (Some(taken), watch::channel(Node::default()).0),
-                &mut watch::channel(None).1,
+                (
+                    &mut watch::channel(None).1,
+                    &mut watch::channel(Vec::new()).1,
+                ),
             )
             .await
         });
@@ -2487,7 +2537,10 @@ mod tests {
                 ("tern", false),
                 &asks,
                 &mut (Some(taken), watch::channel(Node::default()).0),
-                &mut watch::channel(None).1,
+                (
+                    &mut watch::channel(None).1,
+                    &mut watch::channel(Vec::new()).1,
+                ),
             )
             .await
         });
@@ -3133,7 +3186,10 @@ mod tests {
                 ("tern", false),
                 &asks,
                 &mut (Some(taken), watch::channel(Node::default()).0),
-                &mut watch::channel(None).1,
+                (
+                    &mut watch::channel(None).1,
+                    &mut watch::channel(Vec::new()).1,
+                ),
             )
             .await
         });
@@ -3361,7 +3417,10 @@ mod tests {
                 ("tern", false),
                 &asks,
                 &mut (Some(taken), watch::channel(Node::default()).0),
-                &mut watch::channel(None).1,
+                (
+                    &mut watch::channel(None).1,
+                    &mut watch::channel(Vec::new()).1,
+                ),
             )
             .await
         });
@@ -3394,7 +3453,10 @@ mod tests {
                 ("tern", false),
                 &asks,
                 &mut (Some(taken), watch::channel(Node::default()).0),
-                &mut watch::channel(None).1,
+                (
+                    &mut watch::channel(None).1,
+                    &mut watch::channel(Vec::new()).1,
+                ),
             )
             .await
         });
@@ -3505,7 +3567,11 @@ mod tests {
         let path = folder.path().join("node.sock");
         let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
         let (_handing, handed) = watch::channel(None);
-        let (_asked, _carrying, _taken) = from_node(path, ("tern", false), handed);
+        let (_asked, _carrying, _taken) = from_node(
+            path,
+            ("tern", false),
+            (handed, watch::channel(Vec::new()).1),
+        );
         let mut asked_at = Vec::new();
         for nth in 0..5 {
             let (stream, _) = listener.accept().await.expect("the link asks its node");

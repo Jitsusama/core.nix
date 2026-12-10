@@ -793,6 +793,7 @@ mod tests {
             attach: None,
             host: None,
             conversation: None,
+            twice: Vec::new(),
             at: ago(1),
             presence: json!({"usage": {"turns": {"last": {"at": ago(minutes)}}}}).into(),
         }

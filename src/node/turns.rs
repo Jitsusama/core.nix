@@ -303,6 +303,7 @@ mod tests {
             attach: None,
             host: None,
             conversation: None,
+            twice: Vec::new(),
             at: at.to_owned(),
             presence: json!({"session": id, "busy": busy}).into(),
         }
