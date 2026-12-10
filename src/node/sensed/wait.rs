@@ -138,9 +138,7 @@ impl<S: Store> Shared<S> {
         loop {
             let records = tray.records(reader, cell, after);
             if !records.is_empty() {
-                return Ok(Response::Sensed(
-                    tray.answered(reader, cell, after, records),
-                ));
+                return Ok(Response::Sensed(tray.answered(reader, cell, records)));
             }
             tokio::select! {
                 moved = told.changed() => {

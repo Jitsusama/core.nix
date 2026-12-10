@@ -6,9 +6,12 @@
 //! table opens to every cell. A row of 10 December 2026: one so
 //! proved was answered nothing of the rest, and nothing said so, so a
 //! wait of an hour on them read as an hour in which nothing moved. So
-//! an answer that kept records of its reader's own from it says how
-//! many, and why, in a line no reader takes for a record; what it is
-//! shown stays as it was.
+//! an answer to a reader kept from records of its own says how many
+//! of its wants hold them, and why, in a line no reader takes for a
+//! record; what it is shown stays as it was. HBZALA's read of that
+//! day: a count of those that moved past the count it asks after
+//! would tell it, asked again and again, the minute each moved, so
+//! the count is of wants, whatever it asks after.
 
 use std::sync::PoisonError;
 
@@ -37,7 +40,7 @@ impl Tray {
     /// [`Self::answered`] says them.
     pub(super) fn read(&self, reader: &Reader, cell: &str, after: u64) -> Vec<Value> {
         let records = self.records(reader, cell, after);
-        self.answered(reader, cell, after, records)
+        self.answered(reader, cell, records)
     }
 
     /// What `reader` reads of the cell at `cell` after the count
@@ -52,25 +55,26 @@ impl Tray {
         lanes::marked(records, self.lock().lanes)
     }
 
-    /// `records`, read by `reader` of the cell at `cell` after the
-    /// count `after`, and after them, where its proof kept any of its
-    /// own that moved past `after` from it, one line of how many and
-    /// why ([`HELD_BACK`]), which names no unit, want or count of
-    /// theirs. It carries no `want` and no `seq`, so no reader takes
-    /// it for a record or asks on past it. The log says, once a
+    /// `records`, read by `reader` of the cell at `cell`, and after
+    /// them, where its proof keeps any records of its own from it,
+    /// one line of how many of its wants hold them and why
+    /// ([`HELD_BACK`]), which names no unit, want or count of theirs.
+    /// It is the same line wherever the reader asks after, so it
+    /// moves only as a want first holds a record or goes. It carries
+    /// no `want` and no `seq`, so no reader takes it for a record or
+    /// asks on past it. The log says, once a
     /// minute a cell at most, that a read was proved only by name and
     /// how many it was kept from, so such a read is found there.
     pub(super) fn answered(
         &self,
         reader: &Reader,
         cell: &str,
-        after: u64,
         mut records: Vec<Value>,
     ) -> Vec<Value> {
         let Reader::Session(session, proof) = reader else {
             return records;
         };
-        let held = self.held_back(session, cell, after, *proof);
+        let held = self.held_back(session, cell, *proof);
         if held == 0 {
             return records;
         }
@@ -95,22 +99,19 @@ impl Tray {
         }
     }
 
-    /// How many records of the cell at `cell`, kept by `session`, that
-    /// moved after the count `after`, `proof` keeps from being shown,
-    /// as [`Self::of`] passes them over.
-    fn held_back(&self, session: &str, cell: &str, after: u64, proof: Proof) -> usize {
+    /// How many wants of the cell at `cell`, kept by `session`, hold a
+    /// record `proof` keeps from being shown, as [`Self::of`] passes
+    /// them over: a record to each want, however long ago it moved.
+    fn held_back(&self, session: &str, cell: &str, proof: Proof) -> usize {
         if proof == Proof::Alone {
             return 0;
         }
         let first = (session.to_owned(), String::new());
         let held = self.lock();
-        let after = if after > held.seq { 0 } else { after };
         held.records
             .range(first..)
             .take_while(|((kept_by, _), _)| kept_by == session)
-            .filter(|(_, record)| {
-                record.cell == cell && record.seq > after && !self.every_cell_may(record)
-            })
+            .filter(|(_, record)| record.cell == cell && !self.every_cell_may(record))
             .count()
     }
 
