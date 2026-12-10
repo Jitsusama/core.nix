@@ -787,7 +787,11 @@ impl Followed {
     /// (our council on the first weighing, 000053: F1, F8, F11).
     /// A line that file names nothing for is marked its line all
     /// the same ([`Lined::unnamed_of_ways`]): the place it dials is
-    /// one a way kept gave, whatever names it.
+    /// one a way kept gave, whatever names it. So is a dial that
+    /// comes with no record of what its file names, which none
+    /// does today: left unmarked, the link over it read as a
+    /// hand's (the security desk's second fact on the dial of a
+    /// ways line, 92ab893a; our council on it, 000072: F22).
     /// Read on a thread of its own, as the file is.
     async fn weighed(&mut self, ssh: Ssh) -> Ssh {
         let Some(places) = self.from_ways.clone() else {
@@ -798,7 +802,7 @@ impl Followed {
             .map(str::to_owned);
         let Some(name) = name else {
             return Ssh {
-                lined: (ssh.lined.as_ref()).map(|_| Lined::unnamed_of_ways()),
+                lined: Some(Lined::unnamed_of_ways()),
                 ..ssh
             };
         };
@@ -1962,6 +1966,14 @@ mod tests {
     /// `ways_first`, and else the second; no way is kept, so a name
     /// it gives waits.
     async fn handed_on(names: [Option<&str>; 2], ways_first: bool) -> [HeldBy; 2] {
+        handed_over(names, ways_first).await.0
+    }
+
+    /// What [`handed_on`] gives, and beside it whether the line is
+    /// marked a line of the file written from the ways
+    /// ([`Lined::of_ways`]), as it is first dialled and again once
+    /// the second file has taken it.
+    async fn handed_over(names: [Option<&str>; 2], ways_first: bool) -> ([HeldBy; 2], [bool; 2]) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (apart, beside) = (dir.path().join("apart"), dir.path().join("ways"));
         std::fs::create_dir(&apart).expect("a folder apart");
@@ -2006,7 +2018,8 @@ mod tests {
                 lined.and_then(Lined::weighed).map(str::to_owned),
             )
         };
-        let first = held_by(&ssh);
+        let of_ways = |ssh: &Ssh| ssh.lined.as_ref().is_some_and(Lined::of_ways);
+        let first = (held_by(&ssh), of_ways(&ssh));
 
         // The first file lets it go, each of two reads of that shown
         // by the dial of a line new to it, and the second takes it.
@@ -2015,7 +2028,7 @@ mod tests {
         put(&files[0], "mycelium@192.0.2.9\nmycelium@192.0.2.10\n");
         assert_eq!(described(&mut found, 1).await, ["ssh mycelium@192.0.2.10"]);
         assert!(held.write() > 0, "named still, so its link never ended");
-        [first, held_by(&ssh)]
+        ([first.0, held_by(&ssh)], [first.1, of_ways(&ssh)])
     }
 
     // A line two files name is dialled for the first, and passes to
@@ -2091,6 +2104,64 @@ mod tests {
             passed,
             (None, None),
             "a line the file that took it names nothing for is held to a name no file gives"
+        );
+    }
+
+    // The mark of a line of the file written from the ways follows
+    // the file that has the line, a name or none: a line no file
+    // names is that file's once it takes it, and a hand's once a
+    // file apart does (#2407, whose council, 000072: F1, F8, F18,
+    // F25, found the passing's half reached by no case).
+    #[tokio::test]
+    async fn a_line_is_marked_the_ways_files_as_that_file_takes_it_and_not_once_it_lets_it_go() {
+        for names in [None, Some("plover")] {
+            let (_, of_ways) = handed_over([None, names], false).await;
+            assert_eq!(
+                of_ways,
+                [false, true],
+                "taken by the file written from the ways, which names it {names:?}"
+            );
+            let (_, of_ways) = handed_over([names, None], true).await;
+            assert_eq!(
+                of_ways,
+                [true, false],
+                "let go by the file written from the ways, which named it {names:?}"
+            );
+        }
+    }
+
+    // A dial that reaches the weighing with no record of what its
+    // file names is a line of the file written from the ways all
+    // the same, and was left unmarked: the link over it read as a
+    // hand's, which a maker kept on an end's own first word still
+    // vouches for (the security desk's second fact on #2407,
+    // 92ab893a; our council on it, 000072: F22). No road makes such
+    // a dial today, each line being given its record before it is
+    // weighed, so this holds the weighing itself.
+    #[tokio::test]
+    async fn a_dial_no_record_names_is_marked_a_line_of_the_ways_file_as_it_is_weighed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut file = Followed::new(dir.path().join("ssh-file"));
+        file.from_ways = Some(Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().to_owned(),
+            state: dir.path().join("state"),
+        });
+        let ssh = Ssh {
+            destination: "mycelium@192.0.2.7".to_owned(),
+            options: Vec::new(),
+            command: "/bin/mycelium".to_owned(),
+            named: Some(Arc::default()),
+            held: None,
+            lined: None,
+        };
+
+        let ssh = file.weighed(ssh).await;
+
+        assert!(
+            ssh.lined.as_ref().is_some_and(Lined::of_ways),
+            "weighed with no record, it is marked a line of the file written from the ways"
         );
     }
 }

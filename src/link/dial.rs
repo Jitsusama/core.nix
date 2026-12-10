@@ -372,9 +372,11 @@ impl Lined {
 
     /// No name, where the file written from the ways the node
     /// holds names nothing for the line, or names it in no way
-    /// that is read as one, or by a name nothing bears out as the
-    /// line passes to it: the place the line dials is one a way
-    /// kept gave all the same ([`Self::of_ways`]).
+    /// that is read as one: the place the line dials is one a way
+    /// kept gave all the same ([`Self::of_ways`]). A name that
+    /// file gives which nothing bears out waits instead
+    /// ([`Self::awaiting`]), as the line is first dialled and as
+    /// it passes to that file.
     #[must_use]
     pub fn unnamed_of_ways() -> Self {
         Self::of(String::new(), Stood::UnnamedOfWays)
