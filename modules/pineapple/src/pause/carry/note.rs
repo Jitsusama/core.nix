@@ -49,8 +49,9 @@ use super::{CARRIED, Carried, Gift};
 pub(super) struct Note {
     /// What each machine holds of it: the record as it was last given,
     /// null for one that may hold it or not, its give having failed
-    /// or the machine waiting untried, or its end having failed where
-    /// it may have landed or was refused, or [`asking`] for one whose
+    /// or the machine waiting untried, [`some_copy`] for one known to
+    /// hold a copy whose resume failed, or whose end failed where it
+    /// may have landed or was refused, or [`asking`] for one whose
     /// give, or whose end, hasn't answered.
     pub(super) machines: Vec<(Reached, Value)>,
     /// The stamp its next copy is sent after, in milliseconds: when
@@ -136,22 +137,37 @@ pub(super) fn asking() -> Value {
     json!("asking")
 }
 
-/// What a machine is noted as holding once a give of `gift` failed
-/// there, having been noted as holding `before`. It answered it
-/// couldn't and may still have written it, so it is noted as holding
-/// something no record equals, given again and given whatever
-/// follows: null, which names it as lacking the stop
-/// ([`unreached`]), but for a resume that failed at a machine known
-/// to hold a copy, which holds one still, standing or resumed. That
-/// is noted as a copy no record equals, so an answer after it that
-/// the act isn't for the machine still warns that a copy may stand
-/// (src/pause/carry/left.rs). A stop that failed is noted as null
-/// whatever was noted before: the copy held may be a resumed one,
-/// and a row saying agents there may not have stopped errs on the
-/// side of telling.
+/// What a machine is noted as holding where it is known to hold a
+/// copy of the stop that may be none of the records kept here: an
+/// object, as any copy held is noted, that no record equals, so the
+/// machine is given the stop again where it stands, is named until
+/// then as lacking it ([`unreached`]), and is warned of as one whose
+/// copy may stand should it answer that the act isn't for it
+/// (src/pause/carry/left.rs).
+pub(super) fn some_copy() -> Value {
+    json!({})
+}
+
+/// What a machine is noted as holding once `gift` failed there, having
+/// been noted as holding `before`: for a stop or a resume, where the
+/// machine answered it couldn't and may still have written it, and for
+/// an end, only one that may have landed or that the machine's node
+/// refused (`take_away`). It is noted as holding something no record
+/// equals, given again and given whatever follows: null, which names
+/// it as lacking the stop ([`unreached`]), but for a resume or an end
+/// that failed at a machine known to hold a copy, which holds one
+/// still, standing, resumed or ended. That is noted as
+/// [`some_copy`], so an answer after it that the act isn't for the
+/// machine still warns that a copy may stand. A stop that failed is
+/// noted as null whatever was noted before: the copy held may be a
+/// resumed one, and a row saying agents there may not have stopped
+/// errs on the side of telling. What isn't kept: a machine noted as
+/// [`asking`] while its end is put says no more of what it held, so
+/// a restart inside that put has an answer after it, that the act
+/// isn't for the machine, told plainly.
 pub(super) fn after_failing(gift: Gift, before: Option<&Value>) -> Value {
-    if gift == Gift::Resume && before.is_some_and(Value::is_object) {
-        json!({})
+    if gift != Gift::Stop && before.is_some_and(Value::is_object) {
+        some_copy()
     } else {
         Value::Null
     }
@@ -172,15 +188,16 @@ pub(super) fn forget(state: &Path, name: &str) -> io::Result<()> {
 
 /// Each machine that couldn't take the stop kept here under `name` when
 /// last given it, by name, so Joel's row can say his agents there may
-/// not have stopped; none once each has taken it, and none whose give
-/// is still running, or was cut off and is tried again at the next
-/// look, where nothing has failed.
+/// not have stopped, one noted as holding some copy (`{}`) among them,
+/// which may be a resumed one; none once each has taken it, and none
+/// whose give is still running, or was cut off and is tried again at
+/// the next look, where nothing has failed.
 #[must_use]
 pub fn unreached(state: &Path, name: &str) -> Vec<String> {
     let mut machines: Vec<String> = Note::read(state, name)
         .machines
         .into_iter()
-        .filter(|(_, holds)| holds.is_null())
+        .filter(|(_, holds)| holds.is_null() || *holds == some_copy())
         .map(|(reached, _)| reached.machine)
         .collect();
     machines.sort();
@@ -214,18 +231,25 @@ mod tests {
 
     use serde_json::{Value, json};
 
-    use super::{CARRIED, Gift, after_failing, asking, forget};
+    use super::{CARRIED, Gift, Note, after_failing, asking, forget, some_copy, unreached};
+    use crate::pause::reach::Reached;
 
     #[test]
-    fn only_a_resume_that_failed_where_a_copy_was_held_is_noted_as_a_copy() {
+    fn only_a_resume_or_an_end_that_failed_where_a_copy_was_held_is_noted_as_a_copy() {
         let record = json!({ "id": "n-1.5" });
-        let asked = asking();
+        let (asked, copy) = (asking(), some_copy());
         let noted = [
             (Gift::Resume, Some(&record), json!({})),
+            (Gift::Resume, Some(&copy), json!({})),
             (Gift::Resume, Some(&Value::Null), Value::Null),
             (Gift::Resume, Some(&asked), Value::Null),
             (Gift::Resume, None, Value::Null),
+            (Gift::Removal, Some(&record), json!({})),
+            (Gift::Removal, Some(&copy), json!({})),
+            (Gift::Removal, Some(&Value::Null), Value::Null),
+            (Gift::Removal, Some(&asked), Value::Null),
             (Gift::Stop, Some(&record), Value::Null),
+            (Gift::Stop, Some(&copy), Value::Null),
         ];
 
         for (gift, before, after) in noted {
@@ -233,11 +257,41 @@ mod tests {
                 after_failing(gift, before),
                 after,
                 "{gift:?} failing at a machine noted as holding {before:?}: only a resume \
-                 where a copy was known held leaves one noted, which a later answer that \
-                 the act isn't for the machine warns of; anything else is noted as null, \
-                 so the row names the machine as one whose agents may not have stopped"
+                 or an end where a copy was known held leaves one noted, which a later \
+                 answer that the act isn't for the machine warns of; anything else is \
+                 noted as null, so the row names the machine as one whose agents may \
+                 not have stopped"
             );
         }
+    }
+
+    #[test]
+    fn a_machine_noted_as_holding_a_copy_no_record_equals_is_named_as_lacking_the_stop() {
+        let state = std::env::temp_dir().join(format!("pineapple-note-row-{}", std::process::id()));
+        let machine = |name: &str| Reached {
+            machine: name.to_owned(),
+            realm: None,
+            asked: false,
+        };
+        let note = Note {
+            machines: vec![
+                (machine("resumed"), some_copy()),
+                (machine("failed"), Value::Null),
+                (machine("asked"), asking()),
+                (machine("holds"), json!({ "id": "n-1.5" })),
+            ],
+            sent: 1,
+        };
+        note.keep(&state, "n-1.5").expect("a note");
+
+        assert_eq!(
+            unreached(&state, "n-1.5"),
+            vec!["failed".to_owned(), "resumed".to_owned()],
+            "the row names the machine whose give failed and the one holding a copy \
+             that may be a resumed one, and neither the one still asked nor the one \
+             holding the record"
+        );
+        let _ = fs::remove_dir_all(&state);
     }
 
     #[test]

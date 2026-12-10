@@ -354,22 +354,43 @@ fn a_machine_left_out_in_a_realm_is_kept_with_the_realm_it_was_asked_in() {
 }
 
 #[test]
-fn a_machine_noted_only_as_asked_that_says_at_the_end_the_act_isnt_for_it_is_told_plainly() {
-    let state = scratch("node-left-out-asked");
-    let note = noted(&state, "odd", &Value::Null);
-    let (mut here, unnamed) = (machine(), naming(&[]));
-    let mut carrier = Carrier::default();
+fn what_a_machine_is_noted_as_holding_at_the_end_says_whether_its_copy_may_stand() {
+    let notes = [
+        (
+            "node-left-out-failed",
+            Value::Null,
+            false,
+            "nothing known, its give having failed",
+        ),
+        (
+            "node-left-out-asked",
+            json!("asking"),
+            false,
+            "nothing known, its give having been cut off",
+        ),
+        (
+            "node-left-out-copy",
+            json!({}),
+            true,
+            "a copy no record equals, as after an end that failed where it may have landed",
+        ),
+    ];
+    for (name, holds, held, how) in notes {
+        let state = scratch(name);
+        let note = noted(&state, "odd", &holds);
+        let (mut here, unnamed) = (machine(), naming(&[]));
+        let mut carrier = Carrier::default();
 
-    look(&mut carrier, &unnamed, &state, 9_000, &mut here);
+        look(&mut carrier, &unnamed, &state, 9_000, &mut here);
 
-    assert_eq!(
-        (carrier.take_left_out(), note.exists()),
-        (vec![left_out("odd", Gift::Removal, None, false)], false),
-        "a machine the note names as holding nothing known, as one whose give \
-         failed, is forgotten at the end as any, and is not kept as one whose \
-         copy stands"
-    );
-    let _ = fs::remove_dir_all(&state);
+        assert_eq!(
+            (carrier.take_left_out(), note.exists()),
+            (vec![left_out("odd", Gift::Removal, None, held)], false),
+            "a machine the note names as holding {how}, is forgotten at the end as \
+             any, and is kept as one whose copy may stand only where a copy is noted"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
 }
 
 #[test]

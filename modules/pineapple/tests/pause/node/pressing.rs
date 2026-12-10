@@ -4,19 +4,21 @@
 //! of the press's own, and gives any other stop meanwhile. And a press
 //! cut off before it noted whom it reached, which leaves each machine
 //! to the carrier, one that found no other machine to ask, and a stop
-//! resumed while a look that read it standing is under way.
+//! resumed while a look that read it standing is under way. And what
+//! is told of a stop, or a resume, that a held lock keeps every look
+//! from for a minute on end.
 
 use std::fs;
 use std::path::Path;
 
-use pineapple::pause::carry::{Carrier, Gift};
-use pineapple::pause::{self, Runs};
+use pineapple::pause::carry::{AGAIN_MS, Carrier, Gift, Looking, PassedOver};
+use pineapple::pause::{self, Plan, Runs};
 use serde_json::json;
 
 use super::super::ahead::Peeking;
 use super::super::carry::{gave, heard, keep};
 use super::super::locked::held;
-use super::super::{Machine, json as read, machine, resumed, scratch};
+use super::super::{FORKS, Machine, json as read, machine, resumed, scratch};
 use super::every::{ALL, at_room, keeps_at};
 use super::{NAME, look, naming};
 
@@ -316,4 +318,134 @@ fn a_stop_on_everything_that_stands_no_longer_at_its_turn_is_left_to_the_next_lo
         );
         let _ = fs::remove_dir_all(&state);
     }
+}
+
+/// The stop on everything as left alone for a minute, owed `gift`.
+fn passed_over(gift: Gift) -> PassedOver {
+    PassedOver {
+        name: ALL.to_owned(),
+        gift,
+    }
+}
+
+#[test]
+fn a_stop_on_everything_no_look_finds_free_for_a_minute_is_told_of_once_until_one_does() {
+    let state = scratch("node-pressing-passed");
+    pressed_so_far(&state, 5_000);
+    let named = naming(&["room"]);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    let holder = held(&state);
+    let mut told = Vec::new();
+
+    for at in [1_000, 999 + AGAIN_MS, 1_000 + AGAIN_MS, 6_000 + AGAIN_MS] {
+        look(&mut carrier, &named, &state, at, &mut here);
+        told.push(carrier.take_passed_over());
+    }
+
+    assert_eq!(
+        (told, keeps_at(&here, "room")),
+        (
+            vec![vec![], vec![], vec![passed_over(Gift::Stop)], vec![]],
+            0
+        ),
+        "a stop whose press noted no machine as holding it, left alone at every \
+         look while the pause folder is held, is kept for the journal once a minute \
+         of looks has left it, and not again at the look after"
+    );
+    holder.unlock().expect("let go");
+    let gives = look(&mut carrier, &named, &state, 7_000 + AGAIN_MS, &mut here);
+    let _holder = held(&state);
+    let mut told = Vec::new();
+
+    for at in [8_000 + AGAIN_MS, 8_000 + 2 * AGAIN_MS] {
+        look(&mut carrier, &named, &state, at, &mut here);
+        told.push(carrier.take_passed_over());
+    }
+
+    assert_eq!(
+        (gives, told),
+        (
+            vec![gave(ALL, "room", Gift::Stop)],
+            vec![vec![], vec![passed_over(Gift::Stop)]]
+        ),
+        "a look that finds the pause folder free gives the stop and ends the count, \
+         so one held again after it is told of a minute on, though within the hour"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+/// What a look of the daemon's from this machine at `at` journals,
+/// asking the pause folder's lock as it does.
+fn journalled(
+    looking: &mut Looking,
+    named: &Plan,
+    state: &Path,
+    at: u64,
+    here: &mut Machine,
+) -> Vec<String> {
+    let _held = FORKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut lines = Vec::new();
+    looking.look(named, state, "here", at, here, &mut |line| {
+        lines.push(line);
+    });
+    lines
+}
+
+#[test]
+fn a_resume_no_look_finds_free_for_a_minute_is_journalled_as_a_warning() {
+    let state = scratch("node-pressing-passed-resume");
+    let mut here = machine();
+    pause::stop(&naming(&[]), &state, ALL, "here", 1, &mut here).expect("stops");
+    let named = naming(&["room"]);
+    let mut looking = Looking::default();
+    let given = journalled(&mut looking, &named, &state, 1_000, &mut here);
+    resumed(&state, 2_000);
+    let _undoing = held(&state);
+
+    let at_once = journalled(&mut looking, &named, &state, 3_000, &mut here);
+    let a_minute_on = journalled(&mut looking, &named, &state, 3_000 + AGAIN_MS, &mut here);
+
+    assert_eq!(
+        (given, at_once, a_minute_on, at_room(&here)),
+        (
+            vec![format!("gave room the stop {ALL}")],
+            vec![],
+            vec![format!(
+                "<4>left the resume of {ALL} alone at every look for a minute and more, \
+                 the pause folder's lock being held as a stop or a resume under way \
+                 holds it: each machine given the stop from here stays stopped until a \
+                 look finds the lock free, told again hourly until one does"
+            )],
+            Some((true, 1_000))
+        ),
+        "a resume the carrier owes a room, left alone for a minute while the pause \
+         folder is held, is journalled as a warning that the room stays stopped"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_reader_of_the_pause_folders_lock_keeps_no_resume_from_a_room() {
+    let state = scratch("node-pressing-read");
+    let mut here = machine();
+    pause::stop(&naming(&[]), &state, ALL, "here", 1, &mut here).expect("stops");
+    let named = naming(&["room"]);
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &named, &state, 1_000, &mut here);
+    resumed(&state, 2_000);
+    let reader = fs::File::open(state.join("paused/.lock")).expect("the lock opens to read");
+    reader.lock_shared().expect("held as a reader holds it");
+
+    let gives = look(&mut carrier, &named, &state, 3_000, &mut here);
+
+    assert_eq!(
+        gives,
+        vec![gave(ALL, "room", Gift::Resume)],
+        "the lock is asked as a reader asks it, so another reader holding it, as \
+         another look of this kind would, is no stop or resume under way"
+    );
+    let _ = fs::remove_dir_all(&state);
 }
