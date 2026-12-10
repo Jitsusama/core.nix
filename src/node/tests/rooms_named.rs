@@ -83,7 +83,8 @@ async fn the_list_names_a_room_released_while_the_stop_held_it_as_stopped_still(
 /// can't be read as the person's answer is made, as it opens.
 const BOOK_UNREAD: &str = "the machines skiff made couldn't be read from its book, so the answer \
                            to the person's stop of agents' starts names, of those no link \
-                           reaches, the ones the last read that read it named: ";
+                           reaches, the ones the last read that read it named, none where \
+                           none has read it since this node started: ";
 
 /// Each line this thread's log holds of skiff's book unread.
 fn said_book_unread() -> Vec<String> {
@@ -305,10 +306,10 @@ impl Stalled {
     /// waits on it as that one did.
     fn fed(&self, lines: &[u8]) {
         use std::io::Write as _;
-        // Opened to read and to write, which waits on nothing; the
-        // read that waits finds the lines, and their end once this
-        // is closed.
-        let mut pipe = (fs::OpenOptions::new().read(true).write(true))
+        // Opened to write alone, which waits until a read has the
+        // pipe open: the lines go to that read and to no other, and
+        // it finds their end once this is closed.
+        let mut pipe = (fs::OpenOptions::new().write(true))
             .open(&self.0)
             .expect("the pipe is opened");
         pipe.write_all(lines).expect("the lines are written");
@@ -600,4 +601,26 @@ async fn a_book_that_stalls_again_after_it_read_whole_is_said_slow_again() {
     let _again = Stalled::laid(dir.path());
     assert_eq!(short(&person, "list").await, json!("book-slow"));
     assert_eq!(said_with(within).len(), 2, "a new outage is said again");
+    for _ in 0..2 {
+        assert_eq!(short(&person, "list").await, json!("book-slow"));
+    }
+    assert_eq!(said_with(still).len(), 2, "and its read out is said once");
+}
+
+// A node that has read its book at no time since it started names
+// no room from it, and its log must not say that it names what a
+// read named: the one sentence said holds for both.
+#[tokio::test]
+async fn a_book_no_read_has_read_since_the_node_started_is_said_to_name_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    let _stalled = Stalled::laid(dir.path());
+    assert_eq!(short(&person, "stop").await, json!("book-slow"));
+    let said = said_with("weren't read from its book within 2 seconds");
+    assert_eq!(said.len(), 1, "said as the stop is answered: {said:?}");
+    assert!(
+        said[0].contains("none where none has read it since this node started"),
+        "the line holds for a node that has read none: {said:?}"
+    );
 }

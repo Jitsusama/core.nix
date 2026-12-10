@@ -182,7 +182,8 @@ areas sharing one would hide one from a reader:
   read, holds a torn line or stalls has the answer say its rooms
   may be too few, held no longer than its time and with one read
   out at a time; one not read now names what its last read named,
-  a read that ended late among them; the log says it once a cause,
+  a read that ended late or torn among them, no room made since
+  and none on a node started again; the log says it once a cause,
   whatever a torn book's count, while the stop stands, and the book
   is not read where none does.
 - `said_held.rs`: what a session says of the hold it is in, which
