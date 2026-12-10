@@ -23814,8 +23814,13 @@ file, and keep no starter where that process owns another session
 too, runs in no one hold as far as its forebears can be read, or
 shares that hold with another session's proved process not below
 it; the person's carry, and a room's seat's carry of itself, read
-it as the session's presence names it. Of the start that brings the
-session in where it goes, where
+it as the session's presence names it. Where that presence names
+no hold of its own, as one that says a host holds it, a node that
+launches its machine's sessions reads it of the hold its own word
+sees that presence in, if its record seats the session there and
+keeps no other session's seat of that hold, running there or not;
+where it keeps another's, no starter is kept. Of the start that
+brings the session in where it goes, where
 it is that carry's arrival, the book names that cell, in place of
 the cell that asked the carry; where the line keeps none, as of a
 session the person started, the arrival's own line says so

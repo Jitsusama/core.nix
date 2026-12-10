@@ -22550,7 +22550,41 @@ impl<S: Store> Shared<S> {
     /// it goes is booked as that cell's
     /// ([`Self::started_what_it_carries`]).
     fn starter_left(&self, leaving: &Session) -> Option<(String, serde_json::Value)> {
-        self.starter_of(own_hold(leaving)?)
+        self.starter_of(self.hold_left(leaving)?)
+    }
+
+    /// The hold of its own `leaving`, a session here, runs in, as a
+    /// carry that proved no owner of it reads its starter: the hold
+    /// its presence names of itself ([`own_hold`]), as ever. Where
+    /// that names none, as a presence that says a host holds it
+    /// does, and this node launches its machine's sessions, the
+    /// hold this node's own word sees that presence in
+    /// ([`Self::seat_of`]), if its record seats the session there
+    /// and keeps no other session's seat of that hold: a presence
+    /// is the session's word, and by saying a host holds it a seat
+    /// left with no starter kept. None where the record keeps
+    /// another's seat of that hold, running there or not, as of a
+    /// host's conversations, since the book can't say which of them
+    /// it started, which the log says.
+    fn hold_left<'a>(&self, leaving: &'a Session) -> Option<&'a str> {
+        if let Some(held) = own_hold(leaving) {
+            return Some(held);
+        }
+        let seat = Self::seat_of(leaving).filter(|_| self.launches_as.is_some())?;
+        if !self.seats.sits(&leaving.id, seat) {
+            return None;
+        }
+        if self.seats.sits_alone(&leaving.id, seat) {
+            return Some(seat);
+        }
+        said!(
+            "the carry of {} keeps no starter: its presence names no hold of its own, and \
+             this node's record keeps another session's seat of the hold {} it is seen in, \
+             so its book can't say which of them it started",
+            leaving.id.escape_debug(),
+            seat.escape_debug()
+        );
+        None
     }
 
     /// The `starter` a carry's line keeps of a session leaving the
