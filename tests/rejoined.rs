@@ -1869,7 +1869,11 @@ fn ctrl_c_spelt_out_with_its_modifiers_first_closes_a_window_that_stays() {
 #[test]
 fn ctrl_c_spelt_out_under_a_lock_closes_a_window_that_stays_and_with_shift_does_not() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    // Each of the two joins leaves the terminal handing keys over
+    // as typed, so a spelling is read as it is typed after either:
+    // a terminal read by the line hands one over only at Return.
+    let ends = "stty -isig -icanon -echo\necho \"join $tries ended\"\nexit 7";
+    stand_ins_ending(dir.path(), 2, ends);
     let node = dir.path().join("work.sock");
     node_listing_harbour_work(&node);
 
@@ -1879,7 +1883,7 @@ fn ctrl_c_spelt_out_under_a_lock_closes_a_window_that_stays_and_with_shift_does_
     window.press("\u{1b}[99;6u");
     window.press("\r");
     assert!(
-        window.says("joined by --realm work attach 5e55"),
+        window.says("join 2 ended"),
         "with Shift held it closes nothing, and Return joins again: {:?}",
         window.said
     );
@@ -1945,7 +1949,12 @@ fn ctrl_c_typed_at_a_join_that_never_read_it_closes_no_window_that_stays() {
 #[test]
 fn a_spelling_too_long_closes_nothing_and_ctrl_c_as_a_key_inside_one_closes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    // Each of the two joins leaves the terminal handing keys over
+    // as typed, so the Ctrl+C after the second comes as a key: one
+    // that takes it for its signal's ends the window so too
+    // (council 000066, F1), and proves nothing of a key read.
+    let ends = "stty -isig -icanon -echo\necho \"join $tries ended\"\nexit 7";
+    stand_ins_ending(dir.path(), 2, ends);
     let node = dir.path().join("work.sock");
     node_listing_harbour_work(&node);
 
@@ -1955,7 +1964,7 @@ fn a_spelling_too_long_closes_nothing_and_ctrl_c_as_a_key_inside_one_closes() {
     window.press(&format!("\u{1b}[{}99;5u", "0".repeat(30)));
     window.press("\r");
     assert!(
-        window.says("joined by --realm work attach 5e55"),
+        window.says("join 2 ended"),
         "it is there still, and Return joins it again: {:?}",
         window.said
     );
@@ -1963,6 +1972,10 @@ fn a_spelling_too_long_closes_nothing_and_ctrl_c_as_a_key_inside_one_closes() {
         window.says(CLOSES),
         "it stays again as that join ends: {:?}",
         window.said
+    );
+    assert!(
+        window.hands_ctrl_c_on_as_a_key(),
+        "the second join left the terminal handing Ctrl+C on as a key"
     );
     window.press("\u{1b}[99");
     window.press("\u{3}");
