@@ -4600,6 +4600,7 @@ ShellRoot {
         ownToDoLeads(forYou);
         answersInPlace(forYou);
         everyAskHasAWayOut(forYou, toDo);
+        heldKindRowsListAnew(lookAt);
         rowsHoldingRowsGoOut(forYou, toDo, lookAt);
         clearedSessionStaysOut(forYou, lookAt);
         putOffSessionIsSeen();
@@ -5573,6 +5574,66 @@ ShellRoot {
         Sessions.wanting = [];
     }
 
+    // A kind's row the launcher holds lists what its kind holds now. The
+    // launcher keeps the row it holds while what For You's rows say reads
+    // the same (changedTo), and a kind's row says a name and a count, so as
+    // many leaving as came left it a row listing those gone (Y2YBTS's run
+    // on niri, 2026-12-10: To Read listed two looks three seconds after the
+    // node held two others).
+    function heldKindRowsListAnew(lookAt) {
+        const asks = (address, since) => ({ address: address, title: `Session ${address}`,
+            presence: { session: `s-${address}`, addresses: [], wants: { kind: "question",
+                since: since, said: "Which?" } } });
+        const pair = (one, other) => [asks(one, "2026-12-06T07:00:00Z"),
+            asks(other, "2026-12-06T07:01:00Z")];
+        const looks = (one, other) => ({ [`${one}.json`]: lookAt(one, `Read ${one}`),
+            [`${other}.json`]: lookAt(other, `Read ${other}`) });
+        const top = key => now.waiting.verbs().find(row => row.key === key) ?? null;
+        const names = rows => Array.from(rows).filter(row => row.heading !== true)
+            .map(row => row.name);
+        const stood = [theLauncher.open, theLauncher.held];
+        // Each kind's row as the launcher holds it under `steps`, then as
+        // many looks and asks left as came and Now told, as a change in
+        // what For You lists from tells it: what each row held lists, by
+        // its targets, its verbs and its drawer, and how often Now said it
+        // had changed, which is what would have the launcher take new rows.
+        const swappedUnder = steps => {
+            now.lookTexts = looks("a", "b");
+            Sessions.wanting = pair("OUTA", "OUTB");
+            theLauncher.open = true;
+            theLauncher.held = steps;
+            now.changedTo(now.everything());
+            const held = ["look", "agent"].map(kind => top(`on:waitingOnYou:kind:${kind}`));
+            root.nowChanged = 0;
+            now.lookTexts = looks("d", "e");
+            Sessions.wanting = pair("SWPA", "SWPB");
+            now.forYouMoved();
+            return JSON.stringify([root.nowChanged].concat(held.map(row => [names(row.targets()),
+                names(row.verbs()), row.drawer().facts[0].value])));
+        };
+        const came = JSON.stringify([0,
+            [["Read d", "Read e"], ["Read d", "Read e"], "Read d"],
+            [["Session SWPA", "Session SWPB"], ["Session SWPA", "Session SWPB"], "Session SWPA"]]);
+        const underNow = swappedUnder([{ row: { from: now, key: "on" } },
+            { row: { key: "on:waitingOnYou" } }]);
+        expect("each kind's row held as many left as came lists those that came, none said changed",
+            underNow === came, underNow);
+        const leading = swappedUnder([{ row: { from: now, key: "on:waitingOnYou" } }]);
+        expect("so too with For You the first step held, as found by name from home",
+            leading === came, leading);
+        // A kind left holding nothing: the row held lists nothing, never
+        // what it held last.
+        const emptied = top("on:waitingOnYou:kind:look");
+        now.lookTexts = {};
+        now.forYouMoved();
+        expect("a kind's row held as its last look left lists nothing",
+            emptied.targets().length === 0, JSON.stringify(names(emptied.targets())));
+        Sessions.wanting = [];
+        theLauncher.open = stood[0];
+        theLauncher.held = stood[1];
+        now.waiting.verbs();
+    }
+
     // A row of For You's that holds rows goes on d as any row there does
     // (Joel, 2026-12-06: every row at the top is removable in one key and
     // stays gone): Agents and To Look At say Clear It alone among what d
@@ -5650,6 +5711,14 @@ ShellRoot {
         steps.push(says());
         Sessions.wanting = [anew, three[1], three[2]];
         steps.push(says());
+        // For You's filter lists Agents whole, with the two he took out, and
+        // writes nothing the row he holds reads: it lists the new ask alone.
+        const backHolding = agentsRow();
+        now.filterable();
+        const backLists = JSON.stringify(Array.from(backHolding.targets())
+            .filter(row => row.heading !== true).map(row => row.name));
+        expect("For You's filter listing Agents whole leaves the held row what For You listed",
+            backLists === JSON.stringify(["Session OUTD"]), backLists);
         // The new ask answered, nothing of the row is left to show; asked
         // again, d takes it out beside the others.
         Sessions.wanting = three.slice(1);
