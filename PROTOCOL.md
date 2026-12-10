@@ -10220,8 +10220,8 @@ made while a room beside is asked is seen before the session is told.
 An orchestrator's order is refused the same way, in the same words,
 whether this node would carry it on itself or leave the rest to the
 command that ordered it: the start is an agent's either way, and the
-first of several a command orders is carried on by this node with
-the last.
+first of several a command orders may be carried on by this node
+with the last.
 A room's session has no node socket to steer through, so its seat
 asks the same of its node's worker socket (`"CarryOwn"`, [The Worker
 Socket](#the-worker-socket)).
