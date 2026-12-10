@@ -11420,7 +11420,8 @@ impl<S: Store> End<S> {
     /// address one gone within the day held reads so until its own
     /// way is kept, and would for the link's life. Once they speak
     /// against it no longer it is the machine its line reaches, as if
-    /// held from the first, and ways cross from the same look, those
+    /// held from the first, which the log says of one its file
+    /// names, and ways cross from the same look, those
     /// it said while unheld among them ([`Self::hear_ways`]). One
     /// held is never judged again: a way passed on since proves
     /// nothing against the machine a line already reached.
@@ -11431,6 +11432,16 @@ impl<S: Store> End<S> {
         if unheld.holds_now().await {
             self.unheld = None;
             self.dialled = self.once_held;
+            if self.dialled == Dialled::Named {
+                // As a link says of one held so as it opens, so a
+                // line the log never says this of is one its file
+                // names nothing for.
+                said!(
+                    "{} is reached by a line of this node's SSH file that its file names so: \
+                     it is held to that name from now",
+                    self.other
+                );
+            }
         }
     }
 

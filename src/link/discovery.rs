@@ -490,7 +490,25 @@ impl Followed {
     /// ([`Ssh::lined`]). Two names for one line are no word of
     /// which machine it reaches, so it is held to neither, as a
     /// line its file names nothing for, which the log says the once.
+    /// So is one the file's last line names with no newline to end
+    /// it ([`names_unended`]), whatever else names it: the file may
+    /// be a write caught part-way, with the name cut short or one
+    /// that was to be taken out, and the log says that the once too.
     fn lined(&mut self, ssh: Ssh, said: &str) -> Ssh {
+        if names_unended(said, &ssh.destination) {
+            if self
+                .misread
+                .insert(format!("# {} is named, unended", ssh.destination))
+            {
+                said!(
+                    "the links file {} gives the machine {} reaches a name on a last line no \
+                     newline ends: its line is held to no name, as one it names nothing for",
+                    self.file.display(),
+                    ssh.destination
+                );
+            }
+            return ssh;
+        }
         let names = named_in(said, &ssh.destination);
         if names.len() > 1 {
             if self
@@ -535,6 +553,14 @@ fn named_in(said: &str, destination: &str) -> BTreeSet<String> {
             (*at == destination).then(|| (*name).to_owned())
         })
         .collect()
+}
+
+/// Whether `said` ends, with no newline, on a line that would name
+/// the machine its line `destination` reaches were it ended
+/// ([`named_in`]).
+fn names_unended(said: &str, destination: &str) -> bool {
+    let last = said.rsplit('\n').next().unwrap_or_default();
+    !last.is_empty() && !named_in(&format!("{last}\n"), destination).is_empty()
 }
 
 /// What names each machine a links file named, read after read.
