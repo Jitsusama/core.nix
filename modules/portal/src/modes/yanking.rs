@@ -6,7 +6,8 @@
 //! that moves Normal's cursor copies what it would cross, as `yw`
 //! and `y$` do, one to a letter of the line once its letter is
 //! typed; and `Y` is `y$`, as his editor maps it. `yG` copies the
-//! lines to the screen's last and `ygg` those to its first, and
+//! lines to the screen's last and `ygg` those to its first, `yge`
+//! and `ygE` copy back to the end of the word before, and
 //! after a count either copies those to the line it names, where
 //! the cursor's own `G` goes after it. A count before
 //! the `y` and one after it are multiplied, as his editor
@@ -101,6 +102,8 @@ impl Modes {
             (None, KeyCode::Char('y')) if plain => Some(Taken::Lines),
             (None, KeyCode::Char('G')) if plain => Some(ends(false)),
             (Some('g'), KeyCode::Char('g')) if plain => Some(ends(true)),
+            (Some('g'), KeyCode::Char('e')) if plain => Some(Taken::By(Motion::WordEndBack)),
+            (Some('g'), KeyCode::Char('E')) if plain => Some(Taken::By(Motion::BigWordEndBack)),
             (Some('g'), _) => None,
             (None, KeyCode::Char(again @ (';' | ','))) if plain => {
                 // With no letter gone to yet there's none to go to
@@ -322,6 +325,16 @@ mod tests {
         assert_eq!(pressed(&mut modes, &typed("g")), to(true));
         assert_eq!(noted(&modes), [""; 0], "ygg still said");
         assert!(modes.flashes(), "what ygg copied isn't lit");
+        // After the g his editor's e and E go back to a word's end,
+        // and a count before the y and one after it are multiplied.
+        let back = |motion, times| [Does::Yanks(Taken::By(motion), times)];
+        assert_eq!(
+            pressed(&mut modes, &typed("yge")),
+            back(Motion::WordEndBack, 1)
+        );
+        assert!(modes.flashes(), "what yge copied isn't lit");
+        let big = pressed(&mut modes, &typed("2y3gE"));
+        assert_eq!(big, back(Motion::BigWordEndBack, 6));
         // Any other key after the g is spent with both, a capital
         // G too, and nothing then waits.
         for (keys, said) in [("ygx", "y g x not here"), ("ygG", "y g G not here")] {

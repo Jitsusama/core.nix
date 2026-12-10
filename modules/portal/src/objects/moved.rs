@@ -7,7 +7,9 @@
 //! for one. `w` goes no further than the end of the line its last
 //! word is on. `e` and `w` that run into the screen's end take up
 //! to it all the same, and `b` what it crossed before the screen's
-//! start. `h`, `l`, `0`, `w`, `b`, `{`, `}` and the keys back to a
+//! start; `ge` takes from the end of the word before to the square
+//! it began on, and all before that where fewer words are than it
+//! was asked. `h`, `l`, `0`, `w`, `b`, `{`, `}` and the keys back to a
 //! letter leave out the square they end on, and the others take it;
 //! `%` takes both brackets, whichever it began on. `j` and `k` take
 //! whole lines, as many as the screen holds that way, and none
@@ -68,7 +70,7 @@ pub(super) fn moved<T>(
     times: u32,
 ) -> Option<Took> {
     let big = [Motion::BigWordOn, Motion::BigWordBack, Motion::BigWordEnd];
-    let word = if big.contains(&motion) {
+    let word = if big.contains(&motion) || motion == Motion::BigWordEndBack {
         Word::Big
     } else {
         Word::Small
@@ -120,6 +122,15 @@ pub(super) fn moved<T>(
         Motion::WordBack | Motion::BigWordBack => {
             let _ = (0..times).all(|_| to.goes_to_the_start(false));
             between(&to, stood, true)
+        }
+        // With nothing before the cursor it takes nothing; with
+        // fewer words than asked, all there is before it.
+        Motion::WordEndBack | Motion::BigWordEndBack => {
+            if !to.goes_back_to_an_end() {
+                return None;
+            }
+            let _ = (1..times).all(|_| to.goes_back_to_an_end());
+            between(&to, stood.after(), false)
         }
         Motion::ParagraphOn | Motion::ParagraphBack => {
             return paragraphs(&stood, motion == Motion::ParagraphBack, times);
@@ -329,6 +340,18 @@ mod tests {
     fn y_takes_to_the_line_a_count_names_what_neovim_s_takes_from_every_square() {
         let screens = [SCREENS[0], SCREENS[1], SCREENS[2], SHORT];
         assert_eq!(answered(&screens, COUNTED), [364, 156, 611, 286]);
+    }
+
+    /// What it answered of `y` back to a word's end on the first
+    /// two and the fourth: `yge` and `ygE` alone and after a count
+    /// of 2, 3 and 9, and `2y2ge`, from every square of the first
+    /// two and every third of the fourth.
+    const BACKED: &str = include_str!("backed.neovim.txt");
+
+    #[test]
+    fn y_takes_back_to_a_word_s_end_what_neovim_s_takes_from_every_square() {
+        let screens = [SCREENS[0], SCREENS[1], SCREENS[3]];
+        assert_eq!(answered(&screens, BACKED), [252, 108, 144]);
     }
 
     /// The rows `y` took lines between and where its cursor went.
