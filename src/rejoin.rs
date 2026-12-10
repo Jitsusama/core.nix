@@ -6039,4 +6039,79 @@ mod tests {
             "and none is kept"
         );
     }
+
+    /// What a node says as a watch begins where it lists the session
+    /// `0e50`, titled, in the hold `5e55` on skiff as `state`.
+    fn listing_it_as(state: &str) -> String {
+        let listed = serde_json::json!({"SessionsChanged": {"sessions": [{
+            "id": "0e50",
+            "address": "HARBOR",
+            "machine": "skiff",
+            "title": "Harbour work",
+            "groups": [],
+            "state": state,
+            "held": "5e55",
+            "at": "2026-11-16T10:00:00Z",
+        }]}});
+        listed.to_string()
+    }
+
+    // 10 December 2026: the runtime marks a socket as holding
+    // something between a task's turns and never within one, and
+    // one not so marked is not read, while a hold's record is read
+    // as it stands. A join held up inside one turn, its node
+    // answering and its window opening meanwhile, so found the
+    // window open with the node's listing unread in the socket, and
+    // went on knowing no session: an older seat kept beside the
+    // hold was believed for that whole try, and a session learnt
+    // from a kept seat went by its hold's id (2 of 1800 runs of
+    // the window cases; 9 of some 700 runs of two of them, 64 at
+    // once). Here the node answers and the window opens inside one
+    // turn of the join, before it looks at either.
+    #[test]
+    fn a_window_found_open_finds_the_session_its_node_listed_already() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        recorded_as(dir.path(), 0);
+        let watch = node_of_one_watch(dir.path(), Some(listing_it_as("idle")));
+        let (mut over, tell) = join_of_a_hold(dir.path());
+
+        let ended = waits_as_its_window_opens(&mut over, watch, &tell);
+
+        assert_eq!(ended, None, "the window is joined");
+        let seen = over
+            .windows
+            .as_ref()
+            .and_then(|windows| windows.seat.as_ref());
+        assert_eq!(
+            seen.map(|seat| (seat.id.as_str(), seat.name.as_str())),
+            Some(("0e50", "Harbour work")),
+            "the session its node had listed was seen, by its title"
+        );
+        let kept = std::fs::read_to_string(hold::named::seat(dir.path(), "win1"));
+        assert_eq!(
+            kept.ok().as_deref(),
+            Some("0e50 skiff 5e55\n"),
+            "and is kept beside the hold"
+        );
+    }
+
+    // The same turn, the node having listed the session as ended:
+    // the join says so and ends its hold, as it does where it reads
+    // its node's word before its window opens. It found the window
+    // open first, and ran its words at a session that had ended.
+    #[test]
+    fn a_window_found_open_ends_on_the_end_its_node_said_already() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        recorded_as(dir.path(), 0);
+        let watch = node_of_one_watch(dir.path(), Some(listing_it_as("ended")));
+        let (mut over, tell) = join_of_a_hold(dir.path());
+
+        let ended = waits_as_its_window_opens(&mut over, watch, &tell);
+
+        assert_eq!(ended, Some(0), "the hold ends, its session having ended");
+        assert!(
+            !hold::named::seat(dir.path(), "win1").exists(),
+            "and no session is kept"
+        );
+    }
 }
