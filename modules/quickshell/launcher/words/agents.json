@@ -147,6 +147,8 @@
         "asksVoid": "asks the void, and starts nothing: a colon after {thing} starts it",
         "startWhereAsked": "which repository or zone? Tab picks one, Return starts it there",
         "startWhereWaits": "waits to hear where it may start, your words kept here",
+        "startWhereLate": "starts nothing: where it may start wasn't heard in time, your words kept here",
+        "startWhereUnheard": "starts nothing: where it may start isn't heard yet",
         "startWhereNone": "starts nothing: {place} names no one repository or zone listed",
         "startWhereUnsaid": "starts nothing: no repository or zone was picked",
         "starting": "starting a cell of your own",

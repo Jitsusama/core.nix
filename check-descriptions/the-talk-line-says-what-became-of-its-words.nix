@@ -72,8 +72,13 @@
   whose last step he writes or the only one that goes by it is and never at one of several,
   which the next such start goes by while it's listed, the only place listed begun at
   unasked, his pick for the words typed standing over what they name, a Return that names
-  no place waiting while the places are still on their way, and the keys going back after
-  the ask to the mode his Return came from; and a line that names a thing to start yet
+  no place waiting while the places are still on their way, as the reading of how they
+  stand itself says they are, what becomes of it worked out apart from the line that
+  draws it: let go where the line is put away, his : open or its words, hearer or session
+  other than as he pressed, nothing begun and his words kept once its patience is out or
+  no place is to be had, and else asking him where or starting at the place found; an in
+  run while they're still coming saying they aren't heard yet; and the keys going back
+  after the ask to the mode his Return came from; and a line that names a thing to start yet
   asks is the void's, the foot saying so and that a colon after the thing starts it, a
   mark asking wherever it stands but in a link, a colon setting the task off only where
   three words stand past it up to the one that asks and no word that turns the line

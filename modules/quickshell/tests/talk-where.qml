@@ -1,12 +1,15 @@
 // Where a start typed on Super+S's line begins when his words say no place and nothing
 // else does, run in Qt's own JavaScript engine, the one the shell runs it in: that Return
 // asks him rather than starting, which places he's offered as he types, which one a word
-// of his picks, and what a start goes by once he has. The
-// `the-talk-line-says-what-became-of-its-words` check copies modules/quickshell/TalkWhere.js
-// and tests/lib/Expect.js beside this file and runs `qml -platform offscreen
+// of his picks, what a start goes by once he has, and what becomes of a Return that
+// waited for the places. The
+// `the-talk-line-says-what-became-of-its-words` check copies modules/quickshell/TalkWhere.js,
+// TalkStarts.js, whose own reading of how the places stand the waiting is held to, and
+// tests/lib/Expect.js beside this file and runs `qml -platform offscreen
 // talk-where.qml` after talk-over.qml.
 import QtQuick
 import "Expect.js" as Expect
+import "TalkStarts.js" as Starts
 import "TalkWhere.js" as Where
 
 QtObject {
@@ -80,17 +83,60 @@ QtObject {
                 Where.picked(["core.nix"], " ")],
             ["", "", "", "", "", ""]);
 
-        const coming = { place: "", named: "", near: "", coming: true, listed: false };
-        const still = more => Object.assign({}, coming, more);
-        Expect.same("a Return waits while the places are coming and nothing says one",
-            [Where.waits(coming), Where.waits(still({ place: undefined, named: undefined }))],
-            [true, true]);
+        // What the foot goes by as TalkStarts.js's aheadOf itself says it of how the
+        // places stand, so a change to what it gives is met here: copied out by hand,
+        // its shape could move and the wait end unseen (a council, 2026-12-10).
+        const stood = (place, how) => Starts.aheadOf(place, false, Object.assign({ places: 0,
+                asking: false, asked: true, unlisted: "", named: "", near: "" }, how));
+        const coming = stood("", { asking: true });
+        const unasked = stood("", { asked: false });
+        const heard = stood("", { places: 5 });
+        const failed = stood("", { unlisted: "no node" });
+        const empty = stood("", {});
+        const unlisted = stood("", { places: 5, named: "//areas/nowhere" });
+        const found = stood("core.nix", { places: 5 });
+        Expect.same("a Return waits while the places are asked for or never were, and nothing"
+            + " says one", [Where.waits(coming), Where.waits(unasked),
+                Where.waits({ coming: true })], [true, true, true]);
         Expect.same("and never once they're heard or not to be, nor with a place held or named",
-            [Where.waits(still({ coming: false, listed: true })),
-                Where.waits(still({ coming: false })), Where.waits(still({ coming: undefined })),
-                Where.waits(still({ place: "core.nix" })), Where.waits(still({ named: "reef" })),
-                Where.waits(null), Where.waits(undefined)],
-            [false, false, false, false, false, false, false]);
+            [Where.waits(heard), Where.waits(failed), Where.waits(empty),
+                Where.waits(stood("core.nix", { asking: true })),
+                Where.waits(stood("", { asking: true, named: "reef" })),
+                Where.waits({ coming: undefined }), Where.waits(null), Where.waits(undefined)],
+            [false, false, false, false, false, false, false, false]);
+
+        // What becomes of a Return that waited: the line as he pressed, and as it
+        // stands when the places are heard or its patience is out.
+        const kept = { sent: "start a cell to mend the reef", to: "void", at: "s-1" };
+        const line = more => Object.assign({ up: true, commanding: false, ahead: coming,
+            places, sent: kept.sent, to: kept.to, at: kept.at }, more);
+        const becomes = (more, late) => Where.becomes(kept, line(more), late);
+        Expect.same("with no Return waiting nothing becomes of one",
+            [Where.becomes(null, line({}), false), Where.becomes(undefined, line({}), true)],
+            [Where.NONE, Where.NONE]);
+        Expect.same("one that waits waits on while the places are coming, and its patience out"
+            + " begins nothing", [becomes({}, false), becomes({ ahead: unasked }, false),
+                becomes({}, true), becomes({ ahead: unasked }, true)],
+            [Where.WAIT, Where.WAIT, Where.LATE, Where.LATE]);
+        Expect.same("heard, it asks him where among several or starts at the place found,"
+            + " late or not", [becomes({ ahead: heard }, false), becomes({ ahead: heard }, true),
+                becomes({ ahead: found }, false), becomes({ ahead: found }, true)],
+            [Where.ASK, Where.ASK, Where.START, Where.START]);
+        Expect.same("and with no place to begin at and none to ask about, nothing is begun",
+            [becomes({ ahead: failed }, false), becomes({ ahead: empty }, false),
+                becomes({ ahead: unlisted }, false), becomes({ ahead: heard, places: [] }, true)],
+            [Where.NOWHERE, Where.NOWHERE, Where.NOWHERE, Where.NOWHERE]);
+        // Each over places heard, which would ask him, and over a patience run out.
+        const moved = [{ up: false }, { commanding: true }, { ahead: null },
+            { sent: `${kept.sent}s` }, { to: "other" }, { at: "s-2" }, { at: "" }];
+        Expect.same("it's let go where the line isn't as he pressed it: put away, his : open,"
+            + " no start typed, or other words, hearer or session",
+            [moved.map(more => becomes(Object.assign({ ahead: heard }, more), false)),
+                moved.map(more => becomes(more, true))],
+            [moved.map(() => Where.DROP), moved.map(() => Where.DROP)]);
+        Expect.same("and a line said over no session is as he pressed it while none comes under",
+            Where.becomes(Object.assign({}, kept, { at: "" }), line({ ahead: found, at: "" }),
+                false), Where.START);
         Expect.same("an ask is let go in the mode his Return opened it from, his : in normal",
             [Where.resumed(true, "insert"), Where.resumed(true, "normal"),
                 Where.resumed(false, "insert"), Where.resumed(false, "normal"),
@@ -125,7 +171,13 @@ QtObject {
             [at("core.nix"), none, none, none]);
 
         const words = { startWhereNone: "{place} names no one place",
-            startWhereUnsaid: "none picked" };
+            startWhereUnsaid: "none picked", startWhereUnheard: "not heard yet" };
+        Expect.same("an in run while the places are still coming says they aren't heard yet",
+            [Where.unpicked("reef", words, true), Where.unpicked("", words, true),
+                Where.unpicked("reef", null, true), Where.unpicked("reef", words, false),
+                Where.unpicked("reef", words, undefined)],
+            ["not heard yet", "not heard yet", "", "reef names no one place",
+                "reef names no one place"]);
         Expect.same("an in that picked nothing says what it was given, as he typed it",
             [Where.unpicked(" reef ", words), Where.unpicked("$&", words),
                 Where.unpicked("", words), Where.unpicked(undefined, words),

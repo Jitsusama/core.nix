@@ -60,6 +60,59 @@ function waits(ahead) {
         && ahead.coming === true && String(ahead.named ?? "") === "";
 }
 
+// What becomes of a Return on a start that waited for the places, said as
+// one of these: worked out here, apart from the line that draws it, so
+// tests/talk-where.qml holds each to its case (a council, 2026-12-10).
+const NONE = "none";
+const DROP = "drop";
+const WAIT = "wait";
+const LATE = "late";
+const NOWHERE = "nowhere";
+const ASK = "ask";
+const START = "start";
+
+// What becomes of the Return that waits (`kept`, null for none) as the line
+// stands `now`, its patience run out or not (`late`). `kept` is the line as
+// he pressed: his words with what went with them as the void would be told
+// them (`sent`), whom they'd be told (`to`) and the address of the session
+// they were said over (`at`, "" for none), and `now` the same three with
+// whether the line is `up`, whether its : line is open (`commanding`), what
+// the foot goes by for the words kept (`ahead`, TalkStarts.js's aheadOf,
+// null where they begin no start now) and the `places` to pick among
+// (listed's).
+//
+// It's let go (DROP) where the line isn't as he pressed it: put away, his
+// words or what goes with them changed, another hearer or session under
+// it, or the : line open, which he opened to do something else; kept as a
+// bare flag it was taken up whatever the line held by then, over a : line
+// he'd typed in and for a session that came under the line after his press.
+// It waits on (WAIT) while the places are coming; its patience out, nothing
+// is begun and his words stay (LATE), where it was begun anyway and waited
+// as long again for a start that could only fail. Heard, it asks him where
+// (ASK) or starts at the place found (START); and with no place to begin at
+// and none to ask about, a list that failed or came empty, nothing is begun
+// and his words stay (NOWHERE), the foot saying why as it does before any
+// Return, where they left the line and the void was told of a start that
+// couldn't begin.
+function becomes(kept, now, late) {
+    if (kept === null || kept === undefined) {
+        return NONE;
+    }
+    const ahead = now?.ahead ?? null;
+    const stands = now?.up === true && now.commanding !== true && ahead !== null
+        && now.sent === kept.sent && now.to === kept.to && now.at === kept.at;
+    if (!stands) {
+        return DROP;
+    }
+    if (waits(ahead)) {
+        return late === true ? LATE : WAIT;
+    }
+    if (asks(ahead, now.places)) {
+        return ASK;
+    }
+    return String(ahead.place ?? "") === "" ? NOWHERE : START;
+}
+
 // The mode the keys go back to as the : line is let go or run: the one his
 // Return opened it from (`from`) where it was `asked` where a start begins,
 // since a Return in normal asks too and was left in insert (a council,
@@ -151,10 +204,16 @@ function placed(at, { picked: now, last }, places) {
 }
 
 // What the foot says of an `in` that picked nothing, in `words` (the line's
-// own): that `said` names no one place listed, or that none was picked
-// where nothing was said.
-function unpicked(said, words) {
+// own): that the places aren't heard yet where they're still `coming` (what
+// the foot goes by says so, aheadOf's), since said then as naming no place
+// listed, a place he named rightly read as wrong (a council, 2026-12-10);
+// else that `said` names no one place listed, or that none was picked where
+// nothing was said.
+function unpicked(said, words, coming) {
     const word = String(said ?? "").trim();
+    if (coming === true) {
+        return String(words?.startWhereUnheard ?? "");
+    }
     return word === "" ? String(words?.startWhereUnsaid ?? "")
         : String(words?.startWhereNone ?? "").replace("{place}", () => word);
 }
