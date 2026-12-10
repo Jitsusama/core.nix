@@ -3,7 +3,9 @@
 //! no machine's word, whoever wrote it, so the names it lists are
 //! no session's to answer to, nor is its id; where the book names
 //! nobody the log alone is told; and the same file under another
-//! machine's name is read as that machine's word, as before.
+//! machine's name is read as that machine's word, as before, its
+//! id as its names. The file is passed over, not its names: one a
+//! session of this machine answers to as well is answered.
 
 use super::super::presence;
 use super::left_unsaid::lists;
@@ -116,4 +118,69 @@ async fn a_lead_a_presence_that_names_another_machine_lists_is_told_beside_the_b
         ["peer.lone01", "peer.oar001", "peer.own001"],
         "the lead such a file lists, and the book's two"
     );
+}
+
+// The id of the same file under another machine's name is one a
+// session answers to, as the names it lists are: the control of
+// the id passed over above, which a filter that dropped the id of
+// every presence naming a machine would otherwise pass.
+#[tokio::test(start_paused = true)]
+async fn a_lead_named_by_the_id_of_a_presence_naming_another_machine_is_told_too() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    lists(&shared, &holdings, &[], Some("1eadlone01"));
+    let said = presence("1eadlone01", "LONE01");
+    (shared.store).start_elsewhere("1eadlone01", "tern", said);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        told_to(&shared),
+        ["peer.1eadlone01", "peer.oar001", "peer.own001"],
+        "the lead that file's id is, and the book's two"
+    );
+}
+
+// With no book either, the lead a file under another machine's
+// name lists is the one cell told: the control of the log alone
+// above.
+#[tokio::test(start_paused = true)]
+async fn a_lead_a_presence_that_names_another_machine_lists_with_no_book_is_told_alone() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    lists(&shared, &holdings, &[], Some("LONE01"));
+    let said = presence("1eadlone01", "LONE01");
+    (shared.store).start_elsewhere("1eadlone01", "tern", said);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(told_to(&shared), ["peer.lone01"], "the lead alone");
+}
+
+// The file that names this machine is passed over, not the names
+// it lists: a name a session of this machine lists too is one that
+// session answers to, whatever such a file says beside it, and
+// whichever of the two the fake store hands a reading first: it
+// hands them by id, and the session's sorts ahead of the file's in
+// the one run and after it in the other.
+#[tokio::test(start_paused = true)]
+async fn a_lead_a_session_here_lists_is_told_whatever_such_a_presence_lists() {
+    for here in ["0eadlone00", "2eadlone02"] {
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let shared = super::super::reads::room(room.path(), None);
+        let holdings = Holdings::default();
+        booked(&shared);
+        lists(&shared, &holdings, &[], Some("LONE01"));
+        let said = presence("1eadlone01", "LONE01");
+        (shared.store).start_elsewhere("1eadlone01", &shared.machine, said);
+        (shared.store).start_here(here, presence(here, "LONE01"), true);
+        later(5).await;
+        holdings.let_go_ended(&shared);
+        assert_eq!(
+            told_to(&shared),
+            ["peer.lone01", "peer.oar001", "peer.own001"],
+            "the lead the session {here} answers to, and the book's two"
+        );
+    }
 }
