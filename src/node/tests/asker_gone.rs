@@ -14,7 +14,11 @@
 //!
 //! Each asker here writes its ask whole and hangs up before this
 //! thread, the node's too, runs anything else, so the node reads an
-//! ask whose asker is gone already, however the room is loaded.
+//! ask whose asker is gone already, however the room is loaded. It
+//! hangs up by ending both its ways on the socket itself
+//! ([`hung_up`]), since letting its end go is a hang-up only once
+//! every copy of that end is gone, and a program another test's
+//! thread starts holds one from its fork until its exec.
 
 use super::*;
 use tokio::io::AsyncWriteExt;
@@ -60,6 +64,25 @@ async fn said_to(socket: &Path, request: &Request) -> UnixStream {
     asking
 }
 
+/// Hangs `asking` up whole, as an asker that ended does: both its
+/// ways end on the socket itself, and then its end is let go. Until
+/// 10 December 2026 these cases only let the end go, which the
+/// node's end is told of once no copy of it is left anywhere; a
+/// child of this process holds a copy of every end from its fork
+/// until its exec, so beside tests that start programs the node at
+/// times looked before the hang-up was whole and began the start (4
+/// of 240 runs of this file beside `hold::holder`, `hold::start` and
+/// `run::tests`, none of 1440 alone). What ends on the socket waits
+/// for no copy.
+fn hung_up(asking: UnixStream) {
+    let asking = asking
+        .into_std()
+        .expect("its end is taken from the runtime");
+    asking
+        .shutdown(std::net::Shutdown::Both)
+        .expect("both its ways end");
+}
+
 /// The newest line of the book of starts beside `socket`, once it
 /// keeps one: how the one start asked there ended, which the node
 /// writes as it ends and not before.
@@ -96,7 +119,7 @@ async fn a_start_whose_asker_hung_up_before_it_began_begins_no_holder() {
     let socket = dir.path().join("skiff").join("work.sock");
     let (_running, began_in) = skiff_holding(dir.path(), &socket);
 
-    drop(said_to(&socket, &once_here(None)).await);
+    hung_up(said_to(&socket, &once_here(None)).await);
 
     let line = booked(&socket).await;
     assert_eq!(began(&began_in), 0, "no holder is begun: {line}");
@@ -127,7 +150,7 @@ async fn a_start_whose_asker_hung_up_is_asked_of_no_other_machine() {
     };
     asked.work.needs.push(Need::Machine("tern".to_owned()));
 
-    drop(said_to(&socket, &Request::Start(asked)).await);
+    hung_up(said_to(&socket, &Request::Start(asked)).await);
 
     let line = booked(&socket).await;
     let why = line["refused"].as_str().unwrap_or_default();
@@ -195,7 +218,7 @@ async fn a_start_asked_under_a_name_is_begun_though_its_asker_hung_up() {
     let socket = dir.path().join("skiff").join("work.sock");
     let (_running, began_in) = skiff_holding(dir.path(), &socket);
 
-    drop(said_to(&socket, &once_here(Some(NAME))).await);
+    hung_up(said_to(&socket, &once_here(Some(NAME))).await);
 
     let line = booked(&socket).await;
     let held = line["held"].as_str().unwrap_or_default().to_owned();
