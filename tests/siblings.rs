@@ -8,7 +8,9 @@
 //! which of them a room says it asks nothing of how a take went: one
 //! whose key was pinned from a way passed on, never one a hand pinned.
 //! And which of them a room says keeps copies of quests: one whose
-//! line says so in its own words, never a way's.
+//! line says so in its own words, never a way's. And whose node a
+//! room hears under its machine's name over a way's key: one whose
+//! way the machine that made the room passed on, as its line says.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -19,6 +21,7 @@ use std::process::{Child, ChildStdin, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use notify::{RecursiveMode, Watcher};
 use process::{made, mycelium};
 use serde_json::{Value, json};
 
@@ -593,4 +596,134 @@ fn a_link_whose_line_does_not_say_so_keeps_no_copies() {
             "{machine}, let in by a line that says nothing of it ({told:?}), said: {said}"
         );
     }
+}
+
+/// What the end of a link says of a line taken as its far end's
+/// own node's.
+const AS_ITS_NODES: &str = "the name its own node speaks as";
+
+/// What it says of one held to a presence none holds.
+const WAITS: &str = "which holds no presence through it";
+
+/// Lays in `home`, before its node serves, the record that `maker`
+/// made its machine, as a room's is laid as it is made.
+fn made_by(home: &Path, maker: &str) -> PathBuf {
+    let state = home.join("s").join("mycelium");
+    fs::create_dir_all(&state).expect("its state folder is made");
+    fs::write(state.join("made-by"), format!("{maker}\n")).expect("the record is laid");
+    state
+}
+
+/// Whether kestrel, serving in `home`, takes a line `machine`'s own
+/// node signs as its node's, over a link let in by a line that says
+/// its key came from a way in `word`: the line is said, and the
+/// end's log is read once it says how it took it, hearing each
+/// change to the log.
+fn hears_its_node(home: &Path, machine: &str, word: &str) -> bool {
+    let mut far = linked_as(home, machine, &[("MYCELIUM_FROM_A_WAY", word)]);
+    let id = format!("{}-MYCELIUM-1-1", jiff::Timestamp::now().as_millisecond());
+    let from = format!("mycelium@{}", machine.replace('-', "_"));
+    far.say(&json!({"Have": {"messages": [], "living": []}}));
+    far.say(&json!({"Message": {"id": id, "body": {
+        "id": id, "from": from, "to": ["@WCJQSG"], "intent": "finding",
+        "text": "the carry you ordered was refused",
+    }}}));
+    let log = said_by(home, machine);
+    let (telling, told) = mpsc::channel();
+    let mut watcher = notify::recommended_watcher(telling).expect("a watcher");
+    watcher
+        .watch(&log, RecursiveMode::NonRecursive)
+        .expect("its log is watched");
+    let by = Instant::now() + PATIENCE;
+    loop {
+        let said = fs::read_to_string(&log).expect("what it said is read");
+        if said.contains(AS_ITS_NODES) {
+            return true;
+        }
+        if said.contains(WAITS) {
+            return false;
+        }
+        let left = by.saturating_duration_since(Instant::now());
+        assert!(
+            !left.is_zero(),
+            "{machine}'s end never said how it took its node's line: {said}"
+        );
+        // A watch that fails or times out has the log read again.
+        let _ = told.recv_timeout(left);
+    }
+}
+
+// The owner's seat, 10 December 2026 (9a760f59, 448f2113): two rooms
+// one machine made link by keys pinned from ways, so each held the
+// other's node to a presence no node holds, waited two minutes on
+// each line it said and took none. A way the machine that made a
+// room passed on is that maker's word, as its dial of the room is,
+// so the line of the file of keys names who passed the way on, and
+// where that is the machine the record laid here names, the far
+// end's node is heard under its machine's name.
+#[test]
+fn a_room_hears_the_node_of_a_sibling_whose_way_its_maker_passed_on() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    made_by(home, "osprey");
+    let _node = kestrel(home);
+    assert!(
+        hears_its_node(home, "tern", "osprey"),
+        "a line a sibling's node said, its way passed on by the maker, waits for a presence"
+    );
+}
+
+// What stays as it was, each a door our council on a node's own
+// voice closed (000015, F50): a way's key whose line names no
+// machine, another than the maker, or the maker in other letters
+// holds its far end to no more than its own hello.
+#[test]
+fn a_way_none_or_another_than_the_maker_passed_on_holds_no_node_to_its_name() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    made_by(home, "osprey");
+    let _node = kestrel(home);
+    for (machine, word) in [
+        ("tern", "1"),
+        ("wren", ""),
+        ("heron", "gull"),
+        ("egret", "Osprey"),
+        ("plover", "osprey "),
+        ("dunlin", "plover"),
+    ] {
+        assert!(
+            !hears_its_node(home, machine, word),
+            "{machine}'s node, its line saying a way in {word:?}, is heard under its name"
+        );
+    }
+}
+
+// Nor does the word stand alone: where no record of which machine
+// made this one is laid, the line's word names a maker to nothing.
+#[test]
+fn a_way_said_passed_on_where_no_maker_is_kept_holds_no_node_to_its_name() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel(home);
+    assert!(
+        !hears_its_node(home, "tern", "osprey"),
+        "with no record of its maker, a line's word made a sibling's node heard"
+    );
+}
+
+// Nor where the record was kept on an end's first word, which a room
+// beside this one may say before its maker does: its mark stands
+// beside it, and such a record is as good as none for what the word
+// buys.
+#[test]
+fn a_way_said_passed_on_by_a_maker_kept_on_a_first_word_holds_no_node_to_its_name() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let state = made_by(home, "osprey");
+    fs::write(state.join("said-made-by"), "osprey").expect("its mark is laid");
+    let _node = kestrel(home);
+    assert!(
+        !hears_its_node(home, "tern", "osprey"),
+        "a record kept on a first word made a sibling's node heard"
+    );
 }

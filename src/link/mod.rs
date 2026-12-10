@@ -1992,6 +1992,7 @@ async fn run_paced(
         realm: membership.hello().realm,
         proven: membership.proves(),
         pinned: membership.pinned(),
+        passer: membership.passed_on_by().map(str::to_owned),
         dialled,
         said_maker: None,
         worker,
@@ -5035,6 +5036,10 @@ struct End<S: Store> {
     /// word ([`membership::FromAWay`]), and the end is asked nothing
     /// of how its take went ([`Self::takes_no_word_because`]).
     pinned: membership::Pinned,
+    /// Which machine the line that let the link in says passed on
+    /// the way its key was pinned from, where it names one
+    /// ([`membership::PassedOnBy`]).
+    passer: Option<String>,
     /// What this node's own dial says of the other end, where it
     /// dialled it ([`Self::hears_a_proven_sibling`]).
     dialled: Dialled,
@@ -8051,7 +8056,8 @@ impl<S: Store> End<S> {
     /// The log says the first such line of a link.
     fn said_by_its_node(&mut self, id: &str, from: &str) -> bool {
         let its_nodes = format!("mycelium@{}", self.other.replace('-', "_"));
-        if !(self.held_to_its_name_ahead() && from == its_nodes) {
+        // The name first: what holds a way's key reads a record.
+        if !(from == its_nodes && self.held_to_its_name_ahead()) {
             return false;
         }
         if std::mem::replace(&mut self.its_node, ItsNode::Heard) == ItsNode::Unheard {
@@ -9629,8 +9635,10 @@ impl<S: Store> End<S> {
     /// ([`Self::takes_no_word_because`]):
     ///
     /// - the key its link came in by, pinned to that name by a hand,
-    ///   never from a way passed on to this machine, which is the
-    ///   word of whichever machine passed it on;
+    ///   or from a way the machine that made this one passed on
+    ///   ([`Self::its_maker_passed_its_way_on`]), and from no other
+    ///   way passed on to this machine, which is the word of
+    ///   whichever machine passed it on;
     /// - this node's own dial by a provider's program of a machine a
     ///   make of its booked under that name
     ///   ([`Connection::booked`]), as the machine that made a room
@@ -9644,10 +9652,40 @@ impl<S: Store> End<S> {
     /// sibling and lets in nothing the far end asks.
     fn held_to_its_name_ahead(&self) -> bool {
         if self.proven {
-            return self.pinned == membership::Pinned::ByAHand;
+            return self.pinned == membership::Pinned::ByAHand
+                || self.its_maker_passed_its_way_on();
         }
         self.carrying_back.booked
             || (self.housed == Housed::InItsNode && self.dialled == Dialled::Placed)
+    }
+
+    /// Whether the way the other end's key was pinned from is one
+    /// the machine that made this one passed on, as the line that
+    /// let the link in says ([`membership::PassedOnBy`]): the name
+    /// it says, letter for letter the one the record of this
+    /// machine's maker keeps, read as it is asked, since a hand may
+    /// have mended the record since. A maker's word of a sibling is
+    /// what its own dial of that sibling is, the machine a room
+    /// believes of every other (the owner's seat, 9a760f59, 448f2113,
+    /// 10 December 2026). A record kept on an end's first word
+    /// ([`Places::maker_said_first`]) names no maker for this: a room
+    /// beside this one may say that word before its maker does. Nor
+    /// does one that can't be read, or a node that shares nothing
+    /// and so keeps none.
+    ///
+    /// The name is the word of whatever wrote the line, which reads
+    /// whom the way was heard from: a way stays heard from its maker
+    /// only on the maker's own word within three hours
+    /// ([`ways`]), and what the rules of passing ways on don't hold
+    /// is not held here either.
+    fn its_maker_passed_its_way_on(&self) -> bool {
+        let (Some(passer), Some(exchange)) = (self.passer.as_deref(), self.exchange.as_ref())
+        else {
+            return false;
+        };
+        let places = exchange.places();
+        let laid = matches!(places.maker_said_first(), Ok(false));
+        laid && (places.maker().ok().flatten()).is_some_and(|made| made == passer)
     }
 
     /// Whether the other end is a sibling a pinned key proved: both
