@@ -23,17 +23,23 @@ source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 # tip type-checks, stood in for through every case: where this runs
 # there may be no nix, and a tree made here is no crate. It writes
 # one line in ${work}/checked of how it was asked, where, with what
-# build kept, whether it was given anything to read and over which
-# files, and passes; where ${work}/checks stands it ends as that
-# file's first line says, saying the rest.
+# build kept, whether it was given anything to read, whether a file
+# there is dated later than the asking, and over which files, and
+# passes; where ${work}/checks stands it ends as that file's first
+# line says, saying the rest.
 mkdir "${work}/checker"
 printf '#!%s\n' "${BASH}" > "${work}/checker/nix"
 cat >> "${work}/checker/nix" << CHECKER
 held=\$(printf '%s ' *)
 given=something
 [[ ! /dev/stdin -ef /dev/null ]] || given=nothing
-echo "\$* in \${PWD} kept \${CARGO_TARGET_DIR:-nowhere} given \${given} over \${held}" \\
-  >> "${work}/checked"
+dated="as laid"
+: > "${work}/asked-at"
+for file in *; do
+  [[ ! \${file} -nt "${work}/asked-at" ]] || dated=ahead
+done
+echo "\$* in \${PWD} kept \${CARGO_TARGET_DIR:-nowhere} given \${given}" \\
+  "dated \${dated} over \${held}" >> "${work}/checked"
 [[ -e "${work}/checks" ]] || exit 0
 read -r ends < "${work}/checks"
 sed 1d "${work}/checks" >&2
@@ -546,6 +552,15 @@ moves() {
   commit "moved past ${1:0:12}"
   git push -q origin HEAD:main
 }
+# Main moved on from `$1` gaining a file named `$2`, said as its
+# commit: what a tip made again holds and the tip that passed doesn't.
+gains() {
+  git checkout -q -B mover "$1"
+  echo "$2" > "$2"
+  git add "$2"
+  commit "gained $2 past ${1:0:12}"
+  git push -q origin HEAD:main
+}
 # Main moved on from a clone of another's, as a peer's landing moves
 # it, said as its commit: this checkout pushed nothing, so what it has
 # read of main is as it was until it fetches.
@@ -562,7 +577,7 @@ far=$(adds "${tip}" far)
 rode goes "riding ${east:0:12} ${far:0:12}" "a train of two is made" make "${east}" "${far}"
 late=$(made)
 pass "${late}"
-west=$(moves "${tip}")
+west=$(gains "${tip}" gained)
 # An old pass doesn't carry: the tip made again waits for its own.
 touch -d '16 minutes ago' "${MERGE_GATE_PASSED}/${late}"
 rode refuses "more than the fifteen minutes a pass carries for" \
@@ -601,7 +616,7 @@ points refs/heads/main "${remade}" "main moves to the tip made again"
 # kept beside it from one landing to the next.
 laid="$(git rev-parse --path-format=absolute --git-common-dir)/merge-train-check"
 asks="develop path:${laid}/tree -c cargo check --locked --all-targets"
-asks+=" in ${laid}/tree kept ${laid}/target given nothing over "
+asks+=" in ${laid}/tree kept ${laid}/target given nothing dated as laid over "
 asked=$(checked)
 was_asked=""
 [[ ! -e ${work}/checked ]] || was_asked=$(< "${work}/checked")
@@ -610,7 +625,9 @@ if [[ ${asked} != 1 || ${was_asked} != "${asks}"* ]]; then
     "\"${asks}\": cargo was asked ${asked} times, as: ${was_asked}" >&2
   failed=1
 fi
-for held in east far said scripts; do
+# The file main gained is in no tree but the tip made again's: the tip
+# that passed, type-checked in its place, would hold every other.
+for held in east far said scripts gained; do
   if [[ " ${was_asked#"${asks}"}" != *" ${held} "* ]]; then
     echo "FAIL what is type-checked is the tip made again, its heads and" \
       "what main gained, ${held} among them: ${was_asked}" >&2
@@ -2092,6 +2109,26 @@ askings=$(grep -c 'negotiate-only' "${work}/ran" || true)
 if ((askings != 0)); then
   echo "FAIL a train's pushes ask the remote nothing first, whatever the" \
     "checkout is set to: ${askings} askings" >&2
+  failed=1
+fi
+
+# A main whose clock is ahead dates the merge made onto it as itself,
+# and git archives each file of a tip dated as the tip is. Laid so,
+# every file would be newer than any build kept and cargo would build
+# the whole anew at each landing; one dated behind a kept build would
+# be answered for by it, unread. The tree is dated as it is laid.
+ahead=$(adds "${asking}" ahead)
+rode goes "riding ${ahead:0:12}" "a train is made that a main dated ahead will move under" \
+  make "${ahead}"
+timely=$(made)
+pass "${timely}"
+GIT_COMMITTER_DATE="2524608000 +0000" moves "${asking}" > /dev/null
+rode goes "which type-checked its every target for this machine" \
+  "a train a main dated ahead moved under lands, made again" land "${timely}"
+was_asked=$(sed -n '$p' "${work}/checked")
+if [[ ${was_asked} != "${asks}"* ]]; then
+  echo "FAIL the tree cargo is asked of is dated as it is laid, not as a" \
+    "main dated ahead dates its tip: ${was_asked}" >&2
   failed=1
 fi
 
