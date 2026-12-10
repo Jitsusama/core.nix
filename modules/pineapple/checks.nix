@@ -54,8 +54,9 @@ onLinux {
   # doesn't know isn't passed unseen. An ending pineapple names that
   # came to a status mycelium ends any failure with fails. The same
   # reading is shown on stand-ins for both places, which end in
-  # statuses and a word of their own and are read only against each
-  # other, so a real move changes none of them: each case
+  # statuses and a word of their own and are read by names of their
+  # own and only against each other, so a real move, or a name changed
+  # in the reading, changes none of them: each case
   # (stop-endings-cases.nix) names every line the reading must give and
   # no more, and a case that reads wrongly is said by name with what it
   # gave, before anything is said of the lock. It holds core's own
@@ -65,58 +66,98 @@ onLinux {
   # still meet on main, where only a run on main shows it.
   pineapple-reads-an-ending-as-its-node-gives-it =
     let
-      inherit (import ./stop-endings.nix { inherit lib; }) shorts;
+      inherit (import ./stop-endings.nix { inherit lib; }) reading shorts;
       read = file: if builtins.pathExists file then builtins.readFile file else null;
       locked = shorts {
         node = read "${self.inputs.mycelium}/src/stop_kept.rs";
         reader = read ./src/pause/carry/node.rs;
       };
-      misread = import ./stop-endings-cases.nix { inherit lib shorts; };
+      misread = import ./stop-endings-cases.nix { inherit lib reading; };
     in
     holds "pineapple-reads-an-ending-as-its-node-gives-it" (
       if misread != { } then
-        "stop-endings.nix no longer reads its stand-ins as it must: "
+        "stop-endings.nix no longer reads the stand-ins as its cases say"
+        + " (stop-endings-cases.nix): "
         + lib.concatStringsSep "; " (
           lib.mapAttrsToList (
             name: case: "${name} gave ${builtins.toJSON case.gave}, not ${builtins.toJSON case.must}"
           ) misread
         )
-        + ". The stand-ins end in statuses of their own, so the reading changed, not an ending,"
-        + " and what it reads of the lock and the tree says nothing until it is mended."
+        + ". The stand-ins end in statuses and by names of their own, so the reading or a"
+        + " case changed, not an ending, and what the reading says of the lock and the tree"
+        + " is withheld until they agree."
       else
-        "Pineapple and the mycelium core locks no longer agree on how an ask to keep a stop"
-        + " ends, so a stop on everything would be read wrongly on a machine whose node keeps"
-        + " it. Each line names the file that fell short, which is not always the one that"
-        + " moved: "
-        + lib.concatStringsSep "; " locked
-        + ". Where a status a constant holds moved, bring the constant in"
-        + " modules/pineapple/src/pause/carry/node.rs to the node's, and its cases with it."
-        + " Where one line says the node gives no status for an ending and another that an"
-        + " ending of another name ends with the status its constant holds, the node renamed"
-        + " it: change its name in `decided` of modules/pineapple/stop-endings.nix, or for a"
-        + " keep or the unknown, which no constant holds, the name stop-endings.nix asks of"
-        + " it by, and nothing in node.rs. Where the node has the ending under no name, take"
-        + " its constant and what reads it from node.rs, and its pair from `decided`; where"
-        + " it is the unknown, change what stop-endings.nix asks of it. Otherwise, where a"
-        + " keep's status or word moved, or an ending came to share a status or a keep's"
-        + " word, node.rs's reading of an answer has to change, or the lock not be taken."
-        + " Where an ending came to a status mycelium ends any failure with, the lock is not"
-        + " to be taken. Where node.rs gained an i32 constant paired with no ending, pair a"
-        + " status with its ending in `decided`, and keep one that is no status out of that"
-        + " file. Where node.rs is said to give a constant no value or more than one, or to"
-        + " declare an `i32` in a line no status is read from, write each status there once"
-        + " as `const NAME: i32 = N;`, N a plain number, or as a constant, under a name of"
-        + " its own, of such names alone, and none in a static; change what stop-endings.nix"
-        + " reads, and add its case to stop-endings-cases.nix, only where rustfmt laid out"
-        + " anew a declaration that says what it said. Where a line of the node's is said"
-        + " as one no arm can be read from, or its `fn status` or `fn word` as not read, and"
-        + " it was reshaped with nothing changed, change what stop-endings.nix reads and add"
-        + " its case; where it ends an ask in a way no reading should pass, leave the lock"
-        + " untaken. A `fn status` that came to give other than a `u8` is such a way: the"
-        + " program may then end with another number than its arm gives, so what a status"
-        + " is read from has to change first. Where a file moved, change the path"
-        + " modules/pineapple/checks.nix reads it by and the name stop-endings.nix and its"
-        + " cases say it by."
+        lib.concatStringsSep " " [
+          (
+            "Pineapple and the mycelium core locks no longer agree on how an ask to keep a"
+            + " stop ends, or can no longer be read as agreeing, so a stop on everything"
+            + " could be read wrongly on a machine whose node keeps it. Each line names the"
+            + " file that fell short, which is not always the one that moved: "
+            + lib.concatStringsSep "; " locked
+            + "."
+          )
+          (
+            "Read mycelium's change to src/stop_kept.rs before mending anything: a line"
+            + " says what parted, not what the node meant by it."
+          )
+          (
+            "Where node.rs holds a constant as one status and the node ends its ending with"
+            + " another, or reads a keep by one word where the node says another, bring the"
+            + " constant in modules/pineapple/src/pause/carry/node.rs to the node's, and its"
+            + " cases with it."
+          )
+          (
+            "Where the node gives no status for an ending, find what became of it there. If"
+            + " it stands under another name and means what it meant, change its name in"
+            + " `real` of modules/pineapple/stop-endings.nix, its pair in `decided` or `keep`"
+            + " or `unknown`, and bring its constant to its status where that moved too; a"
+            + " renamed keep shows as no status and no word for it, beside another ending"
+            + " that ends 0 in the keep's word. If the node has it no longer, take its"
+            + " constant and what reads it from node.rs, and its pair from `decided`; a keep"
+            + " or an unknown that is gone has no constant to take, and what"
+            + " stop-endings.nix asks of it has to change. If it was split in two, or its"
+            + " status went to an ending that means something else, node.rs's reading of an"
+            + " answer has to change first, or the lock not be taken."
+          )
+          (
+            "Otherwise, where a keep ends other than 0, an ending came to share a status or"
+            + " a keep's word, or one ending is given two statuses or a keep two words,"
+            + " node.rs's reading of an answer has to change, or the lock not be taken."
+          )
+          "Where an ending came to a status mycelium ends any failure with, don't take the lock."
+          (
+            "Where node.rs gained an i32 constant paired with no ending, pair a status with"
+            + " its ending in `decided`, and keep one that is no status out of that file."
+          )
+          (
+            "Where node.rs is said to give a status's constant no value or more than one, or"
+            + " to declare an `i32` in a line no status is read from, write each status"
+            + " there once as `const NAME: i32 = N;`, N a plain number, or as a constant,"
+            + " under a name of its own, of such names alone, and none in a static; where it"
+            + " is `KEPT` that has no value or two, write the word once as"
+            + " `const KEPT: &str = \"WORD\";`, WORD small letters, digits and hyphens after"
+            + " a letter. Change what stop-endings.nix reads, and add its case to"
+            + " stop-endings-cases.nix, only where rustfmt laid out anew a declaration that"
+            + " says what it said."
+          )
+          (
+            "Where the node is said to open no one `impl Ended` block, to hold a line no arm"
+            + " can be read from, to give a keep a status and no word, or a line says its"
+            + " `fn status` or `fn word` is not read, and the text was renamed, moved or"
+            + " reshaped with nothing changed in how an ask ends, change what"
+            + " stop-endings.nix reads, and the path where the block went to another file,"
+            + " and add its case; where it ends an ask in a way no reading should pass,"
+            + " leave the lock untaken. A `fn status` that came to give other than a `u8` is"
+            + " such a way: the program may then end with another number than its arm"
+            + " gives, so what a status is read from has to change first."
+          )
+          (
+            "Where a file is missing, it moved: change the path"
+            + " modules/pineapple/checks.nix reads it by and the name stop-endings.nix and"
+            + " its cases say it by."
+          )
+          "A name changed in `real` changes no case: the stand-ins go by names of their own."
+        ]
     ) (locked == [ ] && misread == { });
   # pineapple-slack starts at login, reads pi's Slack sign-in from the
   # keyring as slack-unreads does, comes back as the new one after a

@@ -1,11 +1,29 @@
 # The cases that show stop-endings.nix's reading on stand-ins for the two
 # places it reads, for checks.nix: each case that reads wrongly, by its
 # name, as what the reading gave and every line it must give. The
-# stand-ins end in statuses and a word of their own and are read only
-# against each other, so no real move of the node's or the reader's
+# stand-ins end in statuses and a word of their own, are read by names
+# given here and only against each other, so no real move of the
+# node's or the reader's, and no name changed in stop-endings.nix,
 # changes a case; an empty set is the reading doing as it must.
-{ lib, shorts }:
+{ lib, reading }:
 let
+  # The stand-ins' own names, as stop-endings.nix's `real` gives the
+  # real ones. One case reads a node by others, so the reading is shown
+  # to go by the names it is given.
+  named = {
+    decided = {
+      UNREACHED = "Unreached";
+      REFUSED = "Refused";
+      UNREAD_HERE = "Unasked";
+      NOT_ITS_MAKER = "NotItsMaker";
+      NO_FOLDER = "NoFolder";
+      TOO_OLD = "TooOld";
+    };
+    keep = "Kept";
+    unknown = "Unknown";
+    drop = "Dropped";
+  };
+  shorts = reading named;
   # The stand-ins that agree: a node's two matches, between two blocks
   # of other types whose matches part from them and must not be read,
   # and before a third function of its own block, shaped as the real
@@ -112,8 +130,15 @@ let
     name: line:
     "${node} names `fn ${name}` in `impl Ended` only on a line no function is read from: "
     + builtins.toJSON line;
-  more =
-    name: "${node} holds a `fn ${name}` in `impl Ended` that is not one match on itself and no more";
+  after =
+    name: line:
+    "${node} does not follow the opening of `fn ${name}` in `impl Ended` with `match self {`"
+    + " on the next line: ${builtins.toJSON line}";
+  closed =
+    name: lines:
+    "${node} holds a `fn ${name}` in `impl Ended` whose match is not read as closed: the first"
+    + " line inside it that opens with a closing brace, and the line after, must each be that"
+    + " brace alone, and are ${builtins.toJSON lines}";
   # Each case: what the reading gave, and every line it must give.
   cases = {
     "a change that changes nothing" = {
@@ -122,6 +147,35 @@ let
     };
     "both agreeing" = {
       gave = shorts agreeing;
+      must = [ ];
+    };
+    "a node read by other names, its drop ending as a refusal" = {
+      gave =
+        reading
+          {
+            decided = named.decided // {
+              REFUSED = "Denied";
+            };
+            keep = "Held";
+            unknown = "Unsure";
+            drop = "LetGo";
+          }
+          (
+            agreeing
+            // {
+              node =
+                builtins.replaceStrings
+                  [ "Self::Kept | Self::Dropped => 0," "Self::Kept" "Self::Dropped" "Self::Unknown" "Self::Refused" ]
+                  [
+                    "Self::Held => 0,\n            Self::LetGo => 13,"
+                    "Self::Held"
+                    "Self::LetGo"
+                    "Self::Unsure"
+                    "Self::Denied"
+                  ]
+                  agreeing.node;
+            }
+          );
       must = [ ];
     };
     "a node that renumbered an ending" = {
@@ -252,6 +306,43 @@ let
         (unreadable "status" "Self::KeptSelf::Dropped => 0,")
       ];
     };
+    "a node that renamed its keep" = {
+      gave = shorts (
+        agreeing
+        // {
+          node =
+            builtins.replaceStrings
+              [ keeps word ]
+              [
+                "Self::Held | Self::Dropped => 0,"
+                "Self::Held => \"held\","
+              ]
+              agreeing.node;
+        }
+      );
+      must = [
+        "${node} gives no status for Kept"
+        "${node} gives no word for Kept"
+        "${node} ends Held with 0 in the word \"held\", which pineapple reads as a keep"
+      ];
+    };
+    "a node that renamed its unknown" = {
+      gave = stood "node" unknown "Self::Unsure { .. } => 12, // It may have landed.";
+      must = [ "${node} gives no status for Unknown" ];
+    };
+    "a node with an arm in braces before its last" = {
+      gave = stood "node" refused "Self::Refused { .. } => {\n                13\n            }";
+      must = [
+        (closed "status" [
+          "}"
+          "Self::Unasked { .. } => 14,"
+        ])
+      ];
+    };
+    "a node with a comment before its status's match" = {
+      gave = gaining "node" "pub const fn status(&self) -> u8 {" "// By how it ended.";
+      must = [ (after "status" "// By how it ended.") ];
+    };
     "a node whose status stands for every ending left" = {
       gave = gaining "node" "Self::NoFolder => 16," "_ => 13,";
       must = [ (unreadable "status" "_ => 13,") ];
@@ -303,11 +394,21 @@ let
     };
     "a node whose status is made of more than its match gives" = {
       gave = stood "node" last "${last} + 1";
-      must = [ (more "status") ];
+      must = [
+        (closed "status" [
+          "} + 1"
+          "}"
+        ])
+      ];
     };
     "a node whose status goes on after its match" = {
       gave = stood "node" last "${last}\n        .max(1)";
-      must = [ (more "status") ];
+      must = [
+        (closed "status" [
+          "}"
+          ".max(1)"
+        ])
+      ];
     };
     "a node ending two endings pineapple names with one status" = {
       gave = stood "node" "Self::Unasked { .. } => 14," "Self::Unasked { .. } => 13,";
@@ -363,7 +464,7 @@ let
       gave =
         stood "node" "match self {\n            Self::Kept => \"held\""
           "match ended {\n            Self::Kept => \"held\"";
-      must = [ (more "word") ];
+      must = [ (after "word" "match ended {") ];
     };
     "a node opening two such blocks" = {
       gave = stood "node" "impl Late {" "impl Ended {";

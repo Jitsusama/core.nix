@@ -121,11 +121,16 @@ let
   # names one on more lines than one, as under two conditions of the
   # build, or in a comment; the one line that names it is not the
   # function's opening and no more, taking `&self` and giving the
-  # type, which is said with the line so what it gives is seen; or
-  # the match isn't the whole of the function: the line that closes
-  # the match and the one after, the function's own close, must each
-  # hold a brace and nothing more, so nothing is made of what the
-  # match gave before the function gives it, at either end.
+  # type, which is said with the line so what it gives is seen; the
+  # line after the opening is not `match self {`, said with that
+  # line; or the match isn't read as closed with the function: the
+  # first line inside it that opens with a closing brace and the one
+  # after, the function's own close, must each hold that brace and
+  # nothing more, so nothing is made of what the match gave before
+  # the function gives it, at either end. Those two lines are said
+  # too, since an arm whose value sits in braces, or whose fields
+  # are folded, closes a brace before the match does and is refused
+  # here, by this reason, where it is not the last arm.
   matched =
     name: type: lines:
     let
@@ -133,6 +138,7 @@ let
       opening = "[[:space:]]*(pub(\\([a-z: ]+\\))? )?(const )?fn ${name}\\(&self\\) -> ${type} [{]";
       at = lib.lists.findFirstIndex (line: builtins.match opening line != null) null lines;
       rest = lib.drop (at + 1) lines;
+      after = if rest == [ ] then "" else bare (lib.head rest);
       inside = lib.tail rest;
       closes = lib.lists.findFirstIndex (
         line: builtins.match "[[:space:]]*[}].*" line != null
@@ -153,16 +159,24 @@ let
           "names `fn ${name}` in `impl Ended` only on a line no function is read from: "
           + builtins.toJSON (bare (lib.head named));
       }
+    else if after != "match self {" then
+      {
+        why =
+          "does not follow the opening of `fn ${name}` in `impl Ended` with `match self {`"
+          + " on the next line: ${builtins.toJSON after}";
+      }
     else if
-      rest == [ ]
-      || builtins.match "[[:space:]]*match self [{]" (lib.head rest) == null
-      ||
-        closing != [
-          "}"
-          "}"
-        ]
+      closing != [
+        "}"
+        "}"
+      ]
     then
-      { why = "holds a `fn ${name}` in `impl Ended` that is not one match on itself and no more"; }
+      {
+        why =
+          "holds a `fn ${name}` in `impl Ended` whose match is not read as closed: the first"
+          + " line inside it that opens with a closing brace, and the line after, must each"
+          + " be that brace alone, and are ${builtins.toJSON closing}";
+      }
     else
       { lines = lib.take closes inside; };
 
@@ -210,24 +224,33 @@ let
     else
       { value = lib.head found; };
 
-  # Each status pineapple decides by, as the constant that holds it and
-  # the way an ask ends that it must be the status of. Unknown and Kept
-  # have no constant: a keep is a run that ended 0 and said the word, and
-  # every status no constant holds is read as a give that failed where it
-  # may have landed, which is what unknown means.
-  decided = {
-    UNREACHED = "Unreached";
-    REFUSED = "Refused";
-    UNREAD_HERE = "Unasked";
-    NOT_ITS_MAKER = "NotItsMaker";
-    NO_FOLDER = "NoFolder";
-    TOO_OLD = "TooOld";
+  # The names the real node and reader are read by. `decided`: each
+  # status pineapple decides by, as the constant that holds it and the
+  # way an ask ends that it must be the status of. The keep and the
+  # unknown have no constant: a keep is a run that ended 0 and said the
+  # word, and every status no constant holds is read as a give that
+  # failed where it may have landed, which is what unknown means. The
+  # drop is named so it can be left unweighed. The cases read their
+  # stand-ins by names of their own (stop-endings-cases.nix), so a name
+  # changed here changes no case.
+  real = {
+    decided = {
+      UNREACHED = "Unreached";
+      REFUSED = "Refused";
+      UNREAD_HERE = "Unasked";
+      NOT_ITS_MAKER = "NotItsMaker";
+      NO_FOLDER = "NoFolder";
+      TOO_OLD = "TooOld";
+    };
+    keep = "Kept";
+    unknown = "Unknown";
+    drop = "Dropped";
   };
-in
-{
-  # Why the two files don't end an ask as one, a line for each thing that
-  # falls short. Either file missing (given as null), the node's opening
-  # no one `impl Ended`, or that block's `fn status`, which must give a
+
+  # Why the two files, read by `names` (as `real` is), don't end an ask
+  # as one, a line for each thing that falls short. Either file
+  # missing (given as null), the node's opening no one `impl Ended`,
+  # or that block's `fn status`, which must give a
   # `u8`, or its `fn word` not being read as one match on itself, each
   # with why (`matched`), is said alone.
   # Otherwise: a way pineapple decides by with no status or two, or a
@@ -249,9 +272,10 @@ in
   # match that no arm can be read from. None where they agree. A way
   # pineapple has no name for that ends with a status of its own is
   # none of these: it is read as a give that may have landed.
-  shorts =
-    files:
+  reading =
+    names: files:
     let
+      inherit (names) decided;
       missing = lib.filter (why: why != null) [
         (if files.node == null then "${node} is missing" else null)
         (if files.reader == null then "${reader} is missing" else null)
@@ -342,15 +366,16 @@ in
               && !alone line
             ) lines
           );
-      kept = ends "Kept";
+      kept = ends names.keep;
       keep =
         if kept ? why then
           "${node} ${kept.why}"
         else if kept.value != "0" then
-          "${node} ends Kept with ${kept.value}, where pineapple takes only a run that ended 0 as a keep"
+          "${node} ends ${names.keep} with ${kept.value},"
+          + " where pineapple takes only a run that ended 0 as a keep"
         else
           null;
-      said = one "Kept" "word" (words.Kept or [ ]);
+      said = one names.keep "word" (words.${names.keep} or [ ]);
       reads = one "KEPT" "value" (
         map lib.last (matching (constant "&('static )?str" quoted "KEPT") lines)
       );
@@ -371,12 +396,12 @@ in
           (
             lib.filter (
               way:
-              way != "Kept"
+              way != names.keep
               && lib.elem "0" (statuses.${way} or [ ])
               && lib.elem (reads.value or null) words.${way}
             ) (lib.attrNames words)
           );
-      unknown = ends "Unknown";
+      unknown = ends names.unknown;
       unsure = if unknown ? why then "${node} ${unknown.why}" else null;
       # Each way, by each status it ends with that a constant paired with
       # another way holds: all but a drop, which pineapple never asks. A
@@ -396,14 +421,14 @@ in
             lib.optional (as != [ ]) (
               # A keep that ends 0 stays a keep: it is the other ending,
               # brought to 0 with its constant, that is seen no longer.
-              if way == "Kept" && value == "0" then
-                "${node} ends Kept with 0, which pineapple holds as ${lib.concatStringsSep ", " as} too,"
+              if way == names.keep && value == "0" then
+                "${node} ends ${way} with 0, which pineapple holds as ${lib.concatStringsSep ", " as} too,"
                 + " an ending it then never sees: a run that ended 0 is a keep to it or no answer"
               else
                 "${node} ends ${way} with ${value}, which pineapple reads as ${lib.concatStringsSep ", " as}"
             )
           ) (lib.unique values)
-        ) (removeAttrs statuses [ "Dropped" ])
+        ) (removeAttrs statuses [ names.drop ])
       );
       # Each way pineapple names, by each status it ends with that the
       # program ends with outside the match.
@@ -439,4 +464,9 @@ in
         ++ outside
         ++ strange
       );
+in
+{
+  inherit reading;
+  # The reading by the names the real node and reader use.
+  shorts = reading real;
 }
