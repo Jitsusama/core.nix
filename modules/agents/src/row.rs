@@ -11,6 +11,7 @@
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::address;
 use crate::figures::{self, Item};
 use crate::joels::JoelCan;
 use crate::said::{Said, fill};
@@ -577,11 +578,11 @@ fn machine_shaped(name: &str) -> bool {
 /// A cell's place on the realm's map, as the map reads one from its
 /// address (modules/mycelium/site/view.js's fromHash): the cell's address
 /// after `#cell=`, as it stands: a session's address is letters and
-/// digits (session.rs), none of which a link reads as its own. None
-/// where the daemon was told of no map, or for one with no address, which
-/// is no cell the map could find.
+/// digits (address.rs), none of which a link reads as its own. None
+/// where the daemon was told of no map, or for a name that's no address,
+/// whoever hands it one, which is no cell the map could find.
 fn on_map(map: Option<&str>, address: &str) -> Option<String> {
-    let map = map.filter(|_| !address.is_empty())?;
+    let map = map.filter(|_| address::shaped(address))?;
     Some(format!("{map}#cell={address}"))
 }
 
@@ -1155,7 +1156,7 @@ mod tests {
         );
         // Told of no map, none is offered, so there's never a dead link;
         // nor for one with no address, which is no cell the map finds:
-        // a name with what a link reads as its own is none (session.rs).
+        // a name with what a link reads as its own is none (address.rs).
         let untold = made(&record, Place::default(), &given());
         assert_eq!(untold.acts.join(" "), "switch talk pause stop close");
         assert_eq!(untold.act("map").get("open"), None);
@@ -1164,6 +1165,11 @@ mod tests {
             let unnamed = made(&record, Place::default(), &mapped);
             assert_eq!(unnamed.acts.join(" "), "switch talk pause stop close");
         }
+        assert_eq!(
+            on_map(mapped.map, "reef watch/2#é"),
+            None,
+            "nor is a link made of one handed it any other way"
+        );
     }
 
     /// Joel, 2026-12-08, told to type `mycelium carry` at a prompt to

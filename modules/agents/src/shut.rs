@@ -27,8 +27,9 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::{Value, json};
 
+use crate::address::shaped;
 use crate::reopen::Kept;
-use crate::session::{Session, shaped};
+use crate::session::Session;
 
 /// The way of one whose window here shut under it.
 pub const SHUT: &str = "shut";
@@ -156,7 +157,7 @@ impl Kept {
 
 /// The cuts told before the node had said its sessions, each an address
 /// and when, held until it has: never more than `SHUT_MOST`, nor one
-/// out of an address's shape (session.rs), since any program may tell
+/// out of an address's shape (address.rs), since any program may tell
 /// one and no session goes by such.
 #[derive(Default)]
 pub struct Unplaced {

@@ -17,7 +17,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use serde_json::{Value, json};
 
 use crate::acts;
-use crate::session::{Lives, Session, capitals, shaped};
+use crate::address::{capitals, shaped};
+use crate::session::{Lives, Session};
 use crate::windows;
 
 /// How far up its quest's parents a line looks for one to hear it, past
@@ -496,8 +497,13 @@ mod tests {
                 odd(&["BU\nOY", "Buoy"], "QEST-1-BUOY"),
                 session(&["DORY", "\u{17f}KIFF"], "QEST-1-DORY", "running"),
                 session(&["SKIFF"], "QEST-1-SKIFF", "running"),
+                session(&["SHOAL"], "QEST-1-SHOAL", "running"),
             ],
-            &[],
+            &[
+                json!({"id": "QEST-1-ODD", "address": "\u{17f}hoal",
+                    "orchestrator": "\u{17f}hoal"}),
+                json!({"id": "QEST-1-SKIFF", "address": "SKIFF"}),
+            ],
             &[],
         );
         assert_eq!(
@@ -508,10 +514,21 @@ mod tests {
         );
         let to = |asked: &str| routes.by_address(asked).map(|heard| heard.to);
         assert_eq!(
-            (to("dory"), to("\u{17f}kiff"), to("buoy")),
-            (Some("DORY".to_owned()), None, None),
+            (to("dory"), to("\u{17f}kiff"), to("buoy"), to("skiff")),
+            (
+                Some("DORY".to_owned()),
+                None,
+                None,
+                Some("SKIFF".to_owned())
+            ),
             "one is reached by its own, never by a long s read as SKIFF's S, nor by a name \
-             listed after one refused"
+             listed after one refused, and SKIFF's own reaches SKIFF past one listing the long s"
+        );
+        assert_eq!(
+            (routes.heard("QEST-1-ODD"), routes.heard("\u{17f}kiff")),
+            (None, None),
+            "nor does a quest whose record names a long s reach the session at the S, by its \
+             address or its orchestrator, nor a line naming a quest by one"
         );
     }
 }
