@@ -32,7 +32,10 @@ function listed(wheres, zones) {
     const all = starts.filter(one => !one.startsWith("//"))
         .concat(starts.filter(one => one.startsWith("//")))
         .concat((Array.isArray(zones) ? zones : []).map(one => String(one)));
-    return all.filter((one, at) => all.indexOf(one) === at);
+    // Each once, where it first stood; a set keeps that order and reads a node's
+    // 2000 once, where looking each up among the rest read them a million times
+    // (a council, 2026-12-10).
+    return Array.from(new Set(all));
 }
 
 // Whether a Return on a start asks where it begins rather than starting it:
@@ -44,6 +47,25 @@ function asks(ahead, places) {
     return ahead !== null && ahead !== undefined && String(ahead.place ?? "") === ""
         && ahead.coming !== true && ahead.listed === true && String(ahead.named ?? "") === ""
         && Array.isArray(places) && places.length > 1;
+}
+
+// Whether a Return on a start waits for the places rather than starting it:
+// what the foot goes by holds no place and his words named none while the
+// places are still on their way, so whether there's one to ask him about
+// isn't known yet. Begun at once, his words left the line and the start
+// failed for want of a place once the list came, which is what asking was
+// made to end (a council, 2026-12-10).
+function waits(ahead) {
+    return ahead !== null && ahead !== undefined && String(ahead.place ?? "") === ""
+        && ahead.coming === true && String(ahead.named ?? "") === "";
+}
+
+// The mode the keys go back to as the : line is let go or run: the one his
+// Return opened it from (`from`) where it was `asked` where a start begins,
+// since a Return in normal asks too and was left in insert (a council,
+// 2026-12-10); and normal where his : opened it.
+function resumed(asked, from) {
+    return asked && from === "insert" ? "insert" : "normal";
 }
 
 // A place's last step, which is what he calls a zone: reef of //system/reef.
@@ -60,11 +82,17 @@ function matching(places, typed) {
     if (word === "") {
         return all;
     }
-    const lowered = all.map(one => one.toLowerCase());
-    const starting = all.filter((_one, at) => lowered[at].startsWith(word)
-        || lastStep(lowered[at]).startsWith(word));
-    const holding = all.filter((one, at) => lowered[at].includes(word)
-        && !starting.includes(one));
+    // Sorted in one pass, as it's run at each letter typed.
+    const starting = [];
+    const holding = [];
+    for (const one of all) {
+        const lowered = one.toLowerCase();
+        if (lowered.startsWith(word) || lastStep(lowered).startsWith(word)) {
+            starting.push(one);
+        } else if (lowered.includes(word)) {
+            holding.push(one);
+        }
+    }
     return starting.concat(holding);
 }
 
@@ -76,9 +104,12 @@ function offered(places, typed) {
 }
 
 // The place `said` after `in` names among `places`, "" for none: the one
-// written so, a repository's capitals his to leave out, else the only one
-// that goes by it (matching), so a few letters and Return pick it; never
-// one of several, which would be a guess.
+// written so, a repository's capitals his to leave out; else the only one
+// whose last step is written so, as reef is //system/reef though reefer
+// starts the same, which no word of his could pick (a council,
+// 2026-12-10); else the only one that goes by it (matching), so a few
+// letters and Return pick it, as the lines under `in` show it alone;
+// never one of several, which would be a guess.
 function picked(places, said) {
     const word = String(said ?? "").trim();
     if (word === "") {
@@ -89,6 +120,10 @@ function picked(places, said) {
         ?? all.find(one => one.toLowerCase() === word.toLowerCase());
     if (exact !== undefined) {
         return exact;
+    }
+    const stepped = all.filter(one => lastStep(one).toLowerCase() === word.toLowerCase());
+    if (stepped.length === 1) {
+        return stepped[0];
     }
     const going = matching(all, word);
     return going.length === 1 ? going[0] : "";

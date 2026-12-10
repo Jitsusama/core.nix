@@ -69,6 +69,21 @@ Item {
             compare(ran.count, 0, `${key} runs nothing`);
         }
 
+        // A line kept between openings, as the talk line's is, opens on what
+        // it's given and nothing its last opening left.
+        function test_openingAgainLeavesNothingOfTheLastOpening() {
+            line.take("", "in core.nix");
+            keyClick(Qt.Key_Y, Qt.ControlModifier);
+            keyClick(Qt.Key_R, Qt.ControlModifier);
+            compare([line.text, line.away, line.register], ["in core.nix", true, true],
+                "the last opening typed, put its menu away and waited on a register");
+            line.take("", "");
+            compare([line.text, line.caret, line.away, line.register], ["", 0, false, false],
+                "a plain : opens empty, its menu back");
+            line.take(".,.+2", "");
+            compare([line.text, line.caret], [".,.+2", 5], "and on the range it's given");
+        }
+
         function test_escapeDropsTheLineNamingIt() {
             typing("vol");
             keyClick(Qt.Key_Escape);
