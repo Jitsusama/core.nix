@@ -130,6 +130,36 @@ async fn a_sprout_beside_is_answered_once_its_lane_is_present_and_ended_where_it
     assert_eq!(late.held, "3a3a3a3a", "the lane that began, come up late");
 }
 
+/// What a cell asks the worker socket to sprout a lane on tern, in a
+/// tree cut there for a zone.
+fn sprout_on_tern() -> Value {
+    json!({"Sprout": {"words": ["Look"], "on": "tern", "zone": "areas/rows"}})
+}
+
+// A lead's row of 10 December 2026: the person's sprout is answered
+// the address its session is present as, and a cell's own, asked of
+// the worker socket, was answered the room and the hold alone, so the
+// cell that began a lane beside its room had to look for whom it
+// began among the sessions listed. It is answered the address now,
+// as the session this node waited for says it.
+#[tokio::test]
+async fn a_sprout_beside_is_answered_the_address_its_lane_is_present_as() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let _ends = room.asks.ending_as("tern", "7a7a7a7a", None);
+    lane_present(&room.store, "tern", "7a7a7a7a", false);
+    room.read_sessions();
+    assert_eq!(
+        asks_socket(&room, &sprout_on_tern()).await,
+        json!({"Ok": {"Sprouted": {
+            "machine": "tern",
+            "held": "7a7a7a7a",
+            "address": "T7A7A7",
+        }}}),
+        "the address tern's link tells the lane's session as"
+    );
+}
+
 // KP0L6A a5cfb495: a seat could begin a lane on a room beside its own
 // and end none: `holds ID end` asks the node's own socket, which a
 // room's session can't open, and the worker socket ended only the hold
