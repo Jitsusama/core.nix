@@ -62,7 +62,8 @@ Programs run beside the repository rather than built into the command:
   laying the same heads in the same order, `PASSED` onto a main of
   main's own line, and `PASSED` was made, and its pass kept, no more
   than thirty minutes ago, as the tip and the keeper's record are
-  dated: fifteen until the change after 10 December 2026, which the
+  dated: fifteen until the change after 10 December 2026's third,
+  which the
   landing's own type-check of the tip made again, up to five minutes
   where no build is kept, ran two heads past as main moved under it.
   Nothing built the join of those heads with what main gained,
@@ -121,28 +122,40 @@ Programs run beside the repository rather than built into the command:
   before main gained what the tip made again holds, so before main
   moves `land` type-checks that tip itself, laid as a folder in
   `merge-train-check` in the checkout's git folder with the build
-  kept beside it: `nix develop path:TREE -c cargo check --locked
-  --all-targets`, under a minute to about three with a build kept,
-  by what else the machine runs, and three and a half to five with
+  kept beside it: `nix develop path:TREE -c cargo check --color
+  never --locked --all-targets`, under a minute to about three with
+  a build kept, by what else the machine runs, and three and a half to five with
   none. A tip that doesn't type-check doesn't land, and
   `land` says cargo's first error and its place; where cargo can't
   be asked, as with no nix, nothing lands either and `land` names
   the tip made again to build the checks at. Until the change after
-  10 December 2026 such a tip landed with nothing built at it, and
+  10 December 2026's second such a tip landed with nothing built at
+  it, and
   the checks at main were the first to say it didn't build. Cargo's
   words are asked in no colour, since its no is read off them, and
   `land` says that it asks before cargo, which says nothing until it
   ends. One landing at a time lays and checks there: `held` in that
-  folder links to the process holding it, a second landing waits for
-  one that lives, saying so, and takes over from one that is gone.
+  folder links to the process holding it, named by its number and,
+  after a `.`, by when it began, since a number is given again once
+  its process is gone. A second landing waits for one that lives,
+  saying so, and takes over from one that is gone; one that waited
+  reads main again before it asks cargo, and lays its heads once
+  more where main moved meanwhile. A wait of thirty minutes, as long
+  as a pass carries, ends the landing with nothing landed, naming
+  the process that holds the folder; `MERGE_TRAIN_WAITS`, a number
+  of seconds below that, shortens the wait and never lengthens it.
+  A landing lets go of its own hold alone.
   A checkout's first landing is spared the longest of that by a
   build kept there beforehand, as its gate runs: by hand, landing
-  nothing, with `d` that `merge-train-check` folder, `rm -rf
+  nothing, with `d` that `merge-train-check` folder, `mkdir -p
+  "$d"`, `ln -s $$ "$d/held"`, which fails while a landing or
+  another hand holds the folder, and only where it didn't, `rm -rf
   "$d/tree"`, `mkdir -p "$d/tree" "$d/target"`, `git archive
   origin/main | tar -xm -C "$d/tree"`, then in `$d/tree`,
   `CARGO_TARGET_DIR="$d/target" nix develop "path:$d/tree" -c cargo
-  check --locked --all-targets < /dev/null`. Not while a landing
-  runs in that checkout: a hand holds no `held`.
+  check --color never --locked --all-targets < /dev/null`, and last
+  `rm "$d/held"`. A hand that leaves its `held` has every landing of
+  the checkout wait for as long as its shell lives.
   Where
   the gate refuses
   the tip made again for more than its pass, as one raising a list
