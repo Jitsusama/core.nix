@@ -13,9 +13,12 @@
 # another name for that type, an alias or `c_int`, is seen no more
 # than a bare number where it decides. That mycelium's program ends with
 # `status` of how the ask ended, having printed `word` first, is as its
-# src/main.rs read at 80696ff3, and nothing here holds it. Nor is the
-# other thing that ends 64 held: the client ends so on words it can't
-# read as a command, which no arm of the match says. Nor a drop's
+# src/main.rs read at 80696ff3, and nothing here holds it. The other
+# thing that ends 64 is held only as a number: the client ends so on
+# words it can't read as a command, which no arm of the match says, so
+# the constant that reads it too (`client` in `real`) must hold that
+# status whatever its ending comes to; that the client still ends so
+# is as that file read, and nothing here holds it. Nor a drop's
 # status or word: pineapple ends a stop by a keep and asks no drop, so
 # a drop is weighed only where it would be read as a keep. Nor that
 # the crate compiles the file read: its src/lib.rs names it by
@@ -47,9 +50,11 @@
 # no node has said is one for a person to look at.
 { lib }:
 let
-  # What the two files are called where one falls short.
+  # What the two files are called where one falls short, and this one
+  # where its own names do.
   node = "mycelium's src/stop_kept.rs";
   reader = "modules/pineapple/src/pause/carry/node.rs";
+  here = "modules/pineapple/stop-endings.nix";
 
   # One arm of a match on the ways an ask ends, as a pattern a whole line
   # matches: each way it names, a bar between each two and nowhere
@@ -233,12 +238,17 @@ let
   # way an ask ends that it must be the status of. The keep and the
   # unknown have no constant: a keep is a run that ended 0 and said the
   # word, and every status no constant holds is read as a give that
-  # failed where it may have landed, which is what unknown means. The
-  # drop is named so it can be left unweighed. The cases read their
+  # failed where it may have landed, which is what unknown means; one
+  # given a constant is paired in `decided` beside its place. The
+  # drop is named so it can be left unweighed. `client`: each constant
+  # that also reads how the mycelium here ends on words it can't read
+  # as a command, as one from before the act does, and the status that
+  # is, which no arm says. The cases read their
   # stand-ins by names of their own (stop-endings-cases.nix), so a name
   # changed here changes no case, and nothing but the node holds these
-  # to what they name: an ending given two places here is said, and a
-  # drop the node no longer has, but a `drop` moved to another ending
+  # to what they name: a keep that is also the unknown is said, a drop
+  # that is another place's ending, and a drop the node no longer
+  # has, but a `drop` moved to another ending
   # the node has reads as a rename and leaves that ending unweighed.
   # Whoever reviews a change here holds it against mycelium's
   # src/stop_kept.rs.
@@ -254,6 +264,7 @@ let
     keep = "Kept";
     unknown = "Unknown";
     drop = "Dropped";
+    client.UNREAD_HERE = "64";
   };
 
   # Why the two files, read by `names` (as `real` is), don't end an ask
@@ -265,7 +276,9 @@ let
   # Otherwise: a way pineapple decides by with no status or two, or a
   # status other than the constant paired with it holds; a constant not
   # declared or declared as two things; an `i32` constant the reader
-  # declares that is paired with no way; a line of the reader that
+  # declares that is paired with no way and reads nothing of the
+  # client's; a constant that reads how the client ends on words it
+  # can't read holding another status than that; a line of the reader that
   # declares a static of `i32`s, or a constant of them that is neither
   # one plain number nor, under a name the file declares as no number,
   # names alone that it declares as numbers, a line that ends at its
@@ -285,14 +298,20 @@ let
     names: files:
     let
       inherit (names) decided;
-      # Each ending the names give more than one place.
-      places = [
-        names.keep
-        names.unknown
-        names.drop
-      ]
-      ++ lib.attrValues decided;
-      twice = lib.unique (lib.filter (way: lib.count (other: other == way) places > 1) places);
+      # Each ending the names give a place it can't share: a keep that
+      # is the unknown too, and a drop, which is left unweighed, that
+      # is the keep, the unknown or an ending paired with a status. A
+      # keep or an unknown may be paired with a constant of its own.
+      twice = lib.unique (
+        lib.optional (names.keep == names.unknown) names.keep
+        ++ lib.optional (lib.elem names.drop (
+          [
+            names.keep
+            names.unknown
+          ]
+          ++ lib.attrValues decided
+        )) names.drop
+      );
       missing = lib.filter (why: why != null) [
         (if files.node == null then "${node} is missing" else null)
         (if files.reader == null then "${reader} is missing" else null)
@@ -345,8 +364,24 @@ let
         map (groups: lib.elemAt groups 2) (matching (constant "i32" number "([A-Z][A-Z0-9_]*)") lines)
       );
       unpaired = map (name: "${reader} holds ${name}, a status stop-endings.nix pairs with no ending") (
-        lib.filter (name: !(decided ? ${name})) declared
+        lib.filter (name: !(decided ? ${name}) && !(names.client ? ${name})) declared
       );
+      # Each constant that also reads how the client here ends on words
+      # it can't read, where it holds another status than that. One
+      # with no value is said here only where `short` doesn't say it.
+      client = lib.mapAttrsToList (
+        name: status:
+        let
+          held = holds name;
+        in
+        if held ? why then
+          if decided ? ${name} then null else "${reader} ${held.why}"
+        else if held.value != status then
+          "${reader} holds ${name} as ${held.value}, where a mycelium here that reads no act in"
+          + " what it is asked ends ${status}, which ${name} reads too"
+        else
+          null
+      ) names.client;
       # Each line of the reader declaring a constant or a static whose
       # type holds `i32` that is read as neither a status nor a
       # constant of names alone, each a number this file declares, so
@@ -442,19 +477,20 @@ let
               as = lib.attrNames (
                 lib.filterAttrs (name: paired: paired != way && ((holds name).value or null) == value) decided
               );
+              held =
+                "${node} ends ${way} with ${value}," + " which pineapple holds as ${lib.concatStringsSep ", " as}";
+              nought = "a run that ended 0 is a keep to it or a give that failed";
             in
             lib.optional (as != [ ]) (
               # A keep that ends 0 stays a keep: it is the other ending,
               # brought to 0 with its constant, that is seen no longer.
               # No status of 0 is read by a constant, whatever ends so.
               if way == names.keep && value == "0" then
-                "${node} ends ${way} with 0, which pineapple holds as ${lib.concatStringsSep ", " as} too,"
-                + " an ending it then never sees: a run that ended 0 is a keep to it or no answer"
+                "${held} too, where nothing that ends 0 is read by a constant: ${nought}"
               else if value == "0" then
-                "${node} ends ${way} with 0, which pineapple holds as ${lib.concatStringsSep ", " as} and"
-                + " never reads so: a run that ended 0 is a keep to it or no answer"
+                "${held} and never reads so: ${nought}"
               else
-                "${node} ends ${way} with ${value}, which pineapple holds as ${lib.concatStringsSep ", " as}"
+                held
             )
           ) values
         ) (removeAttrs statuses [ names.drop ])
@@ -475,8 +511,9 @@ let
     if twice != [ ] then
       [
         (
-          "the names the two files are read by give ${lib.concatStringsSep ", " twice} more than"
-          + " one place among the keep, the unknown, the drop and the endings paired with a status"
+          "${here} reads by names that give ${lib.concatStringsSep ", " twice} more than one"
+          + " place: the keep and the unknown are two endings, and the drop is neither, nor one"
+          + " paired with a status"
         )
       ]
     else if missing != [ ] then
@@ -488,6 +525,7 @@ let
     else
       lib.filter (why: why != null) (
         lib.mapAttrsToList short decided
+        ++ client
         ++ unpaired
         ++ unseen
         ++ [

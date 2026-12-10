@@ -17,6 +17,7 @@ let
     keep = "Kept";
     unknown = "Unknown";
     drop = "Dropped";
+    client.UNREAD_HERE = "14";
     decided = {
       NOT_ITS_MAKER = "NotItsMaker";
       NO_FOLDER = "NoFolder";
@@ -115,6 +116,12 @@ let
     stood place line "${line}\n${more}";
   node = "mycelium's src/stop_kept.rs";
   reader = "modules/pineapple/src/pause/carry/node.rs";
+  nought = "a run that ended 0 is a keep to it or a give that failed";
+  shared =
+    ways:
+    "modules/pineapple/stop-endings.nix reads by names that give ${ways} more than one place:"
+    + " the keep and the unknown are two endings, and the drop is neither, nor one paired with"
+    + " a status";
   unknown = "Self::Unknown { .. } => 12, // It may have landed.";
   keeps = "Self::Kept | Self::Dropped => 0,";
   word = "Self::Kept => \"held\",";
@@ -162,13 +169,14 @@ let
             keep = "Held";
             unknown = "Unsure";
             drop = "LetGo";
+            inherit (named) client;
           }
           (
             agreeing
             // {
               node =
                 builtins.replaceStrings
-                  [ "Self::Kept | Self::Dropped => 0," "Self::Kept" "Self::Dropped" "Self::Unknown" "Self::Refused" ]
+                  [ keeps "Self::Kept" "Self::Dropped" "Self::Unknown" "Self::Refused" ]
                   [
                     "Self::Held => 0,\n            Self::LetGo => 13,"
                     "Self::Held"
@@ -266,8 +274,8 @@ let
       };
       must = [
         (
-          "${node} ends Kept with 0, which pineapple holds as NO_FOLDER too, an ending it then"
-          + " never sees: a run that ended 0 is a keep to it or no answer"
+          "${node} ends Kept with 0, which pineapple holds as NO_FOLDER too, where nothing"
+          + " that ends 0 is read by a constant: ${nought}"
         )
       ];
     };
@@ -286,17 +294,11 @@ let
       };
       must = [
         (
-          "${node} ends Kept with 0, which pineapple holds as NO_FOLDER, TOO_OLD too, an ending"
-          + " it then never sees: a run that ended 0 is a keep to it or no answer"
+          "${node} ends Kept with 0, which pineapple holds as NO_FOLDER, TOO_OLD too, where"
+          + " nothing that ends 0 is read by a constant: ${nought}"
         )
-        (
-          "${node} ends NoFolder with 0, which pineapple holds as TOO_OLD and never reads so: a"
-          + " run that ended 0 is a keep to it or no answer"
-        )
-        (
-          "${node} ends TooOld with 0, which pineapple holds as NO_FOLDER and never reads so: a"
-          + " run that ended 0 is a keep to it or no answer"
-        )
+        "${node} ends NoFolder with 0, which pineapple holds as TOO_OLD and never reads so: ${nought}"
+        "${node} ends TooOld with 0, which pineapple holds as NO_FOLDER and never reads so: ${nought}"
       ];
     };
     "a node that renamed its drop" = {
@@ -327,19 +329,116 @@ let
       gave = gaining "reader" "const UNREACHED: i32 = 11;" "const UNREACHED: i32 = 11;";
       must = [ ];
     };
-    "names that give two endings two places" = {
+    "names whose keep is the unknown too, and whose drop is paired with a status" = {
       gave = reading (
         named
         // {
-          keep = "Refused";
-          drop = "Unknown";
+          unknown = "Kept";
+          drop = "Refused";
         }
       ) agreeing;
+      must = [ (shared "Kept, Refused") ];
+    };
+    "names whose drop is the keep" = {
+      gave = reading (named // { drop = "Kept"; }) agreeing;
+      must = [ (shared "Kept") ];
+    };
+    "names whose drop is the unknown" = {
+      gave = reading (named // { drop = "Unknown"; }) agreeing;
+      must = [ (shared "Unknown") ];
+    };
+    "names that pair the unknown with a constant of its own" = {
+      gave =
+        reading
+          (
+            named
+            // {
+              decided = named.decided // {
+                UNSURE = "Unknown";
+              };
+            }
+          )
+          (
+            agreeing
+            // {
+              reader = agreeing.reader + "const UNSURE: i32 = 12;\n";
+            }
+          );
+      must = [ ];
+    };
+    "a node that renumbered its unasked, the constant following" = {
+      gave = shorts {
+        node =
+          builtins.replaceStrings [ "Self::Unasked { .. } => 14," ] [ "Self::Unasked { .. } => 24," ]
+            agreeing.node;
+        reader =
+          builtins.replaceStrings [ "const UNREAD_HERE: i32 = 14;" ] [ "const UNREAD_HERE: i32 = 24;" ]
+            agreeing.reader;
+      };
       must = [
         (
-          "the names the two files are read by give Refused, Unknown more than one place among the"
-          + " keep, the unknown, the drop and the endings paired with a status"
+          "${reader} holds UNREAD_HERE as 24, where a mycelium here that reads no act in what it"
+          + " is asked ends 14, which UNREAD_HERE reads too"
         )
+      ];
+    };
+    "a node that renumbered its unasked, read by a constant of its own" = {
+      gave =
+        reading
+          (
+            named
+            // {
+              decided = removeAttrs named.decided [ "UNREAD_HERE" ] // {
+                UNASKED = "Unasked";
+              };
+            }
+          )
+          {
+            node =
+              builtins.replaceStrings [ "Self::Unasked { .. } => 14," ] [ "Self::Unasked { .. } => 24," ]
+                agreeing.node;
+            reader = agreeing.reader + "const UNASKED: i32 = 24;\n";
+          };
+      must = [ ];
+    };
+    "names whose constant for the client's ending the reader doesn't declare" = {
+      gave = reading (named // { client.UNREAD = "14"; }) agreeing;
+      must = [ "${reader} gives no value for UNREAD" ];
+    };
+    "a node whose status is neither public nor const" = {
+      gave = stood "node" "pub const fn status(" "fn status(";
+      must = [ ];
+    };
+    "a node whose word is public to its crate" = {
+      gave = stood "node" "pub const fn word(" "pub(crate) fn word(";
+      must = [ ];
+    };
+    "a node giving a keep two words" = {
+      gave = gaining "node" word "Self::Kept => \"kept\",";
+      must = [ "${node} gives Kept more than one word: held, kept" ];
+    };
+    "a reader declaring its word twice" = {
+      gave = gaining "reader" "const KEPT: &str = \"held\";" "const KEPT: &str = \"kept\";";
+      must = [ "${reader} gives KEPT more than one value: held, kept" ];
+    };
+    "a reader holding a status in plain public" = {
+      gave = stood "reader" "const UNREACHED: i32 = 11;" "pub const UNREACHED: i32 = 11;";
+      must = [ ];
+    };
+    "a reader that gained a status twice alike" = {
+      gave =
+        gaining "reader" "const UNREACHED: i32 = 11;"
+          "const E2BIG: i32 = 19;\nconst E2BIG: i32 = 19;";
+      must = [ "${reader} holds E2BIG, a status stop-endings.nix pairs with no ending" ];
+    };
+    "neither file there" = {
+      gave = shorts {
+        node = null;
+        reader = null;
+      };
+      must = [
+        "${node} is missing"
+        "${reader} is missing"
       ];
     };
     "a node ending a named ending as it ends any failure" = {
@@ -495,22 +594,22 @@ let
     "a node ending two endings pineapple names with one status, a constant with it" = {
       gave = shorts {
         node =
-          builtins.replaceStrings [ "Self::Unasked { .. } => 14," ] [ "Self::Unasked { .. } => 13," ]
+          builtins.replaceStrings [ "Self::NotItsMaker { .. } => 15," ] [ "Self::NotItsMaker { .. } => 13," ]
             agreeing.node;
         reader =
-          builtins.replaceStrings [ "const UNREAD_HERE: i32 = 14;" ] [ "const UNREAD_HERE: i32 = 13;" ]
+          builtins.replaceStrings [ "const NOT_ITS_MAKER: i32 = 15;" ] [ "const NOT_ITS_MAKER: i32 = 13;" ]
             agreeing.reader;
       };
       must = [
-        "${node} ends Refused with 13, which pineapple holds as UNREAD_HERE"
-        "${node} ends Unasked with 13, which pineapple holds as REFUSED"
+        "${node} ends NotItsMaker with 13, which pineapple holds as REFUSED"
+        "${node} ends Refused with 13, which pineapple holds as NOT_ITS_MAKER"
       ];
     };
     "a reader holding two endings by one status" = {
-      gave = stood "reader" "const UNREAD_HERE: i32 = 14;" "const UNREAD_HERE: i32 = 13;";
+      gave = stood "reader" "const NOT_ITS_MAKER: i32 = 15;" "const NOT_ITS_MAKER: i32 = 13;";
       must = [
-        "${reader} holds UNREAD_HERE as 13 where the node ends Unasked with 14"
-        "${node} ends Refused with 13, which pineapple holds as UNREAD_HERE"
+        "${reader} holds NOT_ITS_MAKER as 13 where the node ends NotItsMaker with 15"
+        "${node} ends Refused with 13, which pineapple holds as NOT_ITS_MAKER"
       ];
     };
     "a reader whose word is two words" = {
