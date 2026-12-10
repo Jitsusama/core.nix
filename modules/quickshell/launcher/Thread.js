@@ -76,6 +76,39 @@ function said(all, inSpan, of) {
         + ` ${Math.max(0, whole - ran - waited)}${paged}`;
 }
 
+// How many of a stall's turns are said, each by how long it held the
+// thread: the line stays one a journal shows whole.
+const TURNS_SAID = 8;
+
+// What the shell's loop did across a stall, from `from` to `to`, by the
+// turns that held its thread (`turns`, KeyTimes.heldTurns: each `[began,
+// ended]`, those of 2 ms or more): how many, how long each held it inside
+// the stall, in the order they ran, and what ran in the longest where
+// there were several (`ranIn`, what Pacing.stallSpent says of a span). A
+// stall is the gap between two ticks of a timer, which one long turn makes
+// and so do several short ones the tick was starved behind, Qt's loop
+// running what was posted, then every ready socket, then its timers, in
+// one turn: Joel's openings of 10 Dec 2026 stalled 34 ms a tick after
+// their sources were woken, the thread running through all of it, and the
+// gap alone couldn't tell one hold from many. Nothing where no turn of
+// a millisecond was kept in it.
+function turned(turns, from, to, ranIn) {
+    const held = (turns ?? [])
+        .map(([began, ended]) => [Math.max(began, from), Math.min(ended, to)])
+        .filter(([began, ended]) => Math.round(ended - began) >= 1);
+    if (held.length === 0) {
+        return "";
+    }
+    const lasted = held.map(([began, ended]) => Math.round(ended - began));
+    const more = lasted.length - TURNS_SAID;
+    const each = `${lasted.slice(0, TURNS_SAID).join(", ")} ms`
+        + (more > 0 ? ` and ${more} more` : "");
+    const longest = held.reduce((most, one) => one[1] - one[0] > most[1] - most[0] ? one : most);
+    const ran = held.length > 1 ? ranIn(longest[0], longest[1]) : "";
+    return `; its loop held it in ${held.length} turn${held.length === 1 ? "" : "s"} of ${each}`
+        + (ran === "" ? "" : `, the longest running ${ran}`);
+}
+
 // A span's major page faults as its line ends: none said as none, so it
 // reads apart from a count that couldn't be read, which says nothing.
 function pageFaults(faulted) {
