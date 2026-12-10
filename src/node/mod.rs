@@ -9748,8 +9748,15 @@ fn forage_cells(inner: &Inner, machine: &str, starts: &starts::Starts) -> Vec<fo
     let sessions = inner.state.sessions();
     let starters = starts.starters().but_shared(claims(&sessions));
     // Judged of every session held, whatever machine runs it, so a
-    // cell here is told of its double elsewhere.
-    let doubled = hub::doubles(&sessions);
+    // cell here is told of its double elsewhere, and the one the book
+    // started holds the quest's purpose.
+    let doubled = hub::doubles(&sessions, |session| {
+        session
+            .held
+            .as_deref()
+            .and_then(|held| starters.of(&session.machine, held))
+            .is_some()
+    });
     let mut cells: Vec<forage::Cell> = sessions
         .into_iter()
         .filter(|session| session.machine == machine)

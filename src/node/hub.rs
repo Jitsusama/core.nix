@@ -252,13 +252,19 @@ impl Doubled {
 /// session works on: each is flagged, and none refused. A session lives
 /// while it runs, busy or idle, and its presence doesn't say it parked.
 /// One id is one session wherever it runs, so the two places of a carry
-/// make no double. Its holder is one that declares a subject, as
-/// [`holds`] reads, else any; of several, the least by its machine and
-/// then its id, as [`one_each`] keeps one of a name. Each node judges by
-/// the sessions it holds, so a room that hears no room beside it says
-/// fewer doubles than home, and two nodes may name different holders.
+/// make no double. Its holder is one `booked` says the node's own book
+/// started, since a quest is a presence's own word and any session may
+/// say another's (a security read of 10 December 2026); then one that
+/// declares a subject, as [`holds`] reads, else any; of several, the
+/// least by its machine and then its id, as [`one_each`] keeps one of a
+/// name. Each node judges by the sessions it holds, so a room that
+/// hears no room beside it says fewer doubles than home, and two nodes
+/// may name different holders.
 #[must_use]
-pub fn doubles(sessions: &[Session]) -> HashMap<String, Doubled> {
+pub fn doubles(
+    sessions: &[Session],
+    booked: impl Fn(&Session) -> bool,
+) -> HashMap<String, Doubled> {
     let mut living: HashMap<&str, Vec<&Session>> = HashMap::new();
     for session in sessions
         .iter()
@@ -272,13 +278,9 @@ pub fn doubles(sessions: &[Session]) -> HashMap<String, Doubled> {
         .into_iter()
         .filter(|(_, sessions)| sessions.len() > 1)
         .filter_map(|(quest, sessions)| {
-            let holder = sessions.iter().min_by(|one, other| {
-                (!holds(one), &one.machine, &one.id).cmp(&(
-                    !holds(other),
-                    &other.machine,
-                    &other.id,
-                ))
-            })?;
+            let holder = sessions
+                .iter()
+                .min_by_key(|one| (!booked(one), !holds(one), &one.machine, &one.id))?;
             let mut ids: Vec<String> = sessions.iter().map(|session| session.id.clone()).collect();
             ids.sort();
             let doubled = Doubled {
