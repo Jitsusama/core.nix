@@ -338,9 +338,10 @@ function standing(now) {
 // Whether a session's want is truly on Joel. A yes it waits for, or a run
 // stuck without him, only his keys answer. An action stands only while
 // its quest has something he can do now, since a session's presence
-// mirrors every item it keeps, ready or not. A question from a session
-// another orchestrates is put to its orchestrator, who brings Joel what's
-// his, so it isn't his to answer. Nor is a secret a session asks for, as a
+// mirrors every item it keeps, ready or not. A question is his whoever
+// carries its session, since the harness leads a presence only with a want
+// it marks his (joels.rs says why the rule on who orchestrates it went).
+// A secret a session asks for isn't, as a
 // want: the ask itself is put to him where his yes releases it, here among
 // For You's things to do (modules/secret-asks' Asks.qml) or, once a node is
 // given the command for it, by the node at home, so its want beside that
@@ -354,11 +355,6 @@ function asksJoel(presence, by) {
     if (wants.kind === "action") {
         const names = (presence.owns ?? []).concat(presence.addresses ?? []);
         return names.some(name => by[name] === true);
-    }
-    if (wants.kind === "question") {
-        const orchestrator = presence.orchestratedBy;
-        return typeof orchestrator !== "string" || orchestrator === ""
-            || (presence.addresses ?? []).includes(orchestrator);
     }
     return wants.kind !== SECRET_ASK;
 }

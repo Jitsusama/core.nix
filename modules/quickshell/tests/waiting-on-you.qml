@@ -431,9 +431,9 @@ QtObject {
         expect("an action with nothing ready isn't",
             ["M4RL61", "QGB4ON", "2HN63P"].map(address =>
                 Waiting.asksJoel(presence(address, "action"), by)), [false, false, false]);
-        expect("an orchestrated session's question is its orchestrator's",
+        expect("an orchestrated session's question is Joel's all the same",
             Waiting.asksJoel(presence("20KSI7", "question", { orchestratedBy: "WCJQSG" }), by),
-            false);
+            true);
         expect("the orchestrator's own question is Joel's",
             Waiting.asksJoel(presence("WCJQSG", "question"), by), true);
         expect("as is a lone session's",

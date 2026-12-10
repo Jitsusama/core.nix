@@ -846,7 +846,7 @@ mod tests {
     fn a_want_put_to_someone_else_leaves_needs_you_for_where_its_cell_stands() {
         let asking = |address: &str, state: &str| {
             let mut asking = session(address, state, "session");
-            asking["held"]["wants"] = json!("question");
+            asking["held"]["wants"] = json!("action");
             asking
         };
         let seen = |top: &[Value], names: &[&str], counts: Value| {
@@ -881,7 +881,7 @@ mod tests {
                 json!({"needs-you": 0, "stuck": 0, "moving": 0, "quiet": 0, "dormant": 1}),
                 json!({"needs-you": 1, "stuck": 0, "moving": 1, "quiet": 0, "dormant": 0}),
             ],
-            "a question to its orchestrator wears no mark of Joel's, so the network doesn't say \
+            "an action he can't do now wears no mark of Joel's, so the network doesn't say \
              it needs him; a lead asking so, marked for its member here, counts that one want once"
         );
     }
@@ -890,7 +890,7 @@ mod tests {
     fn a_marked_lead_with_a_want_of_its_own_counts_once_where_the_node_put_it() {
         let mut lead = session("KELP01", "working", "orchestration");
         lead["held"]["anyWaitsOnJoel"] = json!(true);
-        lead["held"]["wants"] = json!("question");
+        lead["held"]["wants"] = json!("action");
         let counts = json!({"needs-you": 1, "stuck": 0, "moving": 1, "quiet": 0, "dormant": 0});
         let team = record(
             "repo.world",
@@ -902,7 +902,7 @@ mod tests {
         let seen = as_marked(&team, &sessions(&[lead]));
         assert_eq!(
             seen["counts"], counts,
-            "the node counted its question to its orchestrator as needing Joel, so its mark for \
+            "the node counted its action, not his to do now, as needing Joel, so its mark for \
              one under it adds nothing and moving stays moving"
         );
     }

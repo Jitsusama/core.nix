@@ -140,8 +140,8 @@ Singleton {
     // Those waiting on Joel, as each says while it does: { kind, since,
     // said }, kind a question, an approval, blocked or an action, and only
     // while it's truly his (Waiting.js): an action while its quest has
-    // something he can do now, and a question only from a session no
-    // other orchestrates. The oldest first, those asking at once by
+    // something he can do now, and a question whoever carries its
+    // session. The oldest first, those asking at once by
     // address (Waiting.js's askedBefore). One parked still wants him:
     // its presence keeps its want while its process gives back its memory
     // (the harness's peer.ts), so it waits in For You until he answers.
@@ -5438,7 +5438,7 @@ Singleton {
 
     // Whether a session's want is truly on Joel, rather than one its
     // presence mirrors from a file of things he can't do yet, or a
-    // question put to its orchestrator.
+    // secret asked for, which is put to him elsewhere.
     function asks(session) {
         return session.presence !== null
             && Waiting.asksJoel(session.presence, WaitingOnYou.standing);

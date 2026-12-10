@@ -56,8 +56,13 @@ const SECRET_ASK: &str = "secret-ask";
 /// waits for, or a run stuck without him, only his keys answer. An action
 /// stands only while its quest, or the session itself, has something he
 /// can do now (`joel_can`), since a presence mirrors every item it keeps,
-/// ready or not. A question from a session another orchestrates is put
-/// to its orchestrator, who brings Joel what's his. A secret a session
+/// ready or not. A question is his whoever carries its session: the
+/// harness keeps in the one want a presence leads with only what it marks
+/// his (`forPerson`, its lib/mesh/want.ts), so one standing there is
+/// already its verdict, and the rule on who orchestrates a session that
+/// once stood here too put every such question to its orchestrator
+/// alone (Joel, 2026-12-10: "we should have those cells speaking to us
+/// instead of you"). A secret a session
 /// asks for is never his as a want: the ask itself is put to him where his
 /// yes releases it, a session here's as one of For You's things to do
 /// (modules/secret-asks' Asks.qml) and one on another machine's by a node
@@ -86,13 +91,6 @@ pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
         Some("action") => names("owns")
             .chain(names("addresses"))
             .any(|name| joel_can.contains(name)),
-        Some("question") => {
-            let orchestrator = presence
-                .get("orchestratedBy")
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            orchestrator.is_empty() || names("addresses").any(|address| address == orchestrator)
-        }
         Some(SECRET_ASK) => false,
         _ => true,
     }
@@ -166,7 +164,7 @@ mod tests {
     }
 
     #[test]
-    fn a_question_is_joels_only_from_one_none_orchestrates() {
+    fn a_question_is_joels_whoever_carries_its_session() {
         let asked = |orchestrator: Value| {
             let presence = json!({"wants": {"kind": "question"}, "addresses": ["P"],
                 "orchestratedBy": orchestrator});
@@ -174,7 +172,10 @@ mod tests {
         };
         assert!(asked(Value::Null), "an orchestrator's own");
         assert!(asked(json!("P")), "one orchestrating itself");
-        assert!(!asked(json!("O")), "put to its orchestrator");
+        assert!(
+            asked(json!("O")),
+            "one another orchestrates, its question his all the same"
+        );
     }
 
     #[test]
