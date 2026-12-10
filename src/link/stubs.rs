@@ -482,6 +482,12 @@ pub struct Linked {
     /// `there`, for that one frame. None while no frame is heard,
     /// and where it passed no facts of the other end's own.
     pub passed: Option<BTreeSet<String>>,
+    /// Those that the other end's own facts still waiting to be
+    /// heard name, while facts of its are heard: the sweep of what
+    /// it told of machines it links no longer spares their rows, for
+    /// that one frame, and `there` is kept as the facts heard say.
+    /// None while no facts are heard.
+    pub waiting: Option<BTreeSet<String>>,
     /// Whether the log was told that some it said were dropped, so it
     /// is said once for as long as the link stands.
     pub dropped: bool,

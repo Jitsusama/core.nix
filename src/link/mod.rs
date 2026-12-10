@@ -2329,8 +2329,14 @@ async fn run_paced(
                         // this one frame ([`facts_passed`]).
                         end.linked.passed = (queued.passed())
                             .and_then(|said| stubs::links_said(&end.other, said));
+                        // And facts heard take no row of a machine
+                        // that this end's facts still waiting name
+                        // ([`Waiting::links_waiting`]).
+                        let sweeps = end.tells_shown.is_some() && matches!(frame, Frame::Machine(_));
+                        end.linked.waiting = sweeps.then(|| queued.links_waiting(&end.other));
                         let heard = end.hear(frame, &mut writing).await;
                         end.linked.passed = None;
+                        end.linked.waiting = None;
                         heard
                     }
                     Some(Err(error)) => Err(error),
@@ -2582,6 +2588,22 @@ impl Waiting {
             _ => None,
         }
     }
+
+    /// The machines that the facts of the end `other` still waiting
+    /// name as ones it links itself, each as an end that hears them
+    /// keeps them ([`stubs::links_said`]): facts that name another
+    /// machine lend none. A word of a session said after such facts
+    /// was listed by them ahead of facts said before ([`facts_passed`]),
+    /// so facts heard meanwhile take no row of a machine these name.
+    /// Looked through whole at each facts heard, among the
+    /// [`FRAMES_LOOKED_THROUGH`] a pull takes off the link.
+    fn links_waiting(&self, other: &str) -> BTreeSet<String> {
+        let own = self.frames.iter().filter_map(|frame| match frame {
+            Ok(Frame::Machine(said)) => stubs::links_said(other, said),
+            _ => None,
+        });
+        own.flatten().collect()
+    }
 }
 
 /// What became of the shares and facts held past their turn for an
@@ -2724,10 +2746,13 @@ async fn pull(
 
 /// Where in `queued` the facts stand that the frame [`next_waiting`]
 /// takes next was said after, where that frame is what an end says
-/// of a session and is taken ahead of them: the last facts before
-/// it, which are the ones heard next where no share or handover
-/// stands between ([`taken_at`]). None where it is taken in its
-/// turn, passes no facts, or is another kind of frame.
+/// of a session, whole or as what moved of it, and is taken ahead
+/// of them: the last facts before it, which are the ones heard
+/// next where no share or handover stands between ([`taken_at`]).
+/// Where one does, older facts are heard first and take no row of
+/// a machine these name ([`Waiting::links_waiting`]). None where
+/// it is taken in its turn, passes no facts, or is another kind of
+/// frame.
 ///
 /// A room says which machines it links in its facts and then who
 /// lives on them, and a word of a session on one is weighed by the
@@ -2737,9 +2762,17 @@ async fn pull(
 /// times in 36 minutes, and each session was in no list until its
 /// room said it again. The order stays, since a steer and an
 /// answer lean on it; the word is weighed by the facts it passed.
+/// What moved of a session is made whole and weighed as its whole
+/// word is ([`patch::Heard::whole`]), so it passes facts the same
+/// way: left out, it was weighed by the links heard before and
+/// took off the row the whole word had just listed.
 fn facts_passed(queued: &VecDeque<io::Result<Frame>>) -> Option<usize> {
     let at = taken_ahead(queued, shares_and_facts);
-    if !matches!(queued.get(at), Some(Ok(Frame::Presence { .. }))) {
+    let of_a_session = matches!(
+        queued.get(at),
+        Some(Ok(Frame::Presence { .. } | Frame::Patch { .. }))
+    );
+    if !of_a_session {
         return None;
     }
     queued
@@ -13236,9 +13269,16 @@ impl<S: Store> End<S> {
         }
         let relinked = links != self.linked.there;
         self.linked.there = links;
-        // What it told of a machine it links no longer leaves the list.
+        // What it told of a machine it links no longer leaves the
+        // list, whatever else becomes of these facts, but for one
+        // its own facts still waiting name: a word said after those
+        // was listed by them ahead of these, and they, or newer in
+        // their place, are heard after and sweep in their turn.
         if let Some(teller) = &self.tells_shown {
-            teller.keep_only(&self.linked.there);
+            match &self.linked.waiting {
+                Some(waiting) => teller.keep_only(&(&self.linked.there | waiting)),
+                None => teller.keep_only(&self.linked.there),
+            }
         }
         said.state = Readiness::Ready;
         // Stopped is said by this node's way in to it, never by the
