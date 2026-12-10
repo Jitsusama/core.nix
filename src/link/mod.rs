@@ -18412,6 +18412,94 @@ mod tests {
         );
     }
 
+    // A pull takes back the word the pull before it left. With a
+    // share, facts, sixteen stubs, newer facts and a stub waiting,
+    // the sixteenth stub leaves word of the first facts by where
+    // they stand; the share is then taken in its turn, and where
+    // they stood the newer facts stand now. The share's pull leaves
+    // word of none: no case held that, since each one that took a
+    // frame in its turn left nothing standing where the word of
+    // the pull before pointed.
+    #[tokio::test]
+    async fn a_pull_that_takes_a_share_in_its_turn_leaves_word_of_no_facts_that_moved_up() {
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        let share = want_of("QEST-20261126-SKIFF1", "README.md");
+        let newer = linking(&kestrel, &["tern", "wren"]);
+        let last = stub_of_terns("tern99");
+        let stubs = (0..HEARD_AHEAD_MOST).map(|nth| stub_of_terns(&format!("tern{nth:02}")));
+        let said: Vec<Frame> = [share.clone(), linking(&kestrel, &["tern"])]
+            .into_iter()
+            .chain(stubs)
+            .chain([newer.clone(), last.clone()])
+            .collect();
+        // The first facts are left out for the newer, so one fewer
+        // is pulled than was said.
+        let heard = said.len() - 1;
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        for frame in said {
+            sender.send(Ok(frame)).expect("sent");
+        }
+        let mut queued = Waiting::default();
+        let mut pulled = Vec::new();
+        for _ in 0..heard {
+            let frame = pull(&mut queued, &mut frames, false)
+                .await
+                .expect("a frame")
+                .expect("read");
+            let passed = queued.passed().map(|facts| facts.links.clone());
+            pulled.push((frame, passed));
+        }
+
+        let (ahead, rest) = pulled.split_at(HEARD_AHEAD_MOST);
+        assert!(
+            ahead
+                .iter()
+                .all(|(frame, passed)| matches!(frame, Frame::Presence { .. })
+                    && *passed == Some(owned(&["tern"]))),
+            "each stub heard ahead passed the first facts: {ahead:?}"
+        );
+        assert_eq!(
+            rest,
+            [
+                (share, None),
+                (last, Some(owned(&["tern", "wren"]))),
+                (newer, None),
+            ],
+            "the share, due, passed none; the last stub passed the newer facts"
+        );
+        assert!(queued.frames.is_empty(), "and the first facts are left out");
+    }
+
+    // What a sweep is lent is each machine that facts of the end's
+    // own, still waiting, name: those of every one of them, whatever
+    // parts them, and none that facts under another machine's name
+    // say. Until this only the node's cases reached it, and none had
+    // two of the end's own facts waiting that named different
+    // machines.
+    #[test]
+    fn the_links_waiting_are_those_of_each_of_the_ends_own_facts_and_of_no_other_machines() {
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        let heron = facts::measure("heron", &facts::Sources::nowhere());
+        let said = [
+            linking(&kestrel, &["tern"]),
+            want_of("QEST-20261126-SKIFF1", "README.md"),
+            linking(&kestrel, &["tern", "wren"]),
+            want_of("QEST-20261126-SKIFF1", "PLAN.md"),
+            linking(&heron, &["gull"]),
+            stub_of_terns("tern01"),
+        ];
+        let queued = Waiting {
+            frames: said.into_iter().map(Ok).collect(),
+            ..Waiting::default()
+        };
+
+        assert_eq!(
+            queued.links_waiting("kestrel"),
+            BTreeSet::from(["tern".to_owned(), "wren".to_owned()]),
+            "each machine kestrel's own facts name, and not heron's gull"
+        );
+    }
+
     // On 2026-11-26 starts asked of a cloud machine ran there, but their
     // answers waited behind hundreds of shares, each an act on a loaded
     // disk, until the asker gave up on them.
