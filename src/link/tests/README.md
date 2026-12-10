@@ -27,6 +27,11 @@ grow no further:
 - `other_words_narrowed.rs`: which of them are counted, the kept word
   bare of its label alone, and the count said by the clock while the
   link stands.
+- `twice_kept.rs`: what the node keeps of a link's word of those it
+  holds twice, the least to the bound and a count of the rest, least
+  first by machine; and that a word kept before its while counts its
+  while anew.
 - `twice_said.rs`: a far machine's living word of a session this
   machine holds, living or parked here. One refused past the while a
-  word may take to move is said to the node, as a set, as it changes.
+  link waits on a moving word is said to the node, as a set, as it
+  changes.
