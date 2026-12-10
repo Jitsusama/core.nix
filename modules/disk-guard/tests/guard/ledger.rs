@@ -3,7 +3,7 @@ use disk_guard::ledger::Grown;
 use disk_guard::ledger::{Entry, Growth, Rested, last, load};
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const GIB: u64 = 1 << 30;
 const HOUR: f64 = 3600.0;
@@ -156,6 +156,22 @@ fn a_place_whose_name_isnt_utf8_is_kept_and_found_again() {
         [(odd.clone(), 4 * GIB)],
         "its size wasn't found again by its name"
     );
+    // Short by a folder, it is kept apart under the same name.
+    let none = Rested::new();
+    disk_guard::ledger::record(
+        dir.path(),
+        2.5 * DAY,
+        &measured(5 * GIB),
+        &[&odd.path],
+        &none,
+    )
+    .unwrap_or_else(|error| panic!("the ledger was refused a short size: {error}"));
+    let (_, short, _) = last(dir.path(), vec![odd.clone()]).expect("the ledger kept no measure");
+    assert_eq!(
+        short,
+        [(odd.clone(), 5 * GIB)],
+        "its size short by a folder wasn't found again by its name"
+    );
     assert_eq!(
         grew.grew.get(&odd.path).map(|growth| growth.bytes),
         Some(3 * GIB),
@@ -217,8 +233,8 @@ fn a_size_short_by_a_folder_is_said_by_a_guard_started_again_and_read_for_no_gro
     };
     record(state, DAY, &sized(&[("/a", GIB), ("/b", GIB)])).unwrap();
     let at = DAY + 2.0 * HOUR;
-    let (whole, short) = (sized(&[("/a", 3 * GIB)]), sized(&[("/b", 9 * GIB)]));
-    let grew = disk_guard::ledger::record(state, at, &whole, &short, &none).unwrap();
+    let both = sized(&[("/a", 3 * GIB), ("/b", 9 * GIB)]);
+    let grew = disk_guard::ledger::record(state, at, &both, &[Path::new("/b")], &none).unwrap();
     let grown = Growth {
         bytes: 2 * GIB,
         over: 2.0 * HOUR,
@@ -231,14 +247,27 @@ fn a_size_short_by_a_folder_is_said_by_a_guard_started_again_and_read_for_no_gro
     let (_, said, noted) = last(state, places().collect()).expect("the ledger kept the measure");
     assert_eq!(
         (said, noted.grew),
-        (sized(&[("/a", 3 * GIB), ("/b", 9 * GIB)]), only_a),
+        (both, only_a),
         "a guard started again doesn't say a short size, or says it grew"
     );
     // The short one is the earliest of its day: nothing grows from it.
     let fresh = tempfile::tempdir().unwrap();
     let state = fresh.path();
     let short = sized(&[("/a", GIB), ("/b", GIB)]);
-    disk_guard::ledger::record(state, DAY, &[], &short, &none).unwrap();
+    let each = [Path::new("/a"), Path::new("/b")];
+    disk_guard::ledger::record(state, DAY, &short, &each, &none).unwrap();
+    // As both guards read it: an entry that sized nothing whole still
+    // holds its `sizes`, without which neither reads the ledger at all.
+    let kept = fs::read_to_string(state.join(disk_guard::ledger::FILE)).unwrap();
+    let kept: serde_json::Value = serde_json::from_str(&kept).unwrap();
+    assert_eq!(
+        (&kept[0]["sizes"], &kept[0]["short"]),
+        (
+            &serde_json::json!({}),
+            &serde_json::json!({ "/a": GIB, "/b": GIB })
+        ),
+        "an entry that sized nothing whole isn't kept as both guards read one: {kept}"
+    );
     let (_, said, _) = last(state, places().collect()).expect("the ledger kept the measure");
     assert_eq!(
         said, short,
@@ -276,6 +305,11 @@ fn a_guard_started_again_reads_when_each_rested_size_is_of_from_the_measure_itse
         (&kept[0].get("rested"), &kept[1]["rested"]),
         (&None, &serde_json::json!({ "/a": 0.5 * DAY })),
         "a measure that rested none keeps no such key: {kept}"
+    );
+    assert_eq!(
+        (kept[0].get("short"), kept[1].get("short")),
+        (None, None),
+        "a measure that left no place short keeps no such key: {kept}"
     );
     // A measure after it that rested none says no day, whatever the
     // one before it rested.

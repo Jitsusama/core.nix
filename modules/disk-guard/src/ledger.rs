@@ -99,19 +99,23 @@ pub fn load(state: &Path) -> Vec<Entry> {
         .unwrap_or_default()
 }
 
-/// Keeps the measurement `measured`, taken at `at`, with each place a
-/// fault left `short` by a folder and when the size of each place it
-/// `rested` is of, letting go of those past two days, and says how much
-/// each place sized whole grew.
+/// Keeps the measurement `measured`, taken at `at`, with when the size
+/// of each place it `rested` is of, letting go of those past two days,
+/// and says how much each place sized whole grew. A place at one of the
+/// paths `short` was left short by a folder: its size is kept apart
+/// here, so no caller files one among the whole, or in both.
 pub fn record(
     state: &Path,
     at: f64,
     measured: &[(Place, u64)],
-    short: &[(Place, u64)],
+    short: &[&Path],
     rested: &Rested,
 ) -> io::Result<Grown> {
     let mut entries = load(state);
-    let grew = grown(&entries, at, measured, rested);
+    let hid = |place: &Place| short.iter().any(|path| *path == place.path);
+    let (short, measured): (Vec<_>, Vec<_>) =
+        measured.iter().cloned().partition(|(place, _)| hid(place));
+    let grew = grown(&entries, at, &measured, rested);
     entries.retain(|entry| at - entry.at <= KEPT);
     let by_path = |sized: &[(Place, u64)]| {
         let paths = sized.iter();
@@ -121,8 +125,8 @@ pub fn record(
     };
     entries.push(Entry {
         at,
-        sizes: by_path(measured),
-        short: by_path(short),
+        sizes: by_path(&measured),
+        short: by_path(&short),
         rested: rested.clone(),
     });
     state::save(&state.join(FILE), &entries)?;

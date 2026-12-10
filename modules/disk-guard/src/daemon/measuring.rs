@@ -81,13 +81,20 @@ impl Handed {
         // too, so there it runs as it is.
         #[cfg(target_os = "linux")]
         crate::commands::idle();
-        self.measure_by(places, &crate::holders::size)
+        self.measure_by(places, &crate::holders::size, &mut std::io::stderr())
     }
 
     /// Measures `places`, each walked by `size`, and keeps what the
     /// measure found: the sizes for the status, short ones among them,
-    /// and the ledger's entry, which keeps a short size apart.
-    fn measure_by(self, places: Vec<crate::holders::Place>, size: &crate::holders::Walk) -> Gave {
+    /// and the ledger's entry, which keeps a short size apart. It says
+    /// in `log`, the guard's, which places weren't sized whole and why:
+    /// nothing else names them.
+    fn measure_by(
+        self,
+        places: Vec<crate::holders::Place>,
+        size: &crate::holders::Sizing,
+        log: &mut dyn std::io::Write,
+    ) -> Gave {
         let walk = Walk::start();
         let boot = crate::subvolume::boot();
         let asking = Asking {
@@ -103,7 +110,7 @@ impl Handed {
             return (walk.end(), None);
         };
         if let Some(line) = crate::holders::left_short(&whole.short) {
-            say!("disk-guard: {line}");
+            crate::tell(log, format_args!("disk-guard: {line}"));
         }
         // A ledger that won't write leaves the holders unsaid only in
         // how much they grew, and a guard started again without the
@@ -112,7 +119,7 @@ impl Handed {
         // growth.
         let grew = whole.record(&self.state, self.now);
         let grew = grew.unwrap_or_else(|error| {
-            say!("disk-guard: keeping the ledger: {error}");
+            crate::tell(log, format_args!("disk-guard: keeping the ledger: {error}"));
             crate::ledger::Grown::new()
         });
         let ended = Ended {
@@ -332,11 +339,21 @@ mod tests {
             counted.miss(OsStr::new("Caches"), &answered);
             Ok(7)
         };
-        let (_, ended) = handed.measure_by(vec![place.clone()], &size);
+        let mut log = Vec::new();
+        let (_, ended) = handed.measure_by(vec![place.clone()], &size, &mut log);
         assert_eq!(
             ended.map(|ended| ended.short),
             Some(1),
             "the measure's line doesn't count the place a fault left short"
+        );
+        // The log alone names the place and what its walk left out.
+        let said = String::from_utf8(log).unwrap();
+        let named = format!("{}: it left out \"Caches\": ", crate::quoted(&folder));
+        assert!(
+            said.starts_with("disk-guard: the measure of what holds the disks couldn't size 1 ")
+                && said.contains(&named)
+                && said.lines().count() == 1,
+            "the guard's log doesn't say which place was left short, and by what: {said}"
         );
         let said = measured.lock().unwrap().take();
         assert_eq!(

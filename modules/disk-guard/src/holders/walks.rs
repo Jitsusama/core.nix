@@ -26,8 +26,8 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
-/// What walks an open place for its size, until told to stop.
-pub type Walk<'a> = dyn Fn(&Dir, &mut Counted, &dyn Fn() -> bool) -> Result<u64, NoSize> + 'a;
+/// What sizes an open place by walking it, until told to stop.
+pub type Sizing<'a> = dyn Fn(&Dir, &mut Counted, &dyn Fn() -> bool) -> Result<u64, NoSize> + 'a;
 
 /// The walk a measure makes of a place: its size as `Dir::size_until`
 /// gives it.

@@ -21,7 +21,7 @@ use std::time::Instant;
 
 mod walks;
 pub use walks::{
-    CLEARS, COSTLY, Clears, LastWalk, RESTS, SAID, SLOW, Unkept, Walk, forget, left_short, size,
+    CLEARS, COSTLY, Clears, LastWalk, RESTS, SAID, SLOW, Sizing, Unkept, forget, left_short, size,
     took,
 };
 
@@ -271,7 +271,7 @@ pub struct Asking<'a> {
     /// Whether to end at the next folder, as a writers' hold has it.
     pub stop: &'a dyn Fn() -> bool,
     /// What walks an open place for its size: `size`, but for a case.
-    pub size: &'a Walk<'a>,
+    pub size: &'a Sizing<'a>,
     /// What its thread has read from the disk so far, where that's told.
     pub read: &'a dyn Fn() -> Option<u64>,
     /// Each path a clear took from, with when.
@@ -307,13 +307,12 @@ impl Measured {
     /// ledger keeps such a size apart, for a guard started again to
     /// say as this one does.
     pub fn record(&self, state: &Path, at: f64) -> std::io::Result<crate::ledger::Grown> {
-        let hid = |path: &Path| self.short.iter().any(|(place, _)| place == path);
-        let (short, whole): (Vec<_>, Vec<_>) = self
-            .sized
+        let short: Vec<&Path> = self
+            .short
             .iter()
-            .cloned()
-            .partition(|(place, _)| hid(&place.path));
-        crate::ledger::record(state, at, &whole, &short, &self.rested)
+            .map(|(place, _)| place.as_path())
+            .collect();
+        crate::ledger::record(state, at, &self.sized, &short, &self.rested)
     }
 }
 

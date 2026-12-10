@@ -115,8 +115,15 @@ fn a_place_a_fault_left_with_no_size_isnt_said_to_have_grown_once_it_is_sized() 
     short.record(&state, THEN).unwrap();
     let entries = ledger::load(&state);
     assert!(
-        entries.len() == 1 && !entries[0].sizes.contains_key(&first),
+        entries.len() == 1
+            && !entries[0].sizes.contains_key(&first)
+            && !entries[0].short.contains_key(&first),
         "the ledger kept a size for a place that had none: {entries:?}"
+    );
+    let (_, said, _) = ledger::last(&state, places(&config)).expect("the ledger kept the measure");
+    assert!(
+        said.iter().all(|(place, _)| place.path != first),
+        "a guard started again says a size for a place that had none: {said:?}"
     );
     // Another place grows meanwhile, so growth is told at all here.
     grow(&root, "src/app/more", 64);
@@ -227,7 +234,14 @@ fn a_place_that_opens_again_is_spared_by_the_stamp_kept_and_walked_once_that_mov
     // It changes while it won't open: what was kept is of a subvolume
     // that moved on, and no measure says it.
     swap(&app, &aside, false);
-    disk.measure_of(all.clone(), &mut kept, THEN + 3.0 * HOUR);
+    let unopened = disk.measure_of(all.clone(), &mut kept, THEN + 3.0 * HOUR);
+    assert!(
+        unopened.sized.iter().all(|(place, _)| place.path != app)
+            && unopened.short.iter().any(|(place, _)| *place == app)
+            && kept.places.get(&app).copied() == keep,
+        "a place spared before it wouldn't open was given a size, or what was kept let go: \
+         {unopened:?}"
+    );
     swap(&app, &aside, true);
     grow(&root, "src/app/more", 64);
     let now = [("app", stamp(259, 41))];
