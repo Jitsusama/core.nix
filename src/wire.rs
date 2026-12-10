@@ -2460,6 +2460,14 @@ pub enum Response {
         stopped: bool,
         /// The newest starts.
         newest: Vec<serde_json::Value>,
+        /// How that stop, or its resume, stands with each machine a
+        /// link there reaches and each room a word is kept of, in
+        /// the order of their names ([`crate::starts_of::Reached`]).
+        /// Left out where there is none, so a node told no stop
+        /// answers as one from before 10 December 2026 does, which
+        /// names none; a reader from before then drops it unread.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        rooms: Vec<crate::starts_of::Reached>,
     },
     /// The machines named rooms for agents to share, after the act asked.
     Rooms {

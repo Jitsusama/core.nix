@@ -21,15 +21,21 @@
 //! later, never turns their answer into a failure. Nothing is asked
 //! by time: a room is asked as the person says their word and as a
 //! link takes its asks, and never else.
+//!
+//! The person's answer names each machine the stop has to do with
+//! and how it stands there ([`Rooms::listed`]), so a room the stop
+//! hasn't reached is named to them and not to the log alone: the
+//! stop's own answer says each is asked, and their list says how
+//! each ask ended.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::io;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use super::Shared;
-use crate::starts_of::Ended;
+use crate::starts_of::{Ended, Reached, Stands};
 use crate::store::Store;
 use crate::take::told;
 use crate::wire::StartsAct;
@@ -77,6 +83,51 @@ enum ByName {
     Unowed,
 }
 
+/// How the ask last put to a room fared, which the person's list
+/// names ([`Rooms::listed`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Fared {
+    /// Put to the room's link, and not ended.
+    Asking,
+    /// The room said its starts are stopped, at this node's word
+    /// now or before.
+    Ours,
+    /// The room said its starts stood stopped, by another word.
+    Left,
+    /// The room said its starts are let go.
+    LetGo,
+    /// The ask ended without the room's saying so, in `word`
+    /// ([`Ended::word`]); `again` where that says nothing of the
+    /// room, as an ask unanswered or put to no link, so the
+    /// person's next word here has it asked once more.
+    Untold { word: &'static str, again: bool },
+}
+
+impl Fared {
+    /// An ask that `ended` without the room's saying what was hoped
+    /// of it.
+    const fn untold(ended: &Ended) -> Self {
+        let again = matches!(ended, Ended::Unknown { .. } | Ended::Unreached { .. });
+        let word = ended.word();
+        Self::Untold { word, again }
+    }
+
+    /// Whether the ask's ending said how the room stands, or that
+    /// it takes none from here.
+    const fn known(self) -> bool {
+        !matches!(self, Self::Asking | Self::Untold { again: true, .. })
+    }
+
+    /// The word the ask ended in, where the room didn't say what
+    /// was hoped of it.
+    fn word(self) -> Option<String> {
+        match self {
+            Self::Untold { word, .. } => Some(word.to_owned()),
+            _ => None,
+        }
+    }
+}
+
 /// What is kept, under one lock.
 #[derive(Debug, Default)]
 struct Kept {
@@ -110,10 +161,11 @@ struct Kept {
 struct Put {
     link: u64,
     said: u64,
-    /// Whether the ask's ending said how the room stands, or that
-    /// it takes none from here. Where it didn't, the person's next
-    /// word here has the room asked once more, changed or not.
-    known: bool,
+    /// How the ask fared. Where its ending didn't say how the room
+    /// stands, or that it takes none from here ([`Fared::known`]),
+    /// the person's next word here has the room asked once more,
+    /// changed or not.
+    fared: Fared,
 }
 
 /// The rooms the person's stop here reaches, kept beside the stop's
@@ -224,7 +276,7 @@ impl Rooms {
     fn reach(&self, stands: bool) -> io::Result<()> {
         let mut kept = self.lock();
         if kept.reaching == stands {
-            kept.asked.retain(|_, put| put.known);
+            kept.asked.retain(|_, put| put.fared.known());
             return Ok(());
         }
         kept.reaching = stands;
@@ -255,17 +307,87 @@ impl Rooms {
             },
             (false, Some(Whose::Ours)) => Owed::Resume,
         };
-        let known = false;
-        (kept.asked).insert(machine.to_owned(), Put { link, said, known });
+        let fared = Fared::Asking;
+        (kept.asked).insert(machine.to_owned(), Put { link, said, fared });
         Some((owed, said))
     }
 
-    /// Keeps that how the ask put to `link` of `machine` under the
-    /// word `said` ended is known, so the person's next word here
-    /// asks it nothing more.
-    fn known(&self, machine: &str, link: u64, said: u64) {
-        let known = true;
-        (self.lock().asked).insert(machine.to_owned(), Put { link, said, known });
+    /// Keeps how the ask put to `link` of `machine` under the word
+    /// `said` `fared`. One whose ending is known is kept whatever
+    /// stands, so the person's next word here asks the room nothing
+    /// more; one whose ending isn't is kept only where the room
+    /// still stands as put so, since the person's word said again
+    /// meanwhile has it asked once more.
+    fn fared(&self, machine: &str, link: u64, said: u64, fared: Fared) {
+        let mut kept = self.lock();
+        let put = Put { link, said, fared };
+        if fared.known() {
+            kept.asked.insert(machine.to_owned(), put);
+        } else if let Some(stands) = (kept.asked.get_mut(machine))
+            .filter(|stands| (stands.link, stands.said) == (link, said))
+        {
+            *stands = put;
+        }
+    }
+
+    /// How the person's stop said here, or its resume, stands with
+    /// each machine it has to do with, in the order of their names:
+    /// while the stop stands, each machine `reached` now, by the
+    /// link numbered so, each put an ask under that stop, in reach
+    /// still or not, and each room a word is kept of; once it is
+    /// resumed, each room still owed that resume; and so none
+    /// where no stop was said and nothing is kept. A room this
+    /// machine made that no link has reached since the stop was
+    /// said, or since the node started, is known to nothing here
+    /// and so is not named.
+    ///
+    /// A room reads by how the ask last put to it under the word
+    /// that stands fared, which is kept in memory alone. So a
+    /// machine reached by another link than it was put through, or
+    /// put nothing yet, reads as asked, which it is about to be;
+    /// and a room kept by a node before this one, with no link to
+    /// ask it through, reads as not known stopped.
+    fn listed(&self, reached: &[(String, u64)]) -> Vec<Reached> {
+        let kept = self.lock();
+        let links: HashMap<&str, u64> = (reached.iter())
+            .map(|(machine, link)| (machine.as_str(), *link))
+            .collect();
+        let mut machines: BTreeSet<&str> = kept.rooms.keys().map(String::as_str).collect();
+        if kept.reaching {
+            let put = (kept.asked.iter()).filter(|(_, put)| put.said == kept.said);
+            machines.extend(put.map(|(machine, _)| machine.as_str()));
+            machines.extend(links.keys());
+        }
+        let stands = |machine: &str| {
+            let fared = (kept.asked.get(machine))
+                .filter(|put| put.said == kept.said)
+                .filter(|put| links.get(machine).is_none_or(|link| *link == put.link))
+                .map(|put| put.fared);
+            let untold = |word: &str| (Stands::Untold, Some(word.to_owned()));
+            let (stands, ended) = match (kept.reaching, kept.rooms.get(machine)) {
+                (_, Some(Whose::Theirs)) => (Stands::ByName, None),
+                (false, None) => return None,
+                (false, Some(Whose::Ours)) => (Stands::StoppedStill, fared.and_then(Fared::word)),
+                (true, _) => match fared {
+                    Some(Fared::Ours) => (Stands::Stopped, None),
+                    Some(Fared::Left) => (Stands::Left, None),
+                    Some(told @ Fared::Untold { .. }) => (Stands::Untold, told.word()),
+                    // No ask of this node's is put a machine named
+                    // so ([`Self::owed`]).
+                    _ if !named_plainly(machine) => untold("unasked"),
+                    Some(Fared::Asking | Fared::LetGo) => (Stands::Asking, None),
+                    None if links.contains_key(machine) => (Stands::Asking, None),
+                    None => untold("unreached"),
+                },
+            };
+            let machine = machine.to_owned();
+            Some(Reached {
+                machine,
+                stands,
+                ended,
+            })
+        };
+        machines.into_iter().filter_map(stands).collect()
     }
 
     /// Keeps `machine` as stopped by this node's word.
@@ -354,6 +476,13 @@ impl<S: Store> Shared<S> {
         });
     }
 
+    /// How the person's stop said here, or its resume, stands with
+    /// each machine it has to do with ([`Rooms::listed`]), as their
+    /// answer names them.
+    pub(super) fn rooms_listed(&self) -> Vec<Reached> {
+        self.rooms.listed(&self.asks.reached_by())
+    }
+
     /// Asks each machine a link here reaches now what it is owed,
     /// each on a task of its own, so one that answers late holds
     /// back no other.
@@ -397,17 +526,16 @@ impl<S: Store> Shared<S> {
             return;
         };
         let (here, named) = (&self.machine, told::plain(&machine));
-        let known = match owed {
+        let fared = match owed {
             Owed::Stop { ours } => match self.asked_of(&machine, StartsAct::List).await {
+                Ended::Stopped { .. } if ours => Fared::Ours,
                 Ended::Stopped { .. } => {
-                    if !ours {
-                        said!(
-                            "starts of {named} stood stopped as {here}'s stop reached it, so \
-                             they are left to the word that stopped them, and {here}'s \
-                             resume leaves them stopped"
-                        );
-                    }
-                    true
+                    said!(
+                        "starts of {named} stood stopped as {here}'s stop reached it, so \
+                         they are left to the word that stopped them, and {here}'s \
+                         resume leaves them stopped"
+                    );
+                    Fared::Left
                 }
                 Ended::Allowed { .. } => {
                     self.rooms_kept(self.rooms.ours(&machine));
@@ -417,29 +545,29 @@ impl<S: Store> Shared<S> {
                                 "starts of {named} stopped with {here}'s, which the person \
                                  stopped"
                             );
-                            true
+                            Fared::Ours
                         }
                         unknown @ Ended::Unknown { .. } => {
                             self.room_unstopped(&named, &unknown);
-                            false
+                            Fared::untold(&unknown)
                         }
                         refused => {
                             self.rooms_kept(self.rooms.let_go(&machine));
                             self.room_unstopped(&named, &refused);
-                            !matches!(refused, Ended::Unreached { .. })
+                            Fared::untold(&refused)
                         }
                     }
                 }
                 unlisted => {
                     self.room_unstopped(&named, &unlisted);
-                    !matches!(unlisted, Ended::Unknown { .. } | Ended::Unreached { .. })
+                    Fared::untold(&unlisted)
                 }
             },
             Owed::Resume => match self.asked_of(&machine, StartsAct::Resume).await {
                 Ended::Allowed { .. } => {
                     self.rooms_kept(self.rooms.let_go(&machine));
                     said!("starts of {named} resumed with {here}'s, which stopped them");
-                    true
+                    Fared::LetGo
                 }
                 kept => {
                     said!(
@@ -449,13 +577,11 @@ impl<S: Store> Shared<S> {
                         kept.word(),
                         how(&kept)
                     );
-                    !matches!(kept, Ended::Unknown { .. } | Ended::Unreached { .. })
+                    Fared::untold(&kept)
                 }
             },
         };
-        if known {
-            self.rooms.known(&machine, link, said);
-        }
+        self.rooms.fared(&machine, link, said, fared);
     }
 
     /// Says that the room said as `named` isn't known stopped with
