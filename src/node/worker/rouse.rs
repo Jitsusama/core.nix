@@ -17,7 +17,7 @@
 //! asked, or a question answering a line it sent. A question to a
 //! named group it is in asks it only from the session its own
 //! presence says leads it, by any name that session goes by
-//! ([`seat::Leads`]), where at home it asks each member: a seat
+//! ([`Seat::asks`]), where at home it asks each member: a seat
 //! here may ask a group, and the count below paces wakes and denies
 //! no sender. That difference is known, kept until a link marks a
 //! worker's line, and no surer than a line's sender is
@@ -639,11 +639,7 @@ impl<S: Store> Shared<S> {
         let (judged, seats, leaders) = {
             let inner = self.lock();
             let judged = held(&self.rousing.judged).take();
-            let seats: Vec<Seat> = (inner.state.each_session())
-                .filter(|session| session.machine == self.machine)
-                .map(Seat::of)
-                .collect();
-            let leaders = seat::Leads::of(inner.state.each_session());
+            let (seats, leaders) = seat::read(inner.state.each_session(), &self.machine);
             (judged, seats, leaders)
         };
         if let Some((began, whole)) = judged {
@@ -742,8 +738,8 @@ impl<S: Store> Shared<S> {
                     Some(seat.goes_by(answered.get("from")?.as_str()?))
                 };
                 let named = line.to.iter().any(|to| seat.goes_by(to));
-                let asks = (line.asked_by.as_deref()).is_none_or(|from| leaders.asks(seat, from));
-                let wide = line.wide && asks;
+                let asks = || (line.asked_by.as_deref()).is_none_or(|from| seat.asks(from));
+                let wide = line.wide && asks();
                 if !named && !wide && answers() != Some(true) {
                     continue;
                 }

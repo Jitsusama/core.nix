@@ -743,9 +743,22 @@ leads, on this room or another. A question to a named group wakes a
 parked seat on a room only from a session that leads it, by the
 seat's own presence: its `orchestratedBy` says the line's sender, in
 any case, or another name, the id or an address, of one session held
-here that goes by both. A seat that says its leader anew is judged
-again for a question its node still keeps. At home such a question
-wakes each member. That home and rooms differ here is a known
+here, running or parked, that goes by both. A session that ended goes
+by no name here, so its other names are none of a later session that
+takes its address up, and a word of more than 64 letters, or with a
+space in it, names no leader. A seat that says its leader anew, or
+whose leader this node comes to hold, is judged again for a question
+the node still holds to judge: each in its first five minutes after a
+start, each while readings of the presences come up short, and
+otherwise each until a judgement of its sessions that began after the
+question landed has ended. Word the other way, news from a session a
+seat leads, is matched as at home: its sender is found by an address
+its presence lists, letter for letter, and the leader it names is the
+seat only by an address of the seat's, in any case. Where a session
+that ended and one that stands list one address, what the one that
+stands says of who leads it is read, also where it says none does. At
+home a question to a named group wakes each member.
+That home and rooms differ here is a known
 difference, kept until a link marks a
 worker's line: a seat on a room may ask a named group, a node can't
 say which line is such a seat's, and the count below paces a node's

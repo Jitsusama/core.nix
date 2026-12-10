@@ -1,43 +1,71 @@
 //! A session of this machine's as a room's node judges a line
-//! against it ([`super`]): what it goes by, and whether it runs or
-//! parked; and who leads whom among the sessions the node holds.
+//! against it ([`super`]): what it goes by, whether it runs or
+//! parked, and every name the session it says leads it goes by; and
+//! who leads whom among the sessions the node holds.
 
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 
 use serde_json::Value;
 
 use crate::record::{Session, State};
+
+/// The most letters of a name a seat says leads it. An address is
+/// shorter and so is an id the mesh writes; a longer word, or one
+/// with a space in it, names no session, and is kept in no key.
+const LEADER_MOST: usize = 64;
 
 /// A session of this machine's, as a line is judged against it.
 pub(super) struct Seat {
     pub(super) session: String,
     pub(super) addresses: Vec<String>,
     pub(super) groups: Vec<String>,
-    /// The name it says leads it, where it says one.
-    leader: Option<String>,
+    /// The name it says leads it, where it says one that may be a
+    /// name, and each name a session held here that goes by that
+    /// one, and runs or parked, goes by.
+    leader: Vec<String>,
     /// Whether its process runs, in a turn or waiting for one.
     pub(super) runs: bool,
     /// Whether its last word was that it parked, not that it ended.
     pub(super) parked: bool,
-    /// Its session, what it goes by and the name it says leads it,
-    /// which a line is judged against once: a seat that takes up
-    /// another address, or names its leader anew, is judged again.
+    /// Its session, what it goes by, the name it says leads it and
+    /// what its leader goes by, which a line is judged against
+    /// once: a seat that takes up another address or names its
+    /// leader anew, or whose leader this node comes to hold or to
+    /// hold under another name, is judged again.
     pub(super) key: String,
+}
+
+/// What `session` goes by: each address its presence lists, and the
+/// one the node reads as its own.
+fn goes_by(session: &Session) -> Vec<String> {
+    let said = &session.presence;
+    let mut addresses = crate::forage::addresses(said.get("addresses").unwrap_or(&Value::Null));
+    if !addresses.contains(&session.address) {
+        addresses.push(session.address.clone());
+    }
+    addresses
+}
+
+/// Whether `session`'s last word was that it parked, not that it
+/// ended.
+fn parked(session: &Session) -> bool {
+    let said = &session.presence;
+    said.get("state").and_then(Value::as_str) == Some("parked")
+        && said.get("ended").is_none_or(Value::is_null)
 }
 
 impl Seat {
     pub(super) fn of(session: &Session) -> Self {
-        let said = &session.presence;
-        let mut addresses = crate::forage::addresses(said.get("addresses").unwrap_or(&Value::Null));
-        if !addresses.contains(&session.address) {
-            addresses.push(session.address.clone());
-        }
-        let groups: Vec<String> = (said.get("groups").and_then(Value::as_array).into_iter())
+        let addresses = goes_by(session);
+        let groups: Vec<String> = (session.presence.get("groups"))
+            .and_then(Value::as_array)
+            .into_iter()
             .flatten()
             .filter_map(|group| group.as_str().map(str::to_owned))
             .collect();
-        let parked = said.get("state").and_then(Value::as_str) == Some("parked");
-        let leader = session.orchestrated_by.clone();
+        let leader = (session.orchestrated_by.clone())
+            .filter(|name| name.len() <= LEADER_MOST && !name.contains(char::is_whitespace));
         let key = [
             session.id.as_str(),
             &addresses.join(","),
@@ -50,59 +78,94 @@ impl Seat {
             session: session.id.clone(),
             addresses,
             groups,
-            leader,
+            leader: leader.into_iter().collect(),
             runs: matches!(session.state, State::Busy | State::Idle),
-            parked: parked && said.get("ended").is_none_or(Value::is_null),
+            parked: parked(session),
         }
     }
 
     pub(super) fn goes_by(&self, address: &str) -> bool {
         (self.addresses.iter()).any(|own| own.eq_ignore_ascii_case(address))
     }
+
+    /// Whether it says the session that sends as `from` leads it:
+    /// its own word, so it opens no seat but itself. It names its
+    /// leader by one name, and that is `from`, in any case, or
+    /// another name of one session held here, one that runs or
+    /// parked, that goes by both.
+    pub(super) fn asks(&self, from: &str) -> bool {
+        (self.leader.iter()).any(|name| name.eq_ignore_ascii_case(from))
+    }
+
+    /// Takes each name of each of `names` that holds the one this
+    /// seat says leads it as its leader's too, and marks its key by
+    /// them all.
+    fn led_by(&mut self, names: &[Vec<String>]) {
+        let Some(said) = self.leader.first().cloned() else {
+            return;
+        };
+        let its = |names: &&Vec<String>| names.iter().any(|own| own.eq_ignore_ascii_case(&said));
+        let more = names.iter().filter(its).flatten();
+        self.leader
+            .extend(more.map(|name| name.to_ascii_lowercase()));
+        self.leader[1..].sort_unstable();
+        self.leader.dedup();
+        if self.leader.len() > 1 {
+            let mut all = DefaultHasher::new();
+            self.leader[1..].hash(&mut all);
+            self.key = format!("{} {:x}", self.key, all.finish());
+        }
+    }
 }
 
 /// Who leads whom among the sessions a node holds, here or
 /// elsewhere, each by its own presence's word.
 pub(super) struct Leads {
-    /// The address each session says leads it, by each address it
-    /// goes by.
-    said: HashMap<String, String>,
-    /// What each session goes by: each of its addresses, and its id.
-    names: Vec<Vec<String>>,
+    /// The name each session says leads it, or that it says none,
+    /// by each address it goes by: where one that ended and one
+    /// that runs or parked go by one address, the word of the one
+    /// that stands.
+    said: HashMap<String, Option<String>>,
 }
 
 impl Leads {
-    pub(super) fn of<'a>(sessions: impl Iterator<Item = &'a Session>) -> Self {
-        let (mut said, mut names) = (HashMap::new(), Vec::new());
-        for session in sessions {
-            let mut goes_by = Seat::of(session).addresses;
-            if let Some(leader) = &session.orchestrated_by {
-                said.extend(goes_by.iter().map(|led| (led.clone(), leader.clone())));
-            }
-            goes_by.push(session.id.clone());
-            names.push(goes_by);
-        }
-        Self { said, names }
-    }
-
     /// The address the session that goes by `address` says leads it.
     pub(super) fn leader_of(&self, address: &str) -> Option<&String> {
-        self.said.get(address)
+        self.said.get(address)?.as_ref()
     }
+}
 
-    /// Whether `seat` says the session that sends as `from` leads
-    /// it: its own word, so it opens no seat but itself. It names
-    /// its leader by one name, and that is `from`, in any case, or
-    /// another name of one session held here that goes by both.
-    pub(super) fn asks(&self, seat: &Seat, from: &str) -> bool {
-        let Some(leader) = seat.leader.as_deref() else {
-            return false;
-        };
-        let goes_by =
-            |names: &[String], name: &str| names.iter().any(|own| own.eq_ignore_ascii_case(name));
-        leader.eq_ignore_ascii_case(from)
-            || (self.names.iter()).any(|names| goes_by(names, from) && goes_by(names, leader))
+/// The seats of `machine` among `sessions`, each with what its
+/// leader goes by, and who leads whom among them all. A session
+/// that ended goes by no name here: one that ended while it listed
+/// an address may be followed by another that takes that address
+/// up, and its other names are no names of that one. What it said
+/// of who leads it stands, since word of its end is judged after.
+pub(super) fn read<'a>(
+    sessions: impl Iterator<Item = &'a Session>,
+    machine: &str,
+) -> (Vec<Seat>, Leads) {
+    let (mut seats, mut said, mut names) = (Vec::new(), HashMap::new(), Vec::new());
+    for session in sessions {
+        let seat = (session.machine == machine).then(|| Seat::of(session));
+        let mut its =
+            (seat.as_ref()).map_or_else(|| goes_by(session), |seat| seat.addresses.clone());
+        let stands = !matches!(session.state, State::Ended) || parked(session);
+        for led in &its {
+            if stands || !said.contains_key(led) {
+                said.insert(led.clone(), session.orchestrated_by.clone());
+            }
+        }
+        seats.extend(seat);
+        if stands {
+            its.push(session.id.clone());
+            names.push(its);
+        }
     }
+    for seat in &mut seats {
+        seat.led_by(&names);
+    }
+    (seats, Leads { said })
 }
 
 #[cfg(test)]

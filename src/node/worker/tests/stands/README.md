@@ -71,8 +71,11 @@ helpers:
 - `rouse_home.rs`: that seat woken for what one at home is. A
   pivot that reaches it wakes it, and so does a question to a
   named group it is in where the seat says its sender leads it,
-  by any name that sender goes by and whenever the seat says so;
-  what gives no turn at home wakes none, nor a line to a group it
+  by any name that sender goes by among the sessions that stand,
+  and while its node still holds the question, whenever the seat
+  says so or its leader comes to be held; news the other way is
+  matched by an address alone, by the word of the session that
+  stands; what gives no turn at home wakes none, nor a line to a group it
   is not in, nor one it sent; and a pivot to every session wakes
   six seats a minute and owes the rest.
 - `roused.rs`: what that node keeps toward it, and how far. What
