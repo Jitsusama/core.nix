@@ -41376,7 +41376,11 @@ esac
     /// minute apart over thirteen minutes, stopping at the first that
     /// chooses a carry: tern and each of `beside` say they have room
     /// each minute, as [`tern_with_room`] has tern and `dress` then
-    /// makes each.
+    /// makes each. Each is the one room made that minute, under its
+    /// own name: a room made apart is measured apart, on the disk of
+    /// whatever runs the test, and a look takes the roomier of two
+    /// rooms before it reads their names, so a byte written between
+    /// two measures chose between rooms a test meant alike.
     async fn last_look_beside(
         shared: &Shared<Memory>,
         beside: &[&str],
@@ -41388,8 +41392,9 @@ esac
         let mut last = Value::Null;
         for minute in 0..13 {
             let at = began + jiff::SignedDuration::from_mins(minute);
+            let made = tern_with_room(at);
             for name in ["tern"].iter().chain(beside) {
-                let mut one = tern_with_room(at);
+                let mut one = made.clone();
                 (*name).clone_into(&mut one.name);
                 dress(&mut one);
                 shared
