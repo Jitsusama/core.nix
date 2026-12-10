@@ -238,6 +238,11 @@ impl Kept {
         Self(folder.to_owned(), true)
     }
 
+    /// The folder's name, as a refusal says it.
+    pub(super) fn name(&self) -> std::path::Display<'_> {
+        self.0.display()
+    }
+
     /// Makes the folder, for this account alone: with what stands
     /// above it where it lies beside the record of carries, and by
     /// itself where it was named.

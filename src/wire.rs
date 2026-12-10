@@ -138,6 +138,10 @@ pub enum Request {
     /// the judgement, read before any link rests by it. It ends,
     /// rests and dials nothing.
     Rests,
+    /// Each session the node keeps a line of, so that it comes back
+    /// after a boot, and how it stands now ([`KeptHold`]). It begins,
+    /// keeps and takes away nothing.
+    HoldsKept,
     /// What this machine is, as its node measures it now.
     Machine,
     /// Whether the person is at the machine that made this one, as
@@ -2308,6 +2312,8 @@ pub enum Response {
     Business(Business),
     /// Which links the node would let rest ([`Request::Rests`]).
     Rests(Rests),
+    /// The sessions the node keeps a line of ([`Request::HoldsKept`]).
+    HoldsKept(Vec<KeptHold>),
     /// This machine, boxed since it is far larger than any other answer.
     Machine(Box<Machine>),
     /// Every machine, this one first.
@@ -2582,6 +2588,63 @@ pub enum DialTurn {
     /// address they come from. Ask again, held (`within`), to be
     /// told as the link stands and the count clears.
     NotYet,
+}
+
+/// A session a node keeps a line of, so that it comes back after a
+/// boot, and how it stands now ([`Request::HoldsKept`]): what a hand
+/// or a shell reads to know what a boot would bring back, and what
+/// the boot before this one ended that is not back yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeptHold {
+    /// The session, by its own id.
+    pub session: String,
+    /// The address it goes by.
+    pub address: String,
+    /// The quest it said it is on, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quest: Option<String>,
+    /// The hold it is in now, by the id `holds ID attach` takes: its
+    /// line's own where it `stands`, and where it was `asked` the
+    /// hold here whose command resumes it. Left out where none lies
+    /// here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hold: Option<String>,
+    /// The hold a boot before this one ended it in. Left out where
+    /// it `stands`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub was: Option<String>,
+    /// The folder its hold's program started in.
+    pub folder: PathBuf,
+    /// Whether its hold was parked. Left out where it wasn't.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub parked: bool,
+    /// The boot its line was kept in.
+    pub boot: String,
+    /// What its line keeps of the node's last ask to begin it again,
+    /// whole and as the line says it, with why it began nothing where
+    /// it didn't. Left out where it was never asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub again: Option<serde_json::Value>,
+    /// How it stands, in one of four words: [`Self::STANDS`],
+    /// [`Self::ASKED`], [`Self::WAITS`] or [`Self::FAILED`]. A reader
+    /// leaves alone one that says any other word, as a later build
+    /// may.
+    pub state: String,
+}
+
+impl KeptHold {
+    /// It stands in its hold, in this boot.
+    pub const STANDS: &'static str = "stands";
+    /// A boot ended it and the node began it again in this one.
+    pub const ASKED: &'static str = "asked";
+    /// A boot ended it and the node has yet to begin it again: it
+    /// isn't asked yet, or was refused for a cause that may pass and
+    /// is asked again while this boot lasts.
+    pub const WAITS: &'static str = "waits";
+    /// A boot ended it and its start was refused for good in this
+    /// boot, so nothing begins it again before the machine next
+    /// boots.
+    pub const FAILED: &'static str = "failed";
 }
 
 /// Which of the machines a node links itself it would let its link
