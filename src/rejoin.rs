@@ -5625,6 +5625,18 @@ mod tests {
     /// `listens` of its window, within a minute, where the node gave
     /// each word `answer` and let its connection go.
     async fn answered_at(listens: &tokio::net::UnixListener, answer: &Reply) -> Vec<Duration> {
+        let mut said = serde_json::to_vec(answer).expect("an answer");
+        said.push(b'\n');
+        said_at(listens, &said).await
+    }
+
+    /// How long after `began` each time a join told the node at
+    /// `listens` of its window, within a minute, where the node read
+    /// each word, said `said` back as it stands, none of it a reply
+    /// if so made, and let its connection go. Like [`told_at`], each
+    /// time leans on the kernel handing a word over before the paused
+    /// clock jumps on.
+    async fn said_at(listens: &tokio::net::UnixListener, said: &[u8]) -> Vec<Duration> {
         let began = Instant::now();
         let mut asked = Vec::new();
         while let Ok(Ok((asking, _))) =
@@ -5638,14 +5650,18 @@ mod tests {
                 .read_line(&mut line)
                 .await
                 .expect("the word is read");
-            let mut said = serde_json::to_vec(answer).expect("an answer");
-            said.push(b'\n');
-            writing
-                .write_all(&said)
-                .await
-                .expect("the word is answered");
+            writing.write_all(said).await.expect("the word is answered");
         }
         asked
+    }
+
+    /// Whether the telling `told` has ended of itself, as a return
+    /// and not a panic, within a second.
+    async fn telling_returned(told: &mut Told) -> bool {
+        matches!(
+            tokio::time::timeout(Duration::from_secs(1), &mut told.0).await,
+            Ok(Ok(()))
+        )
     }
 
     #[tokio::test(start_paused = true)]
@@ -5654,13 +5670,16 @@ mod tests {
         let node = dir.path().join("work.sock");
         let listens = tokio::net::UnixListener::bind(&node).expect("a node's socket");
         let target = Target::Held("5e55".to_owned());
-        let told = tells(node, "skiff", &target, kitty(), Waits::default());
+        let mut told = tells(node, "skiff", &target, kitty(), Waits::default());
 
         let refusal = Reply::Err("no such session".to_owned());
         let asked = answered_at(&listens, &refusal).await;
 
         assert_eq!(asked, [Duration::ZERO], "told once, then not again");
-        assert!(told.0.is_finished(), "the telling ends with the refusal");
+        assert!(
+            telling_returned(&mut told).await,
+            "the telling ends with the refusal"
+        );
     }
 
     #[tokio::test(start_paused = true)]
@@ -5669,13 +5688,16 @@ mod tests {
         let node = dir.path().join("work.sock");
         let listens = tokio::net::UnixListener::bind(&node).expect("a node's socket");
         let target = Target::Held("5e55".to_owned());
-        let told = tells(node, "skiff", &target, kitty(), Waits::default());
+        let mut told = tells(node, "skiff", &target, kitty(), Waits::default());
 
         let otherwise = Reply::Ok(Response::Sessions(Vec::new()));
         let asked = answered_at(&listens, &otherwise).await;
 
         assert_eq!(asked, [Duration::ZERO], "told once, then not again");
-        assert!(told.0.is_finished(), "the telling ends with the answer");
+        assert!(
+            telling_returned(&mut told).await,
+            "the telling ends with the answer"
+        );
     }
 
     #[tokio::test(start_paused = true)]
@@ -5706,5 +5728,44 @@ mod tests {
             [Duration::from_secs(5) + apart * 4],
             "heard first when the doubling came to it: {asked:?}"
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_node_that_answers_a_window_with_no_reply_is_told_of_it_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("work.sock");
+        let listens = tokio::net::UnixListener::bind(&node).expect("a node's socket");
+        let target = Target::Held("5e55".to_owned());
+        let mut told = tells(node, "skiff", &target, kitty(), Waits::default());
+
+        let asked = said_at(&listens, b"no reply at all\n").await;
+
+        assert_eq!(asked, [Duration::ZERO], "told once, then not again");
+        assert!(
+            telling_returned(&mut told).await,
+            "the telling ends with the line"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_node_that_takes_a_window_and_says_nothing_is_told_of_it_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("work.sock");
+        let listens = tokio::net::UnixListener::bind(&node).expect("a node's socket");
+        let target = Target::Held("5e55".to_owned());
+        let told = tells(node, "skiff", &target, kitty(), Waits::default());
+
+        // Let go with nothing said, as a node going would: not
+        // reached, so tried again as the doubling comes to it.
+        let asked = said_at(&listens, b"").await;
+        drop(told);
+
+        let apart = Duration::from_millis(u64::from(std::process::id() % 1000));
+        let tries = [0, 1, 3, 7, 15, 31].map(Duration::from_secs);
+        let doubled: Vec<Duration> = (0u32..)
+            .zip(tries)
+            .map(|(each, at)| at + apart * each)
+            .collect();
+        assert_eq!(asked, doubled, "told again as it doubled");
     }
 }
