@@ -2373,6 +2373,9 @@ mod tests {
         ];
         for refusal in refusals {
             // Refused by the one link it went to, it is answered so.
+            // The asks keep nothing by a start's name, which only
+            // says the start may be asked once more: so the same
+            // name asks anew below, as a first ask.
             let (mut only, _holds_only) = asks.reach("kestrel", there.clone());
             let (came, ()) = tokio::join!(asks.ask("kestrel", a_start(Some("s-1"))), async {
                 let ask = only.recv().await.expect("kestrel is asked");
@@ -2382,9 +2385,11 @@ mod tests {
 
             // Dropped by that link and refused by the one that took
             // over, it is told as an ask that went and has no answer.
+            // What kestrel answered where an answer is told, and
+            // otherwise how the ask went, as words.
             let mut starting = std::pin::pin!(async {
                 match asks.ask("kestrel", a_start(Some("s-1"))).await {
-                    Ok(answered) => Err(format!("answered {answered:?}")),
+                    Ok(answered) => answered,
                     Err(unsent) => Err(format!("sent {}: {}", unsent.sent, unsent.why)),
                 }
             });
@@ -2393,7 +2398,7 @@ mod tests {
             drop(first);
             let again = asked_by(&mut after, &mut starting).await;
             let _ = again.answer.send(Err(refusal.clone()));
-            let came = starting.await.expect_err("it is told as words");
+            let came = starting.await.expect_err("kestrel started nothing");
             let why = came.strip_prefix("sent true: ").unwrap_or_else(|| {
                 panic!("the first ask went to a link and was never answered: {came}")
             });
@@ -2406,6 +2411,37 @@ mod tests {
                 "and its words promise nothing of the first: {why}"
             );
         }
+    }
+
+    // And where the link that took over starts it, that is its
+    // answer: the far node joins a start asked twice under one name,
+    // so what the second ask is answered is how the start stands.
+    #[tokio::test]
+    async fn a_start_begun_as_it_is_asked_once_more_is_told_as_started() {
+        let asks = Asks::default();
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut only, _holds_only) = asks.reach("kestrel", there.clone());
+        let mut starting = std::pin::pin!(async {
+            let started = asks.ask("kestrel", a_start(Some("s-1"))).await;
+            started.unwrap_or_else(|unsent| Err(format!("sent {}: {}", unsent.sent, unsent.why)))
+        });
+        let first = asked_by(&mut only, &mut starting).await;
+        let (mut after, _holds_after) = asks.reach("kestrel", there.clone());
+        drop(first);
+        let again = asked_by(&mut after, &mut starting).await;
+        assert!(matches!(again.asked, Asked::Start(_)), "a start again");
+        let _ = again.answer.send(Ok(Response::Started(Started {
+            machine: "kestrel".to_owned(),
+            held: "h-1".to_owned(),
+            folder: PathBuf::new(),
+            attach: Vec::new(),
+        })));
+        let came = starting.await;
+        assert!(
+            matches!(&came, Ok(Response::Started(started))
+                if started.machine == "kestrel" && started.held == "h-1"),
+            "the start the second ask began is told as started: {came:?}"
+        );
     }
 
     // 20JEF4 (22906402): a quest's answer is one line of up to 320 KiB

@@ -145,6 +145,9 @@ async fn a_seat_told_the_persons_carry_again_is_carried_on_again() {
     );
     // Only the carries' own lines name a session: once stopped, a
     // carry it began may keep its failure beside them at any moment.
+    // A line such a write has torn reads as no JSON and is passed
+    // over: each carry's own line was whole before its tell was
+    // answered.
     let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("each is kept");
     let carries = kept
         .lines()
@@ -361,4 +364,154 @@ async fn why_a_carry_isnt_carried_on_is_said_once_for_a_seat_and_a_cause() {
         .filter(|line| line.contains("carry of 7WRKR1 to heron, a room beside this one, isn't"))
         .collect();
     assert_eq!(left.len(), 1, "said once for the two tells: {left:?}");
+}
+
+/// What `asked` answers the person's carry of the seat that goes by
+/// `address` to `to`, marked as a link's end marks one its key
+/// proved.
+async fn tells(asked: &Shared<Memory>, address: &str, to: &str) -> Answer {
+    let steer = Request::Steer {
+        address: address.to_owned(),
+        steer: persons_carry(to),
+        proven: true,
+    };
+    answered(asked, Ok(steer)).await
+}
+
+/// The lines the log said of why the person's carry of `address` to
+/// gull, a room beside, isn't carried on.
+fn left_said(address: &str) -> Vec<String> {
+    let of = format!("carry of {address} to gull, a room beside this one, isn't");
+    let said = crate::lines::said().into_iter();
+    said.filter(|line| line.contains(&of)).collect()
+}
+
+// The arms of that pace no test held (a keeper's rows of 9 December
+// 2026): what the line ends with; another seat's said as it comes;
+// the same seat's said again ten minutes on, with how many went
+// unsaid; and another cause of the same seat said at once.
+#[tokio::test]
+async fn why_a_carry_isnt_carried_on_is_said_again_ten_minutes_on_and_at_once_of_another() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &room);
+    // Gull too is a room beside by its maker's word, and the person's
+    // carry is bound there in no other test, so the lines read below
+    // are this test's alone.
+    let state = dir.path().join("places").join("state");
+    let mark = state.join("siblings").join("gull").join(QUEST);
+    fs::create_dir_all(&mark).expect("the mark's folder");
+    fs::write(mark.join("given"), "").expect("the mark");
+    let other = json!({"session": "01b3", "addresses": ["8WRKR2"], "groups": [],
+                       "busy": false, "state": "listening", "quest": QUEST,
+                       "at": jiff::Timestamp::now().to_string()});
+    store.start_here("01b3", other, true);
+    room.read_sessions();
+    for _ in 0..3 {
+        let told = tells(&asked, "7wrkr1", "gull").await;
+        assert!(
+            told_carrying(&told, false),
+            "told, not carried on: {told:?}"
+        );
+    }
+    let said = left_said("7WRKR1");
+    assert_eq!(said.len(), 1, "said once for the three tells: {said:?}");
+    assert!(
+        said[0].ends_with(
+            "; said once in ten minutes for a seat and a cause, 0 more unsaid since the last"
+        ),
+        "and the line says it is paced: {said:?}"
+    );
+    drop(tells(&asked, "8wrkr2", "gull").await);
+    let said = left_said("8WRKR2");
+    assert_eq!(
+        said.len(),
+        1,
+        "another seat's is said as it comes: {said:?}"
+    );
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(601)).await;
+    tokio::time::resume();
+    drop(tells(&asked, "7wrkr1", "gull").await);
+    let said = left_said("7WRKR1");
+    assert_eq!(said.len(), 2, "ten minutes on it is said again: {said:?}");
+    assert!(
+        said[1].ends_with("2 more unsaid since the last"),
+        "with how many it left unsaid: {said:?}"
+    );
+    // The seat's address now goes by two sessions here: another
+    // cause, said at once.
+    let twin = json!({"session": "01b4", "addresses": ["7WRKR1"], "groups": [],
+                      "busy": false, "state": "listening", "quest": QUEST,
+                      "at": jiff::Timestamp::now().to_string()});
+    store.start_here("01b4", twin, true);
+    room.read_sessions();
+    drop(tells(&asked, "7wrkr1", "gull").await);
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let said = left_said("7WRKR1");
+    assert_eq!(
+        said.len(),
+        3,
+        "another cause of the same seat is said at once: {said:?}"
+    );
+    assert!(
+        said[2].contains("7WRKR1 runs twice") && said[2].ends_with("0 more unsaid since the last"),
+        "in its own words, with none unsaid before it: {said:?}"
+    );
+}
+
+// Past the 64 seats and causes it remembers, a node lets go those
+// it said longer ago than ten minutes, and what still finds no place
+// is paced by its cause alone, under no address: so whoever may tell
+// a seat the person's carry, naming a new address each time, fills
+// neither the node's memory nor its log.
+#[tokio::test]
+async fn a_node_remembers_why_it_left_64_carries_and_paces_the_rest_by_their_cause() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    for seat in 0..64 {
+        assert_eq!(
+            room.beside_left_said(&format!("SEAT{seat:02}"), "several"),
+            Some(0),
+            "each of the first 64 is said as it comes"
+        );
+    }
+    assert_eq!(
+        room.beside_left_said("SEAT64", "several"),
+        Some(0),
+        "the first past them is said, under no address"
+    );
+    assert_eq!(
+        room.beside_left_said("SEAT65", "several"),
+        None,
+        "and the next of that cause goes unsaid with it"
+    );
+    assert_eq!(
+        room.beside_left_said("SEAT66", "asker"),
+        Some(0),
+        "another cause past them is said by itself"
+    );
+    assert_eq!(
+        room.beside_left_said("SEAT00", "several"),
+        None,
+        "and a seat it remembers is paced as it was"
+    );
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(601)).await;
+    tokio::time::resume();
+    assert_eq!(
+        room.beside_left_said("SEAT67", "several"),
+        Some(0),
+        "ten minutes on the old are let go, and a new seat has a place of its own"
+    );
+    assert_eq!(
+        room.beside_left_said("SEAT67", "several"),
+        None,
+        "by which it is paced from there"
+    );
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
 }

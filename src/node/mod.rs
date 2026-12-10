@@ -5783,7 +5783,10 @@ struct StartsCame {
     /// Whether the start being asked now began nowhere by what is
     /// known of it so far: placement here answered nowhere for it,
     /// or the link it went to answered that nothing began where it
-    /// goes ([`Shared::start_went`]).
+    /// goes ([`Shared::start_went`]). It speaks of one start, the
+    /// one asked now: a carry asks its starts one after another on
+    /// its one task, so no second is out while this is read, and two
+    /// out at once would share it.
     nowhere_yet: bool,
     /// Whether any went to a link and may have begun where it goes:
     /// answered otherwise than that nothing began, or not at all, or
