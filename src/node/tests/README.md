@@ -675,6 +675,11 @@ areas sharing one would hide one from a reader:
   nothing, and one nothing here holds started as before. A holder
   whose pi moved on to another session holds back no start of the
   one its command names, asked here or relayed.
+- `asker_gone.rs`: a client's own start whose asker hung up before
+  anything began it. The node begins no holder for it and asks it
+  of no other machine, keeps it as refused and says so in its log;
+  one whose asker only ended its own saying, and one asked under a
+  name, are begun as they were.
 - `comes_back.rs`: the holds a node keeps word of where a boot
   can't take it. A line for each hold one session stands in, with no
   word of its command but those that choose its model; taken away as

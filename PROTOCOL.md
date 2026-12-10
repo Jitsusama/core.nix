@@ -14793,6 +14793,31 @@ older than `once` starts each ask; asked again where it went, one far
 node that old starts it again, and that start counts nothing here,
 as the first counted.
 
+A start a client asks on the node's socket under no name is begun
+only while its asker still holds the connection it asked on. An asker
+waits only so long: the shell ends its own after half a minute, reads
+the holds and begins the session by a holder itself, so a node that
+answered later and still began the start left two programs on one
+session's log. The node looks at the asker's end last of all before
+it begins a holder here, and before it asks the start of another
+machine, waiting for nothing; where the asker has hung up, its end
+closed whole, nothing is begun and no machine is asked. The start is
+kept in `starts.jsonl` as `"refused"`, `MACHINE began nothing for a
+start, since its asker hung up before anything began it`, with the
+name of the node asked and in one clause, since the book keeps a
+refusal's first alone; so it spends none of the limits and weighs on
+no machine, and the log says `a start of PROGRAM placed on MACHINE
+begins nothing: its asker hung up before anything began it`. An asker
+that only ended its own saying still reads its answer, so it is begun
+and answered. A start under `once` is begun as before, since its
+asker asks again under that name and is answered the one that landed;
+so is a start relayed from another node, a sprout's and the node's
+own, whose asker is no client waiting on this socket. One whose asker
+hangs up once its holder is begun stands, and `holds` lists it. A
+machine made for a start whose asker hung up meanwhile stands as any
+machine made does. A node off Linux can't tell the hang-up and begins
+each start, as a node older than this does.
+
 A start may carry `title`, what its cell is called on the map in place
 of its window's name, as `mycelium start --title TEXT` gives it: one
 line of at most 120 characters, with no control character. A node
