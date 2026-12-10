@@ -774,7 +774,12 @@ areas sharing one would hide one from a reader:
   finding, and the log says so once; a line that keeps no such word,
   another device, another account's folder, a link on the way or a
   session that ran in a folder within it makes nothing, and the log
-  says why.
+  says why. A line that keeps the number the folder it lay in goes
+  by and its filesystem makes one though a boot numbered its device
+  anew, and on a filesystem a boot makes anew by the number and the
+  kind alone; another number, another kind, another filesystem's id
+  or only part of those makes nothing; the session is told when; and
+  a folder unmade for another cause is said again with that cause.
 - `begun_later.rs`: a return that can't be begun at a boot's first
   look. A machine marked to take no new seat begins it all the same;
   one whose room says a session would lack a thing begins none,

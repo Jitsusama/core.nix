@@ -26338,10 +26338,16 @@ it runs in, `"quest"` where it says one, `"parked": true` while the
 hold is parked, `"ran"` the strictest fence the session said, was seen
 in or was started in, which only tightens while the same session
 stands there, `"flags"`, `"ended"`, and `"stood"`, `{"under",
-"owner"}`: the device the folder its folder lies in is on, as the
-system numbers it, and the account that owns its folder, from the
-first look that found the folder there, asked of the system once and
-never again while the line stands. It holds no command: a hold's
+"owner", "inode", "kind", "filesystem"}`: of the folder its folder
+lies in, the device it is on as the system numbers it, the number it
+goes by there, the kind of filesystem that is as the system numbers
+kinds (0 on a system that says none) and that filesystem's own id (0
+where it says none); and the account that owns its folder. The
+system is asked once a folder for as long as the node's process
+runs, by a thread no look waits on, so a line keeps it from a look
+after the first and a node started again asks once more. A line of
+a build before 10 December 2026 keeps `"under"` and `"owner"` alone
+until then. It holds no command: a hold's
 command may carry the first words its session was given, so of it the
 line keeps only `--model`, `--models`, `--provider` and `--thinking`
 with the plain name after each, and the session's id is what begins
@@ -26397,19 +26403,40 @@ empties is, the node makes it again before it asks the start: empty,
 its own account's alone, and only where that is no guess. It is the
 folder the hold's program started in; the line keeps `"stood"` and
 no other account could have written it; the folder it lay in is
-reached through no link, is on the device `"stood"` says still, and
-`"stood"` says this node's own account owned the one that went. A
-disk laid later in a boot has another device under its place until
+reached through no link and is the folder `"stood"` says still, and
+`"stood"` says this node's own account owned the one that went. It
+is that folder where it goes by the kept `"inode"` and, where the
+kept `"kind"` is one a boot makes anew, a tmpfs (`0x01021994`) or a
+ramfs (`0x858458f6`) as Linux numbers them, is on that kind still,
+with neither id nor device asked, since the id is another's at every
+boot and the device may be; else where its filesystem's id is the
+kept one, or, where the kept id is 0, its device is. A line that
+keeps `"under"` and `"owner"` alone is judged by the device alone;
+one that keeps some of the other three and not all, or an `"inode"`
+of 0, makes none. A
+disk laid later in a boot has another folder under its place until
 then, so a folder is never made where its session would stand under
-it; no folder above it is made, and a line of a build that kept no
-`"stood"` makes none. The log says it once, `the folder FOLDER of
+it; no folder above it is made, and a line that keeps no `"stood"`
+makes none. Known: the number the top folder of a temporary
+filesystem goes by is the kernel's to choose. On the kernels read in
+December 2026 the top of every tmpfs goes by 1, so there the number
+tells no two of them apart: a folder that lay in such a top is made
+in the top of whatever tmpfs lies at that place, though never under
+a disk yet to be laid, whose place goes by another number or kind.
+Older kernels draw the number from one counter every mount shares,
+so it may differ a boot by the order of mounts, and there nothing is
+made. A folder one level below such a top is numbered in the order
+things are made there, so a folder that lay in it is made by nothing
+after a boot though a unit makes the one it lay in again. No real
+boot has shown any of this yet. The log says it once, `the folder FOLDER of
 SESSION, which the boot before this one ended in the hold ID, was
 gone, so it is made again, empty, for SESSION to be begun in`, and
 the session, once begun, is told by a finding that its folder was
-made again empty and nothing that was in it is there. Where a folder
-that is gone is not made the log says why, `…, is gone and isn't made
-again: WHY`, once a folder while the node runs, and the start is
-refused for want of it as below. A make is tried before each ask of
+made again empty, when, and that nothing that was in it is there.
+Where a folder that is gone is not made the log says why, `…, is
+gone and isn't made again: WHY`, once a folder while the node runs
+and once more where why has changed, and the start is refused for
+want of it as below. A make is tried before each ask of
 the start, and no ask is added for it.
 
 A line whose session was carried from here since its hold began,
