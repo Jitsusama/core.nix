@@ -14264,11 +14264,17 @@ impl<S: Store> End<S> {
     /// own, 2,895 of one room's day, and its home refused them in
     /// bursts. The sender's own machine sends such a line itself.
     /// One that names no sender goes, and one whose sender nothing
-    /// in `elsewhere` names. A line a node said under its name is
-    /// no session's, and its home takes none from a worker: three
-    /// of the 66 a room read back that day were its own node's, and
-    /// its home waited two minutes on each for a presence no node
-    /// holds. Those are left out and counted among none.
+    /// in `elsewhere` names. A line this machine's own node said
+    /// under its name goes with them and is counted with them: its
+    /// home takes that word where its link held this machine to
+    /// its name ([`Self::said_by_its_node`]), and one said while no link
+    /// stood, as how a carry was refused may be, is said by no
+    /// other reading. Three of the 66 a room read back on 8
+    /// December were its own node's, and a home of a build before
+    /// that waits two minutes on each for a presence no node holds,
+    /// as it did then. A line another machine's node said, which an
+    /// end of an older build kept here, is that machine's to send:
+    /// it is left out and counted among none.
     fn its_own_between(
         &self,
         from: i64,
@@ -14289,7 +14295,7 @@ impl<S: Store> End<S> {
                 None => unread += 1,
                 Some(body) if heard_over_a_link(&body) => {}
                 Some(body) if mesh::stays_here(&body, |earlier| store.message(earlier)) => {}
-                Some(body) if said_by_a_node(&body) => {}
+                Some(body) if said_by_a_node(&body) && !said_by_the_node_of(&body, &self.here) => {}
                 Some(body) if said_elsewhere(&body) => left += 1,
                 Some(_) => own.push(id),
             }
@@ -16222,6 +16228,12 @@ fn said_by_a_node(body: &Value) -> bool {
     (body.get("from").and_then(Value::as_str))
         .and_then(|from| Some((from, from.split_once('@')?.1)))
         .is_some_and(|(from, machine)| stimuli::speaks_as_node(from, machine))
+}
+
+/// Whether the node of `machine` said `body` under its name.
+fn said_by_the_node_of(body: &Value, machine: &str) -> bool {
+    (body.get("from").and_then(Value::as_str))
+        .is_some_and(|from| stimuli::speaks_as_node(from, machine))
 }
 
 /// Whether `presence`'s session answers to `name`, as [`names`] says.
@@ -61121,12 +61133,16 @@ mod tests {
     // of the 66 lines a room read back for its home were its own
     // node's, said under the node's name. No session answers to
     // that name, so its home waited two minutes on each for a
-    // presence that never comes and took none. What a node says
-    // under its name, this machine's or another's that an older
-    // end kept so, is no session's line: a day's reading leaves it
-    // out, and counts it among none.
+    // presence that never comes and took none. So a day's reading
+    // left each out. The owner's seat, 10 December 2026 (f4136b3d):
+    // its home takes this machine's own node's word now, and the
+    // line that mattered that night, how a carry was refused, was
+    // said in a minute a link could have been down. What this
+    // machine's node said under its name goes with its sessions'
+    // lines; what another machine's node said, kept here by an
+    // older end, is that machine's to send and is left out still.
     #[tokio::test(start_paused = true)]
-    async fn a_days_reading_leaves_out_what_a_node_said_under_its_name() {
+    async fn a_days_reading_holds_this_nodes_own_lines_and_no_other_nodes() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = dir.path().join("room");
         made_by_tern(&room);
@@ -61151,16 +61167,16 @@ mod tests {
         let heard = keeps_until(&mut lines, read).await;
         assert_eq!(
             own_among(&heard, &said),
-            [0, 4],
-            "a line a node said under its name went as a session's: {heard:?}"
+            [0, 1, 4],
+            "this machine's node's line goes, and no other machine's node's: {heard:?}"
         );
-        let wanted = "skiff read back 2 of its own sessions' lines from before this link's \
-                      reach, an hour back at most, and sent tern the 2 of them it isn't known to \
+        let wanted = "skiff read back 3 of its own sessions' lines from before this link's \
+                      reach, an hour back at most, and sent tern the 3 of them it isn't known to \
                       hold";
         assert_eq!(
             said_read_back(before),
             [wanted],
-            "a node's lines are counted as no session's"
+            "its own node's line is counted with its sessions', another node's with none"
         );
     }
 
