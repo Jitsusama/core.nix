@@ -37771,6 +37771,360 @@ mod tests {
         }
     }
 
+    /// Skiff sharing [`QUEST`], whose journey names a place under
+    /// tern's home folder as skiff wrote it, with tern and that text.
+    fn names_terns_home() -> (Machine, Machine, String) {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let terns = tern.places.home.display();
+        let text = format!("# Journey\n\n- the room keeps its state under {terns}/state\n");
+        skiff.write("README.md", "# Shared\n");
+        skiff.write("JOURNEY.md", &text);
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        (skiff, tern, text)
+    }
+
+    // On 10 December 2026 a quest's journey, unchanged where it was
+    // written for five days, read behind without end on two rooms
+    // that held it. A record's text crosses with its sender's home
+    // folder marked and lands with the mark written as the taker's;
+    // the taker's next look marked its own home folder again, and
+    // with it a path the sender had written under the taker's home
+    // folder by name. So the room held, by its own ledger, a text
+    // of its own writing: the machine that wrote it never read it
+    // held, and told the quest's sessions the room had changed it.
+    #[test]
+    fn a_reader_whose_copy_names_its_own_home_holds_it_and_has_nobody_told() {
+        let (skiff, tern, text) = names_terns_home();
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            tern.read("JOURNEY.md").as_deref(),
+            Some(text.as_str()),
+            "the text lands on tern as skiff wrote it"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("skiff's ledger");
+        let held = |read: &BTreeMap<String, State>| read.contains_key(JOURNEY);
+        assert!(
+            ledger.read.get("tern").is_some_and(held),
+            "and skiff reads it held there, so no wait for it reads behind"
+        );
+        let told = told_since(&mut near);
+        assert!(
+            told.is_empty(),
+            "nor is anybody told that tern changed it: {told:?}"
+        );
+    }
+
+    // And such a copy, held by its room as the room's own writing,
+    // was never written over again: what was written next where the
+    // text was first written stayed there, with no word in any log.
+    #[test]
+    fn a_reader_whose_copy_names_its_own_home_takes_what_is_written_next() {
+        let (skiff, tern, text) = names_terns_home();
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        let next = format!("{text}- and a line more\n");
+        skiff.write("JOURNEY.md", &next);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            tern.read("JOURNEY.md").as_deref(),
+            Some(next.as_str()),
+            "what skiff wrote next lands on tern too"
+        );
+    }
+
+    // What a taker holds so it must be able to hand on: a third
+    // machine that takes the quest from the taker takes the text as
+    // it was written, the place named under the taker's home still
+    // named so and the place under the writer's home, which crossed
+    // marked, as one under its own; the writer's copy stays as it is.
+    #[test]
+    fn a_third_end_takes_a_copy_naming_its_takers_home_as_it_was_written() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let osprey = Machine::new("osprey");
+        let kestrels = kestrel.places.home.display();
+        let skiffs = skiff.places.home.display();
+        let ospreys = osprey.places.home.display();
+        let wrote = |own: &dyn std::fmt::Display| {
+            format!("# Journey\n\n- {own}/notes, then {kestrels}/state, then {own}/more\n")
+        };
+        let text = wrote(&skiffs);
+        skiff.write("README.md", "# Shared\n");
+        skiff.write("JOURNEY.md", &text);
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let (mut on, mut to) = (kestrel.exchange(&osprey), osprey.exchange(&kestrel));
+        for _ in 0..3 {
+            talk(&mut on, &mut to);
+        }
+        assert_eq!(
+            osprey.read("JOURNEY.md").as_deref(),
+            Some(wrote(&ospreys).as_str()),
+            "the third end holds the text as skiff wrote it, skiff's home read as its own"
+        );
+        assert_eq!(
+            skiff.read("JOURNEY.md").as_deref(),
+            Some(text.as_str()),
+            "as skiff does still"
+        );
+        let told = told_since(&mut to);
+        assert!(
+            told.is_empty(),
+            "and nobody is told of a copy doubted: {told:?}"
+        );
+    }
+
+    // A merge is this end's own text, and may hold a place the other
+    // end named under this end's home: both ends come to hold the one
+    // merge, each place as its writer named it.
+    #[test]
+    fn a_merge_holding_a_place_named_under_this_home_reaches_the_other_end_as_made() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("JOURNEY.md", "# Journey\n\n- **2026-10-26**: began\n");
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        let skiffs = skiff.places.home.display();
+        let here = "- **2026-10-27**: here\n";
+        let there = format!("- **2026-10-27**: there, of {skiffs}/kept\n");
+        let began = "- **2026-10-26**: began\n";
+        skiff.write("JOURNEY.md", &format!("# Journey\n\n{here}{began}"));
+        kestrel.write("JOURNEY.md", &format!("# Journey\n\n{there}{began}"));
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        let journey = skiff.read("JOURNEY.md").expect("a journey");
+        assert!(
+            journey.contains(here) && journey.contains(&there),
+            "skiff holds both entries, the place kestrel named as it named it: {journey}"
+        );
+        let kestrels = kestrel.places.home.display();
+        let other = kestrel.read("JOURNEY.md").expect("a journey");
+        assert!(
+            other.contains(here) && other.contains(&there),
+            "as kestrel does: {other}"
+        );
+        assert!(
+            !other.contains(&format!("{kestrels}/kept")),
+            "which reads it under no home folder of its own: {other}"
+        );
+        let told = told_since(&mut near);
+        assert!(
+            told.is_empty(),
+            "with nobody told of a copy doubted: {told:?}"
+        );
+    }
+
+    // The end that makes a merge writes it itself: where the merge
+    // holds a place the other end named under the maker's own home,
+    // the maker sends it on as made, and the end that named the
+    // place keeps it as it named it. Kestrel, whose name sorts
+    // first, makes the merge here.
+    #[test]
+    fn a_merge_its_maker_wrote_naming_its_own_home_reaches_the_other_end_as_made() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("JOURNEY.md", "# Journey\n\n- **2026-10-26**: began\n");
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        let kestrels = kestrel.places.home.display();
+        let skiffs = skiff.places.home.display();
+        let here = format!("- **2026-10-27**: here, of {kestrels}/kept\n");
+        let there = "- **2026-10-27**: there\n";
+        let began = "- **2026-10-26**: began\n";
+        skiff.write("JOURNEY.md", &format!("# Journey\n\n{here}{began}"));
+        kestrel.write("JOURNEY.md", &format!("# Journey\n\n{there}{began}"));
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        let journey = skiff.read("JOURNEY.md").expect("a journey");
+        assert!(
+            journey.contains(&here) && journey.contains(there),
+            "skiff holds both entries, its own as it wrote it: {journey}"
+        );
+        assert!(
+            !journey.contains(&format!("{skiffs}/kept")),
+            "the place it named read under no home folder of its own: {journey}"
+        );
+        let other = kestrel.read("JOURNEY.md").expect("a journey");
+        assert!(
+            other.contains(&here) && other.contains(there),
+            "as kestrel does: {other}"
+        );
+    }
+
+    // A share a person stopped and took up again starts from the
+    // ledger the stop kept, what such a file landed as with it: the
+    // copy is still read as it crossed, and the text stays as it was
+    // written on both ends.
+    #[test]
+    fn a_copy_naming_its_takers_home_is_read_as_it_crossed_past_a_stop_lifted() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let kestrels = kestrel.places.home.display();
+        let text = format!("# Journey\n\n- the other keeps its state under {kestrels}/state\n");
+        skiff.write("README.md", "# Shared\n");
+        skiff.write("JOURNEY.md", &text);
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        kestrel
+            .places
+            .ledgers()
+            .stop(QUEST)
+            .expect("its share stopped");
+        kestrel.places.offer(QUEST, &[]).expect("shared here again");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read("JOURNEY.md").as_deref(),
+            Some(text.as_str()),
+            "skiff's text stands as it wrote it"
+        );
+        assert_eq!(
+            kestrel.read("JOURNEY.md").as_deref(),
+            Some(text.as_str()),
+            "as kestrel's copy does"
+        );
+    }
+
+    // A copy changed on its taker and put back as it landed is the
+    // text that crossed again, and crosses back as that.
+    #[test]
+    fn a_writer_that_changes_such_a_copy_and_puts_it_back_leaves_the_text_as_written() {
+        let (skiff, tern, text) = names_terns_home();
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        tern.write("JOURNEY.md", &format!("{text}- a line of tern's\n"));
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert!(
+            skiff
+                .read("JOURNEY.md")
+                .is_some_and(|held| held.contains("a line of tern's")),
+            "tern's change is taken"
+        );
+        tern.write("JOURNEY.md", &text);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read("JOURNEY.md").as_deref(),
+            Some(text.as_str()),
+            "put back as it landed, the text is skiff's own again, each place as written"
+        );
+    }
+
+    // The log says a file lands so once while it stays such a file,
+    // and not at each entry its writer adds after.
+    #[test]
+    fn a_copy_naming_its_takers_home_is_said_in_the_log_once_while_it_stays_so() {
+        let (skiff, tern, text) = names_terns_home();
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        let before = crate::lines::said().len();
+        for more in ["", "- one more\n", "- one more\n- and another\n"] {
+            skiff.write("JOURNEY.md", &format!("{text}{more}"));
+            for _ in 0..4 {
+                talk(&mut near, &mut far);
+            }
+        }
+        assert_eq!(
+            tern.read("JOURNEY.md"),
+            Some(format!("{text}- one more\n- and another\n")),
+            "each text skiff wrote landed on tern"
+        );
+        let said = said_since(before, "that another machine wrote by name");
+        assert_eq!(said.len(), 1, "said as it first lands so: {said:?}");
+        assert!(
+            said[0].contains("record/JOURNEY.md") && said[0].contains(QUEST),
+            "naming the file and its quest: {said:?}"
+        );
+    }
+
+    // A file that lands naming no such place is such a file no more:
+    // the log says it anew where a text naming one lands after.
+    #[test]
+    fn a_copy_naming_its_takers_home_anew_is_said_in_the_log_anew() {
+        let (skiff, tern, text) = names_terns_home();
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        let before = crate::lines::said().len();
+        let plain = "# Journey\n\n- nothing of any home\n";
+        for written in [text.as_str(), plain, text.as_str()] {
+            skiff.write("JOURNEY.md", written);
+            for _ in 0..4 {
+                talk(&mut near, &mut far);
+            }
+            assert_eq!(
+                tern.read("JOURNEY.md").as_deref(),
+                Some(written),
+                "what skiff wrote landed on tern"
+            );
+        }
+        let said = said_since(before, "that another machine wrote by name");
+        assert_eq!(said.len(), 2, "said at each of the two: {said:?}");
+    }
+
+    // The same of a room that writes the quest: what its look read
+    // as its own change it sent back, and each such path was written
+    // there under that machine's own home folder, so the record was
+    // altered where it was written with nothing written on the room.
+    #[test]
+    fn a_writer_whose_copy_names_its_own_home_leaves_the_text_as_it_was_written() {
+        let (skiff, tern, text) = names_terns_home();
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            tern.read("JOURNEY.md").as_deref(),
+            Some(text.as_str()),
+            "the text lands on tern as skiff wrote it"
+        );
+        assert_eq!(
+            skiff.read("JOURNEY.md").as_deref(),
+            Some(text.as_str()),
+            "and skiff's own stands as skiff wrote it"
+        );
+    }
+
     // The share weighs a README as it crosses and the answer reads it
     // as it lands, and the two differ: a README crosses with this
     // account's home folder marked, and lands with it written back.
