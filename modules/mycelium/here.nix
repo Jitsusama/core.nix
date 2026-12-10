@@ -25,6 +25,9 @@ let
   plain = "/[A-Za-z0-9@_+=:,./-]+";
   # Whether the source the node is built from names the flag, read as
   # text: a node from before the flag would end as it starts if told.
+  # A build a Linux node's link names in its place is asked itself, as
+  # it is started, and not told a flag it doesn't list
+  # (starts-its-link.sh).
   main = "${mycelium}/src/main.rs";
   knowsIt =
     mycelium ? outPath

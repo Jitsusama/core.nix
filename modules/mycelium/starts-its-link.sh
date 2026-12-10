@@ -44,6 +44,16 @@
 # counts it itself, as the protocol asks of a node started without the
 # variable.
 #
+# The unit's words are judged by the source its own build was made
+# from, and a build a link names may be from before one of them: a
+# node told a word it doesn't know ends 64 before it does anything, and
+# the unit starts it again for ever. So where the build about to start
+# isn't the unit's own and the words hold one of the late ones (`late`
+# below, each with the one value after it), that build is asked what a
+# node takes, and a late word its help doesn't list goes unsaid, with
+# its value, and the journal is told. Help that can't be read, or says
+# nothing, judges nothing: every word is said, as before this.
+#
 # Its help takes the shape every command of ours does (docs/commands.md),
 # by hand.
 set -euo pipefail
@@ -55,8 +65,10 @@ starts-its-link  start a node as the build its link names
 
   Starts mycelium as the build links/mycelium in STATE
   names, or as OWN where it names none. A build on
-  trial that starts twice is pointed back first. The
-  node's unit runs it. To go back from a take by hand
+  trial that starts twice is pointed back first. A
+  linked build is told no late word, as --here-mark,
+  that its node help doesn't list. The node's unit
+  runs it. To go back from a take by hand
   and stay back, unset the take keys and switch, stop
   the node, remove links/mycelium, links/mycelium.was,
   links/mycelium.started, links/mycelium.onward and
@@ -294,6 +306,46 @@ elif [ -n "$named" ]; then
 	say "links/mycelium names $named, which is no build, so the node starts as its own"
 fi
 say "starts $program"
+
+# The words a build from before them would end on, each given with one
+# value. A word the node gains later joins them, for as long as a link
+# may name a build from before it.
+late=(--here-mark)
+holds_late=0
+for word in "$@"; do
+	for one in "${late[@]}"; do
+		if [ "$word" = "$one" ]; then holds_late=1; fi
+	done
+done
+if [ "$program" != "$own/bin/mycelium" ] && [ "$holds_late" = 1 ]; then
+	# Ten seconds is a hundred times what printing help takes, and well
+	# inside the unit's start: a build that hangs on it holds the start
+	# that long once, not for good.
+	if takes=$(timeout -k 2 10 "$program" node --help 2>/dev/null </dev/null) && [ -n "$takes" ]; then
+		kept=()
+		while [ $# -gt 0 ]; do
+			unknown=0
+			for one in "${late[@]}"; do
+				# The whole flag, as the check of the node's flags reads it,
+				# so a longer one that opens the same isn't taken for it.
+				if [ "$1" = "$one" ] && [ $# -ge 2 ] &&
+					! [[ $takes =~ (^|[[:space:]])"$one"([[:space:]=,]|$) ]]; then
+					unknown=1
+				fi
+			done
+			if [ "$unknown" = 1 ]; then
+				say "$program takes no $1, so it isn't told $1 $2"
+				shift 2
+			else
+				kept+=("$1")
+				shift
+			fi
+		done
+		set -- "${kept[@]}"
+	else
+		couldnt "read what $program takes, so it is told every word"
+	fi
+fi
 
 if [ "$counted" = 1 ]; then
 	export MYCELIUM_START_COUNTED=1
