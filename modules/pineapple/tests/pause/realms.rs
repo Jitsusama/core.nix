@@ -1,6 +1,8 @@
 //! What the fake machine's mycelium answers, by the realm it is asked
 //! in: most as a node that takes each act, and a few named for how
 //! theirs doesn't, which the cases join to see what a stop makes of it.
+//! An act on the stops another machine's node keeps is answered by the
+//! machine it names.
 
 use serde_json::Value;
 
@@ -15,7 +17,8 @@ pub(super) const LINK_DOWN: &str = "the room's link";
 /// the act): `room` keeps a stops folder of its node's, which keeps
 /// each copy under its id and names where it came from, while its link
 /// is up, and refuses one sent before the copy it holds of that id;
-/// `full` holds as many as it may; `away` has no link up; `bare` was
+/// `full` holds as many as it may; `slow` didn't answer in time, so
+/// whether it kept the copy isn't known; `away` has no link up; `bare` was
 /// told no folder; and any other, as the Mac, is one of Joel's own that
 /// this machine never made. Words set any other way than a realm, a
 /// `--`, the machine and one word more fail as nothing here reads, so
@@ -56,6 +59,7 @@ pub(super) fn stops(machine: &mut Machine, act: &str, asked: &[&str]) -> Result<
             Ok("dropped\n".to_owned())
         }
         "full" => ended("refused: full holds 256 stops already", 65),
+        "slow" => ended("unknown: slow didn't answer within 30 s", 75),
         "away" => ended("unreached: no link reaches away now", 69),
         "bare" => ended("no-folder: bare's node keeps no stops folder", 78),
         own => ended(
