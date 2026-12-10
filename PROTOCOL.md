@@ -4500,15 +4500,17 @@ Three seams shape a link:
   is known within the minute. One that names as its sender the
   worker's own node, letter for letter as a node writes its name,
   `mycelium@` and the worker's machine with each `-` an `_`, is
-  kept too where more than its hello names the worker: the key its
-  link came in by, this node's own dial of a line of its SSH file,
-  or the dial of a provider's program this node runs, which pins
-  the name the node booked the machine under, or the first said
-  over that way, and turns away any other. A node holds no
-  presence, and says under that name what it tells a session
-  elsewhere, as how a carry it took on ended. It is held to all
-  else a worker's line is, and the log names the first such line
-  of a link. From a worker only its hello names, under another
+  kept too where something held the worker to that name before it
+  said one: a key a hand pinned to the name, which its link came
+  in by, or this node's own dial by a provider's program of a
+  machine a make of its booked under that name, as the machine
+  that made a room reaches it, or at a place that is the name. A
+  node holds no presence, and says under that name what it tells
+  a session elsewhere, as how a carry it took on ended. It is held
+  to all else a worker's line is, and the log names the first such
+  line of a link. A key pinned from a way passed on, a line of the
+  SSH file and a program's way no make booked hold a far end to no
+  more than its own hello, so from such a worker, under another
   machine's node's name, or under another spelling of its own, it
   is judged by its presences as any other. Any other whose
   sender holds no presence through it waits, up to two minutes, and
