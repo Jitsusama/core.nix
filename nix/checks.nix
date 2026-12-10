@@ -69,10 +69,11 @@ let
         scripts/merge-gate-test.sh scripts/merge-gate-rise-test.sh scripts/merge-train.sh \
         scripts/merge-train-test.sh scripts/red-first.sh scripts/red-first-test.sh \
         scripts/merge-gate-ends-test.sh scripts/merge-gate-suites-test.sh \
-        scripts/merge-gate-back-test.sh
+        scripts/merge-gate-back-test.sh scripts/merge-gate-lists-test.sh
       bash scripts/red-first-test.sh scripts/red-first.sh
       bash scripts/merge-gate-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-gate-ends-test.sh scripts/merge-gate.sh nix/counts.sh
+      bash scripts/merge-gate-lists-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-gate-suites-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-gate-back-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-train-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
@@ -283,10 +284,11 @@ let
     # library's tests and the checks a merge waited for all green,
     # since none of them built the command's tests, and three mains
     # stood red before the mend was under a green one. They run here
-    # and under no name of their own: `merge-gate.sh --after` asks a
-    # main's record for every name in main's lists, and a name that
-    # joins them is in the record of no main before it, which would
-    # then be given no yes. So a red here is clippy not ending clean,
+    # and under no name of their own: until the change after 10
+    # December 2026 `merge-gate.sh --after` asked a main's record for
+    # every name in main's lists, and a name that joined them was in
+    # the record of no main before it, which was then given no yes.
+    # So a red here is clippy not ending clean,
     # a test that failed, tests that did not build or a run of none.
     # Its last lines say which and name again the tests that failed
     # and clippy's first error lines, since Nix shows of a failed

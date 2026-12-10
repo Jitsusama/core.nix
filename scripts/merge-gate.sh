@@ -68,7 +68,9 @@ trap '
 # with the release builds, named as a head merges, and --after
 # says whether main at SHA may be taken, by a lock in core.nix or by a
 # node: SHA is on main, and every Linux check passed there, those left
-# for main among them. Nothing takes a main
+# for main among them, by the lists the gate at SHA itself names where
+# it can say them (as said where a landing is judged, below) and by
+# the lists here otherwise. Nothing takes a main
 # before that, and a check red there is mended by the next change or
 # reverts the change it names. The yes
 # is for SHA and all it held, so it covers every landing before it, and
@@ -77,7 +79,7 @@ trap '
 # is what the gate can read, not where main stood: a train of several
 # leaves its inner merges on it, and each holds what the yes says only
 # if the checks were built there. Ask main's own copy, as a merge does,
-# so the lists are main's, and so that a copy git can't show asks
+# so the gate that judges is main's, and so that a copy git can't show asks
 # nothing, where a pipe into bash would end well having said nothing:
 #
 #   git fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main &&
@@ -435,7 +437,54 @@ if ((after_landing)); then
       "commit main moved to." >&2
     end_as 1
   fi
-  lacking "${checks[@]}" "${after[@]}"
+  # A landing is judged by the checks its own gate names, where that
+  # gate can say them: every commit on main's line landed through the
+  # gate that stood then, on the checks that gate named, and a check
+  # main has named since is in no flake before it, so nothing can be
+  # built there to pass it. Until the change after 10 December 2026
+  # the lists here judged every landing, and from the merge that made
+  # a twelfth check wait no main before it could be taken by main's
+  # own gate. A landing whose tree holds no gate, or a gate from before
+  # one answered --asks, or one that answers with anything but checks
+  # named whole, or names a check both as one a merge waits for and as
+  # one left for main, is judged by the lists here, whole. Its gate is run
+  # only here, once the landing is found on main's own line above, and
+  # only where its words ask whether it was asked for its lists: one
+  # from before that reads `--asks` as the commit to judge and fetches
+  # for it. Where a landing's own lists lack a name the lists here
+  # hold, the yes names it, so a check taken out of a gate's lists
+  # reads as one in every yes from then on. A tip is never
+  # judged so: what merges is held to main's lists, further on.
+  held_to=("${checks[@]}" "${after[@]}")
+  every="every Linux check"
+  if its_gate=$(git show "${sha}:scripts/merge-gate.sh" 2> /dev/null) &&
+    grep -qF -- '== --asks' <<< "${its_gate}" &&
+    its_waits=$(bash -s -- --asks <<< "${its_gate}" 2> /dev/null) &&
+    its_left=$(bash -s -- --asks --after <<< "${its_gate}" 2> /dev/null) &&
+    [[ -n ${its_waits} && -n ${its_left} ]] &&
+    ! grep -qxF -- "${its_waits}" <<< "${its_left}"; then
+    named_there=()
+    named_whole=1
+    while IFS= read -r check; do
+      if [[ ${check} =~ ^checks\.${system}\.([a-z0-9-]+)$ ]]; then
+        named_there+=("${BASH_REMATCH[1]}")
+      else
+        named_whole=0
+      fi
+    done <<< "${its_waits}"$'\n'"${its_left}"
+    if ((named_whole)) && [[ ${named_there[*]} != "${held_to[*]}" ]]; then
+      unheld=()
+      for check in "${held_to[@]}"; do
+        [[ " ${named_there[*]} " == *" ${check} "* ]] || unheld+=("${check}")
+      done
+      held_to=("${named_there[@]}")
+      every="each of the ${#named_there[@]} Linux checks its own gate names"
+      if ((${#unheld[@]} > 0)); then
+        every+=" (not held to ${unheld[*]}, which that gate doesn't name)"
+      fi
+    fi
+  fi
+  lacking "${held_to[@]}"
   if ((${#missing[@]} > 0)); then
     echo "merge-gate: nothing kept in ${kept_in} says these passed at ${sha:0:12}:" \
       "${missing[*]}. Build them at that commit, as nix-offload there" \
@@ -443,7 +492,7 @@ if ((after_landing)); then
     end_as 1
   fi
   said="merge-gate: ${sha:0:12} is on main's line, and it, with all it held,"
-  said+=" passed every Linux check, those left for main among them, by what"
+  said+=" passed ${every}, those left for main among them, by what"
   said+=" ${kept_in} keeps, so a lock or a"
   if ((mac)); then
     echo "${said} node may take it, and a Mac built it."

@@ -32,7 +32,9 @@ Programs run beside the repository rather than built into the command:
   made by hand, so they are the writer's to keep. And
   `merge-gate.sh --after SHA` says
   whether main there may be taken, by a lock in core.nix or by a node:
-  every Linux check passed at it. `merge-gate.sh --asks` names each check
+  every Linux check passed at it, by the lists the gate at SHA itself
+  names where it can say them, so a check main has named since refuses
+  no main from before it. `merge-gate.sh --asks` names each check
   a merge waits for, and `--asks --after` each one left for main, so a
   builder asks the gate rather than keep a list. A merge tool runs main's
   own copy, so a branch can't loosen the gate it's judged by. It also
@@ -270,6 +272,9 @@ Programs run beside the repository rather than built into the command:
   with a dull stand-in for main's reader and for nix, run beside them
 - `merge-gate-ends-test.sh`: the gate's cases for how it ends, since
   whatever asked reads the end as its answer, run beside them
+- `merge-gate-lists-test.sh`: the gate's cases for the lists a landing
+  is judged by, its own gate's where that gate can say them, run
+  beside them
 - `merge-gate-suites-test.sh`: the gate's cases for the tests a change
   under `src/share`, or to either file named with it, waits for
   before it merges, run beside them
