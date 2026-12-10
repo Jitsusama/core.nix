@@ -278,3 +278,43 @@ async fn a_double_goes_once_one_of_its_two_ends() {
         "and its cell says no double"
     );
 }
+
+// A security read of 10 December 2026: a quest is a presence's own
+// word, so a session that only says another's quest, and declares a
+// subject or sorts first, was named the holder, and the cell this
+// node's book started lost its purpose to it. The one the book names a
+// starter for holds it; the order above holds only among those the
+// book doesn't tell apart.
+#[tokio::test]
+async fn of_a_double_the_one_this_nodes_book_started_keeps_the_purpose() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let here = [(
+        "s-oar1",
+        "OAR001",
+        json!({"subjects": ["harbour:tides"]}),
+        true,
+    )];
+    let (shared, store) = skiff_rowing(dir.path(), &here, &[]);
+    let booked = json!({"session": "s-oar2", "addresses": ["OAR002"], "groups": [],
+           "busy": true, "state": "working", "quest": QUEST, "heldAs": "5e552022",
+           "at": jiff::Timestamp::now().to_string()});
+    store.start_elsewhere("s-oar2", "kestrel", booked);
+    let at = jiff::Timestamp::now().as_millisecond();
+    let line = json!({"at": at, "by": {"Agent": "fence"}, "started_by": "KESTRL"});
+    let asked: starts::Kept = serde_json::from_value(line).expect("a start");
+    let admitted = shared.starts.admit(asked).expect("it may start");
+    let landed = ("kestrel".to_owned(), "5e552022".to_owned());
+    shared.starts.keep(admitted, Ok(landed), 0);
+    shared.read_sessions();
+
+    let forage = &said(&shared, forage::KIND)["forage:OAR001"];
+    assert_eq!(
+        (
+            forage.get("purpose"),
+            &forage["borrows"],
+            &forage["doubles"]
+        ),
+        (None, &json!("OAR002"), &json!(["s-oar2"])),
+        "the one that only says the quest borrows the booked one's: {forage}"
+    );
+}
