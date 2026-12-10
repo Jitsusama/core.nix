@@ -2622,10 +2622,11 @@ def test_a_tell_shut_on_waits_again_where_no_key_let_it_go(shell: Shell) -> None
     restore = json.loads(kept)
     restore["sessions"].append({**EBB_TIDE, "cwd": str(EBB_FOLDER)})
     gone = "~/trees/ebb-tide is gone"
-    # Counted alone: a word an earlier case left waiting would wait again beside it, and
-    # lapse on its own quarter hour, so the count would stand on a word this case never told.
+    # Counted from what waits as this begins: a word an earlier case left waiting is said by
+    # the same openings and waits again beside this one, so it's one more than waited, never
+    # 1, which failed this case for what another left and said neither which nor how to
+    # clear it (a council, 2026-12-10).
     before = shell.showing()["toldWaiting"]
-    assert before == 0, f"{before} words an earlier case told wait still as this one begins"
     try:
         EBB_FOLDER.mkdir(parents=True, exist_ok=True)
         RESTORE.write_text(json.dumps(restore))
@@ -2636,7 +2637,9 @@ def test_a_tell_shut_on_waits_again_where_no_key_let_it_go(shell: Shell) -> None
         for _ in range(2):
             shell.launcher_until(lambda shown: shown["open"] and gone in foot(shown))
             shell.as_account(shell.ipc("toggle"))
-            shell.launcher_until(lambda shown: not shown["open"] and shown["toldWaiting"] == 1)
+            shell.launcher_until(
+                lambda shown: not shown["open"] and shown["toldWaiting"] == before + 1
+            )
             shell.as_account(shell.ipc("toggle"))
             shell.launcher_ready()
         shell.launcher_until(lambda shown: gone in foot(shown))

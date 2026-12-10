@@ -28,8 +28,10 @@ const LEADS = ["the", "my", "our", "this", "that", "a", "zone", "repo", "reposit
 // The slashes a //path may end by as he types it.
 const ENDING_SLASHES = /\/+$/u;
 
-// A //path of plain characters alone, none parting words or unseen: what a
-// zone's name is, so none spaced or marked reaches the foot or the void.
+// A //path of plain characters alone, none parting words or unseen: what
+// the zone offered as near his must be (nearOf), since the foot and the
+// void are told it. A zone the node lists is his to name whatever its
+// letters, so one spaced or marked is said back by told's rule.
 const PLAIN_PATH = /^\/\/[\x21-\x7e]+$/u;
 
 // What isn't plain in a word, and the most of one that's said: two of that
@@ -39,9 +41,26 @@ const PLAIN_PATH = /^\/\/[\x21-\x7e]+$/u;
 const UNPLAIN = /[^\x21-\x7e]/gu;
 const MOST_SAID = 60;
 
-// A colon he typed after a word, whatever closes round it: it sets what
-// follows off as the task.
-const SETS_OFF = /:[)\]>"'`.,;!?]*$/u;
+// A colon he typed after a word, whatever stands after it that's no plain
+// letter or figure: it sets what follows off as the task. Held to the
+// marks that close round one, "cell:**" pasted from a note set nothing
+// off, and the file its task opened with was put as the place (a council,
+// 2026-12-10).
+const SETS_OFF = /:[^A-Za-z0-9]*$/u;
+
+// A mark standing alone that is the word before's: one that asks, with what
+// stresses it, or a colon. And a word of marks alone that's none of those:
+// a face, a dash, an arrow, whose colon sets no task off, so ":)" is no
+// colon typed after a word.
+const LONE = /^[?!:\uff1f]+$/u;
+const MARKS_ALONE = /^[!-/:-@[-`{-~]+$/u;
+
+// What ends a place's name where he typed it after one: a comma, a full
+// stop, a semicolon, a mark that asks or stresses, or a bracket closing,
+// whatever else rounds it. And a bracket opening on the word after, which
+// sets that word aside.
+const ENDED = /[)\].,;!?][)\]>"'`.,;:!?]*$/u;
+const ASIDE = /^[([]/u;
 
 // A word of his as a zone's //path, its ending slashes gone, "" for a word
 // that's none: one that doesn't open with //, or is nothing after it.
@@ -71,6 +90,20 @@ function told(word) {
     return said.length <= MOST_SAID ? said : `\u2026${said.slice(1 - MOST_SAID)}`;
 }
 
+// Whether `word`, as typed, is a mark standing alone that is the word
+// before's (LONE).
+function lone(word) {
+    return LONE.test(String(word ?? ""));
+}
+
+// Whether `word`, as typed, bears a colon that sets what follows off as the
+// task (SETS_OFF): one after a word, or standing alone as the word before's,
+// never one in a word of other marks alone (MARKS_ALONE).
+function setsOff(word) {
+    const typed = String(word ?? "");
+    return SETS_OFF.test(typed) && (lone(typed) || !MARKS_ALONE.test(typed));
+}
+
 // Where the place his words put right after the thing at `thing` of `typed`
 // ends: at the first word from the thing on that he typed a colon after,
 // `typed.length` where he typed none. What follows a colon is the task, so
@@ -78,7 +111,7 @@ function told(word) {
 // repository and never the file (a council, 2026-12-10).
 function endsAt(typed, thing) {
     for (let at = Math.max(thing, 0); at < typed.length; at += 1) {
-        if (SETS_OFF.test(String(typed[at]))) {
+        if (setsOff(typed[at])) {
             return at;
         }
     }
@@ -101,44 +134,82 @@ function repoIn(word, repos) {
     return repos.includes(String(word ?? "").toLowerCase());
 }
 
-// The word of `words` put as the place at `at`, short of `most`: the word
-// there, "" for none; the //path a listed repository there leads to past
-// what he calls it, as "in the world zone //areas/reef", since only a
-// repository's name leads to its zone and any other word before a path is
-// the task's; and, where the word there is no place, the repository passed
-// over as what he calls one, as one named "checkout" is.
-function placeAt(words, at, most, repos) {
-    const word = at < most ? String(words[at]) : "";
+// The //path the word at `at` of a `line` (`{ typed, words }`, his words as
+// typed and rounded) leads on to past what he calls it, short of `most`,
+// "" for none: the word there isn't one, or he ended the name at `at`
+// (ENDED) or set the path aside (ASIDE). Read on past any mark but a
+// colon, "in core.nix, //areas/reef/main.rs won't build" put the file and
+// "in core.nix (//areas/reef is red)" the zone (a council, 2026-12-10).
+function ledTo(line, at, most) {
+    const next = pastLeads(line.words, at + 1, most);
+    const on = next < most ? String(line.words[next]) : "";
+    const parted = ENDED.test(String(line.typed[at])) || ASIDE.test(String(line.typed[next]));
+    return zoneIn(on) === "" || parted ? "" : on;
+}
+
+// The last of the words passed over before `at` of `words` as what he calls
+// a place (LEADS) that is one of `repos`, "" for none: a repository may be
+// named what he calls any, as "checkout" is, and "in the checkout repo"
+// names it with another such word after it. Read one word back alone, that
+// line started where the session works (a council, 2026-12-10).
+function passedOver(words, at, repos) {
+    for (let back = at - 1; back >= 0; back -= 1) {
+        const word = String(words[back]);
+        if (!LEADS.includes(word.toLowerCase())) {
+            return "";
+        }
+        if (repoIn(word, repos)) {
+            return word;
+        }
+    }
+    return "";
+}
+
+// The word of a `line` put as the place at `at`, short of `most`, by what
+// is `listed` (`{ repos, known }`, the repositories' names in small letters
+// and the zones'): the word there, "" for none; the //path a listed
+// repository there leads to (ledTo), as "in the world zone //areas/reef",
+// whatever that path is, so one mistyped is said; where the word there is
+// no place, the repository passed over as what he calls one (passedOver);
+// and else the listed zone that word leads to, as "in the same zone
+// //areas/reef" and after a repository mistyped. Any other path after a
+// word that's no repository is the task's. With no listed zone read there,
+// those lines started unsaid where the session works (a council,
+// 2026-12-10).
+function placeAt(line, at, most, listed) {
+    const word = at < most ? String(line.words[at]) : "";
     if (zoneIn(word) !== "") {
         return word;
     }
-    if (repoIn(word, repos)) {
-        const next = pastLeads(words, at + 1, most);
-        const on = next < most ? String(words[next]) : "";
-        return zoneIn(on) === "" ? word : on;
+    const on = at < most ? ledTo(line, at, most) : "";
+    if (repoIn(word, listed.repos)) {
+        return on === "" ? word : on;
     }
-    const before = String(words[at - 1] ?? "");
-    return LEADS.includes(before.toLowerCase()) && repoIn(before, repos) ? before : word;
+    const passed = passedOver(line.words, at, listed.repos);
+    if (passed !== "") {
+        return passed;
+    }
+    return listed.known.includes(zoneIn(on)) ? on : word;
 }
 
 // Where his words put a place right after the thing they start, at `thing`
-// of `words`: `{ word, by }`, the word standing there and the word that put
-// it, "" for none. With none it's the very next word. Past a word that puts
-// one it's the first that isn't whose it is or what he calls it (LEADS),
-// or what placeAt reads there of `repos`. Nothing past `ends` (endsAt) is
-// read, and a colon on the thing or on the word that puts sets all of it
-// off as the task.
-function putAfter(words, thing, ends, repos) {
+// of a `line` (`{ typed, words }`): `{ word, by }`, the word standing there
+// and the word that put it, "" for none. With none it's the very next word.
+// Past a word that puts one it's the first that isn't whose it is or what
+// he calls it (LEADS), or what placeAt reads there of what's `listed`.
+// Nothing past `ends` (endsAt) is read, so a colon on the thing, on the
+// word that puts or on what he calls it sets all of it off as the task.
+function putAfter(line, thing, ends, listed) {
+    const words = line.words;
     const lead = String(words[thing + 1] ?? "").toLowerCase();
-    const puts = PUTS.includes(lead);
-    if (ends === thing || (puts && ends === thing + 1)) {
+    if (ends === thing) {
         return { word: "", by: "" };
     }
-    if (!puts) {
+    if (!PUTS.includes(lead)) {
         return { word: String(words[thing + 1] ?? ""), by: "" };
     }
     const most = Math.min(ends + 1, words.length);
-    return { word: placeAt(words, pastLeads(words, thing + 2, most), most, repos), by: lead };
+    return { word: placeAt(line, pastLeads(words, thing + 2, most), most, listed), by: lead };
 }
 
 // Where the last of `words` before `at` that's none of LEADS stands, no
@@ -151,17 +222,20 @@ function beforeLeads(words, at, from) {
     return back;
 }
 
-// The listed zone of `known` his `words` put a place at further on than
-// `from`, in the task: the first that stands right after "in" or "inside",
-// whose it is or what he calls it between them or not (LEADS), "" for none.
-// A colon at `ends` between the two sets the path off from the word, so
-// it's the task's.
-function putLater(words, from, known, ends) {
+// The listed zone of `known` the words of a `line` (`{ typed, words }`) put
+// a place at further on than `from`, in the task: the first that stands
+// right after "in" or "inside", whose it is or what he calls it between
+// them or not (LEADS), "" for none. A colon he typed on any word between
+// the two sets the path off from the word, so it's the task's. Weighed by
+// the line's first colon alone, "start a cell: the logs are in:
+// //areas/reef" put the zone across its second (a council, 2026-12-10).
+function putLater(line, from, known) {
+    const words = line.words;
     for (let at = from; at < words.length; at += 1) {
         const zone = zoneIn(words[at]);
         const back = beforeLeads(words, at, from);
         const by = String(words[back] ?? "").toLowerCase();
-        const apart = back <= ends && ends < at;
+        const apart = line.typed.slice(Math.max(back, 0), at).some(setsOff);
         if (zone !== "" && known.includes(zone) && PUTS_LATER.includes(by) && !apart) {
             return zone;
         }
@@ -182,9 +256,13 @@ function lastStep(zone) {
 // it is.
 // Those that end alike are found first and only they are told apart, since
 // telling each of 4000 names from every other at each letter of a path he
-// types held the line (a council, 2026-12-10).
+// types held the line (a council, 2026-12-10). One longer than is said
+// whole (MOST_SAID) is offered as none: cut at its front it named nothing,
+// and typed back it started where the session works (a council,
+// 2026-12-10).
 function nearOf(zone, known) {
     const end = lastStep(zone);
     const alike = known.filter(one => lastStep(one) === end && plain(one));
-    return alike.every(one => one === alike[0]) ? alike[0] ?? "" : "";
+    const near = alike.every(one => one === alike[0]) ? alike[0] ?? "" : "";
+    return near.length <= MOST_SAID ? near : "";
 }

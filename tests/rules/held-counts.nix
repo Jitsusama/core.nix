@@ -190,6 +190,9 @@
 # note of it, only a real lease shows a file its writer holds counted all
 # the same, and only a file mounted from another disk shows it refused,
 # with a lease that wasn't granted said rather than waited out,
+# then by 15 that day for a yes walked on a shut launcher: only a drawn
+# shell shows a walk's refusal left for no opening where a program shuts
+# the launcher with no key of his and walks the same act again,
 # and duplicated lines lowered that day to the 10762 counted, below the
 # figure they were held at.
 # `held` is the most each may count, and `setOn` the day it was set, so a
@@ -208,7 +211,7 @@
   held = {
     duplicated-lines = 10762;
     suppressions = 564;
-    vm-test-lines = 47186;
+    vm-test-lines = 47201;
   };
   setOn = {
     duplicated-lines = "2026-12-10";

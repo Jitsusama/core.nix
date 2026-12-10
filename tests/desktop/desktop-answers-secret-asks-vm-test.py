@@ -377,19 +377,8 @@ def test_r_refuses_an_ask(desktop: Desktop) -> None:
     assert thrown is None, f"a Return on the refused line threw: {said}"
 
 
-def test_a_yes_walked_through_the_ipc_releases_nothing(desktop: Desktop) -> None:
-    """A yes walked through the launcher's IPC, as any process running as Joel may, is withheld.
-
-    Only his own key press on the drawn line grants an ask, so the ask still waits after it. The
-    line stays drawn past the time a yes needs, so only the walk's being no key press of his
-    withholds it.
-    """
-    ask = "2123456789abcdef0123456789abcdef"
-    why = "To light the forge."
-    put_up(desktop, ask, why)
-    asks_open_on(desktop, ask, why)
-    time.sleep(PAST_THE_READING)
-    since = desktop.mark()
+def walked_yes_refused(desktop: Desktop) -> None:
+    """Walk a yes to the one ask through the launcher's IPC, and hold that the walk is told no."""
     walked = json.dumps({"steps": ["Passwords", "Asks", RELEASED, "Release It"], "sure": True})
     said = desktop.as_account(f"qs ipc call launcher doing {shlex.quote(walked)}")
     answer = json.loads(said)
@@ -398,6 +387,34 @@ def test_a_yes_walked_through_the_ipc_releases_nothing(desktop: Desktop) -> None
     assert "done" not in answer, f"the walk was answered done: {said}"
     assert answer.get("refused") == "not without your own key press", (
         f"the walk wasn't told why: {said}"
+    )
+
+
+def test_a_yes_walked_through_the_ipc_releases_nothing(desktop: Desktop) -> None:
+    """A yes walked through the launcher's IPC, as any process running as Joel may, is withheld.
+
+    Only his own key press on the drawn line grants an ask, so the ask still waits after it. The
+    line stays drawn past the time a yes needs, so only the walk's being no key press of his
+    withholds it. Why is the walk's answer alone: none of it waits for his next opening, shut
+    on with no key as a program would shut it, nor walked again shut, where a notice would
+    let any program put one on his screen (a council, 2026-12-10).
+    """
+    ask = "2123456789abcdef0123456789abcdef"
+    why = "To light the forge."
+    put_up(desktop, ask, why)
+    asks_open_on(desktop, ask, why)
+    time.sleep(PAST_THE_READING)
+    waited = desktop.showing()["toldWaiting"]
+    since = desktop.mark()
+    walked_yes_refused(desktop)
+    desktop.as_account("qs ipc call launcher toggle")
+    desktop.launcher_until(lambda shown: not shown["open"])
+    walked_yes_refused(desktop)
+    shut = desktop.showing()
+    assert not shut["open"], f"a walk's yes withheld opened the launcher: {shut['held']}"
+    assert shut["toldWaiting"] == waited, (
+        f"a walk's yes withheld, shut on with no key and walked again shut, left its why for"
+        f" his next opening: {shut['toldWaiting']} wait where {waited} did"
     )
     # The shell's own line, so the withholding was the shell's, not the daemon's.
     desktop.machine.wait_until_succeeds(

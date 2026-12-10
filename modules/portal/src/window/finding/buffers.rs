@@ -11,7 +11,7 @@ use terminal_kit::layout::cut;
 
 use super::{NAMED, OFFERED};
 use crate::buffers::{self, Buffers};
-use crate::cells::{self, Cell};
+use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Found, Lists};
 use crate::modes::{Does, Step};
 use crate::window::{By, Window};
@@ -76,18 +76,17 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Takes up the buffers the realm's last window kept, those the
-    /// node still holds a cell for, and lists the cell this window
-    /// opens on among them: the last of them where it wasn't one
-    /// already, as a file his editor is started on joins the buffers
-    /// it kept. The cell before this one is the one that window left
-    /// him to go back to, where it's a buffer still: so Ctrl+^ in a
-    /// window just opened is the cell he was last in, as it would be
-    /// had the last window stayed.
+    /// Takes up the buffers the realm's last window kept, each one,
+    /// whether the node holds a cell for it or not, and lists the
+    /// cell this window opens on among them: the last of them where
+    /// it wasn't one already, as a file his editor is started on
+    /// joins the buffers it kept. The cell before this one is the
+    /// one that window left him to go back to, where it's a buffer
+    /// the node holds still: so Ctrl+^ in a window just opened is
+    /// the cell he was last in, as it would be had the last window
+    /// stayed.
     pub(in crate::window) fn takes_up_buffers(&mut self) {
-        let file = self.where_he_was.beside("buffers");
-        let held = &self.held;
-        self.buffers = Buffers::kept(file, |address| cells::at(held, address).is_some());
+        self.buffers = Buffers::kept(self.where_he_was.beside("buffers"));
         self.buffers.opened(&self.cell.address);
         let left = self.where_he_was.beside("alternate");
         let before = buffers::before(left.as_deref(), &self.cell.address);
@@ -123,11 +122,28 @@ impl<Out: Write> Window<Out> {
             .collect()
     }
 
+    /// Every buffer, in the order of their numbers, as `:ls` lists
+    /// them: one the node holds no cell for stands under its address
+    /// and is called gone, as a buffer his editor lists and hasn't
+    /// read in is listed still. It's found again as what the node
+    /// says of it once the node holds it.
+    fn listed(&self) -> Vec<Cell> {
+        let gone = |address: &str| Cell {
+            address: address.to_owned(),
+            name: "gone".to_owned(),
+            session: String::new(),
+            standing: Standing::Unsaid,
+            quest: String::new(),
+        };
+        let held = |address| cells::at(&self.held, address).unwrap_or_else(|| gone(address));
+        self.buffers.addresses().map(held).collect()
+    }
+
     /// The buffers that answer what's typed over their list, in the
     /// order of their numbers, as `:ls` lists them: no turn a cell
     /// takes moves one, so a number is where his eye left it.
     pub(super) fn buffers_answering(&self, typed: &str) -> Vec<Found> {
-        let buffered = self.buffered();
+        let buffered = self.listed();
         let answering = finder::matching(&buffered, typed, &self.finding.order);
         let answers = |cell: &Cell| answering.iter().any(|found| found.address == cell.address);
         let listed = buffered.into_iter().filter(answers);
@@ -142,10 +158,9 @@ impl<Out: Write> Window<Out> {
         let shown = &self.cell.address;
         let before = self.before.as_ref().map(|cell| cell.address.as_str());
         let says = |address: &str| {
-            Some((
-                address.to_owned(),
-                self.buffers.says(address, shown, before)?,
-            ))
+            let loaded = cells::at(&self.held, address).is_some();
+            let said = self.buffers.says(address, (shown, before), loaded)?;
+            Some((address.to_owned(), said))
         };
         self.buffers.addresses().filter_map(says).collect()
     }
@@ -255,6 +270,15 @@ impl<Out: Write> Window<Out> {
             self.numbered(number);
             return;
         }
+        // The address a buffer is listed under names it as its
+        // number does, so one the node holds no cell for is said
+        // gone and no name that holds its address is opened for it.
+        let listed = |address: &&str| address.eq_ignore_ascii_case(said);
+        let listed = self.buffers.addresses().find(listed);
+        if let Some(number) = listed.and_then(|address| self.buffers.number(address)) {
+            self.numbered(number);
+            return;
+        }
         let buffered = self.buffered();
         let said_short = cut(said, NAMED);
         match meant(&buffered, said).as_slice() {
@@ -322,6 +346,11 @@ impl<Out: Write> Window<Out> {
         let shown = self.cell.address.clone();
         let others = cells.iter().filter(|cell| cell.address != shown);
         let others: Vec<&Cell> = others.collect();
+        // Said before any is taken off: whether a cell of theirs
+        // runs on, which none the node holds no cell for does.
+        let runs = cells
+            .iter()
+            .any(|cell| cells::at(&self.held, &cell.address).is_some());
         let unlisted = |cell: &&&Cell| self.buffers.deleted(&cell.address).is_some();
         let mut deleted = others.iter().filter(unlisted).count();
         if others.len() < cells.len() {
@@ -333,9 +362,11 @@ impl<Out: Write> Window<Out> {
         self.found_again();
         if deleted == 0 {
             self.notes(&["no buffer on this row"]);
-        } else {
+        } else if runs {
             let deleted = format!("{deleted} buffers deleted");
             self.notes(&[&deleted, "their cells run on"]);
+        } else {
+            self.notes(&[&format!("{deleted} buffers deleted")]);
         }
     }
 
@@ -355,7 +386,12 @@ impl<Out: Write> Window<Out> {
         self.found_again();
         let deleted = format!("buffer {number} deleted");
         if address != self.cell.address {
-            self.notes(&[&deleted, "its cell runs on"]);
+            // Nothing runs on that the node holds no cell for.
+            if cells::at(&self.held, address).is_some() {
+                self.notes(&[&deleted, "its cell runs on"]);
+            } else {
+                self.notes(&[&deleted]);
+            }
             return;
         }
         let listed = |cell: &&Cell| self.buffers.number(&cell.address).is_some();

@@ -9,17 +9,20 @@
 //! cell (`:Explore`) makes it no buffer; opening it from there does.
 //!
 //! A buffer is a cell's address and nothing of what the node says of
-//! it, so one whose cell the node has let go stays listed here and is
-//! passed over wherever the cells are asked of, and is found again
-//! where the node holds it once more.
+//! it, so one whose cell the node doesn't hold stays listed here, is
+//! said gone and passed over wherever the cells are asked of, and is
+//! found again where the node holds it once more. A buffer leaves
+//! the list by `:bd` alone, as one of his editor's does.
 //!
 //! The list outlives the window: it's kept in a file of the realm's
 //! under the state folder, written at each cell opened or taken off,
-//! and the realm's next window opens with the cells it names that the
-//! node still holds, numbered anew from one in the order kept, as his
-//! editor numbers anew the buffers it kept from the last time it ran.
-//! Of two windows of one realm the one that changed its list last is
-//! the one the next window reads.
+//! and the realm's next window opens with every cell it names,
+//! numbered anew from one in the order kept, as his editor numbers
+//! anew the buffers it kept from the last time it ran. Whether the
+//! node holds each then is nothing the list is cut by: just after a
+//! reboot it holds none of his, and each is found again as it's
+//! started. Of two windows of one realm the one that changed its
+//! list last is the one the next window reads.
 //!
 //! So does the cell before: beside the list the realm keeps the cell
 //! its window shows and the one it showed before, written at each
@@ -92,14 +95,14 @@ pub fn shows(file: Option<&Path>, shown: &str, before: Option<&str>) {
 }
 
 impl Buffers {
-    /// The buffers a window opens with: the cells the file names that
-    /// `holds` says the node still has, numbered from one in the order
-    /// kept, and kept there from now on. A cell closed since is a
-    /// buffer no more, so the list never fills with cells long gone.
-    pub fn kept(file: Option<PathBuf>, holds: impl Fn(&str) -> bool) -> Self {
+    /// The buffers a window opens with: the cells the file names,
+    /// numbered from one in the order kept, and kept there from now
+    /// on. One the node holds no cell for is a buffer still, since a
+    /// machine just started holds none of those he had open.
+    pub fn kept(file: Option<PathBuf>) -> Self {
         let mut buffers = Self::default();
         let named = file.as_deref().map(read).unwrap_or_default();
-        for address in named.iter().filter(|address| holds(address)) {
+        for address in &named {
             buffers.opened(address);
         }
         buffers.kept = file;
@@ -186,10 +189,15 @@ impl Buffers {
     /// number, then `%a` on the one the window shows, `#` on the one
     /// shown before it, and `h` on each that isn't shown, a cell that
     /// runs on out of sight being a buffer hidden and still loaded.
-    pub fn says(&self, address: &str, shown: &str, before: Option<&str>) -> Option<String> {
+    /// One that isn't `loaded`, its cell held by no node, has neither
+    /// mark, as a buffer his editor lists and hasn't read in.
+    pub fn says(&self, address: &str, shown: (&str, Option<&str>), loaded: bool) -> Option<String> {
         let number = self.number(address)?;
+        let (shown, before) = shown;
         let marks = if address == shown {
             "%a"
+        } else if !loaded {
+            "  "
         } else if Some(address) == before {
             "#h"
         } else {
@@ -210,7 +218,7 @@ mod tests {
     fn the_buffers_are_kept_in_the_realm_s_file_for_its_next_window_to_open_with() {
         let state = State::of("buffers-kept");
         let file = |realm: &str| state.last(realm).beside("buffers");
-        let mut buffers = Buffers::kept(file("home"), |_| true);
+        let mut buffers = Buffers::kept(file("home"));
         assert_eq!(buffers.addresses().count(), 0, "nothing was kept yet");
         for address in ["GATE01", "MIRROR", "ROOMS1"] {
             buffers.opened(address);
@@ -218,18 +226,14 @@ mod tests {
         // Taken off and opened again, the gate is the last of them.
         buffers.deleted("GATE01");
         assert_eq!(buffers.opened("GATE01"), 4, "a number given again");
-        // The next window's are those the node still holds, in the
-        // order kept and numbered from one.
-        let next = Buffers::kept(file("home"), |address| address != "ROOMS1");
+        // The next window's are every one kept, whatever the node
+        // holds of them, in the order kept and numbered from one.
+        let next = Buffers::kept(file("home"));
         let listed: Vec<&str> = next.addresses().collect();
-        assert_eq!(listed, ["MIRROR", "GATE01"], "those the node holds");
-        assert_eq!(next.number("MIRROR"), Some(1), "numbered from one");
-        assert_eq!(next.number("GATE01"), Some(2), "in the order kept");
-        // Opening with them wrote nothing: the rooms are kept still.
-        let again = Buffers::kept(file("home"), |_| true);
-        let listed: Vec<&str> = again.addresses().collect();
         assert_eq!(listed, ["MIRROR", "ROOMS1", "GATE01"], "as it was kept");
-        let other = Buffers::kept(file("work"), |_| true);
+        assert_eq!(next.number("MIRROR"), Some(1), "numbered from one");
+        assert_eq!(next.number("GATE01"), Some(3), "in the order kept");
+        let other = Buffers::kept(file("work"));
         assert_eq!(other.addresses().count(), 0, "another realm's buffers");
         let left: Vec<_> = fs::read_dir(state.0.join("portal/buffers"))
             .expect("the folder kept in")
@@ -246,7 +250,7 @@ mod tests {
         let long = "X".repeat(ADDRESS + 1);
         let lines = format!("\n  GATE01  \nno address\n{long}\nMIRROR\nGATE01\nbell\u{7}\n");
         fs::write(&file, lines).expect("it's written");
-        let buffers = Buffers::kept(Some(file.clone()), |_| true);
+        let buffers = Buffers::kept(Some(file.clone()));
         let listed: Vec<&str> = buffers.addresses().collect();
         assert_eq!(listed, ["GATE01", "MIRROR"], "each address once");
         // No more is read than the cells he is on could fill.
@@ -255,7 +259,7 @@ mod tests {
         let lines = (0..many + 9).map(|nth| format!("{}\n", 1_000_000 + nth));
         let lines: String = lines.collect();
         fs::write(&file, lines).expect("it's written");
-        let buffers = Buffers::kept(Some(file), |_| true);
+        let buffers = Buffers::kept(Some(file));
         assert_eq!(buffers.addresses().count(), many, "read to its end");
     }
 
@@ -264,7 +268,7 @@ mod tests {
         let state = State::of("buffers-unnamed");
         let unnamed = Last::of(None, Some("home")).beside("buffers");
         assert_eq!(unnamed, None, "a file is named with no state folder");
-        let mut buffers = Buffers::kept(unnamed, |_| true);
+        let mut buffers = Buffers::kept(unnamed);
         buffers.opened("GATE01");
         buffers.deleted("GATE01");
         assert!(!state.0.exists(), "something was written");
@@ -272,7 +276,7 @@ mod tests {
         // buffers, and can't be written over.
         let file = state.last("home").beside("buffers").expect("a file");
         fs::create_dir_all(file.join("held")).expect("a folder in its place");
-        let mut buffers = Buffers::kept(Some(file.clone()), |_| true);
+        let mut buffers = Buffers::kept(Some(file.clone()));
         assert_eq!(buffers.addresses().count(), 0, "a folder read");
         assert_eq!(buffers.opened("GATE01"), 1, "it is a buffer all the same");
         assert!(file.is_dir(), "the folder was written over");
@@ -364,16 +368,23 @@ mod tests {
     #[test]
     fn a_buffer_is_said_by_its_number_and_how_it_stands_to_the_window() {
         let mut buffers = of(&["GATE01", "MIRROR", "ROOMS1"]);
+        let shown = ("MIRROR", Some("GATE01"));
         let says = |buffers: &Buffers, address: &str| {
-            let said = buffers.says(address, "MIRROR", Some("GATE01"));
+            let said = buffers.says(address, shown, true);
             said.unwrap_or_default()
         };
         assert_eq!(says(&buffers, "MIRROR"), "2 %a", "the one shown");
         assert_eq!(says(&buffers, "GATE01"), "1 #h", "the one before it");
         assert_eq!(says(&buffers, "ROOMS1"), "3  h", "any other");
         assert_eq!(says(&buffers, "DRAWER"), "", "no buffer says nothing");
+        // One whose cell no node holds has no mark of a buffer
+        // loaded, the one before it or not; the one shown is shown.
+        let unloaded = |address: &str| buffers.says(address, shown, false);
+        assert_eq!(unloaded("ROOMS1").as_deref(), Some("3   "), "not loaded");
+        assert_eq!(unloaded("GATE01").as_deref(), Some("1   "), "nor before");
+        assert_eq!(unloaded("MIRROR").as_deref(), Some("2 %a"), "the one shown");
         // The one shown is said so though it was shown before too.
-        let shown = buffers.says("MIRROR", "MIRROR", Some("MIRROR"));
+        let shown = buffers.says("MIRROR", ("MIRROR", Some("MIRROR")), true);
         assert_eq!(shown.as_deref(), Some("2 %a"), "shown before all");
         for _ in 0..97 {
             buffers.deleted("ROOMS1");

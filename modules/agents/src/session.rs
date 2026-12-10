@@ -4,6 +4,9 @@
 //! in; whether what it wants is truly Joel's is joels.rs's. Ported from
 //! the shell's Sessions.qml and Jobs.qml, whose cases these tests carry.
 
+use std::collections::HashSet;
+use std::sync::{Mutex, OnceLock};
+
 use serde_json::Value;
 
 use crate::joels::{JoelCan, asks_joel, only_shows};
@@ -24,9 +27,45 @@ const ADDRESS_MOST: usize = 12;
 /// where a steer goes. So one with a line break in it, or whose capitals
 /// read as another's (the long s turns to S), is no address at all
 /// (Y2YBTS, 2026-12-10).
-fn shaped(address: &str) -> bool {
+pub fn shaped(address: &str) -> bool {
     (1..=ADDRESS_MOST).contains(&address.len())
         && address.bytes().all(|byte| byte.is_ascii_alphanumeric())
+}
+
+/// An address in the capitals it's matched by: ASCII's, so no letter
+/// outside an address's shape turns into one inside it.
+pub fn capitals(address: &str) -> String {
+    address.to_ascii_uppercase()
+}
+
+/// The most names refused for their shape that are said, so a presence
+/// rewriting its own can't fill the journal.
+const REFUSED_MOST: usize = 64;
+
+/// Whether `name` is said now as refused for its shape: each once, the
+/// first `REFUSED_MOST` of them.
+fn refused_now(name: &str) -> bool {
+    static SAID: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    SAID.get_or_init(Mutex::default)
+        .lock()
+        .is_ok_and(|mut said| said.len() < REFUSED_MOST && said.insert(name.to_owned()))
+}
+
+/// `name` where a presence names it and it has an address's shape. One
+/// that hasn't is said once in the journal, cut short and with what no
+/// line shows spelt out, since every reader after reads the session as
+/// going by none and says only that.
+fn kept(name: &str) -> Option<&str> {
+    if shaped(name) {
+        return Some(name);
+    }
+    if !name.is_empty() && refused_now(name) {
+        let shown: String = name.chars().take(2 * ADDRESS_MOST).collect();
+        eprintln!(
+            "agents: a presence names {shown:?}, which has no address's shape, so it's read as naming none"
+        );
+    }
+    None
 }
 
 /// How the node says a session stands this boot (`standing`).
@@ -50,9 +89,9 @@ impl<'a> Session<'a> {
         self.presence()?.get(field)?.as_str()
     }
 
-    /// Every address it goes by, the first first: those its presence
-    /// names that have an address's shape (`shaped`), so no other is ever
-    /// matched, shown or sent to.
+    /// Every address it answers to: those its presence names that have
+    /// an address's shape (`shaped`), so the daemon's rows, cells and
+    /// routes match, show and send to no other.
     pub fn addresses(self) -> impl Iterator<Item = &'a str> {
         self.presence()
             .and_then(|presence| presence.get("addresses"))
@@ -60,12 +99,19 @@ impl<'a> Session<'a> {
             .into_iter()
             .flatten()
             .filter_map(Value::as_str)
-            .filter(|address| shaped(address))
+            .filter_map(kept)
     }
 
-    /// The address it goes by first, or none.
+    /// Its own address, the first its presence names, or none: none too
+    /// where that first has no address's shape, since one it only lists
+    /// after is a weaker claim (cells.rs) and may be another session's
+    /// own, which it would then be keyed, shown and closed as.
     pub fn address(self) -> &'a str {
-        self.addresses().next().unwrap_or("")
+        self.presence()
+            .and_then(|presence| presence.pointer("/addresses/0"))
+            .and_then(Value::as_str)
+            .and_then(kept)
+            .unwrap_or("")
     }
 
     /// Whether it goes by `name`: one of its addresses, or the short id
@@ -82,7 +128,14 @@ impl<'a> Session<'a> {
         if self.at_top().is_some() {
             return "";
         }
-        self.said("orchestratedBy").unwrap_or("")
+        self.led_by()
+    }
+
+    /// The address its presence says orchestrates it, wherever it
+    /// stands, or none: none too where that has no address's shape, as
+    /// it's the session's own word and is shown and matched as one.
+    pub fn led_by(self) -> &'a str {
+        self.said("orchestratedBy").and_then(kept).unwrap_or("")
     }
 
     /// What it stands at Agents' top as, if its presence says it does
@@ -450,18 +503,30 @@ mod tests {
         );
         assert_eq!(
             session.address(),
-            "skiff7",
-            "the first of them is its address"
+            "",
+            "its own is its first, so one it only lists after isn't taken for it"
         );
         for name in odd {
             assert!(!session.goes_by(name), "it doesn't go by {name:?}");
         }
-        let none = json!({"presence": {"addresses": [odd[0], odd[1]]}});
+        let first = json!({"presence": {"addresses": ["skiff7", odd[0]],
+            "orchestratedBy": odd[1]}});
         assert_eq!(
-            Session(&none).address(),
-            "",
-            "with none of the shape it has none"
+            (Session(&first).address(), Session(&first).under()),
+            ("skiff7", ""),
+            "a first of the shape is its own, and it's under no name out of it"
         );
+    }
+
+    #[test]
+    fn a_name_refused_for_its_shape_is_said_once() {
+        let name = "said\nonce";
+        assert_eq!(
+            (kept(name), refused_now(name), kept("ONCE")),
+            (None, false, Some("ONCE")),
+            "kept said it as it refused it, so it isn't said again"
+        );
+        assert!(refused_now("said twice"), "one not yet refused is said");
     }
 
     #[test]
