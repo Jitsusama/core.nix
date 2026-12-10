@@ -72302,6 +72302,60 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    // A presence that names the machine reading it is listed with
+    // an empty presence (`crate::mesh::session`), so the fence its
+    // body says is read by none. A fork of it took that for a
+    // session that said no fence, and where it was seen in none
+    // here ran unfenced, though its body said strict. Every body
+    // listed whole names its session, so one that names none is
+    // read as strict.
+    #[test]
+    fn a_fork_of_a_session_whose_presence_names_this_machine_is_fenced_strict() {
+        use crate::declared::Kind;
+        let read = store::Presence {
+            session: "s-here".to_owned(),
+            body: json!({
+                "session": "s-here", "addresses": ["HERE01"],
+                "at": "2026-12-10T04:00:00Z", "fence": "strict",
+            })
+            .into(),
+            elsewhere: Some("skiff".to_owned()),
+            lives: true,
+            unreachable_since: None,
+        };
+        let named = mesh::session(&read, "skiff").expect("it is listed");
+        // A fork is handed neither of these today: the name a
+        // session arrived by is put among what a copy of it lists,
+        // and a record read from elsewhere may have no presence at
+        // all. Both name no session, and read as strict if one
+        // ever is.
+        let came_by = Session {
+            presence: Arc::new(json!({"addresses": ["HARBOR"]})),
+            ..named.clone()
+        };
+        let none = Session {
+            presence: Arc::new(Value::Null),
+            ..named.clone()
+        };
+        for seen in [Kind::None, Kind::Fence, Kind::Strict] {
+            for (source, which) in [(&named, "emptied"), (&came_by, "named"), (&none, "none")] {
+                assert_eq!(
+                    source_fence(source, Ok(seen)),
+                    Kind::Strict,
+                    "one whose words are read by none ({which}), seen in {seen:?}"
+                );
+            }
+        }
+        // One that says words of its own and no fence among them is
+        // still left to what was seen, as one before fences were said.
+        let unsaid = Session {
+            presence: Arc::new(json!({"session": "s-here"})),
+            ..on_quest("s-here", "HERE01", "skiff", "idle", "QEST-1")
+        };
+        assert_eq!(source_fence(&unsaid, Ok(Kind::None)), Kind::None);
+        assert_eq!(source_fence(&unsaid, Ok(Kind::Fence)), Kind::Fence);
+    }
+
     // The person, 2026-11-25: "I need to use this to complete work by
     // Friday." Their start where every machine heard is past its room is
     // asked of a cloud machine linked with room; where that begins nothing,
