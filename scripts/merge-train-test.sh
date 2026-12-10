@@ -49,6 +49,12 @@ sed 1d "${work}/checks" >&2
 exit "\${ends}"
 CHECKER
 chmod +x "${work}/checker/nix"
+# A `ps` that can't answer, as on a room or in a sandbox that has
+# none: a landing that asked it whether a holder lives would take
+# every living one for gone. It says in ${work}/ps-asked that it was
+# asked, which no landing does.
+printf '#!%s\n: > "%s"\nexit 1\n' "${BASH}" "${work}/ps-asked" > "${work}/checker/ps"
+chmod +x "${work}/checker/ps"
 PATH="${work}/checker:${PATH}"
 # How often cargo has been asked.
 checked() {
@@ -2156,8 +2162,12 @@ fi
 # Two landings at once from trees of one checkout share the folder a
 # tip is laid in, so one would have cargo read what the other laid.
 # A landing waits for one whose process lives, saying so, and asks
-# cargo only once that one has let go: this shell holds the folder
-# here, and lets go two seconds on.
+# cargo only once that one has let go. This shell holds the folder
+# here and lets go only once the landing is heard to wait, and two
+# seconds after that, so no clock decides the case: a landing slow to
+# reach the folder is waited for, and one that said it waited and
+# then took the folder from this living shell has taken it by then,
+# which what this shell lets go of says.
 beside=$(adds "${asking}" beside)
 rode goes "riding ${beside:0:12}" "a train is made that waits its turn to be checked" \
   make "${beside}"
@@ -2165,13 +2175,32 @@ waiting=$(made)
 pass "${waiting}"
 moves "${asking}" > /dev/null
 ln -s "$$" "${laid}/held"
+: > "${work}/heard"
+rm -f "${work}/landed"
 (
+  until grep -q 'this one waits for it' "${work}/heard" || [[ -e ${work}/landed ]]; do
+    sleep 0.1
+  done
   sleep 2
+  readlink "${laid}/held" > "${work}/let-go-of" 2> /dev/null || : > "${work}/let-go-of"
   rm -f "${laid}/held"
 ) &
-rode goes "is type-checking its tip: this one waits for it" \
-  "a landing waits for another that is type-checking in its checkout" land "${waiting}"
+landing=0
+bash "${train}" land "${waiting}" > "${work}/heard" 2>&1 || landing=$?
+: > "${work}/landed"
 wait
+said=$(< "${work}/heard")
+if ((landing != 0)) || [[ ${said} != *"is type-checking its tip: this one waits for it"* ]]; then
+  echo "FAIL a landing waits for another that is type-checking in its" \
+    "checkout: it ended ${landing}, saying: ${said}" >&2
+  failed=1
+fi
+let_go_of=$(< "${work}/let-go-of")
+if [[ ${let_go_of} != "$$" ]]; then
+  echo "FAIL a landing that waits leaves the folder to the living process" \
+    "that holds it, $$, until that one lets go: it let go of ${let_go_of:-none}" >&2
+  failed=1
+fi
 holder=$(< "${work}/held-by")
 if [[ -z ${holder} || ${holder} == "$$" || ${said} != *"which type-checked its every target"* ]]; then
   echo "FAIL a landing asks cargo only once the other has let go, and" \
@@ -2179,6 +2208,11 @@ if [[ -z ${holder} || ${holder} == "$$" || ${said} != *"which type-checked its e
   failed=1
 fi
 unheld "a landing that waited its turn"
+if [[ -e ${work}/ps-asked ]]; then
+  echo "FAIL a landing asks the shell and /proc whether a holder lives," \
+    "never a ps that a room may not have: ps was asked" >&2
+  failed=1
+fi
 
 # Last, since every train after it would be dated ahead too: a main
 # whose clock is ahead dates the merge made onto it as itself,

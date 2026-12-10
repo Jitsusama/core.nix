@@ -581,6 +581,21 @@ checks_laid="$(git rev-parse --path-format=absolute --git-common-dir)/merge-trai
 # here, as one in another container, is taken for gone. One that
 # lives is waited for, said once. It is let go as the landing ends,
 # however it ends, and by `lets_go` once cargo has answered.
+#
+# Whether a process lives is asked of the shell itself and of /proc,
+# never of `ps`: a room, or the sandbox these scripts' cases run in,
+# may have none on its path, and a `ps` that can't be run would read
+# every living holder as gone. The shell's `kill -0` answers for a
+# process of this user; /proc, where there is one, for another's.
+# `alive` holds the answer: 1, or nothing for one that is gone.
+alive=""
+lives() {
+  alive=""
+  [[ $1 =~ ^[0-9]+$ ]] || return 0
+  if kill -0 "$1" 2> /dev/null || [[ -d /proc/$1 ]]; then
+    alive=1
+  fi
+}
 holds_check() {
   local held="${checks_laid}/held" by="" tries=0 waited=""
   mkdir -p "${checks_laid}"
@@ -592,7 +607,8 @@ holds_check() {
         "type-checked here and nothing landed." >&2
       exit 1
     fi
-    if ps -p "${by}" > /dev/null 2>&1; then
+    lives "${by}"
+    if [[ -n ${alive} ]]; then
       [[ -n ${waited} ]] ||
         echo "merge-train: another landing in this checkout, process ${by}," \
           "is type-checking its tip: this one waits for it." >&2
@@ -600,13 +616,16 @@ holds_check() {
       sleep 1
     elif ln -s "$$" "${held}.breaking" 2> /dev/null; then
       by=$(readlink "${held}" 2> /dev/null) || by=""
-      [[ -z ${by} ]] || ps -p "${by}" > /dev/null 2>&1 || rm -f "${held}"
+      lives "${by}"
+      [[ -z ${by} || -n ${alive} ]] || rm -f "${held}"
       rm -f "${held}.breaking"
-    elif by=$(readlink "${held}.breaking" 2> /dev/null) &&
-      ! ps -p "${by}" > /dev/null 2>&1; then
-      echo "merge-train: a landing that ended as it took over ${held} left" \
-        "${held}.breaking, so nothing landed: remove it and land again." >&2
-      exit 1
+    elif by=$(readlink "${held}.breaking" 2> /dev/null); then
+      lives "${by}"
+      if [[ -z ${alive} ]]; then
+        echo "merge-train: a landing that ended as it took over ${held} left" \
+          "${held}.breaking, so nothing landed: remove it and land again." >&2
+        exit 1
+      fi
     fi
   done
   trap lets_go EXIT
