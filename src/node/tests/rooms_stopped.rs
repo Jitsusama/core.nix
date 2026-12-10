@@ -270,3 +270,19 @@ async fn a_node_started_again_lets_go_at_the_resume_the_room_the_one_before_stop
     assert_eq!(starts(&person, "resume").await, stand(false));
     asked_and_answers(&mut again, (0, "resume"), "allowed").await;
 }
+
+#[tokio::test]
+async fn the_persons_stop_is_answered_whatever_a_room_answers() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = works_here(dir.path());
+    let person = persons(&shared);
+    // A room whose link answers nothing at all.
+    let _link = carried(&shared, &carries()).await;
+    for (act, stopped) in [("stop", true), ("list", true), ("resume", false)] {
+        assert_eq!(
+            starts(&person, act).await,
+            stand(stopped),
+            "the node says how its own starts stand, and waits for no room"
+        );
+    }
+}
