@@ -554,6 +554,15 @@ if [[ ${said_rc} != rc=no-main ]]; then
   echo "FAIL a run that couldn't fetch main says so in its rc file: ${said_rc}" >&2
   failed=1
 fi
+# An address handed for main that names someone and a key before its
+# host is said without them, in each line that says it.
+orders
+WRITERS_GATE_FROM="https://someone:a-key@127.0.0.1:1/main" ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" "main can't be fetched from https://127.0.0.1:1/main, so nothing here says" \
+  "a main that can't be fetched from an address handed with a key ends the run"
+check 1 has "${log}" "WRITERS_GATE_FROM names https://127.0.0.1:1/main: main is fetched from there" \
+  "and the address is said without who it names"
+check 1 lacks "${log}" "a-key" "and the key is in no line of the log"
 
 # With no tip the head's own gate names what is built at the head, but
 # clippy and the Mac's type-check, which cargo runs.
