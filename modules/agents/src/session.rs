@@ -13,6 +13,22 @@ use crate::standing::{self, Stands};
 #[derive(Clone, Copy)]
 pub struct Session<'a>(pub &'a Value);
 
+/// The most letters an address has: a harness mints six or eight, and a
+/// case's stand-ins are shorter.
+const ADDRESS_MOST: usize = 12;
+
+/// Whether `address` has an address's shape: ASCII letters and digits,
+/// twelve at most (`ADDRESS_MOST`). A session writes its own presence,
+/// and what it goes by goes out as written: to the shell as where a talk
+/// went, which its sent row and a start's seed say, and to the node as
+/// where a steer goes. So one with a line break in it, or whose capitals
+/// read as another's (the long s turns to S), is no address at all
+/// (Y2YBTS, 2026-12-10).
+fn shaped(address: &str) -> bool {
+    (1..=ADDRESS_MOST).contains(&address.len())
+        && address.bytes().all(|byte| byte.is_ascii_alphanumeric())
+}
+
 /// How the node says a session stands this boot (`standing`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lives {
@@ -34,28 +50,29 @@ impl<'a> Session<'a> {
         self.presence()?.get(field)?.as_str()
     }
 
-    /// The address it goes by first, or none.
-    pub fn address(self) -> &'a str {
+    /// Every address it goes by, the first first: those its presence
+    /// names that have an address's shape (`shaped`), so no other is ever
+    /// matched, shown or sent to.
+    pub fn addresses(self) -> impl Iterator<Item = &'a str> {
         self.presence()
             .and_then(|presence| presence.get("addresses"))
-            .and_then(|addresses| addresses.get(0))
-            .and_then(Value::as_str)
-            .unwrap_or("")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .filter(|address| shaped(address))
+    }
+
+    /// The address it goes by first, or none.
+    pub fn address(self) -> &'a str {
+        self.addresses().next().unwrap_or("")
     }
 
     /// Whether it goes by `name`: one of its addresses, or the short id
     /// of the quest it has loaded, as the mesh reaches a quest's session by.
     pub fn goes_by(self, name: &str) -> bool {
         !name.is_empty()
-            && (self
-                .presence()
-                .and_then(|presence| presence.get("addresses"))
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .any(|address| address == name)
-                || short_id(self.quest()) == name)
+            && (self.addresses().any(|address| address == name) || short_id(self.quest()) == name)
     }
 
     /// The address of the session orchestrating it, or none. One standing
@@ -418,6 +435,33 @@ mod tests {
         );
         let none = json!({"presence": {"addresses": ["P"]}});
         assert!(!Session(&none).goes_by(""), "no quest names nothing");
+    }
+
+    #[test]
+    fn a_session_goes_by_no_address_out_of_its_shape() {
+        let odd = ["AB\nCD", "\u{17f}KIFF", "", "A-B", "A B", "ABCDEFGHIJKLM"];
+        let record = json!({"presence": {"addresses": [odd[0], odd[1], odd[2], 7, odd[3],
+            odd[4], odd[5], "skiff7", "ABCDEFGHIJKL"]}});
+        let session = Session(&record);
+        assert_eq!(
+            session.addresses().collect::<Vec<_>>(),
+            ["skiff7", "ABCDEFGHIJKL"],
+            "only letters and digits, twelve at most, as written"
+        );
+        assert_eq!(
+            session.address(),
+            "skiff7",
+            "the first of them is its address"
+        );
+        for name in odd {
+            assert!(!session.goes_by(name), "it doesn't go by {name:?}");
+        }
+        let none = json!({"presence": {"addresses": [odd[0], odd[1]]}});
+        assert_eq!(
+            Session(&none).address(),
+            "",
+            "with none of the shape it has none"
+        );
     }
 
     #[test]

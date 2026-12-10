@@ -1152,15 +1152,20 @@ mod tests {
             ..given()
         };
         let mut record = working();
-        // A receptor's name may hold what a link reads as its own.
-        record["presence"]["addresses"] = json!(["reef watch/2#é"]);
         let row = made(&record, Place::default(), &mapped);
         assert_eq!(row.acts.join(" "), "switch talk map pause stop close");
         assert_eq!(
             row.act("map"),
             json!({"key": "verb:agent:map",
-                "open": "http://sites.localhost:8484/mycelium/#cell=reef%20watch%2F2%23%C3%A9"}),
+                "open": "http://sites.localhost:8484/mycelium/#cell=P"}),
             "it asks the daemon nothing, and says its link whole"
+        );
+        // A cell's name may hold what a link reads as its own, as a
+        // receptor's does, though no session's address may (session.rs).
+        assert_eq!(
+            on_map(mapped.map, "reef watch/2#é").as_deref(),
+            Some("http://sites.localhost:8484/mycelium/#cell=reef%20watch%2F2%23%C3%A9"),
+            "a name is encoded as the map's own links encode one"
         );
         assert_eq!(
             row.act("talk").get("open"),
@@ -1172,9 +1177,11 @@ mod tests {
         let untold = made(&record, Place::default(), &given());
         assert_eq!(untold.acts.join(" "), "switch talk pause stop close");
         assert_eq!(untold.act("map").get("open"), None);
-        record["presence"]["addresses"] = json!([]);
-        let unnamed = made(&record, Place::default(), &mapped);
-        assert_eq!(unnamed.acts.join(" "), "switch talk pause stop close");
+        for none in [json!([]), json!(["reef watch/2#é"])] {
+            record["presence"]["addresses"] = none;
+            let unnamed = made(&record, Place::default(), &mapped);
+            assert_eq!(unnamed.acts.join(" "), "switch talk pause stop close");
+        }
     }
 
     /// Joel, 2026-12-08, told to type `mycelium carry` at a prompt to
