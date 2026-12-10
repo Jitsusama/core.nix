@@ -1311,7 +1311,8 @@ act = "out"
 group = "finder/list"
 
 # Rows are copied as his editor copies whole lines: y y takes the chosen
-# row, or as many as the count before it says, and V selects from the
+# row, or as many as the count before it says, Y the same, since a row
+# has no letters for it to stop short of, and V selects from the
 # chosen row, the keys that move the choice then taking the selection's
 # end with it, until y or Ctrl+C copies what's selected. A row has no letters to
 # choose among, so v is V, and either ends what either began; g v
@@ -1325,6 +1326,12 @@ chord = "y y"
 does = "Copy the row chosen"
 when = "in the finder's list"
 act = "copy"
+group = "finder/rows"
+
+[[key]]
+chord = "Y"
+does = "Copy the row chosen"
+when = "in the finder's list"
 group = "finder/rows"
 
 [[key]]
