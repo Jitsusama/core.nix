@@ -14,18 +14,23 @@
 # what the float says the verb does, in the order the float lists them;
 # a key that does one of those verbs outright says which in `goes`.
 #
-# The portal takes its first three from whatever runs in the cell:
-# Neovim's own terminal mode gives Shift+Escape and Ctrl+\ Ctrl+N the same
-# meaning, Alt+n is one neither pi nor his Neovim has, and a cell's
-# program that wants any of them never hears it.
+# The portal takes its first three from whatever runs in the cell.
+# Escape gives Normal, as it leaves Insert in his editor (Joel,
+# 2026-12-10: "escape to be what puts you in normal mode, and shift+esc
+# be what cancels a pi operation"); Ctrl+\ Ctrl+N is Neovim's own way
+# out of a terminal; Alt+n is one neither pi nor his Neovim has. A
+# cell's program that wants any of them never hears it, and the Escape
+# it would have heard is Shift+Escape, listed after them.
 
 [[key]]
-chord = "Shift+Escape"
+chord = "Escape"
 does = "Take the keys from the cell"
 when = "while the cell has the keys"
+act = "back"
 group = "cells"
 
-# For a terminal that can't tell Shift+Escape from Escape: Vim's own two.
+# For a terminal that can't tell Shift+Escape from Escape, where Escape
+# stays the cell's own: Vim's own two.
 [[key]]
 chord = "Ctrl+\\ Ctrl+N"
 does = "Take the keys from the cell"
@@ -40,6 +45,20 @@ does = "Take the keys and open the next cell that needs you"
 when = "while the cell has the keys"
 group = "cells"
 goes = "next"
+
+# The cell's own Escape, where the terminal tells it from Escape: what
+# pi is doing is cancelled by it, from inside the cell and from Normal,
+# where the keys stay the window's.
+[[key]]
+chord = "Shift+Escape"
+does = "Send the cell Escape, which cancels what pi is doing"
+when = "while the cell has the keys"
+group = "cells"
+
+[[key]]
+chord = "Shift+Escape"
+does = "Send the cell Escape, which cancels what pi is doing"
+group = "cells"
 
 [[key]]
 chord = "i"

@@ -85,7 +85,7 @@ let
     pi = "terminal";
     btop = "terminal";
     # The portal sits beside the three, though a cell it shows may run any
-    # of them: it takes Shift+Escape, Ctrl+\ Ctrl+N and Alt+n from that program,
+    # of them: it takes Escape, Ctrl+\ Ctrl+N and Alt+n from that program,
     # which the map doesn't say (modules/portal/keys.toml), and gives it
     # every other key.
     portal = "terminal";
