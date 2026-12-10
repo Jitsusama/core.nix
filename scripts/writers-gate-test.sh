@@ -1136,6 +1136,16 @@ log=$(< "${work}/said")
 check 1 has "${log}" \
   "/run/.git/writers-gate.held, which a run with a tip holds this checkout by, is a pipe:" \
   "a run whose hold's file is a pipe ends, saying so, and waits for no reader of it"
+cargos=
+[[ ! -f ${STUB}/cargo ]] || cargos=$(< "${STUB}/cargo")
+check 1 lacks "${cargos}" "fmt" "with no lint run"
+stood=$(git -C "${work}/run" rev-parse HEAD)
+said_rc=$(< "${work}/out/rc")
+if [[ "${stood} ${said_rc}" != "${main} rc=no-tip" || ! -p ${work}/run/.git/writers-gate.held ]]; then
+  echo "FAIL a hold's file that is a pipe leaves the checkout and the pipe as they were:" \
+    "the checkout at ${stood}, ${said_rc}" >&2
+  failed=1
+fi
 rm -f "${work}/run/.git/writers-gate.held"
 # The file is opened without emptying it: what one left there before
 # a run reads the same after it.
