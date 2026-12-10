@@ -1,0 +1,364 @@
+//! A carry of a room's seat to a room beside that a program on this
+//! machine asks of this node, where this machine made both rooms
+//! (the owner's order of 9 December 2026): the daemon's `carry` said
+//! with `why`, by a process whose control group names an agents'
+//! unit. It is asked of the room the seat runs on over this
+//! machine's link with it, in one frame that names the unit and its
+//! reason and never says the person's mark
+//! ([`crate::link::Frame::Carry`], `asked`); that room's node tells
+//! its own seat and carries it on ([`super::asked_carry`]). This
+//! node carries nothing itself, gives no machine the quest, keeps no
+//! line of the carry and asks it once: the room's own kept line is
+//! the record, and a program that wants the carry asked again asks
+//! again.
+
+use std::collections::HashMap;
+use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
+
+use super::asked_carry::reason;
+use super::{Shared, asker};
+use crate::link::starts::Unsent;
+use crate::record::{Session, State};
+use crate::store::Store;
+use crate::wire::{ByAProgram, Reply, Response};
+
+/// The longest a pair of rooms' turn is held for a carry asked
+/// between them whose seat is seen neither where it went nor again
+/// where it left.
+const TURN_HELD: Duration = Duration::from_secs(60 * 60);
+
+/// What an answer and the log say of a seat a window here is joined
+/// to: its asker chooses, since this node refuses nothing for it.
+const JOINED: &str = "a window is joined to it";
+
+/// The carries programs here asked between pairs of rooms that may
+/// be under way yet, a pair's one at a time: held in memory, so a
+/// node started again holds none.
+#[derive(Default)]
+pub(super) struct Turns {
+    held: Mutex<HashMap<(String, String), Turn>>,
+}
+
+/// One pair's turn: the quest whose carry holds it, since when as
+/// the wall clock said it and as this process counts time, and
+/// which taking of the turn it is.
+struct Turn {
+    quest: String,
+    since: jiff::Timestamp,
+    began: tokio::time::Instant,
+    taking: u64,
+}
+
+impl Turns {
+    /// The pair `from` and `to` are, whichever way round a carry goes
+    /// between them.
+    fn pair(from: &str, to: &str) -> (String, String) {
+        let (first, second) = if from <= to { (from, to) } else { (to, from) };
+        (first.to_owned(), second.to_owned())
+    }
+
+    /// Takes `pair`'s turn for a carry of `quest` asked now,
+    /// answering which taking it is.
+    ///
+    /// # Errors
+    ///
+    /// Where a carry asked within [`TURN_HELD`], as this process
+    /// counts time, holds it, saying which quest's and since when.
+    fn take(&self, pair: &(String, String), quest: &str) -> Result<u64, String> {
+        static TAKINGS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(turn) = held.get(pair)
+            && turn.began.elapsed() < TURN_HELD
+        {
+            return Err(format!(
+                "{} holds the turn of {} and {} since {}: a pair of rooms carries one seat at \
+                 a time at a program's asking, until that seat is seen where it went or again \
+                 where it left, an hour at most, so {}'s carry isn't asked",
+                turn.quest.escape_debug(),
+                pair.0,
+                pair.1,
+                turn.since,
+                quest.escape_debug()
+            ));
+        }
+        let taking = TAKINGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let turn = Turn {
+            quest: quest.to_owned(),
+            since: jiff::Timestamp::now(),
+            began: tokio::time::Instant::now(),
+            taking,
+        };
+        held.insert(pair.clone(), turn);
+        Ok(taking)
+    }
+
+    /// Lets `pair`'s turn go where `taking` still holds it.
+    fn let_go(&self, pair: &(String, String), taking: u64) {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        if held.get(pair).is_some_and(|turn| turn.taking == taking) {
+            held.remove(pair);
+        }
+    }
+}
+
+impl<S: Store> Shared<S> {
+    /// Asks the room `quest`'s sessions run on to carry its one seat
+    /// of it to the room `to`, for the program that asks here with
+    /// the reason `why`, and answers what that room's node answered:
+    /// its seat told and carried on by that node, or why not.
+    ///
+    /// The asker is the process at this connection, by the agents'
+    /// unit its control group names ([`asker::agents_own`]). One in
+    /// no such unit is answered as a carry with no reason is
+    /// ([`Self::carry_back`]), which carries for the person's own
+    /// login, whose carry needs no reason, and refuses every other.
+    /// One in an agents' unit is asked for only between two rooms
+    /// made for agents, neither of them this machine
+    /// ([`Self::between_rooms`]); anything else is refused as an
+    /// agent's carry always was, word for word, and the log says
+    /// which of those failed, once for the same words. Its reason is
+    /// held here to what the room holds it to ([`reason`]), so a
+    /// program hears of its own node that it said none. What these
+    /// give: a program's word moves a seat only among rooms made for
+    /// agents, and never to or from the machine it runs on.
+    ///
+    /// A pair of rooms carries one seat at a time ([`Turns::take`]),
+    /// and the turn is taken before anything is waited for. It goes
+    /// at once where nothing may be under way
+    /// ([`Self::ask_its_room`]), and otherwise once this node sees
+    /// the seat where it went or again where it left
+    /// ([`Self::turn_until_seen`]), [`TURN_HELD`] at most. The ask
+    /// is made once and never again by this node.
+    pub(super) async fn carry_for_a_program(&self, quest: &str, to: &str, why: &str) -> Reply {
+        let (client, processes) = (self.client, self.processes.clone());
+        let told = tokio::task::spawn_blocking(move || {
+            asker::agents_own(client, &processes, "carry a quest")
+        })
+        .await
+        .map_err(|error| format!("who asks couldn't be told: {error}"))?;
+        let Some((unit, persons)) = told else {
+            return self.carry_back(quest, to).await;
+        };
+        let sessions = self.lock().state.sessions();
+        let from = match self.between_rooms(&sessions, quest, to) {
+            Ok(from) => from,
+            Err(unasked) => {
+                self.says_once(&format!(
+                    "{} asks a carry of {} to {}, which is asked of no room: {unasked}",
+                    unit.escape_debug(),
+                    quest.escape_debug(),
+                    to.escape_debug()
+                ));
+                return Err(persons);
+            }
+        };
+        reason(&unit, &self.machine, why)?;
+        let pair = Turns::pair(&from, to);
+        let taking = self.turns.take(&pair, quest)?;
+        let seat = |one: &&Session| one.machine == from && one.quest.as_deref() == Some(quest);
+        let joined = sessions.iter().filter(seat).any(|one| one.window.is_some());
+        let (answered, under_way) = self
+            .ask_its_room((&unit, why), (quest, &from, to), joined)
+            .await;
+        if under_way {
+            self.turn_until_seen(pair, taking, (quest, &from, to));
+        } else {
+            self.turns.let_go(&pair, taking);
+        }
+        answered
+    }
+
+    /// The room `quest`'s sessions all run on, among `sessions`,
+    /// where it and `to` are both machines made for agents
+    /// ([`crate::made::Book::agent_rooms`]) and neither is this
+    /// machine, whatever that file names.
+    ///
+    /// # Errors
+    ///
+    /// Which of those doesn't hold, for the log alone: its asker is
+    /// answered what an agent's carry always was.
+    fn between_rooms(&self, sessions: &[Session], quest: &str, to: &str) -> Result<String, String> {
+        let from = crate::carry::runs_on(sessions, quest)?;
+        let rooms = self.book.agent_rooms();
+        for one in [from.as_str(), to] {
+            if one == self.machine || !rooms.contains(one) {
+                return Err(format!("{} is no room made for agents", one.escape_debug()));
+            }
+        }
+        Ok(from)
+    }
+
+    /// Says `line` in the log unless it was said in the same words
+    /// since this node last forgot what it said so, which it does
+    /// once it holds 256 such lines: an asker that asks the same
+    /// thing in a loop is said once.
+    fn says_once(&self, line: &str) {
+        if self.untold.first(line) {
+            said!("{line}");
+        }
+    }
+
+    /// Asks the room `from`, once, to carry its seat of `quest` to
+    /// `to` for the unit `unit` and its reason `why`, and answers
+    /// what the program is answered and whether a carry may be under
+    /// way after it: the room's node told its seat, or it was asked
+    /// and gave no answer. A refusal, an answer of another kind and
+    /// an ask never sent leave none under way.
+    ///
+    /// Nothing is asked where `to` doesn't write the quest home
+    /// ([`Self::written_comes_here`]). `to` is dialled again first
+    /// where its link was let rest, as any carry that names it does,
+    /// since what the room asks of `to` goes by this machine. The
+    /// log says the ask and how it ended, naming the unit: each
+    /// ending but a carry and an ask unanswered once for the same
+    /// words ([`Self::says_once`]). Nothing is refused for a window
+    /// joined to the seat, as `joined` says: the log and the answer
+    /// say so ([`JOINED`]), and its asker chooses.
+    async fn ask_its_room(
+        &self,
+        (unit, why): (&str, &str),
+        (quest, from, to): (&str, &str, &str),
+        joined: bool,
+    ) -> (Reply, bool) {
+        if let Err(ungiven) = self.written_comes_here(quest, to).await {
+            return (Err(ungiven), false);
+        }
+        self.dialled(to, "a carry names it").await;
+        let asked = ByAProgram {
+            unit: unit.to_owned(),
+            why: why.to_owned(),
+        };
+        let carried = self.asks.carry_asked(from, quest, to, asked).await;
+        let asks = format!(
+            "{} asks {from} to carry its seat of {} to {}",
+            unit.escape_debug(),
+            quest.escape_debug(),
+            to.escape_debug()
+        );
+        match carried {
+            Ok(Ok(Response::Carried(mut answer))) => {
+                let window = if joined {
+                    JOINED
+                } else {
+                    "no window is joined to it"
+                };
+                said!("{asks}, and {from}'s node carries it on; {window}");
+                if joined && let Some(fields) = answer.as_object_mut() {
+                    fields.insert("window".to_owned(), JOINED.into());
+                }
+                (Ok(Response::Carried(answer)), true)
+            }
+            Ok(Ok(other)) => {
+                let odd = format!("{from} answered {other:?}, not that its seat was told");
+                self.says_once(&format!("{asks}, and {odd}"));
+                (Err(odd), false)
+            }
+            Ok(Err(refused)) => {
+                self.says_once(&format!(
+                    "{asks}, which {from} refused: {}",
+                    refused.escape_debug()
+                ));
+                (Err(refused), false)
+            }
+            Err(Unsent { why, sent: false }) => {
+                self.says_once(&format!(
+                    "{asks}, which {from} was never asked: {}",
+                    why.escape_debug()
+                ));
+                (Err(why), false)
+            }
+            Err(Unsent { why, sent: true }) => {
+                said!(
+                    "{asks}, and {from} gave no answer, so whether its seat was told isn't \
+                     known: {}",
+                    why.escape_debug()
+                );
+                let unknown = format!(
+                    "{why}; {from} was asked and gave no answer, so its seat may be told and \
+                     carried yet, and the turn of {from} and {to} is held until it is seen or \
+                     an hour passes"
+                );
+                (Err(unknown), true)
+            }
+        }
+    }
+
+    /// Refuses where this node shares quests and `to` is given
+    /// `quest` neither to write nor as a seat here, as its gifts
+    /// read now: a seat given for a carry under way reads as one a
+    /// hand gave. This node gives no machine a quest at a program's
+    /// asking, and what a session writes of a quest's record on a
+    /// machine given it only to read, or not at all, doesn't come
+    /// here. What it gives: a program's carry lands no seat on a
+    /// room that, as it is asked, writes nothing of the quest home.
+    /// A node that shares no quests reads no gift: the room asked
+    /// judges by its maker's word of what was given.
+    async fn written_comes_here(&self, quest: &str, to: &str) -> Result<(), String> {
+        let Some(shares) = self.shares.clone() else {
+            return Ok(());
+        };
+        let asked = (quest.to_owned(), to.to_owned());
+        let writes = tokio::task::spawn_blocking(move || {
+            shares.given_to_write(&asked.1, &asked.0) || shares.given_a_seat(&asked.1, &asked.0)
+        })
+        .await
+        .map_err(|error| format!("what {to} is given of {quest} couldn't be read: {error}"))?;
+        if writes {
+            return Ok(());
+        }
+        Err(format!(
+            "{quest} isn't given to {to} to write on {}, whole or as a seat, so what a session \
+             wrote of it on {to} wouldn't come here, and its carry is asked of no room: \
+             `mycelium share {quest} --to {to} --seat` gives the seat first",
+            self.machine
+        ))
+    }
+
+    /// Lets `pair`'s turn go, where `taking` still holds it, once
+    /// this node sees a session of `quest` living on `to`, or living
+    /// on `from` after it saw none of the quest there but ended
+    /// ones, or [`TURN_HELD`] has gone: looked at as each change of
+    /// the sessions is told, by a task of its own that ends with the
+    /// turn. A session whose machine is out of reach is neither
+    /// living nor gone, so a link that drops and comes back lets no
+    /// turn go.
+    fn turn_until_seen(
+        &self,
+        pair: (String, String),
+        taking: u64,
+        (quest, from, to): (&str, &str, &str),
+    ) {
+        let (quest, from, to) = (quest.to_owned(), from.to_owned(), to.to_owned());
+        let (mut told, shared) = (self.said.sessions.subscribe(), self.clone());
+        tokio::spawn(async move {
+            let ends = tokio::time::sleep(TURN_HELD);
+            tokio::pin!(ends);
+            let mut left = false;
+            loop {
+                let sessions = shared.lock().state.sessions();
+                let on = |machine: &str, one: &Session| {
+                    one.machine == machine && one.quest.as_deref() == Some(quest.as_str())
+                };
+                let lives = |one: &Session| matches!(one.state, State::Busy | State::Idle);
+                let gone = |one: &Session| !on(&from, one) || matches!(one.state, State::Ended);
+                left |= sessions.iter().all(gone);
+                let landed = sessions.iter().any(|one| on(&to, one) && lives(one));
+                let back = sessions.iter().any(|one| on(&from, one) && lives(one));
+                drop(sessions);
+                if landed || (left && back) {
+                    break;
+                }
+                tokio::select! {
+                    () = &mut ends => break,
+                    changed = told.changed() => {
+                        if changed.is_err() {
+                            break;
+                        }
+                    }
+                }
+            }
+            shared.turns.let_go(&pair, taking);
+        });
+    }
+}

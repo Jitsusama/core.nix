@@ -775,7 +775,12 @@ impl<S: Store> daemon::Steers for Listed<S> {
         std::future::ready(Err(READS_ALONE.to_owned()))
     }
 
-    fn carry(&self, _quest: &str, _to: &str) -> impl Future<Output = Result<Value, String>> + Send {
+    fn carry(
+        &self,
+        _quest: &str,
+        _to: &str,
+        _why: Option<&str>,
+    ) -> impl Future<Output = Result<Value, String>> + Send {
         std::future::ready(Err(READS_ALONE.to_owned()))
     }
 }

@@ -160,6 +160,7 @@ impl<S: Store> Shared<S> {
             ));
         }
         let started = self.seats_fence(target, &address)?;
+        self.none_on_way(easing::id(target), &address)?;
         given(&self.machine, &shares, (to, quest), &address)?;
         held_back(&shares, (quest, to), &address)?;
         self.has_room(to, &address)?;
@@ -245,6 +246,27 @@ impl<S: Store> Shared<S> {
         holds_fence(self, hold)
     }
 
+    /// Refuses a carry of the session `id`, standing here by
+    /// `address`, while one this node made of it, at a program's
+    /// asking or to ease its machine, is on its way: still told to
+    /// its session, or gone from here and not yet running where it
+    /// went ([`Self::easing_on_way`]). A program that asks again
+    /// before its first carry has landed, failed or stood stuck would
+    /// otherwise have the seat told twice and two carries kept. Where
+    /// the carries kept here can't be read, which are on their way
+    /// can't be told, and the seat is told nothing.
+    fn none_on_way(&self, id: &str, address: &str) -> Result<(), String> {
+        let on_way = self.easing_on_way(jiff::Timestamp::now())?;
+        match on_way.iter().find(|one| one.session == id) {
+            Some(one) => Err(format!(
+                "{address} was told a carry to {} at {} that this node made and hasn't seen \
+                 land, fail or stand stuck, so it is told no other yet",
+                one.to, one.at
+            )),
+            None => Ok(()),
+        }
+    }
+
     /// Refuses a carry of `address` to `to` where that room holds
     /// the most sessions it holds, as this node counts it now
     /// ([`Self::full_now`]). Nobody asks that room whether it takes
@@ -272,7 +294,7 @@ impl<S: Store> Shared<S> {
 /// so a reason that room would refuse is refused here, before the
 /// seat is told; a blank reason or unit says nothing, and is
 /// refused too.
-fn reason(unit: &str, from: &str, why: &str) -> Result<String, String> {
+pub(super) fn reason(unit: &str, from: &str, why: &str) -> Result<String, String> {
     let named = !unit.trim().is_empty() && unit.len() <= UNIT_MOST;
     let whole = format!("asked by {unit} on {from}: {why}");
     if named && !why.trim().is_empty() && crate::carry::seats_why_holds(&whole) {
@@ -343,9 +365,9 @@ fn given(
     match places.sibling_given(to, quest) {
         Ok(true) => Ok(()),
         Ok(false) => Err(format!(
-            "{address} isn't carried: {here} carries its seat at a program's asking only to \
-             a room beside {here} that its maker said was given its quest, and it keeps no \
-             such word of {to:?}"
+            "{address} isn't carried: the machine that made {here} never said {to:?} was \
+             given {quest}, and {here} carries its seat at a program's asking only to a room \
+             beside it that was given its quest, so the quest is to be given to {to:?} first"
         )),
         Err(error) => {
             said!(

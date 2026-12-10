@@ -182,6 +182,10 @@ enum Carried {
         /// What the node says of a carry asked back to this machine.
         #[serde(default)]
         back: Homing,
+        /// The program on this machine that asks it, and why, where
+        /// one does.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        asked: Option<crate::wire::ByAProgram>,
     },
     End {
         held: String,
@@ -231,11 +235,13 @@ impl Carried {
                 to,
                 checked,
                 back,
+                asked,
             } => Self::Carry {
                 quest,
                 to,
                 checked,
                 back,
+                asked,
             },
             Asked::End { held, by } => Self::End { held, by },
             Asked::Hypha {
@@ -293,11 +299,13 @@ impl Carried {
                 to,
                 checked,
                 back,
+                asked,
             } => Asked::Carry {
                 quest,
                 to,
                 checked,
                 back,
+                asked,
             },
             Self::End { held, by } => Asked::End { held, by },
             Self::Hypha {

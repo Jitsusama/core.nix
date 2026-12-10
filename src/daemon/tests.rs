@@ -101,7 +101,12 @@ impl Steers for Held {
         std::future::ready(Err("not here".to_owned()))
     }
 
-    fn carry(&self, _: &str, _: &str) -> impl Future<Output = Result<Value, String>> + Send {
+    fn carry(
+        &self,
+        _: &str,
+        _: &str,
+        _: Option<&str>,
+    ) -> impl Future<Output = Result<Value, String>> + Send {
         std::future::ready(Err("not here".to_owned()))
     }
 }
