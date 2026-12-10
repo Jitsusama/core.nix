@@ -3015,6 +3015,270 @@ if ((landing != 0 || asked != before + 1 || SECONDS - began >= 60)) ||
 fi
 unheld "a landing whose read of main never answered"
 
+# The reader takes main's own line of what the remote answers and no
+# other: git lists every ref whose name ends as the one asked does,
+# and a branch named `aside/refs/heads/main` is listed ahead of main,
+# one named `zeta/refs/heads/main` after it. Until the change after
+# 10 December 2026's seventh the first line was taken for main, so
+# one such branch stopped every check five seconds in, round after
+# round, with main at rest. `looked` waits
+# until the git of look-seen has been asked for main `$1` times
+# more, by when what it answered the time before has been acted on,
+# or until the landing has ended, or a minute has gone each time.
+looked() {
+  local times=$1 tries
+  while ((times > 0)); do
+    rm -f "${work}/look-asked"
+    tries=0
+    until [[ -e ${work}/look-asked || -e ${work}/landed ]] || ((tries >= 600)); do
+      sleep 0.1
+      tries=$((tries + 1))
+    done
+    times=$((times - 1))
+  done
+}
+moved_under_more stray-ref "main rests as it is type-checked, a branch named as it beside it"
+git push -q origin "${under}:refs/heads/aside/refs/heads/main" \
+  "${under}:refs/heads/zeta/refs/heads/main"
+lingers_next
+heard_anew
+before=$(checked)
+(
+  until_lingering
+  looked 2
+  : > "${work}/lingers-ends"
+) &
+PATH="${work}/look-seen:${PATH}" lands_heard "${under}"
+asked=$(checked)
+git push -q origin --delete aside/refs/heads/main zeta/refs/heads/main
+if ((landing != 0 || asked != before + 1)) || [[ ! -e ${work}/lingered-out ||
+  ${said} == *"cargo was stopped"* ||
+  ${said} != *"which type-checked its every target"* ]]; then
+  echo "FAIL a branch whose name ends as main's does, listed before it" \
+    "or after, is not read as main:" \
+    "the check ends by itself and its tip is pushed: it ended ${landing}," \
+    "cargo asked $((asked - before)) times, saying: ${said}" >&2
+  failed=1
+fi
+unheld "a landing beside a branch named as main is"
+
+# Nor is a main the tip already holds a main that moved: a copy of
+# the remote that lags answers with an older one. Until that change
+# any commit but the one this checkout had read last was taken for
+# moved, and such rounds, uncounted, went on as long as a landing
+# may. The git here answers a read of main with the commit in
+# ${work}/late-main, and says in ${work}/look-asked that it was
+# asked.
+mkdir "${work}/look-late"
+printf '#!%s\n' "${BASH}" > "${work}/look-late/git"
+cat >> "${work}/look-late/git" << LOOK
+asked=""
+for word in "\$@"; do
+  [[ \${word} != ls-remote ]] || asked=1
+done
+if [[ -n \${asked} && \${!#} == refs/heads/main ]]; then
+  : > "${work}/look-asked"
+  printf '%s\trefs/heads/main\n' "\$(< "${work}/late-main")"
+  exit 0
+fi
+exec "${real_git}" "\$@"
+LOOK
+chmod +x "${work}/look-late/git"
+moved_under_more look-late "main rests as it is type-checked, read as it was before"
+git rev-parse "${under}^1" > "${work}/late-main"
+lingers_next
+heard_anew
+before=$(checked)
+(
+  until_lingering
+  looked 2
+  : > "${work}/lingers-ends"
+) &
+PATH="${work}/look-late:${PATH}" lands_heard "${under}"
+asked=$(checked)
+if ((landing != 0 || asked != before + 1)) || [[ ! -e ${work}/lingered-out ||
+  ${said} == *"cargo was stopped"* ||
+  ${said} != *"which type-checked its every target"* ]]; then
+  echo "FAIL a read that answers with a main the tip already holds stops" \
+    "no check: it ended ${landing}, cargo asked $((asked - before))" \
+    "times, saying: ${said}" >&2
+  failed=1
+fi
+unheld "a landing whose read of main lagged"
+
+# What the tip holds is asked of the tip, not of what this checkout
+# read of main last: a peer landing from the same checkout, or a
+# fetch in another of its trees, moves that as the tip is laid.
+# Until that change the reader then held the remote's main against
+# the very main that had moved, found them one, and cargo ran to its
+# end on a tip the push refused. The git here, asked once to archive
+# a tip, says so in ${work}/laying and waits until ${work}/laid-on
+# stands, or a minute; it says too that main was read.
+mkdir "${work}/look-laid"
+printf '#!%s\n' "${BASH}" > "${work}/look-laid/git"
+cat >> "${work}/look-laid/git" << LOOK
+asked=""
+laying=""
+for word in "\$@"; do
+  [[ \${word} != ls-remote ]] || asked=1
+  [[ \${word} != archive ]] || laying=1
+done
+if [[ -n \${asked} && \${!#} == refs/heads/main ]]; then
+  : > "${work}/look-asked"
+fi
+if [[ -n \${laying} && -e "${work}/lays-once" ]]; then
+  rm -f "${work}/lays-once"
+  : > "${work}/laying"
+  tries=0
+  until [[ -e "${work}/laid-on" ]] || ((tries >= 600)); do
+    sleep 0.1
+    tries=\$((tries + 1))
+  done
+fi
+exec "${real_git}" "\$@"
+LOOK
+chmod +x "${work}/look-laid/git"
+moved_under_more held-of-tip "a peer will land beside from this checkout as it is laid"
+rm -f "${work}/laying" "${work}/laid-on"
+: > "${work}/lays-once"
+lingers_next
+heard_anew
+before=$(checked)
+(
+  tries=0
+  until [[ -e ${work}/laying || -e ${work}/landed ]] || ((tries >= 600)); do
+    sleep 0.1
+    tries=$((tries + 1))
+  done
+  peer_moves > "${work}/peer-moved"
+  git fetch -q --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
+  : > "${work}/laid-on"
+  until_lingering
+  looked 2
+  : > "${work}/lingers-ends"
+) &
+PATH="${work}/look-laid:${PATH}" lands_heard "${under}"
+if ((landing != 0)) || [[ -e ${work}/lingered-out ||
+  ${said} != *"as it was type-checked, so cargo was stopped"* ||
+  ${said} != *"which type-checked its every target"* ]]; then
+  echo "FAIL a main that moved as the tip was laid, and that this" \
+    "checkout has read, is moved all the same: cargo is stopped and the" \
+    "heads are laid once more: it ended ${landing}, saying: ${said}" >&2
+  failed=1
+fi
+git fetch -q origin main
+landed=$(git rev-parse refs/remotes/origin/main)
+under_it=$(git rev-parse "${landed}^1")
+if [[ ${under_it} != "$(< "${work}/peer-moved")" ]]; then
+  echo "FAIL and it lands on the main the peer moved: ${said}" >&2
+  failed=1
+fi
+unheld "a landing a peer moved main under as it was laid"
+
+# A landing acts on its own reader's word alone. A landing ended
+# outright leaves its reader to look once more, and until that
+# change the one file every reader wrote stopped whichever landing
+# checked next, main at rest. Here another's word is left in the
+# check's folder as cargo is asked, under the name every reader had
+# and under a name another landing's has.
+moved_under_more others-word "main rests as it is type-checked, another's reader heard"
+lingers_next
+heard_anew
+before=$(checked)
+(
+  until_lingering
+  : > "${laid}/moved"
+  : > "${laid}/moved.1.1"
+  looked 1
+  : > "${work}/lingers-ends"
+) &
+PATH="${work}/look-seen:${PATH}" lands_heard "${under}"
+asked=$(checked)
+rm -f "${laid}/moved" "${laid}/moved.1.1"
+if ((landing != 0 || asked != before + 1)) || [[ ! -e ${work}/lingered-out ||
+  ${said} == *"cargo was stopped"* ||
+  ${said} != *"which type-checked its every target"* ]]; then
+  echo "FAIL what another landing's reader says of main stops no check" \
+    "of this one: it ended ${landing}, cargo asked $((asked - before))" \
+    "times, saying: ${said}" >&2
+  failed=1
+fi
+unheld "a landing that another's reader spoke beside"
+
+# A round stopped as cargo checked is not counted against the
+# landing: main moves under four checks running here, each stopped,
+# and the fifth, main at rest, lands. Counted, the fourth would end
+# it with nothing landed, as on 10 December 2026.
+moved_under_more stopped-often "main will move under four times as it is type-checked"
+lingers_next
+heard_anew
+before=$(checked)
+(
+  for round in 1 2 3 4; do
+    until_lingering
+    rm -f "${work}/lingering"
+    ((round == 4)) || : > "${work}/lingers"
+    peer_moves > /dev/null
+  done
+) &
+lands_heard "${under}"
+asked=$(checked)
+stopped=$(grep -c "so cargo was stopped" <<< "${said}") || stopped=0
+if ((landing != 0 || stopped != 4 || asked != before + 5)) ||
+  [[ ${said} == *"nothing landed"* ||
+    ${said} != *"which type-checked its every target"* ]]; then
+  echo "FAIL a landing main moves under four checks running stops each," \
+    "counts none and lands on the fifth: it ended ${landing}, cargo" \
+    "stopped ${stopped} times and asked $((asked - before)), saying:" \
+    "${said}" >&2
+  failed=1
+fi
+unheld "a landing whose check was stopped four times"
+
+# A landing asked to end as cargo checks ends cargo, with all cargo
+# started, and its reader, and lets the check's folder go; the tip
+# then lands when asked again. One ended outright, which nothing can
+# answer, leaves cargo to its own end and its reader to one more
+# look, said in the header and by no case.
+moved_under_more ended-as-checked "is asked to end as it is type-checked"
+lingers_next
+heard_anew
+MERGE_TRAIN_WAITS=60 PATH="${work}/look-seen:${PATH}" \
+  bash "${train}" land "${under}" > "${work}/heard" 2>&1 &
+ending=$!
+until_lingering
+started=""
+[[ ! -s ${work}/lingering ]] || started=$(< "${work}/lingering")
+kill -TERM "${ending}" 2> /dev/null || :
+landing=0
+wait "${ending}" || landing=$?
+said=$(< "${work}/heard")
+if ((landing == 0)) || [[ -z ${started} || -e ${work}/lingered-out ]]; then
+  echo "FAIL a landing asked to end as cargo checks ends there, cargo" \
+    "not waited for: it ended ${landing}, cargo named \"${started}\"," \
+    "saying: ${said}" >&2
+  failed=1
+fi
+for one in ${started}; do
+  if kill -0 "${one}" 2> /dev/null; then
+    echo "FAIL a landing asked to end ends all cargo had started: process" \
+      "${one} of ${started} lives" >&2
+    kill "${one}" 2> /dev/null || :
+    failed=1
+  fi
+done
+unheld "a landing asked to end as cargo checked"
+rm -f "${work}/look-asked"
+sleep 6
+if [[ -e ${work}/look-asked ]]; then
+  echo "FAIL a landing asked to end ends its reader: main was read after it" >&2
+  failed=1
+fi
+rm -f "${work}/lingers"
+rode goes "which type-checked its every target" \
+  "the tip of a landing asked to end lands when asked again" land "${under}"
+unheld "the landing after one asked to end"
+
 # Last, since every train after it would be dated ahead too: a main
 # whose clock is ahead dates the merge made onto it as itself,
 # and git archives each file of a tip dated as the tip is. Laid so,

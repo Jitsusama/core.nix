@@ -135,10 +135,17 @@ Programs run beside the repository rather than built into the command:
   words are asked in no colour, since its no is read off them, and
   `land` says that it asks before cargo, which says nothing until it
   ends. While cargo checks, `land` reads the remote's main every
-  five seconds, by one reader that lives no longer than the landing
-  and leaves nothing standing, and where main is another commit than
-  the tip holds it stops cargo at once, with all cargo started, and
-  lays the heads once more. Until the change after 10 December
+  five seconds, by one reader, and where that main is a commit the
+  tip doesn't hold it stops cargo at once, with all cargo started,
+  and lays the heads once more. Main is read by its own name alone,
+  so a branch whose name ends as main's does is not taken for it,
+  and a main the tip already holds, as a lagging copy of the remote
+  answers, is not taken for moved: until the change after 10
+  December 2026's seventh each was, and stopped a check with main
+  at rest. A landing asked to end ends cargo and its reader with
+  it; one ended outright leaves cargo to run to its own end and its
+  reader to look once more, and what that reader says no other
+  landing acts on. Until the change after 10 December
   2026's sixth the check ran to its end and its push was lost, a
   minute to three a round: with a merge every three or four minutes
   one landing lost four rounds in ten minutes and ended with nothing
