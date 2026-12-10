@@ -411,7 +411,8 @@ impl Joined {
             Motion::FirstAbove => Some((true, times)),
             _ => None,
         };
-        let firsts = by.is_some() && motion != Motion::LineEnd;
+        let lines = by.is_some() && motion != Motion::LineEnd;
+        let firsts = lines || motion == Motion::Column;
         if by.is_some_and(|(back, lines)| !self.by_lines(&mut screen, back, lines)) {
             if !firsts {
                 self.wanted.store(LINE_END, Ordering::Relaxed);
@@ -439,7 +440,8 @@ impl Joined {
         // Along its line the cursor goes into a closed fold, which
         // opens it, as Vim's does; a paragraph on or back goes over
         // the one it's on, and opens the one it ends in. To a line's
-        // first letter from another line it opens none, as up or down.
+        // first letter from another line it opens none, as up or down,
+        // and none to a column of its line by `|`, as Vim's opens none.
         let blocks = matches!(motion, Motion::ParagraphOn | Motion::ParagraphBack);
         if !upright && !blocks && !firsts {
             self.opens_over(&screen);
@@ -2198,6 +2200,19 @@ mod tests {
         // box that line is in is where the run opens to.
         assert!(joined.fold(Fold::Open), "a closed run was no fold to open");
         assert_eq!(stood(&joined), ((0, 1), FIRST.into()), "on its first box");
+    }
+
+    // `|` goes along the line a closed fold begins with and leaves
+    // it closed, as Vim's does, where `l` and `$` open it.
+    #[test]
+    fn a_bar_on_a_closed_fold_goes_along_its_first_line_and_leaves_it_closed() {
+        let joined = on_the_first_run_closed();
+        joined.go(Motion::Column, 3);
+        assert_eq!(stood(&joined), ((0, 1), CLOSED.into()), "| opened it");
+        let along = joined.screen.lock().vi_mode_cursor.point.column.0;
+        assert_eq!(along, 2, "| on a closed fold went nowhere along its line");
+        joined.go(Motion::Right, 1);
+        assert_ne!(stood(&joined).1, CLOSED, "l left it closed");
     }
 
     // Neovim counts a line once however its window wraps it, and so
