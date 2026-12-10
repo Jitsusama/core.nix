@@ -24,9 +24,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 # there may be no nix, and a tree made here is no crate. It writes
 # one line in ${work}/checked of how it was asked, where, with what
 # build kept, whether it was given anything to read, whether a file
-# there is dated later than the asking, and over which files, and
-# passes; where ${work}/checks stands it ends as that file's first
-# line says, saying the rest.
+# there is dated later than the asking, in what colour its words were
+# asked, and over which files, and the process holding the check's
+# folder as it was asked in ${work}/held-by; then it passes, or where
+# ${work}/checks stands ends as that file's first line says, saying
+# the rest.
 mkdir "${work}/checker"
 printf '#!%s\n' "${BASH}" > "${work}/checker/nix"
 cat >> "${work}/checker/nix" << CHECKER
@@ -39,7 +41,8 @@ for file in *; do
   [[ ! \${file} -nt "${work}/asked-at" ]] || dated=ahead
 done
 echo "\$* in \${PWD} kept \${CARGO_TARGET_DIR:-nowhere} given \${given}" \\
-  "dated \${dated} over \${held}" >> "${work}/checked"
+  "dated \${dated} colour \${CARGO_TERM_COLOR:-unsaid} over \${held}" >> "${work}/checked"
+readlink "\${PWD%/tree}/held" > "${work}/held-by" 2> /dev/null || : > "${work}/held-by"
 [[ -e "${work}/checks" ]] || exit 0
 read -r ends < "${work}/checks"
 sed 1d "${work}/checks" >&2
@@ -616,7 +619,22 @@ points refs/heads/main "${remade}" "main moves to the tip made again"
 # kept beside it from one landing to the next.
 laid="$(git rev-parse --path-format=absolute --git-common-dir)/merge-train-check"
 asks="develop path:${laid}/tree -c cargo check --locked --all-targets"
-asks+=" in ${laid}/tree kept ${laid}/target given nothing dated as laid over "
+asks+=" in ${laid}/tree kept ${laid}/target given nothing dated as laid colour never over "
+# The check's folder is held by none once a landing has ended,
+# whichever way.
+unheld() {
+  local by
+  if [[ -L ${laid}/held || -L ${laid}/held.breaking ]]; then
+    by=$(readlink "${laid}/held" "${laid}/held.breaking" 2>&1) || true
+    echo "FAIL $1 leaves the check's folder held by none: ${by}" >&2
+    failed=1
+  fi
+}
+unheld "a landing made again that type-checked"
+if [[ ${said} != *"is type-checked before it lands, and cargo says nothing until it ends"* ]]; then
+  echo "FAIL a landing made again says it type-checks before cargo is asked: ${said}" >&2
+  failed=1
+fi
 asked=$(checked)
 was_asked=""
 [[ ! -e ${work}/checked ]] || was_asked=$(< "${work}/checked")
@@ -675,9 +693,18 @@ printf '%s\n' 101 "    Checking mycelium v0.1.0 (${laid}/tree)" \
   "warning: unused variable: error" "error[E0425]: cannot find function gone in this scope" \
   "  --> src/link/mod.rs:3:5" "   |" "  --> src/link/mod.rs:9:1" \
   "error: could not compile mycelium (lib) due to 1 previous error" > "${work}/checks"
-rode refuses "doesn't type-check, so nothing landed. Cargo's first word of it: error[E0425]: cannot find function gone in this scope, at src/link/mod.rs:3:5. What main gained" \
+# Cargo's no is read off its words, so they are asked in no colour,
+# whatever the shell asks of cargo.
+CARGO_TERM_COLOR=always rode refuses "doesn't type-check, so nothing landed. Cargo's first word of it: error[E0425]: cannot find function gone in this scope, at src/link/mod.rs:3:5. What main gained" \
   "a tip made again that doesn't type-check doesn't land" land "${unsound}"
 points refs/heads/main "${west}" "and main stays where it was"
+was_asked=$(sed -n '$p' "${work}/checked")
+if [[ ${was_asked} != "${asks}"* ]]; then
+  echo "FAIL cargo's words are asked in no colour where the shell asks" \
+    "them in colour always: ${was_asked}" >&2
+  failed=1
+fi
+unheld "a landing refused for a tip that doesn't type-check"
 if [[ ${said} == *"build the checks at"* ]]; then
   echo "FAIL and no tip is named to build at, since the head is its" \
     "writer's to mend: ${said}" >&2
@@ -699,12 +726,19 @@ if ! sound=$(git rev-parse --verify -q "${named:-none}^{commit}"); then
 fi
 points "refs/heads/train/${sound:0:12}" "${sound}" \
   "and is pushed for a builder to fetch"
+unheld "a landing refused for a tip that couldn't be type-checked"
 # Asked again and passing, it lands, the train's script read from
 # what the shell is given, as its header says to run it: cargo is
 # given nothing to read all the same, and what it checks is the tip's
 # tree alone, with no file a tip laid there before it left behind.
 rm "${work}/checks"
 : > "${laid}/tree/stray"
+# A landing killed as it checked left the folder held by a process
+# now gone: the next takes it over and holds it itself.
+sleep 0 &
+gone=$!
+wait "${gone}"
+ln -s "${gone}" "${laid}/held"
 landing=0
 said=$(bash -s -- land "${unsound}" < "${train}" 2>&1) || landing=$?
 if ((landing != 0)) || [[ ${said} != *"main is now ${sound:0:12}"* ]]; then
@@ -721,6 +755,13 @@ if [[ ${was_asked} != "${asks}"* ||
     "file of a tip laid before: ${was_asked}" >&2
   failed=1
 fi
+holder=$(< "${work}/held-by")
+if [[ -z ${holder} || ${holder} == "${gone}" ]]; then
+  echo "FAIL a landing takes over a check's folder held by a process" \
+    "now gone, ${gone}, and holds it as cargo is asked: held by ${holder:-none}" >&2
+  failed=1
+fi
+unheld "a landing that took the check's folder over"
 asked=$(checked)
 if [[ ${asked} != 4 ]]; then
   echo "FAIL cargo is asked once a landing made again, three more since" \
@@ -2112,17 +2153,46 @@ if ((askings != 0)); then
   failed=1
 fi
 
-# A main whose clock is ahead dates the merge made onto it as itself,
+# Two landings at once from trees of one checkout share the folder a
+# tip is laid in, so one would have cargo read what the other laid.
+# A landing waits for one whose process lives, saying so, and asks
+# cargo only once that one has let go: this shell holds the folder
+# here, and lets go two seconds on.
+beside=$(adds "${asking}" beside)
+rode goes "riding ${beside:0:12}" "a train is made that waits its turn to be checked" \
+  make "${beside}"
+waiting=$(made)
+pass "${waiting}"
+moves "${asking}" > /dev/null
+ln -s "$$" "${laid}/held"
+(
+  sleep 2
+  rm -f "${laid}/held"
+) &
+rode goes "is type-checking its tip: this one waits for it" \
+  "a landing waits for another that is type-checking in its checkout" land "${waiting}"
+wait
+holder=$(< "${work}/held-by")
+if [[ -z ${holder} || ${holder} == "$$" || ${said} != *"which type-checked its every target"* ]]; then
+  echo "FAIL a landing asks cargo only once the other has let go, and" \
+    "lands: held by ${holder:-none} as cargo was asked, it said: ${said}" >&2
+  failed=1
+fi
+unheld "a landing that waited its turn"
+
+# Last, since every train after it would be dated ahead too: a main
+# whose clock is ahead dates the merge made onto it as itself,
 # and git archives each file of a tip dated as the tip is. Laid so,
 # every file would be newer than any build kept and cargo would build
 # the whole anew at each landing; one dated behind a kept build would
 # be answered for by it, unread. The tree is dated as it is laid.
-ahead=$(adds "${asking}" ahead)
+turned=$(git ls-remote origin refs/heads/main | cut -f 1)
+ahead=$(adds "${turned}" ahead)
 rode goes "riding ${ahead:0:12}" "a train is made that a main dated ahead will move under" \
   make "${ahead}"
 timely=$(made)
 pass "${timely}"
-GIT_COMMITTER_DATE="2524608000 +0000" moves "${asking}" > /dev/null
+GIT_COMMITTER_DATE="2524608000 +0000" moves "${turned}" > /dev/null
 rode goes "which type-checked its every target for this machine" \
   "a train a main dated ahead moved under lands, made again" land "${timely}"
 was_asked=$(sed -n '$p' "${work}/checked")

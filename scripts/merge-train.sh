@@ -75,8 +75,8 @@
 # shell's own cargo
 # (`nix develop path:TREE -c cargo check --locked --all-targets`), laid in
 # merge-train-check in the checkout's git folder with the build kept
-# there from one landing to the next, about a minute so and three
-# and a half with none kept. Only where that passes does main move
+# there from one landing to the next, under a minute to about three
+# so and up to five with none kept. Only where that passes does main move
 # to the tip made again, with no second run of the checks: nothing
 # else was built there, so the gate names every check to build at
 # main. Where it doesn't type-check nothing lands, and land says
@@ -572,6 +572,50 @@ lay_once_more() {
 # checkout's own and goes when it does.
 checks_laid="$(git rev-parse --path-format=absolute --git-common-dir)/merge-train-check"
 
+# One landing at a time lays and checks there: two at once from trees
+# of one checkout would each have cargo read what the other laid.
+# `held` there is a link naming the process that holds it, made in one
+# step, so no two make it. One whose process is gone is taken away
+# under `held.breaking`, made the same way, so one landing alone takes
+# it and none takes a living one's; a process that can't be seen from
+# here, as one in another container, is taken for gone. One that
+# lives is waited for, said once. It is let go as the landing ends,
+# however it ends, and by `lets_go` once cargo has answered.
+holds_check() {
+  local held="${checks_laid}/held" by="" tries=0 waited=""
+  mkdir -p "${checks_laid}"
+  until ln -s "$$" "${held}" 2> /dev/null; do
+    if ! by=$(readlink "${held}" 2> /dev/null); then
+      tries=$((tries + 1))
+      ((tries > 3)) || continue
+      echo "merge-train: ${held} can't be made, so no tip made again can be" \
+        "type-checked here and nothing landed." >&2
+      exit 1
+    fi
+    if ps -p "${by}" > /dev/null 2>&1; then
+      [[ -n ${waited} ]] ||
+        echo "merge-train: another landing in this checkout, process ${by}," \
+          "is type-checking its tip: this one waits for it." >&2
+      waited=1
+      sleep 1
+    elif ln -s "$$" "${held}.breaking" 2> /dev/null; then
+      by=$(readlink "${held}" 2> /dev/null) || by=""
+      [[ -z ${by} ]] || ps -p "${by}" > /dev/null 2>&1 || rm -f "${held}"
+      rm -f "${held}.breaking"
+    elif by=$(readlink "${held}.breaking" 2> /dev/null) &&
+      ! ps -p "${by}" > /dev/null 2>&1; then
+      echo "merge-train: a landing that ended as it took over ${held} left" \
+        "${held}.breaking, so nothing landed: remove it and land again." >&2
+      exit 1
+    fi
+  done
+  trap lets_go EXIT
+}
+lets_go() {
+  rm -f "${checks_laid}/held"
+  trap - EXIT
+}
+
 # Whether `tip`, the passed tip `passed_at` made again, type-checks:
 # its tree as git holds it, laid afresh so no file of a tip laid
 # before it is checked with it, each file dated as it is laid, since
@@ -584,9 +628,17 @@ checks_laid="$(git rev-parse --path-format=absolute --git-common-dir)/merge-trai
 # be taken for a part of the checkout that git doesn't keep, and
 # refused. Cargo is given nothing to read: what the shell was given
 # is this script, as the header says to run it, and none of it is
-# cargo's.
+# cargo's. Its words are asked in no colour, whatever the shell
+# asks of cargo, since its no is read off them: until the change
+# after 10 December 2026 a tip that didn't compile, said in colour,
+# was named to build the checks at. Cargo says nothing until it has
+# ended, so the landing says first that it asks.
 type_checks() {
   local passed_at=$1 tip=$2 tree="${checks_laid}/tree" said="" ended=0 first place
+  holds_check
+  echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again, is" \
+    "type-checked before it lands, and cargo says nothing until it ends:" \
+    "up to five minutes where no build is kept here yet, fewer where one is." >&2
   rm -rf "${tree}"
   mkdir -p "${tree}" "${checks_laid}/target"
   if ! git archive "${tip}" | tar -xm -C "${tree}"; then
@@ -596,9 +648,10 @@ type_checks() {
       "as train/${tip:0:12}, then land that." >&2
     exit 1
   fi
-  said=$(cd "${tree}" && CARGO_TARGET_DIR="${checks_laid}/target" \
+  said=$(cd "${tree}" && CARGO_TARGET_DIR="${checks_laid}/target" CARGO_TERM_COLOR=never \
     nix develop "path:${tree}" -c cargo check --locked --all-targets 2>&1 < /dev/null) ||
     ended=$?
+  lets_go
   ((ended)) || return 0
   if grep -q '^error: could not compile' <<< "${said}"; then
     first=$(grep -m 1 -E '^error(\[E[0-9]+\])?:' <<< "${said}") || first=""
