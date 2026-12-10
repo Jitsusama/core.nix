@@ -15753,11 +15753,17 @@ its going from there as a lane lost, with the words to bring it
 back there, while it runs where it landed. A presence under the
 node's own machine that names that machine itself is no such word:
 no session of a machine's own names one, the node lists it with
-none of its body (A Link), and standing or gone it is no machine's
-word of where a lane went. While it stands it only holds the
-telling back, as any presence of the id does; until 10 December
-2026 one look at it standing kept a lane's going from another
-machine as a move on. The two times are
+an empty `presence` (A Link), and standing or gone it is no
+machine's word of where a lane went. Nor is it a session back.
+But while it stands the node's store takes no other machine's
+word of its id, so nothing here says where the lane stands: its
+going is told only where the node of the machine it went from,
+asked how its session stands (below), answers `ended`, and to
+nobody otherwise. Until 10 December 2026 one look at it standing
+kept a lane's going from another machine as a move on, and until
+later that day it held the telling back for as long as it stood,
+whatever that node would have answered: no link lets such a file
+go. The two times are
 two machines' clocks, so a move on quicker than they differ is not
 seen as one, and a lane that ends where it landed so is told as
 lost where it left; and a word from before the going, under a clock
@@ -15911,6 +15917,19 @@ next look. What the other node answers decides what is told:
   is told as before it was asked, saying so: WHY`.
 - a link from before the ask, at either end: told as before,
   saying `its node couldn't be asked how its session stands`.
+
+One lane is told on `ended` alone: one whose session's id a
+presence under the node's own machine that names that machine
+goes by. That presence keeps any other machine's word of the id
+out of the node's store, so the lane may run where it landed and
+read here as back nowhere. Where its machine can't be asked it is
+left out of that look and of each after, until a look at which it
+can or until it is due no longer. Asked, any answer but `ended`,
+or none, tells it to nobody for as long as this node runs, and the
+log says once `MACHINE's node didn't say the session ID ended
+there, and a presence that names this machine keeps any other
+machine's word of it out, so its lane, held HELD, is told as ended
+to nobody`.
 
 Only a lane its machine's node says `ended` is worded or counted
 as a loss confirmed. The log's line of a finding sent, `told CELL
