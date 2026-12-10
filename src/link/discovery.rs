@@ -1869,4 +1869,150 @@ mod tests {
             "once a newline ends it, it names"
         );
     }
+
+    /// The name that holds the far end of a line, and the name the
+    /// ways are to bear out for it ([`Lined::holds`],
+    /// [`Lined::weighed`]), as its dial says them.
+    type HeldBy = (Option<String>, Option<String>);
+
+    /// What holds the far end of the line to 192.0.2.7 as two files
+    /// of SSH links name it, one after the other: as it is first
+    /// dialled for the file given first, and again once that file
+    /// has let it go and the second has taken it. Each file names
+    /// the machine there as `names` says, or names nothing for it.
+    /// The file written from the ways is the first where
+    /// `ways_first`, and else the second; no way is kept, so a name
+    /// it gives waits.
+    async fn handed_on(names: [Option<&str>; 2], ways_first: bool) -> [HeldBy; 2] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (apart, beside) = (dir.path().join("apart"), dir.path().join("ways"));
+        std::fs::create_dir(&apart).expect("a folder apart");
+        std::fs::create_dir(&beside).expect("the folder the ways are written to");
+        let (homes, ways) = (apart.join("ssh-file"), beside.join("ssh-file"));
+        let files = if ways_first {
+            [ways, homes]
+        } else {
+            [homes, ways]
+        };
+        let line = "mycelium@192.0.2.7";
+        let said = |name: Option<&str>| match name {
+            Some(name) => format!("{line}\n# {line} is named {name}\n"),
+            None => format!("{line}\n"),
+        };
+        put(&files[0], &said(names[0]));
+        put(&files[1], &said(names[1]));
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().to_owned(),
+            state: dir.path().join("state"),
+        };
+        let mut found = Filed {
+            listed: Vec::new(),
+            file: None,
+            ssh_file: Some(SshFile {
+                files: files.to_vec(),
+                options: Vec::new(),
+                command: "/bin/mycelium".to_owned(),
+            }),
+            every: Duration::from_millis(10),
+        }
+        .weighed_by(Some(beside.join("written").as_path()), &places)
+        .found();
+        let (ssh, held) = over_ssh(&mut found).await;
+        assert_eq!(ssh.destination, line, "dialled for the file given first");
+        let held_by = |ssh: &Ssh| {
+            let lined = ssh.lined.as_ref();
+            (
+                lined.and_then(Lined::holds).map(str::to_owned),
+                lined.and_then(Lined::weighed).map(str::to_owned),
+            )
+        };
+        let first = held_by(&ssh);
+
+        // The first file lets it go, each of two reads of that shown
+        // by the dial of a line new to it, and the second takes it.
+        put(&files[0], "mycelium@192.0.2.9\n");
+        assert_eq!(described(&mut found, 1).await, ["ssh mycelium@192.0.2.9"]);
+        put(&files[0], "mycelium@192.0.2.9\nmycelium@192.0.2.10\n");
+        assert_eq!(described(&mut found, 1).await, ["ssh mycelium@192.0.2.10"]);
+        assert!(held.write() > 0, "named still, so its link never ended");
+        [first, held_by(&ssh)]
+    }
+
+    // A line two files name is dialled for the first, and passes to
+    // the second as the first lets it go, its link going on. Its
+    // name was read as it was first dialled and at no read after,
+    // so it stayed for the dial's whole life what its first file
+    // made it, whatever the file that had taken it gave: until the
+    // node started again (our council on weighing a name at each
+    // link, 000059: F22). A name the file written from the ways
+    // gave, which waits for a way kept to bear it out, is its
+    // writer's word once a file that lies apart takes the line.
+    #[tokio::test]
+    async fn a_line_the_ways_file_named_is_held_by_its_writers_word_once_another_file_takes_it() {
+        let [first, passed] = handed_on([Some("plover"), Some("plover")], true).await;
+        assert_eq!(
+            first,
+            (None, Some("plover".to_owned())),
+            "dialled for the file written from the ways, its name waits for a way kept"
+        );
+        assert_eq!(
+            passed,
+            (Some("plover".to_owned()), None),
+            "a line a file that lies apart took is weighed by the ways still"
+        );
+    }
+
+    // And the other way about, which is a room's: its maker's list
+    // is read first and names each line, and a line that file lets
+    // go, as its maker lists the room no longer, passes to the file
+    // written from the ways. A name that file gives is one for the
+    // ways kept to bear out, and it held as its writer's word,
+    // weighed by nothing.
+    #[tokio::test]
+    async fn a_line_a_writer_named_has_its_name_weighed_once_the_ways_file_takes_it() {
+        let [first, passed] = handed_on([Some("plover"), Some("plover")], false).await;
+        assert_eq!(
+            first,
+            (Some("plover".to_owned()), None),
+            "dialled for a file that lies apart, it is held to its writer's word"
+        );
+        assert_eq!(
+            passed,
+            (None, Some("plover".to_owned())),
+            "a line the file written from the ways took is held by a word that file never gave"
+        );
+    }
+
+    // A line its first file named nothing for was held to no name
+    // for good, though the file that took it names it.
+    #[tokio::test]
+    async fn a_line_no_name_was_given_takes_the_name_of_the_file_it_passes_to() {
+        let [first, passed] = handed_on([None, Some("plover")], true).await;
+        assert_eq!(first, (None, None), "its first file names nothing for it");
+        assert_eq!(
+            passed,
+            (Some("plover".to_owned()), None),
+            "a line the file that took it names is held to no name still"
+        );
+    }
+
+    // And a line its first file named stayed held to that name
+    // though the file that took it names nothing for it, as the
+    // file a room writes from its ways names none today.
+    #[tokio::test]
+    async fn a_line_a_writer_named_is_held_to_no_name_once_a_file_that_names_none_takes_it() {
+        let [first, passed] = handed_on([Some("plover"), None], false).await;
+        assert_eq!(
+            first,
+            (Some("plover".to_owned()), None),
+            "dialled for a file that lies apart, it is held to its writer's word"
+        );
+        assert_eq!(
+            passed,
+            (None, None),
+            "a line the file that took it names nothing for is held to a name no file gives"
+        );
+    }
 }
