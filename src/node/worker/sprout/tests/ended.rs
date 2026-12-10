@@ -14,7 +14,7 @@ use crate::node::tests::P4343;
 
 /// What `room`'s worker socket answers a connection of this process's
 /// that opens with `asked`, as a line's JSON.
-async fn asks_socket(room: &Shared<Memory>, asked: &Value) -> Value {
+pub(super) async fn asks_socket(room: &Shared<Memory>, asked: &Value) -> Value {
     let (mut ours, theirs) = tokio::net::UnixStream::pair().expect("a pair of sockets");
     let answers = super::super::super::socket::Answers {
         uid: rustix::process::geteuid().as_raw(),
@@ -132,7 +132,7 @@ async fn a_sprout_beside_is_answered_once_its_lane_is_present_and_ended_where_it
 
 /// What a cell asks the worker socket to sprout a lane on tern, in a
 /// tree cut there for a zone.
-fn sprout_on_tern() -> Value {
+pub(super) fn sprout_on_tern() -> Value {
     json!({"Sprout": {"words": ["Look"], "on": "tern", "zone": "areas/rows"}})
 }
 
@@ -177,22 +177,15 @@ async fn a_sprout_beside_is_answered_no_address_where_two_sessions_say_its_hold(
 /// link tells `sessions` in the lane's hold, each by its address and
 /// how it says it stands: `busy`, `idle` or `parked`.
 async fn answered_where(sessions: &[(&str, &str)]) -> Value {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
-    let _ends = room.asks.ending_as("tern", "7a7a7a7a", None);
-    for (address, state) in sessions {
-        let session = format!("lane-{address}");
-        let mut said = presence(&session, address);
-        said[crate::mesh::HELD_AS] = json!("7a7a7a7a");
-        said["state"] = json!(state);
-        room.store.start_elsewhere(&session, "tern", said);
-    }
-    room.read_sessions();
-    asks_socket(&room, &sprout_on_tern()).await
+    let said: Vec<_> = sessions
+        .iter()
+        .map(|(address, state)| (*address, json!({"state": state})))
+        .collect();
+    shown::answered_saying(&said).await
 }
 
 /// A sprout on tern answered, with `address` where one is said.
-fn sprouted_as(address: Option<&str>) -> Value {
+pub(super) fn sprouted_as(address: Option<&str>) -> Value {
     let mut lane = json!({"machine": "tern", "held": "7a7a7a7a"});
     if let Some(address) = address {
         lane["address"] = json!(address);
