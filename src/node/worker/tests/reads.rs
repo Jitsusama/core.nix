@@ -16,7 +16,6 @@ use tokio::sync::mpsc;
 use super::super::super::Shared;
 use super::{Client, own_uid, presence, whole_for_its_own_alone, worker_within};
 use crate::link::membership::{Membership as _, Realm};
-use crate::mesh;
 use crate::node::tests::{P4242, P4343};
 use crate::store::Store as _;
 use crate::store::memory::Memory;
@@ -53,9 +52,7 @@ pub(super) fn started(dir: &Path, ticks: u64) {
 /// 5e551011, 4343 of b0b0d1ce, and none is in no hold.
 pub(super) fn room_below(dir: &Path, said: Option<&str>, program: Option<u32>) -> Shared<Memory> {
     let store = Memory::default();
-    let mut own = presence("01a1", "4UHC5Q");
-    own[mesh::HELD_AS] = json!("5e551011");
-    store.start_here("01a1", own, true);
+    store.start_here("01a1", presence("01a1", "4UHC5Q"), true);
     let mut another = presence("01b2", "OTHER1");
     another["cwd"] = json!("/world/trees/other");
     another["title"] = json!("Another Lane");
@@ -230,6 +227,7 @@ async fn a_fenced_hold_on_a_room_reads_the_realm_as_the_node_answers_it() {
 /// That each read of the realm is refused `reader`'s kind of hold for a
 /// reason holding `why`, which still reads its own machine's cells.
 async fn reads_its_own_machine_alone(room: &Shared<Memory>, why: &'static str) {
+    super::own::woken(room);
     let asks = [
         json!("Sessions"),
         json!("Machines"),
