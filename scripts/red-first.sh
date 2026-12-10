@@ -381,9 +381,69 @@ fi
 # handed one, and the string after it is plain. Until the change
 # after 10 December 2026's fourth that one was read raw, so
 # `"a"r"\"/*"` left a comment open that Rust never opened.
+# An `r` that a raw name opens with, `r#r` or `r#br`, is a name's
+# and the string after it plain, and so is one that follows a letter
+# outside ASCII, which is a name's or a suffix's letter: only one of
+# Rust's five spaces outside ASCII parts it from what came before. A
+# `'` with a character outside ASCII after it opens a character only
+# where its close stands straight after that one character, counted
+# as its bytes under an awk that counts bytes. Until the change after
+# 10 December 2026's fifth each of those read as a raw string's
+# opening, or as a character's, and left open a comment or a string
+# that Rust never opened.
 # What of the line stands outside every comment is left in `bare`, a
 # space where a block comment stood, with its strings as they are.
+# A file's first line is read by `opens_file`: Rust drops one that
+# opens `#!` unless the first thing after it, comments and spaces
+# apart, is `[`, so such a line is read as empty, whatever it holds;
+# where that line ends inside a comment with nothing outside one,
+# what Rust makes of it lies further down than a line is read, and
+# `unplaced` says the reader can't tell.
+# The characters outside ASCII are made here from their bytes, so
+# this file holds none: one of two bytes, by whose length an awk
+# says whether it counts bytes; Rust's five spaces; and the mark of
+# bytes' order a file may open with, which Rust drops first.
+wide=$'\303\251'
+wide_spaces=$'\302\205|\342\200\216|\342\200\217|\342\200\250|\342\200\251'
+order_mark=$'\357\273\277'
 reads_rust='
+  function byted(    k) {
+    if (length("'"${wide}"'") < 2) return 0
+    if (!trails_made) {
+      for (k = 128; k < 192; k++) trails[sprintf("%c", k)] = 1
+      trails_made = 1
+    }
+    return 1
+  }
+  function spaced(text,    n, k, known, long) {
+    n = split("'"${wide_spaces}"'", known, "|")
+    for (k = 1; k <= n; k++) {
+      long = length(known[k])
+      if (length(text) >= long && substr(text, length(text) - long + 1) == known[k]) return 1
+    }
+    return 0
+  }
+  function raw_before(text, shut,    last) {
+    if (text !~ /r$/) return 0
+    sub(/[bc]?r$/, "", text)
+    if (text == "") return 1
+    if (text ~ /(^|[^A-Za-z0-9_])r#$/ && shut != length(text) - 1) return 0
+    last = substr(text, length(text), 1)
+    if (last ~ /[\t -~]/) return last !~ /[A-Za-z0-9_\047]/
+    return spaced(text)
+  }
+  function opens_file(line,    mark, left, outside) {
+    unplaced = 0
+    mark = "'"${order_mark}"'"
+    if (substr(line, 1, length(mark)) == mark) line = substr(line, length(mark) + 1)
+    if (substr(line, 1, 2) != "#!") return line
+    left = left_open(substr(line, 3), "")
+    outside = bare
+    if (outside ~ /^[[:space:]]*\[/) return line
+    if (outside !~ /^[[:space:]]*$/) return ""
+    if (left != "") unplaced = 1
+    return line
+  }
   function left_open(line, state,    i, j, c, depth, mark, kept, shut) {
     i = 1
     shut = 0
@@ -410,7 +470,7 @@ reads_rust='
           mark = ""
           for (j = i - 1; j >= 1 && substr(line, j, 1) == "#"; j--) mark = mark "#"
           if (shut && (shut == j || (shut == j - 1 && substr(line, shut, 1) ~ /[bc]/))) state = "s"
-          else if (substr(line, 1, j) ~ /(^|[^A-Za-z0-9_\047])[bc]?r$/) state = "\"" mark
+          else if (raw_before(substr(line, 1, j), shut)) state = "\"" mark
           else state = "s"
           i++
         } else if (substr(line, i + 1, 1) == "\\") {
@@ -418,8 +478,8 @@ reads_rust='
           i += j ? j + 3 : 1
         } else {
           j = i + 2
-          if (substr(line, i + 1, 1) !~ /[\t -~]/)
-            while (j <= i + 4 && substr(line, j, 1) != "" && substr(line, j, 1) !~ /[\t -~]/) j++
+          if (substr(line, i + 1, 1) !~ /[\t -~]/ && byted())
+            while (substr(line, j, 1) in trails) j++
           i = substr(line, j, 1) == "\047" ? j + 1 : i + 1
         }
       } else if (state == "s") {
@@ -486,8 +546,16 @@ reads_rust='
 # after 10 December 2026's third it said so only of a test laid
 # over a cut one's line, and a pin added whole straight under such
 # an attribute that stood was passed unbuilt.
-named() {
-  awk -v only="${1:-}" "${reads_rust}"'
+# `names_by` says each with its file before it and a tab between,
+# and reads the patch one of two ways: less its comments, as above,
+# or, asked as `plain`, as it was read until that change, each line
+# whole and a line of comment told by how it opens. Read less its
+# comments it says a file with `!` for a name where the reader can't
+# have kept its place in it: its lines end inside a comment or a
+# string on either side, which no file Rust builds does, or its
+# first line left `unplaced` set.
+names_by() {
+  awk -v only="${1:-}" -v plain="${2:-}" "${reads_rust}"'
   function of(line) {
     line = substr(line, 2)
     sub(/^[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
@@ -496,40 +564,58 @@ named() {
   }
   function told(  at) {
     for (at = 1; at <= laid; at++)
-      if (!(over[at] in cut) && (only == "" || at in barred)) print over[at]
+      if (!(over[at] in cut) && (only == "" || at in barred)) print file "\t" over[at]
     laid = 0
     split("", cut)
     split("", barred)
+    if (lost || open_adds != "" || open_cuts != "") print file "\t!"
+    lost = 0
   }
   function spans(line,  opened) {
     opened = gsub(/\[/, "", line)
     return opened - gsub(/\]/, "", line)
   }
   function quiet(line) {
-    return line ~ /^.[[:space:]]*$/
+    if (!plain) return line ~ /^.[[:space:]]*$/
+    if (line ~ /^.[[:space:]]*(\/\/.*)?$/) return 1
+    if (line !~ /^.[[:space:]]*(\/\*|\*([[:space:]\/]|$))/) return 0
+    return line !~ /\*\/.*[^[:space:]]/
+  }
+  function side(line, open,    text) {
+    text = substr(line, 2)
+    if (first[open]) {
+      text = opens_file(text)
+      if (unplaced) lost = 1
+      first[open] = 0
+    }
+    return left_open(text, open == "adds" ? open_adds : open_cuts)
   }
   # `adds` is the line as the head holds it and `cuts` as BASE did,
   # each less its comments; a line of one side alone is itself on
   # the other, where its mark matches nothing asked of that side.
-  # What a side left open is dropped where the lines of a file
+  # What a side left open is dropped where a file is named, at
+  # its `diff` line, once it is said whether the file before ended
+  # with anything open, and again where the lines of the file
   # begin, at its `@@`, the patch holding every line of the file
-  # as one run of them. So the lines that name the file are read
-  # by whatever the file before left and open nothing for it, and
-  # a rule one of them matches finds nothing set, the `diff` line
-  # above them having cleared it.
+  # as one run of them. So the lines that name the file open
+  # nothing for it, and a rule one of them matches finds nothing
+  # set, the `diff` line having cleared it. The first line of each side is
+  # read as a file is opened, by `opens_file`. Read plain, a line
+  # is itself on both sides and nothing is kept open.
   {
     adds = cuts = $0
-    if (/^[+ ]/) {
-      open_adds = left_open(substr($0, 2), open_adds)
+    if (!plain && /^[+ ]/) {
+      open_adds = side($0, "adds")
       adds = substr($0, 1, 1) bare
     }
-    if (/^[- ]/) {
-      open_cuts = left_open(substr($0, 2), open_cuts)
+    if (!plain && /^[- ]/) {
+      open_cuts = side($0, "cuts")
       cuts = substr($0, 1, 1) bare
     }
   }
   /^@@/ {
     open_adds = open_cuts = ""
+    first["adds"] = first["cuts"] = 1
   }
   adds ~ /^[+ ]/ {
     bars = guard
@@ -541,7 +627,7 @@ named() {
     } else if (!quiet(adds)) guard = 0
   }
   adds ~ /^\+[[:space:]]*#\[(tokio::)?test([](]|$)/ {
-    if (armed && only == "") print "?"
+    if (armed && only == "") print file "\t?"
     armed = 1
     next
   }
@@ -549,17 +635,20 @@ named() {
     line = adds
     sub(/^\+[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
     sub(/[^A-Za-z0-9_].*$/, "", line)
-    if (only == "" || bars) print line
+    if (only == "" || bars) print file "\t" line
     armed = 0
     next
   }
   armed && /^\+/ { next }
   armed {
-    if (only == "") print "?"
+    if (only == "") print file "\t?"
     armed = 0
   }
   /^diff / {
     told()
+    open_adds = open_cuts = ""
+    file = $0
+    sub(/^diff --git .* b\//, "", file)
     held = 0
     stood = 0
     guard = 0
@@ -593,10 +682,57 @@ named() {
     else if (!quiet(adds)) held = 0
   }
   END {
-    if (armed && only == "") print "?"
+    if (armed && only == "") print file "\t?"
     told()
   }
 '
+}
+# Both readings of a patch weighed, a line each: `N` and a name the
+# reading less its comments has, which is what is judged; `L` and a
+# file that reader can't have kept its place in, each name the plain
+# reading has there and it lacks said as `N` beside, so that no such
+# file is named fewer than the plain reading named it; and `A`, a
+# file and a name the plain reading alone has anywhere else: a test
+# written inside a comment or a string, or one below a line the
+# reader misread and closed again, which no file's end shows. Until
+# the change after 10 December 2026's fifth the reading less its
+# comments was the only one, and a line it misread hid every test
+# below it in that file with nothing said: three such lines were
+# found the day it landed.
+weighed() {
+  local patch
+  patch=$(cat)
+  {
+    names_by "${1:-}" "" <<< "${patch}"
+    echo "="
+    names_by "${1:-}" plain <<< "${patch}"
+  } | awk -F '\t' '
+    $0 == "=" { plain = 1; next }
+    !plain && $2 == "!" { lost[$1] = 1; print "L\t" $1; next }
+    !plain { got[$1, $2]++; print "N\t" $2; next }
+    got[$1, $2] > 0 { got[$1, $2]--; next }
+    $1 in lost { print "N\t" $2; next }
+    { print "A\t" $1 "\t" $2 }
+  '
+}
+# The tests a patch adds, a name a line, `?` for one no name can be
+# read for; asked as `named barred`, those of them that are barred.
+# A file the reader lost its place in is said beside, for the
+# writer, where all are asked for.
+named() {
+  weighed "${1:-}" | awk -F '\t' -v only="${1:-}" '
+    $1 == "N" { print $2 }
+    $1 == "L" && only == "" {
+      print "red-first: " $2 " is read here with no place kept in it: it ends inside a" \
+        " comment or a string, or its first line opens `#!` into a comment. The tests" \
+        " the plain reading names there are named as well." > "/dev/stderr"
+    }
+  '
+}
+# What the plain reading alone names in a patch, a line each as it
+# is said to the writer.
+alone() {
+  weighed | awk -F '\t' '$1 == "A" { print $2 ": " $3 " is named by the plain reading alone" }'
 }
 # How git is asked for a patch: its own, of a file's lines, whatever
 # a writer's settings, the shell or an attribute in the tree would
@@ -644,6 +780,20 @@ if grep -qx '?' <<< "${found}"; then
   echo "Can't judge: HEAD adds a test attribute over no function this can name."
   exit 2
 fi
+# What the plain reading alone names is said here, a line a name,
+# and counted in the line this run ends on, 0 on almost every head:
+# a name above 0 is read by the head's writer, as a test written
+# inside a comment or a string, which is none, or as one this
+# reader lost, which is then judged by hand. A run that ends as a
+# head only taking back what main held reads no names and says no
+# count.
+lone=$(alone <<< "${shown}")
+lone_count=0
+if [[ -n ${lone} ]]; then
+  echo "${lone}"
+  lone_count=$(grep -c '' <<< "${lone}")
+fi
+lone_said="Named by the plain reading alone: ${lone_count}."
 names=$(sort -u <<< "${found}" | sed '/^$/d')
 if [[ -z ${names} && -z ${reads} ]]; then
   # A commit that says it pins is said all the same: until the change
@@ -656,7 +806,7 @@ if [[ -z ${names} && -z ${reads} ]]; then
           "nothing of it is counted here."
       fi
     done
-  echo "HEAD adds no test over BASE, so there's nothing to judge."
+  echo "HEAD adds no test over BASE, so there's nothing to judge. ${lone_said}"
   exit 0
 fi
 
@@ -1484,7 +1634,8 @@ if ((reverted == 0)) && [[ -n ${pins} && ${pins} == "${names}" ]]; then
     ((count != 1)) || plural=pin
     echo "Nothing judged: no commit of BASE..HEAD is other than a \`test\` commit, and the" \
       "change, ${count} ${plural}, touches tests alone, so main's code here is HEAD's own tree," \
-      "which the suite at HEAD builds and runs; it isn't built here a second time."
+      "which the suite at HEAD builds and runs; it isn't built here a second time." \
+      "${lone_said}"
     exit 0
   fi
   echo "Every commit of BASE..HEAD is a \`test\` commit, so main's code here is HEAD's own" \
@@ -1784,4 +1935,4 @@ if ((${#unnamed[@]} + ${#skipped[@]} + ${#unclear[@]})); then
 fi
 plural=pins
 ((held_pins != 1)) || plural=pin
-echo "${reds} red first, ${held_pins} ${plural} that passed before."
+echo "${reds} red first, ${held_pins} ${plural} that passed before. ${lone_said}"

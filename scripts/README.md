@@ -142,6 +142,15 @@ Programs run beside the repository rather than built into the command:
   A comment between an attribute and its function parts neither,
   whatever its lines hold, and what a comment holds is neither an
   attribute nor a function.
+  The patch is read a second way as well, plainly, each line whole,
+  as it was read before comments were: a name that reading alone
+  has is said, `FILE: NAME is named by the plain reading alone`,
+  and is not judged, being a test written inside a comment or a
+  string, or one the reader of comments lost, which its writer
+  judges by hand. A file that reader can't have kept its place in,
+  one whose lines end inside a comment or a string or whose first
+  line opens `#!` into a comment, is said too, and the tests the
+  plain reading names there are judged with the rest.
   So a test given a new name is a test added, and where it
   passes on main's code it goes in a commit that says it pins.
   A head that only takes main back owes it nothing and ends 0: each
@@ -212,13 +221,16 @@ Programs run beside the repository rather than built into the command:
   pins and adds no test the script can name is said, and nothing of
   it is counted. A pin that fails is told what the run said of it.
   The last line of a run that ends 0 says how many were red first and
-  how many pins passed before. A change of tests alone is built no
-  second time: where no commit of the range is other than a `test`
-  commit, every test added is a pin, and the range touches no file of
-  any kind other than as a test's alone, main's code is HEAD's own
-  tree, which the suite at HEAD builds and runs, so no cargo is run
-  and the last line says nothing was judged and why. A change that
-  touches any line a node runs is never one of these, and one that
+  how many pins passed before, and then how many names the plain
+  reading alone had, 0 on almost every head; a head that only takes
+  main back reads no names and says no count. A change of tests
+  alone is built no second time: where no commit of the range is
+  other than a `test` commit, every test added is a pin, and the
+  range touches no file of any kind other than as a test's alone,
+  main's code is HEAD's own tree, which the suite at HEAD builds
+  and runs, so no cargo is run and the last line says nothing was
+  judged and why. A change that touches any line a node runs is
+  never one of these, and one that
   adds a Rust file, an `#[ignore` or a `#[cfg` other than
   `#[cfg(test)]`, or lays a pin, whole or over a cut test's line,
   straight under such an attribute that stood, is built as before,
@@ -308,8 +320,10 @@ Programs run beside the repository rather than built into the command:
   is no second run of a program that was red at a bar of time. The
   log says where main was fetched from where `WRITERS_GATE_FROM`
   names another place than origin, what `RED_FIRST_CARGO` names
-  where it names a program, and red-first's word of why a head
-  wasn't read as one that only takes main back. It lays the head
+  where it names a program, red-first's word of why a head
+  wasn't read as one that only takes main back, and each line of
+  red-first's that says a name the plain reading alone has or a
+  file its reader lost its place in. It lays the head
   in the checkout it stands in, so it refuses one standing on a
   branch at another commit. Run main's copy, as the gate is run;
   its opening comment says the rest.
