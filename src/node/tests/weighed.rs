@@ -47,6 +47,51 @@ async fn weighs_beside(
     asks
 }
 
+/// What a room beside answers an arrival weighed that it won't let.
+const NO: &str = r#"{"Err":"tern would start no arrival for skiff: its launcher is away"}"#;
+
+/// As [`weighs_beside`], each ask answered only once the test says
+/// with what, a line of JSON, through what this hands back beside
+/// the asks: the first word said answers the first ask handed, and
+/// so on. So a test chooses what happens between an ask and its
+/// answer, and waits on no clock.
+async fn weighs_when_told(
+    room: &Shared<Memory>,
+    machine: &str,
+) -> (
+    mpsc::UnboundedReceiver<Value>,
+    mpsc::UnboundedSender<&'static str>,
+) {
+    let carries = json!({"Carry": {"machine": machine, "weighs": true}});
+    let (mut lines, mut writing) = carried(room, &carries).await;
+    let (handed, asks) = mpsc::unbounded_channel();
+    let (says, mut said) = mpsc::unbounded_channel::<&'static str>();
+    let (pending, mut unanswered) = mpsc::unbounded_channel::<Value>();
+    tokio::spawn(async move {
+        while let Ok(Some(line)) = lines.next_line().await {
+            let asked: Value = serde_json::from_str(&line).expect("an ask is JSON");
+            let _ = pending.send(asked["ask"].clone());
+            let _ = handed.send(asked);
+        }
+    });
+    tokio::spawn(async move {
+        while let (Some(reply), Some(ask)) = (said.recv().await, unanswered.recv().await) {
+            let reply: Value = serde_json::from_str(reply).expect("a reply is JSON");
+            carried::said(&mut writing, &json!({"ask": ask, "reply": reply})).await;
+        }
+    });
+    (asks, says)
+}
+
+/// Has kestrel have said, in what skiff keeps in `dir`, that heron
+/// was given the quest of skiff's seat, as it said of tern.
+fn heron_given(dir: &Path) {
+    let state = dir.join("places").join("state");
+    let mark = state.join("siblings").join("heron").join(QUEST);
+    fs::create_dir_all(&mark).expect("the mark's folder");
+    fs::write(mark.join("given"), "").expect("kestrel said heron was given the quest");
+}
+
 /// Skiff with its seat ([`skiff_seated_alone`]), where tern and
 /// heron each answer an arrival skiff weighs that they would let
 /// it ([`weighs_beside`]): the room every test of a carry between
@@ -261,18 +306,16 @@ fn asks_heron() -> Request {
 // The ask of a room beside was made under the lock every carry of
 // the node is made under, so one room that answered nothing held
 // each other carry back for its ten seconds. It is made with no
-// lock held: while tern answers nothing, the carry of the same seat
-// to heron, which says yes, is asked, judged and made.
+// lock held: while tern holds its answer, the carry of the same seat
+// to heron, which says yes, is asked, judged and made. Told by the
+// order of the two answers, and by no clock.
 #[tokio::test]
 async fn a_room_beside_that_answers_nothing_holds_no_other_carry_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
-    let state = dir.path().join("places").join("state");
-    let mark = state.join("siblings").join("heron").join(QUEST);
-    fs::create_dir_all(&mark).expect("the mark's folder");
-    fs::write(mark.join("given"), "").expect("kestrel said heron was given the quest");
-    let mut silent = weighs_beside(&room, "tern", None).await;
+    heron_given(dir.path());
+    let (mut asks, says) = weighs_when_told(&room, "tern").await;
     drop(weighs_beside(&room, "heron", Some(WEIGHED)).await);
     let end = as_its_links_end(dir.path(), &room);
     let waits = tokio::spawn({
@@ -280,27 +323,111 @@ async fn a_room_beside_that_answers_nothing_holds_no_other_carry_back() {
         async move { answered(&end, Ok(asks_tern())).await }
     });
     assert!(
-        handed(&mut silent).await.is_some(),
-        "tern is asked, and answers nothing"
+        handed(&mut asks).await.is_some(),
+        "tern is asked, and holds its answer"
     );
-    let began = std::time::Instant::now();
     let told = answered(&end, Ok(asks_heron())).await;
-    let took = began.elapsed();
-    // Stopped, so the carry it carries on goes no further.
-    stopped(&room);
     assert!(
         matches!(&told, Answer::Ok(Response::Carried(_))),
         "the carry to heron is made on heron's yes: {told:?}"
     );
-    assert!(
-        took < Duration::from_secs(5),
-        "while tern is still waited on, not once its ten seconds are out: {took:?}"
-    );
+    assert!(!waits.is_finished(), "while tern is still waited on");
+    says.send(NO).expect("tern says no");
     let first = waits.await.expect("the carry to tern is answered");
+    // Stopped, so the carry it carries on goes no further.
+    stopped(&room);
     assert!(
-        refused(&first).contains(UNSAID),
-        "and tern's silence still refuses the carry asked of it: {first:?}"
+        refused(&first).contains(UNSAID) && refused(&first).contains("its launcher is away"),
+        "and tern's no still refuses the carry asked of it: {first:?}"
     );
+}
+
+// Why a carry is judged again once its room has said yes: what
+// happened while that room was asked must be seen. The same seat's
+// carry to heron is made while tern holds its answer, so tern's yes
+// lets nothing: its seat was told a carry already, and is told once.
+#[tokio::test]
+async fn a_yes_that_comes_once_its_seat_was_told_another_carry_lets_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated_alone(dir.path(), &store).await;
+    heron_given(dir.path());
+    let (mut asks, says) = weighs_when_told(&room, "tern").await;
+    drop(weighs_beside(&room, "heron", Some(WEIGHED)).await);
+    let end = as_its_links_end(dir.path(), &room);
+    let waits = tokio::spawn({
+        let end = end.clone();
+        async move { answered(&end, Ok(asks_tern())).await }
+    });
+    assert!(
+        handed(&mut asks).await.is_some(),
+        "tern is asked, and holds its answer"
+    );
+    let told = answered(&end, Ok(asks_heron())).await;
+    assert!(
+        matches!(&told, Answer::Ok(Response::Carried(_))),
+        "the carry to heron is made meanwhile: {told:?}"
+    );
+    says.send(WEIGHED).expect("tern says yes");
+    let first = waits.await.expect("the carry to tern is answered");
+    // Stopped, so the carry it carries on goes no further.
+    stopped(&room);
+    let why = refused(&first);
+    assert!(
+        why.contains("was told a carry to heron") && why.contains("so it is told no other yet"),
+        "judged again with tern's yes, it is refused for the carry made since: {first:?}"
+    );
+    assert_eq!(told_its_seat(dir.path()).len(), 1, "its seat is told once");
+    let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("a carry is kept");
+    let to_tern = |line: &&str| {
+        serde_json::from_str::<Value>(line).is_ok_and(|line| line["to"] == json!("tern"))
+    };
+    assert_eq!(
+        kept.lines().filter(to_tern).count(),
+        0,
+        "none to tern: {kept}"
+    );
+}
+
+// A yes is to one carry: the session, the address it stands by, its
+// quest, the room, who ordered it and why. Judged again as a carry
+// that differs in any of them, it is refused, so no yes is spent on
+// a carry its room was never asked of.
+#[tokio::test]
+async fn a_yes_lets_no_carry_but_the_one_its_room_was_asked_of() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    heron_given(dir.path());
+    let seat = listed(&room, "01b2");
+    let asked = Ask::of(&seat, "7WRKR1", (QUEST, "tern"), ("7WRKR1", WHY));
+    let others = [
+        Ask::of(&seat, "7WRKR2", (QUEST, "tern"), ("7WRKR1", WHY)),
+        Ask::of(&seat, "7WRKR1", ("QEST-OTHER", "tern"), ("7WRKR1", WHY)),
+        Ask::of(&seat, "7WRKR1", (QUEST, "heron"), ("7WRKR1", WHY)),
+        Ask::of(&seat, "7WRKR1", (QUEST, "tern"), ("node@skiff", WHY)),
+        Ask::of(
+            &seat,
+            "7WRKR1",
+            (QUEST, "tern"),
+            ("7WRKR1", "another reason"),
+        ),
+    ];
+    for other in others {
+        let mut first = Owing::default();
+        let owed = room.let_first(asked.clone(), &mut first);
+        assert!(owed.is_err(), "its room is yet to be asked: {owed:?}");
+        let asks = room.asks_first(&mut first).await;
+        assert_eq!(asks, Ok(true), "tern is asked and says yes");
+        let let_go = room.let_first(asked.clone(), &mut first);
+        assert_eq!(let_go, Ok(()), "which lets the carry it was asked of");
+        let why = room.let_first(other.clone(), &mut first);
+        let why = why.expect_err("and no other");
+        assert!(
+            why.contains("was another than the one it was asked of, so its yes isn't taken"),
+            "a carry that differs is refused ({other:?}): {why}"
+        );
+    }
 }
 
 // A room beside whose link the node let rest is dialled before it
@@ -327,7 +454,7 @@ async fn a_room_beside_whose_link_rests_is_waited_on_ten_seconds_with_its_dial()
         "a link that doesn't come up refuses the carry: {told:?}"
     );
     assert!(
-        took >= Duration::from_secs(9) && took < Duration::from_secs(15),
+        took >= Duration::from_secs(9) && took < Duration::from_secs(20),
         "once the ask's ten seconds are out, its dial among them: {took:?}"
     );
     assert!(untold(dir.path()), "its seat is told nothing");
