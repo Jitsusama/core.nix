@@ -18483,6 +18483,27 @@ impl<S: Store> Shared<S> {
         Ok(())
     }
 
+    /// Refuses the carry of itself that the session by `address`
+    /// asks as an agent while the person's stop of agents' starts
+    /// stands, or whether it does can't be told, as
+    /// [`Self::starts_as_an_agent`] refuses a look's: its start is
+    /// this node's, asked as that agent, and the stop refuses it.
+    /// Until this was asked the session was told to leave all the
+    /// same, ended, and ran nowhere. A session the node judges the
+    /// person's own is asked nothing here, since no stop holds the
+    /// person's start.
+    fn own_starts_as_an_agent(&self, address: &str) -> Result<(), String> {
+        if self.starts.stopped() {
+            return Err(format!(
+                "the person stopped agents starting sessions, or whether they did can't be \
+                 told, and the start that carries {address} on is {}'s as an agent, so it \
+                 isn't carried and still runs here",
+                self.machine
+            ));
+        }
+        Ok(())
+    }
+
     /// Why this node carries no session of `quest` to `to` to ease
     /// itself, where a person took the quest back from `to` here
     /// (`mycelium unshare`) and gave it there by hand no more since, or
@@ -19766,7 +19787,10 @@ impl<S: Store> Shared<S> {
     /// that asks on the node's own socket. Its caller holds the lock
     /// carries are made under, so where the room it goes to is yet
     /// to be asked this refuses and `first` says so
-    /// ([`Self::let_first`]).
+    /// ([`Self::let_first`]). Vouched as an agent it is refused
+    /// first while the person's stop of agents' starts stands
+    /// ([`Self::own_starts_as_an_agent`]), at each judging, so a
+    /// stop made while its room was asked is seen before it is told.
     async fn carry_its_own(
         &self,
         (sessions, target, seated): (&[Session], &Session, Option<crate::declared::Kind>),
@@ -19775,6 +19799,9 @@ impl<S: Store> Shared<S> {
         (vouched, going): (Vouched, Option<Box<dyn Send>>),
         first: &mut Owing,
     ) -> Result<(), String> {
+        if matches!(vouched.by, By::Agent(_)) {
+            self.own_starts_as_an_agent(address)?;
+        }
         let asker = easing::id(target);
         let extra = serde_json::json!({ "asker": asker, "quest": quest, "itself": true });
         // Before it is told, so a refusal it writes at once is read as
