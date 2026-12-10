@@ -1572,3 +1572,65 @@ async fn a_rooms_seat_saying_a_host_holds_it_leaves_with_the_starter_its_book_na
         "kept naming the cell its book says started the hold it sits in: {line}"
     );
 }
+
+// The crossing cell's term on the mend above (10 December 2026): the
+// book names one starter of a hold, so where this node's record
+// keeps another session's seat of that hold too, as of a host's
+// conversations, it can't say which of them it started, and a carry
+// of one that says a host holds it keeps no starter. Held before
+// the mend, which reads the seat of such a one.
+#[tokio::test]
+async fn a_seat_saying_a_host_whose_hold_seats_another_too_leaves_with_no_starter() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (mut room, _seat) = skiff_seated_saying_a_host(dir.path(), &store).await;
+    seats_in_its_hold(&mut room, &[("01b2", true), ("01c3", true)]);
+    let mut asked = as_its_links_end(dir.path(), &room);
+    asked.starts = two_booked(&dir.path().join("work.sock"));
+    assert_eq!(
+        asked.starts.starters().of("skiff", "5e551011"),
+        Some("KESTRL"),
+        "the book names a starter of that hold, so none kept is the node's choice"
+    );
+    let told = tells_its_seat(&asked, "tern").await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        matches!(&told, Answer::Ok(Response::Steered { .. })),
+        "its seat is told the person's carry: {told:?}"
+    );
+    let (starter, line) = starter_kept_first(dir.path());
+    assert_eq!(
+        (&line["session"], starter),
+        (&json!("01b2"), None),
+        "kept with no starter, the hold being two sessions' seat: {line}"
+    );
+}
+
+// And the other side of it, our review round of 10 December 2026: a
+// seat that says nothing of a host keeps the starter of the hold its
+// presence names, though the record keeps an earlier session's seat
+// of that hold, as of one that ended there before this one began.
+// The mend reads the seat only where the presence names no hold.
+#[tokio::test]
+async fn a_seat_saying_no_host_keeps_its_starter_though_its_hold_seated_another_before() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let mut asked = as_its_links_end(dir.path(), &room);
+    seats_in_its_hold(&mut asked, &[("01b2", false), ("01c3", false)]);
+    asked.starts = two_booked(&dir.path().join("work.sock"));
+    let told = tells_its_seat(&asked, "tern").await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        matches!(&told, Answer::Ok(Response::Steered { .. })),
+        "its seat is told the person's carry: {told:?}"
+    );
+    let (starter, line) = starter_kept_first(dir.path());
+    assert_eq!(
+        (&line["session"], starter),
+        (&json!("01b2"), Some(json!("KESTRL"))),
+        "kept naming the cell its book says started the hold its presence names: {line}"
+    );
+}
