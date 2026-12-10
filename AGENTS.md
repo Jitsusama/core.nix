@@ -337,5 +337,7 @@ How this repository keeps Joel's repository standard:
   shared room that day clippy took 215 seconds in a cold build folder
   and 48 after one file changed, where the tests' build alone took 489.
   `scripts/writers-gate.sh HEAD [TIP]`, main's copy, runs all of it in
-  that order on a lent room, with the checks a merge waits for at the
-  tip, and says each step's end in one log.
+  that order on a lent room, with the tests and the checks a merge
+  waits for at the tip, and says each step's end in one log. A run
+  with no tip tests the head alone, not what main gained since it was
+  cut, and lands nothing.

@@ -17,6 +17,29 @@
 #     run=$(git show refs/remotes/origin/main:scripts/writers-gate.sh) &&
 #     bash -c "${run}" writers-gate.sh HEAD TIP
 #
+# WHERE THE TESTS RUN. With a tip, cargo's tests run in the tip's
+# tree, the head as it lands on main: the library's, the command's
+# with every file under tests/, the doc tests, and the last step's
+# count of programs. Main may hold a test the head was cut before,
+# and only the tip holds both that test and what the head changes.
+# Until the change of 10 December 2026 that moved them, the tests ran
+# in the head's tree whatever tip was named: a head whose own
+# tests/ways.rs held 31 tests passed them, landed as main's 1218th,
+# and broke a test main had gained at its 1202nd, which nothing ran
+# against it until the set at main did. The tip is laid, detached, in
+# a checkout of its own kept beside the target folders, `gate/tip`
+# under CARGO_TARGET_DIR, which reads the run's checkout for what git
+# holds. Git moves it from one run's tip to the next's, so a file the
+# two share keeps its date and cargo builds only what differs, and
+# what a run left there, changed or untracked, is removed first. The
+# tip must hold the head. A tip that doesn't ends the run 1, and one
+# that can't be had or laid ends it `no-tip`, before a lint or a test
+# is run for the one and before a test for the other. With no tip the
+# tests run at the head, the log says that what main gained since the
+# head was cut is not run against it, and such a run lands nothing.
+# The lints, the counts, clippy and red-first read the head either
+# way, and so do the tests in nix's sandbox where they are owed.
+#
 # It lays HEAD in the checkout it stands in, detached, so it refuses a
 # checkout standing on a branch at any other commit: that one is
 # somebody's work. WRITERS_GATE_FROM names where it fetches from, a
@@ -27,8 +50,10 @@
 # own; the keeper's record of what passed at the tip and at the head,
 # unchanged, with its sum; and `rc`, with `rc.txt` saying the same.
 # It ends 0 where every step did, 1 where one didn't, where main
-# couldn't be fetched or where the head, its base or main's gate
-# couldn't be read, 2 where it was asked for nothing it could run.
+# couldn't be fetched, where the head, its base or main's gate
+# couldn't be read, or where the tip couldn't be had or laid or
+# doesn't hold the head, 2 where it was asked for nothing it could
+# run.
 #
 # THE STEPS. The quick lints come first, one after another: rustfmt,
 # `nix/counts.sh`, `nix/tree.sh` and rumdl. Where one is red nothing
@@ -36,7 +61,8 @@
 # of its own under CARGO_TARGET_DIR: clippy; `scripts/red-first.sh`
 # over what the head adds; a type-check for a Mac; the library's own
 # tests; and the command's tests with every file under tests/ and the
-# doc tests after them. Beside those, in nix's sandbox:
+# doc tests after them, the tests in the tip's tree where a tip is
+# named. Beside those, in nix's sandbox:
 #
 # - with a tip, the checks a merge waits for, as main's gate names
 #   them, at the tip, so the keeper keeps them as passed there and the
@@ -81,7 +107,13 @@
 # main. Of the checks left for main only the tests in a debug build
 # are ever built here, and only where owed: the release build, the
 # build as shipped and the build that needs no libraries are main's
-# set's to find. The head's lists are counted by the head's own
+# set's to find. A tip made again as it lands, on a main that moved
+# since this run, has cargo's type-check alone: a test main gained
+# between this run's tip and the landing is not run against the head
+# until main's set, for at most as long as a pass carries. And the
+# tests in a debug build, where owed, are built at the head, so they
+# hold no test main gained since it was cut. The head's lists are
+# counted by the head's own
 # `nix/counts.sh`, where the merge gate counts them by main's. A head
 # that changes Cargo.lock always names a tip, since only
 # the build in nix reads the hash of what is fetched. And the tests
@@ -178,9 +210,17 @@ fetched +refs/heads/main:refs/remotes/origin/main || {
   end no-main
   exit 1
 }
+# A commit the checkout holds, fetched by its sha where it doesn't.
+# Git's word that it isn't there yet is kept from the log: until the
+# change of 10 December 2026 that moved the tests it stood there as
+# `fatal: Not a valid object name`, once for each asking, which
+# judged nothing and read as a fault to whoever was sent the log.
+had() {
+  git cat-file -e "$1^{commit}" 2> /dev/null || fetched "$1"
+}
 lay() {
   local sha=$1 at
-  git cat-file -e "${sha}^{commit}" 2>> "${L}" || fetched "${sha}"
+  had "${sha}"
   at=$(git rev-parse HEAD)
   [[ ${at} == "${sha}" ]] || git checkout -q --detach "${sha}" >> "${L}" 2>&1
   at=$(git rev-parse HEAD)
@@ -296,7 +336,7 @@ after_lints() {
   asks=$(bash -c "${gate}" merge-gate.sh --asks) || return 1
   mapfile -t waits <<< "${asks}"
   if [[ ${TIP} != none ]]; then
-    git cat-file -e "${TIP}^{commit}" 2>> "${L}" || fetched "${TIP}"
+    had "${TIP}"
     echo "the ${#waits[@]} checks a merge waits for, as main's gate names them, at the tip ${TIP}: ${waits[*]}" >> "${L}"
     beside at-tip built "${TIP}" "${out}/at-tip-${TIP:0:8}.log" "${waits[@]}" &
     tp=$!
@@ -360,7 +400,7 @@ mac() {
     src=${K}/mac-src
     flake=path:${src}
     what="the tip ${TIP:0:12} (the head as it lands on main)"
-    git cat-file -e "${TIP}^{commit}" 2>> "${L}" || fetched "${TIP}"
+    had "${TIP}"
     rm -rf "${src}"
     mkdir -p "${src}"
     # Each file is dated as it is laid, so cargo reads every one of the
@@ -432,6 +472,46 @@ EOS
   fi
   return "${code}"
 }
+# Where cargo's tests run: the head, in the checkout, until a tip is
+# laid.
+tests_at=${work}
+# The checkout kept for the tip, moved to it: it reads the run's
+# checkout for what git holds, since one kept from an earlier run may
+# have been made of a checkout that is gone; each file that differs
+# is written and whatever else lies there, ignored or not, removed.
+# A folder that is no checkout of its own, as one inside the run's
+# when the target folders lie there, is never moved: git asked there
+# would move the run's own.
+tip_moved() {
+  local at=$1 objects=$2 top
+  top=$(git -C "${at}" rev-parse --show-toplevel 2> /dev/null) || return 1
+  [[ ${top} == "${at}" ]] || return 1
+  printf '%s\n' "${objects}" > "${at}/.git/objects/info/alternates" || return 1
+  git -C "${at}" checkout -q -f --detach "${TIP}" || return 1
+  git -C "${at}" clean -q -f -d -x
+}
+# The tip laid for the tests, in the checkout kept for it or, where
+# that can't be moved to it, in one made anew.
+lay_tip() {
+  local at objects left stands
+  at=$(cd "${K}" && pwd -P)/tip || return 1
+  objects=$(git rev-parse --path-format=absolute --git-path objects 2>> "${L}") || return 1
+  if ! tip_moved "${at}" "${objects}" >> "${L}" 2>&1; then
+    rm -rf "${at}" >> "${L}" 2>&1
+    git clone -q --shared --no-checkout "${work}" "${at}" >> "${L}" 2>&1 || return 1
+    tip_moved "${at}" "${objects}" >> "${L}" 2>&1 || return 1
+  fi
+  stands=$(git -C "${at}" rev-parse HEAD 2>> "${L}") || return 1
+  [[ ${stands} == "${TIP}" ]] || return 1
+  left=$(git -C "${at}" status --short 2>> "${L}" | grep -c .)
+  echo "the tip's checkout ${at} holds ${left} files changed or untracked as the tests begin" >> "${L}"
+  tests_at=${at}
+}
+# A step of the tests, run where the tests run.
+tests() {
+  cd "${tests_at}" || return 1
+  "$@"
+}
 # One half of the tests, built and then run.
 half() {
   local name=$1 target=$2 code=0
@@ -455,6 +535,22 @@ base=$(git merge-base refs/remotes/origin/main HEAD) || {
   exit 1
 }
 echo "head ${H} base ${base} tip ${TIP} targets under ${K}" >> "${L}"
+# A tip is the head as it lands, so it holds the head: the tests run
+# at any other would say nothing of this head, and its checks are
+# another head's.
+if [[ ${TIP} != none ]]; then
+  had "${TIP}" || {
+    echo "the tip ${TIP} can't be had from ${from:0:200}, so nothing is run at it" >> "${L}"
+    end no-tip
+    exit 1
+  }
+  git merge-base --is-ancestor "${H}" "${TIP}" 2>> "${L}" || {
+    echo "TIP IS RED: the tip ${TIP:0:12} doesn't hold the head ${H:0:12}, so nothing run" \
+      "at it would say anything of the head: name the tip made of this head" >> "${L}"
+    end 1
+    exit 1
+  }
+fi
 # What an earlier run left in the checkout is there for this one.
 left_there=$(git status --short)
 left_count=$(grep -c . <<< "${left_there}")
@@ -476,6 +572,19 @@ if ((lint)); then
   exit 1
 fi
 bad=0
+if [[ ${TIP} != none ]]; then
+  lay_tip || {
+    echo "TIP NOT LAID: the tip ${TIP:0:12} could not be laid in a checkout of its own under" \
+      "${K}, so no test was run at what lands and nothing else was run" >> "${L}"
+    end no-tip
+    exit 1
+  }
+  echo "the tests run at the tip ${TIP}, the head as it lands on main: the library's, the" \
+    "command's with every file under tests/, the doc tests and the count of programs" >> "${L}"
+else
+  echo "no tip is named, so the tests run at the head ${H:0:12}: what main gained since" \
+    "${base:0:12} is not run against it, and a run with no tip lands nothing" >> "${L}"
+fi
 after_lints "${H}" "${base}" || bad=1
 step clippy "${K}/lint" nix develop -c cargo clippy --all-targets -- -D warnings &
 cp=$!
@@ -483,9 +592,9 @@ step red-first "${K}/rf" nix develop -c bash scripts/red-first.sh "${base}" "${H
 rp=$!
 mac &
 mp=$!
-half lib "${K}/lib" --lib &
+tests half lib "${K}/lib" --lib &
 lp=$!
-rest &
+tests rest &
 op=$!
 # Clippy ends first of these and its line stands in the log before the
 # tests' lines; the rest run on, so one run says the lint and the tests.
@@ -520,9 +629,10 @@ wait "${op}" || bad=1
     cut -c1-300 | sed -n '1,40p'
 } >> "${L}"
 # The last step: every test program cargo lists said a result. Cargo
-# lists the library, the command and each file under tests/; the doc
-# tests are one more.
-kinds=$(nix develop -c cargo metadata --no-deps --format-version 1 2>> "${L}")
+# lists the library, the command and each file under tests/, asked
+# where the tests ran, since the tip may hold a program the head
+# doesn't; the doc tests are one more.
+kinds=$(tests nix develop -c cargo metadata --no-deps --format-version 1 2>> "${L}")
 listed=$(grep -o '"kind":\["\(lib\|bin\|test\)"\]' <<< "${kinds}" | grep -c .)
 listed=$((listed + 1))
 said=$(cat "${out}/lib.out" "${out}/rest.out" "${out}/doc.out" | grep -c '^test result:')

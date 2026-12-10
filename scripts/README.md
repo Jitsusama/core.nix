@@ -354,7 +354,14 @@ Programs run beside the repository rather than built into the command:
   clippy and the Mac's type-check, at the head; and the tests in a
   debug build at the head where the merge gate owes them. Its log
   says each step's rc, seconds and end, and its last step counts the
-  test programs that said a result against those cargo lists. Where
+  test programs that said a result against those cargo lists. With a
+  tip the tests and that count are run in the tip's tree, the head
+  as it lands on main, laid in a checkout of its own kept under
+  `CARGO_TARGET_DIR`, so a test main gained since the head was cut
+  is run against it. The tip must hold the head: one that doesn't,
+  or that can't be had or laid, ends the run with no test run. With
+  no tip the tests are the head's own, the log says what that leaves
+  unrun, and such a run lands nothing. Where
   the tip's checks hold the Mac's type-check the run's own isn't run;
   where the room can't fetch the Mac's library the step says `MAC
   NOT RUN` and is no red. It unsets `RED_FIRST_MAIN`, saying so in
