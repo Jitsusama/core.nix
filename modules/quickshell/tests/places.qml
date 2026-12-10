@@ -2188,6 +2188,81 @@ QtObject {
                 SessionStarts.resuming("pi", "s-2", true, "m-1:high")],
             ["'/a b/pi' --session s-1", "pi --session-id s-2 --model m-1:high"]);
 
+        // What the node is asked where a session is begun again through
+        // it, and how its answers and its holds are read (Sessions.qml's
+        // begunAgain).
+        expect("the node is given a session's words each its own, by the pi named, bare",
+            [SessionStarts.resumingWords("/a b/pi", "s-1", false, ""),
+                SessionStarts.resumingWords(undefined, "s-2", true, "m-1:high")],
+            [["/a b/pi", "--session", "s-1"],
+                ["pi", "--session-id", "s-2", "--model", "m-1:high"]]);
+        expect("a start is asked of the realm's node, held on this machine, in its folder",
+            SessionStarts.throughNode("harbour", "skiff", "/a b", ["env", "A=b", "pi"]),
+            ["mycelium", "--realm", "harbour", "start", "--need", "machine=skiff",
+                "--folder", "/a b", "--", "env", "A=b", "pi"]);
+        expect("the holds here are asked of the realm, and one is joined by its id",
+            [SessionStarts.holdsAsked("harbour"), SessionStarts.joining("harbour", "h-7")],
+            [["mycelium", "--realm", "harbour", "holds"],
+                ["zsh", "-lic", "exec mycelium --realm \"$0\" attach \"$1\"", "harbour", "h-7"]]);
+        // Joel's own, 10 December 2026: a store path's pi, told its log.
+        const logged = "/home/joel/.pi/agent/sessions/--home-joel-src--/"
+            + "2026-11-30T18-12-07-028Z_01a22da8-30f3-763c-a199-99f6dbcf9629.jsonl";
+        const holdsListed = ["not a record",
+            { id: "h-1", command: ["pi", "--session", "s-other"] },
+            { id: "h-2", command: ["env", "A=b", "/a/pi", "--session", "s-plain"], joined: 0 },
+            { id: "h-3", command: ["sh", "-c", "exec pi --session-id 's-script' --model m"],
+                joined: 2 },
+            { id: "h-4", command: ["pi", "--session=s-equals"] },
+            { id: "h-5", command: ["/nix/store/x-pi/bin/pi", "--session", logged, "--model", "m"] },
+            { id: "", command: ["pi", "--session", "s-unnamed"] },
+            { id: "h-7", command: "pi --session s-text" },
+            { id: "h-8", command: ["pi", "--session", "/logs/s-stem.jsonl"] },
+            { id: "h-9", command: ["pi", "--model", "s-model"] }]
+            .map(one => typeof one === "string" ? one : JSON.stringify(one)).join("\n");
+        expect("a hold resumes the session its command names, by id or by its log's path",
+            ["s-plain", "s-script", "s-equals", "01a22da8-30f3-763c-a199-99f6dbcf9629", "s-stem",
+                "s-pla", "30f3-763c-a199-99f6dbcf9629", "s-unnamed", "s-text", "s-model", ""]
+                .map(id => SessionStarts.holdResuming(holdsListed, id)),
+            [{ id: "h-2", windowed: false }, { id: "h-3", windowed: true },
+                { id: "h-4", windowed: false }, { id: "h-5", windowed: false },
+                { id: "h-8", windowed: false }].concat(Array(6).fill({ id: "", windowed: false })));
+        // Joel's own again: a hold whose pi moved on to another session.
+        const seated = SessionStarts.seatedIn([
+            { here: true, held: "h-2", presence: { session: "s-moved-on" } },
+            { here: true, held: "h-3", presence: { session: "s-script" } },
+            { here: false, held: "h-4", presence: { session: "s-far" } },
+            { here: true, held: null, presence: { session: "s-unheld" } },
+            { here: true, held: "h-8", presence: {} }, null]);
+        expect("a hold another session sits in resumes none, whatever its command names",
+            ["s-plain", "s-script", "s-equals", "s-stem", "s-moved-on"]
+                .map(id => SessionStarts.holdResuming(holdsListed, id, seated).id),
+            ["", "h-3", "h-4", "h-8", ""]);
+        expect("nothing listed resumes nothing",
+            [SessionStarts.holdResuming("", "s-1"), SessionStarts.holdResuming(undefined, "s-1")],
+            [{ id: "", windowed: false }, { id: "", windowed: false }]);
+        expect("the node's answer to a start says what it began, that it stands, or why not",
+            [{ Ok: { Started: { machine: "skiff", held: "h-9", attach: [] } } },
+                { Err: "s-1 is held on skiff already, so it isn't reopened" },
+                { Err: "s-1 is still live on skiff, so it isn't reopened" },
+                { Err: "s-1 is being reopened on skiff already" },
+                { Err: "no machine can take it" }, { Err: "it isn't reopened, said midway" },
+                { Ok: { Started: { held: "" } } }, { Err: 7 }]
+                .map(said => SessionStarts.begunSaid(JSON.stringify(said)))
+                .concat(["", "mycelium: no node", undefined]
+                    .map(said => SessionStarts.begunSaid(said))),
+            [{ began: "h-9" },
+                { stands: "s-1 is held on skiff already, so it isn't reopened" },
+                { stands: "s-1 is still live on skiff, so it isn't reopened" },
+                { stands: "s-1 is being reopened on skiff already" },
+                { failed: "no machine can take it" },
+                { failed: "it isn't reopened, said midway" }]
+                .concat(Array(5).fill({ failed: "its node didn't answer" })));
+        expect("one running here held, in no window or kitty, is what a window joins",
+            [{ held: "h-1", window: null, kitty: null }, { held: "h-1", window: { id: 4 } },
+                { held: "h-1", kitty: { window: 2 } }, { held: null }, { held: 7 }, null]
+                .map(session => SessionStarts.heldUnjoined(session)),
+            ["h-1", "", "", "", "", ""]);
+
         // A hand-over may ask that its session open no window, as the
         // portal's u does for a cell closed there: only by the word
         // itself, so every hand-over that says nothing of it, or says it
