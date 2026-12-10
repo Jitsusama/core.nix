@@ -10701,11 +10701,13 @@ Where the node says no such words the join says once `TITLE moved to
 THERE, and this machine's node says no words that join it there from
 here.` and watches on; where the hold can't be named them it says
 `This hold couldn't be pointed at THERE, so it still joins MACHINE:
-WHY.` and watches no more; and where its socket's folder is one it
-takes no words at, as above, it says `TITLE is said to have moved to
-THERE at a socket whose folder isn't this account's alone, so this
-hold still joins MACHINE.` and watches no more where words were
-said. The id outlives the join, which ends each
+WHY.` and watches no more; and where what said the move answers as
+another account than the join's, or as none the system says, as
+above, it says `TITLE is said to have moved to THERE by what runs as
+account N and not this one's (M), so this hold still joins MACHINE.`
+(`by what the system says no account of` where it says none) and
+watches no more where words were said. The id outlives the join,
+which ends each
 time the last window on its hold goes: it is kept beside the hold's
 record as `<id>.seat`, three words and a new line, the session's id,
 the machine and the hold it was seen in (for a join by host and
