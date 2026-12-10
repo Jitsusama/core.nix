@@ -260,7 +260,9 @@ impl Asked {
     /// an end, since one that comes second finds nothing held, and a
     /// start under a name it is started once by, which joins the start
     /// the first began. Any other may be done twice by being asked
-    /// twice, so it is none.
+    /// twice, so it is none; so is a stop's record, safe twice as it
+    /// is, since it is put to the one link that reaches its machine
+    /// and never asked once more ([`Asks::stops`]).
     fn again(&self) -> Option<Self> {
         match self {
             Self::End { held, by } => Some(Self::End {
@@ -272,9 +274,6 @@ impl Asked {
             Self::Stood => Some(Self::Stood),
             // A mark laid or lifted twice stands as it did after once.
             Self::Stays { lift } => Some(Self::Stays { lift: *lift }),
-            // A record kept twice is the same bytes in the same place,
-            // and one dropped twice is as gone.
-            Self::Stops(act) => Some(Self::Stops(act.clone())),
             // A read, which changes nothing however often it is asked.
             Self::Unbegun { session, held } => Some(Self::Unbegun {
                 session: session.clone(),
