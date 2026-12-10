@@ -1417,6 +1417,7 @@ fn step(screen: &mut Term<Listener>, motion: Motion, which: u32) {
             screen.vi_motion(ViMotion::First);
             return screen.vi_motion(ViMotion::First);
         }
+        Motion::LineFirst => words::first_letter(screen, stands),
         // The screen's own key to a line's end goes on to its last
         // square once there, which Vim's never does.
         Motion::LineEnd => line_end(screen),
@@ -1838,6 +1839,11 @@ mod tests {
             (Motion::LineEnd, 1, (0, 2)),
             (Motion::Left, 99, (0, 2)),
             (Motion::Right, 3, (0, 2)),
+            // A line's first letter is its first square where no
+            // indent stands before it, however many are asked.
+            (Motion::Down, 1, (0, 3)),
+            (Motion::LineEnd, 1, (4, 3)),
+            (Motion::LineFirst, 3, (0, 3)),
             // However many are asked, it stops at an end.
             (Motion::Down, 99, (0, 5)),
             (Motion::Up, 99, (0, 0)),
