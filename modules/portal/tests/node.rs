@@ -3,6 +3,7 @@
 //! once and heard again, one session got by its id, one of several
 //! cells asked in a row told apart from a node that isn't answering,
 //! since when the cells that need Joel have, read from its sessions,
+//! how each session stands, read from them too and on its thread,
 //! what every cell keeps above its prompt, read from them too,
 //! one session watched while its cell is looked at and no longer,
 //! a cell closed by the steer only its person sends, and the session
@@ -623,6 +624,53 @@ fn the_session_that_holds_a_start_is_found_among_the_node_s_sessions() {
         realm: None,
     };
     assert_eq!(node::holds(&nowhere), None);
+}
+
+#[test]
+fn how_every_session_stands_is_read_from_the_node_s_sessions() {
+    // The stand-in gives what it is asked for: each session's state,
+    // its machine, when its record last changed and since when its
+    // machine hasn't been reached, and nothing else of it.
+    let since = 1_796_731_020_000_i64;
+    let sessions = json!([
+        {"key": "session:id-GATE01", "state": "ended", "machine": "kestrel",
+            "at": "2026-12-08T11:48:00.000Z", "held": "h1",
+            "presence": {"cwd": "/home/joel/src/core.nix"}},
+        {"key": "session:id-MIRROR", "state": "unreachable", "machine": "room-7",
+            "presence": {"unreachableSince": since, "cwd": "/world"}},
+    ]);
+    let stand_in = start(json!([gate("quiet")]), sessions);
+    let node = node_of(&stand_in);
+    let listed = node::states(&node).expect("the stand-in lists them");
+    let ended = json!({"key": "session:id-GATE01", "kind": "session",
+        "state": "ended", "machine": "kestrel", "at": "2026-12-08T11:48:00.000Z"});
+    let unreached = json!({"key": "session:id-MIRROR", "kind": "session",
+        "state": "unreachable", "machine": "room-7",
+        "presence": {"unreachableSince": since}});
+    assert_eq!(listed, [ended, unreached], "each cut to how it stands");
+    // Asked on its thread, the window is answered the same list,
+    // and nothing of a node that isn't there, which isn't that no
+    // session ended.
+    let folder = Folder::new();
+    let nowhere = Node {
+        socket: folder.0.join("node.sock"),
+        realm: None,
+    };
+    assert_eq!(node::states(&nowhere), None);
+    for (node, said) in [(node, Some(listed)), (nowhere, None)] {
+        let (tell, told) = mpsc::channel();
+        let reach = Reach { node, socket: None };
+        let asks = reach::asking(reach, move |answered| {
+            // A test that has ended hears nothing more.
+            let _ = tell.send(answered);
+        });
+        asks.send(reach::Asked::States)
+            .expect("the thread is there");
+        let reach::Answered::States(states) = heard(&told, "how they stand") else {
+            panic!("how they stand was answered with something else");
+        };
+        assert_eq!(states, said);
+    }
 }
 
 /// A node that answers the hello and then whatever is asked after it

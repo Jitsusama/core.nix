@@ -5,15 +5,18 @@
 //! opened from. `:e` opens any cell by what it goes by, as it opens
 //! any file; `:b` takes a buffer alone.
 
+use std::collections::HashMap;
 use std::io::Write;
 
+use serde_json::Value;
 use terminal_kit::layout::cut;
 
 use super::{NAMED, OFFERED};
-use crate::buffers::{self, Buffers, Was};
+use crate::buffers::{self, Became, Buffers, Was};
 use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Found, Lists};
 use crate::modes::{Does, Step};
+use crate::reach::Asked;
 use crate::window::{By, Window};
 
 /// What a cell's place among those that fit what was said goes by:
@@ -53,6 +56,31 @@ fn meant<'a>(among: &'a [Cell], said: &str) -> Vec<&'a Cell> {
 /// machines form over the first minutes, two of them on 10 December
 /// 2026, and until they have it holds no cell of theirs.
 const LINKING: i64 = 300;
+
+/// What the node says became of a session, from its record cut to
+/// how it stands (`node::states`), with the machine it runs on: its
+/// id, then that it ended, as of when its record last changed, or
+/// that its machine isn't reached, since when the node says, or
+/// neither where it lives yet. None for a record that is no
+/// session's, or one that says an end or a machine out of reach at
+/// no time that can be read, which is as a session not listed.
+fn became(record: &Value) -> Option<(String, (Option<Became>, String))> {
+    let text = |field: &str| record.get(field).and_then(Value::as_str);
+    let id = text("key")?.strip_prefix("session:")?;
+    let changed = || cells::seconds(text("at")?);
+    let became = match text("state") {
+        Some("ended") => Some(Became::Ended(changed()?)),
+        Some("unreachable") => {
+            // The node says since when in thousandths of a second.
+            let since = record.pointer("/presence/unreachableSince");
+            let since = since.and_then(Value::as_i64).map(|since| since / 1000);
+            Some(Became::Unreached(since.or_else(changed)?))
+        }
+        _ => None,
+    };
+    let machine = text("machine").unwrap_or_default().to_owned();
+    Some((id.to_owned(), (became, machine)))
+}
 
 /// The number a figure names, where what was said is figures alone:
 /// a buffer's number to his hands, and never a part of a name.
@@ -112,6 +140,31 @@ impl<Out: Write> Window<Out> {
             self.buffers.came_back((self.clock)());
         }
         self.notes_buffers();
+        self.asks_what_became(false);
+    }
+
+    /// Asks the node what became of the sessions of the buffers it
+    /// holds no cell for, where that isn't known as of now: as which
+    /// those are changes, each ten minutes while there are any, and
+    /// once a minute as he comes to their list, where he `looked`.
+    /// Asked on a thread of its own, so neither the lines nor the
+    /// waits give way to it.
+    fn asks_what_became(&mut self, looked: bool) {
+        if self.buffers.asks((self.clock)(), looked) {
+            // A thread that has gone leaves what was last said.
+            let _ = self.states.send(Asked::States);
+        }
+    }
+
+    /// Takes the node's answer: its sessions, each with how it
+    /// stands, by which a buffer with no cell says that its session
+    /// ended apart from that its machine isn't reached. A node that
+    /// didn't say leaves what it last said.
+    pub(in crate::window) fn buffers_states(&mut self, sessions: Option<Vec<Value>>) {
+        let Some(sessions) = sessions else { return };
+        let said: HashMap<String, _> = sessions.iter().filter_map(became).collect();
+        let now = (self.clock)();
+        self.buffers.told(|session| said.get(session).cloned(), now);
     }
 
     /// Notes what the node says of the buffers as a cell comes to
@@ -145,7 +198,10 @@ impl<Out: Write> Window<Out> {
     /// Why the node holds no cell for the buffer at `address`, as
     /// far as the window knows, in the few words a row ends in; none
     /// where it holds one, or nothing is known. A silent node says
-    /// nothing of what cells there are; one back from a silence
+    /// nothing of what cells there are. One that says what became
+    /// of the buffer's session is taken at its word: it ended, or
+    /// its machine isn't reached, which he can't tell apart by one
+    /// word for both. Else one back from a silence
     /// under five minutes may only be yet to hear of the cell, as
     /// every cell of another machine is until its link forms; else
     /// the cell is gone since a window watched the node let it go,
@@ -158,11 +214,21 @@ impl<Out: Write> Window<Out> {
             return Some("node silent".to_owned());
         }
         let now = (self.clock)();
+        let was = self.buffers.was(address);
+        match was.and_then(|was| was.became) {
+            Some(Became::Ended(at)) => {
+                return Some(format!("ended {}", cells::span(now - at)));
+            }
+            Some(Became::Unreached(since)) => {
+                return Some(format!("not reached {}", cells::span(now - since)));
+            }
+            None => {}
+        }
         let back = self.buffers.back().map(|back| now - back);
         if let Some(back) = back.filter(|back| *back < LINKING) {
             return Some(format!("node back {}", cells::span(back)));
         }
-        let was = self.buffers.was(address)?;
+        let was = was?;
         let gone = was.gone.map(|at| format!("gone {}", cells::span(now - at)));
         let seen = || Some(format!("last seen {}", cells::span(now - was.seen?)));
         gone.or_else(seen)
@@ -260,6 +326,10 @@ impl<Out: Write> Window<Out> {
     /// editor: the choice on the one shown, the keys the list's own,
     /// in the place of whatever list was floating.
     fn lists_buffers(&mut self) {
+        // A silent node is asked nothing.
+        if self.answering {
+            self.asks_what_became(true);
+        }
         self.finding.lists = Lists::Buffers;
         self.finding.repicks = None;
         self.choose(Step::Shown);
@@ -358,9 +428,18 @@ impl<Out: Write> Window<Out> {
     /// asked for by any key: what it was called, and why there is
     /// no cell. None where nothing is known of it but its address.
     pub(in crate::window) fn no_cell(&self, address: &str) -> Option<[String; 2]> {
-        let name = cut(&self.buffers.was(address)?.name, NAMED);
-        let named = !name.is_empty();
-        named.then_some([format!("no cell: {name}"), self.unheld(address)?])
+        let was = self.buffers.was(address)?;
+        let name = cut(&was.name, NAMED);
+        let why = self.unheld(address)?;
+        // A machine not reached is named, since which it is says
+        // whether it's one he expects away.
+        let away = matches!(was.became, Some(Became::Unreached(_))) && self.answering;
+        let why = if away && !was.machine.is_empty() {
+            format!("{why} on {}", was.machine)
+        } else {
+            why
+        };
+        (!name.is_empty()).then_some([format!("no cell: {name}"), why])
     }
 
     /// Opens the buffer a command named: the one of the number said,
