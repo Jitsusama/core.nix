@@ -582,8 +582,8 @@ fn names_the_kind(body: &str, kind: &str) -> bool {
 // crosses is an allow-list in the code as on the page, a kind of
 // frame added later crosses neither way, and one test fails when a
 // kind is laid where it would cross. The arms that answer anything
-// but no are held here letter for letter, every kind the link has
-// is named, and none is answered for unnamed.
+// but no are held here letter for letter and line for line, every
+// kind the link has is named, and none is answered for unnamed.
 #[test]
 fn every_kind_of_frame_is_named_where_a_link_of_copies_asks_what_crosses_it() {
     let link = std::fs::read_to_string(src().join("link/mod.rs")).expect("the link");
@@ -628,12 +628,18 @@ fn every_kind_of_frame_is_named_where_a_link_of_copies_asks_what_crosses_it() {
         "Frame::Hypha { .. } => matches!((side, way), (Side::DialledIn, Way::Said)),",
         "Frame::Started { .. } => matches!((side, way), (Side::DialledIn, Way::Heard)),",
     ];
-    for arm in crossing {
-        assert!(
-            body.contains(arm),
-            "what crosses is said by this arm: {arm}"
-        );
-    }
+    // Each whole on its line, first in the one match that is all
+    // the function holds: a kind laid at the front of such an arm,
+    // or answered ahead of the match, fails here (our council,
+    // 000071).
+    let laid = crossing.map(|arm| format!("        {arm}\n")).concat();
+    assert!(
+        body.starts_with(&format!(
+            "{opening}\n    match frame {{\n{laid}        Frame::"
+        )),
+        "what crosses is said by these arms and no other, ahead of the one that answers \
+         no: {body}"
+    );
     assert_eq!(
         body.matches("=>").count(),
         crossing.len() + 1,
