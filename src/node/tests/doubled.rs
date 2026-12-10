@@ -444,7 +444,10 @@ async fn of_two_saying_a_booked_holds_id_the_one_on_its_machine_holds() {
 
 // The same row: where the booked hold's id is said only from machines
 // the book didn't land it on, neither is the one it started, and the
-// order before the book holds: the one that declares a subject.
+// order before the book holds: of the two declaring a subject, the
+// least by machine. Tern's sayer declares none, so a book that counted
+// for it would hand it the purpose; kestrel's declares one and sorts
+// before skiff, so the order, not OAR001, picks it.
 #[tokio::test]
 async fn of_two_saying_a_booked_holds_id_from_other_machines_the_order_holds() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -452,21 +455,21 @@ async fn of_two_saying_a_booked_holds_id_from_other_machines_the_order_holds() {
     far_rowing(
         &store,
         ("s-oar2", "OAR002"),
-        ("kestrel", "5e552022"),
+        ("tern", "5e552022"),
         &json!({}),
     );
     far_rowing(
         &store,
         ("s-oar3", "OAR003"),
-        ("tern", "5e552022"),
-        &json!({}),
+        ("kestrel", "5e552022"),
+        &json!({"subjects": ["harbour:oars"]}),
     );
     booked(&shared, &json!({"Agent": "fence"}), ("wren", "5e552022"));
     shared.read_sessions();
     assert_eq!(
         oar1_says(&shared),
-        (Some(json!(PURPOSE)), None, json!(["s-oar2", "s-oar3"])),
-        "neither kestrel's nor tern's is wren's, so the one declaring holds"
+        (None, Some(json!("OAR003")), json!(["s-oar2", "s-oar3"])),
+        "neither tern's nor kestrel's is wren's, so the order picks kestrel's"
     );
 }
 
