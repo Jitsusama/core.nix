@@ -79,6 +79,14 @@ stands=$(git rev-parse HEAD 2> /dev/null) || stands=nowhere
 left=$(git status --short 2> /dev/null | grep -c .) || left=0
 echo "${stands} left=${left} $*" >> "${STUB}/cargo-at"
 echo "${CARGO_TARGET_DIR:-none} $*" >> "${STUB}/cargo-kept"
+# Whether the run handed this program the file it holds the tip's
+# checkout by, and whether that file is held as this is asked.
+if { true >&9; } 2> /dev/null; then echo "open $*"; else echo "closed $*"; fi >> "${STUB}/cargo-fd"
+if [[ -n ${HELD_ASKED:-} ]]; then
+  exec {probe}>> "${HELD_ASKED}"
+  if flock -n "${probe}" 2> /dev/null; then echo "free $*"; else echo "held $*"; fi >> "${STUB}/cargo-held"
+  exec {probe}>&-
+fi
 ordered() {
   local code=0
   [[ ! -f ${STUB}/rc-$1 ]] || code=$(< "${STUB}/rc-$1")
@@ -141,6 +149,27 @@ printf '#!%s\n' "${BASH}" > "${work}/bin/rustc"
 cat >> "${work}/bin/rustc" << 'RUSTC'
 echo "${STUB}/host"
 RUSTC
+# A host with no flock, as a Mac's check is, is given one that says
+# a file is held while ${work}/held-said stands: the gate ends every
+# run with a tip where it finds none. The cases of a file another
+# shell really holds run only with the host's own.
+real_flock=1
+if ! command -v flock > /dev/null 2>&1; then
+  real_flock=0
+  printf '#!%s\n' "${BASH}" > "${work}/bin/flock"
+  cat >> "${work}/bin/flock" << 'FLOCK'
+[[ ! -e ${STUB%/*}/held-said ]]
+FLOCK
+  echo "writers-gate-test: no flock here, so the cases of a hold really held weren't run." >&2
+fi
+holds() {
+  exec {others}> "$1"
+  if ((real_flock)); then flock -n "${others}"; else : > "${work}/held-said"; fi
+}
+lets_go() {
+  exec {others}>&-
+  rm -f "${work}/held-said"
+}
 chmod +x "${work}"/bin/*
 export PATH="${work}/bin:${PATH}"
 
@@ -642,10 +671,32 @@ tests_at "${more_tip}" "with a tip every test and the count of programs run in t
 first_kept=$(kept_for "${work}/run" "${work}/target")
 built_under "${first_kept}.built" \
   "with a tip the tests are built in folders of the tip's checkout's own"
+# The run holds the tip's checkout for as long as its tests run, and
+# hands the file it holds it by to no program it starts: one a test
+# left running would keep every later run out.
+handed=$(grep -c '^open ' "${STUB}/cargo-fd") || handed=0
+if [[ ${handed} != 0 ]]; then
+  echo "FAIL the file the tip's checkout is held by is handed to no program: ${handed} had it" >&2
+  grep '^open ' "${STUB}/cargo-fd" | cut -c1-120 >&2
+  failed=1
+fi
 lints=$(grep -c "^${plain} left=[0-9]* \(fmt --check\|clippy \)" "${STUB}/cargo-at") || lints=0
 if [[ ${lints} != 2 ]]; then
   echo "FAIL with a tip the format check and clippy still read the head: ${lints} of 2 did" >&2
   failed=1
+fi
+if ((real_flock)); then
+  orders
+  mac_fetched
+  shell_says
+  HELD_ASKED="${first_kept}.held" attempt "${plain}" "${more_tip}"
+  found_held=$(grep -c '^held test ' "${STUB}/cargo-held") || found_held=0
+  found_free=$(grep -c '^free ' "${STUB}/cargo-held") || found_free=0
+  if [[ "${found_held} ${found_free}" != "5 0" ]]; then
+    echo "FAIL the run holds the tip's checkout as each test is built and run:" \
+      "${found_held} of 5 found it held, ${found_free} askings found it free" >&2
+    failed=1
+  fi
 fi
 stood=$(git -C "${work}/run" rev-parse HEAD)
 if [[ ${stood} != "${plain}" ]]; then
@@ -758,21 +809,27 @@ orders
 mac_fetched
 shell_says
 ran "${work}/later-origin" "${plain}" "${more_tip}"
-exec {others}> "${kept_tip}.held"
-flock -n "${others}"
+holds "${kept_tip}.held"
 orders
 mac_fetched
 shell_says
+git -C "${work}/run" checkout -q --detach "${main}"
 attempt "${plain}" "${tip}"
 check 1 has "${log}" "the tip's checkout ${kept_tip} is held by another run" \
   "a run that finds the tip's checkout held ends, saying so"
 check 1 lacks "${cargos}" "--no-run" "with no test built"
+check 1 lacks "${cargos}" "fmt" "and no lint run"
+stood=$(git -C "${work}/run" rev-parse HEAD)
+if [[ ${stood} != "${main}" ]]; then
+  echo "FAIL a run that finds the hold taken lays no head in the checkout: ${stood}" >&2
+  failed=1
+fi
 stands=$(git -C "${kept_tip}" rev-parse HEAD 2> /dev/null) || stands="no checkout"
 if [[ ${stands} != "${more_tip}" ]]; then
   echo "FAIL a held checkout is left at the tip its holder laid: ${stands}" >&2
   failed=1
 fi
-exec {others}>&-
+lets_go
 orders
 mac_fetched
 shell_says
@@ -781,8 +838,7 @@ tests_at "${tip}" "and once the holder lets go the run moves the checkout and te
 # A run in another checkout, told to keep its targets in the same
 # folder, has a tip's checkout of its own and leaves the first run's
 # where it stood, held or not.
-exec {others}> "${kept_tip}.held"
-flock -n "${others}"
+((real_flock == 0)) || holds "${kept_tip}.held"
 git clone -q "${work}/later-origin" "${work}/run2" 2> /dev/null
 git -C "${work}/run2" checkout -q --detach
 orders
@@ -793,7 +849,7 @@ cd "${work}/run2"
 WRITERS_GATE_OUT="${work}/out2" CARGO_TARGET_DIR="${target}" \
   bash "${gate}" "${plain}" "${more_tip}" > "${work}/said2" 2>&1 || code=$?
 cd "${work}"
-exec {others}>&-
+lets_go
 tests_at "${more_tip}" "a run in another checkout on the same target folder tests at its own tip"
 second_kept=$(kept_for "${work}/run2" "${work}/target")
 built_under "${second_kept}.built" \
@@ -806,27 +862,45 @@ if [[ "${code} ${stands}" != "0 ${tip}" || ${other} == "${kept_tip}" ]]; then
   failed=1
 fi
 # A tip that can't be laid ends the run with no test run, said so: the
-# folder its checkout is kept under can't be written. Root writes
-# where it likes, so the case is another user's alone.
+# folder its checkout is kept under can't be written. Where the file
+# it is held by can't be made either, nothing is laid and no step
+# run; where that file is there, the run holds it, the quick lints
+# run, and it ends as the tip's checkout can't be made. Root writes
+# where it likes, so the cases are another user's alone.
 if ((EUID != 0)); then
-  orders
-  mac_fetched
-  shell_says
-  target=${work}/sealed
-  mkdir -p "${target}/gate"
-  chmod 555 "${target}/gate"
-  ran "${work}/later-origin" "${plain}" "${more_tip}"
-  chmod 755 "${target}/gate"
-  target=${work}/target
-  check 1 has "${log}" "TIP NOT LAID: the tip ${more_tip:0:12} could not be laid in a checkout of its own" \
-    "a tip that can't be laid ends the run"
-  check 1 lacks "${cargos}" "--no-run" "with no test built"
-  check 1 lacks "${asked}" "mycelium" "and nothing built at the tip"
-  said_rc=$(< "${work}/out/rc")
-  if [[ ${said_rc} != rc=no-tip ]]; then
-    echo "FAIL a run whose tip can't be laid says rc=no-tip in its rc file: ${said_rc}" >&2
-    failed=1
-  fi
+  for held_made in no yes; do
+    orders
+    mac_fetched
+    shell_says
+    target=${work}/sealed-${held_made}
+    mkdir -p "${target}/gate"
+    sealed_kept=$(kept_for "${work}/run" "${target}")
+    [[ ${held_made} == no ]] || : > "${sealed_kept}.held"
+    chmod 555 "${target}/gate"
+    ran "${work}/later-origin" "${plain}" "${more_tip}"
+    chmod 755 "${target}/gate"
+    target=${work}/target
+    check 1 has "${log}" \
+      "TIP NOT LAID: the tip ${more_tip:0:12} could not be laid in a checkout of its own" \
+      "a tip that can't be laid ends the run (the file it is held by made: ${held_made})"
+    if [[ ${held_made} == no ]]; then
+      check 1 has "${log}" "where no file to hold it by can be written: nothing is laid" \
+        "a tip whose checkout can't be held ends the run before anything is laid"
+      check 1 lacks "${cargos}" "fmt" "with no lint run"
+    else
+      check 1 has "${log}" "so no test was run at what lands: the quick lints ran, nothing after" \
+        "a tip held and not laid ends the run after the quick lints, said so"
+      check 1 has "${cargos}" "fmt" "with the quick lints run"
+      check 1 lacks "${cargos}" "clippy" "and nothing after them"
+    fi
+    check 1 lacks "${cargos}" "--no-run" "with no test built"
+    check 1 lacks "${asked}" "mycelium" "and nothing built at the tip"
+    said_rc=$(< "${work}/out/rc")
+    if [[ ${said_rc} != rc=no-tip ]]; then
+      echo "FAIL a run whose tip can't be laid says rc=no-tip in its rc file: ${said_rc}" >&2
+      failed=1
+    fi
+  done
 fi
 
 # What it refuses: a sha that isn't whole, a word too many, and a
