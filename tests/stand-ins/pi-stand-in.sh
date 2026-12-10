@@ -91,18 +91,25 @@ if [ -e "$XDG_RUNTIME_DIR/pi-moves-in-place" ]; then
     # terminal back as it began all the same as the process ends: a
     # program made as goQuiet makes pi, ending by an exit, left «icanon
     # echo» where it had set «-icanon -echo» (node 24.22.2, run
-    # 2026-12-10). A stand-in that ended raw was kinder than pi is: what
-    # starts next must find echo on and still show none of his keys.
+    # 2026-12-10). A stand-in that ended raw would be kinder than pi is:
+    # the join sets no mode, so it is the holder that must quiet the
+    # terminal before it starts the join, whatever pi left. A putting
+    # back that fails changes nothing more, as the runtime's doesn't.
     began=$(stty -g)
     stty raw -echo
     keys "$session" move whole
     printf '["pi","join","--session","%s"]' "$session" >"$MYCELIUM_AGAIN"
     : >"$MYCELIUM_WAKE"
-    stty "$began"
+    stty "$began" || :
     exit 75
     ;;
   "join --session")
     session=$3
+    # Whether the terminal echoes as the join begins, written down first
+    # for the test to read: the join sets no mode, so a key typed while
+    # it waits shows wherever this says echo, however short the wait.
+    found=$(stty -a)
+    grep -ow -- '-\?echo' <<<"$found" >"$XDG_RUNTIME_DIR/join-echo-$session"
     echo "$$ join" >"$XDG_RUNTIME_DIR/moves-$session"
     until [ -e "$HOME/hosted-$session" ] || [ -e "$HOME/refused-$session" ]; do
       sleep 0.1
