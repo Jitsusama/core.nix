@@ -25376,7 +25376,19 @@ holder still runs, and `mycelium holds <id>` prints one. A record is
 read only as a plain file of at most 8 MiB, opened without waiting
 and through no link: a pipe, a link or a file that goes on, left
 among the records, is passed over as one that doesn't parse is,
-wherever what is held is listed. A record passed over for its
+wherever what is held is listed. So is a record that names another
+boot than this one, though a process runs under its holder's number:
+a holder writes the boot it runs in into its record, as `boot`, where
+the system names one, and a machine that keeps the holders' folder
+through a boot, as a Mac may, keeps there what that boot ended. A
+record naming this boot is listed whenever it was written. One that
+names no boot, as a holder of an earlier build wrote it, is read as
+this boot's, but on a Mac, where it is passed over if it was last
+written more than two minutes before this boot began; a clock set
+forward by more than that, after such a holder last wrote, reads its
+living hold as ended until it writes again. What is passed over so is
+left where it lies with its socket, and the log names it once, as it
+does one passed over for its length. A record passed over for its
 length is named in the log of whatever read it, once for each
 record's path while that process runs, and not again where it
 comes back within the bound and passes it once more, since its
