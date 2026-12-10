@@ -442,6 +442,34 @@ async fn of_two_saying_a_booked_holds_id_the_one_on_its_machine_holds() {
     );
 }
 
+// The same row: where the booked hold's id is said only from machines
+// the book didn't land it on, neither is the one it started, and the
+// order before the book holds: the one that declares a subject.
+#[tokio::test]
+async fn of_two_saying_a_booked_holds_id_from_other_machines_the_order_holds() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store) = skiff_declaring(dir.path());
+    far_rowing(
+        &store,
+        ("s-oar2", "OAR002"),
+        ("kestrel", "5e552022"),
+        &json!({}),
+    );
+    far_rowing(
+        &store,
+        ("s-oar3", "OAR003"),
+        ("tern", "5e552022"),
+        &json!({}),
+    );
+    booked(&shared, &json!({"Agent": "fence"}), ("wren", "5e552022"));
+    shared.read_sessions();
+    assert_eq!(
+        oar1_says(&shared),
+        (Some(json!(PURPOSE)), None, json!(["s-oar2", "s-oar3"])),
+        "neither kestrel's nor tern's is wren's, so the one declaring holds"
+    );
+}
+
 // The same row: a start the book keeps as the person's names no
 // starter, so it books nothing, and the order before the book holds.
 // The point is that it is counted toward KESTRL all the same
