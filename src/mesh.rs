@@ -466,13 +466,15 @@ pub fn crossed(message: &Message, from_realm: &str, pid: u32) -> Value {
 /// word of its body. The store's own reading of that body is not
 /// this listing's, and what reads it there reads it still.
 /// A name it lists is in doubt, neither free nor answered. This
-/// listing shows its id and the first address it lists, and each
-/// address it lists is held against a worker's taking, with its
-/// id: `Present::be` in `src/node/worker/mod.rs` refuses a
-/// worker's presence that says one, as that presence is said. And
-/// it vouches for no session answering to it: `others` in
-/// `src/node/worker/unsaid.rs` passes it over where the
-/// orchestrator a seat names is weighed as answered.
+/// listing shows its id and the first address it lists, where its
+/// body reads as a session's. Its id and each of the first 64
+/// addresses it lists are held against a worker's taking, whether
+/// its body reads so or not: `Present::be` in
+/// `src/node/worker/mod.rs` refuses a worker's presence that says
+/// one, as that presence is said. And it vouches for no session
+/// answering to it: `others` in `src/node/worker/unsaid.rs` passes
+/// it over where the orchestrator a seat names is weighed as
+/// answered.
 /// One parked reads as ended, its process gone, wherever it is parked:
 /// another machine's link keeps it standing for its address, and a
 /// parked one here lives no more.

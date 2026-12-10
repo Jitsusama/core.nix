@@ -851,14 +851,14 @@ no longer living; where the link drops before that pass, the
 hearer reads a session whose body says no `ended`, or says it
 null, as out of reach, not ended, until a link with that machine
 says otherwise or the node lets it go. One way it does is by the
-day: once the session has been out of reach over a day, where
-the node reads no record of its machine and no link claims that
-machine. The day is counted from when it went out of reach, and
-the record's going starts no count (below). That is not the one
-way, and these words list not every one: a machine that the
-node lets go, that is said stopped or whose line goes may take
-its sessions with it, as is said where that machine's own
-leaving is (A Link, below). One told whole
+day (below): once the session has been out of reach over a day,
+where the node reads no record of its machine and no link claims
+that machine. The day is counted from when it went out of reach,
+and the record's going starts no count. That is not the one way,
+and these words list not every one: a machine that is said
+stopped or whose line goes may take its sessions with it, as is
+said where that machine's own leaving is (A Link, below), and so
+may one the node made and lets go. One told whole
 whose body says any other `ended` keeps the state `unreachable`
 all the same, as a node's list reads it, and is ended to the
 rank above, which lends none
@@ -2140,14 +2140,17 @@ The lines are:
    for as long as the store keeps it: a presence that names a
    machine reads as living in every reading. A name such a
    presence lists is so in doubt, neither free nor answered.
-   The listing shows its session under its id and the first
-   address it lists, and a worker is refused those and each
-   other address it lists. The refusal is made as a worker
-   says its presence, so a worker that held a name before such
-   a presence was laid may stand beside it until it next says
-   one. That presence is refused; and where the presence laid
-   is of the worker's own session, its hold of that session
-   ends with the refusal. And such a
+   The listing shows its session, where its body reads as one,
+   under its id and the first address it lists; a worker is
+   refused those and each other of the first 64 addresses it
+   lists, whether its body reads as a session or not. The
+   refusal is made as a worker says its presence, so a worker
+   that held a name before such a presence was laid is not put
+   out by it: each presence it says under that name after is
+   refused, and what it held is left as it was (The Socket,
+   below). Only where the presence laid is of the worker's own
+   session does its hold of that session end, with the
+   refusal. And such a
    presence vouches for no session answering to it, so where a
    node weighs whether the orchestrator a seat names is
    answered, it is passed over, its id and its names both. The
