@@ -79,7 +79,7 @@ stands=$(git rev-parse HEAD 2> /dev/null) || stands=nowhere
 left=$(git status --short 2> /dev/null | grep -c .) || left=0
 echo "${stands} left=${left} $*" >> "${STUB}/cargo-at"
 echo "${CARGO_TARGET_DIR:-none} $*" >> "${STUB}/cargo-kept"
-# Whether the run handed this program the file it holds the tip's
+# Whether the run handed this program the file it holds its own
 # checkout by, and whether that file is held as this is asked.
 if { true >&9; } 2> /dev/null; then echo "open $*"; else echo "closed $*"; fi >> "${STUB}/cargo-fd"
 if [[ -n ${HELD_ASKED:-} ]]; then
@@ -671,12 +671,12 @@ tests_at "${more_tip}" "with a tip every test and the count of programs run in t
 first_kept=$(kept_for "${work}/run" "${work}/target")
 built_under "${first_kept}.built" \
   "with a tip the tests are built in folders of the tip's checkout's own"
-# The run holds the tip's checkout for as long as its tests run, and
-# hands the file it holds it by to no program it starts: one a test
-# left running would keep every later run out.
+# The run holds its own checkout for as long as its tests run, and
+# hands the file it holds it by to no program a step starts: one a
+# test left running would keep every later run out.
 handed=$(grep -c '^open ' "${STUB}/cargo-fd") || handed=0
 if [[ ${handed} != 0 ]]; then
-  echo "FAIL the file the tip's checkout is held by is handed to no program: ${handed} had it" >&2
+  echo "FAIL the file the checkout is held by is handed to no step's program: ${handed} had it" >&2
   grep '^open ' "${STUB}/cargo-fd" | cut -c1-120 >&2
   failed=1
 fi
@@ -693,7 +693,7 @@ if ((real_flock)); then
   found_held=$(grep -c '^held test ' "${STUB}/cargo-held") || found_held=0
   found_free=$(grep -c '^free ' "${STUB}/cargo-held") || found_free=0
   if [[ "${found_held} ${found_free}" != "5 0" ]]; then
-    echo "FAIL the run holds the tip's checkout as each test is built and run:" \
+    echo "FAIL the run holds its own checkout as each test is built and run:" \
       "${found_held} of 5 found it held, ${found_free} askings found it free" >&2
     failed=1
   fi
@@ -928,8 +928,10 @@ git -C "${work}/run" checkout -q --detach "${main}"
 echo "another's" > "${work}/named"
 ln -s "${work}/named" "${work}/run/.git/writers-gate.held"
 attempt "${plain}" "${more_tip}"
-check 1 has "${log}" "can't be opened or is a link: nothing is laid and no step run" \
+check 1 has "${log}" \
+  "/run/.git/writers-gate.held, which a run with a tip holds this checkout by, is a link:" \
   "a run whose hold's file is a link ends, saying so"
+check 1 has "${log}" "is a link: nothing is laid and no step run" "and that nothing is laid"
 check 1 lacks "${cargos}" "fmt" "with no lint run"
 stood=$(git -C "${work}/run" rev-parse HEAD)
 named=$(< "${work}/named")
@@ -941,16 +943,18 @@ if [[ "${stood} ${named} ${said_rc}" != "${main} another's rc=no-tip" ]]; then
 fi
 rm -f "${work}/run/.git/writers-gate.held"
 # Nor is one that can't be opened held by guess: with a folder under
-# that name the open itself fails, and the run ends the same way.
-# Until the change after 10 December 2026's fifth the open that
-# fails was run by no case, the link's alone.
+# that name the open itself fails, and the run ends the same way,
+# saying that. Until the change after 10 December 2026's fifth the
+# open that fails was run by no case, the link's alone.
 orders
 mac_fetched
 shell_says
 mkdir "${work}/run/.git/writers-gate.held"
 attempt "${plain}" "${more_tip}"
-check 1 has "${log}" "can't be opened or is a link: nothing is laid and no step run" \
+check 1 has "${log}" \
+  "/run/.git/writers-gate.held, which a run with a tip holds this checkout by, can't be opened:" \
   "a run whose hold's file can't be opened ends, saying so"
+check 1 has "${log}" "can't be opened: nothing is laid and no step run" "and that nothing is laid"
 check 1 lacks "${cargos}" "fmt" "with no lint run"
 stood=$(git -C "${work}/run" rev-parse HEAD)
 said_rc=$(< "${work}/out/rc")

@@ -45,9 +45,13 @@
 # on `writers-gate.held` in that checkout's git folder, wherever
 # either keeps its targets: taken before the head is laid, kept
 # until the run ends and handed to no program a step starts, so one
-# a test left running holds nothing; the Mac's own asks of nix,
-# which are no step, are handed it and end with the ask. The file is
-# opened without emptying it, and a link of that name is refused. A
+# a test left running holds nothing. What is no step is handed it
+# and ends with the ask: each asking of git, of main's gate, of
+# `nix log` and the Mac's own of nix; a fetch's tidying, which git
+# may leave running, can so hold a checkout past its run's end, and
+# the next run there ends `no-tip` and is laid again. The file is
+# opened without emptying it, and a link of that name is refused; a
+# pipe of that name is not, and its open would wait without end. A
 # second run with a tip in the same checkout would lay its head and
 # its tip from under the first one's steps, so it ends `no-tip`
 # before it lays either or runs a step, and is laid again; a run
@@ -545,18 +549,24 @@ tip_moved() {
 # runs, and each program a step starts is handed it closed. A link
 # of that name is not opened: the run would hold what it names.
 tip_at=
+unheld=
 hold_tip() {
   local named held
+  unheld="sha256sum gave no name for the tip's checkout"
   named=$(printf '%s' "${work}" | sha256sum) || return 1
+  unheld="the targets' folder ${K} can't be entered, where the tip's checkout is kept"
   tip_at=$(cd "${K}" && pwd -P)/tip-${named:0:12} || return 1
+  unheld="git names no git folder for ${work}, where the file it is held by lies"
   held=$(git -C "${work}" rev-parse --absolute-git-dir 2>> "${L}") || return 1
   held+=/writers-gate.held
+  unheld="${held}, which a run with a tip holds this checkout by, is a link"
   [[ ! -L ${held} ]] || return 1
-  exec 9>> "${held}"
+  unheld="${held}, which a run with a tip holds this checkout by, can't be opened"
+  { exec 9>> "${held}"; } 2>> "${L}"
 }
 # The tip laid for the tests, in the checkout kept for it or, where
-# that can't be moved to it, in one made anew. The run holds it by
-# then.
+# that can't be moved to it, in one made anew. The run holds its own
+# checkout by then, and so the tip's, which no other checkout names.
 lay_tip() {
   local at=${tip_at} objects left stands
   objects=$(git rev-parse --path-format=absolute --git-path objects 2>> "${L}") || return 1
@@ -591,13 +601,14 @@ rest() {
   step doc "${tests_keep}/rest" nix develop -c cargo test --locked --no-fail-fast --doc || code=1
   return "${code}"
 }
-# A run with a tip holds the tip's checkout before it lays anything:
-# one that finds it held lays nothing and runs no step.
+# A run with a tip holds its own checkout before it lays anything:
+# one that finds it held lays nothing and runs no step. What stopped
+# the hold is said as it was: until the change after 10 December
+# 2026's fifth every way of it was said as the file's.
 if [[ ${TIP} != none ]]; then
   hold_tip || {
-    echo "TIP NOT LAID: the tip ${TIP:0:12} was not laid, since writers-gate.held in the git" \
-      "folder of ${work}, which a run with a tip holds this checkout by, can't be opened" \
-      "or is a link: nothing is laid and no step run" >> "${L}"
+    echo "TIP NOT LAID: the tip ${TIP:0:12} was not laid, since ${unheld}:" \
+      "nothing is laid and no step run" >> "${L}"
     end no-tip
     exit 1
   }
