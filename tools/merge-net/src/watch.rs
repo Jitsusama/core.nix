@@ -2874,7 +2874,7 @@ mod tests {
     use std::collections::HashMap;
     use std::fs;
     use std::sync::Condvar;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::time::{Duration, Instant};
 
     /// The exit the stand-in gives for a run stopped before it ended.
@@ -2931,12 +2931,20 @@ mod tests {
         runs_for: Duration,
         /// How many runs begin at main's newest head before the first of
         /// them ends: each waits for that many to have begun there, or
-        /// after a while without, when it's put in `waited_out`. With
-        /// none, no run there waits.
+        /// after a while without, when it's put in `waited_out` with its
+        /// commit. Runs begun once that many have don't wait. With none,
+        /// no run there waits.
         full_at_newest: usize,
-        /// How many runs begin at merges before the round's last before
-        /// the first of them ends, as `full_at_newest` is at the head.
+        /// How many runs begin at any commit but the head before the
+        /// first of them ends, as `full_at_newest` is at the head: the
+        /// first step of a search, and no step after it.
         full_before: usize,
+        /// How long every other run takes to begin, as a loaded machine
+        /// starts a thread late.
+        begins_late: Duration,
+        /// How many runs were asked for, which says the ones that are
+        /// late.
+        asked: AtomicUsize,
         /// Checks whose each run at main's newest head waits for every one
         /// of them to start there, or after a while without, when it's put
         /// in `waited_out`.
@@ -3026,10 +3034,18 @@ mod tests {
                 self.waited_out.lock().unwrap().push(what.to_owned());
             }
         }
+        /// Holds every other run back by `begins_late` before it's
+        /// counted or listed as begun.
+        fn begin_late(&self) {
+            if self.asked.fetch_add(1, Ordering::SeqCst) % 2 == 1 {
+                // As long as the test says a slow machine takes to start it.
+                std::thread::sleep(self.begins_late);
+            }
+        }
         /// Waits for as many runs to have begun as `full_at_newest` says
-        /// of the head, or `full_before` of the merges before it,
-        /// whichever `commit` is, putting `check` in `waited_out` when
-        /// the time runs out.
+        /// of the head, or `full_before` of every other commit, whichever
+        /// `commit` is, putting the commit and the check in `waited_out`
+        /// when the time runs out.
         fn wait_to_fill(&self, commit: &str, check: &str) {
             let at_newest = commit == self.head;
             let full = if at_newest {
@@ -3044,7 +3060,7 @@ mod tests {
                         .filter(|(at, _)| (*at == self.head) == at_newest);
                     begun.count() < full
                 };
-                self.wait_while(short, check);
+                self.wait_while(short, &format!("{check} at {commit}"));
             }
         }
     }
@@ -3192,6 +3208,7 @@ mod tests {
             Ok(format!("{commit}-{check}"))
         }
         fn build(&self, commit: &str, check: &str, log: &Path) -> Option<i32> {
+            self.begin_late();
             // Counted before it's listed as begun, so every run `built`
             // holds is one `going` has counted already.
             {
@@ -4454,8 +4471,11 @@ mod tests {
         // On 5 December a machine with less room was to say three, and no
         // test ran a round at any count but twelve: a reader of the count
         // that took twelve whatever was said would have gone unseen.
-        // Each run waits for as many as were told to have begun, so a
-        // loaded machine that starts them slowly counts them all the same.
+        // The first runs each wait for as many as were told to have begun,
+        // so a loaded machine that starts them slowly counts them all the
+        // same: every other run here begins later than a run lasts, which
+        // reads a run short where none waits. A count too high is still
+        // seen only while the runs last.
         for count in [3, 6] {
             let state = state("count-round").at_once(count);
             let tests: Vec<String> = (0..=2 * count).map(|n| format!("vm-{n}")).collect();
@@ -4464,18 +4484,19 @@ mod tests {
                 merges: names("h"),
                 changed: changed(&tests.join(" ")),
                 runs_for: Duration::from_millis(100),
+                begins_late: Duration::from_millis(150),
                 full_at_newest: count,
                 ..Stand::default()
             };
             round(&world, &state, "s").unwrap();
             assert_eq!(world.built().len(), tests.len(), "every test ran once");
-            let most = world.going.lock().unwrap().1;
-            assert_eq!(most, count, "a round told {count} ran {most} at once");
             assert!(
                 world.waited_out.lock().unwrap().is_empty(),
                 "a round told {count} never had as many begun before one ended: {:?}",
                 world.waited_out.lock().unwrap()
             );
+            let most = world.going.lock().unwrap().1;
+            assert_eq!(most, count, "a round told {count} ran {most} at once");
         }
     }
 
@@ -4486,8 +4507,11 @@ mod tests {
         // Past 24 it takes 24, of the 29 behind the head. On 10 December
         // a machine at a load of 225 on 96 cores had begun 46 of the 48
         // runs when the first ended, a tenth of a second in, and the test
-        // failed a change that touched none of this: each run of a step
-        // now waits for the step's whole count to have begun.
+        // failed a change that touched none of this: each run of the
+        // first step now waits for that step's whole count to have begun,
+        // which is where the most at once is read, no later step being
+        // larger. Every other run begins later than a run lasts, which
+        // reads the step short where none waits.
         for (count, behind, tries) in [(3, 13, 3), (6, 13, 6), (32, 30, 24)] {
             let state = state("count-search").at_once(count);
             state.set_heads("s", "s").unwrap();
@@ -4497,6 +4521,7 @@ mod tests {
                 merges: merges.clone(),
                 changed: changed("vm-a"),
                 runs_for: Duration::from_millis(100),
+                begins_late: Duration::from_millis(150),
                 full_before: FAILURES * tries,
                 ..Stand::default()
             };
@@ -4507,16 +4532,16 @@ mod tests {
                 round(&world, &state, "s").unwrap(),
                 Round::Failed(format!("m{behind}"))
             );
+            assert!(
+                world.waited_out.lock().unwrap().is_empty(),
+                "a search told {count} never had a step's runs begun before one ended: {:?}",
+                world.waited_out.lock().unwrap()
+            );
             let most = world.going.lock().unwrap().1;
             assert_eq!(
                 most,
                 FAILURES * tries,
                 "a search told {count} ran {most} at once"
-            );
-            assert!(
-                world.waited_out.lock().unwrap().is_empty(),
-                "a search told {count} never had a step's runs begun before one ended: {:?}",
-                world.waited_out.lock().unwrap()
             );
         }
     }
