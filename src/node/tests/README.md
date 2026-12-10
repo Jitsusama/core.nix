@@ -180,7 +180,7 @@ areas sharing one would hide one from a reader:
 - `rooms_named.rs`: which rooms that answer names, beside the
   cases above. A room that said its starts are allowed still reads
   as not known stopped; the names come in the order of their bytes;
-  a room released while kept is named stopped still. Of the book's
+  a room released while kept is held in `rooms_gone.rs`. Of the book's
   makes, the person's own, one past its time and one naming no
   realm are named, another realm's is not. A book that can't be
   read, holds a torn line or stalls has the answer say its rooms
@@ -190,6 +190,14 @@ areas sharing one would hide one from a reader:
   and none on a node started again; the log says it once a cause,
   whatever a torn book's count, while the stop stands, and the book
   is not read where none does.
+- `rooms_gone.rs`: what that stop keeps of a room whose machine
+  is gone for good, one the book holds released with none made
+  under its name since. One no link reaches is named no more, under
+  the stop or once it is owed a resume, on the node that stopped it
+  and on one started again; it is struck from the record, and the
+  log says so once. One made again under the name, and one a link
+  reaches still, stay named; where the book can't be read a room
+  owed a resume stays named, and the log says nothing of the book.
 - `said_held.rs`: what a session says of the hold it is in, which
   proves nothing of it. One that only says it is joined in a hold
   is not the session a lost lane is told by, though a hold only
