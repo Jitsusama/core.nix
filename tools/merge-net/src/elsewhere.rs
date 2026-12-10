@@ -42,6 +42,12 @@
 //! Not sent: a Mac's comparison, and a run of some of a test's
 //! subtests alone, which a failure's confirming and a search's steps
 //! ask for.
+//!
+//! A pass is counted on the word that the machines build alike. One
+//! counted pass in ten is made again here, behind the rounds, and what
+//! follows where it fails here is `again.rs`'s.
+
+pub mod again;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -57,7 +63,9 @@ use crate::state::short;
 pub const PLAN: &str = "elsewhere.json";
 
 /// The folder in the net's state folder that keeps, for a commit and a
-/// test, that one run of it went elsewhere, and where it ran.
+/// test, that one run of it went elsewhere, and where it ran: its
+/// machine, that machine's own id and its log's hash, which `again.rs`
+/// reads.
 const NOTES: &str = "elsewhere";
 
 /// The seconds between two looks for a run's end. A run takes ten
@@ -290,6 +298,8 @@ pub fn script(plan: &Plan, machine: Option<&str>, asked: &Asked) -> Option<Strin
         format!("said commit '{}'", asked.commit),
         format!("said check '{}'", asked.check),
         r#"said machine "$(hostname)""#.to_owned(),
+        // A machine made anew under its old name says another id.
+        r#"said id "$(cat /etc/machine-id 2> /dev/null)""#.to_owned(),
         format!("drv=$(nix eval --raw '{attribute}.drvPath' 2>> out/log) || exit 70"),
         r#"said drv "$drv""#.to_owned(),
         format!(r#"[ "$drv" = '{}' ] || exit 71"#, asked.drv),
@@ -543,7 +553,17 @@ fn ended(plan: &Plan, tag: &str) -> bool {
     small(&plan.ended.join(tag)).is_ok_and(|text| text.contains('\n'))
 }
 
-/// The machine the run `tag` passed on, where what came back is a pass
+/// A pass counted from another machine.
+struct Back {
+    /// The machine it was made on, by its name.
+    machine: String,
+    /// That machine's own id, `-` where it said none that is plain.
+    id: String,
+    /// Its log's hash.
+    log: String,
+}
+
+/// The pass the run `tag` made, where what came back is a pass
 /// counted against `asked` and `pinned`, its log written on to `log`
 /// under a line naming the machine and what was carried taken away:
 /// else why it isn't counted, what was carried left where it is.
@@ -554,7 +574,7 @@ fn taken_back(
     pinned: Option<&str>,
     log: &Path,
     with: &With,
-) -> Result<String, String> {
+) -> Result<Back, String> {
     let out = plan.carried.join(tag).join("out");
     let end = small(&plan.ended.join(tag))?;
     let said = small(&out.join("said"))?;
@@ -577,7 +597,18 @@ fn taken_back(
     // What was carried is kept in `log` now; a folder that stays costs
     // only its room, and the next run's has another name.
     let _ = fs::remove_dir_all(plan.carried.join(tag));
-    Ok(machine)
+    let id = said
+        .lines()
+        .find_map(|line| line.strip_prefix("id "))
+        .map(str::trim)
+        .filter(|id| plain(id))
+        .unwrap_or("-");
+    Ok(Back {
+        machine,
+        id: id.to_owned(),
+        // Counted, so the log carried has a hash that reads.
+        log: hash.unwrap_or_default(),
+    })
 }
 
 /// Send the run `asked` names to another machine as `plan` says, wait
@@ -646,13 +677,21 @@ pub fn send(plan: &Plan, state: &Path, quiet: u64, asked: &Asked, log: &Path, wi
         waited += LOOKS_EVERY;
     }
     match taken_back(plan, &tag, asked, machine, log, with) {
-        Ok(ran_on) => {
-            // A note not written on names no machine in the round's line;
-            // the line below still does.
+        Ok(Back {
+            machine: ran_on,
+            id,
+            log,
+        }) => {
+            // A note not written on names no machine in the round's line,
+            // and its pass is never made again here; the line below still
+            // names the machine. The three lines go in one write, the
+            // machine's last, so a note read with it whole holds the
+            // other two.
+            let lines = format!("log {log}\nid {id}\nmachine {ran_on}\n");
             let _ = fs::OpenOptions::new()
                 .append(true)
                 .open(note(state, asked.commit, check))
-                .and_then(|mut note| writeln!(note, "machine {ran_on}"));
+                .and_then(|mut note| note.write_all(lines.as_bytes()));
             (with.say)(&format!(
                 "{check} at {at} passed on {ran_on} as {tag}, in {waited} s, its derivation the \
                  net's own"

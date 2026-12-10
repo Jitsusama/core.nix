@@ -51,6 +51,8 @@
       "WORDS=${(import ../launcher/words.nix).file}"
       "CLIPBOARD=${lib.getExe (pkgs.callPackage ../clipboard/package.nix { })}"
       "CLIPBOARD_WORDS=${(import ../launcher/words.nix).file}"
+      # A virtual pointer, to click a row.
+      "WLRCTL=${lib.getExe pkgs.wlrctl}"
     ];
   };
 

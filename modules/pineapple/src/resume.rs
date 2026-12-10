@@ -4,7 +4,8 @@
 //! A stop's record is never removed, two copies apart, each said
 //! where it is taken away: one kept from an answer no second ask
 //! agreed with (`keep_stop` in src/bin/pineapple-slack/round.rs), and
-//! one carried to another machine (`taken_away` in src/pause/carry.rs).
+//! one carried to another machine (`taken_away` in src/pause/carry.rs,
+//! or a drop asked of its node in src/pause/carry/node.rs).
 //! What keeps a stop here writes over one only once it holds nothing:
 //! Joel's press of Stop (src/acts.rs), or, where it doesn't say it is
 //! live and nobody resumed it, the same stop said live (src/record.rs). A record

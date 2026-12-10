@@ -700,23 +700,17 @@ pub fn disk(
     // its trees are searched through, so the disk watched, marked and
     // read is one, whatever a name on the way is aimed at meanwhile.
     let Some(held) = crate::linux::held_disk(path)? else {
-        return Err(io::Error::new(
-            io::ErrorKind::Unsupported,
-            format!(
-                "{} isn't on a Btrfs disk, the one kind counted",
-                path.display()
-            ),
-        ));
+        return Err(said::another_kind(path));
     };
     let watch = crate::moving::Watch::on(&held.sysfs)?;
     if let Some(operation) = watch.ended() {
         return Err(crate::moving::moved(&operation));
     }
     let disk = held.pool;
-    // Asked of the handle the trees are read through. One that won't
-    // say is taken as a disk that can be written.
-    let read_only = rustix::fs::fstatvfs(&held.folder)
-        .is_ok_and(|disk| disk.f_flag.contains(rustix::fs::StatVfsMountFlags::RDONLY));
+    // Asked of the disk, through the handle its trees are read through,
+    // and not of the mount: a writable disk reached through a read-only
+    // mount takes its commit. One that won't say is taken as writable.
+    let read_only = crate::linux::held_read_only(&held.folder);
     // Class 0 is no class; swap files are a class though none declares
     // them, since the kernel says where each is.
     let mut names = vec![String::new()];

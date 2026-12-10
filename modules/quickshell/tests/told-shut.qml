@@ -183,18 +183,6 @@ QtObject {
             shown(ToldShut.said(ToldShut.besides(drawnState, drawnKept.said, true,
                 kept([{ told: came, at: minute, about: "Quest A" }])))),
             ["Quest A came after all"]);
-        // Shut before it filled in (Launcher.qml's unopened).
-        const shutEarly = ToldShut.shutUnfilled(drawnState, drawnKept.said, true, cameSince);
-        Expect.same("a kept card shut unfilled puts its why back to wait, older first",
-            shutEarly.map(one => one.about), ["Quest A", "Quest B"]);
-        Expect.same("and so it lapses a quarter hour after it was told",
-            ToldShut.due(shutEarly, 15 * minute + 1).tells.map(one => one.about),
-            ["Quest B"]);
-        Expect.same("and leaves the foot where a key let the why go, or it says another",
-            [ToldShut.shutUnfilled(drawnState, drawnKept.said, false, cameSince),
-                ToldShut.shutUnfilled(drawnState, [["q", "does nothing"]], true, cameSince),
-                ToldShut.shutUnfilled({ tells: [], said: null }, [], true, cameSince)],
-            [null, null, null]);
         // Shut while the foot still says a tell said outright (Launcher.qml's
         // closing): an act that shut the launcher a frame on told it, unread.
         const outright = ToldShut.tell(whyGone, true, "Quest A", 0);
@@ -210,12 +198,17 @@ QtObject {
                 kept([{ told: coming, at: minute }])).map(one => one.told), [coming]);
         Expect.same("and, kept as it was told, lapses a quarter hour after that",
             ToldShut.due(shutOn, 15 * minute + 1).tells.map(one => one.about), ["Quest B"]);
-        // Shut with no key while the foot still says what the opening said.
+        // Shut with no key while the foot still says what the opening said, or
+        // what a kept card said as it was drawn, shut before it filled in
+        // (Launcher.qml's unopened).
         const openingSaid = { outright: null, state: drawnState, offered: null };
+        const shutEarly = ToldShut.shutSaid(openingSaid, drawnKept.said, true, cameSince);
         Expect.same("the tells an opening said, shut on with no key, wait again, older first",
-            ToldShut.shutSaid(openingSaid, drawnKept.said, true, cameSince)
-                .map(one => one.about),
-            ["Quest A", "Quest B"]);
+            shutEarly.map(one => one.about), ["Quest A", "Quest B"]);
+        Expect.same("and so each lapses a quarter hour after it was told",
+            [ToldShut.due(shutEarly, 15 * minute + 1).tells.map(one => one.about),
+                ToldShut.due(shutEarly, 16 * minute + 1).tells.length],
+            [["Quest B"], 0]);
         const twoKept = ToldShut.due(kept([{ told: whyGone, at: 0, about: "Quest A" },
             { told: asleep, at: minute }]), 2 * minute);
         Expect.same("two an opening said wait again in the order told, each stamped as it was",
@@ -245,29 +238,42 @@ QtObject {
         // Said while the launcher is shut (Launcher.qml's say), as an answer heard
         // after its Return shut it: no key comes to a shut launcher to let it go.
         const heard = [["answered", ""]];
-        const saidLate = ToldShut.saidShut(cameSince, false, { keys: heard, loose: true },
+        const shut = { up: false, walked: false };
+        const saidLate = ToldShut.saidShut(cameSince, shut, { keys: heard, loose: true },
             2 * minute);
         Expect.same("a word said while the launcher is shut waits as a tell, after what waits",
-            saidLate.map(one => [one.about, one.told === heard || one.told === asleep,
-                one.at, one.loose]),
-            [["Quest B", true, minute, false], ["answered", true, 2 * minute, true]]);
-        Expect.same("and lapses a quarter hour after it was said, where it stood however late",
-            ToldShut.due(saidLate, 17 * minute + 1).tells.length, 0);
-        Expect.same("and said again while shut, takes the place of the one before",
-            ToldShut.saidShut(saidLate, false, { keys: heard }, 3 * minute)
-                .map(one => [one.about, one.at, one.loose]),
-            [["Quest B", minute, false], ["answered", 3 * minute, false]]);
+            [saidLate.map(one => [one.about, one.at, one.loose]),
+                saidLate.map(one => one.told === asleep), saidLate.map(one => one.told === heard)],
+            [[["Quest B", minute, false], ["answered", 2 * minute, true]],
+                [true, false], [false, true]]);
+        Expect.same("and lapses a quarter hour after it was said, not after the one before it",
+            [ToldShut.due(saidLate, 16 * minute + 1).tells.map(one => one.about),
+                ToldShut.due(saidLate, 17 * minute + 1).tells.length],
+            [["answered"], 0]);
+        const heardAgain = [["answered", "twice"]];
+        Expect.same("and one said after it about the same takes its place, words and all",
+            ToldShut.saidShut(saidLate, shut, { keys: heardAgain }, 3 * minute)
+                .map(one => [one.about, one.at, one.loose, one.told === heardAgain]),
+            [["Quest B", minute, false, false], ["answered", 3 * minute, false, true]]);
+        Expect.same("where one about another waits beside it",
+            ToldShut.saidShut(saidLate, shut, { keys: [["not opened", "its node is away"]] },
+                3 * minute).map(one => [one.about, one.at]),
+            [["Quest B", minute], ["answered", 2 * minute], ["not opened", 3 * minute]]);
         Expect.same("but the foot takes a word said open or opening, and no words at all",
-            [ToldShut.saidShut(cameSince, true, { keys: heard, loose: true }, 2 * minute),
-                ToldShut.saidShut(cameSince, false, { keys: [] }, 2 * minute)],
+            [ToldShut.saidShut(cameSince, { up: true, walked: false },
+                { keys: heard, loose: true }, 2 * minute),
+                ToldShut.saidShut(cameSince, shut, { keys: [] }, 2 * minute)],
             [null, null]);
-        // A row clicked (Launcher.qml's clickLetsGo): his answer as a key is.
-        Expect.same("a click lets go of what the foot says, but for a page's offer, said alone",
-            [ToldShut.clickedSays(true, null), ToldShut.clickedSays(true, offer) === offer],
-            [[], true]);
-        Expect.same("and changes nothing where the foot shows no word",
-            [ToldShut.clickedSays(false, null), ToldShut.clickedSays(false, offer)],
-            [null, null]);
+        // Said while a walk from outside runs an act (Launcher.qml's walkedRun):
+        // a notice would let any program put one on his screen.
+        const walk = { keys: heard, loose: true };
+        Expect.same("and one said shut as a walk from outside runs an act waits for no opening",
+            [ToldShut.saidShut(cameSince, { up: false, walked: true }, walk, 2 * minute)
+                === cameSince,
+                ToldShut.saidShut(cameSince, { up: true, walked: true }, walk, 2 * minute),
+                ToldShut.saidShut(cameSince, { up: false, walked: true }, { keys: [] },
+                    2 * minute)],
+            [true, null, null]);
         Expect.same("a lapsed tell counts its words",
             opened([{ told: tally(1, 3), at: 0, about: "reopen them all" }],
                 15 * minute + 1).lapsed,

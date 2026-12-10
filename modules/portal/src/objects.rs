@@ -1,8 +1,9 @@
 //! Vim's objects on a cell's screen: what `iw`, `aw`, `iW` and `aW`
 //! take while it selects (Joel, 2026-12-06: "our UIs' keys must
 //! feel exactly like Neovim"), here; what `i(` and its kin take, in
-//! `blocks`; what `i"` and its kin take, in `quotes`; and what `ip`
-//! and `ap` take, in `paragraphs`.
+//! `blocks`; what `i"` and its kin take, in `quotes`; what `ip`
+//! and `ap` take, in `paragraphs`; and what `y` takes of each from
+//! Normal, in `operated`.
 //!
 //! Over a selection of one square an object takes the word under the
 //! cursor, or the blanks there, and `aw` the blanks after the word
@@ -24,8 +25,11 @@ use crate::modes::{Object, Of, Span};
 use crate::words::{Kind, Word, spilt, wraps};
 
 mod blocks;
+mod operated;
 mod paragraphs;
 mod quotes;
+
+pub use operated::{Took, operated};
 
 /// How a step along the screen went: within its line, onto the place
 /// past a line's last letter, across to another line, or nowhere at
@@ -43,6 +47,17 @@ impl Went {
     fn left(self) -> bool {
         matches!(self, Self::Past | Self::Across)
     }
+}
+
+/// How the last of the words an object took ended: at the screen's
+/// edge, where Vim says it can't; on the cursor's square, which is
+/// taken; or before it, on a line's first square that isn't. Only
+/// an operator tells the last two apart.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Ended {
+    Stopped,
+    On,
+    Before,
 }
 
 /// A place on a line of the screen as Vim counts one: on one of its
@@ -349,32 +364,37 @@ impl<'a, T> Place<'a, T> {
     }
 
     /// Takes one object more, back from it where the selection began
-    /// after it and on from it otherwise: whether it could.
-    fn takes_one_more(&mut self, around: bool, back: bool, last: bool) -> bool {
+    /// after it and on from it otherwise: how that ended.
+    fn takes_one_more(&mut self, around: bool, back: bool, last: bool) -> Ended {
+        let took = |could: bool| if could { Ended::On } else { Ended::Stopped };
         if back {
             if self.steps_back_a_letter() == Went::Nowhere {
-                return false;
+                return Ended::Stopped;
             }
             if around != (self.kind() != Kind::Blank) {
-                return self.goes_to_the_start();
+                return took(self.goes_to_the_start());
             }
             if !self.goes_to_the_end_before() {
-                return false;
+                return Ended::Stopped;
             }
             self.steps_on_a_letter();
-            return true;
+            return Ended::On;
         }
         if self.steps_on_a_letter() == Went::Nowhere {
-            return false;
+            return Ended::Stopped;
         }
         if around != (self.kind() == Kind::Blank) {
             if !self.goes_to_the_next_start() && !last {
-                return false;
+                return Ended::Stopped;
             }
-            self.steps_left();
-            return true;
+            // From a line that holds nothing it's the next line's
+            // first square, which an operator leaves out.
+            if self.steps_left() {
+                return Ended::On;
+            }
+            return Ended::Before;
         }
-        self.goes_to_the_end()
+        took(self.goes_to_the_end())
     }
 }
 
@@ -405,21 +425,30 @@ pub fn taken<T>(
 /// The two ends of a selection once a word object is taken `times`
 /// over, from where it began and where the cursor stood: where it now
 /// begins and where the cursor goes. `around` is `aw` for `iw`.
-fn word<T>(
+fn word<T>(screen: &Term<T>, ends: (Point, Point), of: (bool, Word), times: u32) -> (Point, Point) {
+    let (begins, cursor, _) = words(screen, ends, of, times);
+    (begins, cursor.square())
+}
+
+/// What a word object takes `times` over, from where a selection
+/// began and where the cursor stood: the square it then begins on,
+/// the place the cursor goes to, and how the last of them ended.
+fn words<T>(
     screen: &Term<T>,
     (began, stood): (Point, Point),
     (around, word): (bool, Word),
     times: u32,
-) -> (Point, Point) {
+) -> (Point, Place<'_, T>, Ended) {
     let mut cursor = Place::on(screen, stood, word);
     let mut begins = Place::on(screen, began, word);
     let mut left = times.max(1);
     let mut owed = None;
+    let mut ended = Ended::On;
     if began == stood {
         cursor.goes_to_the_run_s_start();
         let start = cursor.clone();
         let Some(blanks) = cursor.takes_its_own(around) else {
-            return (began, cursor.square());
+            return (began, cursor, Ended::Stopped);
         };
         owed = blanks.then(|| start.clone());
         begins = start;
@@ -427,8 +456,9 @@ fn word<T>(
     }
     while left > 0 {
         let back = cursor.stands() < begins.stands();
-        if !cursor.takes_one_more(around, back, left == 1) {
-            return (begins.square(), cursor.square());
+        ended = cursor.takes_one_more(around, back, left == 1);
+        if ended == Ended::Stopped {
+            return (begins.square(), cursor, ended);
         }
         left -= 1;
     }
@@ -445,7 +475,7 @@ fn word<T>(
             begins = before;
         }
     }
-    (begins.square(), cursor.square())
+    (begins.square(), cursor, ended)
 }
 
 #[cfg(test)]

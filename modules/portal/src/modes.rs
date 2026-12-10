@@ -43,8 +43,10 @@ mod lettered;
 mod rows;
 mod selecting;
 mod wheel;
+mod yanking;
 
 pub use selecting::{Object, Of, Span};
+pub use yanking::Taken;
 
 /// How soon after the Return that gave a cell the keys another is the
 /// same key held: longer than a held key waits before it first repeats,
@@ -305,6 +307,9 @@ pub enum Does {
     Select(Span),
     /// What's selected is copied to his clipboard.
     Yank,
+    /// What `y` takes from Normal's cursor is copied to his
+    /// clipboard, that many of it, with nothing selected first.
+    Yanks(Taken, u32),
     /// Normal's cursor goes to the selection's other end, which is
     /// then where it began.
     OtherEnd,
@@ -483,6 +488,9 @@ pub struct Modes {
     rows: bool,
     /// Until when what was last copied stays lit, where it still is.
     flash: Option<Instant>,
+    /// What a `y` that waits for what to copy was pressed with,
+    /// read only while it's the pair's first key (modes/yanking.rs).
+    yank: yanking::Waiting,
     /// What the line asks while it asks whether to close cells, until
     /// his next key answers it or lets it go (modes/ending.rs).
     ending: Option<Vec<String>>,
@@ -510,6 +518,7 @@ impl Default for Modes {
             selects: None,
             rows: false,
             flash: None,
+            yank: (None, None),
             ending: None,
         }
     }

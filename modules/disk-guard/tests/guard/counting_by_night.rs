@@ -17,11 +17,11 @@ use std::time::Duration;
 
 /// How long a case waits for the count's thread before it fails: far
 /// longer than the thread takes on a loaded machine.
-const PATIENCE: Duration = Duration::from_secs(10);
+pub(crate) const PATIENCE: Duration = Duration::from_secs(10);
 
 /// A machine's config that declares its home's folder a class, to
 /// be counted at any hour.
-fn declaring(home: &Home) -> Config {
+pub(crate) fn declaring(home: &Home) -> Config {
     let mut config = home.config("100%", "100%");
     config.scope = Scope::System;
     config.account.hours = None;
@@ -34,7 +34,7 @@ fn declaring(home: &Home) -> Config {
 }
 
 /// What a count of the disk `root` is on found, made up.
-fn found(root: &std::path::Path) -> std::io::Result<Option<Counted>> {
+pub(crate) fn found(root: &std::path::Path) -> std::io::Result<Option<Counted>> {
     Ok(Some(Counted {
         disk: disk_guard::pool::pool(root)?,
         at: 1.0,
@@ -70,7 +70,7 @@ fn counting(guard: &mut Guard, asked: &Arc<AtomicUsize>, held: bool) {
 
 /// Has `guard` hand each line it says of a count to the list given
 /// back, in the order said.
-fn hearing(guard: &mut Guard) -> Arc<Mutex<Vec<String>>> {
+pub(crate) fn hearing(guard: &mut Guard) -> Arc<Mutex<Vec<String>>> {
     let lines = Arc::new(Mutex::new(Vec::new()));
     let into = Arc::clone(&lines);
     let listener: Hears = Arc::new(move |line| into.lock().unwrap().push(line.to_owned()));
@@ -80,7 +80,7 @@ fn hearing(guard: &mut Guard) -> Arc<Mutex<Vec<String>>> {
 
 /// Holds that `heard` is as many lines as `said`, each holding the
 /// words given for it.
-fn heard_only(heard: &Mutex<Vec<String>>, said: &[&str]) {
+pub(crate) fn heard_only(heard: &Mutex<Vec<String>>, said: &[&str]) {
     let heard = heard.lock().unwrap();
     assert_eq!(heard.len(), said.len(), "{heard:?}");
     for (line, words) in heard.iter().zip(said) {
@@ -90,7 +90,7 @@ fn heard_only(heard: &Mutex<Vec<String>>, said: &[&str]) {
 
 /// Has `guard` find its disks still, whatever the disk the case runs on
 /// is doing.
-fn still(guard: &mut Guard) {
+pub(crate) fn still(guard: &mut Guard) {
     let nothing: Moving = Arc::new(|_| None);
     guard.moving_with(nothing);
 }
@@ -105,7 +105,7 @@ fn tick(wall: f64, step: u32) -> Tick {
 }
 
 /// Steps `guard` at `wall` until `done`, failing when it never is.
-fn until(guard: &mut Guard, wall: f64, done: &dyn Fn() -> bool) {
+pub(crate) fn until(guard: &mut Guard, wall: f64, done: &dyn Fn() -> bool) {
     until_sensing(guard, wall, &CALM, done);
 }
 
@@ -122,27 +122,25 @@ fn until_sensing(guard: &mut Guard, wall: f64, senses: &Senses, done: &dyn Fn() 
 }
 
 /// Holds that the count `guard` began at `wall` reads on while the
-/// machine is as `senses` say: a few steps on it is still under way,
-/// and nothing of it is journalled, as a count stood down would be.
-fn reads_on(guard: &mut Guard, home: &Home, wall: f64, senses: &Senses) {
+/// machine is as `senses` say: a few steps on it is still under way
+/// and `heard` holds no line of it. A count stood down says so on the
+/// guard's own step, so this needs no turn of the count's thread.
+fn reads_on(guard: &mut Guard, heard: &Mutex<Vec<String>>, wall: f64, senses: &Senses) {
     for step in 500..508 {
         guard.step(&tick(wall, step), senses).unwrap();
-        // A turn for the count's thread, which one stood down in error
-        // needs to end and be journalled.
-        std::thread::yield_now();
     }
     assert!(guard.counting(), "it reads on while it may");
-    assert_eq!(walks(home, "account"), [0u8; 0], "and so says nothing");
+    heard_only(heard, &[]);
 }
 
 /// Steps `guard` once at `wall` and says whether a count is under way
 /// after it, which needs no turn of the count's own thread.
-fn begins(guard: &mut Guard, wall: f64) -> bool {
+pub(crate) fn begins(guard: &mut Guard, wall: f64) -> bool {
     guard.step(&tick(wall, 1000), &CALM).unwrap();
     guard.counting()
 }
 
-const NIGHT: f64 = 1_796_850_000.0;
+pub(crate) const NIGHT: f64 = 1_796_850_000.0;
 
 #[test]
 fn the_machines_guard_counts_once_a_night_keeps_it_and_journals_the_read() {
@@ -210,7 +208,9 @@ fn no_count_begins_while_a_disk_is_moved_nor_until_it_has_been_still_five_minute
     counting(&mut guard, &asked, false);
     let moved = Arc::new(AtomicBool::new(true));
     moving(&mut guard, &moved);
+    let heard = hearing(&mut guard);
     assert!(!begins(&mut guard, NIGHT), "none beside a balance");
+    heard_only(&heard, &["waits for the balance of the disk"]);
     let on = begins(&mut guard, STILL + 100.0);
     assert!(!on, "nor beside one that goes on past five minutes");
     moved.store(false, Ordering::Relaxed);
@@ -304,11 +304,14 @@ fn a_disk_named_only_through_a_link_isnt_counted_by_night() {
     let mut guard = home.guard(config);
     let asked = Arc::new(AtomicUsize::new(0));
     counting(&mut guard, &asked, false);
-    for step in 0..40 {
-        guard.step(&tick(NIGHT, step), &CALM).unwrap();
-        std::thread::yield_now();
-    }
+    let heard = hearing(&mut guard);
+    until(&mut guard, NIGHT, &|| heard.lock().unwrap().len() > 1);
     assert_eq!(asked.load(Ordering::Relaxed), 0, "a link names no disk");
+    // The link is said once, and the night, which tried no disk, isn't
+    // lost without a word.
+    heard_only(&heard, &["is reached through a link", NOTHING_COUNTED]);
+    assert!(!begins(&mut guard, NIGHT), "not again this night");
+    heard_only(&heard, &["is reached through a link", NOTHING_COUNTED]);
 }
 
 /// Whether a guard of `config` sensing `senses`, started at `wall`,
@@ -366,7 +369,7 @@ fn a_count_under_way_stands_down_as_the_machine_comes_to_save_power() {
     counting(&mut guard, &asked, true);
     let heard = hearing(&mut guard);
     until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
-    reads_on(&mut guard, &home, NIGHT, &CALM);
+    reads_on(&mut guard, &heard, NIGHT, &CALM);
     let saving = Senses {
         saver: true,
         ..CALM
@@ -394,7 +397,7 @@ fn a_count_under_way_stands_down_as_a_disk_comes_to_be_nearly_full() {
     counting(&mut guard, &asked, true);
     let heard = hearing(&mut guard);
     until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
-    reads_on(&mut guard, &home, NIGHT, &CALM);
+    reads_on(&mut guard, &heard, NIGHT, &CALM);
     home.cold_scratch("old");
     until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
     heard_only(
@@ -410,7 +413,7 @@ fn a_count_under_way_stands_down_as_a_disk_comes_to_be_nearly_full() {
 }
 
 /// Declares in `config` a class named `name` of the one root `root`.
-fn also(config: &mut Config, name: &str, root: &std::path::Path) {
+pub(crate) fn also(config: &mut Config, name: &str, root: &std::path::Path) {
     let class = Class {
         roots: vec![root.to_owned()],
         ..Class::default()
@@ -419,7 +422,7 @@ fn also(config: &mut Config, name: &str, root: &std::path::Path) {
 }
 
 /// A folder every Linux has on a disk of its own, which no case's is.
-const ELSEWHERE: &str = "/proc";
+pub(crate) const ELSEWHERE: &str = "/proc";
 
 #[test]
 fn each_disk_is_counted_once_and_one_that_fails_keeps_no_other_from_its_count() {
@@ -445,10 +448,11 @@ fn each_disk_is_counted_once_and_one_that_fails_keeps_no_other_from_its_count() 
     until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
     // The failure alone: a night that counted a disk isn't said to
     // have counted none.
-    heard_only(
-        &heard,
-        &["tried again tomorrow, or now by `disk-guard account --count`"],
+    let by_hand = format!(
+        "tried again tomorrow, or now by `sudo disk-guard account --count {}`",
+        home.root.display()
     );
+    heard_only(&heard, &[&by_hand]);
     let asked = asked.lock().unwrap();
     let each = [home.root.clone(), ELSEWHERE.into()];
     assert_eq!(*asked, each, "two roots on one disk ask of it once");
@@ -505,6 +509,7 @@ fn a_count_whose_thread_ends_without_a_word_costs_this_guard_the_night_and_no_ot
     });
     guard.count_with(counter);
     still(&mut guard);
+    let heard = hearing(&mut guard);
     until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
     let began = test_pace::Timed::start();
     while begins(&mut guard, NIGHT) {
@@ -516,60 +521,9 @@ fn a_count_whose_thread_ends_without_a_word_costs_this_guard_the_night_and_no_ot
         1,
         "not tried again this night"
     );
+    heard_only(&heard, &["ended without saying what it did"]);
     let started_again = begun(&home, declaring(&home), &CALM);
     assert!(started_again, "a guard started after tries at once");
-}
-
-#[test]
-fn a_disk_of_another_kind_is_passed_over_with_nothing_journalled_for_it() {
-    let home = Home::new();
-    let mut config = declaring(&home);
-    // First by its name, so the disk after it shows the count went on.
-    also(&mut config, "a first", std::path::Path::new(ELSEWHERE));
-    let mut guard = home.guard(config);
-    let counter: Counter = Arc::new(move |root, _, _, _, _| {
-        if root.starts_with(ELSEWHERE) {
-            return Err(std::io::ErrorKind::Unsupported.into());
-        }
-        found(root)
-    });
-    guard.count_with(counter);
-    still(&mut guard);
-    let heard = hearing(&mut guard);
-    until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
-    let walks = walks(&home, "account");
-    assert_eq!(walks.len(), 1, "one line, for the disk counted: {walks:?}");
-    assert_eq!(walks[0].get("cut_short"), None, "which ran through");
-    assert_eq!(kept(&home.root.join("state")).len(), 1, "and is kept");
-    heard_only(&heard, &[]);
-}
-
-#[test]
-fn a_machine_whose_disks_are_all_of_another_kind_ends_each_night_without_a_word() {
-    let home = Home::new();
-    let mut guard = home.guard(declaring(&home));
-    let asked = Arc::new(AtomicUsize::new(0));
-    let noted = Arc::clone(&asked);
-    let counter: Counter = Arc::new(move |_, _, _, _, _| {
-        noted.fetch_add(1, Ordering::Relaxed);
-        Err(std::io::ErrorKind::Unsupported.into())
-    });
-    guard.count_with(counter);
-    still(&mut guard);
-    let heard = hearing(&mut guard);
-    until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
-    // Until the count that ended is taken up, which begins no other.
-    let began = test_pace::Timed::start();
-    while begins(&mut guard, NIGHT) {
-        assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
-        std::thread::yield_now();
-    }
-    let tried = asked.load(Ordering::Relaxed);
-    assert_eq!(tried, 1, "not tried again this night");
-    assert_eq!(walks(&home, "account"), [0u8; 0], "nothing is journalled");
-    // No line names a mend, since none mends a disk of another kind.
-    heard_only(&heard, &[]);
-    assert!(begins(&mut guard, NIGHT + 20.0 * 3600.0), "but tomorrow");
 }
 
 /// The two halves of the day, as a count's hours. Whatever the test's
@@ -601,7 +555,7 @@ fn a_count_under_way_stands_down_as_its_hours_end() {
     counting(&mut guard, &asked, true);
     let heard = hearing(&mut guard);
     until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
-    reads_on(&mut guard, &home, NIGHT, &CALM);
+    reads_on(&mut guard, &heard, NIGHT, &CALM);
     let after = NIGHT + 12.0 * 3600.0;
     until(&mut guard, after, &|| !walks(&home, "account").is_empty());
     heard_only(
@@ -672,9 +626,12 @@ fn a_count_that_fails_is_said_journalled_as_cut_short_and_left_until_tomorrow() 
     until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
     let walk = &walks(&home, "account")[0];
     assert_eq!(walk["cut_short"], true, "{walk}");
-    let failed = "which is tried again tomorrow, or now by `disk-guard account --count`: \
-                  the tree wouldn't read";
-    heard_only(&heard, &[failed, NOTHING_COUNTED]);
+    let failed = format!(
+        "which is tried again tomorrow, or now by `sudo disk-guard account --count {}`: the \
+         tree wouldn't read",
+        home.root.display()
+    );
+    heard_only(&heard, &[&failed, NOTHING_COUNTED]);
     assert!(!begins(&mut guard, NIGHT), "not again this night");
     let started_again = begun(&home, declaring(&home), &CALM);
     assert!(
