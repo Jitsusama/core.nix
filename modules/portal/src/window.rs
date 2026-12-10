@@ -3649,10 +3649,13 @@ mod tests {
         );
         opened.told_until("done");
         let now = opened.rows();
-        assert_eq!(now[..12], was[..12], "the lines he was reading moved");
-        // The row the cell's cursor was on has what it wrote there.
-        assert_eq!((was[12].as_str(), now[12].as_str()), ("", "31"));
-        assert_eq!(at_left(&now[13]), "NOR 11 lines back");
+        // The view went on the two lines that put his margin under
+        // the 30 he's on, as his editor's window does, and no more.
+        assert_eq!(now[..10], was[2..12], "the lines he was reading are gone");
+        // The rows under them have what the cell wrote there.
+        assert_eq!(was[12], "");
+        assert_eq!(now[10..13], ["31", "32", "33"]);
+        assert_eq!(at_left(&now[13]), "NOR 9 lines back");
         // And G is the cell's newest.
         opened.press(KeyCode::Char('G'), KeyModifiers::SHIFT);
         let now = opened.rows();

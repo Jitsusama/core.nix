@@ -10,8 +10,9 @@
 //! 2026-12-10: "it is indent from the pi status bar inwards and has
 //! no cleean visual distinction"), and as a bar on a shade of the
 //! theme's it covered the terminal's own ground and any picture
-//! behind it and told him nothing more ("it adds a black background
-//! that would ruin any terminal wallpaper and does nothing else").
+//! behind it and told him nothing more (Joel, 2026-12-10, of that
+//! bar: "it adds a black background that would ruin any terminal
+//! wallpaper and does nothing else").
 //! What tells it from the cell's line is the ink of its words: the
 //! mode in the accent, as his editor's line names one, and its hints
 //! muted. While the keys are the cell's it says at the left, muted,
@@ -485,6 +486,10 @@ pub fn draw(frame: &mut Frame, row: u16, says: &Says, theme: &Theme) -> Option<u
     let room = frame.columns;
     let (left, right) = fitted(says, theme, usize::from(room));
     // What's typed leaves the row's last square to the caret after it.
+    // The sides are fitted to the whole row all the same, the right
+    // one ending on its last square as at any other time: only a
+    // command as long as the row itself is a square short, and that
+    // one is cut here as it's written, where nothing else is.
     let typed = matches!(says.mode, Mode::Command(_) | Mode::Search { .. });
     let held = room.saturating_sub(u16::from(typed));
     let mut column = 0;
