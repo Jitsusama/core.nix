@@ -46,7 +46,7 @@ fn rooms(record: &Value) -> Vec<(String, bool)> {
 }
 
 /// How a client here that couldn't start says so.
-const UNSTARTED: &str = "mycelium can't run: Argument list too long (os error 7)";
+pub(super) const UNSTARTED: &str = "mycelium can't run: Argument list too long (os error 7)";
 
 #[test]
 fn a_stop_on_everything_is_kept_by_a_rooms_node_and_kept_as_resumed_at_its_resume() {

@@ -10,7 +10,8 @@
 //! alone: it makes the file's name and bytes itself, writes the record
 //! whole and renames it into place, and answers that it did only then.
 //!
-//! Each machine is asked the act first, and the run only where the
+//! Each machine not yet known to take a run is asked the act first,
+//! and the run only where the
 //! answer says the act isn't for it: the machine keeps no such folder;
 //! it doesn't take this machine's word as its maker's, as one of Joel's
 //! own that this machine never made; or its node, or the mycelium
@@ -27,11 +28,23 @@
 //! The machines are asked a lot at a time, the runs a lot needs following
 //! its acts, so a machine that takes a run waits for its own lot's acts
 //! alone, never for every lot's, and only until it is known to take
-//! one: a machine whose run did an act after its node said the act
-//! wasn't for it is remembered while this daemon runs, and asked the
+//! one: a machine whose run did an act after the machine itself said
+//! the act wasn't for it, keeping no folder or taking no word of this
+//! one's, is remembered while this daemon runs, and asked the
 //! run at once, beside its lot's acts and with no act of its own, until
 //! a run there fails. A node that hangs on an act then holds back no
-//! run but the first to a machine not yet known.
+//! run of its own lot but the first to a machine not yet known; a
+//! lot still waits for the one before it. An answer that says nothing
+//! lasting of the machine makes none known: something on the way from
+//! before the act, or a client here that asked nothing, may be the
+//! moment's or the record's, and a machine remembered by one would be
+//! asked no act while its runs ended well. A run that couldn't start
+//! here says nothing of its machine either, so it forgets none. One
+//! remade under its name while this daemon runs, into a machine whose
+//! node keeps the folder, fails the next run asked of it, is
+//! forgotten, and is asked its node a minute on, as after any failure.
+//! A failed run of a machine known so is told as the run failed, with
+//! no word of its node, which wasn't asked.
 //!
 //! The copy a node is handed holds only what a machine's guard reads of
 //! a stop, since the node refuses any field it doesn't know, and only
@@ -208,9 +221,10 @@ pub(super) const HERE_SAID: &str = "mycelium here, asked the act first, said ";
 pub(super) const CUT: &str = " ...";
 
 /// The machines known to take a run, by realm and name: each whose run
-/// did an act after its node said the act wasn't for it, until a run
-/// there fails. Kept in memory only, since a restart asking each its
-/// act once more costs an ask a machine.
+/// did an act after the machine itself said the act wasn't for it,
+/// until a run fails there, in whichever realm it was asked. Kept in
+/// memory only, since a restart asking each its act once more costs an
+/// ask a machine.
 pub(super) type Takers = BTreeSet<(Option<String>, String)>;
 
 /// What a machine is asked of the stop kept here under a name.
@@ -234,8 +248,11 @@ pub(in crate::pause) enum Answer {
     /// no act or didn't ask, as a failed run is told with it. A machine
     /// that takes no word of this one's as its maker's leaves nothing
     /// to tell: each of Joel's own answers so, as it was made, at every
-    /// ask.
-    Unkept(Option<String>),
+    /// ask. With it, whether the machine itself answered so, of what
+    /// it is from ask to ask: that it keeps no folder, or takes no
+    /// word of this one's. Something from before the act, or a client
+    /// here that asked nothing, says nothing lasting of the machine.
+    Unkept(Option<String>, bool),
     /// It didn't, or didn't say.
     Failed(Failed),
 }
@@ -328,13 +345,14 @@ pub(in crate::pause) fn read(answer: Result<String, String>, unstarted: &str) ->
     };
     let ended = ended(&why);
     if let Some(status) = ended.filter(|status| UNKEPT.contains(status)) {
-        let who = match status {
-            UNREAD_HERE => Some(HERE_SAID),
-            NO_FOLDER => Some(NODE_SAID),
-            TOO_OLD => Some(ACT_SAID),
-            _ => None,
+        let (who, its_own) = match status {
+            UNREAD_HERE => (Some(HERE_SAID), false),
+            NO_FOLDER => (Some(NODE_SAID), true),
+            TOO_OLD => (Some(ACT_SAID), false),
+            _ => (None, true),
         };
-        return Answer::Unkept(who.map(|who| format!("{who}{}", reach::start_of(&why))));
+        let said = who.map(|who| format!("{who}{}", reach::start_of(&why)));
+        return Answer::Unkept(said, its_own);
     }
     let refused = ended == Some(REFUSED);
     Answer::Failed(Failed {
@@ -361,8 +379,9 @@ fn ended(why: &str) -> Option<i32> {
 /// machine made for agents fails every run, and what was said of the
 /// act is then what there is to mend. A machine among `takers` is
 /// asked the run alone, beside its lot's acts; one whose run does the
-/// act its node left to it joins them, and one of them whose run
-/// fails is one no longer. No copy says it was sent sooner than
+/// act it said itself wasn't for it joins them, and one of them whose
+/// run fails, for any cause but that it couldn't start here, is one
+/// no longer, in any realm. No copy says it was sent sooner than
 /// `sent`, which is left as when the last lot's say they were.
 pub(super) fn give(
     here: Here<'_>,
@@ -424,7 +443,7 @@ pub(super) fn give(
         let unkept: Vec<Vec<String>> = lot
             .iter()
             .zip(&read)
-            .filter(|(_, answer)| matches!(answer, Answer::Unkept(_)))
+            .filter(|(_, answer)| matches!(answer, Answer::Unkept(..)))
             .map(|(one, _)| run(one))
             .collect();
         let mut after = all(runs, mycelium, &unkept).into_iter();
@@ -433,15 +452,21 @@ pub(super) fn give(
                 Answer::Done => Ok(()),
                 Answer::Failed(failed) => {
                     // Its run failed, where it was known to take one, so
-                    // its node is asked first again.
-                    takers.remove(&taker(one));
+                    // its node is asked first again, whichever realm it
+                    // is asked in. One that couldn't start here says
+                    // nothing of the machine.
+                    if !failed.alone {
+                        takers.retain(|(_, name)| *name != one.machine);
+                    }
                     Err(failed)
                 }
-                Answer::Unkept(said) => {
+                Answer::Unkept(said, its_own) => {
                     let nothing = || Err("nothing ran".to_owned());
                     match after.next().unwrap_or_else(nothing) {
                         Ok(_) => {
-                            takers.insert(taker(one));
+                            if its_own {
+                                takers.insert(taker(one));
+                            }
                             Ok(())
                         }
                         Err(why) => Err(run_failed(&why, said, &unstarted)),
@@ -497,7 +522,6 @@ mod tests {
 
     use super::{
         ACT_SAID, Act, Answer, CUT, HERE_SAID, NODE_SAID, Reached, WORDS_MOST, asked, copy, read,
-        taker,
     };
 
     /// How `answer` to an act reads: which way, and for a failure
@@ -507,7 +531,7 @@ mod tests {
         let answer = answer.map(str::to_owned).map_err(str::to_owned);
         match read(answer, "mycelium can't run: ") {
             Answer::Done => ("done", false, "", String::new()),
-            Answer::Unkept(why) => ("unkept", false, "", why.unwrap_or_default()),
+            Answer::Unkept(why, _) => ("unkept", false, "", why.unwrap_or_default()),
             Answer::Failed(failed) => {
                 let holds = match (failed.alone, failed.refused) {
                     (false, false) => "machine",
@@ -559,23 +583,6 @@ mod tests {
              the stop sent before it; one kept here no longer is a keep too, of a bare \
              copy that says it was resumed, and never a drop; each comes after the \
              options' end"
-        );
-    }
-
-    #[test]
-    fn a_machine_known_to_take_a_run_is_known_so_in_its_realm_alone() {
-        let known = |realm: Option<&str>| {
-            taker(&Reached {
-                machine: "mac".to_owned(),
-                realm: realm.map(str::to_owned),
-                asked: true,
-            })
-        };
-        assert_ne!(
-            known(None),
-            known(Some("work")),
-            "a machine of the same name in another realm is another machine, whose \
-             node is still asked first"
         );
     }
 

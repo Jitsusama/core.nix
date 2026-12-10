@@ -224,7 +224,7 @@ pub(super) fn elsewhere(
         Answer::Failed(failed) => {
             return took(vec![couldnt(&there, &failed.why)], failed.may_have_landed());
         }
-        Answer::Unkept(node) => node,
+        Answer::Unkept(node, _) => node,
     };
     let args = reach::run_there(
         &at.machine,

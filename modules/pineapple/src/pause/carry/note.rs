@@ -43,6 +43,12 @@ impl Note {
     /// What is noted under `state` of the stop `name`; nothing where no
     /// note is kept or it can't be read.
     pub(super) fn read(state: &Path, name: &str) -> Self {
+        // No note there says the stop was given to no machine. One
+        // that can't be read, or is torn, is taken the same way, the
+        // cautious reading while its stop stands, since each machine
+        // listed is then given it again; a resume or an end finds no
+        // machine to go to, and the copies given stand, until the
+        // note reads again or its stop is given afresh.
         let kept = fs::read_to_string(state.join(CARRIED).join(format!("{name}.json")))
             .ok()
             .and_then(|text| serde_json::from_str::<Value>(&text).ok());
