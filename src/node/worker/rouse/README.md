@@ -10,7 +10,9 @@ What `../rouse.rs` keeps apart from itself for its length:
   settled, and when it woke each seat of the last minute, read and
   written only in a folder that is the node's account's alone.
 - `seat.rs`: a session of this machine's as a line is judged
-  against it. What it goes by, and whether it runs or parked.
+  against it. What it goes by, whether it runs or parked, and each
+  name its leader goes by, read from the sessions that stand; and
+  who leads whom among the sessions a node holds.
 - `wakes.rs`: how a look wakes the seats it found owed a line. The
   wake file of each one's parked hold, the one owed longest first,
   within the minute's count, and what is said of those left past it.
