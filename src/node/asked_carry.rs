@@ -27,6 +27,7 @@
 //! itself says it started looser than strict, and the whole reason
 //! must be one the room beside takes.
 
+use super::weighed::Owing;
 use super::worker::carry::holds_fence;
 use super::{ForWhom, Shared, Vouched, asks_in, carries_whole, full_for_a_carry, stands};
 use crate::carry::{ease, easing, ordered};
@@ -133,9 +134,27 @@ impl<S: Store> Shared<S> {
     /// program's word gives nothing again that a person took back.
     async fn carry_seat_asked(
         &self,
-        (quest, to): (&str, &str),
-        (from, unit): (&str, &str),
+        quest_to: (&str, &str),
+        from_unit: (&str, &str),
         why: &str,
+    ) -> Result<String, String> {
+        let mut first = Owing::default();
+        let asked = (quest_to, from_unit, why);
+        let came = self.carry_seat_judged(asked, &mut first).await;
+        if !self.asks_first(&mut first).await? {
+            return came;
+        }
+        self.carry_seat_judged(asked, &mut first).await
+    }
+
+    /// [`Self::carry_seat_asked`], judged once from its beginning
+    /// under the lock carries are made under, and made where nothing
+    /// is owed the room it goes to: `first` says what is, and what
+    /// that room said yes to ([`Self::let_first`]).
+    async fn carry_seat_judged(
+        &self,
+        ((quest, to), (from, unit), why): ((&str, &str), (&str, &str), &str),
+        first: &mut Owing,
     ) -> Result<String, String> {
         if self.starts.stopped() {
             return Err(format!(
@@ -185,7 +204,7 @@ impl<S: Store> Shared<S> {
         // Before it is told, so a refusal its seat writes at once is
         // read as this carry's.
         let began = jiff::Timestamp::now();
-        self.carry_from_here(target, &address, &said, (&by, for_whom), extra)
+        self.carry_from_here(target, (&address, &said), (&by, for_whom), extra, first)
             .await?;
         let ordered = crate::carry::Ordered {
             by,

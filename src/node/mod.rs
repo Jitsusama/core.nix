@@ -138,6 +138,7 @@ pub use tie::{
 mod turns;
 mod unbegun;
 mod weighed;
+use weighed::{Ask, Owing};
 mod worker;
 pub use worker::Worker;
 
@@ -18499,7 +18500,7 @@ impl<S: Store> Shared<S> {
     /// Why this node, a room, carries no seat of `quest` to `to` to
     /// ease itself, by what its own disk says the room beside would
     /// refuse the seat's start for. The carry asks that room before
-    /// the seat is told ([`Self::weighed_there`]); this is judged
+    /// the seat is told ([`Self::asks_first`]); this is judged
     /// first, so the look passes the room over, no ask is spent on a
     /// carry this room knows it won't make, and what can't be read
     /// here refuses rather than asks. `quest` is no quest's id, so no
@@ -19487,6 +19488,24 @@ impl<S: Store> Shared<S> {
     /// proved only where both sessions run, so a session on another
     /// machine is refused.
     async fn ordered_carry(&self, address: &str, said: &serde_json::Value) -> Reply {
+        let mut first = Owing::default();
+        let came = self.ordered_carry_judged(address, said, &mut first).await;
+        if !self.asks_first(&mut first).await? {
+            return came;
+        }
+        self.ordered_carry_judged(address, said, &mut first).await
+    }
+
+    /// [`Self::ordered_carry`], judged once from its beginning under
+    /// the lock carries are made under, and made where nothing is
+    /// owed the room it goes to: `first` says what is, and what that
+    /// room said yes to ([`Self::let_first`]).
+    async fn ordered_carry_judged(
+        &self,
+        address: &str,
+        said: &serde_json::Value,
+        first: &mut Owing,
+    ) -> Reply {
         let address = Steer::new(address, said)?.address;
         let with = carried_with(said)?;
         if with.contains(&address) {
@@ -19552,7 +19571,8 @@ impl<S: Store> Shared<S> {
         let began = jiff::Timestamp::now();
         let vouched = carrying_on.as_ref().map(|(_, vouched)| vouched);
         let for_whom = ForWhom::AnAgent(self.asks_a_carry_in(vouched).await?);
-        self.carry_from_here(target, &address, said, (&order.by, for_whom), extra)
+        let by = (order.by.as_str(), for_whom);
+        self.carry_from_here(target, (&address, said), by, extra, first)
             .await?;
         let carries_on = carrying_on.is_some();
         let carries_with = carries_on && together.is_some();
@@ -19609,6 +19629,23 @@ impl<S: Store> Shared<S> {
     /// `from`, whatever the client said, so it arrives as carried by
     /// itself, and is kept before it is delivered, as an ordered one is.
     async fn own_carry(&self, address: &str, said: &serde_json::Value) -> Reply {
+        let mut first = Owing::default();
+        let came = self.own_carry_judged(address, said, &mut first).await;
+        if !self.asks_first(&mut first).await? {
+            return came;
+        }
+        self.own_carry_judged(address, said, &mut first).await
+    }
+
+    /// [`Self::own_carry`], judged once from its beginning under the
+    /// lock carries are made under, as [`Self::ordered_carry_judged`]
+    /// is.
+    async fn own_carry_judged(
+        &self,
+        address: &str,
+        said: &serde_json::Value,
+        first: &mut Owing,
+    ) -> Reply {
         let mut body = said.as_object().cloned().unwrap_or_default();
         body.insert("act".to_owned(), ordered::ACT.into());
         let said = serde_json::Value::Object(body);
@@ -19638,8 +19675,8 @@ impl<S: Store> Shared<S> {
             (&sessions, target, None),
             (&address, &said),
             carried,
-            vouched,
-            None,
+            (vouched, None),
+            first,
         )
         .await?;
         Ok(Response::Steered {
@@ -19697,14 +19734,17 @@ impl<S: Store> Shared<S> {
     /// has ended. `seated` is the fence this node said it started the
     /// hold of a room's seat in, where its worker socket proved the
     /// seat by that hold ([`ForWhom::ASeat`]), and none for a session
-    /// that asks on the node's own socket.
+    /// that asks on the node's own socket. Its caller holds the lock
+    /// carries are made under, so where the room it goes to is yet
+    /// to be asked this refuses and `first` says so
+    /// ([`Self::let_first`]).
     async fn carry_its_own(
         &self,
         (sessions, target, seated): (&[Session], &Session, Option<crate::declared::Kind>),
         (address, said): (&str, &serde_json::Value),
         (shares, quest, recorded): (Arc<Places>, String, bool),
-        vouched: Vouched,
-        going: Option<Box<dyn Send>>,
+        (vouched, going): (Vouched, Option<Box<dyn Send>>),
+        first: &mut Owing,
     ) -> Result<(), String> {
         let asker = easing::id(target);
         let extra = serde_json::json!({ "asker": asker, "quest": quest, "itself": true });
@@ -19716,7 +19756,7 @@ impl<S: Store> Shared<S> {
             Some(started) => ForWhom::ASeat(asks, started),
             None => ForWhom::AnAgent(asks),
         };
-        self.carry_from_here(target, address, said, (address, for_whom), extra)
+        self.carry_from_here(target, (address, said), (address, for_whom), extra, first)
             .await?;
         let why = said
             .get("why")
@@ -21368,14 +21408,17 @@ impl<S: Store> Shared<S> {
     /// it, then told. `for_whom` says whether an agent's command asks
     /// it or the node eases itself. One refused says whether it was
     /// kept by then ([`Unmade`]); one made answers the fence its line
-    /// keeps.
+    /// keeps. Whoever calls this holds the lock carries are made
+    /// under, so nothing here waits on another machine: where the
+    /// room it goes to is yet to be asked, it is refused with nothing
+    /// written and `first` says what is owed ([`Self::let_first`]).
     async fn carry_from_here(
         &self,
         target: &Session,
-        address: &str,
-        said: &serde_json::Value,
+        (address, said): (&str, &serde_json::Value),
         by_for_whom: (&str, ForWhom),
         extra: serde_json::Value,
+        first: &mut Owing,
     ) -> Result<Option<crate::declared::Kind>, Unmade> {
         // Three steps, and a refusal says which it fell at: judged,
         // with nothing written; kept, where a failed write may have
@@ -21389,11 +21432,12 @@ impl<S: Store> Shared<S> {
         let (steer, told, kept) = self
             .carry_judged_from_here(target, address, said, by_for_whom, extra)
             .await?;
-        // Judged here, the room it goes to is asked, where it is one
-        // beside this: last, so only a carry this node would make
-        // costs an ask, and before anything is kept or told.
-        self.weighed_there(target, address, (&quest, &to), (by, &why))
-            .await?;
+        // Judged here, the room it goes to must have said yes, where
+        // it is one beside this: last, so only a carry this node
+        // would make costs an ask, and before anything is kept or
+        // told.
+        let ask = Ask::of(target, address, (&quest, &to), (by, &why));
+        self.let_first(ask, first)?;
         let fence = kept.get("fence").cloned();
         let fence = fence.and_then(|kind| serde_json::from_value(kind).ok());
         ordered::keep(&self.carries, &kept).map_err(|error| Unmade {
@@ -21615,6 +21659,23 @@ impl<S: Store> Shared<S> {
         chosen: &easing::Chosen,
         reading: Option<&serde_json::Value>,
     ) -> Result<Eased, Unmade> {
+        let mut first = Owing::default();
+        let came = self.carry_to_ease_judged(chosen, reading, &mut first).await;
+        if !self.asks_first(&mut first).await? {
+            return came;
+        }
+        self.carry_to_ease_judged(chosen, reading, &mut first).await
+    }
+
+    /// [`Self::carry_to_ease_or`], judged once from its beginning
+    /// under the lock carries are made under, as
+    /// [`Self::ordered_carry_judged`] is.
+    async fn carry_to_ease_judged(
+        &self,
+        chosen: &easing::Chosen,
+        reading: Option<&serde_json::Value>,
+        first: &mut Owing,
+    ) -> Result<Eased, Unmade> {
         // Its sessions are read once the lock is held, so one carried or
         // in a turn since is seen.
         let _carrying = self.carrying.lock().await;
@@ -21700,7 +21761,7 @@ impl<S: Store> Shared<S> {
         // read as this carry's.
         let began = jiff::Timestamp::now();
         let fence = self
-            .carry_from_here(target, &address, &said, (&by, for_whom), extra)
+            .carry_from_here(target, (&address, &said), (&by, for_whom), extra, first)
             .await?;
         Ok(Eased {
             target: target.clone(),
@@ -41847,8 +41908,8 @@ esac
                 (&sessions, target, None),
                 ("HARBOR", &said),
                 carried,
-                vouched,
-                None,
+                (vouched, None),
+                &mut Owing::default(),
             )
             .await
             .expect("its carry is kept and told");
