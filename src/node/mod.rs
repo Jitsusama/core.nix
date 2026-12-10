@@ -5222,17 +5222,21 @@ fn leaving_as_made(
 /// unreachable. One of the same name a link reaches, made again
 /// elsewhere or whose release failed, isn't let go of yet. Nor is the
 /// name of the machine that keeps copies of the quests this machine
-/// shares ([`link::copies::says_its_name`]), ever: the realm lists no
-/// record of that machine while its own link stands, and what the
-/// ledgers hold under its name is that machine's, not a make's the
-/// book once kept under it.
+/// shares, as this node was told it ([`Store::copies_named`]), ever:
+/// the realm lists no record of that machine while its own link
+/// stands, and what the ledgers hold under its name is that
+/// machine's, not a make's the book once kept under it. The ledgers
+/// key a machine by its name letter for letter, and that machine's
+/// link is let in under the name as told alone, so a make named in
+/// other letters is let go of as any.
 fn unreached(
     released: std::collections::BTreeSet<String>,
     store: &impl Store,
 ) -> std::collections::BTreeSet<String> {
     let machines = store.machines();
+    let copies = store.copies_named();
     let unreached = |name: &String| {
-        !link::copies::says_its_name(store, name)
+        copies.as_ref() != Some(name)
             && machines
                 .iter()
                 .find(|one| one.name == *name)
@@ -5335,12 +5339,20 @@ fn let_go_ended(
         .iter()
         .filter(|made| past(made, ENDED_LET_GO_AFTER))
     {
-        if !unreached(&made.machine) {
+        // One made under the name of the machine that keeps copies
+        // is let go in the book alone ([`stands_as_copies`]), and
+        // whatever the realm lists under the name, which is none of
+        // the make's: this node never linked it.
+        let copies = link::copies::says_its_name(store, &made.machine);
+        if copies {
+            said!(
+                "{}, made under the name of the machine that keeps copies of the quests \
+                 this machine shares, was let go in the book alone: its time was up",
+                made.machine
+            );
+        } else if !unreached(&made.machine) {
             continue;
         }
-        // One made under the name of the machine that keeps copies
-        // is let go in the book alone ([`stands_as_copies`]).
-        let copies = link::copies::says_its_name(store, &made.machine);
         if unsaid(made) && !copies {
             said!("{} was let go: {why}", made.machine);
             store::left(store, &made.machine, now);
@@ -19468,6 +19480,15 @@ impl<S: Store> Shared<S> {
         };
         if let Some(naming) = naming {
             let machine = room_named(machine.as_deref())?;
+            // A make left standing under that name, its release
+            // failed, is in the book, and the name is another
+            // machine's.
+            if naming && link::copies::says_its_name(&self.store, &machine) {
+                return Err(format!(
+                    "{machine} isn't named a room, since that is the name of the machine \
+                     that keeps copies of the quests this machine shares"
+                ));
+            }
             let (book, name, asker) = (self.book.clone(), machine.clone(), who.to_owned());
             let changed = tokio::task::spawn_blocking(move || {
                 if naming {
