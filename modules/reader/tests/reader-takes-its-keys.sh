@@ -885,10 +885,15 @@ press k
 press -k Return
 logged '^command: "bnext" is File' 3
 
-# :pic on a page of his own says its pictures come as it opens. On a page
-# in a folder others write, the first takes his ask and says nothing, so
-# the second says what his own page's did: the ask was kept.
+# :pic on a page of his own says its pictures come as it opens. A page in
+# a folder others write has none fetched as it opens; :pic there asks for
+# what it names then, and one its writer adds after waits for an ask of
+# its own, which tries the first again too. A page its link leads to waits
+# as it does, though it lies in a folder of his own.
 fetched="^said: This page's pictures are fetched as it opens"
+asking='^said: Asking for the pictures this page names now'
+chart='^fetching: https://reader.invalid/chart.png'
+late='^fetching: https://reader.invalid/late.png'
 press ':pic'
 press -k Return
 logged '^command: "pic" is Pictures' 1
@@ -896,16 +901,36 @@ logged "$fetched" 1
 press ':e theirs/words.md'
 press -k Return
 logged '^opened: (.*/)?theirs/words.md, ' 1
+sent=$(how_many '^fetching: ')
+((sent == 0)) || fail "a page others write had $sent pictures fetched as it opened"
+saves=$(how_many '^saved: ')
 press ':pic'
 press -k Return
-logged '^command: "pic" is Pictures' 2
+logged "$asking" 1
+logged "$chart" 1
+logged '^saved: ' $((saves + 1))
+printf '\n![A late one](https://reader.invalid/late.png)\n' >> theirs/words.md
+logged '^saved: ' $((saves + 2))
+sent=$(how_many "$late")
+((sent == 0)) || fail "a picture its writer added after his ask was fetched at the save"
+press ':pic'
+press -k Return
+logged "$asking" 2
+logged "$late" 1
+logged "$chart" 2
+seconds=$(how_many '^opened: (.*/)?second.md, ')
+shown=$(how_many '^links: 1 in view')
+press gx
+logged '^links: 1 in view' $((shown + 1))
+press a
+logged '^link: ../second.md' 1
+logged '^opened: (.*/)?second.md, ' $((seconds + 1))
+press ':pic'
+press -k Return
+logged "$asking" 3
 said_fetched=$(how_many "$fetched")
 ((said_fetched == 1)) \
-  || fail "the first :pic on a page others write said its pictures were fetched already"
-press ':pic'
-press -k Return
-logged '^command: "pic" is Pictures' 3
-logged "$fetched" 2
+  || fail "a page a waiting page's link led to said its pictures are fetched as it opens"
 
 # :q closes it.
 press ':q'

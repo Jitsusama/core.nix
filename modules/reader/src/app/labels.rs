@@ -240,6 +240,8 @@ impl App {
                     return self.say(&format!("E447: Can't find file \"{href}\" in path"));
                 }
                 self.remember(self.heading() / self.px_per_pt());
+                // A link in a waiting page's words is its writer's to choose.
+                crate::web::led_to(&self.file, &file);
                 self.open(file, heading.map_or(Landing::Kept, Landing::Heading));
             }
             links::Target::Elsewhere(to) => desktop_open(&to),
