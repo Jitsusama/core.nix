@@ -277,12 +277,15 @@ ShellRoot {
             then();
         }
         // Whether it's feeling an opening, and the work it was told of
-        // while it was, by name, as Launcher.qml's feltSpan hears it.
+        // while it was, as Launcher.qml's feltSpan hears it: its name and
+        // when it began, with how many placings it had been asked for and
+        // whether Now said it had opened as that work ended.
         property bool spansHeard: false
         property var felt: []
 
         function feltSpan(name, from) {
-            felt = felt.concat([name]);
+            felt = felt.concat([{ name, from, placed: theLauncher.placed,
+                opened: now.openedAt < Number.POSITIVE_INFINITY }]);
         }
         // The rows it was asked to step into, by key (Launcher.qml's enter).
         property var entered: []
@@ -2590,30 +2593,50 @@ ShellRoot {
             now.openedAt === keptOpening - 60000 && now.openingAt === -1,
             JSON.stringify([now.openedAt, keptOpening, now.openingAt]));
         theLauncher.open = false;
-        // Its opening work says each part by its own name before the whole
-        // is said, so a stall's list says which part held it: the time only
-        // where Now's rows are wanted, since only then is it placed.
+        // Its opening work says each part by its own name, each around the
+        // work it names and inside the whole, so a stall's list says which
+        // part held it: it has opened by the end of its moment, the hour
+        // places nothing, the weather is placed once, and the time and the
+        // date, stale, are placed only where Now's rows are wanted. Each
+        // is said with how many placings were asked by its end; "began"
+        // marks what began before the moment did, as the whole must and
+        // what follows the launcher's open must not once the parts have run.
         const partsFelt = wanted => {
             theLauncher.wanting = wanted;
+            now.timeStale = true;
+            theLauncher.placed = 0;
             theLauncher.felt = [];
             theLauncher.spansHeard = true;
             theLauncher.open = true;
             theLauncher.spansHeard = false;
-            const felt = theLauncher.felt;
+            const felt = theLauncher.felt.filter(span => span.name.startsWith("on "));
             theLauncher.open = false;
-            const parts = felt.filter(name => name.startsWith("on opening's"));
-            const whole = felt.lastIndexOf("on opening");
-            return JSON.stringify([parts, whole > felt.lastIndexOf(parts[parts.length - 1])]);
+            const moment = felt.find(span => span.name === "on opening's moment")?.from ?? -1;
+            return JSON.stringify(felt.map(span => `${span.name} ${span.placed}`
+                + (span.opened ? "" : " unopened") + (span.from <= moment ? " began" : "")));
         };
-        const partsAlways = ["on opening's notices", "on opening's looks",
-            "on opening's weather"];
+        const partsAlways = ["on opening 0 unopened began", "on opening's moment 0 began",
+            "on opening's hour 0", "on opening's weather 1"];
         const intoAPlace = partsFelt(false);
-        expect("opened into a place, Now's opening says its parts, and no time placed",
-            intoAPlace === JSON.stringify([partsAlways, true]), intoAPlace);
+        expect("opened into a place, Now's opening says each part around its work, no time placed",
+            intoAPlace === JSON.stringify(partsAlways.concat(["on opening 1 began"])), intoAPlace);
         const ontoNow = partsFelt(true);
-        expect("opened onto Now's rows, it says the time's placing too",
-            ontoNow === JSON.stringify([partsAlways.concat(["on opening's time"]), true]),
-            ontoNow);
+        expect("opened onto Now's rows, it says the time and the date placed too",
+            ontoNow === JSON.stringify(partsAlways.concat(["on placing the time 3",
+                "on opening 3 began"])), ontoNow);
+        // Come to a turn after it opened, as a kept opening at home may hear
+        // it's wanted, the placing is said by the same name.
+        theLauncher.wanting = false;
+        now.timeStale = true;
+        theLauncher.felt = [];
+        theLauncher.spansHeard = true;
+        now.timePlacedIfStale();
+        theLauncher.spansHeard = false;
+        expect("the time placed as Now's rows are come to is said by that name",
+            JSON.stringify(theLauncher.felt.map(span => span.name))
+                === JSON.stringify(["on placing the time"]) && !now.timeStale,
+            JSON.stringify([theLauncher.felt.map(span => span.name), now.timeStale]));
+        theLauncher.wanting = true;
         // A notice read while Now sleeps in an open launcher runs that
         // work then, so the read holds still from the launcher's opening,
         // not from none: Desktop still counts it unread until the launcher

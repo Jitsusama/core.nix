@@ -256,15 +256,21 @@ Provider {
     // open: in his journal "on opening" led the longest stalls of two of
     // the 23 openings past 30 ms on 2026-12-09, 25 ms between them, with
     // nothing saying which part, where a lab's whole turn is too short to
-    // tell.
+    // tell. So Now's figure in a stall is those names added up, and "on
+    // opening" alone reads smaller than it did before them. Each is named
+    // for what's written, and holds all that the write runs: the moment
+    // it opened, the notices held still since and Lately placed again;
+    // the hour, the looks split by it and what's given judged at it, and
+    // only as an hour turns; the weather read; the time and the date
+    // placed, which the launcher makes Time's and Today's rows for.
     function opens() {
         // Taken before it's set, so what setting it runs finds none waiting.
         const kept = provider.openingAt;
         provider.openingAt = -1;
-        provider.felt("opening's notices", () => {
+        provider.felt("opening's moment", () => {
             provider.openedAt = kept >= 0 ? kept : Date.now();
         });
-        provider.felt("opening's looks", () => {
+        provider.felt("opening's hour", () => {
             provider.looksHour = Math.floor(Date.now() / 3600000);
         });
         provider.felt("opening's weather", () => provider.reweather());
@@ -279,7 +285,16 @@ Provider {
         // the minute, whenever it came before Now fell asleep, as a loaded
         // machine's openings into For You did (2026-11-12).
         if (provider.wanted)
-            provider.felt("opening's time", () => provider.retimeIfStale());
+            provider.timePlacedIfStale();
+    }
+
+    // The time and the date placed if they're stale, felt by a name of its
+    // own on both roads to it, an opening onto Now's rows and Now's rows
+    // come to a turn later, so neither's placing is left unnamed in a
+    // stall: a kept opening at home may hear it's wanted only after its
+    // opening work has run.
+    function timePlacedIfStale() {
+        provider.felt("placing the time", () => provider.retimeIfStale());
     }
 
     // When the launcher last opened, so a notice read since stays where
@@ -379,7 +394,7 @@ Provider {
     }
     onWantedChanged: {
         if (wanted)
-            Qt.callLater(retimeIfStale);
+            Qt.callLater(timePlacedIfStale);
     }
 
     Connections {
