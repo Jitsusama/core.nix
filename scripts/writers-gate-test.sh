@@ -1004,22 +1004,44 @@ check 0 lacks "${log}" "GIT_NO_REPLACE_OBJECTS" \
   "and the one of git's names the run sets itself is not said as unset"
 tests_at "${more_tip}" "and its tests run at the tip in its own tip's checkout"
 theirs_as_made "a repository GIT_DIR named where the run was asked is left as it was"
-# So is a setting the shell hands git, and a namespace it names: with
-# a work tree handed by GIT_CONFIG_COUNT the run would be asked of
-# another repository, and with a namespace named, main as fetched
-# from a folder would not be found. The names are git's own list,
-# not one kept here by hand.
+# So is a setting the shell hands git: with a folder of hooks handed
+# by GIT_CONFIG_COUNT, a program of the shell's choosing would run at
+# each laying of a checkout. Git reads no work tree from a handed
+# setting, so none is handed here. The hook is run once by hand first,
+# so the case can't pass by a hook that never runs.
 orders
 mac_fetched
 shell_says
-GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.worktree GIT_CONFIG_VALUE_0="${work}/theirs" \
-  GIT_NAMESPACE=elsewhere attempt "${plain}" "${more_tip}"
-check 0 has "${log}" " GIT_NAMESPACE: git answers for the checkout this is run in" \
-  "a run asked with a namespace named says so and runs in its own checkout"
-check 0 has "${log}" "and unset here: GIT_CONFIG_COUNT GIT_NAMESPACE: git answers" \
-  "and with a setting handed git says that too"
+mkdir -p "${work}/hooks"
+printf '#!/bin/sh\necho ran >> "%s/hooked"\n' "${work}" > "${work}/hooks/post-checkout"
+chmod +x "${work}/hooks/post-checkout"
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0="${work}/hooks" \
+  git clone -q "${work}/theirs" "${work}/shown" 2> /dev/null
+rm -rf "${work}/shown"
+if [[ ! -e ${work}/hooked ]]; then
+  echo "FAIL a folder of hooks handed as a setting runs its hook where git is asked plainly" >&2
+  failed=1
+fi
+rm -f "${work}/hooked"
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0="${work}/hooks" \
+  attempt "${plain}" "${more_tip}"
+check 0 has "${log}" "and unset here: GIT_CONFIG_COUNT: git answers" \
+  "a run asked with a setting handed git says so and runs in its own checkout"
 tests_at "${more_tip}" "and its tests run at the tip in its own tip's checkout"
-theirs_as_made "a repository a handed setting named as the work tree is left as it was"
+if [[ -e ${work}/hooked ]]; then
+  echo "FAIL a folder of hooks a handed setting named runs no hook as the run lays a checkout" >&2
+  failed=1
+fi
+# And a namespace the shell names, by itself: with one named, main as
+# fetched from a folder would not be found. The names are git's own
+# list, not one kept here by hand.
+orders
+mac_fetched
+shell_says
+GIT_NAMESPACE=elsewhere attempt "${plain}" "${more_tip}"
+check 0 has "${log}" "and unset here: GIT_NAMESPACE: git answers for the checkout this is run in" \
+  "a run asked with a namespace named says so and runs in its own checkout"
+tests_at "${more_tip}" "and its tests run at the tip in its own tip's checkout"
 # The file a checkout is held by is never a link: one laid under that
 # name is not opened, so what it names is neither emptied nor held,
 # and the run ends before it lays anything.
