@@ -512,9 +512,11 @@ Provider {
             later: true,
             run: () => {
                 provider.starting(quest, "start");
-                // No folder: the node places it, on a room as a rule, which holds none
-                // of his, and the quest is loaded by its id wherever it begins.
-                Sessions.startOn("", quest.id, "");
+                // Its folder, named: the node places it only where that folder is, so
+                // it begins in the quest's tree or is refused in words. Named none, one
+                // placed on a machine of his own began at its home with nothing said
+                // (a council, 2026-12-10).
+                Sessions.startOn("", quest.id, quest.folder);
             }
         });
         return Sessions.places.map(on).concat([anywhere]);
