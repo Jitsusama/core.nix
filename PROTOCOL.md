@@ -23832,17 +23832,22 @@ its folders the same way, of what runs as their own account alone:
 a link so refused ends saying the refusal bare, and the word that
 holds a machine off says it after `nothing is held off, as this
 machine's node wasn't asked:`. What a link asks of its node after
-that read comes by connections of their own, which nothing judges
-but the socket's path.
+that read comes by connections of their own, which nothing
+judges: neither the account that answers nor the socket's folder
+is looked at again.
 
 A key so refused, for a link or for a session on another machine,
 is kept on ROOM too, whose person is the one who can end it: a
 line in `refused-keys.jsonl` in the folder the key's line names or
 its login's own, the node's own folder being what went unasked. It
 holds the key's name as `from`, no `asked`, and as `why` all the
-key was told and then `(asked at SOCKET)`. No more than one is
-kept in an hour for a key and what it was told, since a link
-refused is dialled again within seconds.
+key was told and then `(asked at SOCKET)`. A link refused is
+dialled again within seconds, so no line is kept where an earlier
+one of that key and that socket, whatever the key asked, lies in
+the file's last 64 kilobytes dated within the hour before and not
+ahead of now; a cause that changes at one socket in that hour is
+kept no second time, and two asks refused at one moment may each
+keep one.
 
 Asked as a plain command with `--through-here` after them, ROOM
 runs those same words of its node's, made ready the same way, and
