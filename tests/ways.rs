@@ -1428,3 +1428,95 @@ fn a_way_in_other_letters_over_a_file_in_the_makers_is_refused_as_held_unread() 
         );
     }
 }
+
+// A room stopped hard as a way was written kept a file of no bytes
+// under a sibling's name (read on a room, 10 December 2026). Nothing
+// reads such a file as a way, so it lapsed by no time it said, and
+// held its name against every word but its machine's own from then
+// on. A file of no bytes is no record: the node lets it go as it
+// reads its ways. And a file whose bytes are no way lapses a day
+// after it was written, as a way does a day after it was said.
+#[test]
+fn a_node_lets_go_a_way_kept_as_no_bytes_and_one_that_is_no_way_a_day_on() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let ways = kept_in(home);
+    let hour = SignedDuration::from_hours(1);
+    heard(&ways, "osprey", &way("osprey", "10.0.0.8"), "osprey", hour);
+    fs::write(ways.join("tern"), "").expect("a file of no bytes");
+    fs::write(ways.join("gull"), "no way\n").expect("a file that is no way");
+    fs::write(ways.join("wren"), "no way\n").expect("another");
+    let day_on = std::time::SystemTime::now() - Duration::from_secs(25 * 60 * 60);
+    (fs::File::options().write(true).open(ways.join("gull")))
+        .and_then(|file| file.set_modified(day_on))
+        .expect("written more than a day ago");
+
+    let own = home.join("way");
+    fs::write(&own, format!("{}\n", way("kestrel", "10.0.0.7"))).expect("its own way");
+    let told = home.join("told");
+    let _node = serving(home, &own, &told);
+
+    let held = written(home, &told);
+    let named = |machine: &str, address: &str, from: &str| (way(machine, address), from.to_owned());
+    assert_eq!(
+        held,
+        [
+            named("kestrel", "10.0.0.7", "kestrel"),
+            named("osprey", "10.0.0.8", "osprey"),
+        ],
+        "the node wrote other ways than it holds"
+    );
+    assert!(
+        !ways.join("tern").exists(),
+        "a file of no bytes is kept still"
+    );
+    assert!(
+        !ways.join("gull").exists(),
+        "a file that is no way, written a day ago, is kept still"
+    );
+    assert!(
+        ways.join("wren").exists(),
+        "a file that is no way lapsed within its day"
+    );
+}
+
+// Between two of its node's reads a link finds the file as it is. A
+// file of no bytes under a name is none held for it there too, so
+// the word of that name's own machine, or of the machine that made
+// this one, is kept over it as over none, and nothing is said of a
+// way held that stands unread.
+#[test]
+fn a_link_keeps_a_way_over_a_file_of_no_bytes_as_over_none() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    // Laid once the node has read its ways, as a stop leaves one.
+    fs::write(ways.join("osprey"), "").expect("a file of no bytes");
+    let mut maker = linked(home, "skiff", true);
+
+    let minute = SignedDuration::from_mins(1);
+    maker.say(&saying(&[
+        (way("skiff", "10.0.0.1"), minute),
+        (way("osprey", "10.0.0.8"), minute),
+        (way("tern", "10.0.0.10"), minute),
+    ]));
+
+    // Kept in the order said, so the one before it was judged.
+    assert_eq!(
+        kept(home, &ways.join("tern")),
+        ("skiff".to_owned(), way("tern", "10.0.0.10")),
+        "a way its maker passed on after it is kept"
+    );
+    let text = fs::read_to_string(ways.join("osprey")).expect("the way is read");
+    assert_eq!(
+        text.lines().nth(1),
+        Some(way("osprey", "10.0.0.8").as_str()),
+        "a way its maker passed on is kept over a file of no bytes"
+    );
+    let log = maker.ended();
+    assert!(
+        !log.contains("stands unread"),
+        "and it is refused as no way held that stands unread: {log}"
+    );
+}
