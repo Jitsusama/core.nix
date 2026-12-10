@@ -897,8 +897,8 @@ check 1 lacks "${log}" "a%2F" "and git's word of its path holds no part of what 
 # none the case holds either way.
 letters=C
 for one in C.UTF-8 C.utf8 en_US.UTF-8 en_US.utf8; do
-  # shellcheck disable=SC2016  # the shell asked reads its own words
-  if LC_ALL=${one} "${BASH}" -c 'one=$(printf "\303\251"); [[ ${#one} -eq 1 ]]' 2> /dev/null; then
+  if LC_ALL=${one} "${BASH}" -c "one=\$(printf '\\303\\251'); [[ \${#one} -eq 1 ]]" \
+    2> /dev/null; then
     letters=${one}
     break
   fi
