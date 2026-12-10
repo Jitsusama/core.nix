@@ -307,6 +307,12 @@ mod tests {
             }),
             "a carry names its quest and the machine it goes to"
         );
+        let reasoned =
+            read(r#"{"id":8,"ask":"carry","quest":"QEST-1","to":"tern","why":"more room"}"#);
+        assert!(
+            format!("{reasoned:?}").contains("more room"),
+            "a carry a program asks says why: {reasoned:?}"
+        );
         for nothing in [
             r#"{"id":9,"ask":"carry","to":"tern"}"#,
             r#"{"id":9,"ask":"carry","quest":"","to":"tern"}"#,

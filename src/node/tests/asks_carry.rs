@@ -1,0 +1,218 @@
+//! A carry of a room's seat to a room beside that a program on this
+//! machine, the one that made both rooms, asks of its node with a
+//! reason, over the daemon's interface: asked of the room the seat
+//! runs on in one frame that names the unit that asks and never says
+//! the person's mark; only between rooms made for agents; one seat
+//! at a time for a pair of rooms.
+
+use super::*;
+
+const QUEST: &str = "QEST-20261115-HARBOR";
+
+/// The unit the asking program runs in.
+const UNIT: &str = "mover.service";
+
+/// Why it asks.
+const WHY: &str = "wren has more room";
+
+/// Tells the stand-in for /proc beside `socket` that the client, this
+/// process, runs in the agents' unit [`UNIT`].
+fn asks_as_a_unit(socket: &Path) {
+    let client = procs_of(socket).join(std::process::id().to_string());
+    fs::create_dir_all(&client).expect("its folder is made");
+    fs::write(client.join("status"), "Name:\tmycelium\nPPid:\t1\n").expect("its status is written");
+    let group = format!("0::/user.slice/user-1000.slice/user@1000.service/jobs.slice/{UNIT}\n");
+    fs::write(client.join("cgroup"), group).expect("its group is written");
+}
+
+/// Names `rooms`, a line each, as the machines made for agents.
+fn rooms_for_agents(socket: &Path, rooms: &str) {
+    fs::write(socket.with_file_name(made::AGENT_ROOMS), rooms).expect("named");
+}
+
+/// The ask `id` of a carry of HARBOR's quest to `to` for `why`.
+fn carry(id: u64, to: &str, why: &str) -> Value {
+    json!({"id": id, "ask": "carry", "quest": QUEST, "to": to, "why": why})
+}
+
+/// Skiff's node linked to a tern the test plays, where HARBOR's
+/// session runs, its client in an agents' unit, and `rooms` named as
+/// the machines made for agents.
+async fn skiff_asked_by_a_unit(dir: &Path, rooms: &str) -> (PathBuf, PlayedTern) {
+    let socket = dir.join("skiff").join("work.sock");
+    let tern = PlayedTern::linked_to(&Memory::default(), &socket).await;
+    asks_as_a_unit(&socket);
+    rooms_for_agents(&socket, rooms);
+    (socket, tern)
+}
+
+/// What `answered` says it was refused with, nothing where it wasn't.
+fn message(answered: &Value) -> &str {
+    answered["error"]["message"].as_str().unwrap_or_default()
+}
+
+/// The room's answer that its node told the seat and carries it on.
+fn handed() -> Response {
+    Response::Carried(json!({
+        "step": "handed", "state": "done", "machine": "wren",
+        "sessions": [], "handed": ["HARBOR"],
+    }))
+}
+
+// The owner's order of 9 December 2026: a program on the machine that
+// made the rooms asks a room's seat carried to the room beside, with
+// nothing of the person's hand. Until this, home's node took a carry
+// from the person's own login alone, and its end of a link said no
+// word a room would take from a program.
+#[tokio::test]
+async fn a_program_at_home_asks_a_room_to_carry_its_seat_beside_and_says_who_asks() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nwren\n").await;
+    tern.client.ask(carry(2, "wren", WHY)).await;
+    let frame = tern.asked().await;
+    let link::Frame::Carry { ask, .. } = &frame else {
+        panic!("skiff asks tern to carry it: {frame:?}");
+    };
+    let said = serde_json::to_value(&frame).expect("a frame is written");
+    assert_eq!(
+        said["Carry"],
+        json!({"ask": ask, "quest": QUEST, "to": "wren",
+               "asked": {"unit": UNIT, "why": WHY}}),
+        "one frame, naming the unit and its reason, the person's mark unsaid"
+    );
+    let answered = tern.answers(*ask, Ok(handed())).await;
+    assert_eq!(
+        answered["carried"]["handed"],
+        json!(["HARBOR"]),
+        "and the program is answered what the room's node answered: {answered}"
+    );
+}
+
+// A program's word moves a seat only between rooms made for agents,
+// and never to the machine it asks on, whatever the file of rooms
+// names. Anything else is refused as an agent's carry always was,
+// word for word.
+#[tokio::test]
+async fn a_programs_carry_is_asked_only_between_rooms_made_for_agents() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nskiff\n").await;
+    let persons = "this asks from mover.service, an agent's, so it can't carry a quest: only \
+                   the person's own login does";
+    for (id, to) in [(2, "wren"), (3, "skiff")] {
+        tern.client.ask(carry(id, to, WHY)).await;
+        let answered = tern.client.next().await;
+        assert_eq!(
+            message(&answered),
+            persons,
+            "{to} is no room a program's carry goes to, so it is an agent's: {answered}"
+        );
+    }
+    rooms_for_agents(&socket, "wren\n");
+    tern.client.ask(carry(4, "wren", WHY)).await;
+    let answered = tern.client.next().await;
+    assert_eq!(
+        message(&answered),
+        persons,
+        "nor is one from a machine that is none: {answered}"
+    );
+    // The same ask, both rooms named, is asked of tern.
+    rooms_for_agents(&socket, "tern\nwren\n");
+    tern.client.ask(carry(5, "wren", WHY)).await;
+    let frame = tern.asked().await;
+    assert!(
+        matches!(frame, link::Frame::Carry { .. }),
+        "between two rooms made for agents it is asked: {frame:?}"
+    );
+}
+
+// The owner's ruling of 10 December 2026: home gives no machine a
+// quest at a program's asking. What a session writes of a quest on a
+// room given it only to read doesn't come home, so a carry there is
+// asked of no room until the quest is given there to write.
+#[tokio::test]
+async fn a_programs_carry_is_asked_only_to_a_room_given_the_quest_to_write() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shares, store) = harbour_shared_with_a_room(dir.path(), "wren");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let mut tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
+    asks_as_a_unit(&socket);
+    rooms_for_agents(&socket, "tern\nwren\n");
+    let ungiven = format!("{QUEST} isn't given to wren to write on skiff");
+    tern.client.ask(carry(2, "wren", WHY)).await;
+    let answered = tern.client.next().await;
+    assert!(
+        message(&answered).contains(&ungiven),
+        "wren was given nothing of it, and a program's ask gives nothing: {answered}"
+    );
+    shares.give("wren", QUEST).expect("given to read");
+    tern.client.ask(carry(3, "wren", WHY)).await;
+    let answered = tern.client.next().await;
+    assert!(
+        message(&answered).contains(&ungiven),
+        "nor is a room that only reads it carried to: {answered}"
+    );
+    shares.give_a_seat("wren", QUEST).expect("given a seat");
+    tern.client.ask(carry(4, "wren", WHY)).await;
+    let frame = tern.asked().await;
+    assert!(
+        matches!(frame, link::Frame::Carry { .. }),
+        "given a seat by a hand, its carry is asked: {frame:?}"
+    );
+}
+
+// A reason is owed, and held here to what the room would hold it to,
+// so a program learns at once, of its own node, that it said none.
+#[tokio::test]
+async fn a_programs_carry_with_no_reason_that_holds_is_asked_of_no_room() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nwren\n").await;
+    let long = "x".repeat(1100);
+    for (id, why) in [(2, " "), (3, long.as_str()), (4, "a line\nand another")] {
+        tern.client.ask(carry(id, "wren", why)).await;
+        let answered = tern.client.next().await;
+        assert!(
+            message(&answered).contains("so nothing was asked"),
+            "a reason of {} bytes is no carry's: {answered}",
+            why.len()
+        );
+    }
+    // One that holds is asked.
+    tern.client.ask(carry(5, "wren", WHY)).await;
+    let frame = tern.asked().await;
+    assert!(
+        matches!(frame, link::Frame::Carry { .. }),
+        "and a reason that holds is asked of tern: {frame:?}"
+    );
+}
+
+// Nothing here asks a carry again by itself, and a pair of rooms
+// carries one seat at a time: a second ask while the first is out is
+// refused in words that say which quest holds the turn, and a
+// refusal by the room lets the turn go at once.
+#[tokio::test]
+async fn a_pair_of_rooms_carries_one_seat_at_a_time_and_a_refusal_lets_the_turn_go() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nwren\n").await;
+    tern.client.ask(carry(2, "wren", WHY)).await;
+    let link::Frame::Carry { ask, .. } = tern.asked().await else {
+        panic!("skiff asks tern to carry it");
+    };
+    tern.client.ask(carry(3, "wren", WHY)).await;
+    let second = tern.client.next().await;
+    assert!(
+        second["id"] == json!(3)
+            && message(&second).contains(&format!("{QUEST} holds the turn of tern and wren")),
+        "a second ask of the pair is refused while the first is out: {second}"
+    );
+    let first = tern.answers(ask, Err("tern said no".to_owned())).await;
+    assert!(
+        first["id"] == json!(2) && message(&first).contains("tern said no"),
+        "the room's refusal is the program's answer: {first}"
+    );
+    tern.client.ask(carry(4, "wren", WHY)).await;
+    let frame = tern.asked().await;
+    assert!(
+        matches!(frame, link::Frame::Carry { .. }),
+        "and the turn went with it, so the next is asked: {frame:?}"
+    );
+}

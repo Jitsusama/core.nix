@@ -234,6 +234,12 @@ areas sharing one would hide one from a reader:
   that room, a reason the room beside would not take, a strict hold
   and a second session of the quest are each refused before the seat
   is told.
+- `asks_carry.rs`: a carry of a room's seat to a room beside that a
+  program on the machine that made both asks of that machine's node,
+  with a reason: one frame to the room the seat runs on, naming the
+  unit and never the person's mark; only between rooms made for
+  agents; a reason that holds; one seat at a time for a pair of rooms,
+  a refusal letting the turn go.
 - `runs_beside.rs`: a run a room beside asks of a machine that keeps
   which one made it. It is taken on the word of its link's end alone,
   where no person works too, strictly fenced, begun in the scratch of
