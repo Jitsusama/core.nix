@@ -318,7 +318,7 @@ apart() {
           unsaid=${whole}
         elif [[ ${host} == *[][]*@* ]]; then
           bare="an address not said: a bracket stands before an @ in its host"
-          more=${host%%\[*}
+          [[ ${host} != *@\[* ]] || more=${host%%@\[*}@
           unsaid=${whole}
         elif [[ ${host##*@} == \[* && ${host##*@} != *\]* ]]; then
           bare="an address not said: a bracket is open at its host's end"
@@ -356,7 +356,7 @@ apart() {
     elif [[ ${host} == *[][]*@* ]]; then
       bare="an address not said: a bracket stands before an @ in its host"
       key=${host%@*}@
-      more=${host%%\[*}
+      [[ ${host} != *@\[* ]] || more=${host%%@\[*}@
       unsaid=${whole}
     elif [[ ${rest} == *@\[* ]]; then
       bare="an address not said: an @ stands before a bracket past its host's end"
