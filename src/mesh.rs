@@ -1611,7 +1611,7 @@ mod tests {
         assert_eq!(
             named("skiff"),
             ("skiff".to_owned(), None, None, None),
-            "this machine's own, whose holders and starts are read where they are kept"
+            "one that names its reader says none of the three"
         );
     }
 

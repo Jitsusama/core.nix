@@ -31029,6 +31029,8 @@ mod tests {
     mod lent_line;
     // And who a link's end says asked for a quest.
     mod named;
+    // And a presence that names the machine reading it, as listed.
+    mod names_here;
     // And who a room keeps as having asked a start relayed to it.
     mod who_asked;
     // And the starter a carried session left with, said and kept.

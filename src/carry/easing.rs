@@ -2277,8 +2277,10 @@ mod tests {
     // screen off a count no holder here said, or took it as parked
     // by another session's holder. Made a session by the reader the
     // node uses, such a presence says no hold: nothing is told of
-    // its screen by a count, and parked it is one no holder would
-    // wake, which stays.
+    // its screen by a count. Parked, it reads off the screen as any
+    // park does, held by nobody, and a park no holder keeps is
+    // carried nowhere
+    // (`a_session_parked_in_no_host_that_no_holder_keeps_is_carried_nowhere`).
     #[test]
     fn a_presence_naming_this_machine_hands_the_look_no_hold_or_count() {
         let named = |id: &str, state: &str| {
@@ -2304,9 +2306,10 @@ mod tests {
             "no holder here holds either, running or parked, whatever its body says"
         );
         assert_eq!(
-            on_screens(&sessions[..1]),
-            [None],
-            "so the count its own body says tells nothing of its screen"
+            on_screens(&sessions),
+            [None, Some(false)],
+            "so the count its own body says tells nothing of its screen, and its park is \
+             one that no holder keeps"
         );
     }
 

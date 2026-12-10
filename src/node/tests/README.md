@@ -518,6 +518,10 @@ areas sharing one would hide one from a reader:
   no reader here, a reader that answered nothing or not in time, a
   session its reader left out or answered out of shape, and one past
   the mebibyte.
+- `names_here.rs`: a presence that names the machine reading it, as
+  the node lists it: held, started and counted by nobody, whatever
+  its body says in a link's words, where one naming another machine
+  is listed as its link wrote it.
 - `names_folded.rs`: whose a name is where two sessions say it, as
   the node's ties name cells. A holder elsewhere keeps its own
   address from a session here that holds no subject, one that
