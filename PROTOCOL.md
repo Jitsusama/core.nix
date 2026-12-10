@@ -16143,7 +16143,9 @@ line tells the person what to run; of one longer than 64
 characters it shows the first 64 and says how many bytes more
 there were. With `-o json` it prints the answer as the node said
 it, `address` among its keys where one was said. The worker socket's
-`Sprouted` says no address yet.
+`Sprouted` says one for a lane on a room beside its asker's, and
+none for a lane begun on its asker's own machine
+([The Worker Socket](#the-worker-socket)).
 
 `"Places"` lists where work can begin on this machine, judged on the
 disk as the asker sees it, as a sprout is, and refused for an agent
@@ -21153,7 +21155,10 @@ it at once. Its holder enters the folder as it was judged, whole and
 with no link in it, and refuses one a link took the place of since,
 so the asker can't lead it into a tree it doesn't write. It answers
 `{"Ok": {"Sprouted": {"machine", "held"}}}`
-or `{"Err": "why"}`, one line. Its line in `starts.jsonl` names the
+or `{"Err": "why"}`, one line. A lane begun on this machine is
+answered as it begins, before any session of it is present, so its
+answer says no address: its asker finds whom it began by that hold
+among the sessions listed. Its line in `starts.jsonl` names the
 hold it sprouted from as `sprouted_from`, and the node's log says
 who asked, in which hold and folder, never the words. The node keeps
 that hold's id for as long as the sprout is held too, on a line in a
@@ -21313,7 +21318,13 @@ gives the session, its window saying why. The asker is answered
 the presences its link tells say, busy or idle and in the hold the
 room began: within two minutes of the room's answer and three more
 for its cut, so in seconds where that room's tree is warm and in
-minutes where it is cold. A lane no session of which is present by
+minutes where it is cold. That answer says, beside `machine` and
+`held`, the `address` that session is present as, where the
+sessions this node lists show one alone in that hold, busy or idle.
+Where they show more it says none, the word left out, as a person's
+sprout is answered none there, and the node's log says how many it
+shows: a session's hold is its own presence's word, so which of two
+is the lane's own can't be told. A lane no session of which is present by
 then is ended by nothing here: this node sees that room's sessions
 only as its link tells them, so one it can't see may live. The room
 itself, as any machine a sprout is relayed to, watches each lane a
