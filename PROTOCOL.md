@@ -9969,14 +9969,19 @@ room only once a hand that knows its maker checks the record's
 name and takes the mark away with the node stopped (A Shared
 Quest), the rest holding. A record a build older than the mark
 kept on a first word bears none, and reads as laid here too. Its
-node takes a seat by the quest the seat's presence says, a plain
-name: only a seat whose hold is the node's own word, only to a
-room its maker said was given that quest, as of a carry a program
-asks, only to one with room for it, and with none of that quest's
-own trees. Where what its maker said of the rooms beside it can't
-be read, no room is taken as given, and the log alone says why.
-The look leaves out a room never given the quest and tries the
-next. Any other node serving no quests' record carries nobody. The
+node takes a seat by the quest the seat's presence says, a quest's
+id: only a seat whose hold is the node's own word, only of a quest
+the room shares itself, only to a room its maker said was given
+that quest, as of a carry a program asks, only to one with room for
+it, and with none of that quest's own trees. Where whether it
+shares the quest, or what its maker said of the rooms beside it,
+can't be read, no room is taken, and the log alone says why, once
+each time the fault comes. The look leaves out a room never given
+the quest and tries the next, and carries nowhere a seat that says
+no quest's id. This is the room's own word of what the room beside
+would refuse: that room judges the arrival by its own record, so a
+start may still be refused there. Any other node serving no quests'
+record carries nobody. The
 look judges a session's fence as the carry does, so one claiming
 none, or looser than its process has shown, is never chosen to be
 carried. On a room that fence is
