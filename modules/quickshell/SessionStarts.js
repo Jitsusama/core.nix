@@ -194,3 +194,137 @@ function resuming(pi, id, fresh, model) {
     const which = fresh ? "--session-id" : "--session";
     return `${pi} ${which} ${id}${model === "" ? "" : ` --model ${model}`}`;
 }
+
+// The same as the words the node is given, each its own, since the node
+// runs them as they stand: `pi` here is the path its account names, bare,
+// or pi by its name.
+function resumingWords(named, id, fresh, model) {
+    const path = String(named ?? "");
+    return [path === "" ? "pi" : path, fresh ? "--session-id" : "--session", id]
+        .concat(model === "" ? [] : ["--model", model]);
+}
+
+// What asks `realm`'s node to start `words` held on `machine`, in
+// `folder`. Every session the shell begins again is begun so: the node
+// sees each start and refuses one for a session a hold already resumes,
+// whoever began it, so no log gets two pis whichever of the node and the
+// shell begins first after a boot (KP0L6A, 2026-12-10 [b041138e]).
+function throughNode(realm, machine, folder, words) {
+    return ["mycelium", "--realm", realm, "start", "--need", `machine=${machine}`,
+        "--folder", folder, "--"].concat(words);
+}
+
+// What lists what `realm` holds on this machine, a JSON record a line.
+function holdsAsked(realm) {
+    return ["mycelium", "--realm", realm, "holds"];
+}
+
+// What a window runs to join what's held here as `held`.
+function joining(realm, held) {
+    return ["zsh", "-lic", 'exec mycelium --realm "$0" attach "$1"', realm, held];
+}
+
+// The hold a session running here is kept in where nothing shows it:
+// what Go To would attach, or "" where it has a window, sits in a
+// kitty's, or is held by none.
+function heldUnjoined(session) {
+    const held = session?.held;
+    const shown = session?.window || session?.kitty;
+    return !shown && typeof held === "string" && held !== "" ? held : "";
+}
+
+// The words a hold's command names a session by, as pi takes them.
+const SESSION_WORDS = ["--session", "--session-id"];
+const SPACES = /\s+/u;
+// A quote a shell's script puts about a word, at either end.
+const QUOTES = /^["']+|["']+$/gu;
+
+// The hold among `listed` (what holdsAsked prints) whose command resumes
+// the session `id`: its own `id`, "" where none does, and `windowed`,
+// whether a terminal is joined to it now. A command's words are read one
+// by one and, where one is a shell's script, by the words in it, as the
+// node reads them (mycelium's src/hold/turn.rs): the word after
+// `--session` or `--session-id`, or after either's `=`, names the
+// session, by its id or by its log's path, whose file pi names for it
+// (`STAMP_ID.jsonl`). Of the 28 holds on Joel's desktop that named a
+// session on 10 December 2026, 22 named it by that path, and a read of
+// the id alone would have passed each unseen. A line that's no record is
+// passed over, and so is a hold `seated` says another session sits in
+// (seatedIn): pi moves on to another session inside its one process, and
+// its hold's command then names one that runs nowhere, as 13 of his 29
+// did that day, which a Reopen must still begin. A hold seating nobody
+// yet, as in the moment before its pi says a presence, still counts.
+function holdResuming(listed, id, seated) {
+    for (const line of String(listed ?? "").split("\n")) {
+        const held = recordOf(line);
+        const named = typeof held?.id === "string" && held.id !== "" && resumes(held.command, id);
+        if (named && [undefined, id].includes(seated?.[held.id])) {
+            return { id: held.id, windowed: Number(held.joined) > 0 };
+        }
+    }
+    return { id: "", windowed: false };
+}
+
+// Which session sits in each hold here, by the hold's id, as `sessions`,
+// the node's own, say it: each one's hold and the id its presence says.
+function seatedIn(sessions) {
+    const seated = Object.create(null);
+    for (const one of sessions) {
+        const id = one?.presence?.session;
+        if (one?.here === true && typeof one.held === "string" && typeof id === "string") {
+            seated[one.held] = id;
+        }
+    }
+    return seated;
+}
+
+// Whether `command`, a hold's words, resumes the session `id`.
+function resumes(command, id) {
+    const words = (Array.isArray(command) ? command : [])
+        .reduce((all, word) => all.concat(String(word).split(SPACES)), [])
+        .map(word => word.replace(QUOTES, ""));
+    return words.some((word, at) => SESSION_WORDS.some(flag => (word === flag
+        && names(words[at + 1] ?? "", id))
+        || (word.startsWith(`${flag}=`) && names(word.slice(flag.length + 1), id))));
+}
+
+// Whether `word`, what a command resumes, is the session `id`: the id
+// itself, or a path whose file's name, less what follows its last dot, is
+// the id or ends in `_` and the id.
+function names(word, id) {
+    const file = word.slice(word.lastIndexOf("/") + 1);
+    const stem = file.lastIndexOf(".") > 0 ? file.slice(0, file.lastIndexOf(".")) : file;
+    return id !== "" && (word === id || stem === id || stem.endsWith(`_${id}`));
+}
+
+// `line` as the JSON record it is, or null.
+function recordOf(line) {
+    try {
+        return JSON.parse(line);
+    } catch (_noRecord) {
+        return null;
+    }
+}
+
+// How the node refuses a start of a session that stands already: held
+// here, live here, coming back, or being started by an ask before this
+// one. Its own words (mycelium's src/node/mod.rs), matched as it ends
+// or joins them.
+const STANDS = /, so it isn't reopened$| is being reopened on /u;
+
+// What the node said of a start asked through it (throughNode's one
+// line): `began`, the hold it runs in; `stands`, the node's words where
+// the session stands already, which is no failure; or `failed`, why,
+// in the node's words or that it didn't answer.
+function begunSaid(text) {
+    const answer = recordOf(String(text ?? "").trim());
+    const begun = answer?.Ok?.Started;
+    if (typeof begun?.held === "string" && begun.held !== "") {
+        return { began: begun.held };
+    }
+    const why = typeof answer?.Err === "string" ? answer.Err : "";
+    if (STANDS.test(why)) {
+        return { stands: why };
+    }
+    return { failed: why === "" ? "its node didn't answer" : why };
+}
