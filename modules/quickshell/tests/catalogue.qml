@@ -600,6 +600,22 @@ QtObject {
         expect("over his talk line alone the word waits, and shut the launcher opens",
             [{ talk: true }, {}, { late: true }, { why: "" }].map(standing),
             ["waits", "opened", "opened", "opened"]);
+        // A launcher a link opened, no key of his taken since, isn't his
+        // yet: the word waits and its foot stands (Y2YBTS's ruling,
+        // 2026-12-10 [fe2dd214]). Shut, what opened one before is nothing.
+        expect("over a launcher up that a link opened the word waits, a walk's still "
+            + "its walk's, and shut the launcher opens as ever",
+            [{ open: true, linked: true }, { opening: true, linked: true },
+                { open: true, talk: true, linked: true },
+                { open: true, linked: true, walking: true }, { linked: true },
+                { talk: true, linked: true }].map(standing),
+            ["waits", "waits", "waits", "walk", "opened", "waits"]);
+        // Where the word is said to him, by who hears: a walk's nowhere.
+        expect("a word is said as the launcher is or comes open where it stayed or "
+            + "opens, at his next opening where it waits, and nowhere for a walk's",
+            ["stayed", "opened", "waits", "walk", "late", "unworded", "", undefined]
+                .map(by => Reached.saidAt(by)),
+            ["open", "open", "next", "", "", "", "", ""]);
         // The word a walk is told: why it did nothing, or what it was
         // where no why is said, so a walk is never told nothing for an
         // act that has a word (#9472's round).
