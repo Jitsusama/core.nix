@@ -6393,8 +6393,8 @@ impl CarryStarts {
     /// as placed nowhere where each of them was, and else as
     /// arisen here ([`StartsCame::arose_short_of_there`]). After
     /// a start a machine refused that is here, which adds to
-    /// neither count [`Self::arose`] reads, so the carry still
-    /// says there.
+    /// neither `there` nor `unplaced`, and [`Self::arose`] reads
+    /// `there` first, so the carry still says there.
     fn left_alone(&self) {
         let mut came = self.came();
         let as_before = came.arose_short_of_there();
