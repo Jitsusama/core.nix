@@ -1996,10 +1996,15 @@ The lines are:
    message
    within reach it didn't list that the other end can use, judged the
    same way. A line kept with no word of a link it was heard
-   over, said under a name that sessions held here as other
-   machines' answer to, living or ended while their presence is
-   held, and no session of this machine's, is judged as one heard
-   over a link is: it is its sender's machine's to say. An end
+   over, said under a name that a session held here as another
+   machine's holds, and that no session of this machine's answers
+   to, is judged as one heard over a link is: it is its sender's
+   machine's to say. Such a session holds its id for as long as
+   its presence is kept standing, and each other name it answers
+   to until its own word says it ended, as the end that refuses a
+   worker's line reads one; how long its machine has been out of
+   reach is not weighed, which each end reads of its own links.
+   An end
    that takes this machine's words as a worker's, the machine
    that made it or a room beside it, is sent none of them, and
    each is noted as that end's by another way; one yet to say
@@ -2009,10 +2014,18 @@ The lines are:
    word of a link they were heard over: only sessions of other
    machines answer to the names they were said under, as the
    presences held here say, so each is its sender's machine's to
-   say; the first is ID as NAME`. A reading of presence that
+   say; the first is ID as NAME`. The one it names is the least
+   of them by its id, the oldest while each stamp holds as many
+   digits, whatever order they were left in. A reading of
+   presence that
    came up short judges none, and each goes as its own; so does
    one whose sender a session here answers to as well, and one no
-   presence held answers to. Until this rule a room said each
+   presence held answers to, and one said under an address whose
+   every answerer on another machine has said its end, which
+   the end it goes to refuses for no session living elsewhere.
+   The rule as first written, main's for part of 11 December
+   2026, left such a line as well, to a machine with no session
+   to say it. Until this rule a room said each
    such line again at each opening of its link with a room beside
    it, which refuses one a session living elsewhere answers to
    and writes nothing back: about 110 in one burst on 11

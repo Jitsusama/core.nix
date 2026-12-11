@@ -14414,8 +14414,8 @@ impl<S: Store> End<S> {
                 continue;
             }
             // A line kept with no word of a link, said under a name
-            // only sessions of other machines answer to, is no line
-            // of this machine's own sessions: it is judged as one
+            // a session of another machine holds and none here
+            // answers to, is no line of this machine's own sessions: it is judged as one
             // heard over a link is ([`Self::said_by_anothers`]).
             let passing = self.passing();
             let heard = heard_over_a_link(&body);
@@ -14496,10 +14496,10 @@ impl<S: Store> End<S> {
     }
 
     /// Whether `body`, kept here with no word of a link it was heard
-    /// over, was said under a name only sessions of other machines
-    /// answer to, as the presences held here say
-    /// ([`said_elsewhere_alone`]), read once for the lines sent
-    /// together and kept in `left`. On 11 December 2026 a room
+    /// over, was said under a name a session of another machine
+    /// holds and none of this machine's answers to, as the presences
+    /// held here say ([`held_elsewhere_alone`]), read once for the
+    /// lines sent together and kept in `left`. On 11 December 2026 a room
     /// refused about 110 lines in one burst that a room beside it
     /// said as its own, each as one a session living elsewhere
     /// answers to, and wrote nothing back; the one read on the
@@ -14511,7 +14511,12 @@ impl<S: Store> End<S> {
     /// it heard is said none of them, and one yet to settle what it
     /// passes on holds each back until it has. A line that names no
     /// sender is this machine's own, and so is one whose sender a
-    /// session here answers to as well, or no presence held at all.
+    /// session here answers to as well, or no presence held at all,
+    /// or none on another machine that holds the name still: the end
+    /// it goes to refuses a line only for a session that holds its
+    /// name ([`Self::speaks_as`]), so one whose every other answerer
+    /// ended was left, as this rule was first written, to a machine
+    /// with no session to say it (KP0L6A's row, 6f6327c4).
     /// A reading that came up short tells no more of a sender than
     /// one that failed, so it judges none and each goes as before.
     fn said_by_anothers(&self, body: &Value, left: &mut LeftToTheirs) -> bool {
@@ -14521,7 +14526,7 @@ impl<S: Store> End<S> {
         let names = left.names.get_or_insert_with(|| {
             let reading = self.store.reading();
             if reading.whole && !reading.left_out {
-                said_elsewhere_alone(&reading, BTreeSet::new())
+                held_elsewhere_alone(&reading)
             } else {
                 BTreeSet::new()
             }
@@ -17092,8 +17097,9 @@ fn linked_sessions(mut presences: Vec<store::Presence>, there: &str) -> Vec<stor
 /// with no word of a link ([`End::said_by_anothers`]).
 #[derive(Debug, Default)]
 struct LeftToTheirs {
-    /// The names only sessions of other machines answer to, each in
-    /// lower case, once a line of the sending was judged by them:
+    /// The names a session of another machine holds and none here
+    /// answers to ([`held_elsewhere_alone`]), each in lower case,
+    /// once a line of the sending was judged by them:
     /// none where the reading of presence came up short.
     names: Option<BTreeSet<String>>,
     /// How many lines were left.
@@ -17138,6 +17144,45 @@ fn said_elsewhere_alone(reading: &Reading, let_go: BTreeSet<String>) -> BTreeSet
         }
     }
     elsewhere.difference(&here).cloned().collect()
+}
+
+/// The names a session of another machine holds, as `reading` has
+/// them, each in lower case, and that no presence of this machine's
+/// answers to ([`names`]): what [`said_elsewhere_alone`] gives
+/// where nothing was let go, less each name no presence held as
+/// another machine's holds still ([`holds_by_its_word`]). A line
+/// said under one of those is refused by no end as one a session
+/// living elsewhere answers to, so it is this machine's to say.
+fn held_elsewhere_alone(reading: &Reading) -> BTreeSet<String> {
+    let (mut here, mut elsewhere) = (BTreeSet::new(), BTreeSet::new());
+    for presence in &reading.presences {
+        let names = names(&presence.session, &presence.body);
+        if presence.elsewhere.is_some() {
+            let held = names
+                .iter()
+                .filter(|name| holds_by_its_word(presence, name));
+            elsewhere.extend(held.map(|name| name.to_ascii_lowercase()));
+        } else {
+            here.extend(names.iter().map(|name| name.to_ascii_lowercase()));
+        }
+    }
+    elsewhere.difference(&here).cloned().collect()
+}
+
+/// Whether `presence` holds `name`, one it answers to, by its own
+/// word and what the store keeps of it: its id for as long as the
+/// store keeps it standing ([`kept_standing`]), another name while
+/// it stands ([`stands`]). It is [`holds_name`] less how long its
+/// machine has been out of reach, which each end reads of its own
+/// links: an end that says a line can't read it for the end it says
+/// to, and one that weighed its own would say a line again, at each
+/// opening of a link, to an end that refuses it.
+fn holds_by_its_word(presence: &store::Presence, name: &str) -> bool {
+    if name.eq_ignore_ascii_case(&presence.session) {
+        kept_standing(presence)
+    } else {
+        stands(presence)
+    }
 }
 
 /// Whether a node said `body` under its name, whichever machine's:
@@ -61931,6 +61976,115 @@ mod tests {
             Some(("1796964519857-HER0N7-1-1".to_owned(), "HER0N7".to_owned())),
             "the least by id, left second, and the name it was said under"
         );
+    }
+
+    /// A skiff among rooms that holds one session of heron's, which
+    /// answered to EBB3D1 and whose own word says it ended, and four
+    /// lines said within the minute, each kept with no word of a
+    /// link it was heard over: said as its own session, under the
+    /// address that session answered to, under that session's id,
+    /// and under a name in lower case no presence answers to.
+    fn skiff_holding_one_that_ended() -> (Memory, [String; 4]) {
+        let skiff = skiff_among_rooms();
+        let ended = json!({"session": "lane-e1", "addresses": ["EBB3D1"],
+                           "ended": "2026-12-11T04:00:00Z"});
+        skiff
+            .put_presence("lane-e1", "heron", &ended)
+            .expect("a memory store puts");
+        let from = ["TIDE01", "EBB3D1", "lane-e1", "g0ne02"];
+        let said = std::array::from_fn(|n| {
+            let (id, body) = SkiffsLines::line(n, from[n]);
+            skiff.send_here(&id, body);
+            id
+        });
+        (skiff, said)
+    }
+
+    /// Which of the lines of [`skiff_holding_one_that_ended`] skiff,
+    /// kept in `kept`, says `far` through its link's first two
+    /// minutes, lowest first, each as often as it went; with that
+    /// skiff and those lines.
+    async fn caught_up_past_an_end(
+        kept: &std::path::Path,
+        far: Far,
+    ) -> (Memory, [String; 4], Vec<usize>) {
+        let (skiff, said) = skiff_holding_one_that_ended();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (kept, true), far).await;
+        let mut went = own_among(&through_keeps(&mut lines, 2).await, &said);
+        went.sort_unstable();
+        (skiff, said, went)
+    }
+
+    // What a catch-up leaves stands on who HOLDS a name, as the end
+    // that takes this machine's words as a worker's judges it
+    // (`speaks_as`): a session of another machine holds its own id
+    // for as long as the store keeps it standing, though its own
+    // word says it ended, so a line under that id is left; and a
+    // name no presence answers to is held by none, in whatever case
+    // it was written, so a line under it goes (U30BT9's row,
+    // edbd8810).
+    #[tokio::test(start_paused = true)]
+    async fn a_catch_up_leaves_a_line_under_the_id_of_a_session_kept_standing_elsewhere() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for far in [SIBLING, HOME] {
+            let kept = dir.path().join(far.machine);
+            let (skiff, said, went) = caught_up_past_an_end(&kept, far).await;
+            assert!(
+                went.contains(&0) && went.contains(&3) && !went.contains(&2),
+                "{}: its own and one under a name none answers to go, and not the one \
+                 under the id heron's session still holds: {went:?}",
+                far.machine
+            );
+            let noted = skiff.far_has(&said[2]).unwrap_or_default();
+            assert!(
+                noted.contains(&(far.machine.to_owned(), false)),
+                "{}: the line left isn't noted as the far end's another way: {noted:?}",
+                far.machine
+            );
+        }
+    }
+
+    // KP0L6A's row on the cure (6f6327c4), 11 December 2026, read
+    // against the end that refuses: a room's line is refused, as
+    // one a session living elsewhere answers to, only where such a
+    // session HOLDS the name: it stands and its own word says no
+    // end. Where the one other answerer has ended, that end takes
+    // the line as its sender's last words. A catch-up left it all
+    // the same, to a machine with no session to say it, so the line
+    // of a seat that ended here and was swept, under a name a seat
+    // of another machine answered to and ended under too, was said
+    // by no machine.
+    #[tokio::test(start_paused = true)]
+    async fn a_catch_up_says_a_line_whose_only_other_answerer_ended() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for far in [SIBLING, HOME] {
+            let before = crate::lines::said().len();
+            let kept = dir.path().join(far.machine);
+            let (_, said, went) = caught_up_past_an_end(&kept, far).await;
+            assert_eq!(
+                went,
+                [0, 1, 3],
+                "{}: a line under an address its one other answerer ended under goes, \
+                 once, with its own and one none answers to",
+                far.machine
+            );
+            let told = format!(
+                "skiff said {} none of 1 lines kept here with no word of a link they were \
+                 heard over: only sessions of other machines answer to the names they were \
+                 said under, as the presences held here say, so each is its sender's \
+                 machine's to say; the first is {} as lane-e1",
+                far.machine, said[2]
+            );
+            assert_eq!(
+                said_past(
+                    before,
+                    "kept here with no word of a link they were heard over"
+                ),
+                [told],
+                "{}: the log counts the one left, and names it",
+                far.machine
+            );
+        }
     }
 
     /// How many times `heard` carries the message `id`.
