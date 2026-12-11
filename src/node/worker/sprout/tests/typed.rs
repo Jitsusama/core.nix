@@ -267,7 +267,7 @@ async fn present_as_its_pi_says(store: &Memory, socket: &Path) {
 /// the cases that ask so, the only ones a start is kept for at this
 /// socket.
 #[cfg(target_os = "linux")]
-async fn kept_of(socket: &Path, asked: Value) -> Value {
+async fn kept_of(socket: &Path, asked: impl std::fmt::Display + Send + 'static) -> Value {
     use std::io::{Read as _, Write as _};
     let book = socket.with_file_name("starts.jsonl");
     let socket = socket.to_owned();
@@ -432,7 +432,7 @@ async fn an_agents_sprout_at_the_nodes_own_socket_is_refused_where_its_folders_c
     assert!(
         why.starts_with("an agent's sprout is judged on the disk as it sees it, and ")
             && why.ends_with("; the person can start it"),
-        "{refused}"
+        "not refused as a sprout whose asker's folders can't be read: {refused}"
     );
     if cfg!(not(target_os = "linux")) {
         assert_eq!(
@@ -443,8 +443,183 @@ async fn an_agents_sprout_at_the_nodes_own_socket_is_refused_where_its_folders_c
         );
     }
     let book = socket.with_file_name("starts.jsonl");
-    let kept = fs::read_to_string(book).unwrap_or_default();
-    assert_eq!(kept, "", "and no start is kept");
+    match fs::read_to_string(book) {
+        Ok(kept) => assert_eq!(kept, "", "and no start is kept"),
+        Err(unread) => assert_eq!(
+            unread.kind(),
+            io::ErrorKind::NotFound,
+            "a book that can't be read shows no start kept: {unread}"
+        ),
+    }
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+/// What the node's log says, after naming the socket, of a sprout
+/// whose line said what was typed twice.
+const TWICE: &str = "said what was typed, and none of it is kept: its line said it twice, and \
+                     two readers would keep either; it goes on as one that said nothing typed";
+
+/// What the node's log says, after naming the socket, of a sprout
+/// whose line said what was typed in a shape its read keeps none of.
+const SHAPELESS: &str = "said what was typed, and none of it is kept: what its line said is \
+                         no shape this node reads; it goes on as one that said nothing typed";
+
+/// `sprout`, a sprout's ask, as a line that says `typed` once more
+/// after all it says: a line no value makes, since a value holds a
+/// key once.
+fn saying_also(sprout: &Value, typed: &Value) -> String {
+    let line = sprout.to_string();
+    let open = line.strip_suffix("}}").expect("an ask of one word");
+    format!("{open},\"typed\":{typed}}}}}")
+}
+
+/// What the worker socket at `worker` answers a connection opening
+/// with `line`, written as it stands.
+async fn asks_line(worker: &Path, line: String) -> Value {
+    use std::io::{BufRead as _, Write as _};
+    let worker = worker.to_owned();
+    let asked = move || {
+        let mut asking =
+            std::os::unix::net::UnixStream::connect(&worker).expect("the worker socket");
+        let line = format!("{line}\n");
+        asking.write_all(line.as_bytes()).expect("it is asked");
+        let mut answer = String::new();
+        let mut answers = io::BufReader::new(asking);
+        answers.read_line(&mut answer).expect("the node answers");
+        serde_json::from_str(&answer).expect("a line of JSON")
+    };
+    tokio::task::spawn_blocking(asked)
+        .await
+        .expect("the ask's run")
+}
+
+// No start is refused for what was said typed, yet a line that said
+// it twice was refused whole, by the read that takes no key of a
+// sprout twice (a lead's ruling, 11 December 2026: mended in the
+// code). It starts, keeps neither, since two readers would keep
+// either, and the log says so once, however the key's letters are
+// spelled. Every other key is held to what it was: one said twice
+// beside it still refuses the line.
+#[tokio::test]
+async fn a_sprout_whose_line_says_what_was_typed_twice_starts_and_keeps_none_of_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let worker = dir.path().join("worker").join("socket");
+    let store = Memory::default();
+    let (node_given, _given) = sprouting(dir.path(), &socket, None);
+    stands(dir.path(), 1, None);
+    asks_as(dir.path(), &its_harness());
+    let (stop, node) = alone_with(&store, &socket, node_given);
+    let present = present_in_its_hold(&worker, &socket).await;
+    let typed = json!({"line": "7e".repeat(32), "at": 1, "changes": ["harbour#12"]});
+    let sprout = json!({"Sprout": {"words": ["Review the change"], "typed": typed}});
+    let twice = format!("a sprout at a worker socket {TWICE}");
+
+    let before = crate::lines::said().len();
+    let answered = asks_line(&worker, saying_also(&sprout, &typed)).await;
+    let logged = crate::lines::said().split_off(before);
+    let kept = line_of(&socket, &answered);
+    assert_eq!(kept["asked"]["typed"], Value::Null, "neither: {kept}");
+    assert_eq!(kept["asked"]["joined"], 1, "its hold's count stands");
+    let told = logged.iter().filter(|line| **line == twice).count();
+    assert_eq!(told, 1, "said once of the line: {logged:?}");
+
+    let spelled = format!(
+        "{{\"Sprout\":{{\"words\":[\"Review the change\"],\"\\u0074yped\":{typed},\
+         \"typ\\u0065d\":{typed}}}}}"
+    );
+    let kept = line_of(&socket, &asks_line(&worker, spelled).await);
+    assert_eq!(
+        kept["asked"]["typed"],
+        Value::Null,
+        "nor spelled so: {kept}"
+    );
+
+    let both = format!(
+        "{{\"Sprout\":{{\"typed\":{typed},\"words\":[\"Review\"],\
+         \"words\":[\"Read\"],\"typed\":{typed}}}}}"
+    );
+    refused_saying(&asks_line(&worker, both).await, "duplicate field `words`");
+    drop(present);
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// The same at the node's own socket, where every session of a
+// machine whose sessions run as its node's account asks; and what
+// a line there says typed in a shape the node's read keeps none
+// of, which its command leaves out before it asks and another
+// client may not, is said in the log too. Held to Linux, as the
+// cases above that read a start kept at this socket are.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_sprout_at_the_nodes_own_socket_says_what_its_line_said_typed_that_it_reads_none_of() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (stop, node) = at_its_own_socket(dir.path(), &socket, &store).await;
+    stands(dir.path(), 1, None);
+    let typed = json!({"line": "7e".repeat(32), "at": 1, "changes": ["harbour#12"]});
+    let sprout = sprout_here(dir.path(), "harbour#12", &typed);
+    let twice = format!("a sprout at the node's own socket {TWICE}");
+
+    let before = crate::lines::said().len();
+    let line = kept_of(&socket, saying_also(&sprout, &typed)).await;
+    let logged = crate::lines::said().split_off(before);
+    assert_eq!(line["asked"]["typed"], Value::Null, "neither: {line}");
+    assert_eq!(line["asked"]["joined"], 1, "its hold's count stands");
+    let told = logged.iter().filter(|line| **line == twice).count();
+    assert_eq!(told, 1, "said once of the line: {logged:?}");
+
+    let unfit = json!({"line": "7e".repeat(32), "at": 1, "changes": []});
+    let shapeless = format!("a sprout at the node's own socket {SHAPELESS}");
+    let before = crate::lines::said().len();
+    let line = kept_of(&socket, sprout_here(dir.path(), "harbour#13", &unfit)).await;
+    let logged = crate::lines::said().split_off(before);
+    assert_eq!(line["asked"]["typed"], Value::Null, "none of it: {line}");
+    assert_eq!(line["asked"]["joined"], 1, "its hold's count stands");
+    let told = logged.iter().filter(|line| **line == shapeless).count();
+    assert_eq!(told, 1, "said once of its shape: {logged:?}");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// What was said typed in a shape the node's read keeps none of was
+// dropped with nothing said, so a harness that wrote it wrong was
+// told by no one. The log says it once, the sprout starts all the
+// same, and one that says `null`, as one that says nothing, is
+// said nothing of.
+#[tokio::test]
+async fn a_sprout_whose_typed_word_is_no_shape_the_node_reads_is_said_so_in_the_log() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let worker = dir.path().join("worker").join("socket");
+    let store = Memory::default();
+    let (node_given, _given) = sprouting(dir.path(), &socket, None);
+    stands(dir.path(), 1, None);
+    asks_as(dir.path(), &its_harness());
+    let (stop, node) = alone_with(&store, &socket, node_given);
+    let present = present_in_its_hold(&worker, &socket).await;
+    let unfit = json!({"line": "7e".repeat(32), "at": 1, "changes": []});
+    let shapeless = format!("a sprout at a worker socket {SHAPELESS}");
+
+    let said = json!({"Sprout": {"words": ["Review the change"], "typed": unfit}});
+    let before = crate::lines::said().len();
+    let kept = line_of(&socket, &asks(&worker, said).await);
+    let logged = crate::lines::said().split_off(before);
+    assert_eq!(kept["asked"]["typed"], Value::Null, "none of it: {kept}");
+    let told = logged.iter().filter(|line| **line == shapeless).count();
+    assert_eq!(told, 1, "said once of its shape: {logged:?}");
+
+    let said = json!({"Sprout": {"words": ["Review the change"], "typed": null}});
+    let before = crate::lines::said().len();
+    let kept = line_of(&socket, &asks(&worker, said).await);
+    let logged = crate::lines::said().split_off(before);
+    assert_eq!(kept["asked"]["typed"], Value::Null, "it said none: {kept}");
+    let told = logged.iter().filter(|line| line.contains(SHAPELESS));
+    assert_eq!(told.count(), 0, "and is said nothing of: {logged:?}");
+    drop(present);
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 }
