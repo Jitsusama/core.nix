@@ -54,7 +54,8 @@ What the theme module gives a website, on every machine:
 - `first-test.py` holds `first.js` to a first screen at a desk's window and
   a phone's, as `first-probe-measures-the-first-screen` runs it.
 - `rest-test.py` holds `rest.js` to an interface at rest at the same two
-  windows, as `rest-probe-holds-an-interface-at-rest` runs it.
+  windows, as `rest-probe-holds-an-interface-at-rest` runs it. Both take
+  those windows, and the page they open, from `probe_browser.py`.
 - `layout-test.py` holds `layout.js`'s squeeze to cells whose words wrap,
   as `layout-probe-names-a-squeeze-that-wraps` runs it.
 - `homes-test.py` holds `homes.js` to its cases in headless Chromium, as the
