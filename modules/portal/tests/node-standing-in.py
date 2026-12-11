@@ -33,7 +33,11 @@ refused, and one taken closes no cell. A second session, which needs
 nothing of him, lists in its presence alone a file in his home that it
 points him at, as a session on his own machine does with no want raised,
 and lists it until a steer answers, by that look's own id and the raising
-its entry says, that he saw it. The session of the work the check starts
+its entry says, that he saw it. A third session, the one that runs on
+another machine, lists in its presence a file there, with the copy of it
+its quest's folder holds on every machine: the quest, the file's place in
+that folder and the sum of its bytes; it lists it until a steer answers the
+same way. The session of the work the check starts
 lists in its presence its own screen as a look, which nothing but its own
 cell shows and no answer here lowers. Every session works in a worktree but the
 steward's, which works in a folder, and every one ran under no fence but
@@ -61,6 +65,7 @@ it's ended.
 
 import contextlib
 import datetime as dt
+import hashlib
 import json
 import socket
 import sys
@@ -219,7 +224,36 @@ NOTES = {
     "at": (LOOKED - dt.timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ"),
     "raised": 2,
 }
-NOTES_SEEN: set[str] = set()
+# The file a session on another machine points him at the same way, older
+# again: the session, what the file says, and the look as its entry says
+# it, whose path names nothing on this machine and whose `copy` names the
+# quest whose folder holds the file wherever the quest is, its place in that
+# folder and the sum of its bytes. The check writes that copy, as the
+# node's share would bring it; nothing here does.
+WHOLE_BY = "GATE01"
+WHOLE_SAYS = "The gate ran on the room it built. Every check it names went green.\n"
+WHOLE_AT = "attachments/the-gate-s-run.md"
+WHOLE = {
+    "id": "the-gate-s-run",
+    "title": "How the gate ran on its room",
+    "kind": "file",
+    "target": f"/home/joel/quests/{ROOMS}/{WHOLE_AT}",
+    "copy": {
+        "quest": ROOMS,
+        "path": WHOLE_AT,
+        "sha256": hashlib.sha256(WHOLE_SAYS.encode()).hexdigest(),
+    },
+    "state": "waiting",
+    "at": (LOOKED - dt.timedelta(minutes=60)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "raised": 3,
+}
+# Each look a presence alone says that asks only to be seen, by its id:
+# the session that says it and its entry; and the ids of those he has seen.
+STOOD: dict[str, tuple[str, dict[str, object]]] = {
+    str(NOTES["id"]): (NOTES_BY, NOTES),
+    str(WHOLE["id"]): (WHOLE_BY, WHOLE),
+}
+STOOD_SEEN: set[str] = set()
 # The look the session of the work the check starts says in its presence:
 # its own screen, which is on its machine and nowhere else, so nothing is
 # opened for it and no word that he saw it is taken.
@@ -352,7 +386,7 @@ def session(address: str, command: list[str]) -> dict[str, object]:
     return {
         "key": f"{SESSION}{address}",
         "held": f"h-{address}",
-        "here": True,
+        "here": address != WHOLE_BY,
         "attach": command,
         "presence": presence(DOING.get(address, NOW[0]), address),
     }
@@ -378,17 +412,18 @@ def lines() -> list[dict[str, object]]:
     """Give each session with its three lines and what it did, as the node lists them cut so.
 
     One that has ended keeps none, and is listed by its key alone; every
-    other runs here, and two say a look their presence alone points him at.
+    other runs here but one, and three say a look their presence alone
+    points him at, each until he has seen it but the one no answer lowers.
     """
 
     def strip(address: str) -> dict[str, object]:
         if address == ENDED:
             return {}
         kept = presence(DOING.get(address, NOW[0]), address)
-        points = address == NOTES_BY and NOTES["id"] not in NOTES_SEEN
-        said = {NOTES_BY: [NOTES] if points else [], SPROUT: [SCREEN]}.get(address)
+        unseen = [(by, look) for seen, (by, look) in STOOD.items() if seen not in STOOD_SEEN]
+        said = [look for by, look in [*unseen, (SPROUT, SCREEN)] if by == address]
         looks = {"looks": said} if said else {}
-        return {"here": True, "presence": {"strip": kept["strip"]} | looks}
+        return {"here": address != WHOLE_BY, "presence": {"strip": kept["strip"]} | looks}
 
     def wants(standing: str, address: str) -> dict[str, object]:
         if standing != NEEDS or address in LOOK_SEEN:
@@ -423,9 +458,11 @@ def saw(asked: dict[str, object]) -> dict[str, object]:
     given = steer if isinstance(steer, dict) else {}
     address = str(asked.get("address"))
     needing = [of[0] for of in CELLS if of[2] == NEEDS and of[0] not in LOOK_SEEN]
-    noted = [NOTES_BY] if NOTES["id"] not in NOTES_SEEN else []
+    looked = str(given.get("look"))
+    by, entry = STOOD.get(looked, ("", {}))
     if "look" in given:
-        asking, named = noted, {"look": NOTES["id"], "want": None, "raised": NOTES["raised"]}
+        asking = [by] if entry and looked not in STOOD_SEEN else []
+        named = {"look": looked, "want": None, "raised": entry.get("raised")}
     else:
         asking, named = needing, {"want": LOOK_WANT, "look": None, "raised": 1}
     said = named | {"from": "joel", "value": "seen"}
@@ -433,7 +470,7 @@ def saw(asked: dict[str, object]) -> dict[str, object]:
     if address not in asking or told != said or not isinstance(given.get("at"), str):
         return {"error": {"code": "refused", "message": f"{address} asks something else now"}}
     if "look" in given:
-        NOTES_SEEN.add(str(NOTES["id"]))
+        STOOD_SEEN.add(looked)
     else:
         LOOK_SEEN.add(address)
     return {"steered": {"machine": MACHINE}}

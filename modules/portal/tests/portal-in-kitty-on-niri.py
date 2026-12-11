@@ -177,9 +177,17 @@ takes the portal asking the node for each session's want, running the
 opener, answering the want as Joel once it ends well, and asking the node
 for the list again; unless Return on that row hands the file's whole path
 to the opener after the page, the row under the line says that session is
-told he saw it, and the list, no key pressed, says no look has come, which
-takes the portal reading a look off a presence, opening a file of a
-session here, and answering by the look's own id;
+told he saw it, and the list, no key pressed, keeps the last look alone, a
+file of a session on another machine, which takes the portal reading a
+look off a presence, opening a file of a session here, and answering by
+the look's own id; unless Return on that last row hands the opener a copy
+of that file, made in the login's runtime folder and named by the sum of
+its bytes, that says what the quest's folder here holds of it, the row
+under the line says that session is told he saw it, and the list, no key
+pressed, says no look has come, which takes the portal running the
+program that copies a look's whole file out of its quest's folder, here
+the one his launcher runs, and handing the opener the copy and never the
+path the look names;
 and unless Escape, `:q` and Return close that window as well.
 
 Then a third portal is run in a kitty of its own, with no name, and the walk
@@ -217,6 +225,7 @@ picture. Long because it is one walk of one desktop from the window's
 opening to its close, each step standing on the screen the last one left.
 """
 
+import hashlib
 import json
 import os
 import re
@@ -383,6 +392,19 @@ NOTED = "Notes on linking the rooms"
 NOTES = "notes-on-the-rooms.md"
 NOTES_SAY = "The first pair of rooms links. The second waits on its keys.\n"
 SAW_THEM = "Rooms Link to Rooms is told you saw it"
+# What `:Looks` lists of the session that runs on another machine, which is
+# the title of a file there; the quest whose folder holds a copy of it on
+# every machine, the file's place in that folder and what it says, as the
+# stand-in node sums it; where the harness keeps each quest's folder under
+# his home, and the portal its copies under the login's runtime folder;
+# and what the row under the line says once that session is told he saw it.
+FROM_AFAR = "How the gate ran on its room"
+ITS_QUEST = "QEST-20261204-RM5LNK"
+ITS_PLACE = "attachments/the-gate-s-run.md"
+AFAR_SAYS = "The gate ran on the room it built. Every check it names went green.\n"
+QUEST_FOLDERS = ".local/share/pi/agentic-harness.pi/quest-workflow/quests"
+COPIES = "portal/looks"
+SAW_AFAR = "Gate on a Room, Run in the Sandbox It Builds is told you saw it"
 # The address of the cell the fourth window is asked for, whose session's
 # log is written here, and the title the stand-in node gives that cell; its
 # name as the portal says it over a cell it has just opened and as the
@@ -957,15 +979,19 @@ def to_a_cell_chosen(desk: Desk, pictures: Path, left: str) -> None:
 
 
 def through_his_looks(desk: Desk, pictures: Path) -> None:
-    """List what cells point him at, open the page and the file, and hold each cell to being told.
+    """List what cells point him at, open the page and each file, and hold each cell to being told.
 
-    The page is a want's and the file a presence's alone, so each is answered
-    by its own name; the page is the newer, so it is the row Return is on first.
+    The page is a want's and each file a presence's alone, so each is answered
+    by its own name; the page is the newest, so it is the row Return is on
+    first, and the file of a session on another machine the oldest.
     """
     held, opens, shows = desk.held, desk.opens, desk.shows
     pages = Path(os.environ["HOME"]) / PAGES
     notes = Path(os.environ["HOME"]) / NOTES
     notes.write_text(NOTES_SAY)
+    whole = Path(os.environ["HOME"]) / QUEST_FOLDERS / ITS_QUEST / ITS_PLACE
+    whole.parent.mkdir(parents=True)
+    whole.write_text(AFAR_SAYS)
 
     def handed() -> list[str]:
         return pages.read_text().splitlines() if pages.exists() else []
@@ -974,6 +1000,7 @@ def through_his_looks(desk: Desk, pictures: Path) -> None:
     press("-k", "Return")
     held(lambda: shows(POINTED_AT), ":Looks hadn't listed the page the cell that needs him says")
     held(lambda: shows(NOTED), ":Looks hadn't listed the file a session's presence alone says")
+    held(lambda: shows(FROM_AFAR), ":Looks hadn't listed the file a session elsewhere says")
     shot(pictures, "28c1-looks")
     press("-k", "Return")
     held(
@@ -1000,19 +1027,54 @@ def through_his_looks(desk: Desk, pictures: Path) -> None:
         "the session wasn't told he saw the file that opened, or the row under the line didn't say",
     )
     held(
-        lambda: shows(NO_LOOK) and not shows(NOTED),
-        "a look a presence alone says was listed still once its session was told he saw it",
+        lambda: shows(FROM_AFAR) and not shows(NOTED),
+        "a look a presence alone says was listed still, its session told, or the last had gone",
     )
     shot(pictures, "28c3-return-on-a-file-s-look")
     held(
         lambda: handed() == [ITS_PAGE, str(notes)],
         "something was handed to the opener that he never asked for",
     )
+    a_file_from_afar(desk, pictures, handed)
     press(":q")
     press("-k", "Return")
     held(
         lambda: not shows(NO_LOOK) and opens(NORMAL),
         ":q and Return hadn't put the list of no looks away",
+    )
+
+
+def a_file_from_afar(desk: Desk, pictures: Path, handed: Callable[[], list[str]]) -> None:
+    """Open the one look left, a file on another machine, and hold the opener to its copy.
+
+    The copy is the one `look-whole` makes out of the quest's folder under
+    his home, which the walk wrote as the node's share would have brought it.
+    """
+    held, shows = desk.held, desk.shows
+    before = handed()
+    summed = hashlib.sha256(AFAR_SAYS.encode()).hexdigest()
+    copy = Path(os.environ["XDG_RUNTIME_DIR"]) / COPIES / f"{summed}.md"
+    press("-k", "Return")
+    held(
+        lambda: handed() == [*before, str(copy)],
+        "Return on a file on another machine hadn't handed its copy, once, to the desktop's opener",
+    )
+    held(
+        lambda: copy.read_text() == AFAR_SAYS,
+        "the copy handed to the opener didn't say what the quest's folder here holds of the file",
+    )
+    held(
+        lambda: SAW_AFAR in under(desk.listening),
+        "the session wasn't told he saw the file a copy opened, or the row under didn't say so",
+    )
+    held(
+        lambda: shows(NO_LOOK) and not shows(FROM_AFAR),
+        "a look opened by its copy was listed still once its session was told he saw it",
+    )
+    shot(pictures, "28c4-return-on-a-file-from-afar")
+    held(
+        lambda: handed() == [*before, str(copy)],
+        "something was handed to the opener that he never asked for",
     )
 
 
@@ -1946,6 +2008,7 @@ def to_a_look_s_cell(desk: Desk, pictures: Path, before: str, led_to: str) -> No
         lambda: shows(ITS_SCREEN),
         "a look that led to its session's cell had left the list, its session told nothing",
     )
+    held(lambda: pages.read_text() == handed, "a look that led to a cell was handed on afterwards")
     press(":q")
     press("-k", "Return")
     held(lambda: not shows(ITS_SCREEN) and opens(NORMAL), ":q and Return hadn't put the looks away")
