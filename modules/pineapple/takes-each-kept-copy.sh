@@ -14,13 +14,14 @@
 # it none, wherever this runs; and the realm asked in is one no
 # machine joins, so a node found all the same has no room to ask. The
 # client reads a copy before it looks for its node (`stops` in
-# mycelium's src/main.rs, read at 11769b2e: a record it refuses ends
-# 64 having printed `unasked`, and only past that is its node's socket
-# opened), so one it takes ends as an ask no node answered does: 1,
-# nothing printed, its errors saying the node couldn't be asked. Only
-# that ending is a copy taken. Any other is said under the file's
-# line, with which of the three it missed, what that most likely means
-# and what the client said. A client that couldn't be started ends the
+# mycelium's src/main.rs, read at 11769b2e and the same, letter for
+# letter, at 94bf59d5: a record it refuses ends 64 having printed
+# `unasked`, and only past that is its node's socket opened), so one
+# it takes ends as an ask no node answered does: 1, nothing printed,
+# its errors saying the node couldn't be asked. Only that ending is a
+# copy taken. Any other is said under the file's line, with which of
+# the three it missed, what that most likely means and what the
+# client said. A client that couldn't be started ends the
 # script at that line, no copy from it on having been shown; a file
 # that holds no line fails, nothing having been shown. This script's
 # work goes in a temporary folder, removed as it ends. A last line
