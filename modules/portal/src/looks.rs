@@ -222,11 +222,23 @@ pub fn said(look: &Look) -> String {
 /// The address a look opens in a browser, where it points at a
 /// page on the web and its address is no longer than an opener is
 /// handed: nothing else of a look's names the same thing on the
-/// machine he is at.
+/// machine he is at. One whose host isn't plainly named is said
+/// and not opened.
 pub fn opens(look: &Look) -> Option<&str> {
     let page = matches!(look.kind, Kind::Pull | Kind::Page);
     let fits = look.target.chars().count() <= crate::opener::MOST;
-    (page && fits).then_some(look.target.as_str())
+    (page && fits && plain(&look.target)).then_some(look.target.as_str())
+}
+
+/// Whether an address names its host plainly. A browser goes to
+/// what follows an `@` in the host's place and takes what stands
+/// before it as a name to sign in by, so `https://one@other/` reads
+/// as one and opens the other; and some read a backslash as a
+/// slash. No look a session lays in good faith holds either.
+fn plain(target: &str) -> bool {
+    let rest = target.strip_prefix("https://").unwrap_or(target);
+    let host = rest.split(['/', '?', '#']).next().unwrap_or(rest);
+    !host.contains('@') && !target.contains('\\')
 }
 
 /// Whether a look answers what's typed: its title, what it points
@@ -321,6 +333,19 @@ mod tests {
         assert_eq!(opens(&long), None, "an address past the most");
         long.target.truncate(crate::opener::MOST);
         assert_eq!(opens(&long), Some(long.target.as_str()), "one at the most");
+        // A host that reads as one and opens another is only said.
+        let mut sly = all[0].clone();
+        for (target, opened) in [
+            ("https://tern.example@nest.example/plan", false),
+            ("https://tern.example\\nest.example/plan", false),
+            ("https://tern.example/plan\\2", false),
+            ("https://tern.example/plan@2", true),
+            ("https://tern.example?by=a@b", true),
+            ("https://tern.example#a@b", true),
+        ] {
+            target.clone_into(&mut sly.target);
+            assert_eq!(opens(&sly).is_some(), opened, "{target}");
+        }
         // A file's words are its own a line at a time, each drawn
         // on one line whatever it holds, and said to be cut short.
         let lines: Vec<String> = all[2].lines().collect();
