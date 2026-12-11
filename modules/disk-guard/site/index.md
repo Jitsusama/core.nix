@@ -24,7 +24,8 @@ terminal says the same account.
   classes were counted, both said again each minute, so a reading from
   before midnight is yesterday's by morning. When the daemon or the
   sites' server can't be reached, it says since when and why, and keeps
-  showing how things stood then.
+  showing how things stood then. On a machine that runs no disk-account
+  daemon, as a Mac, it says so and draws no disk.
 - **Which disk, where it could be mistaken:** the disks the guard
   accounts for, each by its mount and how full it is, over the hold. They
   show where there is more than one, where the one shown isn't `/`, and

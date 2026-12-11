@@ -228,7 +228,8 @@ onLinux {
   # clock moves with nothing told, no disk drawn once its record goes,
   # broken while the daemon is away with the account kept and live once
   # it's back, stale once the server goes, a daemon never reached said
-  # unheard with no disk drawn, a record it can't read said so, the disk
+  # unheard with no disk drawn, as none running on this machine where its
+  # socket isn't there, a record it can't read said so, the disk
   # shown named wherever it might be taken for another, a line of the feed
   # the page couldn't take said until the records come whole again, a path
   # or a folder's name an older daemon tells drawn nowhere, a record's
@@ -236,7 +237,7 @@ onLinux {
   # head shows, a second disk as a place to go and one no longer told said
   # so, within its budget, and the web-design skill's page checks passing
   # at two widths in both looks with nothing logged. The feed is the one
-  # disk.nix declares for a machine that says where the daemon's socket is,
+  # disk.nix declares on every machine,
   # so the server under test passes the page what a machine's does: each
   # field the feed declares and none it holds back (disk-fields.nix), of a
   # day that tells them all, which the test hears on the wire. That those

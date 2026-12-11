@@ -348,6 +348,27 @@ function sinceSaid(mark: Mark): string {
     : `Past it on each of the ${since.days} days its use is kept for, the oldest ${dayOf(since.oldest)}.`;
 }
 
+/**
+ * How the sites' server ends its reason where the socket it asks at isn't there: the
+ * kernel's number for no such file, as the server writes one
+ * (modules/local-sites/src/upstream.rs).
+ */
+const NO_SOCKET = "(os error 2)";
+
+/**
+ * What the page says after "Not hearing the disk's account" of a daemon it never heard,
+ * from the server's reason for it. Systemd holds the daemon's socket from login on every
+ * machine that runs it, so a socket that isn't there is a machine that runs none, as a Mac
+ * is, whose guard counts no classes: the page says so in its own words. Any other reason
+ * is a daemon that is there and didn't answer, which the standing line says as the server
+ * said it.
+ */
+function unheardSaid(reason: string | undefined): string {
+  return reason?.includes(NO_SOCKET)
+    ? "No disk-account daemon runs on this machine, so there is no account to draw."
+    : "Its daemon isn't answering on this machine; the line below says why.";
+}
+
 export type { Headline, Standing };
 export {
   capital,
@@ -365,5 +386,6 @@ export {
   stamps,
   standingOf,
   standingSaid,
+  unheardSaid,
   when,
 };

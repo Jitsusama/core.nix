@@ -9,7 +9,10 @@ nothing and clears nothing.
 ## What It Serves
 
 - **Where:** `$XDG_RUNTIME_DIR/daemons/disk-account.sock`, held by systemd
-  ([`home.nix`][home]). Nothing wants the service at login: the first ask
+  ([`home.nix`][home]). Its path under the runtime folder is written
+  once, in [`socket.nix`][socket], which the unit and the disk's page's
+  feed (`modules/local-sites/disk.nix`) both read, so change it there.
+  Nothing wants the service at login: the first ask
   at the socket starts it. Where cadence is imported that ask is
   cadence's, which asks every socket in the daemons folder how it is, so
   the daemon runs from then on and sleeps: health reads no disk.
@@ -118,5 +121,6 @@ held for them.
 [daemons]: ../../docs/daemons.md
 [home]: home.nix
 [serve]: src/serve.rs
+[socket]: socket.nix
 [told]: src/serve/told.rs
 [tests]: src/serve/tests.rs

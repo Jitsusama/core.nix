@@ -2,9 +2,18 @@
 # the feed it reads, each beside the others' in home.nix's options, in a
 # file of its own since they change together and for the one page. It
 # accounts for every gigabyte on a disk (modules/disk-guard/site), watched
-# live from the disk-account daemon, so all three sit behind the one thing
-# that daemon gives a machine: the socket it answers on. A machine that
-# runs none sets nothing, and neither mounts nor lists the page.
+# live from the disk-account daemon (modules/disk-account). All three are
+# declared outright, on every machine that imports the local sites, as the
+# network page's are: importing is choosing, and the daemon's socket is
+# the same on every machine that runs it. A machine runs the daemon by
+# importing its module (modules/disk-account/home.nix), as the
+# workstation role does for every account of a NixOS machine: systemd then
+# holds the socket from login and starts the daemon at the first ask
+# there. Where none runs, as on a Mac, whose guard counts no classes, the
+# page is mounted and listed all the same and says that no disk-account
+# daemon runs on this machine; where one runs and doesn't answer it says
+# so, or, where it has heard the account, keeps what it drew and says
+# since when that isn't live.
 {
   config,
   lib,
@@ -12,7 +21,6 @@
   ...
 }:
 let
-  cfg = config.jitsusama.local-sites;
   sites = import ./site.nix { inherit lib pkgs; };
   # The theme's web kit, which the page reads from the one copy the sites
   # share, as home.nix hands it to every other.
@@ -22,30 +30,7 @@ let
   inherit (import ./disk-fields.nix) fields;
 in
 {
-  options.jitsusama.local-sites.diskAccount = lib.mkOption {
-    type = lib.types.nullOr lib.types.str;
-    default = null;
-    example = "daemons/disk-account.sock";
-    description = ''
-      The disk-account daemon's socket on a machine that runs it, absolute
-      or under the user's runtime folder: the disk's page is then mounted
-      at disk/ and reads its feed from there. Left null, on a machine with
-      no such daemon, the page is neither mounted nor listed. A machine
-      runs the daemon by importing its module
-      (modules/disk-account/home.nix), as the workstation role does for
-      every account of a NixOS machine: systemd then holds
-      daemons/disk-account.sock in the account's runtime folder from login
-      and starts the daemon at the first ask there. So the machine that
-      names that socket here is one that imports the module, and on any
-      other nothing answers. While the daemon doesn't answer, the page
-      says it isn't hearing the disk's account, or, where it has heard
-      it, keeps what it drew and says since when that isn't live.
-      Whatever does answer here is drawn as the disk's account, so name
-      only that daemon's socket.
-    '';
-  };
-
-  config.jitsusama.local-sites = lib.mkIf (cfg.diskAccount != null) {
+  config.jitsusama.local-sites = {
     # Every gigabyte on a disk as a ship's hold in section. The water
     # outside the hull says how full the disk is, so the page wears the hue
     # the theme gives what speaks for itself.
@@ -100,8 +85,11 @@ in
     # reads no field that would hold a place, so a daemon that told one
     # inside a field the feed passes would have it on the feed and still
     # not on the page, which its tests hold (modules/disk-guard/site/tests).
+    # The socket is the daemon's own word for where it answers, under the
+    # account's runtime folder: the value its unit listens on, read from
+    # the one file both read rather than written here a second time.
     feeds.disk = {
-      socket = cfg.diskAccount;
+      socket = import ../disk-account/socket.nix;
       kinds.disk-account = { inherit fields; };
     };
   };

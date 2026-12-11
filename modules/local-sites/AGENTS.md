@@ -123,12 +123,17 @@ What holds it together:
    row `sites.json` has at its path. Put it behind what its daemon needs
    (forage behind a mycelium realm, Code behind repository roots), so a
    machine without the daemon neither mounts nor lists it. A page whose
-   daemon a machine may lack, as the network page is mounted everywhere,
-   says it isn't live and why, as the kit's `status.ts` words it, rather
-   than failing. `home.nix` may not pass 800 lines, so a page whose
-   declaration would take it there keeps its option, mount, row and feed
-   in a file of its own that `home.nix` imports, as the disk's does in
-   [`disk.nix`][disk].
+   daemon a machine may lack, as the network page and the disk's are
+   mounted everywhere, says it isn't live and why, as the kit's
+   `status.ts` words it, rather than failing, and where it draws nothing
+   says in its own words what is missing, as the disk's says no
+   disk-account daemon runs on this machine. Its feed asks at the socket
+   its daemon's unit listens on, read from one file where the daemon's
+   module keeps one, as the disk's reads
+   `modules/disk-account/socket.nix`, never typed a second time.
+   `home.nix` may not pass 800 lines, so a page whose declaration would
+   take it there keeps its mount, row and feed in a file of its own that
+   `home.nix` imports, as the disk's does in [`disk.nix`][disk].
 3. **Prove it** in [`checks.nix`][checks]: `<page>-site-holds`, named for
    the page rather than its mount (murmurs, mounted as `web`, has
    `murmurs-site-holds`), the site built on plain looks, and, in

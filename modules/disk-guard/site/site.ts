@@ -20,7 +20,7 @@ import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import { caveatOf, linesOf, logOf, notesOf, rowOf, storesOf, sumOf } from "./draw.ts";
 import { escaped, holdOf } from "./hold.ts";
 import { type Account, accountsOf, type Cargo, overOf, pastALine } from "./model.ts";
-import { headline, lede, share, stamps, standingOf } from "./words.ts";
+import { headline, lede, share, stamps, standingOf, unheardSaid } from "./words.ts";
 
 /** The element `selector` finds, which the page's markup always holds. */
 function found<T extends Element>(selector: string, kind: new () => T): T {
@@ -31,9 +31,13 @@ function found<T extends Element>(selector: string, kind: new () => T): T {
   return one;
 }
 
-/** What the page says of a daemon it never heard, in as many lines as it opens on. */
-const UNHEARD =
-  "<span id=\"said\">Not hearing the disk's account.</span> Its daemon didn't say how the disk stands; the line below says why.";
+/**
+ * What the page says of a daemon it never heard, in as many lines as it opens on: that it
+ * isn't hearing the account, then why, from the server's `reason` for it.
+ */
+function unheard(reason: string | undefined): string {
+  return `<span id="said">Not hearing the disk's account.</span> ${escaped(unheardSaid(reason))}`;
+}
 /** The part of the page's address that names a disk, before its mount. */
 const DISK = "#disk=";
 /** Where the disk the page is of by default is mounted: the one it needn't name. */
@@ -164,7 +168,7 @@ function sayWhen(): void {
   if (account !== undefined) {
     stamp(stamps(account, now()));
   } else if (standing?.state === "broken" && !missing()) {
-    settle(ledeLine, UNHEARD);
+    settle(ledeLine, unheard(standing.reason));
   }
 }
 

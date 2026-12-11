@@ -1227,15 +1227,21 @@ or launchd, and [`home.nix`][2] the account's.
   every class as a row against what it may hold, what the drives were
   written and how worn they are, and what keeps the store. It is a live
   site on the local sites' kit (modules/local-sites/AGENTS.md), fed by the
-  disk-account daemon's `disk-account` records through `/feed/disk`, on a
-  machine that sets `jitsusama.local-sites.diskAccount` to that daemon's
-  socket, `daemons/disk-account.sock`. Such a machine is one that runs
-  the daemon, which it does by importing the daemon's module
-  (modules/disk-account/home.nix), as the workstation role does for every
-  account of a NixOS machine: systemd then holds that socket from login
-  and starts the daemon at the first ask there. While the daemon doesn't
-  answer, the page says it isn't hearing the disk's account, or, where it
-  has heard it, keeps what it drew and says since when that isn't live.
+  disk-account daemon's `disk-account` records through `/feed/disk`, and
+  mounted and listed on every machine that imports the local sites
+  (modules/local-sites/disk.nix), as the network page is. The feed asks
+  at the daemon's socket, `daemons/disk-account.sock` in the account's
+  runtime folder, which the daemon's unit and the feed both read from
+  one file (modules/disk-account/socket.nix). A machine runs the daemon
+  by importing its module (modules/disk-account/home.nix), as the
+  workstation role does for every account of a NixOS machine: systemd
+  then holds that socket from login and starts the daemon at the first
+  ask there. On a machine that runs none, as a Mac, whose guard counts
+  no classes, the socket isn't there, and the page says no disk-account
+  daemon runs on this machine and draws no disk. Where one runs and
+  doesn't answer, the page says it isn't answering, or, where it has
+  heard the account, keeps what it drew and says since when that isn't
+  live.
   The feed passes the fields the page reads and no other, from a list
   written by hand beside the list of those the daemon tells that it
   holds back, each with its reason (modules/local-sites/disk-fields.nix).

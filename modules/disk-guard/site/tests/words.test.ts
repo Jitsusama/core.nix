@@ -15,6 +15,7 @@ import {
   size,
   stamps,
   standingSaid,
+  unheardSaid,
   when,
 } from "../words.ts";
 import { at, GIB, nameless, read, since, theDay, told } from "./day.ts";
@@ -414,4 +415,25 @@ it("a line passed says since when, as far as the days kept say", () => {
     "Last within it on 2 Dec, and past it on each of the 7 days kept since.",
     "a line last kept says the day, and the days kept since",
   );
+});
+
+it("a daemon never heard is said by why: none on this machine, or one that didn't answer", () => {
+  const socket = "/run/user/1000/daemons/disk-account.sock doesn't answer";
+  assert.equal(
+    unheardSaid(`${socket}: No such file or directory (os error 2)`),
+    "No disk-account daemon runs on this machine, so there is no account to draw.",
+    "a socket that isn't there is a machine that runs no daemon, as systemd holds one's",
+  );
+  for (const reason of [
+    `${socket}: Connection refused (os error 111)`,
+    `${socket}: Is a directory (os error 21)`,
+    "its daemon didn't answer",
+    undefined,
+  ]) {
+    assert.equal(
+      unheardSaid(reason),
+      "Its daemon isn't answering on this machine; the line below says why.",
+      `a daemon that is there and said "${reason}" is one that isn't answering`,
+    );
+  }
 });

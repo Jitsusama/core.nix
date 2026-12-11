@@ -13,7 +13,8 @@ it afresh, say what has gone since the count and keep its cargo under the
 water, say its moments again as the clock moves with nothing told and nothing
 shifting, leave no disk drawn once its record goes, say broken when the daemon
 stops while keeping what it drew and live once it's back, say stale when the
-server goes, say a daemon it never reached as unheard, say a record it can't
+server goes, say a daemon it never reached as unheard and a machine that runs
+none as that, say a record it can't
 read and name the disk it shows beside one, name a disk that stands where the
 root's would, say a line of the feed it couldn't take until the records come
 whole again, draw a record's words as words and never as markup, draw no path
@@ -475,6 +476,15 @@ def test_a_daemon_never_reached_is_said_unheard_and_nothing_is_drawn_as_its_disk
         try:
             opened.first(never_reached)
             page = opened.page
+            # No socket is where the daemon's would be, as on a machine that runs none, a Mac
+            # among them: the page says that in its own words, from the server's reason.
+            expect(page.locator("#lede"), "the page didn't say why it hears none").to_have_text(
+                "Not hearing the disk's account. No disk-account daemon runs on this machine, "
+                "so there is no account to draw."
+            )
+            expect(
+                page.locator("#standing"), "the standing line didn't say where the server asked"
+            ).to_contain_text(f"{absent} doesn't answer")
             expect(
                 page.locator("#waiting"), "the page didn't say what will fill it"
             ).to_be_visible()
