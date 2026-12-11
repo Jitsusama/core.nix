@@ -5,6 +5,12 @@
 //! it and whose maker was asked nothing, of the machines beside it
 //! that a link here reaches.
 //!
+//! Where the machines its record names are asked and none answers,
+//! the refusal says a machine beside in two hundred letters at
+//! most, keeps that machine's word to ask again after a cut that
+//! would lose it, and ends `; ask again` where the machine hung
+//! from or one beside said so, and only then.
+//!
 //! Long because both ways a machine beside comes to be asked are
 //! held here, against the one stand-in room and its links.
 
@@ -561,7 +567,7 @@ async fn a_room_beside_is_asked_as_soon_as_the_machine_hung_from_cant_answer() {
         terns.send(Err(why.clone())).expect("the node waits on it");
         assert_eq!(
             reading.await,
-            Err(format!("{cant}{NOR_BESIDE}tern ({why})")),
+            Err(format!("{cant}{NOR_BESIDE}tern ({why}); ask again")),
             "what osprey said, and what tern did"
         );
     }
@@ -1388,4 +1394,64 @@ async fn a_room_that_hangs_from_none_asks_the_rooms_beside_it_for_two_quests_at_
     );
     first.abort();
     second.abort();
+}
+
+// A room beside that waits on a way for a quest refuses it in more
+// letters than a refusal says of one machine, and ends them `; ask
+// again`. The cut lost that ending, and the whole refusal never
+// ended so whoever said it, so a session that read the refusal
+// learned from nothing in it that the quest was worth asking for
+// again.
+#[tokio::test(start_paused = true)]
+async fn a_refusal_that_names_the_rooms_beside_says_to_ask_again_where_any_machine_said_so() {
+    let beside = ["tern".to_owned()];
+    let asks = Asks::default();
+    let mut tern = asks.quests_asked_of("tern");
+    let mut osprey = asks.quests_asked_of("osprey");
+    let old = "osprey's link here is too old to carry a quest's ask";
+    let busy = "osprey answers skiff 2 quests at a time; ask again";
+    let firm = format!("tern answers skiff for no such quest, and {NONE}");
+    let again = "tern answers skiff 2 quests at a time; ask again".to_owned();
+    let long = format!("tern waits on a way, {}", "w".repeat(260));
+    let long_again = format!("{long}; ask again");
+    let cut = |why: &str| why.chars().take(200).collect::<String>();
+    for (what, ospreys_word, terns_word, terns_said, ends) in [
+        ("neither said so", old, firm.clone(), firm.clone(), ""),
+        ("neither, cut", old, long.clone(), cut(&long), ""),
+        (
+            "the machine hung from",
+            busy,
+            firm.clone(),
+            firm.clone(),
+            "; ask again",
+        ),
+        (
+            "a room beside",
+            old,
+            again.clone(),
+            again.clone(),
+            "; ask again",
+        ),
+        (
+            "a room beside, past the cut",
+            old,
+            long_again.clone(),
+            format!("{}...; ask again", cut(&long_again)),
+            "; ask again",
+        ),
+    ] {
+        let reading = far(&asks, ("osprey", &beside), (BOTH, None, BY), AFTER);
+        let mut reading = std::pin::pin!(reading);
+        let (_, ospreys) = asked_of(&mut osprey, &mut reading).await;
+        (ospreys.send(Err(ospreys_word.to_owned()))).expect("the node waits on it");
+        let (_, terns) = asked_of(&mut tern, &mut reading).await;
+        terns.send(Err(terns_word)).expect("the node waits on it");
+        assert_eq!(
+            reading.await,
+            Err(format!(
+                "{ospreys_word}{NOR_BESIDE}tern ({terns_said}){ends}"
+            )),
+            "{what}"
+        );
+    }
 }
