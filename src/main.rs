@@ -17293,4 +17293,50 @@ mod tests {
         }
         assert_eq!(journalled(&journal), Vec::<String>::new());
     }
+
+    /// An ask of a worker socket that is given a bound gives up once
+    /// that long has passed with its answer not whole, though a
+    /// little more of it keeps coming: what answers here says a byte
+    /// of an answer every few milliseconds and never its end, for
+    /// a hundred times the bound, and then hangs up. Bounded for each
+    /// read alone, as it was until 11 December 2026, the ask read on
+    /// to the hang-up, so a start waited on `holds self stood` for as
+    /// long as its node kept saying a little (the owner's order of
+    /// 10 December 2026 on our read of the three timed asks).
+    #[test]
+    fn an_ask_of_a_worker_gives_up_on_an_answer_still_coming_past_its_bound() {
+        use std::io::{BufRead as _, Write as _};
+        use std::time::Duration;
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("worker.sock");
+        let listener =
+            std::os::unix::net::UnixListener::bind(&socket).expect("a socket to answer at");
+        // Whether the asker had hung up before the last byte was said.
+        let says = std::thread::spawn(move || {
+            let (mut caller, _) = listener.accept().expect("an asker");
+            let mut ask = String::new();
+            let read = io::BufReader::new(&caller).read_line(&mut ask);
+            read.expect("its ask is read");
+            for _ in 0..2000 {
+                if caller.write_all(b" ").is_err() {
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            false
+        });
+        let ask = serde_json::json!({"StoodOwn": {}});
+        let within = Some(Duration::from_millis(100));
+
+        let asked = super::asked_of_worker_within(&socket, &ask, within);
+
+        let kind = asked.expect_err("no answer came whole").kind();
+        assert!(
+            matches!(kind, io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock),
+            "it gave up for its bound, not at the hang-up: {kind:?}"
+        );
+        let left = says.join().expect("what answered ends");
+        assert!(left, "and before what answered had said its last");
+    }
 }
