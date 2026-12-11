@@ -251,7 +251,7 @@ mod tests {
     use alacritty_terminal::term::TermMode;
     use crossterm::event::{Event, KeyCode};
 
-    use super::super::tests::{letter, normal, noted};
+    use super::super::tests::{letter, line, normal, noted};
     use super::*;
     use crate::pressed::{CONTROL, NONE, SHIFT, key, pressed};
 
@@ -367,13 +367,6 @@ mod tests {
 
     fn found(places: &[&str]) -> Result<Vec<String>, String> {
         places.iter().map(|place| Ok((*place).to_owned())).collect()
-    }
-
-    fn line(modes: &Modes) -> &str {
-        match &modes.mode {
-            Mode::Command(typed) => typed,
-            other => panic!("the line is gone: {other:?}"),
-        }
     }
 
     #[test]
