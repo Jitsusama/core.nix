@@ -223,12 +223,20 @@ pub enum Taken {
 impl Taken {
     /// What a clear of `kind` took, `path` its candidate's: `kind` as
     /// `Class::kind` names it and a journal's line keeps it.
+    ///
+    /// A profile's generations are a command's whose candidate is
+    /// named for the profile's own link, and what an expire took is
+    /// the links beside it: entries where that name lay, the link
+    /// never followed. Followed as a command's folder is, an expire
+    /// was noted in the store, where it unlinked nothing, under
+    /// another name once a switch moved the profile; and a profile an
+    /// account pointed at the root ended every place's rest.
     #[must_use]
     pub fn of(kind: &str, path: &Path) -> Taken {
-        if crate::plan::Class::runs(kind) {
-            Taken::Command(path.to_owned())
-        } else {
-            Taken::Entry(path.to_owned())
+        match kind {
+            "generations" => Taken::Entry(unnamed(path).unwrap_or_else(|| path.to_owned())),
+            kind if crate::plan::Class::runs(kind) => Taken::Command(path.to_owned()),
+            _ => Taken::Entry(path.to_owned()),
         }
     }
 

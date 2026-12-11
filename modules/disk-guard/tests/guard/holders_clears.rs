@@ -49,6 +49,25 @@ fn a_place_a_clear_took_from_since_its_walk_is_sized_whatever_rest_it_had() {
         (command(root.join("link/fix-1#cargo")), after, false),
         // A command's folder is where its own name leads: it ran there.
         (command(root.join("linked-tree#cargo")), after, false),
+        // A command named for no folder is noted as an entry is. One
+        // whose source's name holds the mark reads back to another
+        // folder, so its place rests on: no source's name is refused
+        // the mark yet.
+        (command(tree.join("target")), after, false),
+        (command(root.join("trees/fix-1#a#b")), after, true),
+        // An expire, by the profile's link where it lay: a profile
+        // that is the place's own made-again link ends its rest, and
+        // not the rest of where the link leads.
+        (
+            Taken::of("generations", &tree.join("made-again#1")),
+            after,
+            false,
+        ),
+        (
+            Taken::of("generations", &root.join("linked-tree#1")),
+            after,
+            true,
+        ),
         // Noted where the name lay, and not where its link leads.
         (entry(tree.join("made-again")), after, false),
         // The second its walk's measure began, and the one before.
@@ -103,6 +122,16 @@ fn a_clear_is_noted_where_its_name_lay_whatever_link_stands_there_since() {
             clears.keys().collect::<Vec<_>>(),
             [&marked],
             "a clear of an entry named for a link to {} is noted where the link leads",
+            names.display()
+        );
+        // An expire of a profile that is such a link: the link is the
+        // account's to point anywhere, and is never followed.
+        let mut clears = Clears::new();
+        holders::took(&mut clears, &Taken::of("generations", &marked), THEN);
+        assert_eq!(
+            clears.keys().collect::<Vec<_>>(),
+            [&gone],
+            "an expire of a profile linked to {} is noted where the link leads",
             names.display()
         );
         fs::remove_file(&gone).unwrap();
@@ -265,10 +294,22 @@ fn a_guard_starting_reads_from_its_journal_where_earlier_clears_took_from_and_wh
         size: 0,
         outcome: Outcome::Reclaimed,
     };
+    // A freeze that failed took nothing either, whatever its outcome
+    // says of a clear.
+    let refused = Line::Action {
+        at: 303.0,
+        band: Band::Filling,
+        path: PathBuf::from("/home/u/src/app#rustc:71"),
+        kind: "freeze".to_owned(),
+        size: 0,
+        outcome: Outcome::Failed("no such cgroup".to_owned()),
+    };
     for line in [
         of("garbage", "/nix/store#garbage", 300.0),
         of("freeze", "/home/u/src/app#rustc:71", 301.0),
         of("thaw", "/home/u/src/app#rustc:71", 302.0),
+        refused,
+        of("generations", "/nix/var/nix/profiles/system#system", 304.0),
     ] {
         journal.write(&line).unwrap();
     }
@@ -286,6 +327,10 @@ fn a_guard_starting_reads_from_its_journal_where_earlier_clears_took_from_and_wh
             (Taken::Entry(PathBuf::from("/home/u/scratch/2")), 102.0),
             (Taken::Entry(named_oddly), 200.0),
             (Taken::Command(PathBuf::from("/nix/store#garbage")), 300.0),
+            (
+                Taken::Entry(PathBuf::from("/nix/var/nix/profiles/system")),
+                304.0
+            ),
         ],
         "each clear that may have taken from the disk, by its very path and as its \
          kind says what it took"
@@ -413,28 +458,36 @@ mod on_a_machine {
         );
     }
 
-    // What a command a pass ran took is told by the offer it ran for,
-    // its candidate's name being the folder's and its source's: read
-    // as an entry of that name, it lay beside the folder and ended no
-    // rest, and the place rested a day on a size the command took from.
+    // What a pass took is told by the offer it took it for, and never
+    // by the name. An entry beside a place, its name the place's and a
+    // command's mark, was read for a command that ran in the place:
+    // its clear ended the place's rest, and where a link stood at the
+    // place's name, the rest of wherever that led. The command's half
+    // guards the same lookup the other way: read for an entry, a
+    // command's clear would lie beside its folder and end no rest.
     #[test]
-    fn a_command_a_pass_ran_ends_the_rest_of_the_place_it_ran_in() {
+    fn a_pass_notes_a_clear_by_the_offer_it_took_and_never_by_its_name() {
         use disk_guard::config::Source;
-        // How many places the second measure of one guard rests, a
-        // costly walk of the pile kept from before, with a command
-        // that runs in the pile at the first pass or with none.
-        let rested = |runs: bool| {
+        // How many places each of one guard's first two measures
+        // rests, a costly walk of the pile kept from before: with a
+        // command that runs in the pile at the first pass, with an
+        // entry beside the pile that pass takes, or with neither.
+        let rested = |clears: &str| {
             let home = Home::new();
-            // A source's folder, so a disk is watched.
-            fs::create_dir_all(home.root.join("scratch")).unwrap();
-            let pile = home.root.join("piles/plain");
+            let runs = clears == "command";
+            // The folder of the source of entries, each a place too.
+            let scratch = home.root.join("scratch");
+            let pile = scratch.join("plain");
             fs::create_dir_all(&pile).unwrap();
             fs::write(pile.join("out"), "x".repeat(8192)).unwrap();
+            if clears == "entry" {
+                home.cold_scratch("plain#old");
+            }
             let began = wall();
             laid(&home, &pile, began - HOUR);
             let marker = home.root.join("ran");
             let mut config = home.config("100%", "100%");
-            config.holders.roots.push(home.root.join("piles"));
+            config.holders.roots.push(scratch.clone());
             if runs {
                 let sweep = Source::Producer {
                     command: crate::daemon::echo_ran(&marker),
@@ -448,11 +501,15 @@ mod on_a_machine {
                 config.sources.insert("sweep".to_owned(), sweep);
             }
             let mut guard = home.guard(config);
+            let taken = || {
+                let old = scratch.join("plain#old");
+                clears != "entry" || (!old.exists() && pile.exists())
+            };
             until_or(
                 &mut guard,
                 began,
-                &|| marker.exists() == runs && !walks(&home, "holders").is_empty(),
-                &|| format!("no first measure, or no run: {:?}", home.journal()),
+                &|| marker.exists() == runs && taken() && !walks(&home, "holders").is_empty(),
+                &|| format!("no first measure, run or clear: {:?}", home.journal()),
             );
             // Half a day on, when a measure is due whatever the disks did.
             until(&mut guard, began + 13.0 * HOUR, &|| {
@@ -462,12 +519,18 @@ mod on_a_machine {
             (measures[0]["rested"].clone(), measures[1]["rested"].clone())
         };
         assert_eq!(
-            rested(false),
+            rested("none"),
             (serde_json::json!(1), serde_json::json!(1)),
             "with no clear, the costly pile rests at both measures"
         );
         assert_eq!(
-            rested(true),
+            rested("entry"),
+            (serde_json::json!(1), serde_json::json!(1)),
+            "an entry taken beside the pile, named for it and a command's mark, ended \
+             the pile's rest"
+        );
+        assert_eq!(
+            rested("command"),
             (serde_json::json!(1), serde_json::json!(0)),
             "a place a command ran in after its walk rested at the measure after"
         );

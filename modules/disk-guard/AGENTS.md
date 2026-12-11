@@ -1888,7 +1888,10 @@ or launchd, and [`home.nix`][2] the account's.
     before left half done. Each is kept with its time for a day,
     under one name: an entry's by where its name lay with the links
     above it resolved, and a command's by the folder it ran in, or
-    the store for a collect asked of the system's guard. What made
+    the store for a collect asked of the system's guard. An expire
+    of a profile's generations is kept where the profile's own link
+    lay, never where it leads: what it took is the links beside it,
+    and the link is an account's to point anywhere. What made
     the clear says which it is (the offer's class, or the kind its
     journal line keeps) and never the name, since an entry's own name
     may hold the mark a command's candidate is named with: read by

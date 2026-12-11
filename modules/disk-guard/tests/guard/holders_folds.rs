@@ -5,6 +5,7 @@
 use super::holders::home;
 use super::holders_rest::{COSTS, Disk, HOUR, THEN};
 use disk_guard::holders::{self, Clears, Folded, RESTS, Sized, Taken};
+use disk_guard::plan::Class;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -302,18 +303,52 @@ fn a_clear_is_kept_under_one_name_a_commands_folder_or_an_entrys_own() {
         Clears::from([(named, 150.0)]),
         "an entry whose name holds a command's mark isn't kept under that name, alone"
     );
-    for kind in ["garbage", "generations", "producer", "podman"] {
-        let taken = Taken::of(kind, Path::new("/proc/store#name"));
-        assert!(
-            matches!(taken, Taken::Command(_)),
-            "a clear of the kind {kind} isn't a command's: {taken:?}"
+    // By the classes a pass holds, so one renamed, or a command's
+    // added, is read here as its offer and its journal's line say it.
+    let named = Path::new("/proc/store#name");
+    let command = Taken::Command(named.to_owned());
+    let commands = [
+        Class::Garbage {
+            kept: false,
+            order: 0,
+        },
+        Class::Producer {
+            every: None,
+            from: None,
+        },
+        Class::Podman { unused: false },
+    ];
+    for class in commands {
+        assert!(class.command(), "{class:?} is no command");
+        assert_eq!(
+            Taken::of(class.kind(), named),
+            command,
+            "a clear of the class {class:?} isn't a command's"
         );
     }
-    for kind in ["temp", "scratch", "cache", "resumed", "dedupe", ""] {
-        let taken = Taken::of(kind, Path::new("/proc/tmp/a#b"));
-        assert!(
-            matches!(taken, Taken::Entry(_)),
-            "a clear of the kind {kind:?} isn't an entry's: {taken:?}"
+    // A profile's generations are a command's, named for the profile's
+    // own link: what an expire took is links beside it.
+    let expire = Class::Generations { kept: false };
+    assert!(expire.command(), "{expire:?} is no command");
+    assert_eq!(
+        Taken::of(expire.kind(), named),
+        Taken::Entry(PathBuf::from("/proc/store")),
+        "an expire isn't noted where its profile's link lay"
+    );
+    let entries = [
+        Class::Temp.kind(),
+        Class::Scratch { healthy: None }.kind(),
+        Class::Log.kind(),
+        "resumed",
+        "dedupe",
+        "",
+    ];
+    for kind in entries {
+        let marked = Path::new("/proc/tmp/a#b");
+        assert_eq!(
+            Taken::of(kind, marked),
+            Taken::Entry(marked.to_owned()),
+            "a clear of the kind {kind:?} isn't an entry's"
         );
     }
 }
