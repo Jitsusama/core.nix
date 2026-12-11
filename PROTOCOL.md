@@ -11919,7 +11919,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Machines"` | `{"Machines": [machine]}`, this machine first, then each other |
 | `"Builders"` | `{"Builders": [builder]}`, the builders it sends Nix builds to |
 | `{"StartedBy": [held]}` | `{"StartedBy": {held: address}}`, the starter its book names for each held id here, the rest left out |
-| `{"Returns": [session]}` | `{"Returns": {session: {"held_before", "returning"}}}`, what its row says of each session of this machine named, 1024 at most: the holds it stood in before, left out where it says none, and its return after a boot without `said`, left out where it says none; a session whose row says neither, or it holds no row of, is left out |
+| `{"Returns": [session]}` | `{"Returns": {session: {"held_before", "returning"}}}`, what its row says of each session of this machine named, 1024 at most: the holds it stood in before, left out where it says none, and its return after a boot without `said`, `begins` and `cause`, left out where it says none; a session whose row says neither, or it holds no row of, is left out |
 | `{"Stands": [session]}` | `{"Stands": {session: stands}}`, how each session named stands on this machine, 256 at most: `runs`, `parked`, `carried`, `ended` or `unknown` (the `end` kind, below) |
 | `{"Fared": {"machine", "lines": [[id, fare]], "made"}}` | `"Noted"`: how lines fared on its link with `machine`, in a word made at `made`, said by an end that runs apart from the node, and refused from a process that doesn't hold that machine's claim, or on a Mac isn't judged the person's (A Link) |
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
@@ -12463,20 +12463,44 @@ asking it (below).
 
 A session a boot ended says `returning` while its own machine's
 node keeps a line of the hold the boot ended it in (A Held Session),
-`{"state", "was", "hold", "why", "said"}`, and says none where that
-node brings nothing back for it. `state` is `waits`, not begun yet;
+`{"state", "was", "hold", "why", "said", "begins", "cause"}`, and
+says none where that node brings nothing back for it. `state` is
+`waits`, not begun yet;
 `asked`, the node asked a start of it in this boot and the start
 was held; `failed`, refused for good until its machine next boots;
 or `let-go`, the node keeps no line of it any more and begins it
 nowhere, since it runs already, was carried away, or another session
 stands by its address. `was` is the hold the boot ended it in, and
 `hold` the hold that resumes it now: each a hold's id and nothing
-else. `hold` is there only for one asked or let go, and only while
-exactly one hold on its machine names the session by the very word.
+else. `hold` is there only while exactly one hold on its machine
+names the session by the very word: of one asked, the hold its node
+began it in; of one that waits or failed, a hold another began it
+in, so a reader that would begin it joins that hold and begins
+nothing.
 `why` is one line a person reads cold, with no id and no path in
 it, at most 160 bytes, always there but for `asked`. `said` is the
 node's own sentence as its log has it, one line of at most 480
 bytes. Each has its controls escaped, so it is shown as it comes.
+`begins` says who begins it again. `node`: its node asks its start
+by itself at a look, having asked it already or asking it once its
+turn comes or what holds it back passes, so whoever else would
+begin it begins nothing. `hand`: no look of its node begins it, so
+it comes back only where another begins it, and `cause` says why.
+`fence`: it ran in a fence this machine's own launcher runs no
+command in now, by what the machine declares as each judgement
+reads it and by no refusal's words, so it is begun in that fence or
+not at all, and no wait mends it. `refused`: its start was refused
+for good in this boot. `begins-none`: its node was started to begin
+no session after a boot. Where more than one holds, `fence` is said
+before `refused`, and that before `begins-none`. One let go says
+neither word, and one asked says `node` whatever the machine
+declares since. Both are the session's own machine's words, for one
+that brings sessions back on that machine, as a shell does: a node
+answers `"Returns"` without them, so no link carries them, and a
+reader of another machine's row acts on neither. A word of either
+that a reader doesn't know is read as none. Until 11 December 2026
+a row said neither, and a shell that waited out a node that gave
+no answer began a session by itself that its node then began again.
 It is read from the kept lines at the node's first judgement of its
 sessions, so a session a boot ended never reads as only `ended` in
 between; and each change of it is a change of that session's row to
@@ -28980,7 +29004,8 @@ is followed for nothing.
 `mycelium holds kept` asks the node which sessions it keeps a line of
 (`"HoldsKept"`) and prints a line of JSON for each, in the order their
 holds began: `{"session", "address"?, "quest"?, "hold"?, "was"?,
-"folder", "parked"?, "boot"?, "again"?, "state"}`. The node answers it,
+"folder", "parked"?, "boot"?, "again"?, "state", "begins"?,
+"cause"?}`. The node answers it,
 since the folder may be its account's alone, and asking begins, keeps
 and takes away nothing. `state` is one of five words. `stands`: the
 session stands in its hold in this boot, and `hold` is that hold's id,
@@ -28993,7 +29018,11 @@ a host's session. `waits`: it is not
 begun yet, being not asked in this boot, or refused for a cause that
 may pass and asked again while the boot lasts. `failed`: its start
 was refused for good in this boot, so nothing begins it again before
-the machine next boots. `again` is what the line keeps of the node's
+the machine next boots. Each of the three says `begins`, who begins
+it again, and `cause` where that is a hand, as the session's row
+says them (The Socket); and one that `waits` or `failed` names in
+`hold` the one hold here that names the session so, where another
+began it. `again` is what the line keeps of the node's
 last ask, whole, with `why` where it began nothing. A line not asked
 in this boot is told with `again` as `{"why"}` alone, what it waits
 on: the node's next look (`this node hasn't asked it yet: a look
