@@ -3986,17 +3986,28 @@ The lines are:
     number, and `opened` when this link opened, in milliseconds of
     the answering machine's wall clock. `fences` is the frame's,
     handed on only where the answering end dialled the asking one by
-    a way of its node's own program, which releases it, and a make of
-    that node's booked the asking end's very name before its hello;
-    every other ask is handed on with none. Who asked the make, an
-    agent or the person, doesn't enter it: the room's node says the
-    fence, and that node is the same whoever asked. A machine made
-    before its maker's node last started is booked again from that
-    node's book as it starts, so it is handed fences after, where its
-    line in that book reads, names a realm and names a provider the
-    node still asks; one whose line doesn't is booked by nothing, as
-    is a machine a hand dialled by its own way, so neither ever
-    is. A link's numbers start over
+    a way of its node's own program, which releases it, and knew the
+    asking end's name before its hello: a make of that node's booked
+    that very name; or the place that program was given, as by a
+    `--via` or a line of `--vias-file`, is that name letter for
+    letter; or a link over that way said that name before this one,
+    as the node keeps the names its ways reached, read before this
+    hello. A way keeps the names any machine said over it, so the
+    last reads "some machine this program reached at that place said
+    the name before", and a room's first link at a place that isn't
+    its name hands none until it is dialled again. So whoever can
+    write that node's start line or links file can have a room it
+    names told what a fence opens there. Every other ask is handed
+    on with none: one over a link that came in, by a key, over a
+    line of the SSH file or over a hand's own way. Who asked the
+    make or wrote the line, an agent or the person, doesn't enter
+    it: the room's node says the fence, and that node is the same
+    whoever asked. A machine made before its maker's node last
+    started is booked again from that node's book as it starts,
+    where its line in that book reads, names a realm and names a
+    provider the node still asks. Where an ask said fences and they
+    are dropped, the answering end's log says so once a link, and
+    why. A link's numbers start over
     as it opens again, so `opened` tells one link's asks from the
     next's, unless that clock was set back between the two or both
     opened within one millisecond; and an

@@ -1895,6 +1895,10 @@ async fn run_paced(
     // The name the way's pin held before the other end said one: a
     // pin this hello fills holds only what it said.
     let pinned_ahead = named.as_deref().and_then(|pin| pin.get().cloned());
+    // The names the way reached before this link, read before its
+    // hello: `pinned` keeps the name this hello says under the way,
+    // so a read after it would find this very hello's word.
+    let reached_before = way.as_deref().map(|way| store.reached_over(way));
     let other = greet(
         &mut writing,
         &mut frames,
@@ -1942,6 +1946,13 @@ async fn run_paced(
     // did has held this hello to the name, or turned it away above.
     let name_booked = booked.is_some() && pinned_ahead == booked;
     let dialled = dialled_over(named.as_deref(), way.as_deref(), releases, &other.machine);
+    let fences = fences_of(
+        releases,
+        name_booked,
+        dialled,
+        reached_before,
+        &other.machine,
+    );
     // What the dial says of it where no way kept speaks against it:
     // a line's far end that its file names as it said was held to
     // that name by whoever wrote the line.
@@ -2241,11 +2252,7 @@ async fn run_paced(
             membership.hello().senses && other.senses,
             lent || releases,
             name_pinned,
-            if releases && name_booked {
-                Fences::HandedOn
-            } else {
-                Fences::Dropped
-            },
+            fences,
         ),
         ways: ways_of(
             starting.as_ref(),
@@ -4070,17 +4077,64 @@ struct Sensing {
 /// Whether the fence a room says each unit's cell runs in is handed
 /// to this machine's node ([`Senses::fences`]): only where this end
 /// dialled it by a way of its node's own program, which releases it,
-/// and a make of this node's booked that very name before its hello.
-/// Whoever asked the make, an agent or the person, the machine's node
-/// is the same, and it says the fence. A worker no make here booked,
-/// a room beside, an end a key let in and one a hand dialled by its
-/// own way says none this node takes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// and knew its name before its hello ([`fences_of`]): a make of this
+/// node's booked that very name, or the place the program was given,
+/// as by a line of the node's links file, is that name letter for
+/// letter, or a link over that way said the name before this one.
+/// A way keeps the names any machine said over it, so the last is
+/// "some machine this program reached at that place said it", and a
+/// way's first link at a place that isn't its name hands none until
+/// it is dialled again. Whoever asked the make or wrote the line, an
+/// agent or the person, the machine's node is the same, and it says
+/// the fence. An end that came in, a key let in, a line of the SSH
+/// file reached or a hand dialled by its own way says none this
+/// node takes.
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum Fences {
     /// Handed on as the room says them.
     HandedOn,
-    /// Dropped, so the node judges every unit at the strictest.
-    Dropped,
+    /// Dropped, so the node judges every unit at the strictest, for
+    /// the reason said, which the log says once a link.
+    Dropped(String),
+}
+
+/// Whether the fences a room says reach this machine's node
+/// ([`Fences`]), by what this end knew of its far end, which said it
+/// is `said`, before its hello: whether its way in `releases` it,
+/// whether a make of this node's booked that name (`name_booked`),
+/// what this node's dial says of it ([`dialled_over`]), and the
+/// names its way reached before, read before the hello, where it
+/// has a way ([`Store::reached_over`]). A read that fails hands none
+/// by it. `name_booked` itself, which a lend follows, is left as it
+/// is: a place or a way's names book nothing.
+fn fences_of(
+    releases: bool,
+    name_booked: bool,
+    dialled: Dialled,
+    reached: Option<io::Result<Vec<String>>>,
+    said: &str,
+) -> Fences {
+    if !releases {
+        return Fences::Dropped(
+            "no program of this node's that releases it dialled it: it came in, a key let it \
+             in or a line of the SSH file reached it"
+                .to_owned(),
+        );
+    }
+    if name_booked || dialled == Dialled::Placed {
+        return Fences::HandedOn;
+    }
+    let unbooked = format!("no make of this node's booked {said} and no place dialled is it");
+    match reached {
+        Some(Ok(names)) if names.iter().any(|name| name == said) => Fences::HandedOn,
+        Some(Ok(_)) => Fences::Dropped(format!(
+            "{unbooked}, and no link over its way said that name before this one"
+        )),
+        Some(Err(error)) => Fences::Dropped(format!(
+            "{unbooked}, and what its way reached before can't be read ({error})"
+        )),
+        None => Fences::Dropped(format!("{unbooked}, and no way of a program reached it")),
+    }
 }
 
 impl Sensing {
@@ -9692,6 +9746,23 @@ impl<S: Store> End<S> {
         // Dropping the one held of this source ends its wait, which
         // answers it that it was let go.
         self.sensing.held.insert(source.clone(), (ask, stop));
+        let dropped = match &self.sensing.fences {
+            Fences::HandedOn => None,
+            Fences::Dropped(why) => Some(why.clone()),
+        };
+        let fences = match dropped {
+            None => fences,
+            Some(why) => {
+                if !fences.is_empty() {
+                    let line = format!(
+                        "senses: the fence {other} says each unit's cell runs in is dropped, so \
+                         {here}'s node judges each at the strictest: {why}"
+                    );
+                    self.sensing.tell(line);
+                }
+                BTreeMap::new()
+            }
+        };
         let asked = crate::wire::Request::RoomSenses {
             room: other,
             source,
@@ -9699,10 +9770,7 @@ impl<S: Store> End<S> {
             after,
             ask,
             opened: self.opened,
-            fences: match self.sensing.fences {
-                Fences::HandedOn => fences,
-                Fences::Dropped => BTreeMap::new(),
-            },
+            fences,
         };
         tokio::spawn(sensed_by_node(
             (node, here),
