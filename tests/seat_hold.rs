@@ -18,7 +18,7 @@ mod room;
 use room::roomed;
 
 /// The record the stand-in's node keeps of the hold its asker runs in.
-const OWN: &str = r#"{"id":"5e551011","command":["pi"],"folder":"/world/trees/own","holder":4141,"pid":4242,"since":"2026-12-08T05:00:00Z"}"#;
+const OWN: &str = r#"{"id":"5e551011","command":["pi"],"folder":"/basin/trees/own","holder":4141,"pid":4242,"since":"2026-12-08T05:00:00Z"}"#;
 
 /// What a node from before the ask answers it.
 const OLDER: &str = r#"{"Err":"not an ask of the worker socket: unknown variant `HeldOwn`, expected one of `Presence`, `Cells`"}"#;
@@ -175,7 +175,7 @@ fn holds(home: &Path, id: &str, since: &str) {
     let record = serde_json::json!({
         "id": id,
         "command": ["pi"],
-        "folder": "/world/trees/other",
+        "folder": "/basin/trees/other",
         "holder": std::process::id(),
         "pid": 4343,
         "since": since,

@@ -670,7 +670,7 @@ fn whole_for_its_own_alone(sessions: &[Value]) {
     );
     assert_eq!(
         another.pointer("/presence"),
-        Some(&json!({"cwd": "/world/trees/other"})),
+        Some(&json!({"cwd": "/basin/trees/other"})),
         "and where it works"
     );
 }
@@ -686,7 +686,7 @@ async fn a_session_in_a_hold_reads_the_cells_of_its_own_machine_alone() {
     own["wake"] = json!(crate::hold::wake(&dir.path().join("held"), "5e551011"));
     store.start_here("01a1", own, true);
     let mut another = presence("01b2", "OTHER1");
-    another["cwd"] = json!("/world/trees/other");
+    another["cwd"] = json!("/basin/trees/other");
     another["title"] = json!("Another Lane");
     another["said"] = json!("a word of its own");
     another["prompt"] = json!("what it was told");

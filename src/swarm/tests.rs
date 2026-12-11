@@ -373,14 +373,14 @@ fn titled_swarm() -> Swarm {
         realm: "work".to_owned(),
         teams: vec![
             team_of(
-                "DEPLOY",
-                "Deploy v3: How Harbour Ships",
+                "GALLEY",
+                "Galley v3: How Harbour Ships",
                 None,
                 &counted("quiet", 0, 1),
             ),
             team_of(
                 "HARBR2",
-                "Harbour Part Deux: Closures on MicroVMs",
+                "Harbour Tide Pool: Closures on MicroVMs",
                 None,
                 &counted("moving", 2, 0),
             ),
@@ -397,11 +397,11 @@ fn each_team_leads_with_its_short_name_and_the_list_says_how_to_type_one() {
         "work · 0 running",
         "",
         "                                          need you  stuck  moving  quiet",
-        "part-deux  Harbour Part Deux: Closures…                         2",
+        "tide-pool  Harbour Tide Pool: Closures…                         2",
         "Reef                                                            1",
-        "deploy     Deploy v3: How Harbour Ships                                1",
+        "galley     Galley v3: How Harbour Ships                                1",
         "",
-        "see a team by any part of its name: mycelium --realm work swarm part-deux",
+        "see a team by any part of its name: mycelium --realm work swarm tide-pool",
     ];
     assert_eq!(
         shown.lines().collect::<Vec<_>>(),
@@ -410,7 +410,7 @@ fn each_team_leads_with_its_short_name_and_the_list_says_how_to_type_one() {
     );
     assert_eq!(
         typed(&titled_swarm()),
-        ["part-deux", "reef", "deploy"],
+        ["tide-pool", "reef", "galley"],
         "what a shell completes, in the list's order"
     );
 }
@@ -418,19 +418,19 @@ fn each_team_leads_with_its_short_name_and_the_list_says_how_to_type_one() {
 #[test]
 fn a_short_name_finds_its_team_and_several_are_offered_by_theirs() {
     let swarm = titled_swarm();
-    let found = team(&swarm, "Part-Deux", &look()).expect("found by its short name");
+    let found = team(&swarm, "Tide-Pool", &look()).expect("found by its short name");
     assert!(
-        found.starts_with("Harbour Part Deux"),
+        found.starts_with("Harbour Tide Pool"),
         "the team it names: {found}"
     );
     assert_eq!(
         team(&swarm, "harbour", &look()),
-        Err("harbour could be deploy or part-deux".to_owned()),
+        Err("harbour could be galley or tide-pool".to_owned()),
         "each it could be, as it's typed"
     );
-    let words = team(&swarm, "part deux", &look()).expect("found by its words");
+    let words = team(&swarm, "tide pool", &look()).expect("found by its words");
     assert!(
-        words.starts_with("Harbour Part Deux"),
+        words.starts_with("Harbour Tide Pool"),
         "a short name's words, spaced as typed, find it too: {words}"
     );
 }

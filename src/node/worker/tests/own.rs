@@ -27,7 +27,7 @@ async fn a_lane_s_own_record_is_whole_by_its_hold_s_wake() {
     own["wake"] = json!(wake.to_str().expect("a wake"));
     store.start_here("01a1", own, true);
     let mut another = presence(ANOTHER, "OTHER1");
-    another["cwd"] = json!("/world/trees/other");
+    another["cwd"] = json!("/basin/trees/other");
     another["prompt"] = json!("what it was told");
     // Its own hold's wake, so a reader keeping any lane's whole that
     // says a wake at all is caught.
@@ -64,7 +64,7 @@ async fn a_lane_s_own_record_is_whole_by_its_hold_s_wake() {
         assert_eq!(another["since"], json!(started.to_string()), "{another}");
         assert_eq!(
             another.pointer("/presence"),
-            Some(&json!({"cwd": "/world/trees/other"})),
+            Some(&json!({"cwd": "/basin/trees/other"})),
             "its folder is read where a cell's is: {another}"
         );
         assert_eq!(another.get("id"), None, "and its id is left out");
