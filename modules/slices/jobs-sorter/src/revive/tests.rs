@@ -9,6 +9,7 @@ mod alone;
 mod cache;
 mod held;
 mod reads;
+mod wide;
 
 /// A fresh folder of the test's own, standing in for the jobs slice.
 fn folder(name: &str) -> PathBuf {
@@ -228,8 +229,8 @@ fn a_give_up_whose_room_cannot_be_read_asks_for_the_whole() {
     assert_eq!(
         reviver.said,
         [
-            "The kernel won't say how many bytes a page is, so each time kswapd gives up the \
-             jobs slice is asked for 1024 MiB, sized to nothing.",
+            "The kernel won't say how many bytes a page is, so each ask made when kswapd \
+             gives up is for 1024 MiB, sized to nothing.",
             "kswapd gave up reclaiming, how far short of its high marks can't be said of pages \
              of no known size, so the jobs slice gave back 1024 MiB to bring it back.",
         ],
@@ -643,8 +644,8 @@ fn each_look_says_its_lines_in_the_journal_and_keeps_none() {
     pageless.turn(&folder.as_path().join("no-such-file"), began, &mut journal);
     assert_eq!(
         String::from_utf8(journal).unwrap(),
-        "The kernel won't say how many bytes a page is, so each time kswapd gives up the jobs \
-         slice is asked for 1024 MiB, sized to nothing.\n",
+        "The kernel won't say how many bytes a page is, so each ask made when kswapd gives up \
+         is for 1024 MiB, sized to nothing.\n",
         "a look that can't read its text still says what there is to say"
     );
 }

@@ -43,12 +43,12 @@ pub(super) fn short() -> io::Result<()> {
 }
 
 /// Its answer to words it doesn't know, `EINVAL`.
-fn unknown() -> io::Result<()> {
+pub(super) fn unknown() -> io::Result<()> {
     Err(io::Error::from_raw_os_error(22))
 }
 
 /// Its answer to one who may not ask, `EACCES`.
-fn denied() -> io::Result<()> {
+pub(super) fn denied() -> io::Result<()> {
     Err(io::Error::from_raw_os_error(13))
 }
 

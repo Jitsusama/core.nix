@@ -79,7 +79,7 @@ const FLAGS: [(&str, &str); 33] = [
     ),
     (
         "--revive CGROUP",
-        "a cgroup that gives memory back when the kernel's reclaim gives up",
+        "a cgroup that gives memory back, after its parent's idle cache, when reclaim gives up",
     ),
     (
         "--door CGROUP",

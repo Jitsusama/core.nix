@@ -73,7 +73,8 @@
 //! slice is given back, as `src/leftovers.rs` says why and how.
 //!
 //! With `--revive`, a cgroup gives memory back when the kernel's reclaim
-//! thread gives up, as `src/revive.rs` says why and how.
+//! thread gives up, after the idle cache of the group that holds it, as
+//! `src/revive.rs` says why and how.
 //!
 //! With `--orchestrators`, a window holding a session others report to,
 //! as the mesh's presence folder there says, keeps a memory floor and is

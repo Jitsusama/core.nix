@@ -1214,13 +1214,18 @@ in
             "pi-conversation-"
             "--slots"
             "%t/pi-host"
-            # When the kernel's reclaim thread gives up, agents' work gives
-            # back what the node is short of, off its idle cache before
-            # its programs, then the rest of a gibibyte of idle cache, and
-            # off its programs no more than the node is short of by then,
-            # if that doesn't bring it back, and a gibibyte as it comes if
-            # that doesn't either; otherwise every program reclaims for
-            # itself until the OOM killer ends one.
+            # When the kernel's reclaim thread gives up, the account's
+            # whole service, the group this slice and every slice beside
+            # it sit in, gives back what the node is short of off its idle
+            # cache, whichever slice holds it, and agents' work what that
+            # leaves, off its programs too; then the rest of a gibibyte
+            # of idle cache, and off agents' programs no more than the
+            # node is short of by then, if that doesn't bring it back, and
+            # a gibibyte as it comes if that doesn't either. Otherwise
+            # every program reclaims for itself until the OOM killer ends
+            # one. The sorter takes that group to be the parent of the one
+            # named here (jobs-sorter/src/revive.rs), so a slice named
+            # here sits right under the account's manager.
             "--revive"
             "jobs.slice"
             # A Nix evaluation or build agents start runs at once while a
