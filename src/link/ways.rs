@@ -12,6 +12,8 @@
 //! Two machines that link say the ways they hold to each other, as
 //! [`Passing`] tells, which keeps what it hears here.
 
+pub(super) mod crossing;
+
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
