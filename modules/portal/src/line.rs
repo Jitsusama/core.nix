@@ -29,14 +29,17 @@
 //! scrolled, and at the right, muted and before all else there as
 //! his editor's line has them, how much is selected or which match
 //! the cursor is on, then how many others need him and how many are
-//! stuck. In Insert the right side says the same of the cells, and
-//! after it, muted, the chord that opens the next while another
-//! needs him: it counted the cell shown among them there and said
-//! where it stood, "2 of 7 need you", which made the line read two
-//! ways by who had the keys, and the order it stood in is the
-//! finder's list's to say (the design's ruling, 2026-12-11). It
-//! says nothing the desktop says (docs/design.md, One Home for Each
-//! Fact).
+//! stuck. The right side says the same of the cells whoever has
+//! the keys, as the right of his editor's line reads alike in every
+//! mode: in Insert it counted the cell shown among them and said
+//! where it stood, "2 of 7 need you", and then it named the chord
+//! that opens the next after the counts, and either way the part
+//! that says who needs him read one way in Insert and another out
+//! of it (Joel, 2026-12-11: "i don't like how the needs you part of
+//! the bar changes wheter i am in insert, normal or ex mode"). The
+//! order a cell stands in is the finder's list's to say, and the
+//! chord the leader's float's and the keys' list's. It says nothing
+//! the desktop says (docs/design.md, One Home for Each Fact).
 //!
 //! Under it lies one row more, as his editor's command line lies
 //! under its status line (Joel, 2026-12-11: "I also want the Ex line
@@ -48,8 +51,8 @@
 //!
 //! Short of room it gives way in one order, each thing going without a
 //! trace: the chord to Normal and how far back the cell is scrolled,
-//! then in Insert the chord to the next, then the counts' words (their
-//! marks and numbers stay), then the stuck count. The count that needs
+//! then the counts' words (their marks and numbers stay), then the
+//! stuck count. The count that needs
 //! him goes last of the counts, then which match or how much is
 //! selected, which outlasts them as it's what he asked for last, and
 //! the mode never: where he is goes whole, and no count is said in
@@ -130,10 +133,6 @@ pub struct Says<'a> {
     /// while the node isn't answering, since a count last heard is no
     /// count now.
     pub wanting: Option<(usize, usize)>,
-    /// The chord that opens the next cell that needs him from inside a
-    /// cell, and the verb it does, as the line names them in Insert;
-    /// none where no other cell that needs him could be opened.
-    pub onward: Option<(&'a str, &'a str)>,
     /// Words for the moment, in the counts' place, as parts the line
     /// joins: what a key with no meaning here would do instead, or the
     /// commands that could finish the one being typed.
@@ -180,13 +179,13 @@ pub(crate) fn standing_mark(standing: Standing) -> (&'static [&'static str], &'s
 #[derive(Clone, Copy, Default)]
 struct Given {
     /// 1 once the chord to Normal and how far back have gone, 2 the
-    /// chord to the next in Insert, 3 the counts' words.
+    /// counts' words.
     steps: u8,
     stuck: bool,
 }
 
 /// The steps taken before the stuck count gives way.
-const STEPS: u8 = 3;
+const STEPS: u8 = 2;
 
 /// The prompt of the line that asks where new work begins, in the
 /// place a command's colon has: what's typed after it is what
@@ -302,9 +301,7 @@ fn right(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
 
 /// What the right side tells of the cells: the counts, or the words in
 /// their place, a note for the moment or a node gone silent. The
-/// counts are the same whoever has the keys, and while they are the
-/// cell's the chord that opens the next that needs him follows them,
-/// which no key of Normal's is.
+/// counts are the same whoever has the keys.
 fn told(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     let text = Style::inked(theme.ink("text"));
     let muted = Style::inked(theme.ink("muted"));
@@ -353,15 +350,6 @@ fn told(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
             format!("{stuck} {more_stuck}stuck")
         };
         spans.push((words, text));
-    }
-    // A hint, so the first thing of the right side to give way, and
-    // said only beside the count of those it goes to.
-    let onward = says
-        .onward
-        .filter(|_| says.mode == Mode::Cell && needs > 0 && given.steps < 2);
-    if let Some((chord, verb)) = onward {
-        spans.push((separator(theme), muted));
-        spans.push((format!("{chord} {verb}"), muted));
     }
     spans
 }
@@ -592,7 +580,6 @@ mod tests {
             found: None,
             picked: None,
             wanting: Some((7, 2)),
-            onward: Some(("Alt+n", "next")),
             note: None,
             whole: false,
         }
@@ -615,23 +602,17 @@ mod tests {
     }
 
     #[test]
-    fn in_insert_it_names_the_mode_and_says_what_normal_says_then_the_key_onward() {
+    fn in_insert_it_names_the_mode_and_says_of_the_cells_what_normal_says() {
         let among = resting(Standing::NeedsYou);
         let line = at(80, &among);
-        assert_eq!(
-            parted(&line),
-            (
-                "INS",
-                "W 6 more need you \u{b7} ! 2 stuck \u{b7} Alt+n next"
-            )
-        );
+        assert_eq!(parted(&line), ("INS", "W 6 more need you \u{b7} ! 2 stuck"));
         // The cells are said as Normal says them, whichever the cell
-        // shown is, and the chord is all Insert adds.
+        // shown is, and Insert adds nothing to them.
         for standing in [Standing::NeedsYou, Standing::Stuck, Standing::Moving] {
             let normal = at(80, &standing_on(standing));
             assert_eq!(
                 parted(&at(80, &resting(standing))).1,
-                format!("{} \u{b7} Alt+n next", parted(&normal).1),
+                parted(&normal).1,
                 "over a cell that stands {standing:?}"
             );
         }
@@ -644,7 +625,7 @@ mod tests {
             80,
             "the count isn't at the line's right: {line:?}"
         );
-        // The only cell that needs him has no next to name, though
+        // The only cell that needs him isn't counted again, though
         // the stuck are said, and nothing wanting him leaves the mode
         // alone.
         let alone = Says {
@@ -657,10 +638,8 @@ mod tests {
             ..resting(Standing::Moving)
         };
         assert_eq!(at(80, &none), "INS");
-        // A build with neither chord names none, as does a window
-        // with no other cell it could open.
+        // A build with no chord to Normal names none.
         let unnamed = Says {
-            onward: None,
             leaves: None,
             ..among
         };
@@ -678,26 +657,23 @@ mod tests {
             parted(&at(80, &other)),
             (
                 "INS Ctrl+\\ Ctrl+N normal",
-                "W 6 more need you \u{b7} ! 2 stuck \u{b7} Alt+n next"
+                "W 6 more need you \u{b7} ! 2 stuck"
             )
         );
     }
 
     #[test]
-    fn in_insert_the_chord_to_normal_goes_first_then_the_one_onward_the_words_and_the_counts() {
+    fn in_insert_the_chord_to_normal_goes_first_then_the_words_and_the_counts() {
         let says = Says {
             leaves: Some("Ctrl+\\ Ctrl+N"),
             ..resting(Standing::NeedsYou)
         };
         let counts = "W 6 more need you \u{b7} ! 2 stuck";
-        let whole = format!("{counts} \u{b7} Alt+n next");
         assert_eq!(
-            [68, 67, 47, 46, 34, 33, 14, 13, 8, 7].map(|columns| at(columns, &says)),
+            [55, 54, 34, 33, 14, 13, 8, 7].map(|columns| at(columns, &says)),
             [
-                format!("INS Ctrl+\\ Ctrl+N normal  {whole}"),
-                format!("INS{}{whole}", " ".repeat(22)),
-                format!("INS  {whole}"),
-                format!("INS{}{counts}", " ".repeat(14)),
+                format!("INS Ctrl+\\ Ctrl+N normal  {counts}"),
+                format!("INS{}{counts}", " ".repeat(22)),
                 format!("INS  {counts}"),
                 format!("INS{}W 7 \u{b7} ! 2", " ".repeat(21)),
                 "INS  W 7 \u{b7} ! 2".to_owned(),
@@ -1571,7 +1547,7 @@ mod tests {
         let held = |column: u16| frame.get(column, 0).held.clone();
         assert_eq!(
             [held(0), held(59)],
-            [Held::Char('I'), Held::Char('t')],
+            [Held::Char('I'), Held::Char('k')],
             "the words don't start and end where the cell's own line does: {:?}",
             frame.row_text(0)
         );
