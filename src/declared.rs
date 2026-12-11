@@ -3981,6 +3981,48 @@ mod tests {
         );
     }
 
+    // A build from before the word reads none, and a later one may be
+    // told one it can't run: either way the machine cuts its trees
+    // still, and names no program for a folder of a sprout's own.
+    #[test]
+    fn what_makes_an_own_folder_misshapen_or_unsaid_leaves_the_cut_standing() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        for own in [
+            "",
+            r#", "own": 7"#,
+            r#", "own": null"#,
+            r#", "own": """#,
+            r#", "own": "own""#,
+            r#", "own": "bin/own""#,
+            r#", "own": ["/nix/store/own/bin/own"]"#,
+            r#", "own": {"program": "/nix/store/own/bin/own"}"#,
+        ] {
+            fs::write(
+                &file,
+                format!(
+                    r#"{{"reach": ["internet"], "outlives": [], "costs_money": true,
+                        "taints": [], "trees": {{"cut": "/nix/store/cut/bin/cut"{own}}}}}"#
+                ),
+            )
+            .expect("the configuration is written");
+            let said =
+                serde_json::to_value(read(&file).expect("it reads")).expect("it says itself");
+            assert_eq!(
+                said["trees"]["cut"], "/nix/store/cut/bin/cut",
+                "the way to cut a tree stands beside{own}"
+            );
+            assert!(
+                said["trees"].get("own").is_none(),
+                "and no program is named by{own}"
+            );
+            assert_eq!(
+                said["reach"][0], "internet",
+                "nor is the rest spoiled by{own}"
+            );
+        }
+    }
+
     // Whatever packs the machines that cost money drains the emptiest,
     // and no machine could say it must stay: the one a realm's builds
     // are signed on, or one holding work no other machine can take.

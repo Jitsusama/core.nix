@@ -197,3 +197,55 @@ async fn an_own_folder_that_isnt_made_leaves_the_lane_to_begin_where_it_would_ha
         "what the program said of its failing is kept before it: {said}"
     );
 }
+
+// A machine that declares no such program is as it was: the lane's
+// launcher is given no words of an own folder, and the lane begins in
+// its sessions' home with nothing made.
+#[tokio::test]
+async fn a_room_that_declares_none_begins_the_lane_in_its_sessions_home_as_before() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut room, given, cut) = a_room(dir.path(), "skiff");
+    runs_apart(&mut room, None);
+    let home = dir.path().join("worker");
+    let started = sprouts_none(&room).await;
+    assert_eq!(started.folder, home, "in its sessions' home");
+    assert_eq!(
+        fs::read_dir(&home).expect("read").count(),
+        0,
+        "and nothing is made there"
+    );
+    let words = within(&given);
+    assert!(
+        !words.iter().any(|word| word == "own"),
+        "its launcher's words hold none of an own folder's: {words:?}"
+    );
+    assert!(
+        !words.iter().any(|word| Path::new(word) == cut),
+        "nor cut a tree for a lane that names no zone: {words:?}"
+    );
+}
+
+// Where the node's own account runs its sessions the node makes the
+// folder itself, before anything stands in it, and the program a
+// machine declares is run by nothing.
+#[tokio::test]
+async fn a_node_whose_own_account_runs_its_sessions_makes_the_folder_itself() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _) = a_room(dir.path(), "skiff");
+    let own = dir.path().join("own");
+    declares_own(&room, Some(&own));
+    let home = dir.path().join("worker");
+    let started = sprouts_none(&room).await;
+    assert!(
+        started
+            .folder
+            .starts_with(home.join(crate::sprout::OWN_ROOT))
+            && started.folder.is_dir(),
+        "the node made its folder: {started:?}"
+    );
+    let words = within(&given);
+    assert!(
+        !words.iter().any(|word| Path::new(word) == own),
+        "and its launcher's words name no program to make one: {words:?}"
+    );
+}
