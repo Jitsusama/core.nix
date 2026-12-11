@@ -467,7 +467,7 @@ impl Guard {
                 at: tick.wall,
                 band: Band::Healthy,
                 path,
-                kind: "resumed".to_owned(),
+                kind: crate::journal::RESUMED.to_owned(),
                 size: 0,
                 outcome: match emptied {
                     Ok(()) => Outcome::Reclaimed,

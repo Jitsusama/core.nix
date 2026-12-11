@@ -7,7 +7,7 @@ use super::Guard;
 use super::surveying::{held_where_it_points, what_a_keep_holds, why_held};
 use crate::keeps::{Keeps, Stamp};
 use crate::pass::{Outcome, Reclaimer};
-use crate::plan::Candidate;
+use crate::plan::{Candidate, Key};
 use crate::survey::{Action, Offer};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
@@ -17,15 +17,18 @@ pub(super) struct KeptNow<R> {
     pub(super) inner: R,
     state: PathBuf,
     declared: BTreeMap<PathBuf, String>,
-    /// What a keep would hold of each candidate, by its path: the
-    /// folders to judge, and whether it is one of podman's prunes.
-    judged: HashMap<PathBuf, (Vec<PathBuf>, bool)>,
+    /// What a keep would hold of each candidate, by its path and
+    /// kind: the folders to judge, and whether it is one of podman's
+    /// prunes. By the path alone, an entry lying at a command's name
+    /// was judged on the command's folder, or the command at the
+    /// entry's path, so a keep just made on either held nothing.
+    judged: HashMap<Key, (Vec<PathBuf>, bool)>,
     /// The keeps as last read, and the file's stamp then: read again
     /// only once the file has changed, a pass taking thousands of files.
     read: Option<(Option<Stamp>, Keeps)>,
-    /// The candidates held here, by path, for the guard to tell from
-    /// those its pass tried: a command held never ran.
-    held: BTreeSet<PathBuf>,
+    /// The candidates held here, for the guard to tell from those
+    /// its pass tried: a command held never ran.
+    held: BTreeSet<Key>,
 }
 
 /// Whether a source made `offer`, as a survey judges only those by the
@@ -64,7 +67,7 @@ impl<R> KeptNow<R> {
                 {
                     folders.push(named.to_owned());
                 }
-                Some((offer.candidate.path.clone(), (folders, podman)))
+                Some((offer.candidate.key(), (folders, podman)))
             })
             .collect();
         KeptNow {
@@ -78,7 +81,7 @@ impl<R> KeptNow<R> {
     }
 
     /// The candidates held so far, which are then forgotten.
-    pub(super) fn take_held(&mut self) -> BTreeSet<PathBuf> {
+    pub(super) fn take_held(&mut self) -> BTreeSet<Key> {
         std::mem::take(&mut self.held)
     }
 
@@ -86,7 +89,7 @@ impl<R> KeptNow<R> {
     /// won't read hold everything a keep could, as a survey that can't
     /// read them offers nothing.
     fn held(&mut self, candidate: &Candidate) -> Option<String> {
-        let (folders, podman) = self.judged.get(&candidate.path)?;
+        let (folders, podman) = self.judged.get(&candidate.key())?;
         let stamp = crate::keeps::stamp(&self.state);
         if self.read.as_ref().is_none_or(|(read, _)| *read != stamp) {
             match crate::keeps::load(&self.state) {
@@ -115,7 +118,7 @@ impl<R: Reclaimer> Reclaimer for KeptNow<R> {
     fn reclaim(&mut self, candidate: &Candidate) -> Outcome {
         match self.held(candidate) {
             Some(why) => {
-                self.held.insert(candidate.path.clone());
+                self.held.insert(candidate.key());
                 Outcome::Kept(why)
             }
             None => self.inner.reclaim(candidate),

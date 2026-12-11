@@ -13,6 +13,37 @@ use disk_guard::band::Band;
 use disk_guard::config::Source;
 use disk_guard::keeps::keep;
 use std::fs;
+use std::path::Path;
+
+/// Has `source`'s command leave in the state folder under `root`, as
+/// it runs, the keeps file a keep on `kept` leaves: made beforehand in
+/// a state folder of its own, as `disk-guard keeps` would beside a
+/// pass.
+fn keeping_as_it_runs(mut source: Source, root: &Path, kept: &Path) -> Source {
+    let made = root.join("made");
+    fs::create_dir_all(&made).unwrap();
+    keep(&made, kept, "just kept", wall().floor()).unwrap();
+    if let Source::Producer { command, .. } = &mut source {
+        command[2] = format!(
+            "{} && cp {} {}",
+            command[2],
+            made.join("keeps.json").display(),
+            root.join("state/keeps.json").display()
+        );
+    }
+    source
+}
+
+/// What the journal says came of the `kind` offered at `path`: each
+/// outcome and its reason.
+fn came_of(home: &Home, path: &Path, kind: &str) -> Vec<(serde_json::Value, serde_json::Value)> {
+    home.journal()
+        .into_iter()
+        .filter(|line| line["path"] == path.to_str().unwrap() && line["kind"] == kind)
+        .filter(|line| line["outcome"].is_string())
+        .map(|line| (line["outcome"].clone(), line["reason"].clone()))
+        .collect()
+}
 
 /// A keep made while a pass works holds a folder the pass would
 /// delete, as it holds a command: a cache goes after the commands, so
@@ -26,22 +57,10 @@ fn a_keep_made_while_a_pass_works_holds_a_folder_it_would_delete() {
     fs::create_dir_all(&cache).unwrap();
     fs::write(cache.join("entry"), "refills").unwrap();
     fs::create_dir_all(root.join("work")).unwrap();
-    // The keeps file a keep on the cache leaves, made beforehand in a
-    // state folder of its own.
-    let made = root.join("made");
-    fs::create_dir_all(&made).unwrap();
-    keep(&made, &cache, "just kept", wall().floor()).unwrap();
     let marker = root.join("ran");
     let mut config = nearly_full(&home);
-    let mut first = band_run(&marker, &root.join("work"), false);
-    if let Source::Producer { command, .. } = &mut first {
-        command[2] = format!(
-            "{} && cp {} {}",
-            command[2],
-            made.join("keeps.json").display(),
-            root.join("state/keeps.json").display()
-        );
-    }
+    let first = band_run(&marker, &root.join("work"), false);
+    let first = keeping_as_it_runs(first, &root, &cache);
     config.sources.insert("first".to_owned(), first);
     config.sources.insert(
         "cache".to_owned(),
@@ -55,12 +74,7 @@ fn a_keep_made_while_a_pass_works_holds_a_folder_it_would_delete() {
     home.guard(config)
         .step(&after(wall().floor(), 0.0), &CALM)
         .unwrap();
-    let of_cache: Vec<_> = home
-        .journal()
-        .into_iter()
-        .filter(|line| line["path"] == cache.to_str().unwrap() && line["outcome"].is_string())
-        .map(|line| (line["outcome"].clone(), line["reason"].clone()))
-        .collect();
+    let of_cache = came_of(&home, &cache, "cache");
     assert!(
         runs(&marker) == 1
             && cache.join("entry").exists()
@@ -68,6 +82,88 @@ fn a_keep_made_while_a_pass_works_holds_a_folder_it_would_delete() {
         "a cache kept since its survey was deleted, or the command that kept it ran {} times, \
          or the journal didn't say which keep held it: {of_cache:?}",
         runs(&marker)
+    );
+}
+
+/// What a keep made while a pass works holds is told by the offer's
+/// kind as well as its path, since a folder may lie at a command's
+/// very name. Told by the path alone, the folder was judged where
+/// the command runs, so a keep made on it as the pass worked held
+/// nothing; or the command was judged at the folder, and the folder
+/// held then stood for the command too, which counted as never run
+/// and ran again at the next pass.
+#[test]
+fn a_keep_made_while_a_pass_works_holds_the_folder_at_a_commands_name_and_not_the_command() {
+    let home = Home::new();
+    let root = home.root.clone();
+    fs::create_dir_all(root.join("work")).unwrap();
+    // A cache at the very name of the command's candidate.
+    let cache = root.join("work#sweep");
+    fs::create_dir_all(&cache).unwrap();
+    fs::write(cache.join("entry"), "refills").unwrap();
+    let marker = root.join("ran");
+    let mut config = nearly_full(&home);
+    // The command keeps the cache as it runs, before the pass reaches
+    // the cache.
+    let sweep = band_run(&marker, &root.join("work"), false);
+    let sweep = keeping_as_it_runs(sweep, &root, &cache);
+    config.sources.insert("sweep".to_owned(), sweep);
+    config.sources.insert(
+        "cache".to_owned(),
+        Source::Cache {
+            path: cache.clone(),
+            from: Band::NearlyFull,
+            protocol: None,
+            rank: 5,
+        },
+    );
+    let start = wall().floor();
+    let mut guard = home.guard(config);
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    let first = runs(&marker);
+    // Within the hour a command run from a band waits.
+    guard.step(&after(start, 600.0), &CALM).unwrap();
+    let of_cache = came_of(&home, &cache, "cache");
+    assert!(
+        first == 1
+            && runs(&marker) == 1
+            && cache.join("entry").exists()
+            && of_cache.first() == Some(&("kept".into(), held_by(&cache).into())),
+        "a cache at a command's name, kept as the command ran, was deleted; or the command \
+         ran {first} times at the first pass and {} by the next, held for the cache's keep \
+         or counted as never run; or the journal didn't say which keep held the cache: \
+         {of_cache:?}",
+        runs(&marker)
+    );
+}
+
+/// A plan lists each thing a pass would take as the offer it is, told
+/// by its kind: found by the path alone, an entry lying at a command's
+/// very name and the command were both listed as the first of the two.
+#[test]
+fn a_plan_lists_an_entry_and_the_command_at_its_name_each_as_itself() {
+    let home = Home::new();
+    let work = home.root.join("scratch/plain");
+    fs::create_dir_all(&work).unwrap();
+    let entry = home.cold_scratch("plain#sweep");
+    let mut config = nearly_full(&home);
+    let sweep = band_run(&home.root.join("ran"), &work, true);
+    config.sources.insert("sweep".to_owned(), sweep);
+    let (_, plans) = home
+        .guard(config)
+        .preview(&tick(), Some(Band::NearlyFull), None, true)
+        .unwrap();
+    let mut kinds: Vec<&str> = plans
+        .iter()
+        .flat_map(|plan| &plan.taken)
+        .filter(|taken| taken.path == entry)
+        .map(|taken| taken.class.kind())
+        .collect();
+    kinds.sort_unstable();
+    assert_eq!(
+        kinds,
+        ["producer", "scratch"],
+        "a plan listed an entry and the command at its name as one of the two, twice"
     );
 }
 
@@ -103,6 +199,62 @@ fn a_command_a_keep_held_as_its_pass_reached_it_runs_once_the_keep_is_let_go() {
          guard remembers these as run: {}",
         runs(&root.join("ran")),
         memory["ran"]
+    );
+}
+
+/// What a pass did is noted by the offer it did it for, told by its
+/// kind as well as its path. Found by the path alone, an entry taken
+/// at a command's very name and the command were each noted as the
+/// first of the two offered: as the command, one a keep held that
+/// pass, which never ran, counted as run and waited its hour with the
+/// keep let go; as the entry, one that ran counted as never run and
+/// ran again at the next pass.
+#[test]
+fn an_entry_taken_at_a_commands_name_and_the_command_are_each_noted_as_itself() {
+    // How often the command ran at its first pass and by the pass ten
+    // minutes on, within the hour a command run from a band waits, and
+    // whether the entry at its name was taken: with the command held
+    // at the first pass by a keep let go before the second, or free.
+    let ran = |held: bool| {
+        let home = Home::new();
+        let root = home.root.clone();
+        let work = root.join("scratch/plain");
+        fs::create_dir_all(&work).unwrap();
+        fs::create_dir_all(root.join("other")).unwrap();
+        // An entry at the very name of the command's candidate.
+        let entry = home.cold_scratch("plain#sweep");
+        let marker = root.join("ran");
+        let mut config = nearly_full(&home);
+        if held {
+            // Another command keeps this one's folder as it runs,
+            // before the pass reaches this one.
+            let first = band_run(&root.join("ran-first"), &root.join("other"), false);
+            let first = keeping_as_it_runs(first, &root, &work);
+            config.sources.insert("first".to_owned(), first);
+        }
+        let sweep = band_run(&marker, &work, false);
+        config.sources.insert("sweep".to_owned(), sweep);
+        let start = wall().floor();
+        let mut guard = home.guard(config);
+        guard.step(&after(start, 0.0), &CALM).unwrap();
+        let first = runs(&marker);
+        if held {
+            fs::remove_file(root.join("state/keeps.json")).unwrap();
+        }
+        guard.step(&after(start, 600.0), &CALM).unwrap();
+        (first, runs(&marker), !entry.exists())
+    };
+    assert_eq!(
+        ran(true),
+        (0, 1, true),
+        "a command a keep held, an entry at its name taken that pass, didn't run once the \
+         keep was let go, noted as run for the entry"
+    );
+    assert_eq!(
+        ran(false),
+        (1, 1, true),
+        "a command that ran, an entry at its name taken that pass, ran again within its \
+         hour, noted as the entry"
     );
 }
 

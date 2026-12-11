@@ -258,7 +258,7 @@ pub struct Guard {
     /// What a reach cut short at its length judged, by the filesystem it
     /// reached on, so the next reach there takes up from where it stopped
     /// rather than judging the same again.
-    reached_short: BTreeMap<u64, BTreeSet<PathBuf>>,
+    reached_short: BTreeMap<u64, BTreeSet<crate::plan::Key>>,
     /// The step whose upkeep passes are being judged, by its wall clock,
     /// and whether the upkeep before them had gone unheard, so each of
     /// them is judged against that and not against the one before it.
@@ -282,7 +282,7 @@ pub struct Guard {
     /// as written again while it was cleared has been emptied once, and a
     /// second pass would empty what its owner just wrote. The next round
     /// tries again.
-    tried: BTreeSet<PathBuf>,
+    tried: BTreeSet<crate::plan::Key>,
     /// Whether a batch from the listing held was refused as stale. Builds
     /// root again what a listing called dead, on 28 October 538 roots
     /// reaching into one batch of 2,000 two minutes after it was made, so
