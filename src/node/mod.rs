@@ -32335,6 +32335,8 @@ mod tests {
     pub(in crate::node) mod carried;
     // And a carry a room's seat asks of itself.
     mod carries_itself;
+    // And a share of a quest made there that a seat asks of its node.
+    mod shares_quest;
     // And the fence such a seat is judged by for what it senses.
     mod lane_fenced;
     // And one the person asks of a room's seat, for the room beside.
