@@ -61826,37 +61826,50 @@ mod tests {
     // a later keep though its sayer had ended meanwhile, to a far
     // end holding no presence for it by then, and was remembered no
     // more. It waits for its sayer's presence to be said anew.
+    //
+    // Two keeps' worth and one are owed, and what went while the
+    // sayer lived is counted to where the link says it ended: one
+    // worth goes as its presence is said, and a keep may come before
+    // this ends it. An act of the share runs by the machine's clock
+    // while this moves the link's on, so a keep it kept waiting
+    // comes as it ends, and the pass after says a second worth, the
+    // sayer living still. On 11 December 2026 a loaded room's link
+    // said the two hundred and first of 201 so, and the case took a
+    // line that went behind a living sayer for one that went behind
+    // none.
     #[tokio::test(start_paused = true)]
     async fn a_line_owed_again_whose_sayer_ended_waits_for_its_presence_anew() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = skiff_among_rooms();
-        let ahead = lines_of_ebb(&skiff, 201);
+        let ahead = lines_of_ebb(&skiff, 401);
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
-        let heard = keeps_until_went(&mut lines, &ahead, 201).await;
-        assert_eq!(times_in_all(&heard, &ahead), 201, "each went once");
+        let heard = keeps_until_went(&mut lines, &ahead, 401).await;
+        assert_eq!(times_in_all(&heard, &ahead), 401, "each went once");
 
         skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
-        until_went(&mut lines, &ahead, 200).await;
+        let mut lived = until_went(&mut lines, &ahead, 200).await;
         skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), false);
-        let heard = through_keeps(&mut lines, 2).await;
         let ended =
             |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "ebb002");
+        lived.extend(heard_until(&mut lines, ended).await);
+        let went = times_in_all(&lived, &ahead);
         assert!(
-            heard.iter().any(ended),
-            "its sayer was said ended: {heard:?}"
+            (200..401).contains(&went),
+            "a keep's worth or two went behind its sayer, living, and some are owed still: {went}"
         );
+        let heard = through_keeps(&mut lines, 2).await;
         assert_eq!(
             times_in_all(&heard, &ahead),
             0,
-            "the line still owed went behind no presence, its sayer ended: {heard:?}"
+            "a line still owed went behind no presence, its sayer ended: {heard:?}"
         );
 
         skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
-        let heard = through_keeps(&mut lines, 2).await;
+        let heard = keeps_until_went(&mut lines, &ahead, 401 - went).await;
         assert_eq!(
             times_in_all(&heard, &ahead),
-            1,
-            "it went behind its sayer's presence, said anew: {heard:?}"
+            401 - went,
+            "each still owed went once behind its sayer's presence, said anew"
         );
     }
 
