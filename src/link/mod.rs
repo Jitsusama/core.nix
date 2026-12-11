@@ -61999,6 +61999,49 @@ mod tests {
         }
     }
 
+    // KP0L6A's row on the cure (6f6327c4), 11 December 2026, read
+    // against the end that refuses: a room's line is refused, as
+    // one a session living elsewhere answers to, only where such a
+    // session HOLDS the name: it stands and its own word says no
+    // end. Where the one other answerer has ended, that end takes
+    // the line as its sender's last words. A catch-up left it all
+    // the same, to a machine with no session to say it, so the line
+    // of a seat that ended here and was swept, under a name a seat
+    // of another machine answered to and ended under too, was said
+    // by no machine.
+    #[tokio::test(start_paused = true)]
+    async fn a_catch_up_says_a_line_whose_only_other_answerer_ended() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for far in [SIBLING, HOME] {
+            let before = crate::lines::said().len();
+            let kept = dir.path().join(far.machine);
+            let (_, said, went) = caught_up_past_an_end(&kept, far).await;
+            assert_eq!(
+                went,
+                [0, 1, 3],
+                "{}: a line under an address its one other answerer ended under goes, \
+                 once, with its own and one none answers to",
+                far.machine
+            );
+            let told = format!(
+                "skiff said {} none of 1 lines kept here with no word of a link they were \
+                 heard over: only sessions of other machines answer to the names they were \
+                 said under, as the presences held here say, so each is its sender's \
+                 machine's to say; the first is {} as lane-e1",
+                far.machine, said[2]
+            );
+            assert_eq!(
+                said_past(
+                    before,
+                    "kept here with no word of a link they were heard over"
+                ),
+                [told],
+                "{}: the log counts the one left, and names it",
+                far.machine
+            );
+        }
+    }
+
     /// How many times `heard` carries the message `id`.
     fn times(heard: &[Frame], id: &str) -> usize {
         heard.iter().filter(|frame| message_of(frame, id)).count()
