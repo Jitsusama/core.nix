@@ -2,3 +2,4 @@
 //! folder for each thing asked, as the folder's note lists them.
 
 pub(super) mod senses;
+pub(super) mod talks;
