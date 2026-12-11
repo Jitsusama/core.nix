@@ -25,5 +25,7 @@
   gone since the count said only where it stands clear of the water, the line and the line's
   words; and the rows, the sum, the log with each drive followed by its name, swap-out said
   once and no day after today, and the stores, with every word of a record drawn as words,
-  none closing the attribute it is written in, and nothing that is no size drawn as one
+  none closing the attribute it is written in, nothing that is no size drawn as one, and no
+  crate stowed and nothing drawn at no number for a record that divides nothing while its
+  classes are counted
 ''

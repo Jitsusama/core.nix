@@ -139,13 +139,20 @@ function stowed(account: Account, wide: number, tall: number): readonly Crate[] 
   return [...crates, ...tiered(cargo, wide, floor, perByte * shrunk(account))];
 }
 
-/** The crates over the ballast, tier on tier up from `floor`, at `perByte` pixels a byte. */
+/**
+ * The crates over the ballast, tier on tier up from `floor`, at `perByte` pixels a byte:
+ * none where that is nothing or no number, as of a record that divides nothing while its
+ * classes are counted, since a crate drawn to no scale has no place and no size to write.
+ */
 function tiered(
   cargo: readonly Cargo[],
   wide: number,
   from: number,
   perByte: number,
 ): readonly Crate[] {
+  if (!(perByte > 0)) {
+    return [];
+  }
   const crates: Crate[] = [];
   let floor = from;
   const rest = cargo.filter((row) => row.kind !== "own" && row.holds > 0);

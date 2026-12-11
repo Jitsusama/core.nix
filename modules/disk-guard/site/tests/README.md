@@ -139,8 +139,10 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
 - `strays.test.ts` tries what may never reach the page, over everything
   it draws of an account with every fold open: a record's words as
   markup, a double quote of theirs closing an attribute among it,
-  something that is no size reckoned with as one, and a path or a
-  folder's name an older daemon tells.
+  something that is no size reckoned with as one, a record that divides
+  nothing while its classes are counted, which stows no crate and draws
+  nothing at no number, and a path or a folder's name an older daemon
+  tells.
 - `drawn.ts` is no test: it gives those three what they share, a row by
   its name, the day's log of its drives and markup read as words.
 - `day.ts` is no test: it gives those tests the day in
