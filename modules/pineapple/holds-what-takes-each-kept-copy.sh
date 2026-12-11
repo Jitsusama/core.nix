@@ -31,13 +31,14 @@ readonly unasked="mycelium: this machine's node couldn't be asked: no node is he
 # Stands a stand-in for mycelium at $work/NAME, which notes the words
 # it is asked with and ends STATUS having printed OUT and said ERR.
 stand_in() {
-  local at="$work/$1"
+  local at="$work/$1" shell
+  shell=$(command -v bash)
   printf '%s' "$2" >"$at.status"
   printf '%s' "$3" >"$at.out"
   printf '%s' "$4" >"$at.err"
   : >"$at.asked"
   {
-    echo "#!$(command -v bash)"
+    echo "#!${shell}"
     cat <<'STANDS'
 printf '%s\n' "$*" >>"$0.asked"
 cat "$0.out"
