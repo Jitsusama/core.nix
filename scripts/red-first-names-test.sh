@@ -1443,6 +1443,27 @@ RED_FIRST_CARGO="${work}/mute" expect 0 main words "${stood_none} 0 fail, 0 pass
   "and counted as not run, in a line that says none ran"
 RED_FIRST_CARGO="${work}/mute" unsaid main words "changed ran on main's code" \
   "a run in which no test that stood ran doesn't say they ran"
+# Two tests of one name whose results disagree ran, and have no one
+# result: the last line says neither that they ran as judged nor
+# that none ran.
+printf '#!%s\n' "${BASH}" > "${work}/split"
+cat >> "${work}/split" << 'EOF'
+echo "   Compiling stand-in v0.1.0 ($(pwd -P))"
+echo "test tests::still ... ok"
+echo "test other::still ... FAILED"
+echo "test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out"
+EOF
+chmod +x "${work}/split"
+RED_FIRST_CARGO="${work}/split" expect 0 main words \
+  "stood, changed, no one result on main's code: still" \
+  "one whose name ran twice and disagreed is said as having no one result"
+stood_split="so none is judged red first: those that stood and a \`test\` commit"
+stood_split+=" changed were asked of main's code, and none said one result. Named by"
+stood_split+=" the plain reading alone: 0. Tests that stood, changed: 1. On main's code"
+RED_FIRST_CARGO="${work}/split" expect 0 main words "${stood_split} 0 fail, 0 pass, 1 not run." \
+  "and the last line says none said one result"
+RED_FIRST_CARGO="${work}/split" unsaid main words "and none ran" \
+  "where it doesn't say none ran"
 
 # A run in which cargo ran no test at all says nothing of a test
 # that stood, and ends 2 with cargo's own words, as it does where a
@@ -1460,9 +1481,27 @@ RED_FIRST_CARGO="${work}/unbegun" expect 2 main words \
   "error: failed to get the stand-in as a dependency" \
   "with cargo's own words"
 RED_FIRST_CARGO="${work}/unbegun" expect 2 main words \
-  "Next: cargo ran no test at all." "and with what to do next"
+  "Next: no test program said a result:" "and with what to do next"
 RED_FIRST_CARGO="${work}/unbegun" unsaid main words "no one result on main's code" \
   "and is said as no test the build left out"
+# A test program that ended before it said a result, the only one
+# the run held, ends the run 2 the same way, and what to do next
+# doesn't say cargo ran no test: it ran one.
+printf '#!%s\n' "${BASH}" > "${work}/dies"
+cat >> "${work}/dies" << 'EOF'
+echo "   Compiling stand-in v0.1.0 ($(pwd -P))"
+echo "running 1 test"
+echo "error: test failed, to rerun pass \`--lib\`"
+echo "Caused by: process didn't exit successfully (signal: 6, SIGABRT: process abort signal)"
+EOF
+chmod +x "${work}/dies"
+RED_FIRST_CARGO="${work}/dies" expect 2 main words \
+  "Can't judge: the run said no test's result" \
+  "a run whose one test program ended before a result ends the run 2"
+RED_FIRST_CARGO="${work}/dies" expect 2 main words "SIGABRT: process abort signal" \
+  "with cargo's own words of how it ended"
+RED_FIRST_CARGO="${work}/dies" unsaid main words "cargo ran no test at all" \
+  "and isn't told that cargo ran no test"
 
 # Main's code that doesn't build with the test as changed ends the
 # run 2, as it does where a test is added: a test changed to name

@@ -3184,7 +3184,7 @@ ends() {
 }
 ends compiles fixed-build "Next: a test must build on the code its change starts from." \
   "a tree that doesn't compile ends saying what its test commit needs"
-RED_FIRST_CARGO="${work}/no-such-cargo" ends main red "Next: cargo ran no test at all." \
+RED_FIRST_CARGO="${work}/no-such-cargo" ends main red "Next: no test program said a result:" \
   "a cargo that never runs ends saying how to hear cargo's own words"
 git checkout -q -b silent main
 add_test holds '#[test]'
