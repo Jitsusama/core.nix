@@ -74,8 +74,9 @@ fn share(part: u64, whole: u64) -> String {
 }
 
 /// Since when the account's guard owes a measure of what holds the
-/// disks, in wall seconds, as its memory keeps it, in one read of that
-/// file. It's `answer`'s own figure, and for seeing that it moved, as
+/// disks for a disk short of room, in wall seconds, in one read of
+/// its memory: none where it owes one for a clear by hand alone, as
+/// its own status has it. It's `answer`'s own figure, and for seeing that it moved, as
 /// `used_at_a_glance` is for a disk: the guard saves its memory every
 /// five minutes whatever changed in it, so the file moving says
 /// nothing, and it is none of `kept_files`.
@@ -90,7 +91,11 @@ pub fn owed_at_a_glance(env: &Env) -> Option<f64> {
     // nothing it can say, as one that never ran is.
     let memory = std::fs::read(env.state.join(crate::state::MEMORY)).ok()?;
     let memory: Value = serde_json::from_slice(&memory).ok()?;
-    memory["holders_owed"]["since"].as_f64()
+    // One owed for a clear alone is no debt to say, as the guard's
+    // own status has it: its folder's mark says it.
+    let owed = &memory["holders_owed"];
+    let for_clear = owed["for_clear"].as_bool().unwrap_or(false);
+    owed["since"].as_f64().filter(|_| !for_clear)
 }
 
 /// Each day's most swap, as the answer's `swap_peaks` holds them.

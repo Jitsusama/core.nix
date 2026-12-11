@@ -3,7 +3,7 @@ use disk_guard::activity::Use;
 use disk_guard::anchor::Dir;
 use disk_guard::config::Config;
 use disk_guard::holders::{
-    Kind, LastMeasure, MOVED, Offered, Offers, Place, Sized, due, holders, mark, places,
+    Kind, LastMeasure, MOVED, Offered, Offers, Place, Sized, holders, mark, places,
 };
 use disk_guard::keeps::{Keep, Keeps};
 use disk_guard::ledger::{Grown, Growth, Noted};
@@ -457,6 +457,7 @@ fn a_kept_holder_says_his_reason_and_says_the_guard_s_own_once_let_go() {
 fn offered(path: &str, size: u64, now: bool) -> Offered {
     Offered {
         path: PathBuf::from(path),
+        kind: "target",
         size,
         now,
     }
@@ -687,6 +688,11 @@ fn last() -> LastMeasure {
         sources: None,
         asked: false,
     }
+}
+
+/// Whether a measure is due where no clear waits unread.
+fn due(last: Option<&LastMeasure>, now: f64, used: &BTreeMap<u64, u64>) -> bool {
+    disk_guard::holders::due(last, now, used, false)
 }
 
 #[test]

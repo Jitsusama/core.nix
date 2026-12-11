@@ -239,6 +239,10 @@ fn at_home(
 /// in for the journal's.
 const JOURNAL: &str = "journal";
 
+/// What a command a pi session ran carries in its environment, and
+/// so these cases too where a session runs them.
+const A_SESSION_S: [&str; 3] = ["PI_BASH_CALL", "SUBAGENT_SUPERVISOR", "SUBAGENT_RUN_ID"];
+
 fn started(term: &str, named: &[&str], node: StandIn, home: Folder) -> Running {
     let runtime = home.0.join("run");
     let tools = home.0.join("bin");
@@ -257,6 +261,15 @@ fn started(term: &str, named: &[&str], node: StandIn, home: Folder) -> Running {
         &after,
         "sh",
         "env",
+        // A session that runs these cases marks all it starts, and the
+        // portal opens no cell of its choosing for one: here it's run
+        // as Joel runs it.
+        "-u",
+        A_SESSION_S[0],
+        "-u",
+        A_SESSION_S[1],
+        "-u",
+        A_SESSION_S[2],
         &format!("HOME={}", home.0.display()),
         &format!("PATH={}:{path}", tools.display()),
         &format!("SOCKET_GIVEN={}", node.socket.display()),
@@ -1566,12 +1579,18 @@ fn the_leader_s_verbs_float_once_it_has_waited_and_one_of_them_closes_the_window
 
 /// Runs the portal with no terminal, and gives its code and what it said.
 fn typed_blind(words: &[&str]) -> (Option<i32>, String) {
-    let ran = Command::new(PORTAL)
-        .args(words)
-        .env("NO_COLOR", "1")
-        .stdin(Stdio::null())
-        .output()
-        .expect("the portal runs");
+    typed_blind_by(words, None)
+}
+
+/// Runs the portal with no terminal as a command of a pi session's
+/// does, one of its names set to a value, or with none as Joel does.
+fn typed_blind_by(words: &[&str], set: Option<(&str, &str)>) -> (Option<i32>, String) {
+    let mut portal = Command::new(PORTAL);
+    portal.args(words).env("NO_COLOR", "1").stdin(Stdio::null());
+    for carried in A_SESSION_S {
+        portal.env_remove(carried);
+    }
+    let ran = portal.envs(set).output().expect("the portal runs");
     (
         ran.status.code(),
         String::from_utf8_lossy(&ran.stderr).into_owned(),
@@ -1601,5 +1620,25 @@ fn it_refuses_a_line_it_can_t_open_a_window_for() {
             !said.contains("Return closes"),
             "{words:?} held its end with no terminal: {said}"
         );
+    }
+}
+
+#[test]
+fn it_chooses_no_cell_for_a_command_a_pi_session_ran() {
+    for mark in A_SESSION_S {
+        // The launcher's own line, run by a session's command.
+        let (code, said) = typed_blind_by(&["--hold", "--wait"], Some((mark, "1")));
+        assert_eq!(code, Some(64), "{mark} ended otherwise: {said}");
+        assert!(
+            said.contains("names no cell") && said.contains(mark),
+            "{mark} said: {said}"
+        );
+        assert!(!said.contains("Return closes"), "{mark} held it: {said}");
+        // A cell named is past that, at what it's refused for next.
+        let (_, said) = typed_blind_by(&["gate"], Some((mark, "1")));
+        assert!(said.contains("draws on a terminal"), "{mark} said: {said}");
+        // A name set to nothing is one not set.
+        let (_, said) = typed_blind_by(&[], Some((mark, "")));
+        assert!(said.contains("draws on a terminal"), "{mark} said: {said}");
     }
 }

@@ -7,11 +7,18 @@
 //! a machine he isn't at, where a page opened would open for nobody,
 //! and with no display there's nothing to open it in: the window then
 //! says the address, which his terminal opens under the mouse.
+//!
+//! A file on another machine is copied out of its quest's folder
+//! here first (looks/whole.rs), on the same thread, and the copy is
+//! what the opener is handed: a copy that can't be made opens
+//! nothing and says why.
 
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Sender};
 use std::thread;
+
+use crate::looks::whole::{Whole, fetched};
 
 /// The most letters of an address handed to the opener: one longer
 /// is said and not opened.
@@ -31,11 +38,14 @@ pub fn here(set: impl Fn(&str) -> Option<String>) -> Option<&'static str> {
     (named("WAYLAND_DISPLAY") || named("DISPLAY")).then_some("xdg-open")
 }
 
-/// One address to open, and the program that opens it.
+/// One address to open, and the program that opens it; or the
+/// whole file `target` names on another machine, which is copied
+/// out here and the copy opened.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Open {
     pub with: &'static str,
     pub target: String,
+    pub whole: Option<Whole>,
 }
 
 /// How opening an address went: why not, where it didn't.
@@ -48,10 +58,25 @@ pub struct Opened {
 /// Starts the thread that opens each address sent it, in the order
 /// sent, and says how each went.
 pub fn opening(heard: impl Fn(Opened) + Send + 'static) -> Sender<Open> {
+    opening_by(fetched, heard)
+}
+
+/// The thread `opening` starts, a whole file copied here by `copy`,
+/// which gives where the copy is or why there is none.
+fn opening_by(
+    copy: fn(&Whole) -> Result<String, String>,
+    heard: impl Fn(Opened) + Send + 'static,
+) -> Sender<Open> {
     let (said, all) = mpsc::channel::<Open>();
     thread::spawn(move || {
-        for Open { with, target } in all {
-            let went = run(Command::new(with), &target);
+        for Open {
+            with,
+            target,
+            whole,
+        } in all
+        {
+            let handed = whole.map_or_else(|| Ok(target.clone()), |whole| copy(&whole));
+            let went = handed.and_then(|handed| run(Command::new(with), &handed));
             heard(Opened { target, went });
         }
     });
@@ -161,12 +186,14 @@ mod tests {
             let sent = opens.send(Open {
                 with: "true",
                 target: target.to_owned(),
+                whole: None,
             });
             assert!(sent.is_ok(), "the thread had gone");
         }
         let sent = opens.send(Open {
             with: "false",
             target: "three".to_owned(),
+            whole: None,
         });
         assert!(sent.is_ok(), "the thread had gone");
         drop(opens);
@@ -177,5 +204,40 @@ mod tests {
             .collect();
         assert_eq!(went, [("one", true), ("two", true), ("three", false)]);
         assert_eq!(heard[2].went, Err("false ended with 1".to_owned()));
+    }
+
+    #[test]
+    fn a_whole_file_is_opened_by_its_copy_and_not_at_all_where_none_was_made() {
+        // A copier standing in: a file of one quest is copied to a
+        // place of this machine's, and one of another can't be.
+        fn copy(whole: &Whole) -> Result<String, String> {
+            let made = whole.quest == "U30BT9";
+            let copied = made.then(|| "a-copy-here".to_owned());
+            copied.ok_or_else(|| "it isn't here yet".to_owned())
+        }
+        let (says, said) = channel();
+        let opens = opening_by(copy, move |opened| {
+            // The test has gone where nothing reads it.
+            let _ = says.send(opened);
+        });
+        // `test` ends well given a word and badly given none, so it
+        // tells the copy's place from the look's own target, which
+        // is nothing here.
+        for quest in ["U30BT9", "ELSE00"] {
+            let whole = Some(Whole {
+                quest: quest.to_owned(),
+                path: "plan.md".to_owned(),
+                sum: "0".repeat(64),
+            });
+            let sent = opens.send(Open {
+                with: "test",
+                target: String::new(),
+                whole,
+            });
+            assert!(sent.is_ok(), "the thread had gone");
+        }
+        drop(opens);
+        let went: Vec<_> = said.iter().map(|opened| opened.went).collect();
+        assert_eq!(went, [Ok(()), Err("it isn't here yet".to_owned())]);
     }
 }

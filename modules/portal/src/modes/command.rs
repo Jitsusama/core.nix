@@ -178,6 +178,9 @@ pub(super) struct Completing {
     /// How far into each line written the word being finished
     /// begins: what the menu over the line lists each by.
     pub(super) from: usize,
+    /// How much of each line written, at its end, stood after the
+    /// caret as the first was written, and stands there still.
+    pub(super) tail: usize,
     pub(super) offered: Vec<Offer>,
     pub(super) at: usize,
 }
@@ -278,15 +281,19 @@ impl Modes {
     /// Writes the line he ran before the one written, or after it,
     /// and the menu over the line as it now reads. What Tab wrote
     /// is the line as typed by then, as at any key but the menu's.
+    /// The lines gone through begin as the line does up to the
+    /// caret, as in his editor, where Down past the newest writes
+    /// that much of it back.
     fn recalled(&mut self, back: bool, every: bool) -> Vec<Does> {
         self.completing = None;
-        // A line written whole has the caret at its end.
-        self.caret.ends();
         let Mode::Command(typed) = &mut self.mode else {
             return vec![];
         };
-        if let Some(line) = self.history.recall(typed, back, every) {
+        let begins = typed[..self.caret.at(typed)].to_owned();
+        if let Some(line) = self.history.recall(&begins, back, every) {
             *typed = line;
+            // A line written whole has the caret at its end.
+            self.caret.ends();
         }
         self.note = None;
         vec![]
@@ -296,11 +303,10 @@ impl Modes {
     /// before: a command's whole name while the name is being typed,
     /// after `:b` or `:bd` a buffer, and after `:e` any cell, which
     /// the window is asked for since it holds them. Any other line
-    /// has nothing to finish it.
+    /// has nothing to finish it. What's finished is the word the
+    /// caret stands after, as in his editor: what follows the caret
+    /// stays as it was, and the caret is after the word written.
     pub(super) fn completes(&mut self, back: bool) -> Vec<Does> {
-        // What's finished is the line's end, wherever the caret
-        // stood in it: his editor finishes the word at the caret.
-        self.caret.ends();
         let Mode::Command(typed) = &self.mode else {
             return vec![];
         };
@@ -310,18 +316,22 @@ impl Modes {
             self.written();
             return vec![];
         }
-        let (name, rest) = split(typed.trim_start());
+        let (before, after) = typed.split_at(self.caret.at(typed));
+        let line = before.trim_start();
+        let (name, rest) = split(line);
         if rest.is_empty() {
+            let lead = &before[..before.len() - line.len()];
             let over = self.over.is_some();
             let offered = could(name)
                 .iter()
                 .map(|known| Offer {
-                    writes: known.whole.to_owned(),
+                    writes: format!("{lead}{}{after}", known.whole),
                     says: Vec::new(),
                     about: known.does(over),
                 })
                 .collect();
-            self.offer(0, offered, back);
+            let from = lead.len();
+            self.offer(from, offered, back);
             return vec![];
         }
         let Some((said, every)) = self.names_a_cell() else {
@@ -333,12 +343,14 @@ impl Modes {
     /// The name being typed after a command that takes a cell, and
     /// whether it takes every cell (`:e`) or a buffer alone (`:b`
     /// and `:bd`): what the window is asked with for those that
-    /// could finish it.
+    /// could finish it. The name is what's typed of it up to the
+    /// caret.
     fn names_a_cell(&self) -> Option<(String, bool)> {
         let Mode::Command(typed) = &self.mode else {
             return None;
         };
-        let (name, rest) = split(typed.trim_start());
+        let before = &typed[..self.caret.at(typed)];
+        let (name, rest) = split(before.trim_start());
         let named = COMMANDS.iter().find(|known| known.named_by(name));
         let every = match named.map(|known| known.runs) {
             Some(Runs::Edits) => true,
@@ -375,6 +387,7 @@ impl Modes {
         self.completing = Some(Completing {
             typed: typed.clone(),
             from,
+            tail: typed.len() - self.caret.at(typed),
             offered,
             at,
         });
@@ -398,7 +411,8 @@ impl Modes {
         let Mode::Command(typed) = &self.mode else {
             return;
         };
-        let (name, _) = split(typed.trim_start());
+        let (before, after) = typed.split_at(self.caret.at(typed));
+        let (name, _) = split(before.trim_start());
         let many = cells.len();
         let offered = cells
             .into_iter()
@@ -406,7 +420,7 @@ impl Modes {
             .map(|(nth, (address, called))| {
                 let which = format!("{} of {many}", nth + 1);
                 Offer {
-                    writes: format!("{name} {address}"),
+                    writes: format!("{name} {address}{after}"),
                     says: vec![called.clone(), which],
                     about: called,
                 }
@@ -1149,13 +1163,11 @@ mod tests {
     #[test]
     fn a_line_written_whole_has_the_caret_at_its_end_wherever_it_stood() {
         let (left, away) = (key(KeyCode::Left, NONE), key(KeyCode::Char('e'), CONTROL));
-        // Tab finishes the line's end, and the caret is after it.
+        let home = key(KeyCode::Home, NONE);
+        // Ctrl+E, with no menu written, goes to the line's end as
+        // his editor's does.
         let mut modes = typed_on("bu");
-        pressed(&mut modes, &[left.clone(), key(KeyCode::Tab, NONE)]);
-        assert_eq!((line(&modes), modes.caret()), ("buffer", 6));
-        // Ctrl+E puts the menu away, and with none written goes to
-        // the line's end as his editor's does.
-        pressed(&mut modes, from_ref(&away));
+        pressed(&mut modes, &[left.clone(), away.clone()]);
         assert_eq!((line(&modes), modes.caret()), ("bu", 2));
         pressed(&mut modes, &[key(KeyCode::Char('b'), CONTROL)]);
         assert_eq!(modes.caret(), 0);
@@ -1171,17 +1183,98 @@ mod tests {
         assert_eq!((line(&modes), modes.caret()), ("bu", 2));
         // A line he ran before is written with the caret after it.
         let mut modes = having_run();
-        pressed(&mut modes, &[letter(':'), letter('n'), letter('o'), left]);
+        pressed(
+            &mut modes,
+            &[letter(':'), letter('n'), letter('o'), left.clone()],
+        );
         pressed(&mut modes, &[key(KeyCode::Up, NONE)]);
         assert_eq!((line(&modes), modes.caret()), ("nosuch thing", 12));
+        // Down past the newest writes back what stood before the
+        // caret, and no more of the line, as his editor does.
+        pressed(&mut modes, &[key(KeyCode::Down, NONE)]);
+        assert_eq!((line(&modes), modes.caret()), ("n", 1));
+        // The lines gone through begin as the line does up to the
+        // caret, whatever follows it; one with none is left be.
+        let keys = [letter('b'), letter('z'), left.clone()];
+        pressed(
+            &mut modes,
+            &[home.clone(), key(KeyCode::Esc, NONE), letter(':')],
+        );
+        pressed(&mut modes, &keys);
+        pressed(&mut modes, &[key(KeyCode::Up, NONE)]);
+        assert_eq!((line(&modes), modes.caret()), ("b 2", 3));
+        pressed(
+            &mut modes,
+            &[key(KeyCode::Esc, NONE), letter(':'), letter('z')],
+        );
+        pressed(&mut modes, &[letter('b'), left, key(KeyCode::Up, NONE)]);
+        assert_eq!((line(&modes), modes.caret()), ("zb", 1));
         // A line opened anew has it at its end too, whatever the
         // last one left.
-        let home = key(KeyCode::Home, NONE);
         pressed(
             &mut modes,
             &[home, key(KeyCode::Esc, NONE), letter(':'), letter('q')],
         );
         assert_eq!((line(&modes), modes.caret()), ("q", 1));
+    }
+
+    // His editor, asked on 11 December 2026 (Neovim 0.12.6 with no
+    // configuration): `:bu x`, Left twice and Tab write the first
+    // command `bu` begins before ` x`, the caret after the command;
+    // Tab again writes the next there; Ctrl+E puts `bu x` back, the
+    // caret after `bu`; a letter after Ctrl+Y goes in at the caret;
+    // `:  bu x` keeps its spaces; and `:buffer` with the caret after
+    // `bu` has the command written before `ffer`.
+    #[test]
+    fn tab_finishes_the_word_the_caret_stands_after_and_what_follows_it_stays() {
+        let (left, tab) = (key(KeyCode::Left, NONE), key(KeyCode::Tab, NONE));
+        let twice = [left.clone(), left.clone()];
+        let mut modes = typed_on("bu x");
+        pressed(&mut modes, &twice);
+        pressed(&mut modes, from_ref(&tab));
+        assert_eq!((line(&modes), modes.caret()), ("buffer x", 6));
+        // The menu lists each by the word it writes and by what he
+        // typed of it, neither with what follows the caret.
+        let listed = |modes: &Modes| {
+            let menu = modes.suggested().expect("a menu over the line");
+            let words: Vec<String> = menu.rows.into_iter().map(|row| row.word).collect();
+            (words.join(" "), menu.sought, menu.from)
+        };
+        let both = ("buffer buffers".to_owned(), "bu".to_owned(), 0);
+        assert_eq!(listed(&modes), both);
+        pressed(&mut modes, from_ref(&tab));
+        assert_eq!((line(&modes), modes.caret()), ("buffers x", 7));
+        assert_eq!(listed(&modes), both);
+        // Ctrl+E puts the line back as typed, the caret where it
+        // was, and what Ctrl+Y keeps is typed on at the caret.
+        pressed(&mut modes, &[key(KeyCode::Char('e'), CONTROL)]);
+        assert_eq!((line(&modes), modes.caret()), ("bu x", 2));
+        let keeps = [tab.clone(), key(KeyCode::Char('y'), CONTROL), letter('!')];
+        pressed(&mut modes, &keeps);
+        assert_eq!((line(&modes), modes.caret()), ("buffer! x", 7));
+        // The spaces a line opens with stay, and a word is finished
+        // inside a longer one as it is before a space.
+        let mut modes = typed_on("  bu x");
+        pressed(&mut modes, &twice);
+        pressed(&mut modes, from_ref(&tab));
+        assert_eq!((line(&modes), modes.caret()), ("  buffer x", 8));
+        assert_eq!(listed(&modes).2, 2, "where the word begins");
+        let mut modes = typed_on("buffer");
+        pressed(&mut modes, &twice);
+        pressed(&mut modes, &twice);
+        pressed(&mut modes, from_ref(&tab));
+        assert_eq!((line(&modes), modes.caret()), ("bufferffer", 6));
+        // A cell's name is asked for by what's typed of it up to the
+        // caret, and the address written stands before what follows.
+        let mut modes = typed_on("b ga x");
+        pressed(&mut modes, &twice);
+        let (said, back, every) = ("ga".to_owned(), false, false);
+        let asked = pressed(&mut modes, &[tab]);
+        assert_eq!(asked, [Does::Complete { said, back, every }]);
+        modes.offered(two_cells(), false);
+        assert_eq!((line(&modes), modes.caret()), ("b GATE01 x", 8));
+        let cells = ("GATE01 GATE02".to_owned(), "ga".to_owned(), 2);
+        assert_eq!(listed(&modes), cells);
     }
 
     #[test]

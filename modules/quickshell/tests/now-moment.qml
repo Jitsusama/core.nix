@@ -3751,6 +3751,147 @@ ShellRoot {
             now.lookAsker(namedOne) === "Named", JSON.stringify(now.lookAsker(namedOne)));
         Sessions.running = heldBefore[0];
         Sessions.parked = heldBefore[1];
+        // A look a session's presence says stands, no want raised and no file of it here,
+        // as a room's seat started again says its look (LookStands.js; 2026-12-11, when one
+        // with two choices left his list unanswered): listed with those that wait, his
+        // choice steered to the session that says it by the look's own id and showing,
+        // though its presence claims another's quest, and one asking nothing more cleared
+        // by telling its session he saw it, which a look that waits on a choice never is,
+        // and never from a walk, since the word goes as his.
+        const stoodSaid = more => Object.assign({ id: "stood-1", title: "Stood S",
+            at: root.lookedAt, state: "waiting", kind: "file", target: "/room/night.md",
+            raised: 3, happened: "It happened", choices: [{ value: "Keep", label: "Keep" },
+                { value: "Drop", label: "Drop" }] }, more);
+        Sessions.running = heldBefore[0].concat([lister, ownOne, { address: "STOOD1",
+            title: "Session S", reachable: true, presence: { session: "s-2", wants: null,
+                quest: "QEST-1-ABCDEF", looks: [stoodSaid({}), stoodSaid({ id: "stood-2",
+                    title: "Stood T", choices: [], asks: false })] } }]);
+        const stoodIs = said => one => one.id === `stood:STOOD1:${said}`;
+        const stoodOne = now.looks.waiting.find(stoodIs("stood-1")) ?? null;
+        const stoodTwo = now.looks.reading.find(stoodIs("stood-2")) ?? null;
+        // Its session wanting Joel by something else: the one only to read blocks none
+        // and its row's side says none, as one of the looks folder's that asks nothing;
+        // the one that asks blocks its session still, and its side says so, as before.
+        const stoodWanting = Sessions.wanting;
+        Sessions.wanting = [{ address: "STOOD1", title: "Session S",
+            presence: { session: "s-2", addresses: [] } }];
+        const blocksSaid = one => one === null ? null : [now.lookThing(one).blocks,
+            now.lookSide(one, Date.now(), now.forYouSaid(Date.now())).includes("blocks 1")];
+        const blocksOf = asks => now.lookThing({ session: "s-2", address: "STOOD1", asks,
+            since: 1 }).blocks;
+        root.same("a look that asks nothing blocks no session and its side says none, read "
+            + "from a presence or the looks folder, where one that asks blocks its session",
+            [blocksSaid(stoodTwo), blocksSaid(stoodOne), blocksOf(false), blocksOf(true)],
+            [[0, false], [1, true], 0, 1]);
+        Sessions.wanting = stoodWanting;
+        const stoodFrom = Sessions.steered.length;
+        const stoodSent = () => Sessions.steered.slice(stoodFrom).map(one => [one.address,
+            one.fields?.act, one.fields?.look, one.fields?.value, one.fields?.raised]);
+        if (stoodOne !== null && stoodTwo !== null) {
+            now.settleLook(stoodOne, "cleared", "cleared by you");
+            now.answerLook(stoodOne, stoodOne.offers[1]);
+            theLauncher.cataloguing = true;
+            try {
+                now.settleLook(stoodTwo, "cleared", "cleared by you");
+                now.settleLook(stoodTwo, "opened", "opened");
+            } finally {
+                theLauncher.cataloguing = false;
+            }
+        }
+        root.same("a look only a session's presence says is listed and answered through the "
+            + "session that says it, and a walk's Clear or Open tells that session nothing",
+            [stoodSent(), now.lookCell(stoodOne ?? {})?.address],
+            [[["STOOD1", "answer", "stood-1", "Drop", 3]], "STOOD1"]);
+        if (stoodTwo !== null)
+            now.settleLook(stoodTwo, "cleared", "cleared by you");
+        root.same("and his own Clear of one that asks nothing more tells its session he saw it",
+            stoodSent().slice(1), [["STOOD1", "answer", "stood-2", "seen", 3]]);
+        // The looks folder telling a look of the id it says: the folder's is the one row.
+        const textsStood = now.lookTexts;
+        now.lookAnswers = {};
+        now.lookTexts = Object.assign({}, textsStood, { "stood-1.json": JSON.stringify({ v: 1,
+            id: "stood-1", title: "Stood S", kind: "page", target: "https://example.com",
+            state: "waiting", at: root.lookedAt, why: "Because." }) });
+        root.same("one the looks folder holds too is one row, the folder's",
+            now.looks.waiting.concat(now.looks.reading, now.looks.history)
+                .filter(one => one.id === "stood-1" || one.said === "stood-1")
+                .map(one => one.file), ["stood-1.json"]);
+        now.lookTexts = textsStood;
+        // A file its presence says, naming its whole copy under its session's quest's
+        // folder here (LookStands.js's opensWhole): his Open has that copied out and
+        // opened, and its session is told he saw it only once it has opened; a walk's
+        // Open opens it and tells its session nothing; and a copy that fails opens
+        // nothing and tells nothing, its next Open leading to its session.
+        const wQuest = "QEST-20261109-XY9H5C";
+        Sessions.running = heldBefore[0].concat([{ address: "STOODW", title: "Session W",
+            reachable: true, presence: { session: "s-w", wants: null, quest: wQuest,
+                looks: [{ id: "stood-w", title: "Stood W", at: root.lookedAt, kind: "file",
+                    state: "waiting", target: "/room/w.md", asks: false, choices: [],
+                    copy: { quest: wQuest, path: "attachments/looks/w.md",
+                        sha256: "cd".repeat(32) } }] } }]);
+        const wOne = now.looks.reading.find(one => one.id === "stood:STOODW:stood-w") ?? null;
+        const wStood = [now.copiesWhole, theLauncher.toldShut, theLauncher.hereTold,
+            theLauncher.walkTold, theLauncher.open];
+        const wAsks = [];
+        now.copiesWhole = (command, then) => wAsks.push({ command, then });
+        const wFrom = [Sessions.steered.length, Niri.spawned.length];
+        const wSent = () => Sessions.steered.slice(wFrom[0]).map(one => [one.address,
+            one.fields?.look, one.fields?.value]);
+        // What an Open of it did once its copy ended as `code`: whether it began, how
+        // many copies were asked, what was sent before the copy ended, and after.
+        const wOpened = (code, walked) => {
+            now.lookAnswers = {};
+            const asked = wAsks.length;
+            theLauncher.walkTold = walked ? [] : null;
+            theLauncher.walking = walked;
+            const began = wOne !== null && now.openLook(wOne);
+            theLauncher.walking = false;
+            theLauncher.walkTold = null;
+            const early = wSent().length;
+            wAsks.slice(asked).forEach(ask => ask.then(code));
+            return [began, wAsks.length - asked, early, wSent().length];
+        };
+        // In turn: a walk's Open; a walk's whose copy isn't here yet, which holds
+        // nothing against his own Open after it; his own, opened; his own whose copy
+        // isn't here; and his next, which asks no copy and leads to its session.
+        const wWalked = wOpened(0, true);
+        const wWalkedAway = wOpened(66, true);
+        const wHis = wOpened(0, false);
+        const wFailed = wOpened(66, false);
+        const wLed = wOpened(0, false);
+        const wAt = `${Quickshell.env("XDG_RUNTIME_DIR")}/quickshell-look-stood-STOODW-stood-w`;
+        // Its drawer says the whole file opens, where it pointed at its session.
+        const wSaid = wOne !== null && now.lookDrawer(wOne).facts.map(each => each.value)
+            .includes(now.waitingSaid("opensFile", {}));
+        root.same("a file a presence says, naming its whole copy here, has that copied out "
+            + "of its quest's folder and opened: a walk's Open tells its session nothing, "
+            + "nor does its failed copy hold his own Open back, which tells its session he "
+            + "saw it once it has opened; his own that finds no file opens nothing, and "
+            + "his next asks no copy and leads to its session",
+            [wOne?.kind, wAsks[0]?.command.slice(4), wWalked, wWalkedAway, wHis, wFailed,
+                wLed, Niri.spawned.slice(wFrom[1]).filter(one => one[0] === "xdg-open"),
+                wSent(), wSaid],
+            ["file", [wQuest, "attachments/looks/w.md", "cd".repeat(32), `${wAt}-whole.txt`],
+                [true, 1, 0, 0], [true, 1, 0, 0], [true, 1, 0, 1], [true, 1, 1, 1],
+                [true, 0, 2, 2],
+                [["xdg-open", `${wAt}-whole.txt`], ["xdg-open", `${wAt}-whole.txt`]],
+                [["STOODW", "stood-w", "seen"], ["STOODW", "stood-w", "seen"]], true]);
+        now.copiesWhole = wStood[0];
+        theLauncher.toldShut = wStood[1];
+        theLauncher.hereTold = wStood[2];
+        theLauncher.walkTold = wStood[3];
+        theLauncher.open = wStood[4];
+        now.wholeShort = {};
+        // Its session gone, another of its quest held: a row of it pressed late leads to
+        // none, where a look of the folder's leads to its quest's own (Looks.js's cellFor).
+        Sessions.running = heldBefore[0].concat([ownOne]);
+        now.lookAnswers = {};
+        root.same("and is listed no longer once no presence says it, a row of it still "
+            + "drawn leading to no other session of its quest",
+            [now.looks.waiting.concat(now.looks.reading, now.looks.history)
+                .filter(one => String(one.id).startsWith("stood:")).length,
+                stoodOne === null ? "unlisted" : now.lookCell(stoodOne)], [0, null]);
+        Sessions.running = heldBefore[0];
         // A look in its second form (85PKB2's harness #2008) says at its side
         // that it asks him, then why it waits, and one asking nothing back
         // only why; its drawer leads with what happened and why it matters,

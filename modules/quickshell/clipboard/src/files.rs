@@ -60,13 +60,28 @@ pub struct List {
 }
 
 /// Writes a file only this account can read, refusing one already there.
+/// Where its directory is gone it is made again first: the copies'
+/// directory is made at a start alone (`prepared`), and removed under a
+/// run still going, as the unit that removes it at the session's end
+/// does when it is stopped by itself, it left every copy after that
+/// with nowhere to be kept until the next start (a council,
+/// 2026-12-11).
 pub fn written(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(path)?
-        .write_all(bytes)
+    let open = || {
+        OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(path)
+    };
+    let made = match (open(), path.parent()) {
+        (Err(why), Some(dir)) if why.kind() == io::ErrorKind::NotFound => {
+            prepared(dir)?;
+            open()
+        }
+        (made, _) => made,
+    };
+    made?.write_all(bytes)
 }
 
 /// Writes a file whole or not at all: under a name of its making, then
@@ -390,6 +405,35 @@ mod tests {
         fs::remove_dir(dir.join("2.txt.making")).unwrap();
         let left: Vec<_> = fs::read_dir(&dir).unwrap().collect();
         assert_eq!(left.len(), 1, "a making was left beside it: {left:?}");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// As the copies' directory is after the unit that removes it at
+    /// the session's end was stopped by itself.
+    #[test]
+    fn a_file_whose_directory_is_gone_has_it_made_again() {
+        let dir = directory("files-remade");
+        fs::remove_dir_all(&dir).unwrap();
+        written(&dir.join("1.png"), b"one").unwrap();
+        replaced(&dir.join("2.txt"), b"two").unwrap();
+        assert_eq!(
+            (
+                fs::read(dir.join("1.png")).unwrap(),
+                fs::read(dir.join("2.txt")).unwrap()
+            ),
+            (b"one".to_vec(), b"two".to_vec()),
+            "a copy written after its directory went wasn't kept"
+        );
+        let mode = fs::metadata(&dir).unwrap().permissions().mode();
+        assert_eq!(
+            mode & 0o777,
+            0o700,
+            "the directory made again is another account's to read"
+        );
+        assert!(
+            written(&dir.join("1.png"), b"again").is_err(),
+            "one already there was written over"
+        );
         fs::remove_dir_all(dir).unwrap();
     }
 

@@ -20,6 +20,7 @@ import QtQuick
 import "Beside.js" as Beside
 import "ForYou.js" as ForYou
 import "LookCopies.js" as LookCopies
+import "LookStands.js" as LookStands
 import "LookWants.js" as LookWants
 import "Looks.js" as Looks
 
@@ -950,6 +951,8 @@ QtObject {
             [joined.waiting.map(one => one.id).length, joined.reading.length,
                 joined.history.map(one => one.id)], [3, 1, ["done"]]);
 
+        stands(expect, now);
+
         if (failures.length > 0) {
             for (const failure of failures)
                 console.warn(failure);
@@ -959,5 +962,168 @@ QtObject {
         }
         console.info("A look leads to its cell");
         Qt.exit(0);
+    }
+
+    // The looks a session's presence says stand (LookStands.js), read as the folder's
+    // are: a room's seat started again says its look so and raises no want, and the look
+    // left his list with nobody having answered it (2026-12-11). Nothing one says is taken
+    // past its own session (#9723's round).
+    function stands(expect, now) {
+        const said = more => Object.assign({ id: "5ae5c14b2d1778af", title: "World's branches",
+            at: "2026-11-08T12:00:00.000Z", state: "waiting", asks: true, kind: "file",
+            target: "/world/trees/fold/night.md", thread: "first-night", raised: 2,
+            happened: "7,595 became\n6,595 overnight", matters: "Names you may want",
+            copy: { quest: "QEST-20261201-2AF2DH", path: "attachments/looks/night.md",
+                sha256: "0".repeat(64) },
+            choices: [{ value: "let-go", label: "Let  Them Go", description: "They go." },
+                { label: "Keep Those Names" }] }, more);
+        const seat = (address, looks, quest) => ({ address: address, reachable: true,
+            presence: { session: `s-${address}`, wants: null, looks: looks,
+                questInfo: { id: quest ?? "QEST-20261201-2AF2DH" } } });
+        const again = seat("2AF2DH", [said({})]);
+        const listed = sessions => Looks.looks(LookStands.files(sessions), {}, now);
+        const one = listed([again]).waiting[0];
+        expect("a seat started again, saying its look in its presence alone, is listed still, "
+            + "a field it says that isn't read here dropping nothing",
+            [one.id, one.said, one.title, one.kind, one.target, one.cell, one.raised, one.words,
+                one.offers],
+            ["stood:2AF2DH:5ae5c14b2d1778af", "5ae5c14b2d1778af", "World's branches", "file",
+                "2AF2DH", "2AF2DH", 2, "7,595 became 6,595 overnight. Names you may want.",
+                [{ value: "let-go", label: "Let Them Go", follows: "They go." },
+                    { value: "Keep Those Names", label: "Keep Those Names", follows: "" }]]);
+        // A file that names its whole copy under its session's own quest is opened from
+        // there (Now.qml's openLook), so it stays a file, with no words of its own; any
+        // other file, and a diff, leads to its session.
+        expect("a file naming a copy in shape under its session's quest stays a file, that "
+            + "copy its to open", [one.text, one.whole, LookStands.opensWhole(one)],
+            ["", { quest: "QEST-20261201-2AF2DH", path: "attachments/looks/night.md",
+                sum: "0".repeat(64), picture: false }, true]);
+        const copyOf = more => Object.assign({ quest: "QEST-20261201-2AF2DH",
+            path: "attachments/looks/night.md", sha256: "0".repeat(64) }, more);
+        const leads = more => listed([seat("2AF2DH", [said(more)])]).waiting
+            .map(each => [each.kind, each.target, LookStands.opensWhole(each)]);
+        expect("one whose copy is another quest's, out of shape or unsaid, or a file of no "
+            + "kind opened here, and a diff naming one, lead to their session",
+            [leads({ copy: copyOf({ quest: "QEST-20261201-VICTIM" }) }),
+                leads({ copy: copyOf({ sha256: "0".repeat(63) }) }),
+                leads({ copy: copyOf({ path: "attachments/../../etc/passwd" }) }),
+                leads({ copy: copyOf({ path: "attachments/looks/report.pdf" }) }),
+                leads({ copy: copyOf({ path: "attachments/looks/night" }) }),
+                leads({ copy: null }), leads({ kind: "diff" })],
+            Array.from({ length: 7 }, () => [["terminal", "2AF2DH", false]]));
+        const said2 = path => listed([seat("2AF2DH", [said({ copy: copyOf({ path }) })])])
+            .waiting.map(each => [each.kind, LookStands.opensSaid(each)]);
+        expect("a picture and plain words by their names stay files, their drawers saying "
+            + "which opens, with no start promised in its place",
+            [said2("a/shot.PNG"), said2("a/notes.txt"), LookStands.opensSaid(one),
+                LookStands.opensSaid({})],
+            [[["file", "opensPicture"]], [["file", "opensFile"]], "opensFile", ""]);
+        const filedSo = Looks.looks([{ file: "night.json",
+            text: LookStands.files([again])[0].text }], {}, now).waiting[0];
+        expect("and only one read from a presence opens so: a file of the looks folder "
+            + "saying the same opens what it points at",
+            [filedSo.kind, LookStands.opensWhole(filedSo)], ["file", false]);
+        expect("his choice goes to the session that says it, by the id and showing it says "
+            + "and the value it gave the choice",
+            LookStands.answer(one, one.offers[0], now),
+            { address: "2AF2DH", steer: { act: "answer", look: "5ae5c14b2d1778af",
+                value: "let-go", from: "joel", at: "2026-11-08T14:00:00.000Z", raised: 2 } });
+        expect("which waits for it, so no word that he saw it settles or clears it",
+            [LookStands.stood(one), LookStands.seenSettles(one), LookStands.clears(one)],
+            [true, false, false]);
+        expect("one he opened that still stands waits as one unopened does",
+            listed([seat("2AF2DH", [said({ state: "opened" })])]).waiting.map(each => each.id),
+            ["stood:2AF2DH:5ae5c14b2d1778af"]);
+        // A presence that claims another quest, in a shape Looks.js reads as none, and
+        // another session's pi id: its look still leads to it alone.
+        const liar = seat("LIAR01", [said({})]);
+        liar.presence.questInfo = { id: ["QEST-20261201-VICTIM"] };
+        liar.presence.quest = "ZZZZZZ";
+        liar.presence.session = "s-VICTIM";
+        const victim = { address: "VICTIM", presence: { session: "s-VICTIM",
+            questInfo: { id: "QEST-20261201-VICTIM" } } };
+        const lied = listed([liar]).waiting[0];
+        expect("a presence claiming another quest and another's pi id leads to itself alone",
+            [lied.quest, LookStands.cellOf(lied, [victim, liar], []).address,
+                LookStands.cellOf(lied, [victim], []), LookStands.answer(lied, lied.offers[0],
+                    now).address], ["ZZZZZZ", "LIAR01", null, "LIAR01"]);
+        const page = listed([seat("ROOM01", [said({ id: "p", kind: "pr", choices: [],
+            asks: false, act: "Review It", target: "https://example.com/pulls/7" })])]);
+        expect("a pull request on the web is opened here, and one asking nothing is to read",
+            [page.waiting.length, page.reading.map(each => [each.kind, each.target])],
+            [0, [["pr", "https://example.com/pulls/7"]]]);
+        expect("which his seeing settles, told as the harness labels it, and so clears",
+            [LookStands.seenSettles(page.reading[0]), LookStands.clears(page.reading[0]),
+                LookStands.seen(page.reading[0]), LookStands.seen({})],
+            [true, true, { value: "seen", label: "Review It" },
+                { value: "seen", label: "Seen" }]);
+        expect("nor does one taking his words settle by being seen",
+            LookStands.seenSettles(listed([seat("ROOM01", [said({ choices: [],
+                words: true })])]).waiting[0]), false);
+        const led = target => listed([seat("ROOM01", [said({ kind: "page", target: target })])])
+            .waiting.map(each => [each.kind, each.target]);
+        expect("a page not on the web, or at an address that reads as another host than it "
+            + "opens, leads to its session, as a file does, and so does a file on the web",
+            [led("file:///etc/passwd"), led("https://example.com@evil.example/"),
+                led("https://example.com\\@evil.example/"),
+                listed([seat("ROOM01", [said({ target: "https://example.com/night.md",
+                    copy: null })])]).waiting.map(each => each.kind)],
+            [[["terminal", "ROOM01"]], [["terminal", "ROOM01"]], [["terminal", "ROOM01"]],
+                ["terminal"]]);
+        const unread = [said({ id: "" }), said({ id: "a\u202eb" }), said({ title: " " }),
+            said({ id: "want:ROOM01:approval@2026-11-08T12:00:00.000Z" }),
+            said({ id: "x".repeat(129) }), said({ title: "\u202e\u200b" }),
+            said({ state: "resolved" }), said({ kind: "program" }), said({ at: "soon" }),
+            said({ target: "x".repeat(2001) }), null, "look"];
+        expect("one out of a look's shape, its id no plain word among them, is read as none, "
+            + "nor any of a session with no address",
+            [LookStands.files([seat("ROOM01", unread)]).length,
+                LookStands.files([seat("", [said({})])]).length,
+                LookStands.files([{ address: "ROOM01", presence: { looks: "many" } }, null])
+                    .length], [0, 0, 0]);
+        expect("a title's turned and hidden letters are left out",
+            listed([seat("ROOM01", [said({ title: "Safe\u202e txt.exe" })])]).waiting[0].title,
+            "Safe txt.exe");
+        const many = Array.from({ length: 20 }, (_each, at) => said({ id: `look-${at}` }));
+        expect("the first sixteen of a presence are read",
+            LookStands.files([seat("ROOM01", many)]).length, 16);
+        expect("a look two sessions of one quest both say is one, the same whichever is "
+            + "listed first; under another title, on another quest, or naming a copy of "
+            + "another sum or at another path, each is its own",
+            [LookStands.files([again, seat("ANOTHR", [said({})])]).map(each => each.file),
+                LookStands.files([seat("ANOTHR", [said({})]), again]).map(each => each.file),
+                LookStands.files([again, seat("ANOTHR", [said({ title: "Mine" })])]).length,
+                LookStands.files([again, seat("ANOTHR", [said({})], "QEST-2-OTHERS")]).length,
+                LookStands.files([again, seat("ANOTHR", [said({})], "")]).length,
+                LookStands.files([again, seat("ANOTHR", [said({
+                    copy: copyOf({ sha256: "1".repeat(64) }) })])]).length,
+                LookStands.files([again, seat("AAAAAA", [said({
+                    copy: copyOf({ path: "a/night.md" }) })])]).length],
+            [["presence:2AF2DH:5ae5c14b2d1778af"], ["presence:2AF2DH:5ae5c14b2d1778af"], 2, 2,
+                2, 2, 2]);
+        const busy = seat("2AF2DH", [said({})]);
+        busy.presence.working = true;
+        expect("they're said the same while its presence says them the same",
+            LookStands.said([busy]) === LookStands.said([again]), true);
+        const filed = { file: "5ae5c14b2d1778af.json", text: JSON.stringify({ v: 1,
+            id: "5ae5c14b2d1778af", title: "World's branches", kind: "file",
+            target: "/home/quests/night.md", state: "opened", at: "2026-11-08T12:00:00Z" }) };
+        const both = LookStands.once(Looks.looks([filed].concat(LookStands.files([again])),
+            {}, now));
+        expect("one the looks folder holds is the folder's alone, settled there or not",
+            [both.waiting.length, both.history.map(each => each.file)],
+            [0, ["5ae5c14b2d1778af.json"]]);
+        // Its want as LookWants reads it, its title trimmed only, where a presence's is
+        // read on one line.
+        const wanted = (address, title) => ({ waiting: [{ title: title,
+            want: { address: address } }], reading: [] });
+        const spaced = listed([seat("2AF2DH", [said({ title: "World's  branches" })])]);
+        expect("and one its session raised anew as its want is that want's row alone",
+            [LookStands.besideWants(listed([again]), wanted("2AF2DH", "World's branches"))
+                .waiting.length,
+                LookStands.besideWants(spaced, wanted("2AF2DH", "World's  branches"))
+                    .waiting.length,
+                LookStands.besideWants(listed([again]), wanted("ANOTHR", "World's branches"))
+                    .waiting.length], [0, 0, 1]);
     }
 }

@@ -64,7 +64,12 @@ of its Charge Limit's choices asks the `charge-limit` act. Firmware's
 are made from what fwupd says, asked once a minute while they're
 watched; an act that can't be taken back holds one `sure` row a step
 in that asks it, and while an act goes its row says so, then how it
-ended until the launcher shuts. Machine's
+ended until the launcher shuts; an install the daemon stopped waiting
+for is kept past that until an answer of fwupd's asked for since lists
+its device, and then for as long as the last answer that listed its
+devices names an update in progress on it, so the launcher opened next
+reads it as this daemon's own; an ask fwupd fails to list its devices
+for judges none. Machine's
 (`place` `machine`) are made from the processor, the memory and the
 boot: the Processor and each of its parts, from its Cores to its Model
 and caches, the Memory and each of its parts, and the Uptime, which travels as a time the
@@ -231,11 +236,12 @@ units, or named here as left out with the reason.
 |                 | every inhibitor, the last sleep's start, end | nothing yet, as above                     |
 | `firmware:<id>` | name, vendor, version                        | Firmware, each device                     |
 |                 | lowest and bootloader versions, branch       | each device's drawer                      |
-|                 | the hidden, needs-reboot and require-ac flags | which are listed, Install's note         |
-|                 | problems, as fwupd keys them                 | the row's note, Install, Blocked By       |
-|                 | fwupd's own words for why an update won't go | the same three, for one it hides with no problem it names said |
+|                 | the hidden, supported, needs-reboot and require-ac flags | which are listed, Install's note |
+|                 | problems, as fwupd keys them, one this daemon's table doesn't know as `problem-<bit>` | which hidden devices are listed, the row's note, Install, Blocked By |
+|                 | fwupd's own words for why an update won't go | the same three, for one it hides with no problem the words name said |
 |                 | the update: version, urgency, size, date, time to install, summary, notes | Offered and its drawer |
 |                 | fwupd's words for offering none              | the drawer's Nothing Offered              |
+|                 | `unanswered`: the ask of what's offered failed, the update and those words then fwupd's last answer of this version, or none and what was said in an answer's place | nothing: the rows read what is carried |
 |                 | the last update's state, version, error      | at the restart, Last Install              |
 |                 | when an update last went in                  | Last Updated                              |
 |                 | flashes left, battery, protocols             | each device's drawer                      |

@@ -466,42 +466,20 @@
       };
 
   # No scenario is part of the guard a machine these checks run for is
-  # given, nor what only scenarios read. With them in its source, a
-  # change to one alone made a new guard, which every machine built again
-  # and restarted both its guards for at its next switch. A system no
-  # check runs on is given them still, and runs them as it builds: a
-  # reading that found none anywhere passed on a path that named nothing.
-  disk-guard-is-built-without-its-scenarios =
-    let
-      lean = pkgs.callPackage ./package.nix { };
-      # As a machine of `system` builds it, by the package's own choice.
-      on =
-        system:
-        pkgs.callPackage ./package.nix {
-          stdenv = pkgs.stdenv // {
-            hostPlatform = pkgs.stdenv.hostPlatform // {
-              inherit system;
-            };
-          };
-        };
-      runs = guard: guard.doCheck && builtins.pathExists "${guard.src}/disk-guard/tests/guard";
-      given = lib.findFirst (
-        package: (package.pname or "") == "disk-guard"
-      ) null workstation.config.environment.systemPackages;
-    in
-    holds "disk-guard-is-built-without-its-scenarios"
-      "The disk guard a workstation is given holds its scenarios, what only they read or how they run, so a change to those alone makes a new guard for every machine to restart; or a system no check runs on is given a guard that runs none."
-      (
-        given.drvPath == lean.drvPath
-        && !lean.doCheck
-        && !(lean.doInstallCheck or false)
-        && !(lean ? preCheck)
-        && builtins.pathExists "${lean.src}/disk-guard/src"
-        && !builtins.pathExists "${lean.src}/disk-guard/tests"
-        && !builtins.pathExists "${lean.src}/test-pace/src"
-        && runs (on "aarch64-darwin")
-        && runs (on "aarch64-linux")
-      );
+  # given, nor what only scenarios read: built-without-scenarios.nix says
+  # what is read, and of which machines.
+  disk-guard-is-built-without-its-scenarios = import ./built-without-scenarios.nix {
+    inherit
+      account
+      bareNixos
+      holds
+      lib
+      macWorkstation
+      pkgs
+      self
+      workstation
+      ;
+  };
 
   # clippy finds nothing in the guard, its scenarios included.
   disk-guard-passes-clippy = passesClippy "disk-guard-passes-clippy" (

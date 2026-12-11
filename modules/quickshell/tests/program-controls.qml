@@ -837,6 +837,23 @@ ShellRoot {
             expect("and Return steps in, starting nothing", theLauncher.entered === pair
                 && JSON.stringify(Niri.spawned) === spawnedBefore, JSON.stringify(Niri.spawned));
             same("one closed still starts", program("radio").verb, "start");
+            // What the launcher sets is asked first as a row starts its program, with
+            // its entry: where it started something in the row's place, the row starts
+            // nothing (the portals a boot ended, Sessions.portalPressed).
+            const hooked = [];
+            applications.startsInstead = entry => {
+                hooked.push(entry.id);
+                return entry.id === "radio";
+            };
+            const unstarted = JSON.stringify(Niri.spawned);
+            program("radio").run();
+            same("a row the launcher starts for starts nothing itself",
+                `${hooked} ${JSON.stringify(Niri.spawned) === unstarted}`, "radio true");
+            Niri.spawned = [];
+            closed.run();
+            same("a row it leaves starts its program as ever", `${hooked} ${Niri.spawned}`,
+                "radio,tester tester");
+            applications.startsInstead = null;
             same("Go To names the window used last", switching.side, "Logbook");
             switching.run();
             same("Go To goes to it", acted(), '[{"FocusWindow":{"id":11}}]');

@@ -1,5 +1,6 @@
 ''
-  the copies the clipboard kept are removed as their session stops, once the clipboard's own
-  unit has stopped, by a unit a switch leaves be and no restart of the clipboard's stops, so
-  they never stand in a lingering account's runtime directory after the session that made them
+  the directory the clipboard keeps its copies in, one name under the runtime directory, is
+  the one removed as their session stops, by a unit the clipboard's keeps up while it runs,
+  which stops after it and which a switch leaves be, so the copies kept there never stand in
+  a lingering account's runtime directory after the session that made them
 ''

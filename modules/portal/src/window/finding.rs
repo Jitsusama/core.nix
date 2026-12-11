@@ -335,7 +335,9 @@ impl<Out: Write> Window<Out> {
     /// in, Return goes in to it. A receptor has no window to open and
     /// nothing a level in, which Return on one says, changing nothing.
     /// On something he said, Return opens the cell it went to, or
-    /// says that the node holds that cell no more. On a part of the
+    /// says that the node holds that cell no more. On a look, Return
+    /// opens what it points at and the list stays, or opens the cell
+    /// that points at it where nothing here opens it (pointing.rs). On a part of the
     /// cell's screen, Return puts the list away and takes the
     /// window's own cursor to that part, the keys the window's still,
     /// and lists the parts anew where that one is there no more. A
@@ -406,8 +408,12 @@ impl<Out: Write> Window<Out> {
                 return;
             }
             Some(Found::Look(look)) => {
-                self.points(&look);
-                return;
+                // One nothing here opens leads to its session.
+                let Some(cell) = self.led_by(&look) else {
+                    self.points(&look);
+                    return;
+                };
+                cell
             }
             None => return,
         };
@@ -622,8 +628,9 @@ impl<Out: Write> Window<Out> {
                     None => self.lapsed.retain(|ended| *ended != self.cell.address),
                 }
                 self.says_its_ask();
-                if self.by == By::Return {
-                    // A cell he chose from a list is where he is.
+                if matches!(self.by, By::Return | By::Made) {
+                    // A cell he chose from a list is where he is,
+                    // and so is one of work he started.
                     self.where_he_was.keep(&self.cell.address);
                 }
                 self.title_by_the_cell()?;

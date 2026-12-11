@@ -24,6 +24,15 @@
 }:
 let
   package = pkgs.callPackage ./package.nix { };
+  # The guard that refuses the config as it is built, which is the
+  # builder's to run: the account's own guard wherever its builder can
+  # run that, and otherwise one made for the builder, with no scenario
+  # (system.nix).
+  refuser =
+    if pkgs.stdenv.buildPlatform.canExecute pkgs.stdenv.hostPlatform then
+      package
+    else
+      pkgs.buildPackages.callPackage ./package.nix { scenarios = false; };
   json = pkgs.formats.json { };
   settings = config.jitsusama.disk-guard.settings;
   home = config.home.homeDirectory;
@@ -109,7 +118,7 @@ let
         passAsFile = [ "text" ];
       }
       ''
-        ${lib.getExe package} check-config "$textPath"
+        ${lib.getExe refuser} check-config "$textPath"
         cp "$textPath" $out
       '';
 in

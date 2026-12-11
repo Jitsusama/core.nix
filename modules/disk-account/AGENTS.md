@@ -9,7 +9,10 @@ nothing and clears nothing.
 ## What It Serves
 
 - **Where:** `$XDG_RUNTIME_DIR/daemons/disk-account.sock`, held by systemd
-  ([`home.nix`][home]). Nothing wants the service at login: the first ask
+  ([`home.nix`][home]). Its path under the runtime folder is written
+  once, in [`socket.nix`][socket], which the unit and the disk's page's
+  feed (`modules/local-sites/disk.nix`) both read, so change it there.
+  Nothing wants the service at login: the first ask
   at the socket starts it. Where cadence is imported that ask is
   cadence's, which asks every socket in the daemons folder how it is, so
   the daemon runs from then on and sleeps: health reads no disk.
@@ -96,6 +99,23 @@ every disk each time. A look reads the one figure from it.
   list of them and in `told.rs` too, told or left out, or it's in no
   record: the guard's suite fails until the first and this one until
   the second.
+- The record the daemon serves of an account that says every field,
+  for the root read at a fixed moment (`served_of_the_root`, in
+  `src/serve/tests/tells.rs`), is kept as a file too,
+  `modules/disk-guard/site/tests/daemons-record.json`, which the
+  disk's page's tests read as it is and draw. It is the record as
+  served, made by the daemon's own whole read, so the key, the kind
+  and the `read_at` that `record` adds in `src/serve.rs` are in it
+  under the names given there. A case fails, saying which field,
+  until the two agree, so change them together. The page's feed
+  decides each field at that record's top by hand, as passed or as
+  held back (`modules/local-sites/disk-fields.nix`), and a check
+  fails until a field told at the top is in one of the two lists:
+  it reaches no reader of the feed until someone passes it there.
+  The feed decides nothing deeper. A field told inside one it passes
+  reaches every reader of the feed, any page and any process on the
+  machine, the moment `told.rs` tells it: there the table is the
+  only gate, so tell no path and no folder's name in one.
 - The cases ([`src/serve/tests.rs`][tests]) ask over a real socket, each
   with a folder of its own for a disk, and set what the daemon reads:
   the time, what a disk holds at a glance and, where a case is of when
@@ -110,5 +130,6 @@ every disk each time. A look reads the one figure from it.
 [daemons]: ../../docs/daemons.md
 [home]: home.nix
 [serve]: src/serve.rs
+[socket]: socket.nix
 [told]: src/serve/told.rs
 [tests]: src/serve/tests.rs

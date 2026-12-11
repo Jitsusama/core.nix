@@ -45,12 +45,27 @@ pub(super) fn cleared_since(said: String, on: Option<String>) -> String {
     }
 }
 
+/// What the disks did at the steps a measure read through.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct AsRead {
+    /// Whether one was pressed at any of them, the step it began at
+    /// among them.
+    pub pressed: bool,
+    /// When one was first pressed after a step that found none so, in
+    /// wall seconds: it filled as the measure read, and was pressed
+    /// at a step of it.
+    pub filled: Option<f64>,
+}
+
 /// What a guard owes of measuring what holds the disks.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Owed {
     /// When a disk was first below healthy, or held more than its
     /// budget, with no measure ended whole since, in wall seconds. One
     /// is owed from then, in its hours, whatever the disks are by then.
+    /// One owed for a clear alone (`for_clear`) is owed from the step
+    /// its ask ended, and is said by its folder's mark and by no
+    /// warning.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub since: Option<f64>,
     /// Whether a clear someone asked for wants one that hasn't begun:
@@ -108,9 +123,20 @@ impl Owed {
         // wait for the clock to pass it before it aged, and be said
         // as owed from a time yet to come, whatever the disks are by
         // now.
-        let ahead = self.since.is_some_and(|since| since > now);
+        let mut ahead = self.since.is_some_and(|since| since > now);
         if ahead {
             self.since = Some(now);
+        }
+        // A clear's date is held to the clock as that is: one noted
+        // while the clock ran ahead said a time yet to come, and won
+        // over each later clear of its holder. It is held one way,
+        // as what is owed is: after a step on a clock that read
+        // early the dates stay early, and a guard started before
+        // the next measure lets go of the marks with what was owed
+        // (`settles`), neither read.
+        for cleared in &mut self.cleared {
+            ahead |= cleared.at > now;
+            cleared.at = cleared.at.min(now);
         }
         let changed = if pressed {
             self.presses(now)
@@ -167,10 +193,35 @@ impl Owed {
         }
     }
 
+    /// Notes at `now`, in wall seconds, that a clear's ask stays, its
+    /// file not let go: a measure is `asked` for as it was before the
+    /// clear, and the night is owed its one where none is owed; one
+    /// taken as a measure reads is asked for again as that ends
+    /// (`ends`), its folder kept as cleared since it began. The
+    /// file is the ask by itself, taken again at each step: kept as
+    /// asked, each step began a measure by day on a disk that owed
+    /// one, and with nothing owed its folder's mark stood with no
+    /// measure to come once the file went by another hand.
+    pub fn stays(&mut self, asked: bool, now: f64) {
+        self.asked = asked;
+        if self.since.is_none() {
+            (self.since, self.for_clear) = (Some(now), true);
+        }
+    }
+
     /// Notes that a measure begins at `now`, in wall seconds: the one
     /// a clear asked for, where one did, and nothing waits any more.
+    /// Each folder kept was cleared before it began, a clear being
+    /// noted later in a step than a measure begins, so one dated at
+    /// or ahead of now, the clock set back since, is held to just
+    /// before: kept as dated, it read as cleared while the measure
+    /// read, and its mark outlived every whole measure until the
+    /// clock passed it.
     pub fn begins(&mut self, now: f64) {
         (self.asked, self.waited, self.began) = (false, None, Some(now));
+        for cleared in &mut self.cleared {
+            cleared.at = cleared.at.min(now.next_down());
+        }
     }
 
     /// Notes that a measure's thread wouldn't start at `now`, in wall
@@ -185,22 +236,29 @@ impl Owed {
     /// now, since the measure that ended was handed the clears as
     /// they stood when it began, and may have sized the folder before
     /// the clear took from it. It is owed for the clear alone unless
-    /// a disk filled as the measure read, so the next step ends its
-    /// ask on disks healthy by then, for the night. And a disk that
-    /// filled as it read, `pressed` when it first was after a step
-    /// that found none so: one is owed still, from then, each place
-    /// walked before it sized before what filled the disk. A disk
-    /// pressed from before it began and ever since is owed nothing by
-    /// this, and one more by the step after. A folder cleared before
-    /// the measure began is sized since; one cleared as it read may
-    /// not be, and stays as it was, as each does where nothing kept
-    /// says when the measure began.
-    pub fn ends(&mut self, now: f64, pressed: Option<f64>) {
-        if let Some(began) = self.began {
+    /// a disk was pressed at a step of the measure's, as `read` says,
+    /// so the next step ends its ask on disks that were healthy
+    /// throughout, for the night; on one pressed as it read, eased
+    /// by that clear or not, the ask stands and reads at once, once
+    /// however many clears were asked for meanwhile. And a disk that
+    /// filled as it read, after a step that found none pressed: one
+    /// is owed still, from then, each place walked before it sized
+    /// before what filled the disk. A disk pressed from before it
+    /// began and ever since is owed nothing by this, and one more by
+    /// the step after. A folder cleared before the measure began is
+    /// sized since; one cleared as it read may not be, and stays as
+    /// it was, as each does where nothing kept says when the measure
+    /// began. One kept so asks for the one more whether its ask's
+    /// file went or stayed (`stays`), which lowered the ask: taken
+    /// only from what was asked, an ask whose file stayed as the
+    /// measure read left its folder marked with nothing owed.
+    pub fn ends(&mut self, now: f64, read: AsRead) {
+        self.asked |= self.began.is_some_and(|began| {
             self.cleared.retain(|cleared| cleared.at >= began);
-        }
-        self.since = if self.asked { Some(now) } else { pressed };
-        self.for_clear = self.asked && pressed.is_none();
+            !self.cleared.is_empty()
+        });
+        self.since = if self.asked { Some(now) } else { read.filled };
+        self.for_clear = self.asked && !read.pressed;
         (self.began, self.failed) = (None, None);
     }
 
@@ -225,8 +283,40 @@ impl Owed {
 
 #[cfg(test)]
 mod tests {
-    use super::{CLEARED, Cleared, Owed};
+    use super::{AsRead, CLEARED, Cleared, Owed};
+    use crate::holders::Holder;
     use std::path::{Path, PathBuf};
+
+    /// Disks healthy at each step a measure read through.
+    const HEALTHY: AsRead = AsRead {
+        pressed: false,
+        filled: None,
+    };
+
+    /// A disk pressed at a step of a measure's, none filling as it
+    /// read.
+    const PRESSED: AsRead = AsRead {
+        pressed: true,
+        filled: None,
+    };
+
+    /// A disk that filled at `at` as a measure read.
+    fn filled(at: f64) -> AsRead {
+        AsRead {
+            pressed: true,
+            filled: Some(at),
+        }
+    }
+
+    /// A holder at `path`, as a status tells one no clear was asked of.
+    fn holder(path: &str) -> Holder {
+        serde_json::from_value(serde_json::json!({
+            "path": path, "bytes": 4096, "owner": { "kind": "other", "name": "held" },
+            "name": path, "clearable": true, "clears": 4096, "why": null, "kept": null,
+            "says": ""
+        }))
+        .unwrap()
+    }
 
     /// A folder cleared at `at`.
     fn cleared(path: &str, at: f64) -> Cleared {
@@ -266,7 +356,7 @@ mod tests {
             "one begun, and not ended, is owed no more, or isn't kept as begun"
         );
         owed.fails(460.0);
-        owed.ends(500.0, None);
+        owed.ends(500.0, PRESSED);
         assert!(owed.is_nothing(), "one ended whole is owed still");
     }
 
@@ -280,7 +370,7 @@ mod tests {
         owed.notes(true, 200.0);
         owed.begins(300.0);
         owed.asked = true;
-        owed.ends(500.0, None);
+        owed.ends(500.0, HEALTHY);
         assert_eq!(
             (owed.since, owed.asked, owed.for_clear),
             (Some(500.0), true, true),
@@ -299,10 +389,49 @@ mod tests {
         );
         assert_eq!(owed.since, Some(500.0), "the night is owed nothing for it");
         owed.begins(510.0);
-        owed.ends(900.0, None);
+        owed.ends(900.0, HEALTHY);
         assert!(
             owed.is_nothing(),
             "the measure the clear asked for owes another"
+        );
+    }
+
+    // A disk pressed by day begins a measure with a first clear; a
+    // second, made as it reads, eases the disk. Owed for the clear
+    // alone, since no disk filled after a step that found none
+    // pressed, it waited for the night, minutes after a disk was
+    // short of room, where fresh sizes are most wanted.
+    #[test]
+    fn a_clear_asked_for_as_a_measure_reads_on_a_pressed_disk_reads_at_once_and_once() {
+        let mut owed = Owed::default();
+        owed.notes(true, 200.0);
+        owed.begins(300.0);
+        owed.asked = true;
+        owed.ends(500.0, PRESSED);
+        assert_eq!(
+            (owed.since, owed.asked, owed.for_clear),
+            (Some(500.0), true, false),
+            "a clear asked for as a measure read on a pressed disk is owed for the clear alone"
+        );
+        assert!(
+            !owed.notes(false, 505.0) && owed.asked,
+            "the ask ended for the night on a disk eased as the measure read"
+        );
+        // The one it asks for reads on disks healthy throughout: two
+        // clears asked for as that one reads are the night's, and
+        // the night is owed one for them both.
+        owed.begins(510.0);
+        owed.clears(Path::new("/a"), 600.0);
+        owed.clears(Path::new("/b"), 700.0);
+        owed.ends(900.0, HEALTHY);
+        assert!(
+            owed.notes(false, 905.0) && !owed.asked && owed.for_clear,
+            "clears asked for as the second measure read began one more by day"
+        );
+        assert_eq!(
+            owed.since,
+            Some(900.0),
+            "the night is owed nothing for them"
         );
     }
 
@@ -317,7 +446,7 @@ mod tests {
             ..Owed::default()
         };
         owed.begins(300.0);
-        owed.ends(500.0, Some(400.0));
+        owed.ends(500.0, filled(400.0));
         assert_eq!(
             (owed.since, owed.began),
             (Some(400.0), None),
@@ -325,7 +454,7 @@ mod tests {
         );
         // None filling as the next reads, it pays what is owed.
         owed.begins(600.0);
-        owed.ends(800.0, None);
+        owed.ends(800.0, HEALTHY);
         assert!(
             owed.is_nothing(),
             "what was owed from before a measure outlives it"
@@ -337,11 +466,16 @@ mod tests {
             asked: true,
             ..Owed::default()
         };
-        asked.ends(500.0, Some(400.0));
+        asked.ends(500.0, filled(400.0));
         assert_eq!(
-            (asked.since, asked.asked),
-            (Some(500.0), true),
-            "a disk that filled as a measure read ended a clear's ask, or dated what it owes"
+            (asked.since, asked.asked, asked.for_clear),
+            (Some(500.0), true, false),
+            "a disk that filled as a measure read ended a clear's ask, or dated what it owes, \
+             or left it owed for the clear alone"
+        );
+        assert!(
+            !asked.notes(false, 505.0) && asked.asked,
+            "a clear asked for as a disk filled waits for the night on disks eased since"
         );
     }
 
@@ -349,7 +483,7 @@ mod tests {
     // measuring whole each night by its own rule, so the guard brought
     // forward again warned of a measure owed for a week.
     #[test]
-    fn a_measure_owed_since_before_the_last_whole_one_began_is_let_go_as_a_guard_starts() {
+    fn a_measure_owed_since_before_the_last_whole_one_began_is_let_go_at_a_guards_first_step() {
         let stale = Owed {
             since: Some(200.0),
             asked: true,
@@ -467,18 +601,23 @@ mod tests {
         let mut owed = Owed::default();
         owed.clears(Path::new("/a"), 100.0);
         owed.clears(Path::new("/b"), 200.0);
-        owed.clears(Path::new("/a"), 300.0);
+        owed.clears(Path::new("/a"), 220.0);
         assert_eq!(
             owed.cleared,
-            [cleared("/b", 200.0), cleared("/a", 300.0)],
+            [cleared("/b", 200.0), cleared("/a", 220.0)],
             "a folder cleared twice is kept twice, or by its first clear"
         );
+        // One cleared in the step a measure begins is cleared after
+        // it began, and may have been sized before its clear.
         owed.begins(250.0);
-        owed.ends(400.0, None);
+        owed.clears(Path::new("/c"), 250.0);
+        owed.clears(Path::new("/d"), 300.0);
+        owed.ends(400.0, HEALTHY);
         assert_eq!(
             owed.cleared,
-            [cleared("/a", 300.0)],
-            "a measure let go of a folder cleared as it read, or kept one cleared before it"
+            [cleared("/c", 250.0), cleared("/d", 300.0)],
+            "a measure let go of a folder cleared as it began or read, or kept one cleared \
+             before it"
         );
         for nth in 0..=CLEARED {
             let at = 500.0 + f64::from(u8::try_from(nth).unwrap());
@@ -488,6 +627,138 @@ mod tests {
             (owed.cleared.len(), owed.cleared.first()),
             (CLEARED, Some(&cleared("/many/1", 501.0))),
             "more are kept than the most, or the newest were let go"
+        );
+    }
+
+    // A clear noted while the clock ran ahead was dated above every
+    // later measure's beginning: each ended whole and its mark stood,
+    // saying a time yet to come, until the clock passed it.
+    #[test]
+    fn a_clear_dated_ahead_of_now_is_held_to_the_clock_and_sized_by_the_next_measure() {
+        let ahead = Owed {
+            cleared: vec![cleared("/a", 900.0)],
+            ..Owed::default()
+        };
+        let mut owed = ahead.clone();
+        assert!(
+            owed.notes(false, 400.0),
+            "a clear held to the clock changes nothing kept"
+        );
+        assert_eq!(
+            owed.cleared,
+            [cleared("/a", 400.0)],
+            "a clear dated ahead of now says a time yet to come"
+        );
+        assert!(
+            !owed.notes(false, 400.0),
+            "a clear dated as of now is kept again at each step"
+        );
+        // With no step between, and where the step that held it to
+        // the clock is the one a measure begins at.
+        for mut owed in [ahead, owed] {
+            owed.begins(400.0);
+            owed.ends(600.0, HEALTHY);
+            assert!(
+                owed.cleared.is_empty(),
+                "a folder cleared before a measure began outlived it, dated at its beginning \
+                 or ahead of it: {owed:?}"
+            );
+        }
+    }
+
+    // A clear takes any folder: a tree's build beneath a holder, or a
+    // folder holding several. Proven only for a clear of the holder's
+    // own path, either arm could go, and the last clear be the first.
+    #[test]
+    fn a_holder_is_marked_by_the_last_clear_of_it_or_within_it_or_around_it() {
+        let mut owed = Owed::default();
+        owed.clears(Path::new("/a/b"), 100.0);
+        owed.clears(Path::new("/a/b/c/d"), 300.0);
+        owed.clears(Path::new("/elsewhere"), 400.0);
+        owed.clears(Path::new("/a/b/e"), 200.0);
+        let paths = ["/a", "/a/b/e/f", "/a/bc", "/z"];
+        let mut holders = paths.map(holder);
+        owed.marks(&mut holders, None);
+        assert_eq!(
+            holders.each_ref().map(|holder| holder.cleared),
+            [Some(300.0), Some(200.0), None, None],
+            "a holder isn't marked by the last clear within it or around it, or one beside \
+             it is"
+        );
+        assert!(
+            holders[0].says.contains("A clear was asked of it on") && !holders[3].says.is_empty(),
+            "a holder marked doesn't say so, or one unmarked says nothing: {holders:?}"
+        );
+        assert!(
+            !holders[3].says.contains("A clear was asked of it"),
+            "a holder no clear was asked of says one was"
+        );
+    }
+
+    // An ask whose file can't be let go is taken again at each step.
+    // Asked for as before, with nothing owed, its folder's mark stood
+    // with no measure to come once the file went by another hand.
+    #[test]
+    fn a_clears_ask_that_stays_owes_the_night_one_measure_where_none_is_owed() {
+        let mut owed = Owed::default();
+        owed.clears(Path::new("/a"), 100.0);
+        owed.stays(false, 100.0);
+        assert_eq!(
+            (owed.asked, owed.since, owed.for_clear),
+            (false, Some(100.0), true),
+            "an ask that stays asks for a measure by day, or owes the night none"
+        );
+        assert!(
+            !owed.notes(false, 105.0),
+            "the step after changed what an ask that stays owes"
+        );
+        // On disks that owe one for a disk pressed, it is that one.
+        let mut pressed = Owed::default();
+        pressed.notes(true, 50.0);
+        pressed.clears(Path::new("/a"), 100.0);
+        pressed.stays(false, 100.0);
+        assert_eq!(
+            (pressed.asked, pressed.since, pressed.for_clear),
+            (false, Some(50.0), false),
+            "an ask that stays moved what a pressed disk is owed, or made it a clear's alone"
+        );
+    }
+
+    // An ask whose file stayed as a measure read was lowered as it
+    // was before the clear, and the measure's end took what was owed
+    // from the ask alone: its folder stood marked with nothing owed
+    // once the file went by another hand, where the same clear with
+    // its file let go was owed one more.
+    #[test]
+    fn a_clears_ask_that_stays_as_a_measure_reads_is_owed_one_as_it_ends_whole() {
+        let mut owed = Owed::default();
+        owed.notes(true, 200.0);
+        owed.begins(300.0);
+        owed.clears(Path::new("/a"), 400.0);
+        owed.stays(false, 400.0);
+        let mut healthy = owed.clone();
+        healthy.ends(500.0, HEALTHY);
+        assert_eq!(
+            (healthy.since, healthy.asked, healthy.for_clear),
+            (Some(500.0), true, true),
+            "an ask whose file stayed as a measure read on healthy disks is owed none"
+        );
+        owed.ends(500.0, PRESSED);
+        assert_eq!(
+            (owed.since, owed.asked, owed.for_clear),
+            (Some(500.0), true, false),
+            "an ask whose file stayed as a measure read on a pressed disk doesn't stand"
+        );
+        // One cleared before the measure began, its file staying, is
+        // sized by it and asks for nothing more.
+        let mut before = Owed::default();
+        before.clears(Path::new("/a"), 100.0);
+        before.stays(false, 100.0);
+        before.begins(300.0);
+        before.ends(500.0, HEALTHY);
+        assert!(
+            before.is_nothing(),
+            "a measure begun after a clear whose file stayed owes another"
         );
     }
 

@@ -17,6 +17,10 @@ pub(super) type Job = Box<dyn FnOnce() + Send>;
 /// What says whether a disk is pressed, in place of the disks.
 pub(super) type Pressed = Arc<dyn Fn() -> bool + Send + Sync>;
 
+/// What lets go of the file of a clear's ask, in place of the guard's
+/// own removal of it.
+pub(super) type LetsGo = Arc<dyn Fn(&std::path::Path) -> std::io::Result<()> + Send + Sync>;
+
 /// What starts a measure's thread on its job. The guard's own names
 /// the thread `holders`; a case hands a guard another, to prove what
 /// it does where a thread won't start, or ends without a word.
@@ -48,6 +52,13 @@ pub(in crate::daemon) struct Again {
     pub(super) starts: Option<Starts>,
     /// What says whether a disk is pressed in place of the disks.
     pub(super) pressed: Option<Pressed>,
+    /// What lets go of the file of a clear's ask in place of the
+    /// guard's own removal.
+    pub(in crate::daemon) lets_go: Option<LetsGo>,
+    /// The file of each clear's ask that stayed as it was let go,
+    /// until it goes: the ask is noted the once, and not at each step
+    /// that takes its file again.
+    pub(in crate::daemon) stayed: std::collections::BTreeSet<std::path::PathBuf>,
     /// Each path a clear took from within the day, with when. A place
     /// one lies in, or under, is sized whatever rest its last walk
     /// earned where the clear is no older than the walk, so no holder
@@ -97,13 +108,20 @@ impl Again {
                 0 => String::new(),
                 more => format!(" and {more} more"),
             };
+            // A fold held to its rounds says so: the root then stands
+            // for every place, which the next measure walks whole.
+            let capped = if folded.capped {
+                ", as many as a fold goes, so the root stands for what was left crowded"
+            } else {
+                ""
+            };
             crate::tell(
                 log,
                 format_args!(
                     "disk-guard: clears took from more than {most} paths within a day, so \
                      the fullest folders stand for the clears beneath them, {count} in this \
-                     fold (rounds: {}): {}{more}; {kept} kept in all: no place in or over \
-                     such a folder rests on a walk older than the newest clear beneath it",
+                     fold (rounds: {}{capped}): {}{more}; {kept} kept in all: no place in or \
+                     over such a folder rests on a walk older than the newest clear beneath it",
                     folded.rounds,
                     named.join(", ")
                 ),
@@ -274,6 +292,27 @@ mod tests {
         assert!(
             said.lines().count() == 1 && said.contains(named),
             "the log doesn't count the folders standing and name three: {said}"
+        );
+    }
+
+    // A fold held to its rounds leaves the root standing for every
+    // place, and its line read as any other's but for a count one past
+    // a figure the reader had to know.
+    #[test]
+    fn a_fold_held_to_its_rounds_says_that_is_why_the_root_stands() {
+        let mut again = Again::default();
+        let mut log = Vec::new();
+        // Folders each in the one before, 40 clears straight in each.
+        for index in 0..=crate::holders::CLEARS {
+            let path = format!("/proc/chain{}/{index}", "/in".repeat(index / 40 + 1));
+            again.took_to(&mut log, &entry(Path::new(&path)), 100.0);
+        }
+        let said = String::from_utf8_lossy(&log);
+        let named = "1 in this fold (rounds: 33, as many as a fold goes, so the root stands \
+                     for what was left crowded): \"/\"; 2 kept in all";
+        assert!(
+            said.lines().count() == 1 && said.contains(named),
+            "the log doesn't say a fold was held to its rounds: {said}"
         );
     }
 

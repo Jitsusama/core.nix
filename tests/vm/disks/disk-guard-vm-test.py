@@ -248,9 +248,11 @@ def test_on_the_tests_config_the_accounts_guard_watches_both_disks(on_test_bands
 
 def test_the_accounts_guard_watches_who_opens_each_targets_builds(on_test_bands: Account) -> None:
     """The account's guard watches who opens each target's builds."""
-    uses = "/home/joel/.local/state/disk-guard/uses.json"
+    # Kept whole, or as a line of what changed since the whole was written.
+    kept = " ".join(f"{STATE}/{name}" for name in ("uses.json", "uses.changed.jsonl"))
+    deps = "/home/joel/src/fresh/target/debug/deps"
     on_test_bands.machine.wait_until_succeeds(
-        f"jq -e '.watched | has(\"/home/joel/src/fresh/target/debug/deps\")' {uses}"
+        f"jq -es 'any(.[]; (.watched // {{}}) | has(\"{deps}\"))' {kept}"
     )
 
 

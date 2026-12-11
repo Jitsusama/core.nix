@@ -35,6 +35,39 @@ let
     }
   ]);
 
+  # Each field a page's code reads off a record at its top, which is one
+  # it names after `record`: `text(record, "purpose")` or
+  # `record["btrfs"]`. A field of something inside a record is read off
+  # another name, and isn't one a feed declares.
+  readOffARecord =
+    let
+      read = ''\(record, "([a-z_]+)"\)|record\["([a-z_]+)"]'';
+    in
+    code:
+    lib.concatMap (lib.filter builtins.isString) (
+      lib.filter builtins.isList (builtins.split read code)
+    );
+
+  # A check that passes where `problems` is empty, and otherwise fails
+  # saying each, a line a problem. What it weighs is all evaluated, so it
+  # builds on every system.
+  saysEach =
+    name: problems:
+    pkgs.runCommandLocal name { } (
+      if problems == [ ] then
+        "touch $out"
+      else
+        ''
+          printf '%s\n' ${lib.escapeShellArgs problems}
+          exit 1
+        ''
+    );
+
+  # What the disk's feed passes of a disk-account record, as a machine
+  # declares it, and what it holds back (disk-fields.nix).
+  diskPassed = inRealm.jitsusama.local-sites.feeds.disk.kinds.disk-account.fields;
+  diskHeldBack = (import ./disk-fields.nix).heldBack;
+
   # The system page, built as the server serves it, which the strip's
   # check reads as well as holding it.
   systemSite = sites.localSite {
@@ -140,6 +173,30 @@ import ./ask-checks.nix args
     };
   };
 
+  # The disk's page typechecks on the kit and builds, its tests passing
+  # (modules/disk-guard/site/tests), on the same plain looks. Among them
+  # the page reads and draws the record the disk-account daemon's own
+  # suite tells, from the one file both read, and reads the same account
+  # from that record trimmed to the fields the feed passes, as a machine
+  # declares it, which is handed in here as the live test is handed it.
+  disk-site-holds = sites.localSite {
+    name = "disk";
+    src = ../disk-guard/site;
+    webKit = pkgs.emptyDirectory;
+    tint = "voice";
+    env.DISK_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.disk.kinds;
+    looks = {
+      dark = {
+        background = "black";
+        voice = "white";
+      };
+      light = {
+        background = "white";
+        voice = "black";
+      };
+    };
+  };
+
   # The node's feed passes every field the forage page reads off a forage
   # record (modules/mycelium/forage/model.ts), as a machine in a realm
   # declares it, so nothing the page draws goes missing live. The page's
@@ -148,15 +205,7 @@ import ./ask-checks.nix args
   forage-feed-passes-what-its-page-reads =
     let
       passed = [ "key" ] ++ inRealm.jitsusama.local-sites.feeds.node.kinds.forage.fields;
-      read = lib.unique (
-        lib.concatMap (lib.filter builtins.isString) (
-          lib.filter builtins.isList (
-            builtins.split ''\(record, "([a-z_]+)"\)|record\["([a-z_]+)"]'' (
-              builtins.readFile ../mycelium/forage/model.ts
-            )
-          )
-        )
-      );
+      read = lib.unique (readOffARecord (builtins.readFile ../mycelium/forage/model.ts));
       dropped = lib.subtractLists passed read;
     in
     pkgs.runCommandLocal "forage-feed-passes-what-its-page-reads" { } (
@@ -172,6 +221,103 @@ import ./ask-checks.nix args
         ''
       else
         "touch $out"
+    );
+
+  # The disk's feed decides each field the disk-account daemon's record
+  # has at its top, once: it passes the field (`fields`, as a machine
+  # declares the feed) or holds it back (`heldBack`), both in
+  # disk-fields.nix. What the record has is each field the guard's list of
+  # its answer's fields names as told, a line as it stands and none marked
+  # after a space, as the daemon's suite reads that list
+  # (modules/disk-account/src/serve/tests/tells.rs), and each field of the
+  # record as the daemon's suite has it served, where what the daemon adds
+  # as it serves is too (modules/disk-guard/site/tests/daemons-record.json).
+  # So a field the daemon comes to tell at a record's top is on no
+  # reader's feed, and fails here, until someone names it in one of the
+  # lists; and neither list names a field no record has. Each line of the
+  # guard's list is cut to its top name, since the server trims by that
+  # alone: a field the daemon comes to tell inside one the feed passes
+  # fails nothing here and is on the feed, where the daemon's own table
+  # (modules/disk-account/src/serve/told.rs) is still the only gate. A
+  # record's key is in neither list: every feed passes it.
+  disk-feed-decides-each-field-the-daemon-tells =
+    let
+      lists = "modules/local-sites/disk-fields.nix";
+      listed = lib.pipe ../disk-guard/tests/guard/account_fields.txt [
+        builtins.readFile
+        (lib.splitString "\n")
+        (lib.filter (line: line != "" && !lib.hasPrefix "#" line && !lib.hasInfix " " line))
+        (map (line: lib.head (lib.splitString "." (lib.head (lib.splitString "[" line)))))
+        lib.unique
+      ];
+      served = lib.attrNames (lib.importJSON ../disk-guard/site/tests/daemons-record.json);
+      told = lib.remove "key" (lib.unique (listed ++ served));
+      named = lib.concatStringsSep ", ";
+      either = diskPassed ++ diskHeldBack;
+      undecided = lib.subtractLists either told;
+      twice = lib.intersectLists diskPassed diskHeldBack;
+      untold = lib.subtractLists ([ "key" ] ++ told);
+    in
+    saysEach "disk-feed-decides-each-field-the-daemon-tells" (
+      lib.optional (listed == [ ]) (
+        "no field told was found in the guard's list, "
+        + "modules/disk-guard/tests/guard/account_fields.txt"
+      )
+      ++ lib.optional (undecided != [ ]) (
+        "the disk-account daemon's record tells ${named undecided}, which the disk's feed "
+        + "neither passes nor holds back: name each in fields or in heldBack, in ${lists}"
+      )
+      ++ lib.optional (twice != [ ]) (
+        "the disk's feed both passes and holds back ${named twice}: "
+        + "name each in fields or in heldBack, not both, in ${lists}"
+      )
+      ++ lib.optional (untold diskPassed != [ ]) (
+        "the disk's feed passes ${named (untold diskPassed)}, which the disk-account daemon's "
+        + "record doesn't tell: take each out of fields, in ${lists}"
+      )
+      ++ lib.optional (untold diskHeldBack != [ ]) (
+        "the disk's feed holds back ${named (untold diskHeldBack)}, which the disk-account "
+        + "daemon's record doesn't tell: take each out of heldBack, in ${lists}"
+      )
+      ++ lib.optional (lib.elem "key" either) (
+        "the disk's feed names key, which every feed passes whatever it declares: "
+        + "take it out of ${lists}"
+      )
+    );
+
+  # The disk's feed passes each field the disk's page reads off a record
+  # at its top (modules/disk-guard/site/model.ts and kept.ts) and no other,
+  # as a machine declares it: nothing the page draws goes missing live,
+  # and no field at a record's top reaches the feed's other readers for
+  # no page's sake. Inside a field it passes the feed keeps nothing back,
+  # so what the daemon tells there that no part of the page reads is on
+  # the feed all the same. This finds a read by how the page's code
+  # spells one off `record`; that a field read any other way is passed
+  # too is a case of the page's own to hold, over the daemon's record
+  # trimmed to these fields (modules/disk-guard/site/tests/daemon.test.ts).
+  # A record's key is always passed.
+  disk-feed-passes-what-its-page-reads-and-no-more =
+    let
+      read = lib.unique (
+        lib.concatMap (file: readOffARecord (builtins.readFile file)) [
+          ../disk-guard/site/model.ts
+          ../disk-guard/site/kept.ts
+        ]
+      );
+      named = lib.concatStringsSep ", ";
+      dropped = lib.subtractLists diskPassed read;
+      unread = lib.subtractLists read diskPassed;
+    in
+    saysEach "disk-feed-passes-what-its-page-reads-and-no-more" (
+      lib.optional (read == [ ]) "no field read off a disk-account record was found in the page"
+      ++ lib.optional (dropped != [ ]) (
+        "the disk's page reads ${named dropped}, which its feed drops: name each in fields, "
+        + "in modules/local-sites/disk-fields.nix"
+      )
+      ++ lib.optional (unread != [ ]) (
+        "the disk's feed passes ${named unread}, which its page reads nowhere in model.ts or "
+        + "kept.ts: hold each back, in modules/local-sites/disk-fields.nix"
+      )
     );
 
   # The murmurs page typechecks on the kit and builds, its tests passing

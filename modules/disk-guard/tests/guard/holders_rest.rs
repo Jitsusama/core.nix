@@ -598,6 +598,11 @@ pub(super) mod on_a_machine {
     /// costly walk of `place` at `at`: a walk in a test reads nothing
     /// from disk, its files in memory.
     pub(crate) fn laid(home: &Home, place: &Path, at: f64) {
+        laid_in(&home.root, place, at);
+    }
+
+    /// As `laid`, for a guard whose state folder lies in `root`.
+    pub(crate) fn laid_in(root: &Path, place: &Path, at: f64) {
         use std::os::unix::fs::MetadataExt;
         let folder = fs::metadata(place).unwrap();
         let walk = serde_json::json!({
@@ -608,7 +613,7 @@ pub(super) mod on_a_machine {
         let walks_kept = serde_json::json!({
             "boot": null, "places": {}, "walks": serde_json::Map::from_iter([(place, walk)]),
         });
-        let state = home.root.join("state");
+        let state = root.join("state");
         fs::create_dir_all(&state).unwrap();
         fs::write(state.join("sized.json"), walks_kept.to_string()).unwrap();
     }

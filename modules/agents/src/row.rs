@@ -254,6 +254,31 @@ pub fn about(works: &str, titles: &[&str]) -> String {
         .to_owned()
 }
 
+/// What a session's row notes of it: what it `asks` him, else what it
+/// works on (`about`).
+///
+/// What it asks is as its drawer says it (`drawer::wanted`): its line
+/// on one line, or that it asks something that can't be shown where
+/// the line is a payload or past the most. Read as the presence
+/// writes it, the note drew the very letters the record beside it
+/// held back; then, with a held line read as none, a row needing his
+/// yes said what its session works on where the ask stands (councils,
+/// 2026-12-11). Only a session that asks him is read, where each
+/// row's line was weighed at every making and most thrown away.
+fn asked_or_about(presence: Option<&Value>, asks: bool, title: &str, words: &Words) -> String {
+    let wanted = presence
+        .and_then(|presence| presence.get("wants"))
+        .filter(|_| asks)
+        .map_or_else(String::new, |wants| crate::drawer::wanted(wants, words));
+    if !wanted.is_empty() {
+        return wanted;
+    }
+    about(
+        text(presence, "/worksOn").unwrap_or(""),
+        &[title, text(presence, "/questInfo/title").unwrap_or("")],
+    )
+}
+
 /// What a session does, as its row says it: what it wants of Joel, its
 /// place in line, or the word for how it stands.
 fn doing(stands: Stands, session: Session, known: &Known, words: &Words) -> String {
@@ -346,19 +371,12 @@ fn spent_said(session: Session, place: Place, known: &Known, words: &Words) -> S
 /// A session's row, `place`d in the tree.
 pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row {
     let presence = session.presence();
-    let said = |field| text(presence, field);
     let address = session.address();
     let (title, folder) = session.named();
     let quest = session.quest();
     let asks = session.asks(known.joel_can);
     let stands = session.stands(known.joel_can, known.jobs);
-    let note = match said("/wants/said").filter(|wants| asks && !wants.is_empty()) {
-        Some(wants) => wants.to_owned(),
-        None => about(
-            said("/worksOn").unwrap_or(""),
-            &[&title, said("/questInfo/title").unwrap_or("")],
-        ),
-    };
+    let note = asked_or_about(presence, asks, &title, words);
     let noted = noted(session, &note, words);
     let orchestrator = session.under();
     let under = if orchestrator.is_empty() || orchestrator == address {
@@ -984,6 +1002,39 @@ mod tests {
         let row = made(&record, Place::default(), &given());
         assert_eq!((row.state, row.side.as_str()), ("needs", "needs your yes"));
         assert_eq!(row.note, "May I push?");
+    }
+
+    /// A row that needs him says in its note that it asks something
+    /// that can't be shown where its want's line is held back, never
+    /// the line's letters and never what its session works on in the
+    /// ask's place. A line is noted on one line with nothing in it
+    /// that turns text round; one that draws nothing is no note, and
+    /// a want that isn't his leads none, held or not.
+    #[test]
+    fn a_held_line_is_noted_as_an_ask_that_cant_be_shown() {
+        let payload = r#"{"kind":"secret-ask","item":"op://v/i/f"}"#;
+        let noted = |kind: &str, said: &str| {
+            let record = json!({"presence": {"addresses": ["P"],
+                "wants": {"kind": kind, "said": said}, "worksOn": "x"}});
+            let row = made(&record, Place::default(), &given());
+            (row.state, row.note)
+        };
+        assert_eq!(
+            [
+                noted("approval", payload),
+                noted("approval", "May I\npush \u{202e}main?"),
+                noted("approval", "\u{200b}\n"),
+                noted("secret-ask", payload),
+            ],
+            [
+                ("needs", "what it asks can't be shown here".to_owned()),
+                ("needs", "May I push main?".to_owned()),
+                ("needs", "x".to_owned()),
+                ("listening", "x".to_owned()),
+            ],
+            "how a row stands and what it notes for a held line, one of two lines with a mark \
+             that turns text round, one that draws nothing, and a held line that isn't his"
+        );
     }
 
     #[test]

@@ -440,18 +440,7 @@ impl Inputs {
                     eprintln!("agents: can't keep {}: {why}", paths.landed.display());
                 }
             }
-            // The node tells the read line back with the rest of the talk,
-            // which takes the answer away, so nothing is held here.
-            Heard::Opened(address, now) => {
-                let answers = self.answers();
-                if let Some(answer) = answers
-                    .iter()
-                    .find(|one| one.address == address && !one.read)
-                    && let Err(why) = answered::read(&paths.steer, answer, now)
-                {
-                    eprintln!("agents: can't say {} was read: {why}", answer.talk);
-                }
-            }
+            Heard::Opened(address, now) => self.read_by_him(&address, now, paths),
             Heard::KeepPlaces(kept) => self.write_kept_places(kept, &paths.kept_places),
             Heard::FedBack(line) => self.fed_back.push(line),
             // The inboxes are listed whole at each talk landing or taken
@@ -475,6 +464,35 @@ impl Inputs {
             Heard::Asked => return false,
         }
         true
+    }
+
+    /// The shell said Joel read what `address` answered him: said in
+    /// the talk's own file. The node tells the read line back with the
+    /// rest of the talk, which takes the answer away, so nothing is
+    /// held here.
+    ///
+    /// The shell says so from four places by one ask, which names none
+    /// of them: a drawer kept two seconds on the session's row, its
+    /// Talk showing the answer under the field, Go To by its name and
+    /// its row's Switch. A drawer of one asking him at length folds the
+    /// talk, so a stay there read an answer never drawn, and for an
+    /// hour this refused every ask about such a session to hold that
+    /// one back. It refused the other three with it: the Talk, where
+    /// the answer is drawn whole, marked nothing read and asked again
+    /// each two seconds for as long as it stood open, each ask making
+    /// the rows again (a second council, 2026-12-11). So none is
+    /// refused here: the shell counts a stay only on a drawer that
+    /// names the answer its glance leads with (`drawer::talked`), and
+    /// says none under a fold.
+    fn read_by_him(&self, address: &str, now: i64, paths: &Paths) {
+        let answers = self.answers();
+        if let Some(answer) = answers
+            .iter()
+            .find(|one| one.address == address && !one.read)
+            && let Err(why) = answered::read(&paths.steer, answer, now)
+        {
+            eprintln!("agents: can't say {} was read: {why}", answer.talk);
+        }
     }
 
     /// Keeps the landings said in the presences `answer` brought, and
@@ -1165,6 +1183,58 @@ mod tests {
             (false, true, false),
             "that he asked moves nothing by itself, the starts stopped do, and said again \
              as they stand they don't"
+        );
+    }
+
+    /// The shell's word that he read a session's answer is said in the
+    /// talk's own file, where the session asks him at length as where
+    /// it asks in a line: its Talk, Go To and Switch say that word as
+    /// its drawer's stay does, and refused for one asking at length
+    /// they marked nothing read.
+    #[test]
+    fn an_answer_he_read_is_said_so_whatever_its_session_asks() {
+        let folder = std::env::temp_dir().join(format!("agents-folded-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let replied = "{\"stage\":\"replied\",\"text\":\"Yes.\"}\n";
+        let session = |address: &str, wants: Value| {
+            json!({"key": format!("session:{address}"), "standing": "running", "here": true,
+                "presence": {"addresses": [address], "session": format!("s-{address}"),
+                    "wants": wants}})
+        };
+        let talk = |address: &str| {
+            json!({"key": format!("talk:{address}/talk-1"), "address": address, "id": "talk-1",
+                "lines": [{"stage": "delivered", "from": "joel", "text": "still lit?"},
+                    {"stage": "replied", "text": "Yes."}]})
+        };
+        let mut inputs = Inputs::default();
+        inputs.sessions.took(&json!({"records": [
+            session("SKIFF", json!({"kind": "question", "said": "Which way?",
+                "asked": "Left or right?\n\nWhich way?"})),
+            session("MAST", json!({"kind": "question", "said": "Which way?"}))]}));
+        inputs
+            .talks
+            .took(&json!({"records": [talk("SKIFF"), talk("MAST")]}));
+        let file = |address: &str| {
+            paths
+                .steer
+                .join(address)
+                .join("replies")
+                .join("talk-1.jsonl")
+        };
+        for address in ["SKIFF", "MAST"] {
+            fs::create_dir_all(file(address).parent().expect("its folder")).expect("made");
+            fs::write(file(address), replied).expect("written");
+            inputs.hear(Heard::Opened(address.to_owned(), 1_794_414_593_809), &paths);
+        }
+        let lines = |address: &str| fs::read_to_string(file(address)).expect("its lines");
+        let said = (lines("SKIFF"), lines("MAST"));
+        fs::remove_dir_all(&folder).expect("cleaned");
+        let read = |lines: &str| lines.contains("\"stage\":\"read\"");
+        assert_eq!(
+            (read(&said.0), read(&said.1)),
+            (true, true),
+            "an answer he read isn't said so: of one asking at length, then of one in a line"
         );
     }
 

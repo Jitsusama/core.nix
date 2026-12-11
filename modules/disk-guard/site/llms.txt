@@ -1,0 +1,19 @@
+# Every Gigabyte, Stowed
+
+> A live, read-only account of where every gigabyte on this machine's disk
+> is: how full the disk stands against its owner's line, each class of what
+> it stores by what it holds and what it may hold, what the drives were
+> written and how worn they are, and what keeps the Nix store.
+
+- [The page](index.html): the disk drawn as a ship's hold in section, each
+  class a crate to scale under the load line, then listed as a manifest,
+  the class holding most first, walked by keyboard or pointer.
+- [The page as text](index.md): how to read it, the keys, and what the
+  data holds.
+- The data: the disk-account daemon's `disk-account` records, one a disk,
+  which the page watches live over the sites' server at /feed/disk. An
+  agent on the machine runs `disk-guard account --json` itself for the
+  same account, with the paths, the folders' names and the count's notes
+  the daemon leaves out.
+- [The machines](../system/): every machine, and how each stands.
+- [All his sites](../llms.txt): the home this page sits in.
