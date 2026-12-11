@@ -112,17 +112,17 @@ fn failing(kernel: i32) -> io::Result<()> {
 /// What the kernel is told and what the reviver says at a give-up
 /// 285 MiB short, where the user's service holds 300 MiB above its own
 /// floor, `agents.slice` 400 MiB of idle cache and `background.slice`
-/// 250, and the kernel answers each ask of `agents.slice` with what
-/// `answer` makes.
+/// 250, and the kernel answers each ask of `agents.slice`, at the
+/// folder given, with what `answer` makes.
 fn with_300_above(
     name: &str,
-    answer: fn() -> io::Result<()>,
+    answer: fn(&Path) -> io::Result<()>,
 ) -> (Vec<(String, String)>, Vec<String>) {
     let own = service(name);
     floors(&own.0, WHOLE, "0", &(WHOLE - 300 * MIB).to_string());
     loose(&own.0.join("agents.slice"), 400 * MIB);
     loose(&own.0.join("background.slice"), 250 * MIB);
-    let (mut reviver, heard) = asking(&own.0, &[], of_agents(move |_| answer()));
+    let (mut reviver, heard) = asking(&own.0, &[], of_agents(answer));
     assert!(
         reviver.step(&laptop(23_044, 1), Instant::now()),
         "asked at once"
@@ -348,7 +348,7 @@ fn a_group_whose_holding_fell_toward_its_floor_after_the_weighing_is_asked_by_wh
 
 #[test]
 fn a_group_out_of_the_asking_takes_nothing_off_what_the_next_may_be_asked() {
-    let (heard, said) = with_300_above("spared", short);
+    let (heard, said) = with_300_above("spared", |_| short());
     assert_eq!(
         heard,
         [
@@ -374,8 +374,44 @@ fn a_group_out_of_the_asking_takes_nothing_off_what_the_next_may_be_asked() {
 }
 
 #[test]
+fn what_a_short_answer_took_of_its_ask_comes_off_what_the_next_group_may_be_asked() {
+    // The kernel takes 250 MiB of the 300 asked of agents.slice,
+    // which the user's service holds that much less for, and
+    // answers that it gave less, not saying how much.
+    let (heard, said) = with_300_above("short-in-part", |agents| {
+        let service = agents.parent().unwrap();
+        let left = held(service) - 250 * MIB;
+        fs::write(service.join("memory.current"), format!("{left}\n")).unwrap();
+        short()
+    });
+    assert_eq!(
+        heard,
+        [
+            cache("agents.slice", 300 * MIB),
+            cache("background.slice", 50 * MIB),
+            plain(ASKED - 50 * MIB),
+        ],
+        "the next group is asked for the 50 MiB the user's service holds above its floor \
+         once the short answer has taken its part, as read anew before that write: not \
+         for the 250 MiB it has, which what was read before the first write, less what \
+         was counted as given, would still allow"
+    );
+    assert_eq!(
+        said,
+        [
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, and agents.slice gave \
+             back less than 300 MiB of idle cache in 0.0 s, and the asking was held to what \
+             the user's service holds above its own floors, so background.slice gave back \
+             50 MiB of idle cache above its floors and the jobs slice 520 MiB more off cache \
+             and programs alike to bring it back."
+        ],
+        "the line says which group gave less, and what held the asking"
+    );
+}
+
+#[test]
 fn a_hold_on_an_ask_the_kernel_took_none_of_is_not_said_of_the_asks_after_it() {
-    let (heard, said) = with_300_above("held-refused", denied);
+    let (heard, said) = with_300_above("held-refused", |_| denied());
     assert_eq!(
         heard,
         [
