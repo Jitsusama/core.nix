@@ -454,6 +454,8 @@ mod tests {
         // record's program, not a row: each row is sliced of the line.
         let line = "**naïve — 日本語を読む 🎉 façade** *über* `→` then";
         let marked = Marked::of(line, &mut false, 80);
+        // A break takes the blanks it fell on, so the blanks aren't
+        // counted here: the breaking's own cases hold what it keeps.
         let letters = |text: &str| text.replace(' ', "");
         for cells in 1..=marked.text.len() {
             let rows = broken(&marked.text, cells);

@@ -480,10 +480,10 @@ mod tests {
         // A theme of two colours tints a call's ground as pi does,
         // and one of the sixteen leaves it the terminal's own.
         let (green, ground) = ((0x54, 0x9e, 0x6a), (0x11, 0x1c, 0x18));
-        let rgb = |(r, g, b): (u8, u8, u8)| Color::Rgb { r, g, b };
-        let tint = tinted(rgb(green), rgb(ground), 10);
-        assert_eq!(tint, rgb((0x18, 0x29, 0x20)), "a tenth of the green");
-        assert_eq!(tinted(Color::DarkGreen, rgb(ground), 10), Color::Reset);
+        let mixed = |(r, g, b): (u8, u8, u8)| Color::Rgb { r, g, b };
+        let tint = tinted(mixed(green), mixed(ground), 10);
+        assert_eq!(tint, mixed((0x18, 0x29, 0x20)), "a tenth of the green");
+        assert_eq!(tinted(Color::DarkGreen, mixed(ground), 10), Color::Reset);
     }
 
     #[test]
