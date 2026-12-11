@@ -106,3 +106,119 @@ async fn a_session_begun_again_and_ended_by_a_hand_or_after_it_ran_is_asked_noth
         "one that ran since stays as begun: {kept}"
     );
 }
+
+// On 11 December 2026 a room was booted with three sessions held.
+// Each was begun again in a hold whose program exited within a
+// second, and each line read as asked for the rest of that boot:
+// no hold, no session, no word. The hold kept how it ended, so the
+// next look at the lines marks the line as waiting with why, which
+// names the program the hold was begun as, and the look that finds
+// its wait over asks it again.
+#[tokio::test]
+async fn a_session_begun_again_whose_hold_died_at_once_waits_with_why_and_is_asked_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "d1", ("s-died", "DIED01"), &none);
+    written_ago(&skiff, "s-died", "DIED01", 30);
+    let before = crate::lines::said().len();
+    let died = json!({"command": ["/store/outer-door/bin/pi", "--session", "s-died"],
+                      "code": 126, "tail": ["pi-fence: no command runs"]});
+    let hold = begun_and_over(&skiff, dir.path(), "d1", Some(died)).await;
+
+    looks_twice(&skiff);
+    let marked = line(dir.path(), "d1").expect("its line");
+    let why = marked["again"]["why"].as_str().unwrap_or_default();
+    let named = format!("its hold {hold}, begun as /store/outer-door/bin/pi, exited 126");
+    assert!(
+        why.starts_with(&named) && why.ends_with("before its session said it was here"),
+        "marked with the hold, the program and how it ended: {marked}"
+    );
+    assert_eq!(
+        (marked["again"]["waits"].as_u64(), marked["uncut"].as_u64()),
+        (Some(1), Some(1)),
+        "as waiting, its first time: {marked}"
+    );
+    let rows = skiff.holds_kept_told().expect("it tells what it keeps");
+    let row = rows.iter().find(|one| one.session == "s-died");
+    let row = row.expect("it tells the line");
+    assert_eq!(
+        (
+            row.state.as_str(),
+            row.again.as_ref().map(|again| &again["why"])
+        ),
+        ("waits", Some(&json!(why))),
+        "and told as waiting, with why"
+    );
+    let said = crate::lines::said()[before..].join("\n");
+    let told = format!(
+        "s-died, which the boot before this one ended in the hold d1, isn't begun again \
+         yet, and is asked again while this boot lasts: {why}"
+    );
+    assert_eq!(said.matches(&told).count(), 1, "said once: {said}");
+    let last = format!(
+        "the hold {hold} that s-died was begun again in showed last: pi-fence: no command runs"
+    );
+    assert_eq!(said.matches(&last).count(), 1, "with its last line: {said}");
+
+    // Its wait over, the next look asks its start again: the
+    // holder is given the session's resume once more.
+    asked_ago(dir.path(), "d1", 2);
+    skiff.settle_carries();
+    let (second, _held) = begun(dir.path(), 1).await;
+    assert_eq!(
+        given_after(&second[0], "--session"),
+        "s-died",
+        "it is begun once more: {second:?}"
+    );
+    let again = tokio::time::timeout(PATIENCE, async {
+        loop {
+            let again = line(dir.path(), "d1").expect("its line")["again"].clone();
+            if again["waits"] != 1 {
+                break again;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("its line is kept again");
+    assert!(
+        again["why"].is_null() && again["waits"] == 0,
+        "and its line reads as begun once more: {again}"
+    );
+}
+
+// A hold whose holder was killed keeps nothing of how it ended.
+// A line with a tree was judged by its session's presence ten
+// minutes on, and a line with none never: it is judged the same
+// way now, and left as begun until the ten minutes are over.
+#[tokio::test]
+async fn a_session_begun_again_in_no_tree_and_not_here_ten_minutes_on_is_asked_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "k1", ("s-gone", "GONE01"), &none);
+    written_ago(&skiff, "s-gone", "GONE01", 30);
+    begun_and_over(&skiff, dir.path(), "k1", None).await;
+    looks_twice(&skiff);
+    let kept = line(dir.path(), "k1").expect("its line");
+    assert!(
+        kept["again"]["why"].is_null() && kept["uncut"].is_null(),
+        "left as begun inside the ten minutes: {kept}"
+    );
+
+    asked_ago(dir.path(), "k1", 11);
+    looks_twice(&skiff);
+    let marked = line(dir.path(), "k1").expect("its line");
+    let why = marked["again"]["why"].as_str().unwrap_or_default();
+    assert!(
+        why.starts_with("ten minutes after it was begun again it isn't here")
+            && why.ends_with("so it never said it was here"),
+        "marked with why once they are over: {marked}"
+    );
+    assert_eq!(
+        (marked["again"]["waits"].as_u64(), marked["uncut"].as_u64()),
+        (Some(1), Some(1)),
+        "as waiting, its first time: {marked}"
+    );
+}
