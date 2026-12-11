@@ -26921,6 +26921,47 @@ mod tests {
         );
     }
 
+    // Until 11 December what a link held back went in the order a hash
+    // map kept it, another each run, so which line a far end met first
+    // of those let go together, and which its log named, was chance.
+    #[tokio::test]
+    async fn messages_held_back_go_in_the_order_of_their_ids() {
+        // Proves the messages a link held back go least id first once
+        // a far session takes the address they are for, whatever order
+        // the link came to hold them in.
+        let (skiff, _skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        let kestrel = |addresses: Value| Frame::Presence {
+            session: "kestrel-1".to_owned(),
+            body: json!({"session": "kestrel-1", "addresses": addresses}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(&mut far_writing, &[kestrel(json!(["7ARV2T"]))]).await;
+        let held: Vec<String> = (0..12).rev().map(|n| recent(0, "16V6F4", n)).collect();
+        for id in &held {
+            said(&skiff, id, "@20KSI7");
+        }
+        let unknown = recent(0, "16V6F4", 12);
+        said(&skiff, &unknown, "@CIJMZQ");
+        heard_until(&mut lines, |frame| message_of(frame, &unknown)).await;
+        says(&mut far_writing, &[kestrel(json!(["7ARV2T", "20KSI7"]))]).await;
+
+        let mut went = Vec::new();
+        for _ in &held {
+            let heard = heard_until(&mut lines, |frame| {
+                held.iter().any(|id| message_of(frame, id))
+            })
+            .await;
+            if let Some(Frame::Message { id, .. }) = heard.last() {
+                went.push(id.clone());
+            }
+        }
+        let mut least_first = held.clone();
+        least_first.sort();
+        assert_eq!(went, least_first, "what was held back goes least id first");
+    }
+
     // On 5 December a node with 32 rooms linked spent four tenths of
     // its time reading message files, 340,000 reads a second for 50
     // messages sent in a minute: each link read every message it held
