@@ -105,8 +105,10 @@ onLinux {
   # with the kit, read in headless Chromium (tests/home-answers-its-keys-test.py):
   # j, k and the arrows step its cursor and hold at the ends, g twice but not
   # once and G reach the first and the last, Return opens the site under the
-  # cursor, ? and F1 show its keys and Escape hides them, its shown keys
-  # answer a tap, an arrow on the theme switch chooses a look and leaves the
+  # cursor, ? and F1 show its keys and Escape hides them, its head shows
+  # one "?" and no key or switch, a key tapped in the list that "?" opens
+  # closes it and steps, a press of the "?" opens the list by the kit's script
+  # where the browser has no command for it, an arrow on the theme switch chooses a look and leaves the
   # cursor, the look holds to the next visit, its mark takes each look's tint, a
   # document under a hero answers a tap on its keys, and the web-design
   # skill's page checks pass at two widths in both looks with nothing logged.
@@ -167,8 +169,8 @@ onLinux {
   # a quiet node said in a line with no empty list or bare sky,
   # one it can't read said, broken while the node is away with the murmurs
   # kept and live once it's back, stale once the server goes with them kept,
-  # words drawn as words and never as markup, its keys and a tap on those its
-  # head shows stepping the cursor, a tab whose renderer dies before its first
+  # words drawn as words and never as markup, its keys and a tap on those the
+  # list its head's "?" opens names stepping the cursor, a tab whose renderer dies before its first
   # reading opened once more, and the web-design skill's page checks
   # passing at two widths in both looks with nothing logged. Chromium builds
   # only on Linux. The node's feed is the one home.nix declares for a machine

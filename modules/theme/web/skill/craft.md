@@ -255,7 +255,7 @@ one quiet control, the first thing in its head:
 
 ```html
 <header class="head">
-  <button type="button" class="ask" aria-label="? Keys and look"
+  <button type="button" class="help" aria-label="? Keys and look"
     aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
   <!-- the mark, the eyebrow, the title, the lede, the standing line -->
 </header>
@@ -263,11 +263,11 @@ one quiet control, the first thing in its head:
 
 ```css
 .head { position: relative; }
-.ask { position: absolute; inset-block-start: var(--inset);
+.help { position: absolute; inset-block-start: var(--inset);
   inset-inline-end: var(--inset); inline-size: var(--target);
   block-size: var(--target); border: 0; background: none;
   font-family: var(--mono); color: var(--muted); }
-.ask:hover { color: var(--strong); }
+.help:hover { color: var(--strong); }
 ```
 
 - **It is a target's size and no larger**, in the muted colour with no box
@@ -282,8 +282,9 @@ one quiet control, the first thing in its head:
 - **It opens the list without script**: `commandfor` names the dialog and
   `command="show-modal"` opens it, the browser's own doing, so a page whose
   script doesn't run still reaches its switch. A browser from before the
-  invoker commands needs the page's script to open it on a press; the ?
-  key is the script's either way.
+  invoker commands needs the page's script to open it on a press, and
+  only there, since a press answered twice opens the list and closes it;
+  the ? key is the script's either way.
 
 ? opens the list and ? closes it; Escape closes it too, since it holds no
 work, and focus goes back where it was. A native `<dialog>`, opened with
@@ -308,15 +309,16 @@ under the keys, with a Close a finger can reach:
 
 A part is each section under an h2; j and k scroll its heading
 to the top and move focus to it, so a screen reader follows. `gate.js`
-presses ? and asks that it open the list; `ask.js` presses the control and
+presses ? and asks that it open the list; `help.js` presses the control and
 asks the same of it, that the list hold the switch, and that nothing else
-on a page to read names a key.
+on the page names a key.
 On a local site the kit's `document.js` answers the
 keys, g only when pressed twice, and wires the switch wherever its radios
 sit, so a document writes the control, the list and the switch in it, and
-no script. The live sites' head still draws a key line and the switch in
-its quiet row (`sites.md`); a live page keeps the kit's head as
-`sites.md` writes it until the kit moves them.
+no script. It makes j and k in that list buttons too, each closing the
+list before it steps, for a finger that wants one, and it opens the list
+on a press of the control where the browser has no command for it. The live sites' head
+shows the same "?" and no more of its keys (`sites.md`).
 
 ## Numbers on a Drawing
 

@@ -95,7 +95,7 @@ set at 0.72rem, under the floor of 12 px. What It Got Wrong says so:
 ```html
 <a class="skip" href="#main">Skip to the page</a>
 <header class="page-head">
-  <button type="button" class="ask" aria-label="? Keys and look"
+  <button type="button" class="help" aria-label="? Keys and look"
     aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
   <svg class="mark" viewBox="0 0 220 140" role="img"
     aria-label="Threads running to one knot">

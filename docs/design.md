@@ -2100,9 +2100,15 @@ works the same way everywhere.
   elsewhere (Pasting.qml); a step in are Paste and Copy, for only copying.
   Over no window, Return only copies, and the foot says which it does.
 - **Copies stay in memory.** One program hears every copy for the session,
-  text and pictures, and the desktop asks it for them, so none is written to
-  disk, a picture's file sitting in the runtime directory, and none is kept
-  that a password manager marks secret. A copy's mark says what it is:
+  text and pictures, and the desktop asks it for them. Each copy it keeps
+  is a file of its own in the runtime directory, which is memory too, only
+  his account's to read, with a list of them beside it, so none is written
+  to disk, and that program started again in the same session, as an
+  update starts it, takes up the copies it kept, numbered and timed as
+  they were, where the list began empty again (until 2026-12-11). A list
+  another session left goes with its files as that program next starts,
+  so no session is shown another's copies, and none is kept that a
+  password manager marks secret. A copy's mark says what it is:
   several lines, a link, an address, a path and a number each wear their
   own, plain text the clipboard's, and a picture a picture's. A picture's
   row is named by its size, and the picture itself shows in the drawer

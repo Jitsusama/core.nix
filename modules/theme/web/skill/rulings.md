@@ -524,7 +524,9 @@ bind any page or interface that shows a network or lets him steer one.
   read does, though it's worked in: a drawn crest (a seedling under an arch,
   stars over the wall), a tracked mono eyebrow, a Fraunces title with its
   italic turn ("Made for you, *kept here.*"), an italic lede, a standing line
-  counting what's there, the numbered beds as contents, then the key line.
+  counting what's there, the numbered beds as contents, then the key line
+  (the key line is no longer copied: The First Screen, above, has why,
+  and the home now shows one quiet "?" in its place).
   The sites grow in beds by what they are, newest first, the settled kept
   below. Rows are parted by hairlines alone, and the one he's on is a sprig
   in the margin and its name in gold, never a filled box. One metaphor runs
