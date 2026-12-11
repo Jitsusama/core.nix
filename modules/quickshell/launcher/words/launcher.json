@@ -60,6 +60,7 @@
         "toDo": "{count} to-do",
         "toDos": "{count} to-dos",
         "moreToDos": "{count} more",
+        "askHeld": "what it asks can't be shown here",
         "full": "{share}% full",
         "contextOf": "{used} of {limit}",
         "turnTook": "{took} \u00b7 {out} out",

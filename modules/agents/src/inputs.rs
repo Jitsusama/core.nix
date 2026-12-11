@@ -1648,6 +1648,59 @@ mod tests {
         );
     }
 
+    /// No record the daemon serves holds a letter of a secret's item
+    /// or its command where a session's want says a payload as its
+    /// line, or a line past the most. Each reader that served the line
+    /// unweighed was found alone, a file at a time (the drawer's whole
+    /// ask, then the row's note; councils, 2026-12-11), each with a
+    /// case of its own, so this one holds every record at once,
+    /// whichever reader is written next. The row and the want records
+    /// say a line was held, so the case can't pass on sessions that
+    /// were never read.
+    #[test]
+    fn a_held_line_is_in_no_record_served() {
+        let payload = r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#;
+        let long = format!("{payload}{}", "x".repeat(4000));
+        let mut inputs = inputs();
+        inputs.sessions.took(&json!({"records": [
+            {"key": "session:o", "standing": "running", "here": true,
+             "presence": {"addresses": ["O"], "session": "s-o", "worksOn": "mends the reef",
+                "wants": {"kind": "approval", "said": payload,
+                    "since": "2026-11-13T05:00:00Z"}}},
+            {"key": "session:p", "standing": "parked",
+             "presence": {"addresses": ["P"], "session": "s-p",
+                "wants": {"kind": "question", "said": long, "asked": long}}}
+        ]}));
+        let served = served(&inputs);
+        let serving: Vec<&str> = served
+            .all()
+            .filter(|record| {
+                let said = record.to_string();
+                said.contains("op://") || said.contains("argv")
+            })
+            .map(|record| record["key"].as_str().unwrap_or("a record with no key"))
+            .collect();
+        assert_eq!(
+            serving,
+            Vec::<&str>::new(),
+            "the records that serve a letter of a held line"
+        );
+        let held = |key: &str, at: &str| served.get(key)?.pointer(at).cloned();
+        assert_eq!(
+            [
+                held("row:agents:O", "/row/held/note"),
+                held("want:agents:O", "/withheld"),
+                held("want:agents:P", "/withheld"),
+            ],
+            [
+                Some(json!("what it asks can't be shown here")),
+                Some(json!(true)),
+                Some(json!(true)),
+            ],
+            "what the row and the want records of the two sessions say was held"
+        );
+    }
+
     /// Every record served of what the inputs say now.
     fn served(inputs: &Inputs) -> served::Served {
         let mut served = served::Served::default();
