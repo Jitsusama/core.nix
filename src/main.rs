@@ -10087,7 +10087,9 @@ fn with_its_return(unheld: io::Error, socket: &Path, was: &str, account: u32) ->
 }
 
 /// The most letters of a session's title that are said of its
-/// return: a title is its session's own text.
+/// return: a title is its session's own text, so its control
+/// characters and backticks are left out first, since the line it is
+/// said in goes to a terminal and names a command in backticks.
 const RETURNS_TITLE_AT_MOST: usize = 80;
 
 /// What the node's `sessions` say of the one a boot ended in the
@@ -10103,6 +10105,7 @@ fn returns_said(sessions: &[mycelium::record::Session], was: &str) -> Option<Str
         (returning.was == was).then_some((session, returning))
     })?;
     let title: String = (session.title.as_deref().unwrap_or("untitled").chars())
+        .filter(|letter| !letter.is_control() && *letter != '`')
         .take(RETURNS_TITLE_AT_MOST)
         .collect();
     let who = format!("its session {} ({title})", session.address);

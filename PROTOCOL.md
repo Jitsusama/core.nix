@@ -26409,20 +26409,22 @@ hold's id names a hold alone, so no cell was looked for`. Where
 nothing is held as a hold's id and this machine's node says of a
 session that it returns from that hold (`returning`, The Socket),
 the line goes on to name that session, by its address and as far
-as eighty letters of its title, `untitled` where it has none, and
-to say how its return stands, with the node's `why` after it where
-it says one: begun again and held as another hold, with the words
-that join it, `mycelium attach <hold>`; begun again with no hold
-yet said to resume it; to be begun again; not begun again; or begun
-again by nothing on this machine, with the hold that runs it and
-the same words where the node says one. A
+as eighty letters of its title, with its control characters and
+backticks left out and `untitled` where it has none, and to say
+how its return stands: begun again and held as another hold, with
+the words that join it, `mycelium attach <hold>`, and no `why`;
+or, each with the node's `why` after it where it says one, begun
+again with no hold yet said to resume it; to be begun again; not
+begun again; or begun again by nothing on this machine, with the
+hold that runs it and the same words where the node says one. A
 hold the node says that isn't shaped as a hold's id is said as
 none. The node is asked its sessions once, its answer whole within
 four seconds, and only where it runs as this account; the join
 waits on no return, and a node that doesn't answer, or says no
-such return, leaves the line as it was. Once the session stands in
-its new hold its row says no `returning`, so a join by the old
-hold's id says again only that nothing is held. An
+such return, leaves the line as it was. Once a session begun again
+stands in its new hold its row says no `returning`, so a join by
+the old hold's id says again only that nothing is held; one let go
+is said so for as long as its node runs. An
 address that is another cell's but for its case joins neither,
 whichever was typed: `<name> could be A or B`. A name
 that picks no session to join runs nothing and exits 1, saying why: that
