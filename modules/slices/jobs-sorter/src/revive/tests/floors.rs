@@ -114,6 +114,36 @@ fn a_group_is_asked_for_no_more_than_it_holds_above_its_floors_and_one_under_the
 }
 
 #[test]
+fn a_hard_and_a_soft_floor_together_keep_the_greater_of_a_group_and_of_the_users_service() {
+    // Each holds 1000 MiB over the two floors, so 500 MiB above the
+    // greater, whichever that is: a sum would leave 200, and either
+    // floor taken alone 700 in one of the two.
+    for (name, min, low) in [("soft-over-hard", 300, 500), ("hard-over-soft", 500, 300)] {
+        let (min, low) = ((min * MIB).to_string(), (low * MIB).to_string());
+        for (whose, of_service) in [("a group", false), ("the user's service", true)] {
+            let own = service(name);
+            let agents = own.0.join("agents.slice");
+            loose(&agents, 600 * MIB);
+            let floored = if of_service { &own.0 } else { &agents };
+            floors(floored, 1000 * MIB, &min, &low);
+            let (mut reviver, heard) = asking(&own.0, &[], meets());
+            assert!(
+                reviver.step(&laptop(23_044, 1), Instant::now()),
+                "asked at once"
+            );
+            assert_eq!(
+                *heard.lock().unwrap(),
+                [cache("agents.slice", 500 * MIB), plain(ASKED - 500 * MIB)],
+                "where {whose} holds 1000 MiB over a hard floor of {min} bytes and a soft \
+                 one of {low}, the group that counts 600 MiB as idle is asked for the \
+                 500 MiB held above the greater of the two: the floors are not summed, \
+                 and neither stands in for the other"
+            );
+        }
+    }
+}
+
+#[test]
 fn cache_a_floor_inside_a_group_keeps_is_left_out_of_what_the_group_is_asked_for() {
     let own = service("nested");
     let agents = own.0.join("agents.slice");
