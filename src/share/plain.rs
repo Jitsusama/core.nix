@@ -1,6 +1,7 @@
 //! A file read as a session may have laid it: by one open that
-//! follows no link and waits on no pipe, judged by the handle the
-//! open gave, and no further than a bound.
+//! waits on no pipe, judged by the handle the open gave, and no
+//! further than a bound; and through no link, but for a README a
+//! look reads by its path.
 //!
 //! A session writes its quests' folders. A look at a name and then
 //! a read of it are two acts a session can come between, the open
@@ -80,5 +81,43 @@ pub(crate) fn text_in(folder: &File, name: &str, most: u64) -> io::Result<Option
     // every other reader of a README gives.
     String::from_utf8(bytes)
         .map(Some)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, NO_TEXT))
+}
+
+/// The plain file at `path` as text, no further than its first
+/// `most` bytes, and whether it holds more; none where nothing is
+/// there: a README as a look reads it, by one open that waits on
+/// no pipe, asked what it is before a byte of it is read. A link
+/// at the name is followed, as a look's read of a README follows
+/// one: what a README that is a link then counts for is its
+/// reader's to say. One that holds more is cut back to the last
+/// whole line among those bytes, so a letter or a line the read
+/// stopped inside is no part of what it says: to nothing, where
+/// they hold no whole line.
+///
+/// # Errors
+///
+/// When what is there is no plain file, is no text as far as it
+/// is read, or can't be read.
+pub(crate) fn head_at(path: &Path, most: u64) -> io::Result<Option<(String, bool)>> {
+    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
+    let file = match rustix::fs::open(path, flags, Mode::empty()) {
+        Ok(file) => File::from(file),
+        Err(Errno::NOENT) => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::other(NO_PLAIN));
+    }
+    let mut bytes = Vec::new();
+    file.take(most.saturating_add(1)).read_to_end(&mut bytes)?;
+    let more = u64::try_from(bytes.len()).is_ok_and(|read| read > most);
+    if more {
+        bytes.pop();
+        let whole = bytes.iter().rposition(|byte| *byte == b'\n');
+        bytes.truncate(whole.map_or(0, |at| at + 1));
+    }
+    String::from_utf8(bytes)
+        .map(|text| Some((text, more)))
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, NO_TEXT))
 }

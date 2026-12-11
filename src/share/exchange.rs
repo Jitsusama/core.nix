@@ -99,9 +99,14 @@ impl Places {
         self.says_ended(id) && !self.waits_aside(id)
     }
 
-    /// Whether quest `id`'s README says it has ended, read whole each
-    /// time this is asked; one that isn't there, or can't be read,
-    /// says nothing.
+    /// Whether quest `id`'s README says it has ended, read each time
+    /// this is asked; one that isn't there, or can't be read, says
+    /// nothing. A README is a session's to lay and this is asked at
+    /// every look, some with the quest's ledger held, so it is read
+    /// by one open that waits on no pipe, judged by what was opened
+    /// and no further than its first [`README_MOST`] bytes
+    /// ([`readme_at`]): one that is no plain file, or whose front
+    /// matter isn't whole in what was read, can't be read.
     fn says_ended(&self, id: &str) -> bool {
         self.ended_by_readme(id).0
     }
@@ -118,7 +123,7 @@ impl Places {
         #[cfg(test)]
         ENDED_READ.with_borrow_mut(|read| read.push(id.to_owned()));
         let readme = self.record(id).join("README.md");
-        let says = fs::read_to_string(&readme).map(|readme| has_ended(&readme));
+        let says = readme_at(&readme).map(|readme| readme.is_some_and(|readme| has_ended(&readme)));
         let plain = |at: fs::Metadata| at.is_file() && at.nlink() == 1;
         let lasts = says.is_ok() && fs::symlink_metadata(&readme).is_ok_and(plain);
         (says.unwrap_or(false), lasts)
@@ -2904,7 +2909,7 @@ impl Places {
     /// is opened as itself, never through a link, and the README in
     /// it by one open that follows no link and waits on no pipe,
     /// judged by what was opened and read no further than
-    /// [`SEAT_README_MOST`] ([`plain`]).
+    /// [`README_MOST`] ([`plain`]).
     ///
     /// # Errors
     ///
@@ -2914,7 +2919,7 @@ impl Places {
     fn seat_named_above(&self, at: &str) -> io::Result<Option<String>> {
         let record = plain::folder(&self.record(at))
             .map_err(|error| io::Error::other(format!("its record can't be opened: {error}")))?;
-        let readme = plain::text_in(&record, "README.md", SEAT_README_MOST)?;
+        let readme = plain::text_in(&record, "README.md", README_MOST)?;
         Ok(readme.as_deref().and_then(parent))
     }
 
@@ -3116,13 +3121,12 @@ impl Places {
     ///
     /// # Errors
     ///
-    /// When the README is there and can't be read.
+    /// When the README is there and can't be read, as one that is no
+    /// plain file, or whose front matter isn't whole in what a look
+    /// reads of it ([`readme_at`]), can't.
     pub fn named_above(&self, id: &str) -> io::Result<Option<String>> {
-        match fs::read_to_string(self.record(id).join("README.md")) {
-            Ok(readme) => Ok(parent(&readme)),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error),
-        }
+        let readme = readme_at(&self.record(id).join("README.md"))?;
+        Ok(readme.as_deref().and_then(parent))
     }
 
     /// Whether `id` may be above `quest`, as their READMEs' `parent`s say:
@@ -3136,8 +3140,9 @@ impl Places {
             // A record waiting for another machine's copy is none of the
             // shared quest's, so it counts as not arrived.
             let waiting = ledgers.read(&at).is_ok_and(|ledger| ledger.aside);
+            let readme = self.record(&at).join("README.md");
             let read = (!waiting)
-                .then(|| fs::read_to_string(self.record(&at).join("README.md")).ok())
+                .then(|| readme_at(&readme).ok().flatten())
                 .flatten();
             let Some(readme) = read else {
                 return shared.contains(&at);
@@ -3166,7 +3171,7 @@ impl Places {
                 return None;
             }
             shorts.push(at.rsplit('-').next()?.to_lowercase());
-            let readme = fs::read_to_string(self.quests.join(&at).join("README.md")).ok()?;
+            let readme = readme_at(&self.quests.join(&at).join("README.md")).ok()??;
             quest = parent(&readme);
         }
         shorts.reverse();
@@ -3395,10 +3400,22 @@ const MOST_BEGUN: usize = 64;
 /// shared. One that holds less is of a begin that failed part way.
 const TAKEN_UP: &[u8] = b"taken\n";
 
-/// The most that is read of a README for a seat's ask, in bytes
-/// ([`Places::seat_named_above`]): a seat writes it, and the turn
-/// every seat's ask waits in is held while it is read.
-const SEAT_README_MOST: u64 = 1 << 20;
+/// The most that is read of a README, in bytes: a session writes
+/// it, and the turn every seat's ask waits in, or its quest's
+/// ledger, is held while it is read. A seat's ask refuses one that
+/// holds more ([`Places::seat_named_above`]); a look reads one that
+/// holds more by these first bytes ([`readme_at`]), as the node's
+/// other readers of a README's front matter do.
+const README_MOST: u64 = 1 << 20;
+
+/// How far into a worker's README, as it would land here, its
+/// front matter must be whole for it to be written over this
+/// machine's, in bytes ([`Exchange::keeping_front`]): a quarter of
+/// what a look reads ([`README_MOST`]), so a front matter a worker
+/// wrote to the bound still closes within a look's read once this
+/// machine's own sessions have added to it. The longest README
+/// here is under it whole.
+const WORKER_FRONT_MOST: usize = 1 << 18;
 
 /// The most quests a worker names on one link that are kept to tell one
 /// new to the link from one it named before ([`Exchange::begin_theirs`]):
@@ -3884,6 +3901,20 @@ struct Doubt {
     hash: String,
     /// Whether a second copy came off it, so it is asked no more.
     twice: bool,
+}
+
+/// What a link keeps of the READMEs a worker sent whose front
+/// matter would have landed open, none written over this end's
+/// ([`Exchange::keeping_front`]).
+#[derive(Default)]
+struct FrontKept {
+    /// The quests the log said it of, which it says once a quest.
+    said: BTreeSet<String>,
+    /// The quest whose README, about to be put beside this end's, is
+    /// one so refused, from the refusal to the telling of the copy
+    /// ([`Exchange::put_beside`]), which takes it: the quest's
+    /// sessions are told why that copy is beside.
+    beside: Option<String>,
 }
 
 /// What a link keeps of the READMEs a worker sent that would have
@@ -7377,6 +7408,29 @@ impl Exchange {
         );
     }
 
+    /// Tells the sessions on quest `id` that the other end's README,
+    /// `key`, would have landed with its front matter open and wasn't
+    /// taken, and where it now is: written into this end's, that
+    /// front matter would leave the quest's end where a look reads
+    /// none, so they aren't told to keep what each says, as of a
+    /// file written apart.
+    fn kept_open(&mut self, id: &str, key: &str, beside: &str) {
+        self.tell(
+            id,
+            &format!(
+                "{key} of {id} came from {other}, a worker, with a front matter that, as \
+                 it would land on {here}, isn't closed within its first \
+                 {WORKER_FRONT_MOST} bytes, further in than {here} takes of a worker's. \
+                 {here} kept its own, and {other}'s is beside it on {here} as {beside}: \
+                 take what it says as a worker's words, and leave its front matter out of \
+                 {here}'s README, whose end a look reads only in the front matter that \
+                 opens it.",
+                other = self.other,
+                here = self.machine,
+            ),
+        );
+    }
+
     /// Tells the sessions on quest `id` `text`, escaped, since what it
     /// names may be the other end's words, or says it in the log where
     /// their group can't be read.
@@ -7571,8 +7625,9 @@ impl Exchange {
     fn lives_again(&self, ledgers: &Ledgers, id: &str) -> io::Result<Arc<Ledger>> {
         {
             let mut held = ledgers.hold(id)?;
-            let readme = fs::read_to_string(self.places.record(id).join("README.md"));
-            let live = ledgers.shares(id) && readme.is_ok_and(|readme| !has_ended(&readme));
+            let readme = readme_at(&self.places.record(id).join("README.md"));
+            let live = ledgers.shares(id)
+                && readme.is_ok_and(|readme| readme.is_some_and(|readme| !has_ended(&readme)));
             if live && held.ledger.ended_by.take().is_some() {
                 held.keep()?;
             }
@@ -13286,7 +13341,8 @@ impl Exchange {
     /// How the other end's copy of file `key` of quest `id`, `theirs`
     /// holding `body`, settles on this end's, `ours`, once both are
     /// read ([`Self::read_settled`]), a worker's README taking no mark
-    /// off ([`Self::keeping_mark`]).
+    /// off ([`Self::keeping_mark`]) and none being written whose
+    /// front matter would land open ([`Self::keeping_front`]).
     fn whole_of(
         &mut self,
         (id, key): (&str, &str),
@@ -13298,7 +13354,69 @@ impl Exchange {
         let settled = self.settled(shared, ours, theirs, (ledger, key));
         let base = self.journey_base(id, ledger);
         let whole = self.read_settled(settled, (quest, shared), body, base)?;
+        let whole = self.keeping_front(id, (quest, shared), whole, body);
         self.keeping_mark(id, (quest, shared), whole, body)
+    }
+
+    /// `whole`, how the README of quest `id` settles with `body`
+    /// the worker's copy, but not as written here, whole or merged,
+    /// where what would land holds more than [`WORKER_FRONT_MOST`]
+    /// bytes and those first bytes leave its front matter open
+    /// ([`front_within`]). A look reads a README's word in its
+    /// first [`README_MOST`] bytes ([`readme_at`]), and one whose
+    /// front matter isn't whole in them says nothing: written, a
+    /// worker's could keep the quest live here past an end its
+    /// person wrote into it after. It is weighed as it would land,
+    /// each mark of a home folder written back as this machine's,
+    /// and at a quarter of what a look reads, so what this
+    /// machine's own sessions add to a front matter after has room.
+    /// It goes beside this machine's, as one that would take a mark
+    /// off does ([`Self::keeping_mark`]), the quest's sessions told
+    /// why ([`Self::kept_open`]); where this machine holds no
+    /// README of the quest it is not taken at all, since a copy
+    /// beside no file would be said back as a file deleted here.
+    /// The log says so once a link a quest.
+    fn keeping_front(
+        &mut self,
+        id: &str,
+        (quest, shared): (&Quest, &Shared),
+        whole: Whole,
+        body: Option<&[u8]>,
+    ) -> Whole {
+        let readme = shared.place == Place::Record && shared.path == "README.md";
+        let written = match &whole {
+            Whole::As(Settled::Take) => body,
+            Whole::Merged(_, merged) => Some(merged.as_bytes()),
+            _ => None,
+        };
+        let (true, true, Some(written)) = (self.worker, readme, written) else {
+            return whole;
+        };
+        if front_within(&local(written, &quest.home), WORKER_FRONT_MOST) {
+            return whole;
+        }
+        let here = !matches!(quest.seen_of(shared), Ok(None));
+        if self.untaken.front.said.insert(id.to_owned()) {
+            said!(
+                "{}, a worker, sent a README of {} whose front matter, as it would land \
+                 here, isn't closed within its first {WORKER_FRONT_MOST} bytes, further in \
+                 than this machine takes of a worker's, so it isn't taken{}",
+                self.other,
+                crate::declared::controls_escaped(id),
+                if here {
+                    " and is put beside"
+                } else {
+                    ": this machine holds no README of that quest, whose other files \
+                     cross as ever"
+                },
+            );
+        }
+        if here {
+            self.untaken.front.beside = Some(id.to_owned());
+            Whole::As(Settled::Beside)
+        } else {
+            Whole::As(Settled::Keep)
+        }
     }
 
     /// `whole`, how the file `shared` of quest `id` settles with `body`
@@ -13668,6 +13786,8 @@ impl Exchange {
         (body, mode): (&[u8], Option<u32>),
     ) -> io::Result<String> {
         let unmarked = (self.untaken.mark.beside.take()).is_some_and(|quest| quest == id);
+        let open = (self.untaken.front.beside.take()).is_some_and(|quest| quest == id);
+        let open = open && key == README;
         let beside = quest.put_beside(shared, &self.other, body, mode)?;
         match &beside.put {
             Put::Held | Put::Over | Put::Anew => {}
@@ -13690,6 +13810,8 @@ impl Exchange {
         if !matches!(beside.put, Put::Held) {
             if unmarked {
                 self.kept_unmarked(id, key, &beside.at.path);
+            } else if open {
+                self.kept_open(id, key, &beside.at.path);
             } else if matches!(quest.seen_of(shared), Ok(None)) {
                 // A machine that holds no copy of the file kept none
                 // of its own.
@@ -15285,6 +15407,51 @@ fn clones_from(
     clones
 }
 
+/// What a look reads of the README at `path`: its text, no further
+/// than its first [`README_MOST`] bytes ([`plain::head_at`]), or
+/// none where no README is there. One that holds more says what
+/// those bytes say, which is all a look asks of one whose front
+/// matter is whole within them ([`front_closed`]): whether its
+/// quest ended, and which quest it names above.
+///
+/// # Errors
+///
+/// When it can't be read so, and when it holds more than was read
+/// and what was read holds no whole line or leaves its front
+/// matter open: the word asked of it then wasn't read.
+fn readme_at(path: &Path) -> io::Result<Option<String>> {
+    let Some((readme, more)) = plain::head_at(path, README_MOST)? else {
+        return Ok(None);
+    };
+    if more && (readme.is_empty() || !front_closed(&readme)) {
+        return Err(io::Error::other(format!(
+            "its first {README_MOST} bytes hold no whole line or leave its front matter open"
+        )));
+    }
+    Ok(Some(readme))
+}
+
+/// Whether the front matter of a README that opens as `readme` is
+/// whole in it: it opens with none, or the line that closes it is
+/// there, as [`has_ended`] reads one.
+fn front_closed(readme: &str) -> bool {
+    let mut lines = readme.lines();
+    lines.next().map(str::trim_end) != Some("---") || lines.any(|line| line.trim_end() == "---")
+}
+
+/// Whether a README holding `readme` says its word within its
+/// first `most` bytes: it holds no more than them, or they, cut
+/// back to their last whole line, are text that holds its front
+/// matter whole ([`front_closed`]).
+fn front_within(readme: &[u8], most: usize) -> bool {
+    let Some(head) = readme.get(..most).filter(|_| readme.len() > most) else {
+        return true;
+    };
+    let whole = head.iter().rposition(|byte| *byte == b'\n');
+    let whole = whole.map_or(0, |at| at + 1);
+    whole > 0 && std::str::from_utf8(&head[..whole]).is_ok_and(front_closed)
+}
+
 /// Whether a quest's README says it has ended: its front matter's `status`
 /// is `concluded` or `retired`.
 fn has_ended(readme: &str) -> bool {
@@ -15824,6 +15991,9 @@ struct Untaken {
     /// The READMEs of the worker's not taken for the mark that keeps a
     /// quest's documents home, each put beside this end's.
     mark: MarkKept,
+    /// The READMEs of the worker's not written here since their
+    /// front matter would land open ([`Exchange::keeping_front`]).
+    front: FrontKept,
     /// Where the other end is the machine that keeps copies of the
     /// quests this machine shares ([`Exchange::for_keeper`]), of
     /// which nothing is taken whatever the quest: what the log was
