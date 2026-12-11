@@ -509,6 +509,56 @@ fn one_with_no_place_now_leaves_the_restored_boots_place_to_stand() {
 }
 
 #[test]
+fn a_restored_place_is_marked_back_by_the_boot_that_kept_its_window() {
+    let kept = Arrangement::of(&json!({"v": 1, "boots": {"this": {},
+            "last": {"s-float": {"column": 2, "back": "this"}, "s-far": {"column": 3},
+                "s-old": {"column": 4, "back": "another"}}}}));
+    let awaited = |kept: &Arrangement, boot: &str| {
+        let mut ids: Vec<String> = kept.awaited("last", boot).into_iter().collect();
+        ids.sort();
+        ids.join(" ")
+    };
+    assert_eq!(
+        (
+            awaited(&kept, "this"),
+            awaited(&kept, "next"),
+            awaited(&kept, "")
+        ),
+        (
+            "s-far s-old".into(),
+            "s-far s-float s-old".into(),
+            "s-far s-float s-old".into()
+        ),
+        "one this boot kept a window of is awaited no more, one another boot marked is, \
+         and a later boot awaits them all"
+    );
+    assert_eq!(
+        kept.awaited("gone", "this"),
+        HashSet::new(),
+        "a boot not kept awaits none"
+    );
+    let now = Map::from_iter([
+        ("s-float".to_owned(), json!({"unplaced": true})),
+        ("s-far".to_owned(), json!({"column": 1})),
+    ]);
+    let after = kept.kept("this", "last", now, Vec::new(), &Windowless::default(), 0);
+    assert_eq!(
+        (
+            &after.boots["this"]["s-float"],
+            &after.boots["last"]["s-far"]
+        ),
+        (&json!({"column": 2}), &json!({"column": 3, "back": "this"})),
+        "the place this boot takes from the restored one carries no mark of its own, so \
+         the boot after this still awaits it; and one shown is marked by this boot"
+    );
+    assert_eq!(
+        awaited(&after, "this"),
+        "s-old",
+        "which then awaits only the one unseen"
+    );
+}
+
+#[test]
 fn a_crash_mark_outlives_parking() {
     let kept = Arrangement::of(&json!({"v": 1,
             "boots": {"this": {"s-reef": {"column": 1}, "s-kelp": {"column": 2}}}}));
