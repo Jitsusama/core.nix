@@ -512,8 +512,11 @@ fn own_word(session: &Session, here: &str) -> bool {
 /// machine's word of its id out of the store, which holds one
 /// presence an id, so while it stands a lane of that id reads as
 /// back nowhere though it runs elsewhere ([`Lost::shut_out`]).
+/// A row the node made of a kept line names none either and is no
+/// such record ([`crate::node::returning::made_of_a_line`]): it is
+/// this machine's own session, read as a presence a boot left is.
 fn names_its_reader(session: &Session) -> bool {
-    session.presence.get("session").is_none()
+    session.presence.get("session").is_none() && !crate::node::returning::made_of_a_line(session)
 }
 
 /// What this node's book says of a hold: the cells to tell of it, its
