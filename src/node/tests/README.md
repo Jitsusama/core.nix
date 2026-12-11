@@ -990,7 +990,13 @@ areas sharing one would hide one from a reader:
   one whose session came back from a carry before its
   hold began is begun as any other, a session two lines keep is
   begun by neither, and a start that fails, as one whose folder is
-  gone does, is kept on its line and asked no more that boot.
+  gone does, is kept on its line and asked no more that boot. A
+  line keeps the starter the book names of its hold, never a
+  presence's own word, and a line laid as a hold resumes keeps
+  the old line's; a session begun again comes back with it where
+  the line is the node's own to write. A line naming none, one
+  another account could write, or one holding a later build's
+  word, begins its session as left with no starter.
 - `begun_died.rs`: a session begun again whose hold ended before it
   said it was here. One whose hold kept a failing end is marked as
   waiting at the next look, with the hold, the program it was begun
