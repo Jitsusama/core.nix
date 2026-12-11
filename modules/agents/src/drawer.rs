@@ -2283,15 +2283,23 @@ mod tests {
             [
                 prose("Which way?", "Which\n  way?"),
                 prose("- rebase onto main - merge main in", pair),
-                prose("1. rebase 2) merge", "1. rebase\n2) merge"),
+                prose("Rebase? 2. merge", "Rebase?\n2. merge"),
+                prose("Rebase? 2) merge", "Rebase?\n2) merge"),
                 prose("- rebase onto main", "- rebase  onto main"),
                 prose("1.5 or less? 2.0 or more?", "1.5 or less?\n2.0 or more?"),
             ],
-            ["Which\n  way?", pair, "1. rebase\n2) merge", about, about],
-            "the prose under an ask whose second line is set in, a list of two items and \
-             a numbered one, each kept, then a list's one item with a space more than \
-             its line and two lines that open with a number and no stop and space, each \
-             said above alone"
+            [
+                "Which\n  way?",
+                pair,
+                "Rebase?\n2. merge",
+                "Rebase?\n2) merge",
+                about,
+                about
+            ],
+            "the prose under an ask whose second line is set in, a list of two items, \
+             and a second line numbered with a stop and with a bracket, each kept, then \
+             a list's one item with a space more than its line and two lines that open \
+             with a number and no stop and space, each said above alone"
         );
     }
 
