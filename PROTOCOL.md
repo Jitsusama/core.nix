@@ -12623,8 +12623,21 @@ words that are run. Whether a session still runs, how it ended and
 the seat a window waits for are read of any account's, so another
 account that answers there can end a join and can run nothing.
 It exits with any other code the join ends with, and 130
-on Ctrl+C; but where its input and its standard error are a terminal
-and the code is neither 0 nor 130, it first asks this node's
+on Ctrl+C. With 3, which a join ends with whose pi host let the
+conversation go back to plain pi, it exits at once whatever this
+node lists, as a join of a host on this machine does: what runs in
+the window next reads a release by that code alone, and a window
+that stayed on such a join kept the code from it until a key (11
+December 2026). Where its input and its standard error are a
+terminal it first puts the terminal modes back and says `The join
+on MACHINE ended with 3, which says its pi host let the conversation
+go back to plain pi, so this window isn't kept to join it again.`;
+elsewhere it says nothing. This node's `Sessions` are not asked
+then, and nothing but the code says the host did: any words that
+end 3 for another reason close a window that Return would have
+joined again.
+But where its input and its standard error are a terminal
+and the code is none of 0, 3 and 130, it first asks this node's
 `Sessions` five times over 2 seconds, and where each time they list
 the session, and not as `ended` and not parked, it stays: it puts
 the terminal modes back, says `"TITLE" is still listed on MACHINE,

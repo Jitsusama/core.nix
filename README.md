@@ -74,7 +74,10 @@ The harness mesh's messages and presence, carried between machines:
   it says which session it was and the code its join ended with,
   joins again at Return, and closes at Ctrl+C or Ctrl+D, with 130
   whatever the join ended with, or once the node says the session
-  ended.
+  ended. A join that ended with 3, as one does whose pi host let the
+  conversation go back to plain pi, keeps no window: it says so, one
+  line, and exits 3 at once, so what runs in the window next
+  reads that code.
 - Links run over SSH, so a machine needs nothing but the `mycelium`
   command and an SSH login.
 - Each node serves a local socket in niri's shape, which pi, Quickshell
