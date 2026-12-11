@@ -9461,8 +9461,21 @@ impl<S: Store> End<S> {
         } else {
             None
         };
-        let waits = waits
-            .map(|waits| format!("{here} answers {other}, a machine beside it, no quest: {waits}"));
+        // Where a way kept may yet bear its name out the refusal
+        // ends as one to ask again, which a room's node that counts
+        // the machines beside it that refused a quest reads by those
+        // last words (`unnamed`, in the node's `worker::hyphae`). It
+        // is said wherever this refusal is while a name is awaited,
+        // and so for as long as no way kept bears that name out: the
+        // link's life, where none ever does.
+        let again = if self.awaited.is_some() {
+            "; ask again"
+        } else {
+            ""
+        };
+        let waits = waits.map(|waits| {
+            format!("{here} answers {other}, a machine beside it, no quest: {waits}{again}")
+        });
         let hands = if let Some(why) = waits.or_else(|| stands.refusal(here, other)) {
             Err(why)
         } else {

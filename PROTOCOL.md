@@ -1156,7 +1156,14 @@ nothing proves it until that file names it ROOM and a way HERE keeps
 bears that name out`, or, of a link that opened with no such name to
 weigh, the same ending `while it stands, since it opened with no name
 for that line that a way HERE keeps could bear out`, as what else its
-far end is so refused may say. What this node would ask of it, a build
+far end is so refused may say. A quest refused in the first of the
+two ends `; ask again` after those words, since a way kept may yet
+bear the name out, though none need while the link stands: where
+an asking room's node counts the machines beside it that said to
+ask again, it counts this one among them (The Worker Socket,
+below). One refused in the second ends as said, since no ask
+again changes it. What this node would ask of
+it, a build
 passed on, a lend, a quest or a take by name, its own node is refused
 in the words this page gives, unchanged. The log says as the link
 opens, or once no way kept speaks against its name, `ROOM, which a
@@ -3472,7 +3479,9 @@ The lines are:
     with a fault, is no yes, and any other quest is refused in one
     line, the same whether it is held there or not. Until the
     answering machine's own node has said what it declares, it
-    refuses a machine beside it as one to `ask again`. So a room
+    refuses a machine beside it as one to `ask again`, as it does
+    one a ways line's place alone reached, in the one refusal said
+    above to end so. So a room
     reads a quest it was given, and one under a quest it was
     given, from a room beside it that holds it while the machine
     that made them both can't be reached. Any other end is
