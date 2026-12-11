@@ -120,6 +120,19 @@ mod tests {
     }
 
     #[test]
+    fn a_node_that_says_nothing_is_given_up_on_as_timed_out() {
+        // The socket's own bound ends a read a moment before the
+        // clock would, and says so otherwise than the clock does.
+        let (mut ours, _node) = heard();
+        let waited = Duration::from_millis(100);
+        let began = Instant::now();
+        let why = line(&mut ours, waited, 16).expect_err("nothing came");
+        assert_eq!(why.kind(), io::ErrorKind::TimedOut, "how the wait ended");
+        let took = began.elapsed();
+        assert!(took >= waited, "it gave up early, after {took:?}");
+    }
+
+    #[test]
     fn bytes_that_end_no_line_buy_no_more_of_the_wait() {
         let (mut ours, node) = heard();
         // Each byte would begin a socket's own bound anew.
