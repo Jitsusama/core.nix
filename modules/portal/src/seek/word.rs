@@ -44,6 +44,15 @@ fn written(text: &str, marks: &str) -> String {
         .collect()
 }
 
+/// What's written between Vim's marks for a word's ends, where `said`
+/// is so written and holds anything between them: how `*` writes the
+/// word it sought, which the search line's history recalls and the
+/// line then seeks whole, as a pattern he typed otherwise.
+pub(super) fn between(said: &str) -> Option<&str> {
+    let between = said.strip_prefix(r"\<")?.strip_suffix(r"\>")?;
+    (!between.is_empty()).then_some(between)
+}
+
 /// Whether a match is a whole word: no letter is beside either end of
 /// it on its line.
 pub(super) fn whole<T>(screen: &Term<T>, matched: &Match) -> bool {
@@ -113,6 +122,12 @@ impl Sought {
 }
 
 impl Seeking {
+    /// The pattern kept, as his editor would write it: what the
+    /// search line's history is told a key sought.
+    pub fn said(&self) -> Option<&str> {
+        self.kept.as_ref().map(|kept| kept.said.as_str())
+    }
+
     /// Seeks the word under the cursor as Vim's `*` does, or its `#`
     /// when `back`: `times` matches on from the word's first square,
     /// so a cursor on a blank before the word lands past it, and the
@@ -228,6 +243,30 @@ mod tests {
         };
         let stands = screen.vi_mode_cursor.point;
         ((stands.line.0, stands.column.0), round)
+    }
+
+    #[test]
+    fn a_word_as_star_writes_it_is_sought_whole_from_the_search_line_too() {
+        let screen = screen("gates gate Gate agate");
+        let lands = |said: &str, times| {
+            let mut sought = Sought::new(said, false).expect("a pattern");
+            let found = super::super::next(&screen, &mut sought, at(0, 0), false, times);
+            found.expect("a match").0.start().column.0
+        };
+        // As `*` writes the word it sought and the line recalls it.
+        let whole = r"\<gate\>";
+        assert_eq!(Sought::new(whole, false).expect("a pattern").said, whole);
+        assert_eq!(
+            [lands(whole, 1), lands(whole, 2), lands(whole, 3)],
+            [6, 11, 6]
+        );
+        // With a capital it's matched by its case, as one he typed.
+        let capital = r"\<Gate\>";
+        assert_eq!([lands(capital, 1), lands(capital, 2)], [11, 11]);
+        // The marks about nothing are no pattern, nor is one alone.
+        for said in [r"\<\>", r"\<gate", r"gate\>"] {
+            assert!(Sought::new(said, false).is_none(), "{said} was read");
+        }
     }
 
     #[test]
