@@ -427,9 +427,10 @@ Programs run beside the repository rather than built into the command:
   named by the first function's line met since they last closed
   and read to there.
   The file is then said on a line of its own, and there a test
-  only one side holds is said as changed, as is one a `test`
-  commit changed though a later commit laid it back: neither can
-  be told there from one misread, so a test cut whole or given
+  only one side holds is said as changed, as is one whose name a
+  side holds more than once, and one a `test` commit changed
+  though a later commit laid it back: none can be told there
+  from one misread, so a test cut whole or given
   another name in such a file is asked of the run by the name it
   stood by, and cargo says nothing of it. A string in a test's
   body that holds a test attribute's line cuts that test short so,
