@@ -3754,34 +3754,59 @@ ShellRoot {
         // A look a session's presence says stands, no want raised and no file of it here,
         // as a room's seat started again says its look (LookStands.js; 2026-12-11, when one
         // with two choices left his list unanswered): listed with those that wait, his
-        // choice steered to its session by the look's own id and showing, and one asking
-        // nothing more cleared by telling its session he saw it, which a look that waits
-        // on a choice never is.
+        // choice steered to the session that says it by the look's own id and showing,
+        // though its presence claims another's quest, and one asking nothing more cleared
+        // by telling its session he saw it, which a look that waits on a choice never is,
+        // and never from a walk, since the word goes as his.
         const stoodSaid = more => Object.assign({ id: "stood-1", title: "Stood S",
             at: root.lookedAt, state: "waiting", kind: "file", target: "/room/night.md",
             raised: 3, happened: "It happened", choices: [{ value: "Keep", label: "Keep" },
                 { value: "Drop", label: "Drop" }] }, more);
-        Sessions.running = heldBefore[0].concat([{ address: "STOOD1", title: "Session S",
-            reachable: true, presence: { session: "s-stood", wants: null, looks: [stoodSaid({}),
-                stoodSaid({ id: "stood-2", title: "Stood T", choices: [], asks: false })] } }]);
-        const stoodOne = now.looks.waiting.find(one => one.id === "stood-1") ?? null;
-        const stoodTwo = now.looks.reading.find(one => one.id === "stood-2") ?? null;
+        Sessions.running = heldBefore[0].concat([lister, ownOne, { address: "STOOD1",
+            title: "Session S", reachable: true, presence: { session: "s-2", wants: null,
+                quest: "QEST-1-ABCDEF", looks: [stoodSaid({}), stoodSaid({ id: "stood-2",
+                    title: "Stood T", choices: [], asks: false })] } }]);
+        const stoodIs = said => one => one.id === `stood:STOOD1:${said}`;
+        const stoodOne = now.looks.waiting.find(stoodIs("stood-1")) ?? null;
+        const stoodTwo = now.looks.reading.find(stoodIs("stood-2")) ?? null;
         const stoodFrom = Sessions.steered.length;
         const stoodSent = () => Sessions.steered.slice(stoodFrom).map(one => [one.address,
             one.fields?.act, one.fields?.look, one.fields?.value, one.fields?.raised]);
         if (stoodOne !== null && stoodTwo !== null) {
             now.settleLook(stoodOne, "cleared", "cleared by you");
             now.answerLook(stoodOne, stoodOne.offers[1]);
-            now.settleLook(stoodTwo, "cleared", "cleared by you");
+            theLauncher.cataloguing = true;
+            try {
+                now.settleLook(stoodTwo, "cleared", "cleared by you");
+                now.settleLook(stoodTwo, "opened", "opened");
+            } finally {
+                theLauncher.cataloguing = false;
+            }
         }
-        root.same("a look only a session's presence says is listed, answered and cleared "
-            + "through its session", stoodSent(), [["STOOD1", "answer", "stood-1", "Drop", 3],
-                ["STOOD1", "answer", "stood-2", "seen", 3]]);
+        root.same("a look only a session's presence says is listed and answered through the "
+            + "session that says it, and a walk's Clear or Open tells that session nothing",
+            [stoodSent(), now.lookCell(stoodOne ?? {})?.address],
+            [[["STOOD1", "answer", "stood-1", "Drop", 3]], "STOOD1"]);
+        if (stoodTwo !== null)
+            now.settleLook(stoodTwo, "cleared", "cleared by you");
+        root.same("and his own Clear of one that asks nothing more tells its session he saw it",
+            stoodSent().slice(1), [["STOOD1", "answer", "stood-2", "seen", 3]]);
+        // The looks folder telling a look of the id it says: the folder's is the one row.
+        const textsStood = now.lookTexts;
+        now.lookAnswers = {};
+        now.lookTexts = Object.assign({}, textsStood, { "stood-1.json": JSON.stringify({ v: 1,
+            id: "stood-1", title: "Stood S", kind: "page", target: "https://example.com",
+            state: "waiting", at: root.lookedAt, why: "Because." }) });
+        root.same("one the looks folder holds too is one row, the folder's",
+            now.looks.waiting.concat(now.looks.reading, now.looks.history)
+                .filter(one => one.id === "stood-1" || one.said === "stood-1")
+                .map(one => one.file), ["stood-1.json"]);
+        now.lookTexts = textsStood;
         Sessions.running = heldBefore[0];
         now.lookAnswers = {};
         root.same("and is listed no longer once no presence says it",
             now.looks.waiting.concat(now.looks.reading, now.looks.history)
-                .filter(one => String(one.id).startsWith("stood-")).length, 0);
+                .filter(one => String(one.id).startsWith("stood:")).length, 0);
         // A look in its second form (85PKB2's harness #2008) says at its side
         // that it asks him, then why it waits, and one asking nothing back
         // only why; its drawer leads with what happened and why it matters,

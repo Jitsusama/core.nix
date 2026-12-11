@@ -6,48 +6,68 @@
 // alone: a seat started again said its look in its presence and no want, and the look left
 // his list unanswered (2026-12-11, 2AF2DH's, as its room took a new harness).
 //
-// Each is made into the text of a look's file, so everything that reads, lists, opens and
-// answers a look does so by the one road: its answer is the same steer to its session, by
-// the look's own id and the count of its showing (Looks.js's answer), which the session's
-// harness takes from its own looks folder whether or not a want stands. A presence is
-// whatever its session's machine wrote, so each is held to its shape again here, and only
-// a page or a pull request on the web is opened; a file, a diff or a terminal names
-// something on the session's machine, so its look leads to its session, as a want's does
-// (LookWants.js's leadsThere), until a look says where a copy of its file lies.
+// Each is made into the text of a look's file, so everything that reads, lists and opens a
+// look does so by the one road. A presence is whatever its session's machine wrote, and
+// every peer reads every presence, so nothing one says is taken past its own session:
+//
+// - It's held to its shape again here, its id to the plain word the to-do daemon holds a
+//   file's to, so none is an id the shell makes for itself (a want's look, one of these).
+// - It's listed under an id of this file's making that names its session, and answered,
+//   talked to and gone to at that session's own address alone (`answer`, `cellOf`), never
+//   by a quest or a pi id it claims: his pick on a row one session worded went, by those,
+//   to another session's look (#9723's round).
+// - Only a page or a pull request on the web is opened here; a file, a diff or a terminal
+//   names something on the session's machine, so its look leads to its session, as a
+//   want's does (LookWants.js's leadsThere), until a look says where a copy of its file
+//   lies. Anything else an entry says, as where such a copy lies, is passed over.
 //
 // Kept apart from the view, so the `a-look-leads-to-its-cell` check runs it in Qt's own
 // engine (tests/look-cells.qml).
 .pragma library
 .import "LookCopies.js" as LookCopies
+.import "Looks.js" as Looks
 
 // The most looks read of one presence, as the harness says at most (MOST_LOOKS_SAID).
 const MOST = 16;
-// The most characters of a look's id, title, thread, act or choice, and of what it opens.
+// The most characters of a look's title, thread, act or choice, and of what it opens.
 const NAME_MOST = 200;
 const TARGET_MOST = 2000;
 // The most of what happened and of why it matters that's kept, each on one line.
 const TOLD_MOST = 600;
-// How a look stands while a presence says it, and what one may be about.
+// How a look stands while a presence says it, unopened or opened (the harness's
+// SAID_STATES): either way it stands on his list, since one he's done with is said no more.
 const STATES = ["waiting", "opened"];
+// What one may be about, and of those what opens here: a page or a pull request, on the
+// web, at an address naming no account ahead of its host and holding no backslash, either
+// of which reads as another host than it opens.
 const KINDS = ["pr", "page", "file", "diff", "terminal"];
-// What opens here: a page or a pull request, on the web (LookWants.js's WEB).
 const ON_THE_WEB = ["pr", "page"];
-const WEB = /^https:\/\/[^\s/]+(?:\/\S*)?$/u;
+const WEB = /^https:\/\/[^\s/@\\]+(?:\/[^\s\\]*)?$/u;
+// A look's id as its session says it: a plain word, as the to-do daemon holds a file's
+// (its stream.rs's own_file), at most as long as the portal sends one back.
+const PLAIN = /^[A-Za-z0-9_-]{1,128}$/u;
 const BLANKS = /\s+/gu;
-// What a file made of a presence's look is named, ahead of its session and the look's id:
-// no file of the looks folder is named so, since the to-do daemon names each by its id.
+// What a look read from a presence is named and known by here, ahead of its session's
+// address and its own id: no file of the looks folder is named so, and no want's look.
 const NAMED = "presence:";
+const KNOWN = "stood:";
 // How many of a look's choices are offered, as Looks.js's OFFERED.
 const OFFERED = 4;
 
-// Words on one line, cut to `most`; "" for anything but words.
+// Words on one line with no character a list wouldn't show (LookCopies.js's unseen), cut
+// to `most`; "" for anything but words.
 function told(value, most) {
-    return typeof value === "string" ? value.replace(BLANKS, " ").trim().slice(0, most) : "";
+    if (typeof value !== "string") {
+        return "";
+    }
+    return Array.from(value.replace(BLANKS, " "))
+        .filter(letter => !LookCopies.unseen(letter.codePointAt(0))).join("").trim()
+        .slice(0, most);
 }
 
 // What names a thing exactly, as it was said: "" where it runs past `most` or holds a
-// character a list wouldn't show (LookCopies.js's unseen), which could make it read unlike
-// what it names, since a cut name is the name of something else.
+// character a list wouldn't show, which could make it read unlike what it names, since a
+// cut name is the name of something else.
 function exact(value, most) {
     const name = typeof value === "string" ? value.trim() : "";
     const hidden = name.length <= most
@@ -55,40 +75,43 @@ function exact(value, most) {
     return name.length > most || hidden ? "" : name;
 }
 
-// A look's choices as its file would say them, each answered by its label, as the
-// harness says a presence's (`value` its label), with what follows it.
+// A look's choices as its file would say them, each answered by the value its session
+// gave it, its label where it gave none (the harness says a presence's by its label),
+// with what follows it.
 function choicesOf(given) {
     return (Array.isArray(given) ? given : []).slice(0, OFFERED)
-        .map(one => ({ label: told(one?.label, NAME_MOST),
+        .map(one => ({ value: exact(one?.value, NAME_MOST), label: told(one?.label, NAME_MOST),
             follows: told(one?.description, TOLD_MOST) }))
         .filter(one => one.label !== "")
-        .map(one => ({ value: one.label, label: one.label, follows: one.follows }));
+        .map(one => ({ value: one.value || one.label, label: one.label,
+            follows: one.follows }));
 }
 
 // The look's record, as its file would hold it, that `given`, one of `session`'s
-// presence's looks, says; null where it names no id, title, time, state or kind a look
-// has, nothing its kind opens, or its session goes by no address. One about anything but
-// the web leads to its session: a terminal's look whose cell is that session.
+// presence's looks, says; null where it names no plain id, no title, time, state or kind a
+// look has, nothing its kind opens, or its session goes by no address. One about anything
+// but the web leads to its session: a terminal's look whose cell is that session. It waits
+// whether or not he opened it, and is known by its session and its id (`said`) together.
 function record(session, given) {
     const address = String(session?.address ?? "");
-    const id = exact(given?.id, NAME_MOST);
+    const own = typeof given?.id === "string" && PLAIN.test(given.id) ? given.id : "";
     const title = told(given?.title, NAME_MOST);
     const target = exact(given?.target, TARGET_MOST);
     const at = Date.parse(typeof given?.at === "string" ? given.at : "");
-    if (address === "" || id === "" || title === "" || target === "" || Number.isNaN(at)
+    if (address === "" || own === "" || title === "" || target === "" || Number.isNaN(at)
         || !STATES.includes(given.state) || !KINDS.includes(given.kind)) {
         return null;
     }
     const web = ON_THE_WEB.includes(given.kind) && WEB.test(target);
     const raised = Number.isInteger(given.raised) && given.raised > 0 ? given.raised : null;
-    const presence = session.presence ?? {};
     const one = {
         v: 1,
-        id,
+        id: `${KNOWN}${address}:${own}`,
+        said: own,
         title,
         kind: web ? given.kind : "terminal",
         target: web ? target : address,
-        state: given.state,
+        state: "waiting",
         at: new Date(at).toISOString(),
         asks: given.asks !== false,
         happened: told(given.happened, TOLD_MOST),
@@ -98,8 +121,7 @@ function record(session, given) {
         choices: choicesOf(given.choices),
         address,
         cell: address,
-        session: typeof presence.session === "string" ? presence.session : "",
-        quest: String(presence.questInfo?.id ?? presence.quest ?? "")
+        quest: Looks.questOf(session)
     };
     one.why = one.happened;
     if (given.words === true) {
@@ -108,22 +130,40 @@ function record(session, given) {
     return raised === null ? one : Object.assign(one, { raised });
 }
 
+// Whether two records are one look said twice, as two sessions of a quest both say the
+// look of their quest: the same id about the same thing under the same title, on one quest.
+function alike(one, other) {
+    return one.said === other.said && one.kind === other.kind && one.title === other.title
+        && one.quest !== "" && one.quest === other.quest
+        && (one.kind === "terminal" || one.target === other.target);
+}
+
 // The looks `sessions`' presences say stand, each as the looks folder tells a file,
-// `{ file, text }`: the first `MOST` of each presence, one for an id, the first session
-// that says it, since a quest's sessions all say the looks of their quest.
+// `{ file, text }`: the first `MOST` of each presence, and of one look two sessions of a
+// quest both say one alone, the first by its session's address, so it's the same row
+// whatever order the sessions are listed in. One another session says under the same id
+// that reads otherwise, or on another quest, is a look of its own, under its own session,
+// so no session takes another's row by saying its id.
 function files(sessions) {
-    const first = {};
+    const all = [];
     for (const session of Array.isArray(sessions) ? sessions : []) {
         const given = session?.presence?.looks;
         for (const each of (Array.isArray(given) ? given : []).slice(0, MOST)) {
             const one = record(session, each);
-            if (one !== null && !Object.keys(first).includes(one.id)) {
-                first[one.id] = { file: `${NAMED}${one.address}:${one.id}`,
-                    text: JSON.stringify(one) };
+            if (one !== null && !all.some(other => other.id === one.id)) {
+                all.push(one);
             }
         }
     }
-    return Object.values(first);
+    all.sort((one, other) => one.id.localeCompare(other.id));
+    const kept = [];
+    for (const one of all) {
+        if (!kept.some(other => alike(one, other))) {
+            kept.push(one);
+        }
+    }
+    return kept.map(one => ({ file: `${NAMED}${one.address}:${one.said}`,
+        text: JSON.stringify(one) }));
 }
 
 // What `files` gives as one string, the same while no presence says its looks otherwise,
@@ -138,39 +178,58 @@ function stood(one) {
 }
 
 // A split of looks (Looks.js's looks) with each one a presence says left out where the
-// looks folder holds a look of its id: the folder's is the look itself, with its file to
-// settle, and a session of this machine says the same look both ways.
+// looks folder holds a look of the id it says: the folder's is the look itself, with its
+// file to settle, and a session of this machine says the same look both ways.
 function once(split) {
     const all = split.waiting.concat(split.reading, split.history);
     const filed = all.filter(one => !stood(one)).map(one => one.id);
-    const kept = list => list.filter(one => !(stood(one) && filed.includes(one.id)));
+    const kept = list => list.filter(one => !(stood(one) && filed.includes(one.said)));
     return { waiting: kept(split.waiting), reading: kept(split.reading),
         history: kept(split.history) };
 }
 
 // A split with each look a presence says left out while its session's want is the same
-// look (`wanted`, LookWants.js's looks), told by its session and its title: said once
-// anew it is raised as a want too, and the want's row is the one with its file's words
-// and the choices that lower it, so that row is the one.
+// look (`wanted`, LookWants.js's looks), told by its session and its title, each read on
+// one line: said once anew it is raised as a want too, and the want's row is the one with
+// its file's words and the choices that lower it, so that row is the one.
 function besideWants(split, wanted) {
     const raised = wanted.waiting.concat(wanted.reading)
-        .map(one => `${one.want?.address ?? ""}\n${one.title}`);
+        .map(one => `${one.want?.address ?? ""}\n${told(one.title, NAME_MOST)}`);
     const kept = list => list.filter(one => !(stood(one)
         && raised.includes(`${one.address}\n${one.title}`)));
     return { waiting: kept(split.waiting), reading: kept(split.reading),
         history: split.history };
 }
 
-// Whether telling its session he saw it is all look `one` waits for: it offers no choice
-// and takes no words of his (the harness's seen word, taken only for such a look).
-function seenSettles(one) {
-    return stood(one) && (one.offers ?? []).length === 0 && one.wants?.words !== true;
+// The session look `one` leads to, among those heard, running before parked: the one at
+// the address that says it, and no other, whatever quest or pi id its presence claims.
+function cellOf(one, running, parked) {
+    const held = (Array.isArray(running) ? running : [])
+        .concat(Array.isArray(parked) ? parked : []);
+    return held.find(session => String(session?.address ?? "") === one.address) ?? null;
+}
+
+// Joel's answer to look `one`, as the steer that tells it to the session that says it,
+// `{ address, steer }`, at `at`: by the look's own id and the count of its showing, which
+// that session's harness takes from its own looks whether or not a want stands.
+function answer(one, choice, at) {
+    const steer = { act: "answer", look: one.said, value: choice.value, from: "joel",
+        at: new Date(at).toISOString() };
+    return { address: one.address,
+        steer: Number.isInteger(one.raised) ? Object.assign(steer, { raised: one.raised })
+            : steer };
 }
 
 // The answer that tells look `one`'s session he saw it, labelled as the harness labels
 // the same answer of a want's look (look-want.ts): by what the look calls its act.
 function seen(one) {
     return { value: "seen", label: told(one?.act, NAME_MOST) || "Seen" };
+}
+
+// Whether telling its session he saw it is all look `one` waits for: it offers no choice
+// and takes no words of his (the harness's seen word, taken only for such a look).
+function seenSettles(one) {
+    return stood(one) && (one.offers ?? []).length === 0 && one.wants?.words !== true;
 }
 
 // Whether look `one` can be cleared from his list: any look with a file to settle, and

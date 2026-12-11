@@ -1336,10 +1336,13 @@ Provider {
         // One a session's presence says has no file here to settle: its session is told
         // he saw it, which settles one that asks nothing more (the harness's seen word),
         // and it leaves his list as its presence says it no longer. One offering choices
-        // or taking his words waits for them, opened or not.
+        // or taking his words waits for them, opened or not. The word goes as his, so it
+        // goes as any answer of his does, from his own Return alone (answerLook): sent
+        // from here, a walk's Clear or Open told a session he saw what no key of his
+        // opened (#9723's round).
         if (LookStands.stood(one)) {
             if (LookStands.seenSettles(one))
-                lookSent(one, LookStands.seen(one), state === "cleared" ? "press" : "opening");
+                answerLook(one, LookStands.seen(one), state !== "cleared");
             return;
         }
         const was = lookTexts[one.file] ?? "";
@@ -1632,7 +1635,12 @@ Provider {
     // names it (Looks.js's cellFor): the session that left it, else its
     // quest's own, else one on its quest. It reads the daemon's revision,
     // since `held` changes in place, so a binding over it hears a cell move.
+    // One a session's presence says leads to that session alone, at the address that says
+    // it (LookStands.js's cellOf): led by the quest or the pi id its presence claims, its
+    // Talk, Go To and answer went to another quest's session.
     function lookCell(one) {
+        if (LookStands.stood(one))
+            return LookStands.cellOf(one, Sessions.running, Sessions.parked);
         void cellsDaemon.revision;
         return Looks.cellFor(one, cellsDaemon.held, Sessions.running, Sessions.parked);
     }
@@ -2015,7 +2023,8 @@ Provider {
         // is whole (looksWhole): through a gap, as while the to-do daemon starts again at
         // a switch, a look it lacks may only not be read yet, so his answer is sent, as it
         // was before a look told no longer was refused.
-        const unread = stale === "unlisted" && one.want === undefined && !looksWhole;
+        const unread = stale === "unlisted" && one.want === undefined && !looksWhole
+            && !LookStands.stood(one);
         if (stale !== "" && !unread) {
             console.info(`Now: look ${Presented.quoted(one.id)} `
                 + `${stale === "again" ? "was shown again as another" : "is no longer listed"}`
@@ -2066,7 +2075,9 @@ Provider {
         const keeping = fields => Object.assign({ label: choice.label, at: at, sent: sent,
             says: says }, shown === null ? {} : { raised: shown }, fields);
         // One a session raised as its want goes back through that want (wantAnswered).
+        // One a presence says goes to the session that says it, by the id it says.
         const told = one.want !== undefined ? Object.assign({ steer: null }, one.want)
+            : LookStands.stood(one) ? LookStands.answer(one, choice, at)
             : Looks.answer(one, choice, lookCell(one), at);
         if (told === null) {
             console.warn(`Now: nobody to tell the answer to look ${Presented.quoted(one.id)}:`
@@ -3647,10 +3658,10 @@ Provider {
     // word of having read, so its to-dos are listed only while it serves
     // one: serving none, it may not have read yet. The daemon does say
     // so, and its looks listing none is every look he took out ended.
-    // They are its files, and with them the looks a session's presence
-    // says stand (LookStands.js), which end as its presence says them no
-    // longer, never a session's ask shown as a look, which the sessions'
-    // presence lists. A row another source gives and
+    // They are its files alone: a session's ask shown as a look, and a
+    // look its presence says stands (LookStands.js), are listed from the
+    // sessions' presence, which says nothing of a whole read, so neither
+    // is let go as unlisted (ForYouGone.js). A row another source gives and
     // a notice say no such thing, so their names are kept as they were,
     // the newest two hundred a row holds no more.
     function heldListed() {
