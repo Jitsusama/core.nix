@@ -124,8 +124,9 @@
   same way, its session told he saw it only once it has opened and only by his own Open,
   a walk's telling it nothing and its failed copy holding back no Open of his, his own
   that finds no file opening nothing and his next asking no copy and leading to its
-  session, its drawer saying its file opens; a look a presence says blocks no session,
-  though the session saying it wants Joel; and a send refused over an answer
-  an hour out is warned of in the journal with how long it's been out, where one refused
-  inside the node's answering is said there with no warning
+  session, its drawer saying its file opens; a look that asks nothing blocks no session
+  and its side says none, read from a presence or the looks folder, where one that asks
+  blocks the session that left it while that session wants Joel; and a send refused over
+  an answer an hour out is warned of in the journal with how long it's been out, where one
+  refused inside the node's answering is said there with no warning
 ''
