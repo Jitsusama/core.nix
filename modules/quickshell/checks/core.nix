@@ -1041,7 +1041,10 @@ in
   # as it was asked, and an open launcher collects only once it's been quiet
   # and grown, and an opening's laps give a part said apart its own time and
   # its settling each moment once, as modules/quickshell/tests/pacing.qml
-  # holds in Qt's own engine. The copy lines below are the list of launcher files its cases
+  # holds in Qt's own engine; and what the key-times plugin keeps of the
+  # shell's own loop is handed to a stall's words in Quickshell itself
+  # (modules/quickshell/tests/loop-turns.qml), the plugin being no part of
+  # Qt's engine alone. The copy lines below are the list of launcher files its cases
   # read, kept nowhere else: one left out fails the run, in the folder's lint
   # or in qml, while a list in a comment would drift unseen. Only that way is
   # held: a line for a file nothing reads any more still passes.
@@ -1076,6 +1079,11 @@ in
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml pacing.qml
+      mkdir -m 700 runtime loop
+      cp ${../tests/loop-turns.qml} loop/shell.qml
+      cp Thread.js loop/Thread.js
+      cp ${../../../tests/lib/Expect.js} loop/Expect.js
+      XDG_RUNTIME_DIR=$PWD/runtime timeout 60 ${qs} -p loop/shell.qml
       touch $out
     '';
 

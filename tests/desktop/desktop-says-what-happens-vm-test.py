@@ -361,8 +361,9 @@ def test_a_notices_drawer_says_who_sent_it_and_its_keys_scroll_it(desktop: Deskt
     assert drawer["eyebrow"] == "from notify-send \u00b7 notice", drawer
     assert drawer["more"], f"forty lines fit the drawer: {drawer}"
     # Its foot counts each of the log's lines it hides as one, the drawer showing no more of
-    # them than its pitch fits in its height.
-    hidden = re.fullmatch(r"(\d+) more \u00b7 Ctrl\+W l", drawer["moreSays"])
+    # them than its pitch fits in its height, and names the way in by its arrow, which is
+    # Ctrl+W l on every layout (Drawer.qml's moreKey).
+    hidden = re.fullmatch(r"(\d+) more \u00b7 Ctrl\+W \u2192", drawer["moreSays"])
     assert hidden, drawer
     assert int(hidden[1]) >= page.LINES - int(drawer["height"]) // PITCH, drawer
     assert "\u21e7" not in page.rows["selected"]["told"], page.rows["selected"]
@@ -429,9 +430,10 @@ def test_space_right_takes_the_keys_into_a_drawer_and_space_left_brings_them_bac
     assert came["says"] == page.TITLE, came
     assert came["letter"] == 0, came
     # The foot names the way back and the drawer's keys, not the row's Return, which does
-    # nothing in the drawer.
+    # nothing in the drawer: the way back by its arrow, which every layout reaches, his
+    # among them, where h sits on no row (Joel, 2026-12-10).
     told = desktop.showing()["selected"]["told"]
-    assert told == ["Ctrl+W h back", "Space ? keys"], f"in the drawer the foot says {told}"
+    assert told == ["Ctrl+W \u2190 back", "Space ? keys"], f"in the drawer the foot says {told}"
     assert came["on"] == page.TITLE[0], came
     # The rule is the drawer's pitch tall on every level, on its line's capitals, a mark from them.
     rule = came["rule"]
@@ -462,7 +464,7 @@ def test_space_right_takes_the_keys_into_a_drawer_and_space_left_brings_them_bac
         # The title scrolled away whole, and the foot names no Return, which does nothing here.
         assert held(down), f"at {scale} five down cuts a line: {down}"
         told = desktop.showing()["selected"]["told"]
-        assert told == ["Ctrl+W h back", "Space ? keys"], f"at {scale} the foot says {told}"
+        assert told == ["Ctrl+W \u2190 back", "Space ? keys"], f"at {scale} the foot says {told}"
         # Four along, or the line's last letter where a narrow drawer wraps it shorter.
         page.until(
             "l l l l",

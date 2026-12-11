@@ -5,7 +5,7 @@
 use std::io::{self, Write};
 use std::time::Instant;
 
-use crossterm::event::{Event, KeyCode, KeyEventKind};
+use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
 use serde_json::Value;
 use terminal_kit::layout::{cut, width};
 
@@ -14,6 +14,7 @@ use crate::cell::Joined;
 use crate::cells::{self, Cell, Order, Standing};
 use crate::finder::{self, Choice, Found, Lists, Shows};
 use crate::frame::{Caret, Frame};
+use crate::keys;
 use crate::modes::{Mode, Step};
 use crate::reach::Asked;
 
@@ -21,6 +22,7 @@ mod answers;
 mod bringing;
 mod buffers;
 mod ending;
+mod following;
 mod levels;
 mod rows;
 mod sprouting;
@@ -98,9 +100,10 @@ const OFFERED: usize = 48;
 
 /// The most squares the wait's note has for the awaited cell's name
 /// and the chord that ends the wait together, so the whole note fits
-/// the eighty squares a terminal opens at: the longer the chord the
-/// terminal can deliver, the less of the name is said.
-const AWAITED: usize = 30;
+/// the eighty squares a terminal opens at beside the mode the line
+/// names at its left: the longer the chord the terminal can deliver,
+/// the less of the name is said.
+const AWAITED: usize = 25;
 
 /// The most squares of a failure's own first words that stand as a
 /// note's first part: what a line keeps when it sheds the rest.
@@ -238,17 +241,30 @@ impl<Out: Write> Window<Out> {
     /// And each is nobody's that is typed at a cell he didn't name
     /// before it has drawn anything, however long that takes: the
     /// typing is counted as begun again at each, so it is nobody's to
-    /// its end. Once he takes the keys from that cell they are his.
+    /// its end. That holds though the keys are the window's as it
+    /// opens: an i among them would give that cell what follows. Once
+    /// he presses Escape at it, or Ctrl+N as the second of Vim's two
+    /// keys out of a terminal, which the line names where the
+    /// window's terminal can't tell Escape apart, or a key that is
+    /// never nobody's, as the one that goes on to the next cell is,
+    /// the keys are his.
     pub(super) fn nobody_s(&mut self, event: &Event, at: Instant) -> bool {
-        if self.unread && matches!(event, Event::Key(_) | Event::Paste(_)) {
-            if self.modes.mode == Mode::Cell {
-                self.modes.opened_unnamed(at);
-            } else {
-                self.unread = false;
-            }
+        let waits = self.unread && matches!(event, Event::Key(_) | Event::Paste(_));
+        if waits {
+            self.modes.opened_unnamed(at);
         }
         if self.opening.is_none() {
-            return self.modes.still_held(event, at);
+            let held = self.modes.still_held(event, at);
+            let takes = matches!(event, Event::Key(key)
+                if keys::ends_leaving(key)
+                    || (key.code == KeyCode::Esc && key.kind != KeyEventKind::Release));
+            if waits && (takes || !held) {
+                // He knows the screen is empty, and nothing he types
+                // from here waits on his having read it.
+                self.unread = false;
+                self.modes.called_off();
+            }
+            return held;
         }
         match event {
             Event::Key(key) if key.code == KeyCode::Esc && key.kind != KeyEventKind::Release => {
@@ -263,13 +279,23 @@ impl<Out: Write> Window<Out> {
 
     /// Leaves a cell that is being opened unopened once a key is
     /// pressed that isn't nobody's, which while one opens is Escape
-    /// alone: it cancels, as it does everywhere. A key let go says
-    /// nothing of the kind, nor does anything else the terminal says.
+    /// alone: it cancels, as it does everywhere, and so calls off a
+    /// buffer waited for until its cell is up (finding/buffers.rs).
+    /// Not so an Escape pressed while the keys are the cell's, which
+    /// is the cell's where the terminal can't tell it from the one
+    /// with Shift and only gives Normal where it can, nor the one
+    /// Shift sends on to the cell. A key let go says nothing of the
+    /// kind, nor does anything else the terminal says.
     pub(super) fn moved_on(&mut self, event: &Event) {
         if let Event::Key(key) = event
             && key.kind != KeyEventKind::Release
         {
             self.opening = None;
+            let cells =
+                self.modes.mode == Mode::Cell || key.modifiers.contains(KeyModifiers::SHIFT);
+            if key.code == KeyCode::Esc && !cells {
+                self.buffers.unwants();
+            }
         }
     }
 
@@ -334,7 +360,10 @@ impl<Out: Write> Window<Out> {
             // and has nothing to join: the node is asked nothing.
             Some(Found::Cell(cell)) if cells::at(&self.held, &cell.address).is_none() => {
                 let gone = cut(&cell.address, NAMED);
-                self.modes.note = Some(vec![format!("nothing to open: {gone} is gone")]);
+                let gone = vec![format!("nothing to open: {gone} is gone")];
+                // By what it was called, where that's remembered.
+                let was = self.no_cell(&cell.address).map(Vec::from);
+                self.modes.note = Some(was.unwrap_or(gone));
                 return;
             }
             Some(Found::Cell(cell)) => cell,
@@ -376,17 +405,12 @@ impl<Out: Write> Window<Out> {
             }
             None => return,
         };
-        let listed = matches!(self.modes.mode, Mode::Listed(_));
         self.forgets();
-        if listed && cell.address == self.cell.address {
+        if cell.address == self.cell.address {
+            // The cell he is on is chosen with nothing to open: the
+            // list goes, and he stands where he stood before it.
             self.modes.stand(&[]);
             self.modes.note = None;
-            return;
-        }
-        if cell.address == self.cell.address {
-            // Back at its newest, as every way back to the cell is.
-            self.joined.newest();
-            self.modes.give_back(Some(KeyCode::Enter));
             return;
         }
         self.ask_to_open(cell, By::Return);
@@ -570,6 +594,7 @@ impl<Out: Write> Window<Out> {
                 // A cell opened is a buffer from here on, as a file
                 // he edits is, whichever key opened it.
                 self.buffers.opened(&self.cell.address);
+                self.buffer_opened();
                 self.keeps_the_cell_before();
                 // Another cell is where his eyes are about to type.
                 self.names_the_cell(Instant::now());
@@ -578,14 +603,17 @@ impl<Out: Write> Window<Out> {
                 self.last = None;
                 self.passed.clear();
                 self.shut.retain(|shut| *shut != self.cell.address);
-                // The keys that take the keys from a cell, both read
-                // before this one had them, keep them from it.
-                let took = self.modes.took_ahead();
-                if self.by == By::Return && !took {
-                    // Return, held past here, is still that Return.
-                    self.modes.give_back(Some(KeyCode::Enter));
-                } else {
-                    self.modes.keep();
+                // Every cell opens with the keys the window's, as a
+                // terminal's buffer opens in Normal in his editor
+                // (Joel, 2026-12-10: "i want buffers to start in
+                // normal mode"): i, a or Return gives them to it. So
+                // the keys that take them from a cell, read ahead of
+                // this one, have nothing to take and are forgotten.
+                self.modes.took_ahead();
+                self.modes.keep();
+                if self.by == By::Return {
+                    // A cell he chose from a list is where he is.
+                    self.where_he_was.keep(&self.cell.address);
                 }
                 self.title_by_the_cell()?;
             }
@@ -613,12 +641,15 @@ impl<Out: Write> Window<Out> {
         // and turns it was laid by; what a row says is by those held
         // now, so a cell whose wait ended since says none of it, and
         // one that took a turn since says so where it stands.
-        let waited = finder::waited(
+        let mut waited = finder::waited(
             self.finding.found.iter().filter_map(Found::cell),
             &self.order,
             self.unread_waits(),
             (self.clock)(),
         );
+        // A buffer the node holds no cell for has taken no turn to
+        // say: its row says why there is none in that place.
+        waited.extend(self.unheld_rows());
         // The list of the cells that need him says what each asks,
         // as the node says it now.
         let asks: Vec<(String, String)> = if self.finding.lists == Lists::Needing {

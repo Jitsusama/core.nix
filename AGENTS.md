@@ -116,7 +116,8 @@ and builds here only while this machine is idle; never `nix build` it here,
 where each evaluates the flake beside Joel's work. `merge-net ready` is the
 one that does, on x86_64-linux alone: it builds the few checks
 `tools/merge-net/at-the-merge.txt` names at what a head lands as, each
-reading the tree's text or no more of the flake than its checks' names,
+reading the tree's text, no more of the flake than its checks' names, or
+the text of a locked input, which is fetched once after its lock moves,
 in seconds where the store holds code-health and minutes where it
 doesn't. That build is stopped at fifteen minutes, or at thirty seconds for each
 check it builds where that is longer, up to an hour, however many nix build it at
@@ -236,8 +237,9 @@ Renaming or removing an output or a `jitsusama.*` option is breaking: mark it
   the kit the theme writes for one
 - [docs/design.md][9]: how everything on a screen looks, reads and behaves
 - [docs/decisions/][6]: why the design is what it is
-- The nine modules that are programs of their own keep a guide beside their
-  code, read before changing them: [the disk guard][11], [the eero][23],
+- The ten modules that are programs of their own keep a guide beside their
+  code, read before changing them: [the disk account][31],
+  [the disk guard][11], [the eero][23],
   [the guide][12], [the local sites][28], [the margin cat][27],
   [the network][29], [the shell][13], [spend-watch][14] and [WARP][24]
 
@@ -271,3 +273,4 @@ Renaming or removing an output or a `jitsusama.*` option is breaking: mark it
 [28]: modules/local-sites/AGENTS.md
 [29]: modules/net/AGENTS.md
 [30]: docs/net.md
+[31]: modules/disk-account/AGENTS.md

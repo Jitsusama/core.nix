@@ -1,7 +1,8 @@
 //! Where a key goes, and what it does there. The window is modal as his
-//! Neovim is over a terminal buffer: at rest every key is the cell's, so
-//! Escape reaches pi; Shift+Escape stops the typing, as it does there, or
-//! Ctrl+\ Ctrl+N where a terminal can't tell Shift+Escape from Escape;
+//! Neovim is over a terminal buffer: at rest every key is the cell's but
+//! Escape, which stops the typing as it leaves Insert there, the cell's
+//! own Escape being Shift+Escape; where a terminal can't tell those two
+//! apart Escape reaches pi and Ctrl+\ Ctrl+N stops the typing;
 //! and then the keys are the portal's own, in Vim's normal mode and its
 //! command line (docs/design.md, Vi's Keys). One chord more is taken
 //! from the cell, Alt+N: it takes the keys and does the leader's `n` in
@@ -40,6 +41,7 @@ use crate::verbs;
 
 mod command;
 mod ending;
+mod history;
 mod jumping;
 mod lettered;
 mod registered;
@@ -304,6 +306,28 @@ pub enum Seek {
 /// The letters that move Normal's cursor, each Vim's own for it.
 const MOVES: &str = "hjklwbeWBE0^$}{%+-_|";
 
+/// The letter of a key that moves Normal's cursor: one of `MOVES`,
+/// or an arrow, which is its letter's motion wherever the letter
+/// moves, as Vim's is: Left is `h`, Down `j`, Up `k` and Right `l`,
+/// after a count, while he selects and after `y` alike. Joel types
+/// Colemak Mod-DH, where those four letters sit on no row of their
+/// own (2026-12-10: "hjkl really don't work for me"). An arrow held
+/// with any other key is none of them, as Vim's Shift and Ctrl with
+/// one go by words, and one typed where a letter is waited for, as
+/// after `f` or `m`, is no letter.
+fn moving(key: &KeyEvent) -> Option<char> {
+    let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+    let alone = key.modifiers.is_empty();
+    match key.code {
+        KeyCode::Char(letter) if plain && MOVES.contains(letter) => Some(letter),
+        KeyCode::Left if alone => Some('h'),
+        KeyCode::Down if alone => Some('j'),
+        KeyCode::Up if alone => Some('k'),
+        KeyCode::Right if alone => Some('l'),
+        _ => None,
+    }
+}
+
 /// The most a count comes to, so one typed without end stays a number
 /// a line can say.
 const MOST: u32 = 99_999;
@@ -335,6 +359,10 @@ pub enum Does {
     /// What `y` takes from Normal's cursor is copied to his
     /// clipboard, that many of it, with nothing selected first.
     Yanks(Taken, u32),
+    /// What stands between Normal's cursor and a place it jumped
+    /// from, or one he marked, is copied to his clipboard, as his
+    /// editor's `y` and a key to a mark copy it.
+    YanksTo(Jump),
     /// Normal's cursor goes to the selection's other end, which is
     /// then where it began.
     OtherEnd,
@@ -468,6 +496,19 @@ enum Leaving {
     Whole,
 }
 
+/// Whose Escape is, by whether the window's terminal tells
+/// Shift+Escape from it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Escape {
+    /// The window's: it takes the keys from the cell, and
+    /// Shift+Escape is the Escape the cell is sent, from the cell and
+    /// from Normal.
+    Window,
+    /// The cell's, every one, since the terminal can't tell the two
+    /// apart: Ctrl+\ then Ctrl+N takes the keys.
+    Cell,
+}
+
 #[derive(Debug)]
 pub struct Modes {
     pub mode: Mode,
@@ -522,6 +563,9 @@ pub struct Modes {
     /// What the menu's keys are going through on the command line,
     /// from the first of them pressed until any other key.
     completing: Option<command::Completing>,
+    /// The lines he ran on the command line, which its keys go
+    /// back through (modes/history.rs).
+    history: history::History,
     /// The kind of selection standing on the cell's screen, while
     /// one does.
     selects: Option<Span>,
@@ -540,10 +584,13 @@ pub struct Modes {
     /// What the line asks while it asks whether to close cells, until
     /// his next key answers it or lets it go (modes/ending.rs).
     ending: Option<Vec<String>>,
+    /// Whose Escape is in the window's terminal.
+    escape: Escape,
 }
 
 impl Default for Modes {
-    /// A window at rest: the keys are the cell's.
+    /// A window at rest once its cell has the keys. No window opens
+    /// so: [`Modes::telling`] is how one does.
     fn default() -> Self {
         Self {
             mode: Mode::Cell,
@@ -561,17 +608,38 @@ impl Default for Modes {
             letter: None,
             over: None,
             completing: None,
+            history: history::History::default(),
             selects: None,
             rows: false,
             flash: None,
             yank: (None, None),
             register: None,
             ending: None,
+            escape: Escape::Window,
         }
     }
 }
 
 impl Modes {
+    /// A window as it opens, in a terminal that `tells` Shift+Escape
+    /// from Escape or one that can't: the keys are the window's, in
+    /// Normal, as a terminal's buffer opens in his editor, and i, a
+    /// or Return gives them to the cell (Joel, 2026-12-10: "i want
+    /// buffers to start in normal mode").
+    pub fn telling(tells: bool) -> Self {
+        let escape = if tells { Escape::Window } else { Escape::Cell };
+        Self {
+            mode: Mode::Normal,
+            escape,
+            ..Self::default()
+        }
+    }
+
+    /// Whether the window's terminal tells Shift+Escape from Escape.
+    fn tells(&self) -> bool {
+        self.escape == Escape::Window
+    }
+
     /// Takes one thing the window's terminal said, a key, a paste, a
     /// change of focus or what the mouse did, and says what it does. `cell` is the modes the
     /// cell has its terminal in, by which anything sent to it is spelt.
@@ -630,8 +698,21 @@ impl Modes {
         if pressed {
             self.flash = None;
         }
+        let escape = keys::cells_escape(key, self.tells());
         let does = match self.mode {
             Mode::Cell => self.typing(event, key, cell, now),
+            // The cell's Escape, sent from Normal too: what pi is
+            // doing is cancelled with the keys still the window's.
+            // Pressed, it ends a key half given and takes the line's
+            // words as Escape does there; a selection stands.
+            Mode::Normal if escape.is_some() => {
+                let ends = match &escape {
+                    Some(Event::Key(alone)) if pressed => self.normal(alone, now),
+                    _ => Vec::new(),
+                };
+                let sent = escape.as_ref().and_then(|escape| keys::typed(escape, cell));
+                ends.into_iter().chain(sent.map(Does::Send)).collect()
+            }
             _ if !pressed => Vec::new(),
             Mode::Normal => match self.selects {
                 Some(span) => self.selecting(key, now, span),
@@ -663,7 +744,7 @@ impl Modes {
     /// pasted is nobody's that goes on what was typed ahead of the
     /// node's answer, or on from that Escape, until half a second
     /// passes with none. The keys that take the keys from a cell are
-    /// never nobody's, Shift+Escape and Ctrl+\ then Ctrl+N: they reach
+    /// never nobody's, Escape and Ctrl+\ then Ctrl+N: they reach
     /// no cell, and taken for nothing would leave what follows typed
     /// into the cell he believes he took them from. Alt+N takes them
     /// too, from a cell and in Normal, so pressed anew there it's
@@ -688,7 +769,8 @@ impl Modes {
             let anew = !self.asker(key) || matches!(self.asked, Some((.., Pressed::LetGo)));
             keys::asks_next(key) && anew && matches!(self.mode, Mode::Cell | Mode::Normal)
         };
-        if key.is_some_and(|key| keys::stops_typing(key) || takes(key) || next(key)) {
+        let stops = |key: &KeyEvent| keys::stops_typing(key, self.tells());
+        if key.is_some_and(|key| stops(key) || takes(key) || next(key)) {
             self.called_off();
             return false;
         }
@@ -742,7 +824,8 @@ impl Modes {
             }
             return again;
         }
-        let escape = key.code == KeyCode::Esc && !keys::stops_typing(key);
+        // The Escape that takes the keys never comes this far.
+        let escape = key.code == KeyCode::Esc;
         if !again && !escape && key.code != KeyCode::Enter {
             self.asked = None;
             self.unseen = None;
@@ -996,11 +1079,14 @@ impl Modes {
                 }
             }
         }
-        if keys::stops_typing(key) {
+        if keys::stops_typing(key, self.tells()) {
             self.held.clear();
             self.mode = Mode::Normal;
             return vec![];
         }
+        // Shift+Escape is sent as the Escape it stands for.
+        let escape = keys::cells_escape(key, self.tells());
+        let event = escape.as_ref().unwrap_or(event);
         if !self.held.is_empty() {
             if keys::ends_leaving(key) {
                 self.held.clear();
@@ -1240,8 +1326,9 @@ impl Modes {
                 self.counts_on(figure, count);
                 vec![]
             }
-            (_, KeyCode::Char(letter)) if plain && MOVES.contains(letter) => {
-                vec![moves(letter, count)]
+            _ if moving(key).is_some() => {
+                let moved = moving(key).map(|letter| moves(letter, count));
+                moved.into_iter().collect()
             }
             (_, KeyCode::Char('v' | 'V')) if plain => {
                 self.selects = Span::begun_by(key);
@@ -1663,17 +1750,17 @@ mod tests {
 
     pub(super) fn normal() -> Modes {
         let mut modes = Modes::default();
-        pressed(&mut modes, &[key(KeyCode::Esc, SHIFT)]);
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         assert_eq!(modes.mode, Mode::Normal);
         modes
     }
 
     #[test]
-    fn at_rest_every_key_is_the_cell_s_escape_included() {
+    fn at_rest_every_key_is_the_cell_s_and_shift_escape_is_its_escape() {
         let mut modes = Modes::default();
         let did = pressed(
             &mut modes,
-            &[letter('q'), key(KeyCode::Esc, NONE), letter(':')],
+            &[letter('q'), key(KeyCode::Esc, SHIFT), letter(':')],
         );
         assert_eq!(
             did,
@@ -1684,11 +1771,88 @@ mod tests {
             ]
         );
         assert_eq!(modes.mode, Mode::Cell);
+        // A cell that hears keys let go hears this one pressed and
+        // let go, as Escape alone.
+        let now = Instant::now();
+        let held = [key(KeyCode::Esc, SHIFT), released(KeyCode::Esc, SHIFT)];
+        let did: Vec<Does> = (held.iter())
+            .flat_map(|key| modes.take(key, pi(), now))
+            .collect();
+        let sent = [&b"\x1b[27u"[..], b"\x1b[27;1:3u"].map(|sent| Does::Send(sent.to_vec()));
+        assert_eq!(did, sent);
     }
 
     #[test]
-    fn shift_escape_stops_the_typing_and_sends_the_cell_nothing() {
+    fn escape_stops_the_typing_and_sends_the_cell_nothing() {
         let mut modes = Modes::default();
+        assert_eq!(pressed(&mut modes, &[key(KeyCode::Esc, NONE)]), []);
+        assert_eq!(modes.mode, Mode::Normal);
+    }
+
+    #[test]
+    fn shift_escape_in_normal_sends_the_cell_escape_and_the_keys_stay_the_window_s() {
+        let mut modes = normal();
+        let now = Instant::now();
+        let held = [key(KeyCode::Esc, SHIFT), released(KeyCode::Esc, SHIFT)];
+        let did: Vec<Does> = (held.iter())
+            .flat_map(|key| modes.take(key, pi(), now))
+            .collect();
+        let sent = [&b"\x1b[27u"[..], b"\x1b[27;1:3u"].map(|sent| Does::Send(sent.to_vec()));
+        assert_eq!(did, sent, "pressed and let go, as Escape alone");
+        assert_eq!(modes.mode, Mode::Normal);
+        // Escape there is Normal's own, and the cell hears nothing.
+        assert_eq!(modes.take(&key(KeyCode::Esc, NONE), pi(), now), []);
+        // Let go, it takes no words the line has come to say since;
+        // pressed, it takes them.
+        modes.stand(&["said since"]);
+        let _ = modes.take(&released(KeyCode::Esc, SHIFT), pi(), now);
+        assert!(modes.note.is_some(), "its release took the line's words");
+        let _ = modes.take(&key(KeyCode::Esc, SHIFT), pi(), now);
+        assert!(modes.note.is_none(), "pressed, it left the line's words");
+        // A key half given ends at it as at Escape: the leader's n
+        // after it is no leader's.
+        let led = [letter(' '), key(KeyCode::Esc, SHIFT), letter('n')];
+        let did = pressed(&mut modes, &led);
+        assert!(did.contains(&Does::Send(vec![0x1b])), "{did:?}");
+        assert!(!did.contains(&Does::Next), "the leader waited past it");
+    }
+
+    #[test]
+    fn a_window_opens_in_normal_and_i_a_or_return_gives_its_cell_the_keys() {
+        for tells in [true, false] {
+            for gives in [letter('i'), letter('a'), key(KeyCode::Enter, NONE)] {
+                let mut modes = Modes::telling(tells);
+                assert_eq!(
+                    modes.mode,
+                    Mode::Normal,
+                    "it opened with the keys the cell's"
+                );
+                // What he types as it opens is Normal's, and no cell's.
+                let did = pressed(&mut modes, &[letter('l'), letter('x')]);
+                let sent = did.iter().any(|does| matches!(does, Does::Send(_)));
+                assert!(!sent, "the cell was typed to before he asked: {did:?}");
+                assert_eq!(modes.mode, Mode::Normal);
+                // The cell hears what he types once he asks, from the
+                // key after the one that asked.
+                assert_eq!(pressed(&mut modes, &[gives]), [Does::Scroll(Move::Bottom)]);
+                assert_eq!(modes.mode, Mode::Cell);
+                let did = pressed(&mut modes, &[letter('x')]);
+                assert_eq!(did, [Does::Send(b"x".to_vec())]);
+            }
+        }
+    }
+
+    #[test]
+    fn a_terminal_that_can_t_tell_the_two_apart_leaves_escape_the_cell_s() {
+        let mut modes = Modes::telling(false);
+        let _ = pressed(&mut modes, &[letter('i')]);
+        let did = pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
+        assert_eq!(did, [Does::Send(vec![0x1b])]);
+        assert_eq!(modes.mode, Mode::Cell);
+        // A Shift+Escape that arrives all the same takes the keys, as
+        // it did, and in Normal is sent to no cell.
+        assert_eq!(pressed(&mut modes, &[key(KeyCode::Esc, SHIFT)]), []);
+        assert_eq!(modes.mode, Mode::Normal);
         assert_eq!(pressed(&mut modes, &[key(KeyCode::Esc, SHIFT)]), []);
         assert_eq!(modes.mode, Mode::Normal);
     }
@@ -1983,12 +2147,13 @@ mod tests {
             at += Duration::from_millis(300);
             assert!(modes.still_held(&stop, at), "Ctrl+C held was typed");
         }
-        // Escape, the key that calls an opening off, read just after
-        // the answer was pressed to call it off, and is nobody's.
+        // The Escape a cell would be sent, read just after the
+        // answer, was pressed for what he saw before it, and is
+        // nobody's.
         let mut modes = chose(now);
         let answered = now + Duration::from_secs(1);
         modes.answered(answered);
-        let escape = key(KeyCode::Esc, NONE);
+        let escape = key(KeyCode::Esc, SHIFT);
         let soon = answered + Duration::from_millis(200);
         assert!(modes.still_held(&escape, soon), "Escape reached the cell");
         // So is what he types on from it, meant for the cell he
@@ -2009,12 +2174,12 @@ mod tests {
             "a paste long after was held"
         );
         // A paste read just after the answer is nobody's as Return is.
-        // Shift+Escape isn't: it reaches no cell, and takes the keys.
+        // Escape alone isn't: it reaches no cell, and takes the keys.
         let mut modes = chose(now);
         modes.answered(answered);
         assert!(modes.still_held(&paste, soon), "a paste reached the cell");
-        let takes = key(KeyCode::Esc, SHIFT);
-        assert!(!modes.still_held(&takes, soon), "Shift+Escape was held");
+        let takes = key(KeyCode::Esc, NONE);
+        assert!(!modes.still_held(&takes, soon), "Escape was held");
         // And a paste made while the cell opened is typed ahead.
         let mut modes = chose(now);
         modes.waited(&paste, answered);
@@ -2230,9 +2395,9 @@ mod tests {
         let now = Instant::now();
         let answered = now + Duration::from_secs(1);
         let soon = answered + Duration::from_millis(200);
-        let takes = key(KeyCode::Esc, SHIFT);
+        let takes = key(KeyCode::Esc, NONE);
         // The keys that take the keys from a cell are heard whatever
-        // was typed ahead, since they reach none: Shift+Escape, and
+        // was typed ahead, since they reach none: Escape, and
         // Ctrl+\ then Ctrl+N, which are kept from the cell.
         let first = key(KeyCode::Char('\\'), CONTROL);
         let second = key(KeyCode::Char('n'), CONTROL);
@@ -2815,7 +2980,7 @@ mod tests {
         let mut modes = normal();
         pressed(&mut modes, &[letter(' ')]);
         modes.give_back(None);
-        pressed(&mut modes, &[key(KeyCode::Esc, SHIFT)]);
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         assert_eq!(
             pressed(&mut modes, &[letter('w')]),
             [Does::Go(Motion::WordOn, 1)],
@@ -3219,7 +3384,7 @@ mod tests {
         // when he takes them back.
         pressed(&mut modes, &[letter('4'), letter('i')]);
         assert_eq!(modes.mode, Mode::Cell);
-        pressed(&mut modes, &[key(KeyCode::Esc, SHIFT)]);
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         assert_eq!(
             pressed(&mut modes, &[letter('j')]),
             [Does::Go(Motion::Down, 1)],
@@ -3232,7 +3397,7 @@ mod tests {
             |modes| modes.keep(),
             |modes| {
                 modes.give_back(None);
-                pressed(modes, &[key(KeyCode::Esc, SHIFT)]);
+                pressed(modes, &[key(KeyCode::Esc, NONE)]);
             },
         ];
         for way in ways {

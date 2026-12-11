@@ -8,7 +8,9 @@
 //! do so with those (`crate::buffers`); every cell the node holds is
 //! what files are, so `:e` opens any of them and `:Explore` lists
 //! them all. Tab and the keys his editor's menu takes go through what
-//! could finish the line, each written on it in its turn.
+//! could finish the line, each written on it in its turn, and Up,
+//! Down and on an empty line Ctrl+P and Ctrl+N go through the lines
+//! he ran before (history.rs).
 //!
 //! Long because the line's keys are tested here beside them, a press
 //! at a time.
@@ -189,29 +191,65 @@ impl Modes {
 
     /// Which way a key goes through the menu, where it's one of the
     /// menu's. Tab goes to the next and Shift+Tab to the one before,
-    /// wherever the line stands. Ctrl+N and Ctrl+P go so only once
-    /// something is typed or written: in his editor they step
-    /// through its menu while it shows one and through what he typed
-    /// before otherwise, which this line doesn't keep, so `:` and
-    /// Ctrl+P, his way to the command he ran last, writes none he
-    /// didn't run. Ctrl+Y, which takes the menu's chosen line, takes
-    /// its first there where none is chosen yet. Up and Down are his
-    /// editor's history alone, and no keys of the menu's.
+    /// wherever the line stands. Ctrl+N and Ctrl+P go so wherever
+    /// they don't recall a line he ran ([`Modes::recalls`]). Ctrl+Y,
+    /// which takes the menu's chosen line, takes its first where
+    /// none is chosen yet and something is typed. Up and Down are
+    /// his editor's history alone, and no keys of the menu's.
     fn steps(&self, key: &KeyEvent) -> Option<bool> {
         let control = key.modifiers == KeyModifiers::CONTROL;
         let written = self.completing.is_some();
         let typed = matches!(&self.mode, Mode::Command(typed) if !typed.is_empty());
-        let showing = written || typed;
         match key.code {
             // A terminal says Shift+Tab as a key of its own, or as
             // Tab with Shift held where it says what's held.
             KeyCode::BackTab => Some(true),
             KeyCode::Tab => Some(key.modifiers.contains(KeyModifiers::SHIFT)),
-            KeyCode::Char('p') if control && showing => Some(true),
-            KeyCode::Char('n') if control && showing => Some(false),
-            KeyCode::Char('y') if control && showing && !written => Some(false),
+            KeyCode::Char('p') if control => Some(true),
+            KeyCode::Char('n') if control => Some(false),
+            KeyCode::Char('y') if control && typed && !written => Some(false),
             _ => None,
         }
+    }
+
+    /// Which way a key goes through the lines he ran before, and
+    /// whether through every one of them, where it's a key that
+    /// recalls one. Up goes to the one before that begins as the
+    /// line does and Down to the one after, wherever the line
+    /// stands, as in his editor. Ctrl+P and Ctrl+N go through every
+    /// line, there while its menu shows none: here on a line with
+    /// nothing typed, so `:` and Ctrl+P is his way to the command
+    /// he ran last, and from one of them on until any other key;
+    /// once something is typed or Tab has written they are the
+    /// menu's.
+    fn recalls(&self, key: &KeyEvent) -> Option<(bool, bool)> {
+        let control = key.modifiers == KeyModifiers::CONTROL;
+        let typed = matches!(&self.mode, Mode::Command(typed) if !typed.is_empty());
+        // What Tab wrote is typed, and no line is gone through by
+        // then, so the menu's keys are the menu's there too.
+        let menu = typed && !self.history.recalling();
+        match key.code {
+            KeyCode::Up => Some((true, false)),
+            KeyCode::Down => Some((false, false)),
+            KeyCode::Char('p') if control && !menu => Some((true, true)),
+            KeyCode::Char('n') if control && !menu => Some((false, true)),
+            _ => None,
+        }
+    }
+
+    /// Writes the line he ran before the one written, or after it,
+    /// and the menu over the line as it now reads. What Tab wrote
+    /// is the line as typed by then, as at any key but the menu's.
+    fn recalled(&mut self, back: bool, every: bool) -> Vec<Does> {
+        self.completing = None;
+        let Mode::Command(typed) = &mut self.mode else {
+            return vec![];
+        };
+        if let Some(line) = self.history.recall(typed, back, every) {
+            *typed = line;
+        }
+        self.note = Some(menu(typed, self.over.is_some()));
+        vec![]
     }
 
     /// Writes the next of what could finish the line, or the one
@@ -306,6 +344,7 @@ impl Modes {
     /// reads, and nothing is gone through any more.
     pub(super) fn pasted(&mut self) -> Vec<Does> {
         self.completing = None;
+        self.history.ends();
         if let Mode::Command(typed) = &self.mode {
             self.note = Some(menu(typed, self.over.is_some()));
         }
@@ -314,6 +353,10 @@ impl Modes {
 
     pub(super) fn command(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         let control = key.modifiers == KeyModifiers::CONTROL;
+        if let Some((back, every)) = self.recalls(key) {
+            return self.recalled(back, every);
+        }
+        self.history.ends();
         if let Some(back) = self.steps(key) {
             return self.completes(back);
         }
@@ -345,6 +388,7 @@ impl Modes {
             }
             KeyCode::Enter => {
                 let line = std::mem::take(typed);
+                self.history.keep(line.trim());
                 return self.commanded(line.trim(), now);
             }
             KeyCode::Char(letter) if typing => typed.push(letter),
@@ -849,9 +893,9 @@ mod tests {
     }
 
     #[test]
-    fn the_keys_that_recall_a_command_in_his_editor_write_none_here() {
+    fn the_keys_that_recall_a_line_write_none_where_none_was_run() {
         // `:` and Up or Ctrl+P, then Return, runs his last command
-        // again there. This line keeps none, and writes none for him:
+        // again. Where he ran none the line writes none for him:
         // Return then runs nothing.
         let recalls = [
             key(KeyCode::Up, NONE),
@@ -880,6 +924,117 @@ mod tests {
         let mut modes = typed_on("");
         pressed(&mut modes, &[key(KeyCode::Tab, NONE), recalls[3].clone()]);
         assert_eq!(line(&modes), "nohlsearch");
+    }
+
+    /// A window he ran three lines in, the last of them the newest.
+    fn having_run() -> Modes {
+        let mut modes = normal();
+        ran(&mut modes, "b 2");
+        ran(&mut modes, "Sprout mend the gate");
+        assert_eq!(
+            ran(&mut modes, " nosuch thing "),
+            [],
+            "a line that named none ran"
+        );
+        modes
+    }
+
+    #[test]
+    fn up_and_ctrl_p_on_an_empty_line_write_the_lines_he_ran_from_the_last() {
+        // One that named no command is kept too, as it's the one he
+        // wants back to mend, without the blanks around it.
+        for recall in [key(KeyCode::Up, NONE), key(KeyCode::Char('p'), CONTROL)] {
+            let mut modes = having_run();
+            pressed(&mut modes, &[letter(':'), recall.clone()]);
+            assert_eq!(line(&modes), "nosuch thing", "after {recall:?}");
+            pressed(&mut modes, &[recall.clone(), recall.clone()]);
+            assert_eq!(line(&modes), "b 2", "after {recall:?} thrice");
+            // The menu is over the line as it now reads.
+            assert_eq!(noted(&modes), ["b opens"], "after {recall:?}");
+            let ran = pressed(&mut modes, &[key(KeyCode::Enter, NONE)]);
+            assert_eq!(ran, [Does::Named("2".to_owned())], "after {recall:?}");
+        }
+        // Down and Ctrl+N go on to the newer, and past the newest to
+        // the line as he typed it.
+        for (older, newer) in [
+            (key(KeyCode::Up, NONE), key(KeyCode::Down, NONE)),
+            (
+                key(KeyCode::Char('p'), CONTROL),
+                key(KeyCode::Char('n'), CONTROL),
+            ),
+        ] {
+            let mut modes = having_run();
+            pressed(
+                &mut modes,
+                &[letter(':'), older.clone(), older, newer.clone()],
+            );
+            assert_eq!(line(&modes), "nosuch thing", "after {newer:?}");
+            pressed(&mut modes, from_ref(&newer));
+            assert_eq!(line(&modes), "", "after {newer:?} past the newest");
+        }
+    }
+
+    #[test]
+    fn up_and_down_keep_to_the_lines_that_begin_as_the_line_does() {
+        let (up, down) = (key(KeyCode::Up, NONE), key(KeyCode::Down, NONE));
+        let mut modes = having_run();
+        ran(&mut modes, "b 3");
+        pressed(&mut modes, &[letter(':'), letter('b'), up.clone()]);
+        assert_eq!(line(&modes), "b 3");
+        pressed(&mut modes, &[up.clone(), up.clone()]);
+        assert_eq!(
+            line(&modes),
+            "b 2",
+            "none older begins so, and the line is left be"
+        );
+        pressed(&mut modes, &[down.clone(), down]);
+        assert_eq!(
+            line(&modes),
+            "b",
+            "past the newest is the line as he typed it"
+        );
+        // With something typed and no line gone through, Ctrl+P and
+        // Ctrl+N are the menu's, as before any line was kept.
+        let mut modes = having_run();
+        let before = key(KeyCode::Char('p'), CONTROL);
+        pressed(&mut modes, &[letter(':'), letter('b'), before.clone()]);
+        assert_eq!(line(&modes), "buffers");
+        // And Up from what the menu wrote goes by that as typed:
+        // Ctrl+P goes through the lines he ran from there on, and
+        // Ctrl+E has nothing of the menu's to put back.
+        let more = [letter(' '), letter('4'), key(KeyCode::Enter, NONE)];
+        pressed(&mut modes, &more);
+        pressed(&mut modes, &[letter(':'), letter('b'), before.clone(), up]);
+        assert_eq!(line(&modes), "buffers 4");
+        pressed(&mut modes, &[before.clone(), before]);
+        assert_eq!(line(&modes), "Sprout mend the gate");
+        pressed(&mut modes, &[key(KeyCode::Char('n'), CONTROL)]);
+        assert_eq!(line(&modes), "nosuch thing");
+        pressed(&mut modes, &[key(KeyCode::Char('e'), CONTROL)]);
+        assert_eq!(line(&modes), "nosuch thing");
+    }
+
+    #[test]
+    fn a_line_recalled_is_the_line_as_if_typed_once_any_other_key_comes() {
+        let up = key(KeyCode::Up, NONE);
+        let mut modes = having_run();
+        ran(&mut modes, "b 3");
+        pressed(
+            &mut modes,
+            &[letter(':'), up.clone(), key(KeyCode::Backspace, NONE)],
+        );
+        assert_eq!(line(&modes), "b ");
+        // Up now goes by what the line reads, and not by the empty
+        // line it was recalled over.
+        pressed(&mut modes, &[up.clone(), up.clone()]);
+        assert_eq!(line(&modes), "b 2");
+        pressed(&mut modes, &[letter('5'), up.clone()]);
+        assert_eq!(line(&modes), "b 25", "no line he ran begins so");
+        // A paste is typed on it as a key is.
+        let mut modes = having_run();
+        pressed(&mut modes, &[letter(':'), up.clone()]);
+        pressed(&mut modes, &[Event::Paste("s".to_owned()), up]);
+        assert_eq!(line(&modes), "nosuch things");
     }
 
     #[test]

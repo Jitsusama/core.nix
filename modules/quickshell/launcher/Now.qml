@@ -2200,6 +2200,8 @@ Provider {
             now: wanted,
             run: () => provider.openLook(one)
         // One raised as a want has no file to clear: it goes as its session lowers it.
+        // One of those that asks ends with Put It Off, as what its session asks does: its
+        // want rings still, and a row in what needs him is one he can take out (wantPutOff).
         })], provider.cellActs(one), waits && one.want === undefined ? [thing(Object.assign({
             key: `verb:on:look:clear:${one.id}`,
             verb: Words.verb("verb:on:look:clear"),
@@ -2208,7 +2210,9 @@ Provider {
             hue: "action",
             stays: true,
             run: () => provider.settleLook(one, "cleared", waitingSaid("clearedHow", {}))
-        }, Words.ending("verb:on:look:clear")))] : []);
+        }, Words.ending("verb:on:look:clear")))] : [],
+            waits && one.want !== undefined && one.asks ? [putOffWant(one.want.address,
+                `on:look:${one.id}`, Sessions.wantKnown(one.want.address))] : []);
         return member(Object.assign({
             thing: true,
             key: `on:look:${one.id}`,

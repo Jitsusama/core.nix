@@ -41,9 +41,10 @@ impl App {
                 eprintln!("reader: can't set {}: {error}", file.display());
                 // His ask of it that ended with nothing asked for: told
                 // here, since no page of this set takes the screen to
-                // tell it (take_incoming).
-                if let Some(why) = crate::web::take_lapse(&file) {
-                    self.say(why.said());
+                // tell it (take_incoming). Whatever ended it, he is told
+                // the page could not be read (unset_said).
+                if let Some(said) = crate::web::unset_said(&file) {
+                    self.say(said);
                 }
                 if opens {
                     // Left where it was, and saves of it heard again.

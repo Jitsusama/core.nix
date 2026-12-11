@@ -267,6 +267,100 @@ fn swapping(account: &Account) -> Vec<String> {
     account.swap.iter().map(said).collect()
 }
 
+/// A disk's account with what the guards kept beside it, read once for
+/// the words and the JSON alike.
+struct Read {
+    account: Account,
+    /// What the account's guard kept of swap's most each day, if it runs.
+    peaks: Peaks,
+    /// What the machine's guard kept of its disks' writes each day: the
+    /// machine's, whichever disk was asked about.
+    written: crate::written::Written,
+    /// What the machine's guard kept of what keeps the store, if it
+    /// read it.
+    store: Option<crate::store_kept::Kept>,
+}
+
+impl Read {
+    /// The disk `path` is on as it is now, and what the guards kept.
+    fn of(env: &Env, path: &Path) -> std::io::Result<Read> {
+        let swaps = env.processes.join("swaps");
+        Ok(Read {
+            account: Account::read(path, &swaps, &env.system_state)?,
+            peaks: crate::swap::load(&env.state),
+            written: crate::written::load(&env.system_state),
+            store: crate::store_kept::load(&env.system_state),
+        })
+    }
+
+    /// It as `disk-guard.account/2`.
+    fn json(&self, env: &Env) -> Value {
+        let mut answer = self.account.json();
+        answer["swap_peaks"] = peaks_said(&self.peaks).into();
+        answer["written"] = super::written::json(&self.written).into();
+        // None kept is said as null, as one that won't be said is.
+        answer["store"] = serde_json::to_value(&self.store).unwrap_or_default();
+        super::budgets::json(env, &self.account, &mut answer);
+        answer
+    }
+}
+
+/// The account of the disk `path` is on as `disk-guard.account/2`, what
+/// `account --json` answers: read for whoever holds it ready, as the
+/// disk-account daemon does (../../../disk-account), so the two never
+/// say a disk differently. That daemon's records tell no path and no
+/// folder's name, by a table of the fields named here: one added is
+/// named in `tests/guard/account_fields.txt` too, or no record tells it.
+///
+/// # Errors
+///
+/// When the path isn't there, or its disk won't say its size.
+pub fn answer(env: &Env, path: &Path) -> std::io::Result<Value> {
+    Ok(Read::of(env, path)?.json(env))
+}
+
+/// What the disk `path` is on holds by the kernel's own count, in one
+/// call that reads no Btrfs chunk: its blocks less those free to an
+/// account. It's for seeing that a disk moved, not for saying how full
+/// it is, which `answer` does.
+///
+/// # Errors
+///
+/// When the path isn't there, or its disk won't say.
+pub fn used_at_a_glance(path: &Path) -> std::io::Result<u64> {
+    let said = rustix::fs::statvfs(path)?;
+    let blocks = said.f_blocks.saturating_sub(said.f_bavail);
+    Ok(blocks.saturating_mul(said.f_frsize))
+}
+
+/// How much swapped memory the kernel's list says its swap files hold
+/// now, in one read of that list. It's for seeing that swap moved, as
+/// `used_at_a_glance` is for a disk: `answer` says each file's.
+#[must_use]
+pub fn swapped_at_a_glance(env: &Env) -> u64 {
+    // A machine that keeps no such list has no swap file, as `answer`
+    // takes it: nothing is swapped to one.
+    let listed = std::fs::read_to_string(env.processes.join("swaps")).unwrap_or_default();
+    let files = crate::accounting::swap_files(&listed);
+    files.iter().map(|swap| swap.used).sum()
+}
+
+/// The files `answer` reads that a guard keeps or the machine declares,
+/// so whoever holds an answer ready can see when one moved without
+/// reading the disk again.
+#[must_use]
+pub fn kept_files(env: &Env) -> Vec<std::path::PathBuf> {
+    vec![
+        env.system_state.join(crate::accounting::KEPT),
+        env.system_state.join(crate::written::FILE),
+        env.system_state.join(crate::store_kept::FILE),
+        env.system_state.join(crate::least::FILE),
+        env.state.join(crate::swap::FILE),
+        env.state.join(crate::least::FILE),
+        env.system_config.clone(),
+    ]
+}
+
 /// The account of the disk `path` is on.
 pub(super) fn account(
     env: &Env,
@@ -274,31 +368,22 @@ pub(super) fn account(
     context: &Context,
     out: &mut dyn Write,
 ) -> Result<(), Failure> {
-    let swaps = env.processes.join("swaps");
-    let account = Account::read(path, &swaps, &env.system_state).map_err(|error| {
+    let read = Read::of(env, path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
             Failure::new(Exit::NotFound, format!("{} isn't there", path.display()))
         } else {
             failed(error)
         }
     })?;
-    // What the account's guard kept of swap's most each day, if it runs.
-    let peaks = crate::swap::load(&env.state);
-    // What the machine's guard kept of its disks' writes each day: the
-    // machine's, whichever disk was asked about.
-    let written = crate::written::load(&env.system_state);
-    // What the machine's guard kept of what keeps the store, if it
-    // read it.
-    let store = crate::store_kept::load(&env.system_state);
     if context.format().is_json() {
-        let mut answer = account.json();
-        answer["swap_peaks"] = peaks_said(&peaks).into();
-        answer["written"] = super::written::json(&written).into();
-        // None kept is said as null, as one that won't be said is.
-        answer["store"] = serde_json::to_value(&store).unwrap_or_default();
-        super::budgets::json(env, &account, &mut answer);
-        return context.answer_to(out, &answer).map_err(failed);
+        return context.answer_to(out, &read.json(env)).map_err(failed);
     }
+    let Read {
+        account,
+        peaks,
+        written,
+        store,
+    } = read;
     let whole = account.lines().iter().map(|(_, bytes)| bytes).sum();
     let opening = format!(
         "{} is on a {} disk: {} used as the guard counts it ({}), {} free for files.",

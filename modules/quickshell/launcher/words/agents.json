@@ -679,6 +679,11 @@
       "name": "Last Landing"
     },
     {
+      "id": "agents:waits-on",
+      "in": "agents",
+      "name": "Waiting On"
+    },
+    {
       "id": "agents:asked",
       "in": "agents",
       "name": "You Asked"

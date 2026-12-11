@@ -12,6 +12,7 @@
 //! - `cell`: a cell joined, its screen held here.
 //! - `watched`: that screen, and how it's left between looks at it.
 //! - `pty`: the pseudo-terminal its join runs on, read to its last word.
+//! - `journal`: what a window showed him, said to the login's journal.
 //! - `keys`: a key as the cell's own terminal would send it.
 //! - `language`: the key language's waits, read as it builds.
 //! - `modes`: where a key goes, and what it does there.
@@ -28,11 +29,14 @@
 //! - `help`: every key the portal takes, as the finder lists them.
 //! - `quests`: the quests those cells work on, as the finder lists them.
 //! - `outline`: the parts a cell's screen falls into, as Vim's `gO` lists.
+//! - `places`: where new work can begin, completed as he types one.
 //! - `reach`: what the window asks the node of a cell while it's open.
+//! - `record`: a session's own record, read into the lines of a page.
 //! - `seek`: what Vim's search finds on a cell's screen, and lights.
 //! - `seen`: the turn he last saw of each cell, by which one has changed.
 //! - `select`: what Vim's `v` and `V` select on a cell's screen.
 //! - `shell`: the desktop shell's door that brings a closed cell back.
+//! - `shows`: the cell a window shows, said to the shell while it's looked at.
 //! - `sprout`: the node's command that starts new work in a cell.
 //! - `theme`: the account's roles and marks.
 //! - `verbs`: the float that names the leader's verbs.
@@ -51,6 +55,7 @@ pub mod folds;
 pub mod frame;
 mod handed;
 pub mod help;
+pub mod journal;
 mod jumps;
 pub mod keys;
 pub mod language;
@@ -63,6 +68,7 @@ pub mod mouse;
 pub mod node;
 mod objects;
 pub mod outline;
+pub mod places;
 #[cfg(test)]
 mod pressed;
 mod pty;
@@ -71,10 +77,12 @@ pub mod reach;
 #[cfg(test)]
 mod read_back;
 pub mod receptors;
+pub mod record;
 pub mod seek;
 pub mod seen;
 pub mod select;
 pub mod shell;
+pub mod shows;
 pub mod sprout;
 pub mod talks;
 pub mod theme;

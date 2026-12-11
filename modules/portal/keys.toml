@@ -14,18 +14,23 @@
 # what the float says the verb does, in the order the float lists them;
 # a key that does one of those verbs outright says which in `goes`.
 #
-# The portal takes its first three from whatever runs in the cell:
-# Neovim's own terminal mode gives Shift+Escape and Ctrl+\ Ctrl+N the same
-# meaning, Alt+n is one neither pi nor his Neovim has, and a cell's
-# program that wants any of them never hears it.
+# The portal takes its first three from whatever runs in the cell.
+# Escape gives Normal, as it leaves Insert in his editor (Joel,
+# 2026-12-10: "escape to be what puts you in normal mode, and shift+esc
+# be what cancels a pi operation"); Ctrl+\ Ctrl+N is Neovim's own way
+# out of a terminal; Alt+n is one neither pi nor his Neovim has. A
+# cell's program that wants any of them never hears it, and the Escape
+# it would have heard is Shift+Escape, listed after them.
 
 [[key]]
-chord = "Shift+Escape"
+chord = "Escape"
 does = "Take the keys from the cell"
 when = "while the cell has the keys"
+act = "back"
 group = "cells"
 
-# For a terminal that can't tell Shift+Escape from Escape: Vim's own two.
+# For a terminal that can't tell Shift+Escape from Escape, where Escape
+# stays the cell's own: Vim's own two.
 [[key]]
 chord = "Ctrl+\\ Ctrl+N"
 does = "Take the keys from the cell"
@@ -40,6 +45,20 @@ does = "Take the keys and open the next cell that needs you"
 when = "while the cell has the keys"
 group = "cells"
 goes = "next"
+
+# The cell's own Escape, where the terminal tells it from Escape: what
+# pi is doing is cancelled by it, from inside the cell and from Normal,
+# where the keys stay the window's.
+[[key]]
+chord = "Shift+Escape"
+does = "Send the cell Escape, which cancels what pi is doing"
+when = "while the cell has the keys"
+group = "cells"
+
+[[key]]
+chord = "Shift+Escape"
+does = "Send the cell Escape, which cancels what pi is doing"
+group = "cells"
 
 [[key]]
 chord = "i"
@@ -151,10 +170,20 @@ group = "cells"
 # Normal's cursor stands on the cell's screen and goes through what has
 # scrolled off its top, by the letters Vim moves one by, each after a
 # count where one is typed. A count is no key of its own, so none is
-# listed.
+# listed. Each arrow is the letter whose motion it is, as Vim's is,
+# after a count, while he selects and after y: he types Colemak
+# Mod-DH, where h, j, k and l sit on no row of their own (Joel,
+# 2026-12-10: "hjkl really don't work for me"). Each says what its
+# letter says, so the launcher lists the two as one row.
 
 [[key]]
 chord = "h"
+does = "Left a square"
+act = "left"
+group = "moving"
+
+[[key]]
+chord = "Left"
 does = "Left a square"
 act = "left"
 group = "moving"
@@ -166,13 +195,31 @@ act = "down"
 group = "moving"
 
 [[key]]
+chord = "Down"
+does = "Down a line"
+act = "down"
+group = "moving"
+
+[[key]]
 chord = "k"
 does = "Up a line"
 act = "up"
 group = "moving"
 
 [[key]]
+chord = "Up"
+does = "Up a line"
+act = "up"
+group = "moving"
+
+[[key]]
 chord = "l"
+does = "Right a square"
+act = "right"
+group = "moving"
+
+[[key]]
+chord = "Right"
 does = "Right a square"
 act = "right"
 group = "moving"
@@ -1130,6 +1177,27 @@ chord = "y k"
 does = "Copy the cursor's line and the one above"
 group = "copying/motions"
 
+# And by the arrow that is each of those letters.
+[[key]]
+chord = "y Left"
+does = "Copy the square before the cursor"
+group = "copying/motions"
+
+[[key]]
+chord = "y Right"
+does = "Copy the square under the cursor"
+group = "copying/motions"
+
+[[key]]
+chord = "y Down"
+does = "Copy the cursor's line and the one below"
+group = "copying/motions"
+
+[[key]]
+chord = "y Up"
+does = "Copy the cursor's line and the one above"
+group = "copying/motions"
+
 # By his editor's + and - the same lines are copied as by j and k, and
 # after - the cursor rests on the first letter of the first of them.
 # By _ a count is of lines as y y's is, but on the screen's last line
@@ -1202,6 +1270,32 @@ group = "copying/letters"
 [[key]]
 chord = "y ,"
 does = "Copy to that letter again, the other way"
+group = "copying/letters"
+
+# Up to a mark, as his editor's y takes a motion to one: whole lines
+# by a quote, and by a backtick what's before the later of the two
+# places. Going to one is a jump from where he stood, under y too.
+# They sit with the keys to a letter of the line, each waiting for a
+# letter as those do, since the launcher's card for copying holds no
+# group more.
+[[key]]
+chord = "y '"
+does = "Copy whole lines to the line of the place named by the letter typed after it"
+group = "copying/letters"
+
+[[key]]
+chord = "y `"
+does = "Copy up to the place named by the letter typed after it"
+group = "copying/letters"
+
+[[key]]
+chord = "y ' '"
+does = "Copy whole lines to the line the last jump was made from"
+group = "copying/letters"
+
+[[key]]
+chord = "y ` `"
+does = "Copy up to the place the last jump was made from"
 group = "copying/letters"
 
 # What brackets hold, named as the selection's objects are.

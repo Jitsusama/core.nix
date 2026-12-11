@@ -5,7 +5,11 @@
   home only where it runs on another machine in reach with a session here to name this one,
   as the node's own ask for the shell to send, lays
   sessions under their orchestrators with the waiting folded, and words each row's side, each
-  drawer, what matters first, and the sessions together as the launcher's vocabulary says them;
+  drawer, what matters first, where it stands leading in the three lines it pins, each with
+  when it said it, on one line and cut where its writer cut none, a landing newer than its
+  own line said in its place, the step and the landing its own words took the place of
+  folded, a landing with no words taking no place, and the sessions
+  together as the launcher's vocabulary says them;
   it makes them again only once what a source holds reads otherwise, a file, the inboxes or
   the windows at rest as they were making none, what the fleet moves by itself made at most
   once a second from one's start to the next and none of it lost, what Joel asks of it made

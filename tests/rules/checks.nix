@@ -501,6 +501,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         device-check-disk = deviceCheck;
         inherit dictation;
         dictation-chord = dictation;
+        disk-account = pkgs.callPackage ../../modules/disk-account/package.nix { };
         disk-guard = pkgs.callPackage ../../modules/disk-guard/package.nix { };
         eero = pkgs.callPackage ../../modules/eero/package.nix { };
         elsewhere = pkgs.callPackage ../../modules/elsewhere/package.nix { };

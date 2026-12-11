@@ -9357,7 +9357,9 @@ Scope {
     // itself where it says so (takes(rows) true, as the file picker's
     // marks them); else every row Return takes somewhere is opened, never
     // one that changes something, and what couldn't be is said once
-    // ("2 of 3 open"), the cursor left on the first row taken.
+    // ("2 of 3 open"), the cursor left on the first row taken. A row that
+    // throws as it acts is one that couldn't be, and keeps the launcher
+    // (launcher/Thrown.js's overEnded).
     function ranOver(taken) {
         const rows = taken.map(one => one.row);
         const place = held.length > 0 ? held[held.length - 1].row : null;
@@ -9381,12 +9383,23 @@ Scope {
         // Each in turn though one throws, so the keys are still decided
         // for the rows that ran: left to end the loop, a throw kept the
         // launcher up with those rows unlearned and nothing said.
-        Thrown.runEach(opening.filter(one => one.now).map(row => () => run(row, false, "among")),
+        const threw = Thrown.runEach(opening.filter(one => one.now)
+            .map(row => () => run(row, false, "among")),
             said => console.warn(`launcher: a selection's row threw: ${said}`));
         const went = wentOver;
-        const kept = stayedOver;
+        const ended = Thrown.overEnded(stayedOver, threw, opening.length);
+        const kept = ended.kept;
         wentOver = [];
         stayedOver = false;
+        // A row that threw opened nothing, so the launcher stays for him
+        // to see which, its foot saying how many truly opened: shut as
+        // the rows beside it went, a row he chose did nothing and only
+        // the journal said so (a council, 2026-12-10).
+        if (threw > 0) {
+            operatorSays(Operators.openedSaid(ended.opened, rows.length,
+                Words.field.visual ?? {}));
+            Report.say(`${threw} of them threw`);
+        }
         if (kept) {
             for (const row of went)
                 learn(row);
@@ -10066,7 +10079,12 @@ Scope {
     function runOnceGone(choice, shown, walkedAs) {
         pending = pending.concat([{ choice, walkedAs: walkedAs ?? null }]);
         const waits = OnceGone.waitsOn(shown, undrawn.running, later.running);
-        goneDue = OnceGone.dueStill(waits, goneDue);
+        // Held rows whose moment ended are due no longer: this row begins
+        // a wait, which is theirs too, and left due, a let-go ran a row
+        // asked with the launcher up before its closed frame. A rule asked
+        // whether they stayed due could answer yes only where none is due
+        // (two councils, 2026-12-10).
+        goneDue = false;
         if (waits === "frame") {
             closedFrame = false;
             later.stop();
@@ -16199,15 +16217,24 @@ Scope {
         const spans = feltSpans.concat(Hearing.listen(false));
         const ranInto = stalled > 0
             ? Pacing.stallSpent(spans, stallAt, stallAt + feltTicks.stall) : "";
+        // The turns of the loop that held the thread in a stall, which its
+        // ticks alone can't tell from one hold (Thread.turned).
+        const loop = { turns: KeyTimes.heldTurns(feltFrom, now),
+            since: KeyTimes.turnsKeptSince() };
+        const turned = (from, to) => Thread.turned(loop, from, to,
+            (began, ended) => Pacing.stallSpent(spans, began, ended));
         // What ran in the stall it was usable only after, worked out only
         // where the line says that stall apart from its head's (Felt.said).
         const held = Felt.heldApart(feltWatch, feltFrom);
-        const heldBy = held === null ? ""
+        const heldRan = held === null ? ""
             : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);
+        const heldBy = heldRan === "" ? ""
+            : heldRan + turned(held.stallAt, held.stallAt + held.stall);
         const tail = Collector.collectorSaid(feltTicks.stallCollected,
             Heap.collected() - feltCollectedFrom)
             + Collector.standingSaid(feltTicks.stallCollected, feltTicks.asked)
-            + Thread.said(feltTicks.stall, feltTicks.stallThread, "the stall");
+            + Thread.said(feltTicks.stall, feltTicks.stallThread, "the stall")
+            + (stalled > 0 ? turned(stallAt, stallAt + feltTicks.stall) : "");
         feltSpans = [];
         console.info("launcher: " + Felt.said(feltWatch, { from: feltFrom, chord: feltFromChord,
             now, up: cardUp, again: again === true, ranInto, heldBy, tail }));

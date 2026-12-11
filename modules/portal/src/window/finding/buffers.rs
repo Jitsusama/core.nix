@@ -5,15 +5,18 @@
 //! opened from. `:e` opens any cell by what it goes by, as it opens
 //! any file; `:b` takes a buffer alone.
 
+use std::collections::HashMap;
 use std::io::Write;
 
+use serde_json::Value;
 use terminal_kit::layout::cut;
 
 use super::{NAMED, OFFERED};
-use crate::buffers::{self, Buffers};
+use crate::buffers::{self, Became, Buffers, Was};
 use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Found, Lists};
-use crate::modes::{Does, Step};
+use crate::modes::{Does, Mode, Step};
+use crate::reach::Asked;
 use crate::window::{By, Window};
 
 /// What a cell's place among those that fit what was said goes by:
@@ -46,6 +49,37 @@ fn meant<'a>(among: &'a [Cell], said: &str) -> Vec<&'a Cell> {
     let best = ranked.iter().map(|(rank, _)| *rank).min();
     let fits = ranked.iter().filter(|(rank, _)| Some(*rank) == best);
     fits.map(|(_, cell)| *cell).collect()
+}
+
+/// How long after the node answers again a cell it doesn't hold may
+/// only be one it has yet to hear of, in seconds: its links to other
+/// machines form over the first minutes, two of them on 10 December
+/// 2026, and until they have it holds no cell of theirs.
+const LINKING: i64 = 300;
+
+/// What the node says became of a session, from its record cut to
+/// how it stands (`node::states`), with the machine it runs on: its
+/// id, then that it ended, as of when its record last changed, or
+/// that its machine isn't reached, since when the node says, or
+/// neither where it lives yet. None for a record that is no
+/// session's, or one that says an end or a machine out of reach at
+/// no time that can be read, which is as a session not listed.
+fn became(record: &Value) -> Option<(String, (Option<Became>, String))> {
+    let text = |field: &str| record.get(field).and_then(Value::as_str);
+    let id = text("key")?.strip_prefix("session:")?;
+    let changed = || cells::seconds(text("at")?);
+    let became = match text("state") {
+        Some("ended") => Some(Became::Ended(changed()?)),
+        Some("unreachable") => {
+            // The node says since when in thousandths of a second.
+            let since = record.pointer("/presence/unreachableSince");
+            let since = since.and_then(Value::as_i64).map(|since| since / 1000);
+            Some(Became::Unreached(since.or_else(changed)?))
+        }
+        _ => None,
+    };
+    let machine = text("machine").unwrap_or_default().to_owned();
+    Some((id.to_owned(), (became, machine)))
 }
 
 /// The number a figure names, where what was said is figures alone:
@@ -89,11 +123,192 @@ impl<Out: Write> Window<Out> {
     pub(in crate::window) fn takes_up_buffers(&mut self) {
         self.buffers = Buffers::kept(self.where_he_was.beside("buffers"));
         self.buffers.opened(&self.cell.address);
+        self.buffer_opened();
         let left = self.where_he_was.beside("alternate");
         let before = buffers::before(left.as_deref(), &self.cell.address);
         let listed = before.filter(|address| self.buffers.number(address).is_some());
         self.before = listed.and_then(|address| cells::at(&self.held, &address));
         self.keeps_the_cell_before();
+    }
+
+    /// Notes what the node says of each buffer's cell at each thing
+    /// it says, so a buffer the node lets go still says what it was
+    /// (`crate::buffers`). Asked before the node is said to answer
+    /// again: one that was silent until now is noted as just back.
+    pub(in crate::window) fn buffers_heard(&mut self) {
+        if !self.answering {
+            self.buffers.came_back((self.clock)());
+        }
+        self.follows_sessions();
+        self.notes_buffers();
+        self.asks_what_became(false);
+        self.opens_wanted();
+    }
+
+    /// Whether a cell the node doesn't hold may only be yet to come
+    /// up: while the node is silent, and for five minutes after it
+    /// answers again, as its sessions and its links to other
+    /// machines come back to it.
+    fn coming_up(&self) -> bool {
+        let now = (self.clock)();
+        let lately = |back: i64| now - back < LINKING;
+        !self.answering || self.buffers.back().is_some_and(lately)
+    }
+
+    /// What a buffer goes by on the line: what its cell was last
+    /// called, cut to fit, or its address where nothing is
+    /// remembered of it.
+    fn called(&self, address: &str) -> String {
+        let name = self.buffers.was(address).map(|was| was.name.as_str());
+        cut(
+            name.filter(|name| !name.is_empty()).unwrap_or(address),
+            NAMED,
+        )
+    }
+
+    /// Opens the buffer he asked for before its cell was up, once
+    /// the node holds it, as a cell he started opens once it's here
+    /// (sprouting.rs): by itself only while he is where he asked
+    /// from with the keys the window's, nothing selected and no
+    /// other cell being opened, and else said by the number that
+    /// opens it, so nothing moves under his hands, as one is that
+    /// comes up only once the node has been back five minutes. One
+    /// still not up by then, as far as the node has said, is waited
+    /// for no more, and the line says why it has no cell.
+    fn opens_wanted(&mut self) {
+        let Some((address, from)) = self.buffers.wanted() else {
+            return;
+        };
+        let (address, from) = (address.to_owned(), from.to_owned());
+        let Some(cell) = cells::at(&self.held, &address) else {
+            if !self.coming_up() {
+                self.buffers.unwants();
+                if let Some([none, why]) = self.no_cell(&address) {
+                    self.notes(&[&none, &why]);
+                }
+            }
+            return;
+        };
+        self.buffers.unwants();
+        if cell.address == self.cell.address {
+            return;
+        }
+        let his = matches!(self.modes.mode, Mode::Normal | Mode::Listed(_));
+        let stayed = self.cell.address == from && self.modes.selects().is_none();
+        if his && stayed && self.opening.is_none() && self.coming_up() {
+            self.ask_to_open(cell, By::Back);
+        } else {
+            // A cell may say no name: its address is what it goes by.
+            let name = if cell.name.is_empty() {
+                &address
+            } else {
+                &cell.name
+            };
+            let up = format!("{} is up", cut(name, NAMED));
+            let number = self.buffers.number(&address).unwrap_or_default();
+            self.notes(&[&up, &format!(":b {number} opens it")]);
+        }
+    }
+
+    /// Asks the node what became of the sessions of the buffers it
+    /// holds no cell for, where that isn't known as of now: as which
+    /// those are changes, each ten minutes while there are any, and
+    /// once a minute as he comes to their list, where he `looked`.
+    /// Asked on a thread of its own, so neither the lines nor the
+    /// waits give way to it.
+    fn asks_what_became(&mut self, looked: bool) {
+        if self.buffers.asks((self.clock)(), looked) {
+            // A thread that has gone leaves what was last said.
+            let _ = self.states.send(Asked::States);
+        }
+    }
+
+    /// Takes the node's answer: its sessions, each with how it
+    /// stands, by which a buffer with no cell says that its session
+    /// ended apart from that its machine isn't reached. A node that
+    /// didn't say leaves what it last said.
+    pub(in crate::window) fn buffers_states(&mut self, sessions: Option<Vec<Value>>) {
+        let Some(sessions) = sessions else { return };
+        let said: HashMap<String, _> = sessions.iter().filter_map(became).collect();
+        let now = (self.clock)();
+        self.buffers.told(|session| said.get(session).cloned(), now);
+    }
+
+    /// Notes what the node says of the buffers as a cell comes to
+    /// be one, the window's first or one he opened, so it says what
+    /// it was though the node lets it go before saying anything
+    /// more. What a silent node last said is no word on what cells
+    /// there are now, and is noted as nothing.
+    pub(in crate::window) fn buffer_opened(&mut self) {
+        if self.answering {
+            self.notes_buffers();
+        }
+    }
+
+    /// Notes what each buffer's cell is called, its quest and its
+    /// session, where the node holds it, as of now.
+    fn notes_buffers(&mut self) {
+        let now = (self.clock)();
+        let held = &self.held;
+        let says = |address: &str| {
+            let cell = cells::at(held, address)?;
+            Some(Was {
+                name: cell.name,
+                quest: cell.quest,
+                session: cell.session,
+                ..Was::default()
+            })
+        };
+        self.buffers.heard(says, now);
+    }
+
+    /// Why the node holds no cell for the buffer at `address`, as
+    /// far as the window knows, in the few words a row ends in; none
+    /// where it holds one, or nothing is known. A silent node says
+    /// nothing of what cells there are. One that says what became
+    /// of the buffer's session is taken at its word: it ended, or
+    /// its machine isn't reached, which he can't tell apart by one
+    /// word for both. Else one back from a silence
+    /// under five minutes may only be yet to hear of the cell, as
+    /// every cell of another machine is until its link forms; else
+    /// the cell is gone since a window watched the node let it go,
+    /// or where none did was last seen when one last saw it held.
+    fn unheld(&self, address: &str) -> Option<String> {
+        if cells::at(&self.held, address).is_some() {
+            return None;
+        }
+        if !self.answering {
+            return Some("node silent".to_owned());
+        }
+        let now = (self.clock)();
+        let was = self.buffers.was(address);
+        match was.and_then(|was| was.became) {
+            Some(Became::Ended(at)) => {
+                return Some(format!("ended {}", cells::span(now - at)));
+            }
+            Some(Became::Unreached(since)) => {
+                return Some(format!("not reached {}", cells::span(now - since)));
+            }
+            None => {}
+        }
+        let back = self.buffers.back().map(|back| now - back);
+        if let Some(back) = back.filter(|back| *back < LINKING) {
+            return Some(format!("node back {}", cells::span(back)));
+        }
+        let was = was?;
+        let gone = was.gone.map(|at| format!("gone {}", cells::span(now - at)));
+        let seen = || Some(format!("last seen {}", cells::span(now - was.seen?)));
+        gone.or_else(seen)
+    }
+
+    /// What the row of each buffer the node holds no cell for says
+    /// of why, by its address, where the list of buffers floats.
+    pub(in crate::window) fn unheld_rows(&self) -> Vec<(String, String)> {
+        if self.finding.lists != Lists::Buffers {
+            return Vec::new();
+        }
+        let why = |address: &str| Some((address.to_owned(), self.unheld(address)?));
+        self.buffers.addresses().filter_map(why).collect()
     }
 
     /// Keeps the cell shown and the one shown before it for the
@@ -124,20 +339,43 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Every buffer, in the order of their numbers, as `:ls` lists
-    /// them: one the node holds no cell for stands under its address
-    /// and is called gone, as a buffer his editor lists and hasn't
-    /// read in is listed still. It's found again as what the node
-    /// says of it once the node holds it.
+    /// them: one the node holds no cell for stands under what its
+    /// cell was last called, so he needn't remember what an address
+    /// stood for, as a buffer his editor lists and hasn't read in is
+    /// listed by its file's name still; one no window ever saw held
+    /// is called gone. It has no session to watch. It's found again
+    /// as what the node says of it once the node holds it.
     fn listed(&self) -> Vec<Cell> {
-        let gone = |address: &str| Cell {
-            address: address.to_owned(),
-            name: "gone".to_owned(),
-            session: String::new(),
-            standing: Standing::Unsaid,
-            quest: String::new(),
+        let gone = |address: &str| {
+            let was = self.buffers.was(address);
+            let name = was.map(|was| was.name.clone());
+            Cell {
+                address: address.to_owned(),
+                name: name
+                    .filter(|name| !name.is_empty())
+                    .unwrap_or_else(|| "gone".to_owned()),
+                session: String::new(),
+                standing: Standing::Unsaid,
+                quest: was.map(|was| was.quest.clone()).unwrap_or_default(),
+            }
         };
         let held = |address| cells::at(&self.held, address).unwrap_or_else(|| gone(address));
         self.buffers.addresses().map(held).collect()
+    }
+
+    /// The buffers a name said to a command is sought among: each by
+    /// what `:ls` lists it as, so one the node holds no cell for is
+    /// named by what it was called, which is all he has of it, and
+    /// one nothing is remembered of by its address alone.
+    fn nameable(&self) -> Vec<Cell> {
+        let called = |address: &str| {
+            self.buffers
+                .was(address)
+                .is_some_and(|was| !was.name.is_empty())
+        };
+        let known =
+            |cell: &Cell| cells::at(&self.held, &cell.address).is_some() || called(&cell.address);
+        self.listed().into_iter().filter(known).collect()
     }
 
     /// The buffers that answer what's typed over their list, in the
@@ -170,6 +408,10 @@ impl<Out: Write> Window<Out> {
     /// editor: the choice on the one shown, the keys the list's own,
     /// in the place of whatever list was floating.
     fn lists_buffers(&mut self) {
+        // A silent node is asked nothing.
+        if self.answering {
+            self.asks_what_became(true);
+        }
         self.finding.lists = Lists::Buffers;
         self.finding.repicks = None;
         self.choose(Step::Shown);
@@ -203,6 +445,15 @@ impl<Out: Write> Window<Out> {
             .into_iter()
             .filter(|address| !self.passed.iter().any(|passed| passed == address))
             .find_map(|address| cells::at(&self.held, address));
+        // With none of the others up, the next of them is waited
+        // for where it may only be yet to come up.
+        let round = self.buffers.round(&self.cell.address, back);
+        let waited = round.first().filter(|_| next.is_none() && self.coming_up());
+        let waited = waited.map(|address| (*address).to_owned());
+        if let Some([waits, opens]) = waited.and_then(|address| self.no_cell(&address)) {
+            self.opens_none(&[&waits, &opens]);
+            return;
+        }
         match next {
             Some(cell) => self.ask_to_open(cell, By::Along),
             // What a silent node last said is no word on what cells
@@ -246,17 +497,51 @@ impl<Out: Write> Window<Out> {
 
     /// Opens the buffer of a number, as `:b 3` and `3 Ctrl+^` do; a
     /// number no buffer has is said in his editor's words for it, and
-    /// one whose cell the node has let go is said gone.
+    /// one the node holds no cell for is said by what it was called
+    /// and why there is none, or gone where nothing is known of it.
     fn numbered(&mut self, number: u32) {
         let Some(address) = self.buffers.numbered(number).map(str::to_owned) else {
             let none = format!("buffer {number} does not exist");
             self.opens_none(&[&none, ":ls lists them"]);
             return;
         };
-        match cells::at(&self.held, &address) {
-            Some(cell) => self.turns_to(cell),
+        if let Some(cell) = cells::at(&self.held, &address) {
+            self.turns_to(cell);
+            return;
+        }
+        match self.no_cell(&address) {
+            Some([none, why]) => self.opens_none(&[&none, &why]),
             None => self.opens_none(&[&format!("gone: {address}")]),
         }
+    }
+
+    /// What the line says of a buffer the node holds no cell for,
+    /// asked for by any key: what it was called, and why there is
+    /// no cell. None where nothing is known of it but its address.
+    /// One that may only be yet to come up is remembered as wanted
+    /// and said so, by its address where that is all that's known:
+    /// the window opens it once the node holds it. Since it
+    /// remembers, it is for a key of his that asks for the buffer
+    /// and never for drawing a row.
+    pub(in crate::window) fn no_cell(&mut self, address: &str) -> Option<[String; 2]> {
+        if self.coming_up() && self.buffers.number(address).is_some() {
+            let from = self.cell.address.clone();
+            self.buffers.wants(address, &from);
+            let waits = format!("{} isn't up yet", self.called(address));
+            return Some([waits, "opens when it is".to_owned()]);
+        }
+        let was = self.buffers.was(address)?;
+        let name = cut(&was.name, NAMED);
+        let why = self.unheld(address)?;
+        // A machine not reached is named, since which it is says
+        // whether it's one he expects away.
+        let away = matches!(was.became, Some(Became::Unreached(_))) && self.answering;
+        let why = if away && !was.machine.is_empty() {
+            format!("{why} on {}", was.machine)
+        } else {
+            why
+        };
+        (!name.is_empty()).then_some([format!("no cell: {name}"), why])
     }
 
     /// Opens the buffer a command named: the one of the number said,
@@ -272,15 +557,15 @@ impl<Out: Write> Window<Out> {
             return;
         }
         // The address a buffer is listed under names it as its
-        // number does, so one the node holds no cell for is said
-        // gone and no name that holds its address is opened for it.
+        // number does, so no name that holds an address is opened
+        // for the buffer at it.
         let listed = |address: &&str| address.eq_ignore_ascii_case(said);
         let listed = self.buffers.addresses().find(listed);
         if let Some(number) = listed.and_then(|address| self.buffers.number(address)) {
             self.numbered(number);
             return;
         }
-        let buffered = self.buffered();
+        let buffered = self.nameable();
         let said_short = cut(said, NAMED);
         match meant(&buffered, said).as_slice() {
             [] if !self.answering => {
@@ -290,7 +575,13 @@ impl<Out: Write> Window<Out> {
                 let none = format!("no buffer matches {said_short}");
                 self.opens_none(&[&none, ":e opens any cell"]);
             }
-            [cell] => self.turns_to((*cell).clone()),
+            // By its number, so one with no cell says why, or is
+            // waited for, as it is by any other key. Each of these
+            // is listed; were one not, no number is said to exist.
+            [cell] => {
+                let number = self.buffers.number(&cell.address);
+                self.numbered(number.unwrap_or_default());
+            }
             _ => {
                 let many = format!("more than one buffer matches {said_short}");
                 self.opens_none(&[&many, ":ls lists them"]);
@@ -432,7 +723,7 @@ impl<Out: Write> Window<Out> {
         if let Some(address) = gone.map(str::to_owned).next() {
             return Some(address);
         }
-        let buffered = self.buffered();
+        let buffered = self.nameable();
         let said_short = cut(said, NAMED);
         match meant(&buffered, said).as_slice() {
             [cell] => return Some(cell.address.clone()),
@@ -461,7 +752,7 @@ impl<Out: Write> Window<Out> {
         let among = if every {
             finder::matching(&cells::sessions(&self.held), "", &self.order)
         } else {
-            self.buffered()
+            self.nameable()
         };
         let sought = said.to_lowercase();
         let rank = |cell: &Cell| {

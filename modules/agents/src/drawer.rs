@@ -29,6 +29,9 @@ use crate::session::Session;
 const SHORT: usize = 24;
 const ELLIPSIS: char = '\u{2026}';
 const DOT: &str = " \u{b7} ";
+/// The most letters of a pinned line that are said: what the harness
+/// holds a presence's line to.
+const LINE: usize = 200;
 
 /// The key a session's drawer goes by.
 pub fn key(address: &str) -> String {
@@ -38,17 +41,28 @@ pub fn key(address: &str) -> String {
 /// Its glance, six places at most, each taking the first of its facts
 /// that says something, in VKCF3Z's order (2b03e43c, 2026-11-14): what
 /// it needs Joel for, else what it's doing, since a waiting session's
-/// step would only say so again; its last turn; what it spent, its
-/// councils and fleets on that line; how full its context is; then its
-/// sessions, for an orchestration, or its host where it isn't here. One
-/// with neither stops at four, nothing moving up. What its quest is
+/// step would only say so again; what it waits on; what it landed
+/// last, else its last turn; what it spent, its councils and fleets on
+/// that line; how full its context is; then its sessions, for an
+/// orchestration, or its host where it isn't here. One with neither
+/// stops at five, nothing moving up.
+///
+/// Where it stands leads, in its own words (Y2YBTS, 2026-12-10): Joel
+/// typed "where are we at?" 453 times in 12,166 lines of his own
+/// (TCX6YP's count), while each session's three pinned lines, said into
+/// its presence, were read by nothing here. So what it says it does now
+/// stands for its step, a tool's name; what it says it waits on has the
+/// place after; and what it landed last takes its last turn's place,
+/// which is folded then: a turn's seconds and tokens say how the
+/// machine ran, not what was done. Six places still. What its quest is
 /// about is the drawer's prose under them rather than a fact (VKCF3Z,
 /// 2026-11-14, a2101591): it runs to 47 to 282 letters in each of Joel's
 /// 202 drawers that day, which as the ruling's second fact wrapped past
 /// the first screen of a 288-pixel drawer, hiding every figure after it.
-const GLANCE: [&[&str]; 5] = [
-    &["wants", "step"],
-    &["last-turn"],
+const GLANCE: [&[&str]; 6] = [
+    &["wants", "now", "step"],
+    &["waits-on"],
+    &["last-landing", "last-turn"],
     &["spent"],
     &["context"],
     &["under", "host"],
@@ -58,8 +72,16 @@ const GLANCE: [&[&str]; 5] = [
 /// wiring (VKCF3Z, 2b03e43c), then every fact its glance once held, so
 /// none is lost, what its quest is about last where what it stands for
 /// at the top is its prose. A step that gave way to what it needs Joel
-/// for is in neither.
-const FOLD: [&str; 14] = [
+/// for is in neither, nor is what it says it does where it needs him.
+/// Its last turn leads them where its last landing took its place; then
+/// the step that gave way to what it says it does, which is measured
+/// where its words may be hours old, and the landing it recorded where
+/// its own words took that place, so its ref is never lost (a council,
+/// 2026-12-10).
+const FOLD: [&str; 16] = [
+    "last-turn",
+    "step-measured",
+    "landing-recorded",
     "model",
     "turns",
     "tokens",
@@ -67,7 +89,6 @@ const FOLD: [&str; 14] = [
     "session",
     "rebuilt",
     "hears",
-    "last-landing",
     "budget",
     "task",
     "own",
@@ -209,6 +230,100 @@ fn landed(presence: Option<&Value>) -> Option<(Vec<String>, Option<i64>)> {
     Some((items, last.get("at").and_then(clock::ms_of)))
 }
 
+/// One of the three lines it keeps pinned above its input, as the
+/// harness says them into its presence (`strip`: `landed`, `now` and
+/// `waitingOn`, each `{text, at}`: its words on one line of `LINE`
+/// letters at most, and when it said them, a time as text), or none
+/// where it says no such line. Its words are put on one line and cut
+/// again here, since a presence says whatever its writer does, and a
+/// line with a break in it or of any length took the glance from the
+/// figures after it (a council, 2026-12-10).
+fn line(presence: Option<&Value>, part: &str) -> Option<(String, Option<i64>)> {
+    let line = presence?.get("strip")?.get(part)?;
+    let said = one_line(text(Some(line), "/text"));
+    (!said.is_empty()).then(|| (said, line.get("at").and_then(clock::ms_of)))
+}
+
+/// `said` on one line, each run of spaces, breaks and controls one
+/// space, cut to `LINE` letters with the mark of a cut.
+fn one_line(said: &str) -> String {
+    let whole = said
+        .split(|letter: char| letter.is_whitespace() || letter.is_control())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    if whole.chars().count() <= LINE {
+        return whole;
+    }
+    let kept: String = whole.chars().take(LINE).collect();
+    format!("{}{ELLIPSIS}", kept.trim_end())
+}
+
+/// A fact before it's named: the id its place is known by, the thing
+/// whose name it's said under, what it says, when that was said where
+/// it's told, and whether it's a sentence, set as words under its name.
+struct Fact {
+    id: &'static str,
+    named: &'static str,
+    value: String,
+    at: Option<i64>,
+    words: bool,
+}
+
+impl Fact {
+    /// A value with no time of its own, named by its own id.
+    fn plain(id: &'static str, value: String) -> Self {
+        Self {
+            id,
+            named: id,
+            value,
+            at: None,
+            words: false,
+        }
+    }
+
+    /// One of its own lines, a sentence said at a time, under `named`.
+    fn said(id: &'static str, named: &'static str, line: Option<(String, Option<i64>)>) -> Self {
+        let (value, at) = line.unwrap_or_default();
+        Self {
+            id,
+            named,
+            value,
+            at,
+            words: true,
+        }
+    }
+}
+
+/// What it landed last: in its own words, where it has said them no
+/// earlier than the newest landing it recorded, since the line it pins
+/// names the change and what it's for; else that landing, its title and
+/// its ref, so a line left naming the change before never hides one
+/// landed since. A line with no time it can be placed by gives way to a
+/// landing that has one, and is said where none does or none was
+/// recorded. Beside it, the landing it recorded where its own words
+/// took the place, for the fold, or nothing to say there.
+fn landed_last(presence: Option<&Value>) -> [Fact; 2] {
+    let (items, at) = landed(presence).unwrap_or_default();
+    let recorded = |id| Fact {
+        named: "last-landing",
+        ..Fact::plain(id, items.join(DOT))
+    };
+    match line(presence, "landed") {
+        Some(said) if said.1 >= at => [
+            Fact::said("last-landing", "last-landing", Some(said)),
+            recorded("landing-recorded"),
+        ],
+        _ => [
+            Fact {
+                at,
+                ..recorded("last-landing")
+            },
+            Fact::plain("landing-recorded", String::new()),
+        ],
+    }
+}
+
 /// Its address, where it works and since when it's run are the eyebrow
 /// over its title, "8IDU4E · core.nix · since 21:52" (VKCF3Z,
 /// 2026-11-06), given way by whole items from its end, as the held foot
@@ -281,11 +396,13 @@ fn taken(told: &mut Vec<Told>, id: &str) -> Option<Value> {
     Some(told.remove(at).1)
 }
 
-/// A fact as the fold says it: its name, its value and when, since a
-/// folded bit draws nothing beside its value and runs as long as it is.
+/// A fact as the fold says it: its name and its value, since a folded
+/// bit draws nothing beside its value and runs as long as it is. None
+/// folded says when: its last landing, the one that did, is its
+/// glance's now.
 fn folded(mut fact: Value) -> Value {
     if let Some(fact) = fact.as_object_mut() {
-        fact.retain(|field, _| matches!(field.as_str(), "label" | "value" | "at"));
+        fact.retain(|field, _| matches!(field.as_str(), "label" | "value"));
     }
     fact
 }
@@ -309,8 +426,9 @@ fn hears(session: Session, words: &Words) -> Option<Told> {
     Some(("hears".to_owned(), said))
 }
 
-/// What it's doing, its step alone; what it needs Joel for, its want then
-/// its quest's to-dos; what it landed last, with when; what it's spent
+/// What it's doing, in its own words and its step; what it waits on;
+/// what it needs Joel for, its want then its quest's to-dos; what it
+/// landed last, with when; what it's spent
 /// today (an orchestrator's whole orchestration, then its own and its
 /// sessions'), its own carrying its hours as Graph's spark; and the
 /// budget it drew on last.
@@ -346,8 +464,6 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
     } else {
         joined(&[&spent, &helpers(collection, id)], DOT)
     };
-    let (landed_items, landed_at) = landed(presence).unwrap_or_default();
-    let landed_said = landed_items.join(DOT);
     let budget = if known.sharing {
         String::new()
     } else {
@@ -359,33 +475,51 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
         "own"
     };
     let hours = hours(known.spend, id);
+    let wants = joined(&[said("/wants/said"), &needs.join(DOT)], DOT);
+    let now = line(presence, "now");
+    // Its step is folded where what it says it does took its place, and
+    // said nowhere where what it needs Joel for did.
+    let measured = if now.is_some() && wants.is_empty() {
+        "step-measured"
+    } else {
+        "step"
+    };
+    let [landing, recorded] = landed_last(presence);
     [
-        ("step", step(presence.and_then(|p| p.get("stepDetail")))),
-        (
-            "wants",
-            joined(&[said("/wants/said"), &needs.join(DOT)], DOT),
-        ),
-        ("last-landing", landed_said),
-        ("spent", spent),
-        ("own", text(family, "/own").to_owned()),
-        ("under", text(family, "/under").to_owned()),
-        ("budget", budget),
+        Fact {
+            named: "step",
+            ..Fact::plain(measured, step(presence.and_then(|p| p.get("stepDetail"))))
+        },
+        // Named as its step is: both say what it's doing, this in its
+        // own words, so the drawer keeps one name for it.
+        Fact::said("now", "step", now),
+        Fact::said("waits-on", "waits-on", line(presence, "waitingOn")),
+        Fact::plain("wants", wants),
+        landing,
+        recorded,
+        Fact::plain("spent", spent),
+        Fact::plain("own", text(family, "/own").to_owned()),
+        Fact::plain("under", text(family, "/under").to_owned()),
+        Fact::plain("budget", budget),
     ]
     .into_iter()
-    .filter(|(fact, value)| !value.is_empty() || (*fact == "last-landing" && landed_at.is_some()))
-    .map(|(fact, value)| {
-        let mut said = json!({"label": words.names.word(fact), "value": value});
-        if fact == hours_on
+    // One with nothing to say takes no place: a landing with a time and
+    // no words had its last turn's, saying nothing there.
+    .filter(|fact| !fact.value.is_empty())
+    .map(|fact| {
+        let mut said = json!({"label": words.names.word(fact.named), "value": fact.value});
+        if fact.id == hours_on
             && let Some(hours) = &hours
         {
             said["figure"] = hours.clone();
         }
-        if fact == "last-landing"
-            && let Some(at) = landed_at
-        {
+        if let Some(at) = fact.at {
             said["at"] = json!({"at": at, "as": "clock"});
         }
-        (fact.to_owned(), said)
+        if fact.words {
+            said["words"] = json!(true);
+        }
+        (fact.id.to_owned(), said)
     })
     .collect()
 }
@@ -584,10 +718,11 @@ mod tests {
     }
 
     /// Its glance holds six facts at most, in VKCF3Z's order (2b03e43c):
-    /// what it's doing, what it works on, its last turn, what it spent
-    /// with its councils on that line, how full its context is, then its
-    /// host where that isn't here. A session here stops at five, nothing
-    /// moving up. The rest is folded under z a, its wiring first, then
+    /// what it's doing, what it landed last, where its last turn stood,
+    /// what it spent with its councils on that line, how full its
+    /// context is, then its host where that isn't here. A session here
+    /// that waits on nothing stops at four, nothing moving up. The rest
+    /// is folded under z a, its last turn first, then its wiring and
     /// every other fact it had, so none is lost.
     #[test]
     fn its_glance_holds_six_facts_in_order_and_folds_the_rest() {
@@ -598,11 +733,11 @@ mod tests {
         let budgets = json!({"sessions": {"s-1": "proxy"}, "budgets": [
             {"name": "proxy", "label": "Your AI proxy token", "standing": "$24,349 of $40,000"}]});
         let glance = "Doing=edit Drawer.qml; \
-                      Last Turn=38 s \u{b7} 4.1k out \u{b7} 0.9 s first token; \
+                      Last Landing=Serve rows \u{b7} core.nix#1@clock; \
                       Spent Today=$4.20 \u{b7} councils $4.00:spark; Context=84k of 200k:stroke";
-        let fold = "Model=claude-opus-5-5; Turns Today=359; Tokens=126M in \u{b7} 272k out; \
+        let fold = "Last Turn=38 s \u{b7} 4.1k out \u{b7} 0.9 s first token; \
+                    Model=claude-opus-5-5; Turns Today=359; Tokens=126M in \u{b7} 272k out; \
                     Cache=99.0% read; Session=s-1; Context Rebuilt=$1.20; Hears=#desk; \
-                    Last Landing=Serve rows \u{b7} core.nix#1@clock; \
                     Budget=Your AI proxy token \u{b7} $24,349 of $40,000; Quest=QEST-1";
         for (here, sixth, last) in [
             (false, "; Machine=skiff", ""),
@@ -653,7 +788,7 @@ mod tests {
         let drawn = drawer(Session(&record(&presence)), false, &words(), &known);
         let facts = facts(&drawn);
         assert!(
-            facts.starts_with("Needs You For=which way? \u{b7} Sign In; Last Turn="),
+            facts.starts_with("Needs You For=which way? \u{b7} Sign In; Last Landing="),
             "{facts}"
         );
         assert!(
@@ -687,29 +822,267 @@ mod tests {
         );
     }
 
-    /// Its last landing is folded whole, its title, its change and when,
-    /// as the shell words it.
+    /// Its last landing is in its glance whole, its title, its change
+    /// and when, as the shell words it, and its last turn has that place
+    /// where it has landed nothing, or nothing it has words for.
     #[test]
-    fn its_last_landing_is_folded_with_when() {
-        let presence = json!({"addresses": ["8IDU4E"], "session": "s-1", "landings": [
-            {"what": "Serve rows", "ref": "core.nix#1", "at": "2026-11-10T20:44:00Z"}]});
+    fn its_last_landing_is_in_its_glance_with_when() {
+        let usage = json!({"last": {"gen_ai.usage.output_tokens": 4100},
+            "turns": {"last": {"duration_ms": 38000, "first_token_ms": 900}}});
+        let turn = "Last Turn=38 s \u{b7} 4.1k out \u{b7} 0.9 s first token";
+        let mut presence = json!({"addresses": ["8IDU4E"], "session": "s-1", "usage": usage,
+            "landings": [
+                {"what": "Serve rows", "ref": "core.nix#1", "at": "2026-11-10T20:44:00Z"}]});
+        let drawn = |presence: &Value| {
+            drawer(
+                Session(&record(presence)),
+                false,
+                &words(),
+                &known(None, None),
+            )
+        };
+        let landed = drawn(&presence);
+        assert_eq!(
+            facts(&landed),
+            "Last Landing=Serve rows \u{b7} core.nix#1@clock",
+            "the glance of one that landed a change"
+        );
+        assert_eq!(
+            folded(&landed),
+            format!("{turn}; Session=s-1; Machine=skiff"),
+            "its last turn, folded where its landing took its place"
+        );
+        assert_eq!(
+            landed["drawer"]["facts"][0],
+            json!({"label": "Last Landing", "value": "Serve rows \u{b7} core.nix#1",
+                "at": {"at": 1_794_343_440_000_i64, "as": "clock"}}),
+            "a landing is its name, its value and when"
+        );
+        assert_eq!(
+            landed["drawer"]["nerd"][0],
+            json!({"label": "Last Turn",
+                "value": "38 s \u{b7} 4.1k out \u{b7} 0.9 s first token"}),
+            "a folded bit is its name and its value, nothing drawn beside it"
+        );
+        presence["landings"] = json!([]);
+        let none = drawn(&presence);
+        assert_eq!(
+            (facts(&none), folded(&none)),
+            (turn.to_owned(), "Session=s-1; Machine=skiff".to_owned()),
+            "the glance and the fold of one that landed nothing"
+        );
+        presence["landings"] = json!([{"at": "2026-11-10T20:44:00Z"}]);
+        let wordless = drawn(&presence);
+        assert_eq!(
+            (facts(&wordless), folded(&wordless)),
+            (turn.to_owned(), "Session=s-1; Machine=skiff".to_owned()),
+            "the glance and the fold of one whose landing has a time and no words"
+        );
+    }
+
+    /// Where it stands is its glance's first three places, in its own
+    /// words: the three lines it pins above its input, each with when it
+    /// said it, set as words. What it says it does stands for its step,
+    /// which is folded then, as is the landing it recorded; where it
+    /// needs him, neither its step nor what it says it does is said.
+    #[test]
+    fn its_own_three_lines_lead_its_glance_each_with_when() {
+        let mut presence = busy();
+        presence["strip"] = json!({
+            "now": {"text": "Mending the foot", "at": "2026-11-10T21:00:00Z"},
+            "waitingOn": {"text": "Its gate", "at": "2026-11-10T21:01:00Z"},
+            "landed": {"text": "Rows are served: merged", "at": "2026-11-10T20:45:00Z"}});
+        let drawn = |presence: &Value| {
+            drawer(
+                Session(&record(presence)),
+                false,
+                &words(),
+                &known(None, None),
+            )
+        };
+        let stands = drawn(&presence);
+        let said = facts(&stands);
+        assert!(
+            said.starts_with(
+                "Doing=Mending the foot@clock:words; Waiting On=Its gate@clock:words; \
+                 Last Landing=Rows are served: merged@clock:words; Context="
+            ),
+            "the glance of one that says where it stands: {said}"
+        );
+        assert_eq!(
+            stands["drawer"]["facts"][1]["at"],
+            json!({"at": 1_794_344_460_000_i64, "as": "clock"}),
+            "when it said what it waits on"
+        );
+        assert_eq!(
+            stands["drawer"]["facts"][2]["at"],
+            json!({"at": 1_794_343_500_000_i64, "as": "clock"}),
+            "when it said what it landed, not when the landing was recorded"
+        );
+        let fold = folded(&stands);
+        assert!(
+            !said.contains("edit Drawer.qml"),
+            "its step was said beside its own words in its glance: {said}"
+        );
+        assert!(
+            fold.starts_with(
+                "Last Turn=38 s \u{b7} 4.1k out \u{b7} 0.9 s first token; \
+                 Doing=edit Drawer.qml; Last Landing=Serve rows \u{b7} core.nix#1; Model="
+            ),
+            "the fold of one that says where it stands: {fold}"
+        );
+        // What it needs Joel for still leads, and what it says it does
+        // gives way as its step does, neither folded.
+        presence["wants"] = json!({"said": "which way?"});
+        let asks = drawn(&presence);
+        let (asking, under) = (facts(&asks), folded(&asks));
+        assert!(
+            asking.starts_with("Needs You For=which way?; Waiting On=Its gate@clock:words; "),
+            "the glance of one that asks him: {asking}"
+        );
+        assert!(
+            !asking.contains("Mending the foot") && !asking.contains("Doing"),
+            "what it does was said beside what it needs him for: {asking}"
+        );
+        assert!(
+            !under.contains("Mending the foot") && !under.contains("Doing"),
+            "what it does was folded where it needs him: {under}"
+        );
+    }
+
+    /// A pinned line is said on one line and no longer than the harness
+    /// holds one to, whoever wrote the presence it's read from.
+    #[test]
+    fn a_pinned_line_is_put_on_one_line_and_cut() {
+        let presence = json!({"addresses": ["A"], "strip": {
+            "now": {"text": " Mending\n\tthe\u{7} foot\r\n"},
+            "waitingOn": {"text": "word ".repeat(60)},
+            "landed": {"text": "word ".repeat(40)}}});
         let drawn = drawer(
             Session(&record(&presence)),
             false,
             &words(),
             &known(None, None),
         );
-        assert_eq!(facts(&drawn), "", "a landing in the glance");
+        let said = |at: usize| {
+            drawn["drawer"]["facts"][at]["value"]
+                .as_str()
+                .unwrap_or("")
+                .to_owned()
+        };
         assert_eq!(
-            folded(&drawn),
-            "Session=s-1; Last Landing=Serve rows \u{b7} core.nix#1@clock; Machine=skiff"
+            said(0),
+            "Mending the foot",
+            "a line with breaks, a tab and a bell in it"
+        );
+        let whole = "word ".repeat(40);
+        assert_eq!(
+            said(1),
+            format!("{}\u{2026}", whole.trim_end()),
+            "a line of 299 letters, cut at 200 with the mark of a cut"
         );
         assert_eq!(
-            drawn["drawer"]["nerd"][1],
-            json!({"label": "Last Landing", "value": "Serve rows \u{b7} core.nix#1",
-                "at": {"at": 1_794_343_440_000_i64, "as": "clock"}}),
-            "a folded bit is its name, its value and when, nothing drawn beside it"
+            said(2),
+            whole.trim_end(),
+            "a line of 199 letters, said whole"
         );
+    }
+
+    /// With no landing recorded, what it says it landed is said, placed
+    /// by a time or not. Beside a landing with no time, its own words
+    /// are said, timed or not, and the landing is folded with its ref.
+    #[test]
+    fn what_it_says_it_landed_is_said_where_no_landing_is_placed_after_it() {
+        let drawn = |landings: &Value, strip: &Value| {
+            let presence = json!({"addresses": ["A"], "landings": landings, "strip": strip});
+            let drawn = drawer(
+                Session(&record(&presence)),
+                false,
+                &words(),
+                &known(None, None),
+            );
+            (facts(&drawn), folded(&drawn))
+        };
+        let timed = json!({"landed": {"text": "Rows are served", "at": "2026-11-10T20:44:00Z"}});
+        let untimed = json!({"landed": {"text": "Rows are served", "at": "then"}});
+        let (none, unplaced) = (
+            json!([]),
+            json!([{"what": "Serve rows", "ref": "core.nix#1"}]),
+        );
+        let recorded = "Last Landing=Serve rows \u{b7} core.nix#1";
+        for (landings, strip, want, folds, what) in [
+            (&none, &timed, "@clock:words", false, "a timed line alone"),
+            (&none, &untimed, ":words", false, "an untimed line alone"),
+            (
+                &unplaced,
+                &timed,
+                "@clock:words",
+                true,
+                "a timed line by a landing",
+            ),
+            (&unplaced, &untimed, ":words", true, "neither with a time"),
+        ] {
+            let (glance, fold) = drawn(landings, strip);
+            assert_eq!(
+                glance,
+                format!("Last Landing=Rows are served{want}"),
+                "the glance of {what}"
+            );
+            assert_eq!(
+                fold.contains(recorded),
+                folds,
+                "whether the landing it recorded is folded, for {what}: {fold}"
+            );
+        }
+    }
+
+    /// A line left naming the change before never hides one landed
+    /// since: the newer of the two is its last landing. A line with no
+    /// words, or none, says nothing, and one with no time is still said.
+    #[test]
+    fn a_landing_newer_than_its_own_line_is_the_one_said() {
+        let landing = json!([
+            {"what": "Serve rows", "ref": "core.nix#1", "at": "2026-11-10T20:44:00Z"}]);
+        let glance = |strip: Value| {
+            let presence = json!({"addresses": ["A"], "landings": landing, "strip": strip});
+            facts(&drawer(
+                Session(&record(&presence)),
+                false,
+                &words(),
+                &known(None, None),
+            ))
+        };
+        let recorded = "Last Landing=Serve rows \u{b7} core.nix#1@clock";
+        for (strip, want, what) in [
+            (
+                json!({"landed": {"text": "The one before", "at": "2026-11-10T20:43:59Z"}}),
+                recorded,
+                "a line said before its newest landing",
+            ),
+            (
+                json!({"landed": {"text": "Rows are served", "at": "2026-11-10T20:44:00Z"}}),
+                "Last Landing=Rows are served@clock:words",
+                "a line said as its newest landing landed",
+            ),
+            (
+                json!({"landed": {"text": "No time", "at": "then"}}),
+                recorded,
+                "a line with no time it can be placed by, beside a landing with one",
+            ),
+            (
+                json!({"landed": {"text": "  ", "at": "2026-11-10T21:00:00Z"},
+                    "now": {"text": ""}, "waitingOn": "soon"}),
+                recorded,
+                "lines with no words, and one that is no line",
+            ),
+            (
+                json!({"now": {"text": " Mending ", "at": "then"}}),
+                "Doing=Mending:words; Last Landing=Serve rows \u{b7} core.nix#1@clock",
+                "a line with no time, said bare",
+            ),
+        ] {
+            assert_eq!(glance(strip), want, "{what}");
+        }
     }
 
     #[test]

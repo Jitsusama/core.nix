@@ -1208,6 +1208,16 @@ or launchd, and [`home.nix`][2] the account's.
   bytes only it holds and those it shares, and what no class has counted
   as a line of its own, never left out. Anyone may ask, and asking walks
   nothing: the classes are as the machine's guard last counted them.
+  `--json` answers one function's value (`cli::account_answer`), which
+  the [disk-account daemon][5] holds ready on a socket for a page that
+  watches, so the command and the page never say a disk differently;
+  neither guard serves it. The daemon's record tells no path and no
+  folder's name, which the command says to whoever runs it. It tells a
+  class's name, a store kind's name and each `made_by` and `for` as the
+  words they are, so none may come to hold a path or a folder's name,
+  and each field the answer says is named in
+  `tests/guard/account_fields.txt`, which a case holds the answer to:
+  add a field there too, or no record tells it.
 - **The page.** The same account is one page Joel opens, at
   `http://sites.localhost:8484/disk/` (`site/`): the disk drawn as a ship's
   hold in section, each class a crate to scale under his load line, then
@@ -1838,8 +1848,18 @@ or launchd, and [`home.nix`][2] the account's.
     where its path lies with links resolved and, for a command's
     clear, the folder it ran in; a guard starting reads them from its
     journal's end, so one started between a clear and the next measure
-    sizes the place all the same. Past 4,096 the root stands for them
-    all, and no place rests on a walk older than the newest.
+    sizes the place all the same, taking none a day old or more. Past
+    4,096 paths each folder holding more than one of them stands for
+    those, the deepest such folders first and a level at a time until
+    half as many are kept, each folder at the newest of its clears'
+    times: no place in or over one rests on a walk older than that, a
+    place elsewhere keeps its rest, and the guard's log says so,
+    naming the shallowest folder that came to stand. A path alone in
+    its folder stays as it is, however deep: carried up with the
+    crowded ones it would stand over places nothing took from. The
+    root stands only where nothing nearer holds what is left. A clear
+    a day older than the one being noted is let go first, so only a
+    day's count towards that, and a path kept already is no new one.
   - Another folder at the path: a rest is of the folder walked, by its
     device and inode, so one removed and made again is walked.
   - A disk nearly full or worse: no place rests at a measure begun
@@ -2010,7 +2030,36 @@ or launchd, and [`home.nix`][2] the account's.
   begins stands down at the next folder, keeping what it sized, and
   begins again as the hold ends: on 8 December one read 20 GB in nine
   minutes at 70 MB a second, and would have read on through a call
-  begun under it. Its `walk` line says `cut_short`. A call holds as a
+  begun under it. Its `walk` line says `cut_short`. Only a stop cuts
+  a measure short: a walk told to stop ends with a word of its own
+  (`anchor::NoSize`) and never with an error's kind, since the kernel
+  answers a call it interrupted with the kind a stop once ended as.
+  Such a call beneath a walk leaves its folder out of the size, as any
+  fault does (`anchor::fault`: anything but a name gone or refused).
+  One at a place's own listing, or its open, leaves the place with no
+  size: it is among no holders and in no ledger entry until a measure
+  sizes it, since a nought kept for it would read as all it holds
+  having gone and, at the next measure, as all of it grown. What was
+  kept of a place that wouldn't open stands, so the measure that next
+  opens it may spare or rest it. A place short by a folder keeps its
+  size among the holders, and that measure's ledger entry keeps it
+  apart from the sizes whole (`short`, by `Measured::record`), so a
+  guard started again says it as this one does. Growth is read
+  neither up to a short size nor from one, since the folder hidden
+  would read as growth once it is counted: such a place says nothing
+  of growth until it is sized whole and the entry growth is read from
+  sized it whole too. The
+  guard's log says, once a measure, how many places weren't sized
+  whole and the first three with what each one's call answered, a
+  folder left out named by its path beneath the place; each name is
+  quoted, since any process of the account may write one. The
+  measure's `walk` line counts those places as `short`, where any
+  were, and the journal's text says them as not sized whole. On 10
+  December a
+  Mac's guard had taken an interrupted call for a hold 3,153 times,
+  each some six seconds into a measure, and finished none, so the
+  fullest disk had nothing said of what held it.
+  A call holds as a
   mark does: `calls_heard` names the folder of the accounts' runtime
   folders, `/run/user` on Linux by default, in each of which calls-heard
   (`modules/calls`, started by `modules/shaper`) keeps `on` or `off` in
@@ -2121,6 +2170,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/written.rs`          | what each disk was written each day, and its wear, kept 30 days |
 | `src/clears.rs`           | the folders Joel asked cleared now                       |
 | `src/anchor.rs`           | removal that never leaves its root                       |
+| `src/anchor/counted.rs`   | what a size walk counts once, and how it ends            |
 | `src/footprint.rs`        | what files take on a compressed disk, read as root       |
 | `src/accounting.rs`       | a disk's own lines and what holds its data, by class      |
 | `src/budgets.rs`          | what the account is held to, and how far past each it is  |
@@ -2221,3 +2271,4 @@ else.
 [2]: home.nix
 [3]: darwin.nix
 [4]: system.nix
+[5]: ../disk-account/AGENTS.md

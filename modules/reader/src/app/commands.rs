@@ -72,7 +72,7 @@ impl App {
                     .and_then(|layout| layout.of(self.painter.version))
                     .map(crate::select::Layout::source);
                 let read = || {
-                    std::fs::read_to_string(&self.file).inspect_err(|error| {
+                    crate::page::files::words(&self.file).inspect_err(|error| {
                         eprintln!("reader: can't read {}: {error}", self.file.display());
                     })
                 };
@@ -181,7 +181,9 @@ impl App {
     /// fetched and shown as it comes. The ask is for what is named in the
     /// words the page shown was set from: one its writer adds after waits
     /// for another, and where the file no longer reads as shown he is
-    /// told the ask fetched none (`saved`). A page that asks for its own,
+    /// told the ask fetched none as the page next takes the screen
+    /// (`take_incoming`), or as its set fails (`saved`), or as another
+    /// file is opened in its place (`open`). A page that asks for its own,
     /// or may ask for none, says so, and while another file is opening
     /// in this one's place the next set is that file's, so none is taken.
     fn ask_pictures(&mut self) {
