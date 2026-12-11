@@ -762,15 +762,18 @@ fn status_says_what_holds_the_most_in_words() {
 
 // The measure keeps to the night, so by day each holder says a size up
 // to a day old, and on a machine asleep through every night one older
-// still, or none: only the guard's log said so.
+// still, or none: only the guard's log said so. It warns by how long a
+// measure has been owed, as the log does, never by the measure's age:
+// disks healthy for a week owe none.
 #[test]
-fn status_says_how_old_the_measure_of_what_holds_the_most_is_or_that_none_was_made() {
+fn status_says_how_old_the_measure_of_what_holds_the_most_is_and_warns_once_one_is_long_owed() {
+    const DAY: f64 = 86_400.0;
     let machine = Machine::new();
     let at = wall() - 5.0;
-    let says = |holders: &str, band: &str| {
+    let says = |holders: &str| {
         let status = format!(
             r#"{{ "version": 2, "heartbeat": {at},
-                 "filesystems": [ {{ "band": "{band}", "free": 1, "total": 2 }} ],
+                 "filesystems": [ {{ "band": "healthy", "free": 1, "total": 2 }} ],
                  {holders} }}"#
         );
         write_file(&machine.env.status, &status);
@@ -781,35 +784,57 @@ fn status_says_how_old_the_measure_of_what_holds_the_most_is_or_that_none_was_ma
             .map(str::to_owned)
     };
     let held = r#"[ { "bytes": 1, "says": "~/a holds 1.0 GiB." } ]"#;
-    let said = |days: f64| {
-        let measured = at - days * 86_400.0;
-        says(
-            &format!(r#""holders_at": {measured}, "holders": {held}"#),
-            "healthy",
-        )
+    // A measure made `old` seconds ago, and one owed for `owed`.
+    let said = |old: f64, owed: Option<f64>| {
+        let (measured, since) = (at - old, owed.map(|owed| at - owed));
+        let since = since.map_or_else(|| "null".to_owned(), |since| since.to_string());
+        says(&format!(
+            r#""holders_at": {measured}, "holders_owed_since": {since}, "holders": {held}"#
+        ))
     };
+    let plain = |said: &str| Some(format!("  HOLDS THE MOST  {said}"));
     assert_eq!(
-        said(3.0),
-        Some("  HOLDS THE MOST  measured 3 d ago: none has ended whole since".to_owned()),
-        "a measure three days old"
+        said(3.0 * DAY, Some(3.0 * DAY)),
+        plain("measured 3 d ago: one owed for 3 d hasn't ended whole"),
+        "a measure three days old, and one owed since"
     );
     assert_eq!(
-        said(1.5),
-        Some("  HOLDS THE MOST  measured 1 d 12 h ago".to_owned()),
-        "a measure a day and a half old, as after one night slept through"
+        said(7.0 * DAY, None),
+        plain("measured 7 d ago"),
+        "disks healthy for a week owe no measure, so an old one is no warning"
     );
     assert_eq!(
-        says(r#""holders_at": null, "holders": []"#, "filling"),
-        Some("  HOLDS THE MOST  not measured yet".to_owned()),
-        "a guard of a filling disk that has measured nothing"
+        said(1.5 * DAY, Some(DAY)),
+        plain("measured 1 d 12 h ago"),
+        "a measure owed for a day, as after one night slept through"
+    );
+    // The command reads the wall itself, so the edge is held to the
+    // hour, not the second: a slow run is no failure.
+    assert_eq!(
+        said(3.0 * DAY, Some(2.0 * DAY - 3600.0)),
+        plain("measured 3 d ago"),
+        "a measure owed an hour short of two days"
     );
     assert_eq!(
-        says(r#""holders_at": null, "holders": []"#, "healthy"),
+        said(3.0 * DAY, Some(2.0 * DAY)),
+        plain("measured 3 d ago: one owed for 2 d hasn't ended whole"),
+        "a measure owed two days, from when the guard's log warns too"
+    );
+    let since = at - 3600.0;
+    assert_eq!(
+        says(&format!(
+            r#""holders_at": null, "holders_owed_since": {since}, "holders": []"#
+        )),
+        plain("not measured yet"),
+        "a guard that owes a measure, as one of a healthy disk past its budget, and has made none"
+    );
+    assert_eq!(
+        says(r#""holders_at": null, "holders_owed_since": null, "holders": []"#),
         None,
-        "a guard of healthy disks measures nothing, and says nothing of it"
+        "a guard that owes no measure has made none, and says nothing of it"
     );
     assert_eq!(
-        says(r#""holders": []"#, "filling"),
+        says(r#""holders": []"#),
         None,
         "a guard that tells no holders"
     );

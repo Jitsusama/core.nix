@@ -73,6 +73,26 @@ fn share(part: u64, whole: u64) -> String {
     format!("{:.1}%", float(part) / float(whole) * 100.0)
 }
 
+/// Since when the account's guard owes a measure of what holds the
+/// disks, in wall seconds, as its memory keeps it, in one read of that
+/// file. It's `answer`'s own figure, and for seeing that it moved, as
+/// `used_at_a_glance` is for a disk: the guard saves its memory every
+/// five minutes whatever changed in it, so the file moving says
+/// nothing, and it is none of `kept_files`.
+///
+/// The one figure is taken and nothing else is read as the guard's
+/// own type: the command and the guard are different builds for the
+/// length of a switch, and a field this build can't read would say a
+/// guard that owes a measure owes none.
+#[must_use]
+pub fn owed_at_a_glance(env: &Env) -> Option<f64> {
+    // A memory that isn't there or won't read is a guard that owes
+    // nothing it can say, as one that never ran is.
+    let memory = std::fs::read(env.state.join(crate::state::MEMORY)).ok()?;
+    let memory: Value = serde_json::from_slice(&memory).ok()?;
+    memory["holders_owed"]["since"].as_f64()
+}
+
 /// Each day's most swap, as the answer's `swap_peaks` holds them.
 fn peaks_said(peaks: &Peaks) -> Vec<Value> {
     peaks
@@ -283,6 +303,10 @@ struct Read {
     /// the disks that ended whole, if one has: how old the sizes its
     /// status says are.
     measured: Option<f64>,
+    /// Since when the account's guard owes a measure of what holds the
+    /// disks, if it does: a disk below healthy, or past its budget,
+    /// since the last that ended whole.
+    owed: Option<f64>,
 }
 
 impl Read {
@@ -297,6 +321,7 @@ impl Read {
             // A ledger that isn't there or won't read is a guard that
             // measured nothing, as the guard itself takes it.
             measured: crate::ledger::load(&env.state).last().map(|last| last.at),
+            owed: owed_at_a_glance(env),
         })
     }
 
@@ -308,6 +333,7 @@ impl Read {
         // None kept is said as null, as one that won't be said is.
         answer["store"] = serde_json::to_value(&self.store).unwrap_or_default();
         answer["holders_measured_at"] = self.measured.into();
+        answer["holders_owed_since"] = self.owed.into();
         super::budgets::json(env, &self.account, &mut answer);
         answer
     }

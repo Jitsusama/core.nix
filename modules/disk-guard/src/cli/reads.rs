@@ -41,12 +41,12 @@ const TAKEN_GIVES_WAY: [usize; 2] = [1, 3];
 /// How old a heartbeat may be before its guard is taken to have stopped.
 const STOPPED_AFTER: f64 = 120.0;
 
-/// How old the measure of what holds the disks may be before its age
-/// is said as a warning, and that none has ended whole since, in
-/// seconds: two days, as the guard's log warns from. It keeps to the
-/// night, so a machine asleep through each makes none, and every
-/// holder says a size as old as the last.
-const AGED: f64 = 2.0 * 86_400.0;
+/// How long a measure of what holds the disks may be owed before
+/// that is said as a warning, with that none has ended whole, in
+/// seconds: the guard's own two days, which its log warns from. It
+/// keeps to the night, so a machine asleep through each makes none,
+/// and every holder says a size as old as the last.
+const AGED: f64 = crate::holders::owed::WAITED;
 
 /// The links to the systems running and booted, NixOS's own, whose
 /// generations never expire.
@@ -181,7 +181,8 @@ pub(super) fn said_status(
         .take(HOLDERS_SHOWN)
         .collect();
     let measured = measured(status, now, pen);
-    if let Some(measured) = measured.filter(|_| !holders.is_empty() || below_healthy(status)) {
+    let owed = owed_since(status).is_some();
+    if let Some(measured) = measured.filter(|_| !holders.is_empty() || owed) {
         let mut block = vec![format!(
             "{}{}  {measured}",
             " ".repeat(INSET),
@@ -203,31 +204,35 @@ pub(super) fn said_status(
 }
 
 /// When what holds the most was measured, as the label's line says it
-/// at `now`: how long ago, as a warning once that is `AGED`, in words
-/// as well as colour, or that it hasn't been yet. None for a guard
-/// that tells no holders at all, as one from before they were told.
+/// at `now`: how long ago, or that it hasn't been yet, and as a
+/// warning, in words as well as colour, once a measure has been owed
+/// for `AGED`. An old measure alone is no warning: disks healthy for
+/// a week owe none, and warned of on every ask with nothing to mend,
+/// the warning that matters is read past. None for a guard that tells
+/// no holders at all, as one from before they were told.
 fn measured(status: &Value, now: f64, pen: &Pen) -> Option<String> {
     let at = status.get("holders_at")?;
-    Some(match at.as_f64().map(|at| now - at) {
-        Some(age) if age >= AGED => pen.role(
-            "warning",
-            &format!("measured {} ago: none has ended whole since", span(age)),
-        ),
-        Some(age) => pen.role("muted", &format!("measured {} ago", span(age))),
-        None => pen.role("muted", "not measured yet"),
+    let said = at.as_f64().map_or_else(
+        || "not measured yet".to_owned(),
+        |at| format!("measured {} ago", span(now - at)),
+    );
+    let owed = owed_since(status).map(|since| now - since);
+    Some(match owed.filter(|owed| *owed >= AGED) {
+        Some(owed) => {
+            let owed = span(owed);
+            let warns = format!("{said}: one owed for {owed} hasn't ended whole");
+            pen.role("warning", &warns)
+        }
+        None => pen.role("muted", &said),
     })
 }
 
-/// Whether a disk the guard watches is below healthy, when it measures
-/// what holds them: a guard of healthy disks has measured nothing, and
-/// says nothing of it.
-fn below_healthy(status: &Value) -> bool {
-    let filesystems = status["filesystems"].as_array();
-    let mut bands = filesystems
-        .into_iter()
-        .flatten()
-        .map(|disk| disk["band"].as_str());
-    bands.any(|band| band.is_some_and(|band| band != BANDS[0]))
+/// Since when the guard owes a measure of what holds its disks, in
+/// wall seconds, if it does: one below healthy, or holding more than
+/// its budget, since the last that ended whole. A guard of disks
+/// healthy since has measured nothing, and says nothing of it.
+fn owed_since(status: &Value) -> Option<f64> {
+    status["holders_owed_since"].as_f64()
 }
 
 /// Each disk a guard watches and its passes, as facts: a disk's band,
