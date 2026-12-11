@@ -7,7 +7,10 @@
 //! does, the cell he was in last (`last`), the keys its own; and
 //! where that one is gone or none was kept, the first the finder
 //! lists, with the finder over it. So the launcher's row for it
-//! (home.nix) opens on something to do.
+//! (home.nix) opens on something to do. That choice is Joel's: a line
+//! that names no cell is refused where a pi session's command ran it
+//! (`his_to_choose`), so no session's trial lands on the cell he was
+//! in last.
 //! The node is asked which cell that is and what joins it, over its
 //! socket, and watched for as long as the window is open, so the line's
 //! counts are the node's own and nothing is polled.
@@ -57,6 +60,14 @@ use terminal_kit::{Context, Exit, Failure, Help, flags, ink};
 
 /// The options it takes, beside the ones every command does.
 const OPTIONS: [&str; 4] = ["--hold", "--realm", "--socket", "--wait"];
+
+/// What a command a pi session ran carries in its environment, as
+/// does everything that command starts: the harness sets the first
+/// for each command of a session's own and the others for all a
+/// subagent runs. Joel's own shell, a terminal his launcher opens
+/// and the launcher's row carry none. It tells a session's command
+/// from his own act, and is no proof against one that unsets it.
+const A_SESSION_S: [&str; 3] = ["PI_BASH_CALL", "SUBAGENT_SUPERVISOR", "SUBAGENT_RUN_ID"];
 
 /// How long a pause in what's typed ends what was typed before Joel
 /// could have read an end said: the half second the window gives a
@@ -210,6 +221,28 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
     })
 }
 
+/// Refuses a line that names no cell where a pi session's command
+/// ran it: left to choose, the portal opens the cell Joel was in
+/// last with the keys its own, which is his to ask for and no
+/// session's. `carries` says whether the environment holds a name.
+///
+/// # Errors
+///
+/// Asked wrongly, 64, saying which name it found and to name a cell.
+fn his_to_choose(asked: &Asked, carries: impl Fn(&str) -> bool) -> Result<(), Failure> {
+    let chooses = asked.cell.is_none();
+    let Some(mark) = A_SESSION_S.iter().find(|mark| chooses && carries(mark)) else {
+        return Ok(());
+    };
+    let why = format!("it names no cell, and its own choice is where Joel was last: {mark} is set");
+    Err(Failure::new(
+        Exit::Usage,
+        "portal chooses no cell for a pi session's command",
+    )
+    .because(why)
+    .try_this("mycelium cells"))
+}
+
 /// What a window hears, and the way to say more to it.
 type Heard = (Sender<Told>, Receiver<Told>);
 
@@ -225,7 +258,8 @@ fn ran(context: &Context) -> (Result<(), Failure>, Option<Heard>) {
     };
     let holds = asked.holds;
     let (tell, told) = mpsc::channel();
-    let ended = open(context, asked, &tell, &told);
+    let carries = |mark: &str| std::env::var_os(mark).is_some_and(|set| !set.is_empty());
+    let ended = his_to_choose(&asked, carries).and_then(|()| open(context, asked, &tell, &told));
     let held = (holds && stays(&ended)).then_some((tell, told));
     (ended.map(|_| ()), held)
 }
@@ -533,6 +567,26 @@ mod tests {
         // A line the portal would refuse names no node to ask.
         assert_eq!(named("__complete -- --sideways "), None);
         assert_eq!(named("__complete"), None);
+    }
+
+    #[test]
+    fn a_line_naming_no_cell_is_refused_where_a_session_s_command_ran_it() {
+        let asks = |words: &[&str]| {
+            let words: Vec<String> = words.iter().map(|&word| word.to_owned()).collect();
+            asked(&words).expect("a line the portal takes")
+        };
+        for mark in A_SESSION_S {
+            let ran_by = |name: &str| name == mark;
+            let refused = his_to_choose(&asks(&["--hold", "--wait"]), ran_by);
+            let refused = refused.expect_err("a session's line that names no cell was opened");
+            assert_eq!(refused.code(), Exit::Usage.code(), "{mark}");
+            // A cell named is opened whoever ran the line.
+            let named = his_to_choose(&asks(&["--hold", "gate"]), ran_by);
+            assert!(named.is_ok(), "{mark} refused a line that names its cell");
+        }
+        // His own shell and his launcher's row carry none of them.
+        let his = his_to_choose(&asks(&["--hold", "--wait"]), |_| false);
+        assert!(his.is_ok(), "his own line was refused");
     }
 
     #[test]
