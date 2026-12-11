@@ -8946,8 +8946,10 @@ onLinux {
             # are unchanged, and `pinned` and `lend_beside` of
             # src/link/mod.rs and `dials`, `held` and `given` of
             # src/main.rs are the same line for line. So what was
-            # read at a305ba31 stands there too, held by no line
-            # more than it was.
+            # read at a305ba31 stands there too by that reading,
+            # held by no line more than it was. Whether another
+            # of the 65 files of src the lock changes fills
+            # `booked` or pins a way was not read.
             && reading (
               codeSays "src/link/mod.rs, above its tests" linkCode "unproved_beside" [
                 "            Lending::NotToIt => Err(self.unproved_beside(format!("
@@ -12473,13 +12475,19 @@ onLinux {
         # A return gains two words on its own machine: who
         # begins the session again, and why no look of its node
         # does (`begins` and `cause` of `Returning` in
-        # src/record.rs). What a node answers an ask of
-        # `Returns` sets both to none, as it does its own
-        # sentence (src/node/returning.rs, those lines read and
-        # no others of that file), so an end of this lock lays
-        # neither. What a machine linked to such an end hears
-        # is what the record above says, less any word its end
-        # could not read.
+        # src/record.rs). What a node of this lock answers an
+        # ask of `Returns` sets both to none, as it does its
+        # own sentence (src/node/returning.rs, those lines read
+        # and no others of that file), so an end whose node is
+        # this build lays neither by that answer; core lets an
+        # end sit beside a node of another build, and what such
+        # a node answers was not read. An end that hears either
+        # word beside a presence keeps it at this lock, by the
+        # words of a later commit of mycelium (542fbd74, which
+        # drops them on both hearing sides) and by no read made
+        # here. What a machine linked to such an end hears is
+        # otherwise what the record above says, less any word
+        # its end could not read.
         "frame Presence"
         "frame Patch"
         "frame Ended"
@@ -14413,20 +14421,24 @@ onLinux {
         # 725f8558, 18 mains on: `Frame` of
         # src/link/mod.rs is the same line for line,
         # 474 lines and 41 names. src/wire.rs gains
-        # 182 lines and loses 30, each read: no frame
-        # is added. What a node answers of a
+        # 182 lines and loses 30, each read: none of
+        # them adds an ask or an answer. What a node
+        # answers of a
         # session's return is read by hand (`read`
         # of `Returned`), so an entry that is no map
         # of words costs its session's words and no
         # other's, a word left out or said as null
         # is none said, and what went unread is kept
         # by its key for the asker to say (`Unread`),
-        # which nothing sends. A line a node keeps
-        # of a held session (`KeptHold`) gains
-        # `begins` and `cause`, each read as none
-        # where a later build says a word this one
-        # doesn't know (`word_or_none` of
-        # src/record.rs). The rest is tests. The
+        # in a field marked to be left out of what
+        # is written. A line a node keeps of a held
+        # session (`KeptHold`) gains `begins` and
+        # `cause`, each read as none where a later
+        # build says a word this one doesn't know
+        # (`word_or_none` of src/record.rs); what a
+        # build from before the lock makes of a line
+        # that has them was not read. The rest is
+        # tests. The
         # command asks for the zone's own folder in
         # place of the zone's name where that zone
         # isn't checked out here, the sprout names
@@ -14437,12 +14449,20 @@ onLinux {
         # which is what the lock was cut for. The
         # folder is this account's home joined with
         # the start's folder and the zone. By the
-        # read of the command's keeper at a later
-        # main, not by one made here, it goes to
-        # this machine's own node, which judges it
-        # as it does a folder its person names, and
-        # the machine that takes the sprout hears a
-        # rule's folder and a zone of plain steps. A
+        # read of the command's keeper at mycelium's
+        # 6df5b001, sixteen mains past this lock,
+        # not run and not made here, it goes to this
+        # machine's own node, which judges it as it
+        # does a folder its person names, and the
+        # machine that takes the sprout hears a
+        # rule's folder and a zone of plain steps.
+        # By the comment over `zones_own_folder` a
+        # node from before the cure moves such a
+        # folder with its zone; no run here put this
+        # command to a node of an older main. Core's
+        # portal runs this command with a need for
+        # its sprouts (modules/portal/src/sprout.rs),
+        # so it is cured with it. A
         # sprout naming no machine and no need is
         # not so asked, and core's launcher builds
         # its own sprout for the node (`request_of`
@@ -14450,8 +14470,9 @@ onLinux {
         # no command, so neither is cured by this
         # lock.
         # The rest of what src/main.rs changes, 49
-        # lines in and 22 out in all, names its
-        # examples anew. src/carry, 44 in and 21
+        # lines in and 22 out in all and each read,
+        # names its examples anew. src/carry, 44 in
+        # and 21
         # out, was read in its changed lines: a kept
         # carry's word of where its failure arose
         # gains `unplaced`, which by its comment a
@@ -14472,15 +14493,17 @@ onLinux {
         # that moves the lock and its head: the gate
         # passed; vm-desktop-moves-keep-their-window,
         # 4 passed, whole, once, ahead of the merge;
-        # no other VM test ran ahead of it. Those
-        # runs say core's own cases pass at the
-        # lock; none was read for a case of what
-        # this record says the lock brings. The lock
-        # was named for commands, yet a machine that
-        # pins no node of its own starts its nodes
-        # as this build, and the far end of a link
-        # runs it (`pinned` of
-        # modules/mycelium/system.nix). No check of
+        # no other VM test ran ahead of it, and the
+        # rest were left to the net's round after
+        # the merge. Those two runs say the cases
+        # they hold pass at the lock; none was read
+        # for a case of what this record says the
+        # lock brings. The lock was named for
+        # commands, yet a machine whose `nodeFrom`
+        # names no build starts its nodes as this
+        # one (modules/mycelium/home.nix), and a
+        # link's key is pinned to run it (`pinned`
+        # of modules/mycelium/system.nix). No check of
         # core runs this command or that end against
         # a node of an older main. The change moved
         # no machine's node to that lock, and no Mac
@@ -15366,8 +15389,9 @@ onLinux {
         # `Frame::Secret`, `Request::Secret` and
         # `Response::Secret` finds fifteen lines at each,
         # the same counts in the same nine files; and of
-        # the lines of src the two differ in, none says
-        # `secret` or `Secret`. So the frame is made
+        # the lines of src the two differ in, those of
+        # src/wire.rs among them, none says `secret` or
+        # `Secret`. So the frame is made
         # nowhere outside tests still, the node's refusal
         # of every secret is as it was, and the command
         # still runs nowhere.
