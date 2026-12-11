@@ -595,6 +595,11 @@ areas sharing one would hide one from a reader:
   so is that of a carry one of whose starts placement here
   answered nowhere before the stop refused the next, and that of
   one whose start the limits pacing agents refused.
+- `back_listed.rs`: where a session its node still lists comes
+  back after its carry failed. A carry's line kept before it kept
+  the folder its session ran in names none, so the start that
+  brings the session back names none, and the row the node lists
+  gives the folder its presence says.
 - `named_before.rs`: a carry's start asked under a name an earlier
   ask went out by and was never answered. The first ask may have
   begun where it went, so the name stays one to ask again under

@@ -28157,6 +28157,8 @@ mod tests {
     mod named_before;
     // And a carry's start the person's stop refused where it was asked.
     mod stop_let_go;
+    // And where a session still listed comes back after its carry failed.
+    mod back_listed;
     mod stops;
     mod stops_asked;
     // And what a node told of idle lanes, kept past its own life.
