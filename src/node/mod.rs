@@ -28917,10 +28917,12 @@ impl<S: Store> Shared<S> {
         let nowhere = (asked.strict || agents) && folder == home;
         // One asked for no repository that a launcher runs as another
         // account has its own folder made there, within that launcher,
-        // where this machine declares how ([`cut::within_own`]); one
-        // whose tree is cut begins in the tree, and has none made.
+        // where this machine declares how ([`cut::within_own`]), and
+        // is answered that folder, which its holder can't stand in
+        // before it is made; one whose tree is cut begins in the tree,
+        // and has none made.
         let launching = (within, launched, theirs.1);
-        let (within, tree) =
+        let (within, tree, own) =
             cut::within_as_declared(declared.as_ref(), (&asked, nowhere), launching, named);
         // A sprout's folder was judged within its asker's tree, which the
         // asker writes, so the holder enters it only as it was judged.
@@ -28949,7 +28951,7 @@ impl<S: Store> Shared<S> {
             );
         }
         Ok(Response::Started(Started {
-            folder,
+            folder: own.map_or(folder, |own| home.join(own)),
             attach: start::attach_here(&self.realm, &held),
             machine,
             held,

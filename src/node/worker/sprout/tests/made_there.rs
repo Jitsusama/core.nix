@@ -249,3 +249,31 @@ async fn a_node_whose_own_account_runs_its_sessions_makes_the_folder_itself() {
         "and its launcher's words name no program to make one: {words:?}"
     );
 }
+
+// The asker of such a lane is answered the folder its launcher makes
+// for it, whole, under its sessions' home and by the name the
+// launcher's words carry, as it is where the node makes the folder
+// itself. Until 11 December 2026 it was answered the home the lane's
+// holder stands in, so `mycelium sprout` said the machine makes no
+// folder for work with no repository of a lane that began in one.
+#[tokio::test]
+async fn a_lane_whose_own_folder_its_launcher_makes_is_answered_that_folder() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut room, given, _) = a_room(dir.path(), "skiff");
+    let own = dir.path().join("own");
+    runs_apart(&mut room, Some(&own));
+    let home = dir.path().join("worker");
+    let started = sprouts_none(&room).await;
+    let words = within(&given);
+    let name = words.last().expect("the sprout's name");
+    assert_eq!(
+        started.folder,
+        home.join(crate::sprout::OWN_ROOT).join(name),
+        "the folder its launcher makes, by the name its words carry: {started:?}"
+    );
+    assert_eq!(
+        fs::read_dir(&home).expect("read").count(),
+        0,
+        "which the node itself still doesn't make"
+    );
+}
