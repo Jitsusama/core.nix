@@ -95,8 +95,12 @@ to judge after the merge (`tools/merge-net/src/ready/once.rs`, since
 on main until one is fixed forward or reverted, and each yes said this
 way is kept as a line of `left.jsonl` in the net's state folder.
 
-Only where main's moves share `flake.nix` or `flake.lock` with the
-change does `ready` build again,
+A few such heads are weighed as they were before that day: one sharing
+`flake.nix` or `flake.lock` with main's moves, or a list each change
+adds to beside another file; one whose change took a path away, which a
+file main moved may name; one whose own full run at the head failed or
+still goes; and any on a machine that doesn't build the checks' system.
+For those alone does `ready` build again,
 at what the head lands as, each check the earlier pass's run named, VM
 tests apart: one main's moves don't reach builds nothing, and nothing is
 taken in. The rest of this section is of that case.

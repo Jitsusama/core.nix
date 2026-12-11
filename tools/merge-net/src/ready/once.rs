@@ -24,21 +24,31 @@
 //! and break together stand red on main until one is fixed forward
 //! or reverted, found by the net's round after the merge, and a
 //! switch made before that round ends can carry such a main to a
-//! machine. Each yes said this way is kept as a line of `left.jsonl`
-//! under the net's state folder, with the main and what it moved, so
-//! a red main can be traced to one and they can be counted.
+//! machine. Each head that `ready` then said yes to this way is kept
+//! as a line of `left.jsonl` under the net's state folder, with the
+//! main and what it moved, so a red main can be traced to one and
+//! they can be counted; a head refused after it, as a draft is, keeps
+//! none.
 //!
-//! Still as before: a head git can't merge takes main in
-//! (`stale.rs`); so does one that shares the flake's own file or its
-//! lock with main's moves, which every check's derivation is read
-//! from, and whose pass is weighed at the merge as it was; and a list
-//! file both sides add to is judged by its own check (`lists.rs`).
-//! The way back is this file's call in `main.rs` taken out: what it
-//! steps over is all still there.
+//! Still as before, each weighed as it was (`overlap.rs`) or taking
+//! main in (`stale.rs`): a head git can't merge; one that shares the
+//! flake's own file or its lock with main's moves, which every
+//! check's derivation is read from; one that shares a list each
+//! change adds to beside another file, since a list is judged by its
+//! own check (`lists.rs`) and this builds none; one whose change took
+//! a path away, or where git didn't say, since a file main moved may
+//! name it, the one break of this kind that reads off git alone; one
+//! a full run of its own speaks for, which a run that failed or
+//! still goes does (`rerun::speaks`); and any head on a machine that
+//! doesn't build the checks' system, where no check that judges the
+//! whole tree would be built at all. The way back is this file's
+//! call in `main.rs` taken out: what it steps over is all still
+//! there.
 
 use std::fs;
 use std::io::Write;
 use std::path::Path;
+use std::process::ExitCode;
 
 use serde_json::json;
 
@@ -49,42 +59,54 @@ use crate::state::{State, now, short};
 /// change: the flake's own file and its lock.
 const THE_FLAKES: [&str; 2] = ["flake.nix", "flake.lock"];
 
-/// What `ready` says of the head `commit`, whose change passed at
-/// `checked` before origin's main, now `main`, moved `shared`, where
-/// that pass stands at the merge: git merges the two with no conflict
-/// and `shared` names neither of the flake's own files. `stands` says
-/// where the head stands against main. None where it doesn't stand, so
-/// what main moved is weighed as it was. A yes said this way is kept.
+/// What `ready` says, by `passes`, of the head `commit`, whose change
+/// passed at `checked` before origin's main, now `main`, moved
+/// `shared`, where that pass stands at the merge, as the module says.
+/// `stands` says where the head stands against main. None where the
+/// pass doesn't stand, so what main moved is weighed as it was. A yes
+/// is kept; a no that `passes` gave after it is not.
 pub fn says(
-    commit: &str,
-    main: &str,
-    checked: &str,
+    (commit, main, checked): (&str, &str, &str),
     shared: &[String],
     stands: &str,
-) -> Option<String> {
-    let clean = || crate::earlier::merged_tree(Path::new("."), main, commit).is_some();
-    let said = left_to_the_net(stands, checked, shared, &clean)?;
-    keep(
-        &State::from_env().root,
-        (commit, main, checked),
-        shared,
-        now(),
-    );
-    Some(said)
+    passes: &dyn Fn(&str) -> ExitCode,
+) -> Option<ExitCode> {
+    let here = Path::new(".");
+    // The cheapest first: a machine's own name, a file of the state
+    // folder, one diff, then the merge git makes in memory.
+    let builds_none = || !super::merged::builds_here();
+    let full_run = || crate::rerun::speaks(commit);
+    let took_away =
+        || super::overlap::parted(here, main, commit, true).is_none_or(|gone| !gone.is_empty());
+    let conflicts = || crate::earlier::merged_tree(here, main, commit).is_none();
+    let ends: [&dyn Fn() -> bool; 4] = [&builds_none, &full_run, &took_away, &conflicts];
+    let said = left_to_the_net(stands, checked, shared, &ends)?;
+    let answer = passes(&said);
+    if answer == ExitCode::SUCCESS {
+        keep(
+            &State::from_env().root,
+            (commit, main, checked),
+            shared,
+            now(),
+        );
+    }
+    Some(answer)
 }
 
-/// [`says`], `clean` saying whether git merges the head onto main with
-/// no conflict, asked only where `shared` leaves the say standing.
+/// The words [`says`] hands on, or none where the pass doesn't stand:
+/// `shared` names one of the flake's own files or a list each change
+/// adds to, or one of `ends` says yes, each asked in turn and none
+/// after the first that does, nor any where `shared` ended it.
 fn left_to_the_net(
     stands: &str,
     checked: &str,
     shared: &[String],
-    clean: &dyn Fn() -> bool,
+    ends: &[&dyn Fn() -> bool],
 ) -> Option<String> {
-    let flakes = shared
+    let weighed = shared
         .iter()
-        .any(|file| THE_FLAKES.contains(&file.as_str()));
-    (!flakes && clean()).then(|| {
+        .any(|file| THE_FLAKES.contains(&file.as_str()) || crate::lists::list(file).is_some());
+    (!weighed && !ends.iter().any(|ends| ends())).then(|| {
         format!(
             "ready: {stands} and changed-checks built what it named at {}, the same \
              change; origin's main has since moved {}, which git merges with it and no \
@@ -99,15 +121,17 @@ fn left_to_the_net(
 /// Keep that the head `commit` was said to merge at `main` on its pass
 /// at `checked`, main having since moved `shared`, as a line of
 /// `left.jsonl` under `root` dated `at`. One that can't be kept is
-/// said, and the answer stands either way.
+/// said, and the answer stands either way. The line goes in one
+/// write, its end with it, so two asks at once keep a line each.
 fn keep(root: &Path, (commit, main, checked): (&str, &str, &str), shared: &[String], at: u64) {
     let line = json!({
         "at": at, "head": commit, "main": main, "passed_at": checked, "moved": shared,
     });
+    let line = format!("{line}\n");
     let file = root.join("left.jsonl");
     let added = fs::create_dir_all(root)
         .and_then(|()| fs::OpenOptions::new().create(true).append(true).open(&file))
-        .and_then(|mut file| writeln!(file, "{line}"));
+        .and_then(|mut file| file.write_all(line.as_bytes()));
     if let Err(why) = added {
         eprintln!(
             "merge-net: a pass left standing over what main moved wasn't kept in {}: {why}",
@@ -132,7 +156,7 @@ mod tests {
     #[test]
     fn a_pass_stands_where_git_merges_with_no_conflict_and_the_net_is_named() {
         let shared = owned(&["modules/a/checks.nix", "modules/a/b.rs"]);
-        let said = left_to_the_net(STANDS, "cccccccccccccccc", &shared, &|| true)
+        let said = left_to_the_net(STANDS, "cccccccccccccccc", &shared, &[&|| false, &|| false])
             .expect("a head git merges with no conflict was sent to weigh main's moves");
         assert_eq!(
             said,
@@ -146,35 +170,53 @@ mod tests {
     }
 
     #[test]
-    fn a_head_git_cannot_merge_is_left_to_take_main_in() {
+    fn any_end_leaves_the_head_to_be_weighed_and_none_is_asked_after_it() {
         let shared = owned(&["modules/a/b.rs"]);
-        let said = left_to_the_net(STANDS, "cccccccccccccccc", &shared, &|| false);
-        assert_eq!(said, None, "a conflict was said to merge: {said:?}");
+        for ending in 0..3 {
+            let asked = Cell::new(0);
+            let end = |at: usize| {
+                asked.set(asked.get() + 1);
+                at == ending
+            };
+            let ends: [&dyn Fn() -> bool; 3] = [&|| end(0), &|| end(1), &|| end(2)];
+            let said = left_to_the_net(STANDS, "cccccccccccccccc", &shared, &ends);
+            assert_eq!(said, None, "end {ending} said yes and the pass stood");
+            assert_eq!(
+                asked.get(),
+                ending + 1,
+                "an end was asked after end {ending} had said yes, or one before it wasn't"
+            );
+        }
     }
 
     #[test]
-    fn the_flakes_own_files_end_the_say_and_git_is_never_asked() {
-        for flake in THE_FLAKES {
+    fn the_flakes_own_files_and_a_list_end_the_say_and_nothing_is_asked() {
+        for weighed in [
+            "flake.nix",
+            "flake.lock",
+            "check-descriptions/a-check.nix",
+            "tests/rules/a-rule-waiting/an-entry.nix",
+        ] {
             let asked = Cell::new(false);
-            let clean = || {
+            let end = || {
                 asked.set(true);
-                true
+                false
             };
-            let shared = owned(&["modules/a/b.rs", flake]);
-            let said = left_to_the_net(STANDS, "cccccccccccccccc", &shared, &clean);
+            let shared = owned(&["modules/a/b.rs", weighed]);
+            let said = left_to_the_net(STANDS, "cccccccccccccccc", &shared, &[&end]);
             assert_eq!(
                 said, None,
-                "a pass stood over main's move of {flake}: {said:?}"
+                "a pass stood over main's move of {weighed}: {said:?}"
             );
             assert!(
                 !asked.get(),
-                "git was asked to merge over main's move of {flake}"
+                "git was asked after over main's move of {weighed}"
             );
         }
         // A file of the same name deeper in the tree is a crate's or a
         // module's own, and ends nothing.
         let shared = owned(&["tools/x/flake.lock"]);
-        let said = left_to_the_net(STANDS, "cccccccccccccccc", &shared, &|| true);
+        let said = left_to_the_net(STANDS, "cccccccccccccccc", &shared, &[&|| false]);
         assert!(said.is_some(), "a far flake.lock ended the say");
     }
 

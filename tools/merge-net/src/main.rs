@@ -554,8 +554,9 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             }
             // A pass stands at a merge git makes with no conflict, and
             // the net judges the two together (`ready/once.rs`).
-            if let Some(said) = ready::once::says(commit, main, &checked, &shared, &stands) {
-                return Ok(passes(&said));
+            let at = (commit, main, checked.as_str());
+            if let Some(said) = ready::once::says(at, &shared, &stands, &passes) {
+                return Ok(said);
             }
             // What main moved is weighed here, at the merge, where that
             // weighs what a run at a head that took main in would
