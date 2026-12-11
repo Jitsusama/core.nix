@@ -178,11 +178,15 @@ fn given_back() {}
 
 /// Whether what is sent is the cell's Escape, which cancels what pi
 /// is doing: Escape alone, or as a terminal asked to tell its keys
-/// apart spells it, pressed, held or let go.
+/// apart spells it, pressed, held or let go. One spelt with another
+/// key beside it, a colon after its number, is read as anything
+/// else sent is: no terminal the window asks spells Escape so.
 fn cancels(sent: &[u8]) -> bool {
-    let told = sent.strip_prefix(b"\x1b[27");
-    let told = told.and_then(|rest| rest.strip_suffix(b"u"));
-    sent == [0x1b] || told.is_some_and(|rest| rest.is_empty() || rest.starts_with(b";"))
+    match sent {
+        [0x1b] => true,
+        [0x1b, b'[', b'2', b'7', told @ .., b'u'] => told.first().is_none_or(|next| *next == b';'),
+        _ => false,
+    }
 }
 
 impl<Out: Write> Window<Out> {
