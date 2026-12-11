@@ -160,6 +160,8 @@ cell's session back, `:ls` says of its buffer that it waits to start and
 which takes the portal reading what the node says of a session's return;
 unless `:Sprout ++in=`, the letters of a zone's last step and Tab write
 that zone after `++in=` on the line itself, which is left with nothing run;
+unless `:Sprout`, the first letters of a folder of his home and Tab write
+that folder bare, as the line reads one said first, with no `++in=`;
 unless `:Sprout!`, some work and Return have the row under the line ask
 where it begins before the node's command is asked;
 unless letters no place holds have the line say no place matches them,
@@ -340,6 +342,11 @@ NAMES_A_PLACE = "reef"
 PLACE = "//system/reef"
 # What opens a `:Sprout` line that names its place itself.
 SPROUTS_IN = ":Sprout ++in="
+# A `:Sprout` line, typed on one already begun, that opens on a folder of
+# his home with nothing before it, and the one such folder the stand-in
+# lists, as Tab writes it.
+SPROUTS_AT_HOME = "Sprout ~/s"
+AT_HOME = ":Sprout ~/src/core.nix"
 BEGINS_WITH_IT = "//system/reef-build"
 SPROUTED = "\u03c0 - Tidy the Old Room - core.nix"
 # What `:Looks` lists of that work's session once it is among the cells,
@@ -2059,8 +2066,8 @@ def to_a_place_asked_for(desk: Desk, pictures: Path) -> None:
     The row under the line asks where. Letters no place holds have the line say so, the
     place named whole is listed over the one that only begins with what's typed, Tab writes
     that first one, and Return starts the work in it. Before any of it, the same places are
-    listed over a `:Sprout` line that names one as it's typed, and Tab finishes it there;
-    that line is then left with nothing run.
+    listed over a `:Sprout` line that names one as it's typed, and Tab finishes it there,
+    a folder of his home bare; that line is then left with nothing run.
     """
     held, shows = desk.held, desk.shows
 
@@ -2082,6 +2089,16 @@ def to_a_place_asked_for(desk: Desk, pictures: Path) -> None:
         "Tab hadn't written, on a :Sprout line, the place the prompt lists first",
     )
     shot(pictures, "30b5-a-place-on-the-sprout-line")
+    press(*CTRL_U)
+    # A folder of his home said first is a place to the line, so Tab
+    # writes it bare: he typed no `++in=` and is shown none to remember.
+    press(SPROUTS_AT_HOME)
+    press("-k", "Tab")
+    held(
+        lambda: under(desk.listening) == AT_HOME,
+        "Tab hadn't written a folder of his home bare on a :Sprout line",
+    )
+    shot(pictures, "30b6-a-home-folder-written-bare")
     press(*CTRL_U)
     press("-k", "BackSpace")
     held(lambda: desk.opens(NORMAL), "a :Sprout line emptied and erased hadn't given Normal")
