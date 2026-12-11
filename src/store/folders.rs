@@ -3667,13 +3667,16 @@ fn asked_for(folder: &Folder, name: &str) -> Option<Value> {
 /// look after it gave for the name; a look the folder fails gives
 /// none. So a true presence written whole between two of the
 /// looks, which a volume that folds case lets be asked for under
-/// other letters, is still found by the other two, and nothing is
-/// believed on doubt. Where nothing folds, the looks give one
-/// file for both names only where a rename moved it from the one
-/// to the other between them, which takes the leave to write the
-/// session's own file. A closed folder's looks are as they were:
-/// each answers of the copy the node keeps of that name where it
-/// keeps one.
+/// other letters, is still found by the other two. Where nothing
+/// folds, the looks give one file for both names only where that
+/// file came to stand under the other name between them: by a
+/// rename, by a second name given it and its first taken away, or
+/// by the one removed and the other made in its number. Each
+/// takes the leave to write the session's own file. The words
+/// then believed are those read before the looks, which no look
+/// ties to the file found. A closed folder's looks are as they
+/// were: each answers of the copy the node keeps of that name
+/// where it keeps one.
 ///
 /// Its `machine` and `session` are each a word; a session that is
 /// no name the mesh gives has no file, so it stands for none under
@@ -3719,7 +3722,7 @@ fn stands_for_no_session(folder: &Folder, name: &str, body: &Value) -> bool {
 /// one link, that `first` or `again` is. Anything else is another:
 /// another file or none under either name, a second link, or a
 /// look the folder fails, as it fails one at a link or a folder.
-fn another_file(
+pub(super) fn another_file(
     first: io::Result<Option<Stamp>>,
     own: io::Result<Option<Stamp>>,
     again: io::Result<Option<Stamp>>,

@@ -76,6 +76,18 @@ impl Stamp {
     /// asked for by, so a folder that folds its names answers two
     /// of them so; a second link gives two names one file too, and
     /// is two entries, not one.
+    ///
+    /// Exactly the one link is asked of each, where a read refuses
+    /// a file only for more than one. A count of none, which a
+    /// volume that counts no links gives, as does a look that
+    /// caught a file as its last name went, can't say the file has
+    /// no second name, so it is no entry here. That errs towards a
+    /// session's own file not found under other letters on such a
+    /// volume, never towards one believed.
+    ///
+    /// An inode is a number, and the two stamps are of two moments:
+    /// a file removed between them may leave its number to one made
+    /// after, which this answers as the same.
     #[must_use]
     pub fn same_file(&self, other: &Self) -> bool {
         self.inode == other.inode && self.names == 1 && other.names == 1
