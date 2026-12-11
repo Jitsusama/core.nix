@@ -21,7 +21,9 @@
   read before anything asks; and an ask he put off that the daemon says is put off no longer
   is asked of it again by that name, once, as its records move and nothing else does, and
   one raised anew under another is not, nor one whose session he has been to since, and one
-  the daemon wasn't there to hear is asked again once it next says anything;
+  the daemon wasn't there to hear is asked again once it next says anything; and a want's
+  line is said as the daemon serves it, whatever the address's case, and as none where it
+  serves none;
   and Super+S's thread's key on one running on another machine with no window here opens the
   Portal on it under an app id of its address, raises that window at a second press rather
   than open another, and joins it as any Go To does where no Portal is installed; and a Go

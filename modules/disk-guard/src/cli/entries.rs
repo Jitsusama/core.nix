@@ -117,14 +117,7 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
                     .map_or("walks", |(name, _)| name.as_str())
                     .to_owned(),
                 if all > 0 { size(all) } else { String::new() },
-                format!(
-                    "{} roots, {} folders spared{}",
-                    entry["walked"].as_u64().unwrap_or(0),
-                    entry["spared"].as_u64().unwrap_or(0),
-                    entry["unread"]
-                        .as_u64()
-                        .map_or_else(String::new, |unread| format!(", {unread} unread")),
-                ),
+                surveyed_how(entry),
             ]
         }
         // A rest frees nothing, so its size is left empty; its kind says
@@ -163,4 +156,22 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
             entry.to_string(),
         ],
     }
+}
+
+/// How a survey went, as its row says: the roots it walked, the folders
+/// it spared, those it couldn't read where there were any, and, of a
+/// guard's first, what it sized again that the guard before never kept.
+fn surveyed_how(entry: &Value) -> String {
+    let also = |key: &str, said: &str| {
+        entry[key]
+            .as_u64()
+            .map_or_else(String::new, |count| format!(", {count} {said}"))
+    };
+    format!(
+        "{} roots, {} folders spared{}{}",
+        entry["walked"].as_u64().unwrap_or(0),
+        entry["spared"].as_u64().unwrap_or(0),
+        also("unread", "unread"),
+        also("sized_unkept", "sized again for want of a kept size"),
+    )
 }

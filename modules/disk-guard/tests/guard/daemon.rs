@@ -135,6 +135,7 @@ impl Home {
 
     pub(crate) fn places(&self) -> Places {
         Places {
+            boot: None,
             state: self.root.join("state"),
             status: Some(self.root.join("status.json")),
             processes: self.root.join("proc"),

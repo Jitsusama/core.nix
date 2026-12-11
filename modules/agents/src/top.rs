@@ -507,6 +507,7 @@ mod tests {
                 keep: 3,
             }],
             note: String::new(),
+            asked: String::new(),
             depth,
             orchestrates: false,
             gone: false,

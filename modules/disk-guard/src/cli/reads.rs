@@ -508,6 +508,7 @@ fn reading(env: &Env) -> Places {
     Places {
         state: env.state.clone(),
         status: None,
+        boot: env.boot.clone(),
         processes: env.processes.clone(),
         system: Some(env.system_socket.clone()),
         running: running(),
@@ -573,7 +574,8 @@ pub(super) fn plan(
     let json = context.format().is_json();
     let mut guard = Guard::new(config, &reading(env)).map_err(failed)?;
     let tick = crate::sys::tick().map_err(failed)?;
-    if !json && (fresh || crate::surveyed::load(&env.state).is_none()) {
+    let kept = || crate::surveyed::load(env.boot.as_deref(), &env.state);
+    if !json && (fresh || kept().is_none()) {
         // Said first, since the walk takes minutes on a full machine and
         // a plan that says nothing meanwhile looks hung.
         writeln!(

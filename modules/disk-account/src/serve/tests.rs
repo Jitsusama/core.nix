@@ -36,6 +36,8 @@ fn places(root: &Path) -> Env {
         system_status: root.join("system-status.json"),
         system_socket: root.join("system.sock"),
         processes: root.join("proc"),
+        boot: None,
+        system_boot: None,
     }
 }
 
