@@ -66,15 +66,20 @@ in
     # holds back: it names whole fields, and each is passed as the daemon
     # told it, whatever is inside. So what it leaves out is the path asked
     # of, should a daemon tell one, and the swap files, which the page draws
-    # nothing from. Keeping places out of the rest is the daemon's to do,
+    # nothing from. A record's key it always passes, whatever this list
+    # names, and the key is `disk-account:` then the disk's mount, which the
+    # page draws where it says which disk it shows: the one place a record
+    # tells, and so a mount under an account's folder would carry that
+    # folder's name. Keeping places out of the rest is the daemon's to do,
     # and it lands apart from this page with the tests of it: it tells no
-    # path, no class's roots and no folder's or root's own name, the count's
-    # notes as how many they are and unread budgets as a yes or no, where
-    # the command's answer holds a path in each. What it does tell by name
-    # is what a machine declares, its classes and its kinds of root, and the
-    # kernel's names for its drives. The page for its part reads no field
-    # that would hold a place, so a daemon that told one would have it on
-    # the feed and still not on the page, which its tests hold
+    # path but the mount its key names, no class's roots and no folder's or
+    # root's own name, the count's notes as how many they are and unread
+    # budgets as a yes or no, where the command's answer holds a path in
+    # each, and a word that holds a slash as nothing. What it does tell by
+    # name is what a machine declares, its classes and its kinds of root,
+    # and the kernel's names for its drives. The page for its part reads no
+    # field that would hold a place, so a daemon that told one would have it
+    # on the feed and still not on the page, which its tests hold
     # (modules/disk-guard/site/tests).
     feeds.disk = {
       socket = cfg.diskAccount;
