@@ -109,7 +109,10 @@ impl<S: Store> Shared<S> {
     /// as its hold names it; or why that hold holds no such cell,
     /// which says nothing of the cell, and what it reads instead: the
     /// cell of the first presence standing here that the node stamped
-    /// with that wake, by the address that presence gives.
+    /// with that wake and that goes by an address
+    /// ([`crate::forage::is_address`]), by that address; one that goes
+    /// by its session's own id is passed over, since no call is said
+    /// with letters a presence wrote.
     fn lane(&self, wake: &str, cell: &str) -> Result<Reader, String> {
         let stamped = |presence: &Value| presence.get("wake").and_then(Value::as_str) == Some(wake);
         let held: Vec<_> = standing_here(&self.standing(), &self.machine)
@@ -119,17 +122,27 @@ impl<S: Store> Shared<S> {
         if let Some(here) = held.iter().find(|here| here.address == cell) {
             return Ok(Reader::Session(here.id.clone(), Proof::Named));
         }
-        Err(match held.first() {
-            Some(own) => format!(
+        let shaped = held
+            .iter()
+            .find(|here| crate::forage::is_address(&here.address));
+        Err(match (shaped, held.is_empty()) {
+            (Some(own), _) => format!(
                 "the hold that asks runs no cell that senses by that address: the same ask \
                  naming a cell it runs, `mycelium sensed --cell {}`, reads what that cell senses",
                 own.address
             ),
-            None => "the hold that asks runs no cell that senses by that address, and it runs \
+            (None, false) => "the hold that asks runs no cell that senses by that address, and no \
+                              cell it runs goes by an address a call can carry, so no call here \
+                              names one, nor is it the person's to do by hand: tell your \
+                              orchestrator, as a finding, that this hold's cells go by no address"
+                .to_owned(),
+            (None, true) => {
+                "the hold that asks runs no cell that senses by that address, and it runs \
                      none that senses here, so no read through it works, nor is it the person's \
                      to do by hand: tell your orchestrator, as a finding, that this hold runs no \
                      cell that senses"
-                .to_owned(),
+                    .to_owned()
+            }
         })
     }
 

@@ -644,15 +644,23 @@ fn holds(standing: &[store::Presence], machine: &str, session: Option<&str>, cel
 /// and what it reads instead: its own cell's, by the address the
 /// presences `standing` on `machine` give the first presence of it
 /// that senses here, the one its records are kept by. Never one the
-/// asker said.
+/// asker said, and never one that is no address
+/// ([`crate::forage::is_address`]): a cell that lists none goes by its
+/// session's own id, whose letters are the presence's word, and no
+/// call is said with them.
 fn not_its_cell(standing: &[store::Presence], machine: &str, session: &str) -> String {
     let standing = standing_here(standing, machine);
     match standing.iter().find(|here| here.id == session) {
-        Some(own) => format!(
+        Some(own) if crate::forage::is_address(&own.address) => format!(
             "the session that asks isn't the cell it names: a session reads what its own cell \
              senses, and the same ask naming its own, `mycelium sensed --cell {}`, reads it",
             own.address
         ),
+        Some(_) => "the session that asks isn't the cell it names, and its own cell goes by no \
+                    address a call can carry, so no call here names it, nor is it the person's \
+                    to do by hand: tell your orchestrator, as a finding, that this session's \
+                    cell goes by no address"
+            .to_owned(),
         None => "the session that asks isn't the cell it names, and no cell of this machine that \
                  senses is that session, so no read here works for it, nor is it the person's to \
                  do by hand: tell your orchestrator, as a finding, that this session stands as \
