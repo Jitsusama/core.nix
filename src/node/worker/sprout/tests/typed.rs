@@ -8,14 +8,18 @@ use super::*;
 
 /// Says in the record of the hold `5e551011` under `dir` how many
 /// terminals are `joined` to it, and since when none is where `since`
-/// names a time, as its holder would.
+/// names a time, as its holder would: whole, through a file beside
+/// it renamed into place, so a node that reads the record meanwhile
+/// reads it as it was or as it is, never emptied.
 fn stands(dir: &Path, joined: u32, since: Option<&str>) {
     let record = dir.join("held").join("5e551011.json");
+    let staged = record.with_file_name(".5e551011.json.tmp");
     let kept = fs::read(&record).expect("its record");
     let mut said: Value = serde_json::from_slice(&kept).expect("a record");
     said["joined"] = json!(joined);
     said["unjoined_since"] = json!(since);
-    fs::write(&record, said.to_string()).expect("its record is written");
+    fs::write(&staged, said.to_string()).expect("its record is written");
+    fs::rename(&staged, &record).expect("its record is put in place");
 }
 
 /// Says in the stand-in for `/proc` under `dir` what the kernel says
