@@ -146,7 +146,9 @@ impl Modes {
     /// hand the cell the keys, a count typed before one kept for it;
     /// Return, which would give the cell the keys too, is refused;
     /// and every other key is normal's, the cursor it moves taking
-    /// the selection's end with it.
+    /// the selection's end with it. `I` and `A` are normal's so, and
+    /// give the cell the keys, which ends the selection, as his
+    /// editor's end one and type (Neovim 0.12.6, `vlIX` and `VAX`).
     pub(super) fn selecting(&mut self, key: &KeyEvent, now: Instant, span: Span) -> Vec<Does> {
         // A key waiting for its second, the leader among them, is
         // finished as normal finishes it.
@@ -186,13 +188,6 @@ impl Modes {
                 let count = self.count.take();
                 self.waits_on(way, count, now);
                 return vec![];
-            }
-            // His editor's I and A end a selection and begin typing
-            // (Neovim 0.12.6, `vlIX` and `VAX`), so here they end
-            // it and the keys are the cell's.
-            KeyCode::Char('I' | 'A') if plain => {
-                self.selects = None;
-                self.gives(key.code, now)
             }
             KeyCode::Enter if plain => {
                 self.note = Some(self.not_here(&named(key.code, control, plain)));
