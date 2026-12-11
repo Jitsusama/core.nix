@@ -1382,15 +1382,34 @@ fn a_window_behind_its_terminal_ends_on_a_join_that_ended_as_a_release_does() {
     let mut window = Window::on(behind(dir.path(), &join));
 
     let first = window
-        .said_before("behind: ended with ")
+        .said_before("behind: ended with 3\r\n")
         .unwrap_or_default();
     assert!(
         first.contains("its join ended with 3, which is how the host says so.\r\n"),
-        "it says why it ends before it does: {first:?}"
+        "it says why it ends, then ends as its join did, stopped by nothing: {first:?}, then {:?}",
+        window.said
     );
+    assert_eq!(window.ends(), Some(0), "and its shell after it");
+}
+
+// Our council 000017 of 11 December 2026 (F11, F20): the case above
+// held nothing under a shell that runs none of its words behind its
+// terminal, where a join that dropped what was typed would have
+// ended as one that dropped nothing. This holds `behind` to what it
+// says of itself: a command that sets the terminal from behind it
+// is stopped there, by the signal a terminal sends for that, the
+// 22nd.
+#[test]
+fn a_command_behind_its_terminal_is_stopped_where_it_sets_that_terminal() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut sets = Command::new("stty");
+    sets.arg("-echo");
+
+    let mut window = Window::on(behind(dir.path(), &sets));
+
     assert!(
-        window.says("3\r\n"),
-        "it ended as its join did, stopped by nothing: {:?}",
+        window.says("behind: ended with 150\r\n"),
+        "stopped for setting it, which a shell says as 128 and 22: {:?}",
         window.said
     );
     assert_eq!(window.ends(), Some(0), "and its shell after it");
@@ -2457,21 +2476,34 @@ fn a_control_byte_that_says_nothing_closes_no_window_that_stays() {
 }
 
 /// Answers each ask at `socket` as a node listing Harbour work, held
-/// on skiff as 5e55, does, but for a join's word of its window: that
-/// is answered as heard and kept, its line sent on the first channel
-/// this hands back, and the second told once its connection closes.
+/// on skiff as 5e55, does, but for a join's word of its window
+/// ([`node_hearing_windows_of`]).
 fn node_hearing_windows(socket: &Path) -> (mpsc::Receiver<String>, mpsc::Receiver<()>) {
+    node_hearing_windows_of(
+        socket,
+        &serde_json::json!([{
+            "id": "0e50",
+            "address": "HARBOR",
+            "machine": "skiff",
+            "title": "Harbour work",
+            "groups": [],
+            "state": "idle",
+            "held": "5e55",
+            "at": "2026-11-16T10:00:00Z",
+        }]),
+    )
+}
+
+/// Answers each ask at `socket` as a node listing `sessions` does,
+/// but for a join's word of its window: that is answered as heard
+/// and kept, its line sent on the first channel this hands back, and
+/// the second told once its connection closes.
+fn node_hearing_windows_of(
+    socket: &Path,
+    sessions: &serde_json::Value,
+) -> (mpsc::Receiver<String>, mpsc::Receiver<()>) {
     let listener = UnixListener::bind(socket).expect("the node's socket");
-    let reply = listing(&serde_json::json!([{
-        "id": "0e50",
-        "address": "HARBOR",
-        "machine": "skiff",
-        "title": "Harbour work",
-        "groups": [],
-        "state": "idle",
-        "held": "5e55",
-        "at": "2026-11-16T10:00:00Z",
-    }]));
+    let reply = listing(sessions);
     let (tell, heard) = mpsc::channel();
     let (tell_closed, closed) = mpsc::channel();
     std::thread::spawn(move || {
@@ -2545,4 +2577,165 @@ fn a_join_tells_the_node_here_its_window_for_as_long_as_it_joins() {
         closed.recv_timeout(Duration::from_secs(30)).is_ok(),
         "the word goes as the join ends"
     );
+}
+
+/// A hold Harbour work stood in before skiff booted, and the hold it
+/// stands in since.
+const WAS: &str = "0e500e50";
+const NOW: &str = "7bf12940";
+
+/// Harbour work as a node lists it on `on` in the hold `held`, having
+/// stood in [`WAS`] before, joined from a terminal here by `attach`.
+fn harbour_work_back(on: &str, held: &str, attach: Option<&[&str]>) -> serde_json::Value {
+    serde_json::json!({
+        "id": "0e50",
+        "address": "HARBOR",
+        "machine": on,
+        "title": "Harbour work",
+        "groups": [],
+        "state": "idle",
+        "held": held,
+        "held_before": [WAS],
+        "at": "2026-11-16T10:00:00Z",
+        "attach": attach,
+    })
+}
+
+/// The words a node serves that join the hold `held` on `on` from a
+/// terminal here by SSH to skiff.
+fn served_by_ssh<'a>(on: &'a str, held: &'a str) -> Vec<&'a str> {
+    let mut words = vec!["mycelium", "--realm", "work", "attach", "--on", on, held];
+    words.extend(["--", "ssh", "-t", "--", "skiff", "mycelium"]);
+    words.extend(["--realm", "work", "attach", held]);
+    words
+}
+
+/// An `ssh` in `dir` that keeps the words it was given and runs those
+/// past `-t -- MACHINE` as that machine would; and a `mycelium` there
+/// that finds nothing held as [`WAS`], ending 1 as a join of a hold
+/// that is gone does, and joins any other hold by saying so, saying
+/// after it the line typed at it, and ending well.
+fn stand_ins_holding_it_no_more(dir: &Path) {
+    stand_ins_ending(dir, 0, "exit 255");
+    program(
+        dir,
+        "mycelium",
+        "case \"$*\" in\n\
+         *0e500e50) echo 'mycelium: nothing is held as 0e500e50' >&2; exit 1;;\n\
+         esac\n\
+         echo \"joined by $*\"\n\
+         read typed\n\
+         echo \"heard $typed\"\n\
+         exit 0\n",
+    );
+}
+
+// A join by the id of a hold its session stands in no more ends its
+// window with the join's code, and joins no other hold, wherever its
+// node's listing is not one row alone, on the machine joined, saying
+// words that join the hold that row stands in: two rows that say the
+// hold, a row of another machine, though its words join a hold on
+// the machine joined, a row that says no words, a row
+// whose words join another hold, a row listed in the hold still
+// beside the one that says it, and a row held as what no holder
+// names a hold.
+#[test]
+fn a_window_on_a_hold_gone_ends_where_no_one_row_there_says_words_that_join_its_hold() {
+    let second = serde_json::json!({
+        "id": "0e51",
+        "address": "HARBR2",
+        "machine": "skiff",
+        "title": "Harbour work too",
+        "groups": [],
+        "state": "idle",
+        "held": "9c9c9c9c",
+        "held_before": [WAS],
+        "at": "2026-11-16T10:00:00Z",
+        "attach": served_by_ssh("skiff", "9c9c9c9c"),
+    });
+    let listings = [
+        serde_json::json!([
+            harbour_work_back("skiff", NOW, Some(&served_by_ssh("skiff", NOW))),
+            second
+        ]),
+        serde_json::json!([harbour_work_back(
+            "tern",
+            NOW,
+            Some(&served_by_ssh("skiff", NOW))
+        )]),
+        serde_json::json!([harbour_work_back("skiff", NOW, None)]),
+        serde_json::json!([harbour_work_back(
+            "skiff",
+            NOW,
+            Some(&served_by_ssh("skiff", "9c9c9c9c"))
+        )]),
+        serde_json::json!([
+            {
+                "id": "0e4f",
+                "address": "HARBR0",
+                "machine": "skiff",
+                "title": "Harbour work, ended",
+                "groups": [],
+                "state": "ended",
+                "held": WAS,
+                "at": "2026-11-16T10:00:00Z",
+            },
+            harbour_work_back("skiff", NOW, Some(&served_by_ssh("skiff", NOW)))
+        ]),
+        serde_json::json!([harbour_work_back(
+            "skiff",
+            "7b.f1",
+            Some(&served_by_ssh("skiff", "7b.f1"))
+        )]),
+    ];
+    for listed in listings {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        stand_ins_holding_it_no_more(dir.path());
+        let node = dir.path().join("work.sock");
+        node_listing(&node, &listed);
+
+        let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", WAS]));
+
+        assert_eq!(window.ends(), Some(1), "as its join ended: {listed}");
+        assert!(
+            window.said.contains("nothing is held as 0e500e50") && !window.said.contains("Joining"),
+            "what the join said, and nothing of another hold: {:?}",
+            window.said
+        );
+        assert_eq!(
+            asked(dir.path()).lines().count(),
+            1,
+            "one try, of the hold it named: {listed}"
+        );
+    }
+}
+
+// Nobody at its terminal, a join by the id of a hold its session
+// stands in no more ends with the join's code, whatever its node
+// lists: it asks the node nothing of a session then, as ever.
+#[test]
+fn a_join_nobody_is_at_of_a_hold_gone_ends_with_its_code_whatever_its_node_lists() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_holding_it_no_more(dir.path());
+    let node = dir.path().join("work.sock");
+    node_listing(
+        &node,
+        &serde_json::json!([harbour_work_back(
+            "skiff",
+            NOW,
+            Some(&served_by_ssh("skiff", NOW))
+        )]),
+    );
+
+    let joined = attaching(dir.path(), &node, &["--on", "skiff", WAS])
+        .output()
+        .expect("mycelium runs");
+
+    assert_eq!(joined.status.code(), Some(1), "as its join ended");
+    let said = String::from_utf8_lossy(&joined.stderr);
+    assert!(
+        said.contains("nothing is held as 0e500e50") && !said.contains("Joining"),
+        "what the join said, and nothing of another hold: {said}"
+    );
+    assert_eq!(asked(dir.path()).lines().count(), 1, "one try");
 }
