@@ -1091,6 +1091,18 @@ impl Joined {
             *stood = Some(Stood::on(screen, &self.bare));
             return false;
         }
+        *stood = Some(Stood {
+            cleared: Some(cleared),
+            found: self.puts_early(screen, was, seen),
+            ..was
+        });
+        true
+    }
+
+    /// Puts him on his line before the cell has drawn as many lines
+    /// as stood above what he was shown, the once: how far down the
+    /// talk that left him, or nothing while no row there is his.
+    fn puts_early(&self, screen: &mut Term<Listener>, was: Stood, seen: Stood) -> Option<i64> {
         // His own line may be on the screen before as many lines are
         // above what was shown, and is all there'll be of it where
         // the talk is drawn again shorter than it was under a view
@@ -1117,7 +1129,7 @@ impl Joined {
         // window's first row whenever a session folded a long
         // block away over what he was reading.
         let there = row <= drawn;
-        let found = was.found.or_else(|| {
+        was.found.or_else(|| {
             if there {
                 was.put(screen, seen.off, self.keeps);
                 self.finds(screen, was);
@@ -1125,13 +1137,7 @@ impl Joined {
                 return None;
             }
             Some(Stood::on(screen, &self.bare).down())
-        });
-        *stood = Some(Stood {
-            cleared: Some(cleared),
-            found,
-            ..was
-        });
-        true
+        })
     }
 
     /// Begins a selection of a kind on the square the window's own
