@@ -2558,6 +2558,75 @@ printf '%s\n' '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' > tests/to.
 commit 'refactor(tests): move the case under one that is not run'
 expect 0 from-under to-under "Cases that only changed file: 1." \
   "an attribute over the test before it is no word of a case that moves"
+# Where the two readings of attributes part, a case is in the
+# same words only where each says so, whichever side they part
+# on. `parted NAME WHY LINES... -- LINES...` lays the first lines
+# over the test BASE holds and the others over it where HEAD
+# moves it.
+parted() {
+  local name=$1 why=$2 was=()
+  shift 2
+  while [[ $1 != -- ]]; do
+    was+=("$1")
+    shift
+  done
+  shift
+  git checkout -q -b "from-${name}" main
+  printf '%s\n' "${was[@]}" '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' \
+    > tests/from.rs
+  echo 'plain weak calm still spare upper twin' > src/lib.rs
+  commit 'feat(tests): one stands under lines read two ways'
+  git checkout -q -b "to-${name}" "from-${name}"
+  printf '%s\n' 'mod a {' '}' > tests/from.rs
+  printf '%s\n' "$@" '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' > tests/to.rs
+  commit 'refactor(tests): move a case under other lines'
+  judged "from-${name}" "to-${name}" "prove nothing of HEAD's change: upper" "${why}"
+  unsaid "from-${name}" "to-${name}" "moved, the same words in another file" \
+    "and it is not said as moved"
+}
+# On BASE's side: an `#[ignore]` that stood in a comment there,
+# which the first reading took for the test's, is no word BASE's
+# test held, so a case that gains the true one as it moves is a
+# test added.
+parted seemed "a case that gains what only seemed its attribute on BASE is a test added" \
+  '/* a */ #[allow(unused)] /* was' '#[ignore] // */ use std::fmt;' \
+  -- '#[ignore] // */ use std::fmt;'
+# On the head's side, each way round: an attribute one reading
+# alone keeps over the one both keep is a word the case gained.
+parted first-more "a case that gains an attribute the first reading alone keeps is a test added" \
+  '#[ignore]' -- '#[should_panic]' '/* why "/*" so */ */' '#[ignore]'
+parted newer-more "and so is one that gains an attribute this reading alone keeps" \
+  '#[ignore]' -- '/* why */ #[should_panic]' '#[ignore]'
+# The same where the test stands: one that loses the comment that
+# held its seeming attribute, and so is no longer run, is named.
+git checkout -q -b seemed-here main
+printf '%s\n' '/* a */ #[allow(unused)] /* was' '#[ignore] // */ use std::fmt;' '#[test]' \
+  'fn upper() {' '    let _ = 1;' '}' > tests/seemed.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): one under a comment that seems its attribute'
+git checkout -q -b seemed-bared seemed-here
+printf '%s\n' '#[ignore] // */ use std::fmt;' '#[test]' 'fn upper() {' '    let _ = 1;' '}' \
+  > tests/seemed.rs
+commit 'test(tests): bare what seemed the attribute of one'
+echo 'plain weak calm still spare upper twin more' > src/lib.rs
+commit 'fix(src): hold more'
+expect 0 seemed-here seemed-bared "Tests that stood, changed: 1." \
+  "a test that stood and gains what only seemed its attribute is named"
+# A bracket the first reading left open over one test is shut at
+# that test's attribute: no line under the test is a word of the
+# next.
+git checkout -q -b from-open-over main
+printf '%s\n' '#[doc = "a ["]' '#[test]' 'fn twin() {' '    let _ = 7;' '}' 'fn helper() {}' \
+  '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' > tests/from.rs
+echo 'plain weak calm still spare upper twin' > src/lib.rs
+commit 'feat(tests): one stands under one whose string opens a bracket'
+git checkout -q -b to-open-over from-open-over
+printf '%s\n' '#[doc = "a ["]' '#[test]' 'fn twin() {' '    let _ = 7;' '}' 'fn helper() {}' \
+  > tests/from.rs
+printf '%s\n' '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' > tests/to.rs
+commit 'refactor(tests): move the case under the bracket'
+expect 0 from-open-over to-open-over "Cases that only changed file: 1." \
+  "a bracket the first reading left open over one test takes in no line of the next"
 # What one file leaves open over its last item is no word of the
 # next file's first test, whether that test opens its file or
 # stands under a line of it.
