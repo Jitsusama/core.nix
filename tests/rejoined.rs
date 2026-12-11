@@ -1306,6 +1306,41 @@ fn a_window_stays_on_a_session_still_running_whose_join_ended_and_return_joins_i
     );
 }
 
+// What runs in a window next reads a release by a join's ending with
+// 3 alone, as one whose pi host let the conversation go ends. A
+// window on such a join stayed while its node listed the session,
+// said Return joins it again, and kept the code from what started it
+// until a key (the lead's ruling of 11 December 2026). It ends at
+// once with 3, as a join on this machine does, one line said.
+#[test]
+fn a_window_closes_at_once_on_a_join_that_ended_as_a_release_does_and_says_so() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins(dir.path(), 0);
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    // Each line it may say first ends so: the one that says it
+    // closes, and the one that says what Return does at one that
+    // stays.
+    let first = window.said_before("again.\r\n").unwrap_or_default();
+    assert!(
+        first.ends_with(
+            "\r\u{1b}[KThe join on skiff ended with 3, which says its pi host let the \
+             conversation go back to plain pi, so this window isn't kept to join it "
+        ),
+        "it says why it closes, a line of its own, and offers no join again: {first:?}"
+    );
+    assert_eq!(
+        window.ends(),
+        Some(3),
+        "as its join ended, no key pressed: {:?}",
+        window.said
+    );
+    assert_eq!(asked(dir.path()).lines().count(), 1, "joined once");
+}
+
 // Round council-20261209T032200000-000021 (F2, F9): the key that closes
 // a window that stays was proved only on a terminal that hands Ctrl+C
 // on as a signal, and a join whose way dropped leaves it handing each

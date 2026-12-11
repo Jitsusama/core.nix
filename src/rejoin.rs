@@ -3783,6 +3783,43 @@ mod tests {
         assert_eq!(joining.keys, Some(VecDeque::new()), "Return was read once");
     }
 
+    /// What a window says as it closes on a join that ended with 3.
+    const RELEASED: &str = "The join on skiff ended with 3, which says its pi host let the \
+                            conversation go back to plain pi, so this window isn't kept to join \
+                            it again.";
+
+    // What runs in a window next reads a release by a join's ending
+    // with 3 alone, and a window that stayed on such a join kept the
+    // code from it: its session was listed still, so it said Return
+    // joins it again and ended with nothing until a key (the lead's
+    // ruling of 11 December 2026: a far join that ended 3 ends at
+    // once, as one on this machine does). On the code before this it
+    // stays, and the wait here ends the case.
+    #[tokio::test(start_paused = true)]
+    async fn a_join_that_ended_as_a_release_does_closes_at_once_and_says_so_once() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            ..Scripted::ending(&[(3, 0)])
+        };
+
+        let within = Duration::from_secs(3600);
+        let ended = tokio::time::timeout(
+            within,
+            rejoin("skiff", &mut joining, Waits::default(), never()),
+        )
+        .await;
+
+        let ended = ended.expect("never: it ends at once, its session listed or not");
+        assert_eq!(ended.expect("it ends"), 3, "as its join ended");
+        assert_eq!(
+            joining.told,
+            ["(reset)", RELEASED],
+            "one line, on a terminal put back, and no word of Return"
+        );
+        assert_eq!(joining.asked, 0, "its node is asked nothing of the session");
+        assert_eq!(joining.tried.len(), 1, "and it is joined no more");
+    }
+
     // A join nobody is at ends with 3 as with any code, saying
     // nothing and asking its node nothing: the code alone tells what
     // started it that its pi host let the conversation go.
