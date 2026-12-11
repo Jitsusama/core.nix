@@ -240,6 +240,9 @@ pub enum Answered {
     /// work, each a whole answer, with what he had typed and whether
     /// he went back from it: or why none can be offered.
     Places(String, bool, Result<Vec<String>, String>),
+    /// What could finish the place he had typed so far, to list and
+    /// write none, with what he had typed: or why none can be.
+    Fit(String, Result<Vec<String>, String>),
 }
 
 /// One thing asked of new work.
@@ -253,6 +256,8 @@ pub enum Sprouting {
     /// What could finish the place typed so far, and whether he
     /// went back from the line as typed.
     Places(String, bool),
+    /// What could finish the place typed so far, to list as typed.
+    Fit(String),
 }
 
 /// Starts the thread that has the node's command start new work,
@@ -274,10 +279,9 @@ pub fn sprouting(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Se
                 Answered::Sprouted(Box::new(from), new, started)
             }
             Sprouting::Places(typed, back) => {
-                let read = || Places::here(reach.asks());
-                let found = kept.with(read, |places| places.complete(&typed));
-                Answered::Places(typed, back, found.and_then(|found| found))
+                Answered::Places(typed.clone(), back, finish(&kept, &reach, &typed))
             }
+            Sprouting::Fit(typed) => Answered::Fit(typed.clone(), finish(&kept, &reach, &typed)),
             Sprouting::Find(started) => {
                 let sessions = node::holds(&reach.node).unwrap_or_default();
                 let holder = sprout::holder(&sessions, &started);
@@ -286,6 +290,13 @@ pub fn sprouting(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Se
         },
         answer,
     )
+}
+
+/// The places that could finish what he `typed` of one, the node's
+/// read the first time they're asked for: or why none can be said.
+fn finish(kept: &Kept, reach: &Reach, typed: &str) -> Result<Vec<String>, String> {
+    let read = || Places::here(reach.asks());
+    kept.with(read, |places| places.complete(typed))?
 }
 
 /// The work as the node is asked for it: a place he named is said
@@ -709,6 +720,7 @@ mod tests {
                 Answered::Sprouted(..) => "sprouted".to_owned(),
                 Answered::Held(..) => "held".to_owned(),
                 Answered::Places(..) => "places".to_owned(),
+                Answered::Fit(..) => "fit".to_owned(),
             };
             answer.send(said).expect("the test hears");
         });
