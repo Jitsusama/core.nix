@@ -126,27 +126,66 @@ ONE_WILL = (
 HOSTILE = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>"
 # The page's address made to name the disk at a mount, as a link to it does.
 NAMED_IN_THE_ADDRESS = "mount => { location.hash = `#disk=${encodeURIComponent(mount)}`; }"
-# The same, answering only once the page has heard the address change and a frame has
-# been drawn after it, with the address as it then stands: what the page made of the
-# name is on it by then, and no later address has drawn over it.
-HEARD_IN_THE_ADDRESS = """(mount) => new Promise((heard) => {
-  addEventListener("hashchange", () => requestAnimationFrame(() => heard(location.hash)), {
-    once: true,
-  });
-  location.hash = `#disk=${encodeURIComponent(mount)}`;
-})"""
+# The longest a move of the address may go unheard, in milliseconds: what an expect here
+# waits by default. It is the ceiling on a wait for an event and measures nothing: a move
+# the page hears answers as it is heard, and one it never hears fails its case in words,
+# where a promise nothing settles would hold the build until something outside ended it.
+UNHEARD_MS = 5000
+# What the two helpers under it wait by. It makes `move` and answers `answer` once the
+# page has heard its address change and a frame has been drawn after it. A move that
+# refuses, or that no such change and frame follow inside UNHEARD_MS, rejects instead,
+# saying what was `asked`, the address as it stands and how many entries the tab's
+# history holds.
+ONCE_HEARD = """(asked, move, answer) => new Promise((heard, refused) => {
+  const refuse = (why) => {
+    clearTimeout(unheard);
+    const stood = `the address is ${location.href} and the tab's history holds ${history.length}`;
+    refused(new Error(`${asked} was asked and ${why}: ${stood}`));
+  };
+  const unheard = setTimeout(
+    () => refuse("the page heard no change of address, with a frame after it, in UNHEARD_MS ms"),
+    UNHEARD_MS,
+  );
+  addEventListener("hashchange", () => requestAnimationFrame(() => {
+    clearTimeout(unheard);
+    heard(answer());
+  }), { once: true });
+  move(refuse);
+})""".replace("UNHEARD_MS", str(UNHEARD_MS))
+# The same as NAMED_IN_THE_ADDRESS, answering only once the page has heard the address
+# change and a frame has been drawn after it, with the address as it then stands: what
+# the page made of the name is on it by then, and no later address has drawn over it.
+HEARD_IN_THE_ADDRESS = (
+    "(mount) => ("
+    + ONCE_HEARD
+    + """)(
+  `A name for the disk at ${JSON.stringify(mount).slice(0, 80)}`,
+  () => { location.hash = `#disk=${encodeURIComponent(mount)}`; },
+  () => location.hash,
+)"""
+)
 # The page's address moved with no load, to the fragment `to` or back one entry of the
 # tab's history, answering as that does: once the page has heard it and drawn a frame.
-MOVED_IN_THE_ADDRESS = """(to) => new Promise((heard) => {
-  addEventListener("hashchange", () => requestAnimationFrame(() => heard(location.href)), {
-    once: true,
-  });
-  if (to === "back") {
-    history.back();
-  } else {
-    location.hash = to;
-  }
-})"""
+# Back is refused at once where the entry behind is not this page's own, another address
+# of the same document: the tab opens on a blank page before the one under test, so Back
+# from the page's first entry unloads it, and nothing it then said would name the cause.
+MOVED_IN_THE_ADDRESS = (
+    "(to) => ("
+    + ONCE_HEARD
+    + """)(
+  to === "back" ? "Back" : `The fragment ${JSON.stringify(to)}`,
+  (refuse) => {
+    if (to !== "back") {
+      location.hash = to;
+    } else if (navigation.entries()[navigation.currentEntry.index - 1]?.sameDocument) {
+      history.back();
+    } else {
+      refuse("no entry of this page's lies behind to go back to");
+    }
+  },
+  () => location.href,
+)"""
+)
 # What the page counts of its own layout shift from when this runs, in a tab whose
 # clock a test moves, where the skill's own probe would wait on that clock.
 SHIFT_WATCHED = """() => {
