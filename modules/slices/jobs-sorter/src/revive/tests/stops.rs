@@ -12,6 +12,7 @@ use super::wide::{
 };
 use super::*;
 use crate::tests::{OwnDir, own_dir};
+use std::sync::{Arc, Mutex};
 
 /// What the group at `folder` says it holds, in bytes.
 fn held(folder: &Path) -> u64 {
@@ -562,6 +563,77 @@ fn a_short_answer_across_which_a_floor_was_taken_from_says_both_and_keeps_which_
              would read «gave less 1 s ago»"
         );
     }
+}
+
+#[test]
+fn a_groups_time_alone_counts_from_its_answer_which_its_line_says_the_seconds_of() {
+    let own = service("took");
+    loose(&own.0.join("agents.slice"), 300 * MIB);
+    loose(&own.0.join("background.slice"), 200 * MIB);
+    let began = Instant::now();
+    let at = |seconds| began + Duration::from_secs(seconds);
+    // The machine's clock, which the kernel's answer to each ask for
+    // cache moves on 7.54 s: agents.slice answers short, and
+    // background.slice from under a floor in it.
+    let clock = Arc::new(Mutex::new(began));
+    let (moved, read) = (Arc::clone(&clock), Arc::clone(&clock));
+    let slow: Answer = Box::new(move |group, words| {
+        if !words.ends_with("swappiness=0") {
+            return Ok(());
+        }
+        *moved.lock().unwrap() += Duration::from_millis(7_540);
+        if group.ends_with("agents.slice") {
+            short()
+        } else {
+            fs::write(group.join("memory.events"), events(1))
+        }
+    });
+    let (mut reviver, heard) = asking(&own.0, &[], slow);
+    reviver.slice.clock = Box::new(move || *read.lock().unwrap());
+    assert!(reviver.step(&laptop(23_044, 1), at(0)), "asked at once");
+    assert!(
+        !reviver.step(&laptop(461_199, 0), at(11)),
+        "cleared: no ask"
+    );
+    assert!(
+        reviver.step(&laptop(23_044, 1), at(66)),
+        "a give-up 55 s after the last is asked of at once"
+    );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            cache("agents.slice", 300 * MIB),
+            cache("background.slice", 200 * MIB),
+            plain(ASKED - 200 * MIB),
+            plain(ASKED),
+        ],
+        "a group was asked again 66 s after the look that asked it, which is 58 s after \
+         the kernel answered: its minute alone counts from the answer, so a slow answer \
+         takes nothing off the time it buys"
+    );
+    // Each row begins at the look and that group's own write's
+    // 7.54 s. The write before it is not counted, so the second
+    // group's begins 7.54 s before its answer came.
+    assert_eq!(
+        [&reviver.said[0], &reviver.said[2]],
+        [
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, and agents.slice gave \
+             back less than 300 MiB of idle cache in 7.5 s, and a floor in background.slice \
+             was taken from as it gave, which leaves its idle cache alone for 60 s, so \
+             background.slice gave back 200 MiB of idle cache above its floors and the jobs \
+             slice 370 MiB more off cache and programs alike to bring it back.",
+            "kswapd gave up reclaiming again 55 s after it came back with background.slice \
+             asked for 200 MiB and the jobs slice for 370 MiB in all, 285 MiB short of its \
+             high marks, and agents.slice's idle cache gave less 58 s ago and is left alone \
+             for 60 s from then, and a floor in background.slice was taken from 58 s ago and \
+             its idle cache is left alone for 60 s from then, and under a mebibyte of each \
+             other group's cache reads as surely idle above its floors, so the jobs slice \
+             gave back 570 MiB off cache and programs alike to bring it back, 570 MiB being \
+             what a shortfall of 285 MiB is sized to.",
+        ],
+        "the short answer's line says the seconds the kernel took over it, and each \
+         group's time alone is said from the look and the time its own write took"
+    );
 }
 
 #[test]
