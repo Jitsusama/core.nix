@@ -2463,6 +2463,22 @@ over to-ignored-veiled-long "so is one a comment over lines parts from it" \
   '#[ignore]' '/* why' '   it is not run */'
 over to-ignored-opening "and one whose own line opens the comment" \
   '#[ignore] /* why' '   it is not run */'
+# Nor does such a comment hide the attribute it stands before on
+# the attribute's own line, whether it opens there or only shuts.
+over to-ignored-behind "an attribute a comment stands before on its line is the test's too" \
+  '/* why */ #[ignore]'
+over to-ignored-shut "and one on the line where a comment over lines shuts" \
+  '/* why' '   it is not run */ #[ignore]'
+# An attribute runs as far as its own brackets do: one a string or
+# a comment of its lines holds ends none, so what is laid under it
+# is the attribute's still.
+over to-ignored-bracketed "an attribute whose string holds a bracket is the test's whole" \
+  '#[cfg_attr(' '    all(),' '    ignore = "waits on the slow room]"' ')]'
+over to-ignored-noted "and one whose comment holds a bracket" \
+  '#[cfg_attr(' '    all(), // always ]' '    ignore' ')]'
+# Brackets one attribute shuts too many of open none for the next.
+over to-built-after-shut "an attribute under one that shut a bracket too many is the test's" \
+  '#[doc = "a' ' ]]"]' 'fn helper() {}' '#[cfg(' '    any()' ')]'
 # The same in a pin commit is refused by name.
 git checkout -q -b to-ignored-pin from-here
 printf '%s\n' 'mod a {' '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
@@ -2514,6 +2530,22 @@ printf '%s\n' '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' > tests/to.
 commit 'refactor(tests): move the case under one that is not run'
 expect 0 from-under to-under "Cases that only changed file: 1." \
   "an attribute over the test before it is no word of a case that moves"
+# What one file leaves open over its last item is no word of the
+# next file's first test, whether that test opens its file or
+# stands under a line of it.
+after_open() {
+  local branch=$1 why=$2
+  shift 2
+  git checkout -q -b "${branch}" from-here
+  printf '%s\n' 'mod a {' '    #[test]' '    fn twin() {' '        let _ = 7;' '    }' '}' \
+    '#[doc = "an open [' ' bracket"]' 'fn helper() {}' > tests/from.rs
+  printf '%s\n' "$@" '#[test]' 'fn upper() {' '    let _ = vec![1, 2];' '}' > tests/to.rs
+  commit 'refactor(tests): move a case from a file that ends open'
+  expect 0 from-here "${branch}" "Cases that only changed file: 1." "${why}"
+}
+after_open to-after-open "what a file leaves over its last item is none of the next file's test"
+after_open to-under-open "and a bracket it leaves open takes in no line of the next" \
+  'use std::fmt;'
 # Where a line holds `//` its end is a word of the test: what
 # follows a comment on its line is the comment's, so a line of the
 # test joined onto one as the case moves is a line the test lost.
@@ -2539,6 +2571,33 @@ printf '%s\n' '#[test]' 'fn upper() {' '    let it = 1; // why' '    assert!(it 
 commit 'refactor(tests): move a case that says why on a line'
 expect 0 from-why to-why "Cases that only changed file: 1." \
   "a case that keeps the end of its comment's line as it moves is moved"
+# The byte a kept line end is told as is one a file can hold, and
+# so are the two a string's line end and its tab are told as: a
+# file that holds one is read less surely and moves none, so a
+# line joined onto a comment across the first reads as no line's
+# end, and a string that holds one of the others as no string
+# that held the end or the tab.
+across() {
+  local branch=$1 held=$2 laid=$3 why=$4
+  git checkout -q -b "from-${branch}" main
+  printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' "${held}" '    }' '}' > tests/from.rs
+  echo 'plain weak calm still spare upper twin' > src/lib.rs
+  commit 'feat(tests): one stands whose words a byte could stand in'
+  git checkout -q -b "to-${branch}" "from-${branch}"
+  printf '%s\n' 'mod a {' '}' > tests/from.rs
+  printf '%s\n' '#[test]' 'fn upper() {' "${laid}" '}' > tests/to.rs
+  commit 'refactor(tests): move a case and lay a byte in it'
+  judged "from-${branch}" "to-${branch}" "prove nothing of HEAD's change: upper" "${why}"
+  unsaid "from-${branch}" "to-${branch}" "moved, the same words in another file" \
+    "and it is not said as moved"
+}
+across ended $'        let it = 1; // why\n        assert!(it > 0); // sure' \
+  $'    let it = 1; // why\036assert!(it > 0); // sure' \
+  "a line joined onto a comment across the byte a line end is told as is lost"
+across tabbed $'        let it = "a\tb";' $'    let it = "a\035b";' \
+  "a string whose tab became the byte a tab is told as is another string"
+across strung $'        let it = "a \\\nb";' $'    let it = "a \\\034b";' \
+  "a string whose line end became the byte one is told as is another string"
 # A name is moved as often as it arrives in its own words, and no
 # oftener: one more test of that name, added in a file that held
 # the name already and so tells nothing of it, is a test added.
