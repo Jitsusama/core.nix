@@ -1317,9 +1317,14 @@ fn preview(frame: &mut Frame, at: side::Room, shows: &Shows, theme: &Theme, inks
             keyed(frame, (first, top), across, row, inks);
             return;
         }
-        // A look's own list is of that look: its side stays.
-        Some(Found::Look(look) | Found::Offer(Offer { look, .. })) => {
-            side::pointed(frame, at, look, theme, inks);
+        Some(Found::Look(look)) => {
+            side::pointed(frame, at, (look, side::On::Listed), theme, inks);
+            return;
+        }
+        // A look's own list is of that look: its side stays, but
+        // for what Return does on the row he is on.
+        Some(Found::Offer(Offer { look, pick })) => {
+            side::pointed(frame, at, (look, side::On::Within(*pick)), theme, inks);
             return;
         }
         None => return,
@@ -3352,6 +3357,7 @@ mod tests {
             "It showed the folder alone.",
             "",
             "Return: Try the Bar",
+            "",
             "Keep It",
             "It stays as it is.",
             "Roll It Back",
@@ -3364,7 +3370,7 @@ mod tests {
         // preview does, and has every row of the float under that.
         let (rows, _) = drawn(260, 24, &shows);
         let beside = |row: &String| row.chars().skip(132).collect::<String>().trim().to_owned();
-        let side: Vec<String> = rows[3..17].iter().map(beside).collect();
+        let side: Vec<String> = rows[3..18].iter().map(beside).collect();
         assert_eq!(side, whole);
         // Under a list of one row it has the twelve rows from the
         // row of shade under that one to the float's foot, so its
@@ -3376,7 +3382,27 @@ mod tests {
             .collect();
         assert_eq!(rows[7].trim(), "", "no row of shade over the side");
         assert_eq!(side[..11], whole[..11]);
-        assert_eq!(side[11], "3 more lines");
+        assert_eq!(side[11], "4 more lines");
+        // A level in, the side is the look's still, but for what
+        // Return does on the row he is on.
+        let Some(Found::Look(look)) = found.first() else {
+            panic!("the look is listed");
+        };
+        let within = crate::looks::offers::listed(look, "").into_iter();
+        let within: Vec<Found> = within.map(Found::Offer).collect();
+        let on = |chosen: usize| {
+            let shows = Shows {
+                lists: Lists::Look,
+                all: within.len(),
+                chosen,
+                ..resting(&within, None)
+            };
+            let (rows, _) = drawn(260, 24, &shows);
+            rows[3..18].iter().map(beside).collect::<Vec<String>>()
+        };
+        assert_eq!(on(0), whole, "the row that opens it");
+        assert_eq!(on(2)[6], "Return: pick \"Roll It Back\"");
+        assert_eq!(on(2)[7..], whole[7..]);
     }
 
     /// What a finder shows of cells that need him, each asking what

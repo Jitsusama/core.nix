@@ -155,8 +155,10 @@ unless, once a cell opened there is closed and the node says it brings that
 cell's session back, `:ls` says of its buffer that it waits to start and
 `:b` with its number says it isn't up yet and why, in the node's words,
 which takes the portal reading what the node says of a session's return;
-unless `:Sprout`, some work and Return, which the node's command refuses
-for want of a place to begin in, have the row under the line ask for one;
+unless `:Sprout ++in=`, the letters of a zone's last step and Tab write
+that zone after `++in=` on the line itself, which is left with nothing run;
+unless `:Sprout!`, some work and Return have the row under the line ask
+where it begins before the node's command is asked;
 unless letters no place holds have the line say no place matches them,
 and the line emptied have it ask again; unless the letters of a zone's
 last step list that zone over the one that only begins with them, though
@@ -309,20 +311,21 @@ LEFT = "\u03c0 - The Steward Keeps What Waits on Joel - core.nix"
 # stand-in node names its cell by; what the line says once the stand-in for
 # the node's command answers, the stand-in node's machine; and the title
 # that node gives the cell of that work.
-SPROUTS = ":Sprout Tidy the Old Room"
+SPROUTS = ":Sprout! Tidy the Old Room"
 SPROUTED_ON = "sprouted on kestrel"
-# What the line says once the stand-in for the node's command has refused
-# that work for want of a place, and what the row under it opens with while
-# one is typed; letters no place the stand-in lists holds, and what the line
-# says of them; the last step of the one zone the stand-in starts work in,
-# that zone, and the zone it lists before it, which only begins with that
-# step.
+# What the line says as it asks where that work begins, and what the row
+# under it opens with while a place is typed; letters no place the
+# stand-in lists holds, and what the line says of them; the last step of
+# the one zone the stand-in starts work in, that zone, and the zone it
+# lists before it, which only begins with that step.
 ASKS_WHERE = "it needs a place"
 PLACING = "in: "
 NO_SUCH_PLACE = "zz"
 NO_PLACE = "no place matches zz"
 NAMES_A_PLACE = "reef"
 PLACE = "//system/reef"
+# What opens a `:Sprout` line that names its place itself.
+SPROUTS_IN = ":Sprout ++in="
 BEGINS_WITH_IT = "//system/reef-build"
 SPROUTED = "\u03c0 - Tidy the Old Room - core.nix"
 # What `:Looks` lists of that work's session once it is among the cells,
@@ -439,6 +442,10 @@ SAW_AFAR = "Gate on a Room, Run in the Sandbox It Builds is told you saw it"
 # that session is told he picked the second.
 ASKED = "Which room is keyed first"
 OPENS_IT = "Open it"
+# What its side says Return does on the row that opens it and on its second
+# answer's row.
+RETURN_OPENS = "Return: open it"
+RETURN_PICKS = 'Return: pick "The second room"'
 PICKED_IT = 'Keys for Rooms, Cut by the Node is told you picked "The second room"'
 # The address of the cell the fourth window is asked for, whose session's
 # log is written here, and the title the stand-in node gives that cell; its
@@ -1134,7 +1141,15 @@ def an_answer_picked(desk: Desk, pictures: Path, handed: Callable[[], list[str]]
     )
     press("-k", "Return")
     held(lambda: shows(OPENS_IT), "Return hadn't listed the look's answers a second time")
+    held(
+        lambda: shows(RETURN_OPENS),
+        "on the row that opens a look its side didn't say Return opens it",
+    )
     press("jj")
+    held(
+        lambda: shows(RETURN_PICKS) and not shows(RETURN_OPENS),
+        "on an answer's row the look's side didn't say Return picks that answer",
+    )
     press("-k", "Return")
     held(
         lambda: PICKED_IT in under(desk.listening),
@@ -1978,18 +1993,42 @@ def a_buffer_that_returns(desk: Desk, pictures: Path, before: str) -> None:
 
 
 def to_a_place_asked_for(desk: Desk, pictures: Path) -> None:
-    """Start work that has nowhere to begin, and name its place from those the node lists.
+    """Ask to be asked where work begins, and name its place from those the node lists.
 
     The row under the line asks where. Letters no place holds have the line say so, the
     place named whole is listed over the one that only begins with what's typed, Tab writes
-    that first one, and Return starts the work in it.
+    that first one, and Return starts the work in it. Before any of it, the same places are
+    listed over a `:Sprout` line that names one as it's typed, and Tab finishes it there;
+    that line is then left with nothing run.
     """
     held, shows = desk.held, desk.shows
+
+    def listed() -> bool:
+        # The longer name opens with the shorter, so the shorter read
+        # first on the screen is a row of its own over the longer's.
+        drawn = screen(desk.listening)
+        return 0 <= drawn.find(PLACE) < drawn.find(BEGINS_WITH_IT)
+
+    press(f"{SPROUTS_IN}{NAMES_A_PLACE}")
+    held(
+        listed,
+        "a place typed on a :Sprout line hadn't listed the places that fit it over the line",
+    )
+    shot(pictures, "30b4-places-over-the-sprout-line")
+    press("-k", "Tab")
+    held(
+        lambda: under(desk.listening) == f"{SPROUTS_IN}{PLACE}",
+        "Tab hadn't written, on a :Sprout line, the place the prompt lists first",
+    )
+    shot(pictures, "30b5-a-place-on-the-sprout-line")
+    press(*CTRL_U)
+    press("-k", "BackSpace")
+    held(lambda: desk.opens(NORMAL), "a :Sprout line emptied and erased hadn't given Normal")
     press(SPROUTS)
     press("-k", "Return")
     held(
         lambda: shows(ASKS_WHERE) and under(desk.listening) == PLACING.strip(),
-        ":Sprout of work with nowhere to begin hadn't asked him for a place",
+        ":Sprout! of work that named no place hadn't asked him for one",
     )
     shot(pictures, "30c-asks-where")
     press(NO_SUCH_PLACE)
@@ -1999,13 +2038,6 @@ def to_a_place_asked_for(desk: Desk, pictures: Path) -> None:
         lambda: shows(ASKS_WHERE) and not shows(NO_PLACE),
         "the line emptied hadn't asked him for a place again",
     )
-
-    def listed() -> bool:
-        # The longer name opens with the shorter, so the shorter read
-        # first on the screen is a row of its own over the longer's.
-        drawn = screen(desk.listening)
-        return 0 <= drawn.find(PLACE) < drawn.find(BEGINS_WITH_IT)
-
     press(NAMES_A_PLACE)
     held(
         listed,

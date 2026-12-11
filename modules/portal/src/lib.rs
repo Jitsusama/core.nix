@@ -73,6 +73,7 @@ pub mod looks;
 pub mod menu;
 pub mod modes;
 pub mod mouse;
+pub mod newer;
 pub mod node;
 mod objects;
 pub mod opener;

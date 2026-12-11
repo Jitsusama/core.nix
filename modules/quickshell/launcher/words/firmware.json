@@ -87,6 +87,16 @@
       "name": "Nothing Offered"
     },
     {
+      "id": "firmware:answered",
+      "in": "firmware",
+      "name": "Last Answered"
+    },
+    {
+      "id": "firmware:unanswered",
+      "in": "firmware",
+      "name": "Ask Failed"
+    },
+    {
       "id": "firmware:failed",
       "in": "firmware",
       "name": "Last Install"
@@ -247,6 +257,7 @@
         "waits": "restart to finish",
         "installed": "installed",
         "failed": "didn't install",
+        "unanswered": "fwupd isn't answering",
         "stopped": "stopped waiting after {count} min"
       }
     },

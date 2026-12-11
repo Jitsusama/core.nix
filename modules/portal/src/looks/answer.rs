@@ -182,8 +182,9 @@ pub enum Unsent {
     /// The look is no longer listed.
     Gone,
     /// The look listed now isn't the one he went in to: its session
-    /// raised it again, wants another thing, offers other choices
-    /// or has another cell.
+    /// raised it again, wants another thing, says other words of
+    /// it, points it elsewhere, offers other choices or has another
+    /// cell.
     Another,
     /// Nothing here names the look to its session, or the node
     /// holds no cell for that session.
@@ -196,16 +197,24 @@ pub enum Unsent {
 /// `drawn` when he went in to its choices, where `stands` is the
 /// look listed under its key now. A pick is of the one look he
 /// read: where that has gone or is another now nothing is sent,
-/// since what he picked may be no answer to what stands.
+/// since what he picked may be no answer to what stands. The
+/// harness holds a pick to the raising it names, but one that
+/// counts no raisings can say another question under the same
+/// name and the same choices, so all he read is held here.
 ///
 /// # Errors
 ///
 /// Why nothing is sent, where nothing is.
 pub fn picked(drawn: &Look, stands: Option<&Look>, nth: usize) -> Result<Answer, Unsent> {
     let stands = stands.ok_or(Unsent::Gone)?;
-    let same = stands.offers.names == drawn.offers.names
-        && stands.offers.choices == drawn.offers.choices
-        && stands.address == drawn.address;
+    // What he read is all the look says but how long it has stood
+    // and what its session is called, which ask him nothing.
+    let read = |look: &Look| Look {
+        ago: String::new(),
+        by: String::new(),
+        ..look.clone()
+    };
+    let same = read(stands) == read(drawn);
     let choice = drawn.offers.choices.get(nth).filter(|_| same);
     let choice = choice.ok_or(Unsent::Another)?;
     let whose = drawn.offers.names.clone().zip(drawn.address.clone());
@@ -448,6 +457,28 @@ mod tests {
             assert_eq!(sent, Err(Unsent::Another), "{why}");
         }
         assert_eq!(picked(&drawn, Some(&drawn), 2), Err(Unsent::Another));
+        // So is one that says another title or points elsewhere
+        // under the same name, as a session that counts no raisings
+        // can; one only older, or whose session was renamed, isn't.
+        let retitled = Look {
+            title: "Another plan".to_owned(),
+            ..drawn.clone()
+        };
+        let moved = Look {
+            target: "https://tern.example/another".to_owned(),
+            ..drawn.clone()
+        };
+        for (stands, why) in [(retitled, "retitled"), (moved, "points elsewhere")] {
+            let sent = picked(&drawn, Some(&stands), 0);
+            assert_eq!(sent, Err(Unsent::Another), "{why}");
+        }
+        let later = Look {
+            ago: "3 h".to_owned(),
+            by: "The Mirror, Renamed".to_owned(),
+            ..drawn.clone()
+        };
+        let sent = picked(&drawn, Some(&later), 0);
+        assert_eq!(sent, Ok(pick(" keep\tit", "Keep It")), "only older");
         // One the node holds no cell for, or whose want nothing
         // here names, is told nothing.
         for unnamed in [
