@@ -125,6 +125,7 @@ onLinux {
   # one shown in that list, and :q closes the window; then, opened again with no cell named and
   # none needing him, it is on the cell he left, no finder over it;
   # a third so opened is on the work `:Sprout` started in the second,
+  # and `:restart` starts the portal again in that kitty on that cell,
   # and a fourth, asked for a cell, reads its session's record by
   # `:Record` and leaves it by `:q`
   # (tests/portal-in-kitty-on-niri.py). The
