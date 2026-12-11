@@ -11715,6 +11715,112 @@ mod tests {
         assert_eq!(opened.window.record_says(), None, "the record stayed");
     }
 
+    /// What the line says of the record shown while it says nothing
+    /// else, its parts as one.
+    fn record_said(opened: &Opened) -> String {
+        let says = opened.window.record_says().unwrap_or_default();
+        says.join(" \u{b7} ")
+    }
+
+    #[test]
+    fn record_with_a_number_shows_that_buffer_s_record_over_the_cell_shown() {
+        let record = "echo all said in $1; sleep 30";
+        let mut opened = recorded_by("echo the gate; sleep 30", record);
+        // The gate is the first buffer and the mirror the second;
+        // the gate is shown again, by a cell that says what it's sent.
+        runs(&mut opened, "e MIRROR");
+        asked_for_and_shown(&mut opened, "MIRROR");
+        runs(&mut opened, "b 1");
+        let gate = "echo at GATE01; read -r go; echo gate heard $go; sleep 30";
+        opened.hears_joined("GATE01", gate);
+        opened.until("at GATE01");
+        // No buffer has the number: said as `:b` says it.
+        runs(&mut opened, "Record 9");
+        notes(&opened, &["buffer 9 does not exist", ":ls lists them"]);
+        assert_eq!(opened.window.record_says(), None, "a record of none");
+        // The mirror's record stands over the gate, which stays the
+        // cell shown, and the line says whose it is.
+        runs(&mut opened, "Record 2");
+        let (rows, ended) = opened.until("all said in s2");
+        assert_eq!(ended, None, "the record ended the window");
+        let gate = rows.iter().any(|row| row.contains("at GATE01"));
+        assert!(!gate, "the cell is shown with the record: {rows:?}");
+        assert_eq!(opened.window.cell.address, "GATE01", "the cell under");
+        let mirror = "record of The Mirror Builds \u{b7} :q goes back";
+        assert_eq!(record_said(&opened), mirror);
+        // His Escape is for what he reads, and the cell under isn't
+        // it: nothing is sent, and the line says so and whose record
+        // this is. Then it says what the record is again.
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        notes(
+            &opened,
+            &["nothing cancelled", "record of The Mirror Builds"],
+        );
+        let rest = opened
+            .window
+            .recording(vec![Does::Send(b"this\n".to_vec())]);
+        assert_eq!(rest, [], "what was sent went on");
+        opened.type_in("j");
+        assert_eq!(under(&opened), mirror, "what the line says after");
+        // The number of the cell shown, or none, is that cell's own
+        // record, which takes the other's place; what's sent over it
+        // is the cell's, which heard nothing sent over the mirror's.
+        for own in ["Record 1", "Record"] {
+            runs(&mut opened, "Record 2");
+            opened.until("all said in s2");
+            runs(&mut opened, own);
+            opened.until("all said in s1");
+            let says = "record of Gate on a Room \u{b7} :q goes back";
+            assert_eq!(record_said(&opened), says, ":{own}");
+        }
+        let rest = opened
+            .window
+            .recording(vec![Does::Send(b"that\n".to_vec())]);
+        assert_eq!(rest, [], "what was sent went on");
+        opened.type_in("i");
+        opened.until("gate heard that");
+        assert_eq!(opened.window.record_says(), None, "the record stayed");
+    }
+
+    #[test]
+    fn record_with_a_number_reads_a_buffer_whose_cell_is_gone_and_names_it_as_it_ends() {
+        let record = "echo all said in $1; sleep 30";
+        let mut opened = recorded_by("echo the gate; sleep 30", record);
+        buffered(&mut opened, &["MIRROR"]);
+        // The node lets the mirror's cell go: its buffer has none
+        // to show, and keeps what it was called and its session.
+        let gone = Heard::Answer(json!({"gone": ["cell:MIRROR"]}));
+        opened.window.hear(Told::Node(gone)).expect("it hears");
+        runs(&mut opened, "b 2");
+        let none = opened.window.modes.note.clone().unwrap_or_default();
+        assert_eq!(
+            none.first().map(String::as_str),
+            Some("no cell: The Mirror Builds")
+        );
+        runs(&mut opened, "Record 2");
+        opened.until("all said in s2");
+        let mirror = "record of The Mirror Builds \u{b7} :q goes back";
+        assert_eq!(record_said(&opened), mirror);
+        runs(&mut opened, "q");
+        opened.until("at GATE01");
+        assert_eq!(opened.window.record_says(), None, ":q kept the record");
+        // A record nobody gave is said by the name of the session
+        // asked for, never the cell's under it.
+        let refused = "that session runs on kestrel, and no link carries a session's entries yet";
+        let nowhere = format!("echo \"{refused}\"; exit 66");
+        opened.window.recorded.program = ["sh", "-c", &nowhere, "sh"].map(str::to_owned).to_vec();
+        runs(&mut opened, "Record 2");
+        opened.until("isn't on this machine");
+        let elsewhere = "The Mirror Builds's record isn't on this machine";
+        notes(&opened, &[elsewhere, refused]);
+        // A buffer that kept no session has nothing to read.
+        opened.window.buffers = Buffers::kept(None);
+        opened.window.buffers.opened("GATE01");
+        opened.window.buffers.opened("NOWHERE");
+        runs(&mut opened, "Record 2");
+        notes(&opened, &["NOWHERE has no session to read"]);
+    }
+
     #[test]
     fn another_cell_opened_over_a_record_takes_its_place() {
         let record = "echo all said in $1; sleep 30";
