@@ -4656,7 +4656,14 @@ Provider {
     // since its own row, kept while its count reads the same, no longer
     // moves all of Now for it. Asked after the change, never inside it.
     readonly property var forYouHeard: [forYouItems, WaitingOnYou.later, given, latelyPieces,
-        Sessions.wanting, cellsTold]
+        Sessions.wanting, cellsTold, wantsServed]
+    // What the agents daemon serves of each session wanting him, heard with the rest: a
+    // session's row here is made of the daemon's row and want for it (wantRow), which reach
+    // the shell apart from its presence, and where they came after it a level held went on
+    // saying the ask before, its drawer already the new one (a builder's run, 2026-12-11).
+    // Words, so it moves only as one of those records would read otherwise.
+    readonly property string wantsServed: (source("agents") ? sessions : [])
+        .map(session => source("agents").servedSaid?.(session.address) ?? "").join("\n")
     onForYouHeardChanged: Qt.callLater(Hearing.putOff(forYouTold))
     // Timed from the earliest line whose change it tells (Hearing.js).
     readonly property var forYouTold: Hearing.carried(() => provider.forYouMoved())
