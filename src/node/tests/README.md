@@ -994,7 +994,10 @@ areas sharing one would hide one from a reader:
   What is kept is the node's own word: one laid ahead that names
   another session is laid over and said, one another account could
   write is not believed, and nothing is kept from a line another
-  account could have written.
+  account could have written. And a session on another machine says
+  what its link carried of its holds and its return, at each
+  judgement, where one of this machine's saying the same in its
+  presence says neither.
 - `unseated.rs`: the row of a session a boot ended where no presence
   of it is here. The node's first judgement makes it of the kept
   line, ended and held by nothing, saying it waits, and a judgement

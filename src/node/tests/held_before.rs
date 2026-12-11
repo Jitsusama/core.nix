@@ -349,3 +349,45 @@ async fn a_line_another_account_could_have_written_has_nothing_kept_of_its_hold(
     let unkept = "the line kept of the hold w1 isn't this node's account's alone to write";
     assert_eq!(said.matches(unkept).count(), 1, "said once: {said}");
 }
+
+// A session on another machine stands in no hold here and this node
+// keeps no line of it, so the judgement laid nothing over what its
+// row said of the holds it stood in and of its return, whatever its
+// link had carried. A window at home that kept a room's old hold
+// found no row to be led on by.
+#[tokio::test]
+async fn a_session_on_another_machine_says_what_its_link_carried_of_its_holds_and_return() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let returning = json!({"state": "asked", "was": "57fceab9", "hold": "70a191a8"});
+    let says = |session: &str, address: &str| {
+        json!({"session": session, "addresses": [address], "groups": [],
+               "at": jiff::Timestamp::now().to_string(), "heldAs": "70a191a8",
+               "heldBeforeAs": ["57fceab9"], "returningAs": returning})
+    };
+    skiff
+        .store
+        .start_elsewhere("s-far", "tern", says("s-far", "FAR001"));
+    for judged in ["first", "again, as it stood"] {
+        skiff.read_sessions();
+        let row = row(&skiff, "s-far");
+        assert_eq!(
+            (&row["held_before"], &row["returning"]),
+            (&json!(["57fceab9"]), &returning),
+            "judged {judged}: {row}"
+        );
+    }
+
+    // The same words in the presence of one of skiff's own are no
+    // machine's word of it: its node says both itself, from its lines.
+    skiff
+        .store
+        .start_here("s-own", says("s-own", "OWN001"), true);
+    skiff.read_sessions();
+    let row = row(&skiff, "s-own");
+    assert_eq!(
+        (row.get("held_before"), row.get("returning")),
+        (None, None),
+        "{row}"
+    );
+}
