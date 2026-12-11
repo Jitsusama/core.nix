@@ -42,6 +42,7 @@ use terminal_kit::layout::{cut, one_line};
 
 use crate::wrote;
 
+mod broken;
 mod far;
 mod log;
 mod shown;
