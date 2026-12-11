@@ -186,10 +186,12 @@ ShellRoot {
             return wants[address] ?? null;
         }
 
-        // What it serves of a session's ask, as words, as Agents' servedSaid has it.
+        // What it serves of a session's ask, as words, as Agents' servedSaid has it: its
+        // row all but its order, and its want.
         function servedSaid(address) {
             void remade;
-            return JSON.stringify([rows[address] ?? null, wants[address] ?? null]);
+            const row = rows[address] ? Object.assign({}, rows[address], { order: 0 }) : null;
+            return JSON.stringify([row, wants[address] ?? null]);
         }
 
         // Why answerKept refuses an answer (a walk's, or a second to an ask), or "" where it
@@ -5454,6 +5456,14 @@ ShellRoot {
         agents.remade += 1;
         asksOf();
         expect("what's served of it said again as it was leaves For You alone",
+            root.forYouHeardTimes === heardServed,
+            String(root.forYouHeardTimes - heardServed));
+        // Its row's place among the sessions moving alone, as every session turning
+        // before it moves it, is no change to what it asks.
+        agents.rows.LEFTC = Object.assign({}, agents.rows.LEFTC, { order: 7 });
+        agents.remade += 1;
+        asksOf();
+        expect("its row's order moving alone leaves For You alone",
             root.forYouHeardTimes === heardServed,
             String(root.forYouHeardTimes - heardServed));
         agents.wants = {};
