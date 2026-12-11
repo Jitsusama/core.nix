@@ -47,8 +47,10 @@ pub(super) const SAID_MOST: usize = 480;
 /// cause that may pass.
 const REFUSED: &str = "its start was refused for now, and it is asked again";
 
-/// Why a row says a session waits whose tree wasn't entered.
-const UNCUT: &str = "its work tree wasn't entered, so it is begun once more";
+/// Why a row says a session waits that was begun again and never
+/// ran: its tree wasn't entered, or its hold ended before it said
+/// it was here.
+const UNCUT: &str = "it was begun and never said it was here, so it is begun once more";
 
 /// Why a row says a session's return failed.
 const FAILED: &str = "its start was refused, and it isn't asked again until this machine restarts";

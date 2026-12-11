@@ -379,16 +379,8 @@ impl<S: Store> Shared<S> {
     }
 
     /// Marks `line` in `kept` as asked again in `boot`: its session,
-    /// begun again in `tree`, never ran. The mark is a refusal that
-    /// may pass, as [`begins_again`] keeps one: why, the time `now`,
-    /// this machine's state, and one wait more than the line has
-    /// been so marked before (`uncut`), since a begin between two
-    /// marks keeps no count of its own. The look that finds that
-    /// wait over asks it again, and this run asks it once more
-    /// though it asked it before. Where the mark can't be written
-    /// the run paces the line by what it remembers, as it does a
-    /// refusal it couldn't keep. The log says the mark once for a
-    /// session and a tree while this node runs.
+    /// begun again in `tree`, never ran
+    /// ([`Self::asks_once_more`]).
     fn asks_uncut(
         &self,
         kept: &Kept,
@@ -402,6 +394,28 @@ impl<S: Store> Shared<S> {
              that, so its command never ran",
             tree.name.escape_debug()
         );
+        self.asks_once_more(kept, line, why, (boot, now));
+    }
+
+    /// Marks `line` in `kept` as asked again in `boot`, for `why`:
+    /// its session was begun again and never ran. The mark is a
+    /// refusal that may pass, as [`begins_again`] keeps one: why,
+    /// the time `now`, this machine's state, and one wait more
+    /// than the line has been so marked before (`uncut`), since a
+    /// begin between two marks keeps no count of its own. The look
+    /// that finds that wait over asks it again, and this run asks
+    /// it once more though it asked it before. Where the mark
+    /// can't be written the run paces the line by what it
+    /// remembers, as it does a refusal it couldn't keep. The log
+    /// says the mark once for a session and a why while this node
+    /// runs.
+    pub(super) fn asks_once_more(
+        &self,
+        kept: &Kept,
+        line: &Line,
+        why: String,
+        (boot, now): (&str, jiff::Timestamp),
+    ) {
         let session = line.session.escape_debug();
         let told = format!(
             "{session}, which the boot before this one ended in the hold {}, isn't begun \
