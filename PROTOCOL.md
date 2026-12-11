@@ -2340,8 +2340,8 @@ The lines are:
    `heldBeforeAs` and `returningAs`, by which a row of another
    machine's session reads the holds it stood in before and its
    return (A Held Session): the other end lays under them what the
-   frame says beside the presence, as below, and no end says either
-   yet. Nor does
+   frame says beside the presence, as below, which an end says of
+   each session a hold on its machine keeps. Nor does
    the node's listing read either, or a `joinedAs`, or any word of
    its body but those it reads into a field of its own, from a
    presence that names as its `machine` the machine reading it,
@@ -2410,19 +2410,37 @@ The lines are:
    word in a shape the end can't read is read as none
    said: it costs neither the presence nor the word beside it. A
    return so kept is drawn and never weighed: no judge, look or
-   placement at the end that hears it reads it. KNOWN WRONG: a join
-   there of an old hold's id counts every row that names the id, by
-   its return or by the holds it stood in before, a far one among
-   them, before it asks which machine the row is of. So a far row
-   naming a near hold's old id leaves that join choosing none, once
-   an end says these words, and what that join then says of the
-   return is the first such row's, whichever machine it is of, its
-   `why` and the hold it names among it. The cure owed reads the
-   node's own machine's rows alone. Knowing a hold's id
+   placement at the end that hears it reads it. A join there of an
+   old hold's id is led on by a row of its own machine alone, which
+   its node names: a far row that names a near hold's old id is left
+   out before any row is counted. Where that node can't say its
+   machine no row leads on, and what the join then says of a return
+   may be a far row's. Knowing a hold's id
    grants nothing, here as in the row: a join of it meets its own
    machine's judge, so a worker's word of either is kept as any
-   end's is, as its `held` is and its `started_by` is not. No end
-   says either word yet, and an end older than them drops both.
+   end's is, as its `held` is and its `started_by` is not. An end
+   says both of each of its machine's sessions a hold there keeps
+   that it tells the other end of, as its node says them and
+   without that node's own sentence, and of no other. It asks its
+   node with
+   `{"Returns": [session]}` apart from the link's other work, as it
+   asks who started what, sending each presence with what it knows
+   so far and again, at once, where an answer moves either word. A
+   session is asked about again after 30 seconds, with the next
+   presence or the next minute's keep and on no clock of its own,
+   and at once where another hold keeps it; one ask names 1024
+   sessions at the most, those never asked about first and then
+   those asked about longest ago. What a node that can't
+   answer last said stands until it answers; it is told of once on
+   the end's standard error, and told again once it answers. A link
+   opened afresh says neither until its node first answers. A node
+   older than the ask refuses it, and its end says neither. A node
+   started again says what its rows say then, so a `let-go` it has
+   forgotten is said no longer. An end older than the words says
+   neither and drops both: between a newer end and an older, neither
+   machine's rows of the other's sessions say them. KNOWN WRONG: a
+   session a boot ended that is not back has no presence, so of one
+   that `waits` or `failed` no end says a word.
    What a holder there counts of the terminals joined to it goes in
    the presence itself as `joinedAs`, an object of `joined` and, while
    that is 0, `unjoined_since`, as the holder's record says them:
@@ -12483,8 +12501,10 @@ which is every session where node and sessions are one account, can
 make such a row say a return no link said. The same stands of
 `heldAs`, `startedByAs`, `joinedAs` and `heldBeforeAs`, and one cure
 is owed for the five. An end that hears a `returning` beside a
-presence writes it so (A Link, frame 4), and no end says it yet, so
-until one does such a row
+presence writes it so, and an end says it beside the presence of
+each session a hold on its machine keeps (A Link, frame 4). A
+session a boot ended that is not back has no presence for an end to
+say it beside, so of one that `waits` or `failed` such a row
 says no `returning`, and a reader asks that machine. A `returning`
 heard is drawn and never weighed: no judge, no look for lost lanes
 and no placement reads it. An end older than it says none, and one a
@@ -12596,14 +12616,13 @@ is: of another machine's session a row says what a link wrote into
 its presence as `heldBeforeAs`, only beside a `heldAs`, eight at the
 most, each shaped as a hold's id and the hold it stands in never
 among them; never what a presence says of itself. An end that hears
-`held_before` beside a presence writes it so (A Link, frame 4), and
-no end says it yet. KNOWN WRONG: a presence file laid in this
+`held_before` beside a presence writes it so, and an end says it of
+each session a hold on its machine keeps (A Link, frame 4). KNOWN
+WRONG: a presence file laid in this
 machine's own folder that names another machine is read as that
 machine's though no link wrote it, so «never what a presence says of
-itself» is untrue in that arm, as of `returning` above; a session
-that came back on
-another machine says none there until an end does; a session a host
-runs seats no
+itself» is untrue in that arm, as of `returning` above; a session a
+host runs seats no
 hold, so what is kept of its old hold goes after the ten minutes; a
 hold two sessions stand in is no one's seat, and no line of it is
 kept to say; a file written while a look reads the folder may
