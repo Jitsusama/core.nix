@@ -1332,7 +1332,10 @@ or launchd, and [`home.nix`][2] the account's.
   there standing under the line or under the swell: the row and the hold share one positioned box
   after the head, and the head and the hero stay unpositioned for the
   head's "?". The row is one line, which scrolls sideways within itself
-  where the mounts outrun it and never wraps onto the drawing. A word holding a
+  where the mounts outrun it and never wraps onto the drawing. The place
+  of a disk newly shown is brought to the row's middle, or to its start
+  where the place is wider than the row, and a reading of the same disk
+  leaves the row where the reader left it. A word holding a
   slash the daemon tells as nothing, so a class a machine names with one
   comes with its sizes and no name: the page draws it as a class not
   named, its bytes in the sums, judges it against no line, since the

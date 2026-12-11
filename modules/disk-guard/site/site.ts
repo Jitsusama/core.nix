@@ -280,12 +280,19 @@ function drawDisks(account: Account | undefined): void {
   settle(disks, places.join(""));
   // The row is one line that scrolls within itself where its places outrun it, so the
   // place of a disk newly shown is brought to its middle, the places each side of it in
-  // view. Only then: a reading that shows the same disk leaves the row where the reader
-  // left it.
+  // view, or to the row's start where the place is wider than the row, so its digit and
+  // its mount's opening show and never its middle with both ends cut. Only then: a
+  // reading that shows the same disk leaves the row where the reader left it. While no
+  // place is the disk shown's none is remembered, so a disk that went and is told again
+  // is brought in again. A window narrowed and a disk told later bring nothing in: the
+  // row moves at the reader's own step and no other.
   const place = disks.querySelector<HTMLElement>("[aria-current]");
-  if (place !== null && account?.mount !== placedAt) {
+  if (place === null) {
+    placedAt = undefined;
+  } else if (account?.mount !== placedAt) {
     placedAt = account?.mount;
-    disks.scrollLeft = place.offsetLeft - (disks.clientWidth - place.offsetWidth) / 2;
+    const centred = place.offsetLeft - (disks.clientWidth - place.offsetWidth) / 2;
+    disks.scrollLeft = Math.min(place.offsetLeft, centred);
   }
 }
 

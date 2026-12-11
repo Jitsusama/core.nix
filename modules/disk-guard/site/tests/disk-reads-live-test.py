@@ -30,7 +30,9 @@ its head's "?" opens, with no key and no switch in that head, show a second
 disk as a place to go, move nothing when one is told later and lay the disks'
 row wholly under the head and over the hold's first ink, where a press on the
 head's link still arrives, keep nine disks on that one line, which scrolls
-within itself, keep the row's foot over the hold's first ink once the disk shown
+within itself, bring the place of a disk newly shown into the row, to its middle
+or to the start of one wider than the row, and leave the row where the reader
+panned it at a reading, keep the row's foot over the hold's first ink once the disk shown
 is nearly full, keep a disk through an address that names none, take words in
 the address that open on no slash as no disk, and a name holding what no reader
 sees or longer than a path, say a name from the root that no disk has back, cut
@@ -176,6 +178,18 @@ STANDS = """() => {
     ink: Math.min(...inks),
   };
 }"""
+# How far the middle of the place of the disk shown stands from the middle of the disks'
+# row, in pixels, to its right where over nothing.
+OFF_CENTRE = """() => {
+  const middle = (part) => {
+    const { left, right } = document.querySelector(part).getBoundingClientRect();
+    return (left + right) / 2;
+  };
+  return middle("#disks [aria-current]") - middle("#disks");
+}"""
+# How far along a reader pans the disks' row in pixels: past its first place, and short of
+# where nine disks' row ends at either width.
+PANNED = 120
 # What a first visit to the page may cost, drawn from the day's account: the
 # hold's crates and the twenty-two rows with their gauges and folds are most of
 # its elements, and its five sheets, seven modules and the theme's parts.css,
@@ -1334,7 +1348,48 @@ def test_disks_past_what_their_row_holds_stay_on_its_one_line_which_scrolls_with
         expect(places.last, "the last place stood in a row it outruns").not_to_be_in_viewport()
         opened.holds_every_pixel()
         opened.passes_the_skills_checks()
+        # A middle disk's key shows it, and its place is brought to the row's middle, the
+        # places each side of it in view: only there does the sum that centres it show,
+        # since at either end the row stops where it must whatever was asked of it.
+        page.keyboard.press("5")
+        expect(places.nth(4), "5 didn't show the fifth disk").to_have_attribute(
+            "aria-current", "page", timeout=PACE_MS
+        )
+        expect(places.nth(4), "the place of a middle disk stayed out of the row").to_be_in_viewport(
+            ratio=0.99
+        )
+        off = page.evaluate(OFF_CENTRE)
+        assert abs(off) <= 1, (
+            f"the fifth disk's place stands {off:.1f} px off the row's middle {where}"
+        )
+        # The first disk's key brings the row back to its start.
+        page.keyboard.press("1")
+        expect(places.first, "1 didn't show the first disk").to_have_attribute(
+            "aria-current", "page", timeout=PACE_MS
+        )
+        expect(places.first, "the first place stayed out of the row").to_be_in_viewport(ratio=1)
+        # The reader pans the row along, the first place out of it, and a reading of the
+        # disk shown comes: the row stays where the reader left it, since only a disk newly
+        # shown is brought in.
+        panned = page.evaluate(
+            """(along) => {
+              const row = document.querySelector("#disks");
+              row.scrollLeft = along;
+              return row.scrollLeft;
+            }""",
+            PANNED,
+        )
+        assert panned == PANNED, f"the row panned to {panned} px, not the {PANNED} asked {where}"
+        accounting_daemon.tell("disk-account", changed=[since(day, 14 * GIB)])
+        the_page_says(page, "70.7% full, past your line.", "the disk's new use wasn't heard")
+        expect(places.first, "the reading wasn't drawn in the row").to_have_text("1 / 70.7%")
+        left = page.evaluate("() => document.querySelector('#disks').scrollLeft")
+        assert left == panned, (
+            f"a reading of the disk shown moved the row from {panned} to {left} px under the "
+            f"reader {where}"
+        )
         # The last disk's key shows it, and its place is brought into the row.
+        page.evaluate("() => { document.querySelector('#disks').scrollLeft = 0; }")
         page.keyboard.press("9")
         expect(places.last, "9 didn't show the ninth disk").to_have_attribute(
             "aria-current", "page", timeout=PACE_MS
@@ -1343,6 +1398,64 @@ def test_disks_past_what_their_row_holds_stay_on_its_one_line_which_scrolls_with
         expect(places.last, "the place of the disk shown stayed out of the row").to_be_in_viewport(
             ratio=0.99
         )
+        # That disk goes and is told again, as one unmounted and mounted again: it is the
+        # disk shown once more, and its place is brought into the row once more.
+        last = f"disk-account:{MORE_MOUNTS[-1]}"
+        accounting_daemon.tell("disk-account", gone=[last])
+        the_page_says(page, f"No account of {MORE_MOUNTS[-1]}.", "the disk gone wasn't said so")
+        expect(places, "the disk gone was still a place").to_have_count(8)
+        page.evaluate("() => { document.querySelector('#disks').scrollLeft = 0; }")
+        accounting_daemon.tell("disk-account", changed=[mounted(day, MORE_MOUNTS[-1])])
+        expect(places.last, "the disk told again wasn't the one shown").to_have_attribute(
+            "aria-current", "page", timeout=PACE_MS
+        )
+        expect(
+            places.last, "a disk that went and came back stayed out of the row"
+        ).to_be_in_viewport(ratio=0.99)
+    finally:
+        opened.close()
+
+
+def test_a_place_wider_than_the_row_is_brought_to_its_start_with_its_digit_in_view(
+    browser: Browser, disk_served: Served, accounting_daemon: StandIn, day: Record
+) -> None:
+    root, _ = disk_served
+    # A disk mounted by its filesystem's own name under an account's folder: 55 characters,
+    # wider than a phone's row with its digit and its figure.
+    mount = "/run/media/someone/0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9"
+    opened = Opened(browser, f"{root}disk/", SIZES[0], "dark")
+    try:
+        opened.first(drawn)
+        page = opened.page
+        accounting_daemon.tell("disk-account", changed=[mounted(day, mount)])
+        places = page.locator("#disks a")
+        expect(places, "the second disk wasn't a place").to_have_count(2, timeout=PACE_MS)
+        page.keyboard.press("2")
+        expect(places.last, "2 didn't show the second disk").to_have_attribute(
+            "aria-current", "page", timeout=PACE_MS
+        )
+        row, place, name = page.evaluate(
+            """() => {
+              const sides = (part) => {
+                const { left, right } = document.querySelector(part).getBoundingClientRect();
+                return [left, right];
+              };
+              return [sides("#disks"), sides("#disks [aria-current]"),
+                sides("#disks [aria-current] code")];
+            }"""
+        )
+        # Else the place fits, and the case holds nothing of one the row can't show whole.
+        assert place[1] - place[0] > row[1] - row[0], (
+            f"the place is {place[1] - place[0]:.0f} px wide in a row of {row[1] - row[0]:.0f}"
+        )
+        assert abs(place[0] - row[0]) <= 1, (
+            f"a place wider than its row starts {place[0] - row[0]:.1f} px from the row's start, "
+            "so its digit or its figure is cut with the mount's middle shown"
+        )
+        expect(places.last.locator("kbd"), "the place's digit was cut off").to_be_in_viewport(
+            ratio=1
+        )
+        assert name[0] >= row[0], f"the mount's start is {row[0] - name[0]:.1f} px out of the row"
     finally:
         opened.close()
 

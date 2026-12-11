@@ -210,7 +210,12 @@ Each of those needs no browser and no daemon.
   both looks, held there to the skill's probes and page checks with a
   press on the eyebrow's link arriving, nine disks staying on that one
   line, which scrolls within itself and brings the place of the disk
-  shown into it, at both widths under the same probes, the row's foot
+  shown into it, a middle disk's to the row's middle, the first's to
+  its start and that of one that went and is told again in once more,
+  while a reading of the disk shown leaves the row where the reader
+  panned it, at both widths under the same probes, a place wider than a
+  phone's row brought to its start with its digit in view, the row's
+  foot
   still over the hold's first ink at a desk's width, with four disks and
   with nine, once the disk shown is 95% and then 99.5% full with its
   line at 97%, a second disk
