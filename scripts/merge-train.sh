@@ -1600,8 +1600,18 @@ lets_go() {
 # (`RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`, `CARGO_BUILD_RUSTFLAGS`):
 # with `--cap-lints allow` among them every lint would pass, and
 # the landing would say of the tip what was true of its lander.
-# What a cargo config names besides, a compiler or a wrapper of
-# one, is trusted as it was when cargo was asked to type-check. The
+# So is the lander's `CARGO`: clippy asked by its own name runs
+# what that names, where `cargo clippy` had cargo set it, and one
+# naming a thing that ends well would land a tip that doesn't
+# compile; with none given clippy finds the dev shell's cargo.
+# A wrapper named for the compiler is taken out too, by
+# `RUSTC_WRAPPER` given empty, which names none whatever the
+# lander's own word or a cargo config says, the tip's own tree's
+# among them: one that ended well whatever it was given would land
+# a tip that doesn't compile, as it would have under the
+# type-check. What a cargo config names besides, a compiler, an
+# alias for another command or flags for the compiler, is trusted
+# as it was when cargo was asked to type-check. The
 # lint is read off the first note of one that cargo gives, and
 # where its first error has a code, or it gives no such note, the
 # tip is said as one that doesn't type-check. Cargo is given
@@ -1641,7 +1651,7 @@ type_checks() {
   echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again, is" \
     "type-checked before it lands, and cargo says nothing until it ends:" \
     "clippy is what's asked, every warning refused," \
-    "up to five minutes where no build is kept here yet, fewer where one is." >&2
+    "one minute to five where a build is kept here, more where none is yet." >&2
   mkdir -p "${checks_laid}/target"
   lays "${passed_at}" "${tip}" "${tree}"
   # What any reader said before this check, this landing's own or one
@@ -1649,8 +1659,8 @@ type_checks() {
   rm -f "${checks_laid}/moved" "${checks_laid}"/moved.*
   set -m
   (cd "${tree}" && CARGO_TARGET_DIR="${checks_laid}/target" CARGO_TERM_COLOR=never \
-    exec env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS -u CARGO_BUILD_RUSTFLAGS \
-    nix develop "path:${tree}" -c cargo-clippy clippy --color never --locked \
+    exec env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS -u CARGO_BUILD_RUSTFLAGS -u CARGO \
+    RUSTC_WRAPPER= nix develop "path:${tree}" -c cargo-clippy clippy --color never --locked \
     --all-targets -- -D warnings > "${heard}" 2>&1 < /dev/null) &
   checking=$!
   looks "${tip}" &
