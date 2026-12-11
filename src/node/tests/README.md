@@ -736,7 +736,12 @@ areas sharing one would hide one from a reader:
   naming it; an asker that hangs up ends that reader and all it
   started. The fourth is one node and a link the session's own
   machine dialled, its end played by the case: the node hands it
-  the ask and sends on what it says.
+  the ask and sends on what it says. Two more join the two real
+  nodes and have the dialled one ask the one that dialled it: its
+  node says first which machine it asks, and then what that
+  machine's end of the link refuses it in, as a worker where its
+  maker reached it as a room, and as an end no key proved where a
+  lasting machine reached it by a way that makes no worker of it.
 - `recall_start.rs`: a recall on a connection whose asker's start
   the node read none of as it took it up. It is refused in words of
   its own, told to connect again, and a connection made again is

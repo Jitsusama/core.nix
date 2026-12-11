@@ -7,9 +7,14 @@
 //! carries the link's own frames, so what a case holds crossed a
 //! link's two ends and was judged by tern's node as it judges any
 //! ask a link's end makes for another machine.
+//!
+//! Two cases ask the other way, tern's node asking skiff's through
+//! the link skiff dialled, in one of them as a room asks its maker:
+//! what tern's person is told crossed both ends too, and was refused
+//! by skiff's end.
 
 use super::carried::{carried, heard, said as says};
-use super::entries_said::{asks, entries_of, entry, next, rest};
+use super::entries_said::{Said, asks, entries_of, entry, next, rest};
 use super::recalled::{Node, began, socket_in};
 use super::rooms_stopped::{persons, works_here};
 use super::*;
@@ -18,6 +23,24 @@ use tokio::net::UnixStream;
 
 /// The session tern runs.
 const FAR: &str = "s-far";
+
+/// The session skiff runs, where tern's node may ask skiff's.
+const NEAR: &str = "s-near";
+
+/// What tern's node may ask of skiff's through the link skiff
+/// dialled, and how skiff reached tern by it.
+#[derive(Clone, Copy, PartialEq)]
+enum Back {
+    /// Nothing: tern's end of the link carries none of its node's
+    /// asks.
+    Unasked,
+    /// What a machine skiff reached by a way that makes no worker of
+    /// it may: tern's end carries its node's asks.
+    AsDeclared,
+    /// What a room its maker reached may, a worker by its way in:
+    /// tern's end carries its node's asks.
+    AsItsRoom,
+}
 
 /// Where tern's node in `dir` listens.
 fn terns_socket(dir: &Path) -> PathBuf {
@@ -59,6 +82,15 @@ fn handed(dir: &Path, machine: &str) -> Option<Value> {
 /// [`FAR`], which skiff's node lists before this answers, and this
 /// process asks each node as the person's own login.
 async fn linked(dir: &Path, maker: Option<&str>) -> [Node; 2] {
+    linked_as(dir, maker, Back::Unasked).await
+}
+
+/// [`linked`], tern's node asking skiff's what `back` says it may.
+/// Where it may ask anything, skiff runs the session [`NEAR`],
+/// which tern's node lists before this answers, and this process
+/// is the end of tern's link with skiff too, which alone carries
+/// what tern's node asks of skiff.
+async fn linked_as(dir: &Path, maker: Option<&str>, back: Back) -> [Node; 2] {
     let (near_socket, far_socket) = (socket_in(dir), terns_socket(dir));
     for machine in ["skiff", "tern"] {
         fs::DirBuilder::new()
@@ -98,6 +130,16 @@ async fn linked(dir: &Path, maker: Option<&str>) -> [Node; 2] {
         asks_as_the_person(socket);
         began(socket, 4242);
     }
+    let asks_back = back != Back::Unasked;
+    if asks_back {
+        // This one process is the end of tern's link with skiff too,
+        // which alone carries what tern's node asks of skiff; its
+        // claim is held where tern's node keeps its state. What the
+        // stand-in for /proc says of it at tern is written over: a
+        // process sshd started, which a node judges the person's
+        // still.
+        carried::stands_as_end(&procs_of(&far_socket), &sharing.state, "skiff");
+    }
     let none = Vec::<Piped>::new();
     let far = node_sharing(
         &far_store,
@@ -110,16 +152,70 @@ async fn linked(dir: &Path, maker: Option<&str>) -> [Node; 2] {
     let dial = Piped {
         machine: "tern",
         store: far_store,
-        socket: far_socket,
+        socket: far_socket.clone(),
         held: dir.join("held"),
         proven: true,
-        asks_back: false,
+        asks_back,
         shares: Some(sharing),
     };
     let near_store = Memory::default();
-    let near = node_sharing(&near_store, "skiff", vec![dial], None, &near_socket, None);
+    if asks_back {
+        let presence = json!({"session": NEAR, "addresses": ["QUAY"], "groups": [],
+                              "busy": true, "state": "working", "at": at,
+                              "owner": {"pid": P4242}});
+        near_store.start_here(NEAR, presence, true);
+    }
+    let near = if back == Back::AsItsRoom {
+        let room = vec![PipedToWorker(dial)];
+        node_sharing(&near_store, "skiff", room, None, &near_socket, None)
+    } else {
+        node_sharing(&near_store, "skiff", vec![dial], None, &near_socket, None)
+    };
     listed(near_socket, FAR).await;
+    if asks_back {
+        listed(far_socket, NEAR).await;
+    }
     [near, far]
+}
+
+/// Asks tern's node in `dir` for `ask` on a connection of its own,
+/// as [`asks`] asks skiff's.
+async fn asks_tern(dir: &Path, ask: &Value) -> Said {
+    let mut asking = UnixStream::connect(terns_socket(dir))
+        .await
+        .expect("the node's socket is open");
+    asking
+        .write_all(format!("{ask}\n").as_bytes())
+        .await
+        .expect("the ask is written whole");
+    BufReader::new(asking).lines()
+}
+
+/// The first line tern's node in `dir` says of `ask`, and what it
+/// says after it, once tern's link with skiff carries what tern's
+/// node asks of skiff. A case may ask before the link has taken
+/// that up, so it asks again every few milliseconds while the node
+/// says no link reaches skiff.
+async fn asks_tern_once_carried(dir: &Path, ask: &Value) -> (Value, Said) {
+    let unreached = json!({"Err": "that session runs on skiff: no link reaches skiff now"});
+    let asked = async {
+        loop {
+            let mut said = asks_tern(dir, ask).await;
+            let first = next(&mut said).await;
+            if first != unreached {
+                break (first, said);
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, asked)
+        .await
+        .expect("tern's link takes up what its node asks of skiff")
+}
+
+/// The line that says skiff's node is asked for the entries.
+fn entering_on_skiff() -> Value {
+    json!({"Ok": {"Entering": {"machine": "skiff"}}})
 }
 
 /// The line that says tern's reader reads the entries asked.
@@ -285,4 +381,55 @@ async fn a_session_reached_by_a_link_its_machine_dialled_is_asked_through_that_l
     let (text, ended) = rest(&mut said).await;
     assert_eq!(text, "one\n", "each line the link said, unchanged");
     assert_eq!(ended, json!("Ended"), "and then that it ended well");
+}
+
+// A room that asks its maker for what one of the maker's sessions
+// wrote is told none of it. Its node hands the ask to the link all
+// the same, so the person there is told which machine was asked;
+// skiff, which reached tern as a maker reaches a room, weighs all
+// that tern's end asks as a worker's, and its end of the link
+// refuses the ask in its own words: what skiff's node refuses is
+// said as `skiff refused the entries:` and its why.
+#[tokio::test]
+async fn a_room_that_asks_its_maker_is_told_its_maker_says_none_for_a_worker() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let _nodes = linked_as(dir.path(), Some("skiff"), Back::AsItsRoom).await;
+
+    let (first, mut said) = asks_tern_once_carried(dir.path(), &entries_of(NEAR)).await;
+    assert_eq!(
+        first,
+        entering_on_skiff(),
+        "tern's node says first which machine it asks"
+    );
+    assert_eq!(
+        next(&mut said).await,
+        json!({"Failed": "skiff says no session's entries for a worker"}),
+        "skiff's end of the link refuses it, in its own words"
+    );
+}
+
+// Skiff declares nothing, a lasting machine, which weighs the
+// other end as a worker by its way in alone: reached by a way that
+// makes no worker of it, tern asks as a peer, though it declares
+// itself a worker. No key proved tern to skiff's end, though,
+// since skiff dialled the link and a key proves only the machine a
+// link came in from: so skiff's end refuses the ask in its own
+// words too.
+#[tokio::test]
+async fn a_machine_that_asks_the_one_that_dialled_it_is_told_no_key_proved_the_link() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let _nodes = linked_as(dir.path(), None, Back::AsDeclared).await;
+
+    let (first, mut said) = asks_tern_once_carried(dir.path(), &entries_of(NEAR)).await;
+    assert_eq!(
+        first,
+        entering_on_skiff(),
+        "tern's node says first which machine it asks"
+    );
+    assert_eq!(
+        next(&mut said).await,
+        json!({"Failed": "skiff says a session's entries only when asked over a link its key \
+                          proved, which this one isn't"}),
+        "skiff's end of the link refuses it, in its own words too"
+    );
 }
