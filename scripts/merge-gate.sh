@@ -772,10 +772,12 @@ fi
 # - each merge of that line is of the tip's own making, dated as
 #   the tip is and worded as the making words one, so the commit
 #   where it meets main's line is the main it was made on. Where
-#   one isn't, main was set back since the tip was made and that
-#   merge was a main, taken out: until the change after 11 December
-#   2026's seventh its head rode with the tip's own, put back by a
-#   landing that named neither;
+#   one isn't, either the tip is no making of a train, or main was
+#   set back since the tip was made and that merge was a main,
+#   taken out: until the change after 11 December 2026's seventh
+#   its head rode with the tip's own, put back by a landing that
+#   named neither. The refusal says both, since the tip alone
+#   doesn't say which;
 # - the tip made again lays those heads, whole and in their order,
 #   after the heads before them, each merge the tree git itself
 #   makes.
@@ -1938,9 +1940,9 @@ if [[ -n ${passed_at} ]]; then
       if [[ -z ${rode_own} ]]; then
         echo "merge-gate: ${rode_tip:0:12}, named as riding, meets main's" \
           "line at ${rode_on:0:12} through a merge that isn't of its own" \
-          "making, so main no longer holds the main it was made on: main" \
-          "was set back since, and what was taken out would ride with its" \
-          "heads. Lay ${passed_at:0:12}'s heads again without it." >&2
+          "making: either main was set back since it was made, and what" \
+          "was taken out would ride with its heads, or it is no making" \
+          "of a train. Lay ${passed_at:0:12}'s heads again without it." >&2
         end_as 3
       fi
       rode+=$'\n'"${rode_laid}"

@@ -240,7 +240,11 @@ How this repository keeps Joel's repository standard:
   leaves it, and its writer takes it down by hand, `git push origin
   --delete landing/TIP`, and reads main five minutes on where the
   head was to stay out: a carrier reads each word once more just
-  before its push, and not after. Those ride on that word
+  before its push, and not after. A branch under `landing/` not
+  named by its commit carries nothing; a landing takes down, and
+  says, one at a train's tip dated over thirty minutes from its
+  clock, and only says any other. Never paste and run a line a
+  landing prints of a branch you didn't push. Those ride on that word
   and on no pass kept on the landing machine, as its last line says
   by count and by head: whoever's `land` pushed the tip builds the
   checks a merge waits for once, at that tip, and says how they end

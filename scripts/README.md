@@ -206,9 +206,17 @@ Programs run beside the repository rather than built into the command:
   `--owes` doesn't answer for here, and one that clashes with a
   head before it. A tip whose every head main holds is passed over
   unsaid; a word dated over thirty minutes from the clock, either
-  way, is taken down; a branch under `landing/` not named by the
-  commit it stands at is said, with how to take it down, and
-  carries nothing. The gate is asked with each such tip named
+  way, is taken down, and said with what the clock read; a branch
+  under `landing/` not named by the commit it stands at carries
+  nothing: at a train's tip that old it is taken down and said,
+  and otherwise it is said, with how to take it down where its
+  name holds no more than letters, digits and `.`, `_`, `/`, `-`.
+  A line a landing prints of a branch you didn't push is never
+  pasted and run. A train is dated after its main, so no merge of
+  a train is dated as the main under it: a main dated in the
+  maker's second, or under five ahead, is waited past, and one
+  further ahead dates the train a second past it. The gate is
+  asked with each such tip named
   (`--remade PASSED SHA RIDING...`), one type-check answers for the
   join, and the last line says by count and by head what rode on a
   pass said on origin and not kept here: whoever pushed the tip
