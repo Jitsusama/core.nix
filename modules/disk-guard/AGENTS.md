@@ -1388,12 +1388,15 @@ or launchd, and [`home.nix`][2] the account's.
   empty mount among them, names no disk, as the address has it: the
   page reads that record into no account and says it unread on its
   standing line. A key is held to that one rule of the address's and
-  no other, so two kinds of record are still read into an account and
-  drawn as a place its own address cannot open. A record whose mount
-  holds a control or a mark of format has an address that names no
-  disk, so a press on its place, or its digit, moves the address and
-  leaves the disk shown as it was. One
-  whose mount ends on a slash and isn't `/` has an address that names
+  no other, so of a mount from the root the address may still name no
+  disk, or another mount, and two kinds of record are read into an
+  account and drawn as a place its own address cannot open. The first
+  is a record whose mount the address refuses: for what it holds, a
+  control, a mark of format or a line break, or for its length, past
+  the 4,096 a name may run to. Its address names no disk, so a press
+  on its place, or its digit, moves the address and leaves the disk
+  shown as it was. The second is one whose mount ends on a slash,
+  isn't `/` and is none the address refuses. Its address names
   the mount less those slashes: a press on its place, or its digit,
   shows the disk told at that shorter mount, `/home` for `/home/` and
   `/` for `//`, and where none is told there takes the account off
